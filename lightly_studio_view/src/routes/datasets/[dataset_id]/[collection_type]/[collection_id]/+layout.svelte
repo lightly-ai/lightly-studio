@@ -683,6 +683,7 @@
             {collection}
             showTour={onboardingEnabled}
             onShowTour={() => useOnboarding().requestReplay()}
+            showTraining={featuresLoaded && $featureFlags.includes('training')}
         />
     {/if}
     <MenuDialogHost {isImages} {isVideos} {isPointClouds} {hasEmbeddings} {collection} />
