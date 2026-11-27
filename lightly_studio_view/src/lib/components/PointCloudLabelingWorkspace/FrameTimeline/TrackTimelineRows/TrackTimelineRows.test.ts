@@ -458,12 +458,36 @@ describe('TrackTimelineRows track quality warnings', () => {
         expect(markers[0]?.tagName).toBe('BUTTON');
     });
 
-    it('draws a gap as a span, not a marker', () => {
+    it('draws a gap as a button spanning its ticks, not a marker', () => {
         render(TrackTimelineRows, { props: { ...defaultProps, trackWarnings: [quality([gap])] } });
 
-        const span = screen.getByTitle('Track quality warning: gap, frame 2');
-        expect(span.tagName).toBe('SPAN');
-        expect(screen.queryByRole('button', { name: /Track quality warning/ })).toBeNull();
+        const button = screen.getByRole('button', { name: 'Track quality warning: gap, frame 2' });
+        expect(button.textContent?.trim()).toBe('');
+        expect(button.style.left).toBe('25%');
+        expect(button.style.width).toBe('50%');
+    });
+
+    it('reports a clicked gap without selecting a track position', async () => {
+        const onSelectWarning = vi.fn();
+        const onSelectTick = vi.fn();
+        const onSelectAnnotation = vi.fn();
+        render(TrackTimelineRows, {
+            props: {
+                ...defaultProps,
+                onSelectTick,
+                onSelectAnnotation,
+                onSelectWarning,
+                trackWarnings: [quality([gap])]
+            }
+        });
+
+        await fireEvent.click(
+            screen.getByRole('button', { name: 'Track quality warning: gap, frame 2' })
+        );
+
+        expect(onSelectWarning).toHaveBeenCalledWith(track, gap);
+        expect(onSelectTick).not.toHaveBeenCalled();
+        expect(onSelectAnnotation).not.toHaveBeenCalled();
     });
 
     it('shows no marker without track warnings', () => {

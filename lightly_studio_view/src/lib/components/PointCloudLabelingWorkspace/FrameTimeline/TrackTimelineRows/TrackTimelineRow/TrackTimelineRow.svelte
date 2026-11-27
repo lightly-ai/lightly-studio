@@ -144,12 +144,15 @@
             </button>
             {#each placedWarnings as { warning, startIndex, endIndex } (`${warning.rule}-${warning.seq_number}`)}
                 {#if warning.rule === 'gap'}
-                    <span
-                        class="pointer-events-none absolute inset-y-0 border-y border-destructive bg-destructive/30"
+                    <button
+                        type="button"
+                        class="absolute inset-y-0 cursor-pointer border-y border-destructive bg-destructive/30 hover:bg-destructive/50"
                         style:left={`${(startIndex / ticks.length) * 100}%`}
                         style:width={`${((endIndex - startIndex + 1) / ticks.length) * 100}%`}
+                        aria-label={warningTitle(warning)}
                         title={warningTitle(warning)}
-                    ></span>
+                        onclick={() => onSelectWarning?.(warning)}
+                    ></button>
                 {:else}
                     <button
                         type="button"
