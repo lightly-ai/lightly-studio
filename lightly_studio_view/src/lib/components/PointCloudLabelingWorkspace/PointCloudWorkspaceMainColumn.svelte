@@ -12,16 +12,31 @@
     import { useCameraRgbColors, provideCameraRgbColors } from './useCameraRgbColors';
     import { useSequenceTracks } from './FrameTimeline/useSequenceTracks.svelte';
     import { useSequenceTickTags } from './FrameTimeline/useSequenceTickTags.svelte';
+    import { TrackQualityPanel, selectTrackQuality, useTrackQuality } from './TrackQualityPanel';
 
-    const { cameraPane, objectTracksPanel, tagTracksPanel } = useWorkspaceControllerContext();
+    const { cameraPane, trackQualityPane, objectTracksPanel, tagTracksPanel } =
+        useWorkspaceControllerContext();
     const getLayout = usePointCloudWorkspaceLayoutContext();
     const layout = $derived(getLayout());
     const cameraStripIsRight = $derived(layout.cameraStripDock === 'right');
+    const trackQualityIsRight = $derived(layout.trackQualityDock === 'right');
     const tracksQuery = useSequenceTracks(() => ({
         datasetId: layout.datasetId,
         sequenceId: layout.sequenceId,
         displayFrameId: layout.workspace.referenceFrameId || undefined
     }));
+    const trackQuality = useTrackQuality(() => ({
+        datasetId: layout.datasetId,
+        sequenceId: layout.sequenceId,
+        enabled: !layout.trackQualityCollapsed
+    }));
+    const trackQualitySelection = $derived(
+        selectTrackQuality({
+            selectedCuboidId: layout.selectedCuboidId,
+            tracks: tracksQuery.query.data?.tracks ?? [],
+            quality: trackQuality.query.data?.tracks ?? []
+        })
+    );
     const tickTagsQuery = useSequenceTickTags(() => ({
         datasetId: layout.datasetId,
         sequenceId: layout.sequenceId,
@@ -72,23 +87,18 @@
     provideCameraRgbColors(() => cameraRgb.colors);
 </script>
 
-<PaneGroup direction={cameraStripIsRight ? 'horizontal' : 'vertical'} class="min-h-0 flex-1">
-    <Pane defaultSize={62} minSize={30} class="min-h-0">
-        <div class="flex h-full min-h-0 flex-col">
-            <PointCloudWorkspaceScene />
-        </div>
-    </Pane>
+{#snippet paneResizer(isBetweenColumns: boolean, isHidden: boolean)}
     <PaneResizer
         class={cn(
             'group relative flex items-center justify-center bg-card transition-colors hover:bg-card',
-            cameraStripIsRight ? 'w-2 cursor-col-resize' : 'h-2 cursor-row-resize',
-            layout.cameraStripCollapsed && 'hidden'
+            isBetweenColumns ? 'w-2 cursor-col-resize' : 'h-2 cursor-row-resize',
+            isHidden && 'hidden'
         )}
     >
         <div
             class={cn(
                 'flex gap-0.5 opacity-40 transition-opacity group-hover:opacity-100',
-                cameraStripIsRight && 'flex-col'
+                isBetweenColumns && 'flex-col'
             )}
         >
             <span class="size-1 rounded-full bg-muted-foreground"></span>
@@ -96,39 +106,77 @@
             <span class="size-1 rounded-full bg-muted-foreground"></span>
         </div>
     </PaneResizer>
+{/snippet}
+
+<PaneGroup direction={trackQualityIsRight ? 'horizontal' : 'vertical'} class="min-h-0 flex-1">
+    <Pane defaultSize={70} minSize={30} class="min-h-0">
+        <PaneGroup direction={cameraStripIsRight ? 'horizontal' : 'vertical'} class="min-h-0">
+            <Pane defaultSize={62} minSize={30} class="min-h-0">
+                <div class="flex h-full min-h-0 flex-col">
+                    <PointCloudWorkspaceScene />
+                </div>
+            </Pane>
+            {@render paneResizer(cameraStripIsRight, layout.cameraStripCollapsed)}
+            <Pane
+                bind:this={cameraPane.pane}
+                defaultSize={26}
+                minSize={12}
+                collapsedSize={0}
+                maxSize={45}
+                collapsible
+                onCollapse={() => layout.onCameraStripCollapsedChange(true)}
+                onExpand={() => layout.onCameraStripCollapsedChange(false)}
+                class="min-h-0"
+            >
+                {#if !layout.cameraStripCollapsed}
+                    <CameraProjectionStrip
+                        datasetId={layout.datasetId}
+                        sequenceId={layout.sequenceId}
+                        cameraChannels={layout.workspace.cameraChannels}
+                        seqNumber={layout.workspace.currentTick}
+                        displayFrameId={layout.workspace.referenceFrameId}
+                        selectedChannelIds={layout.selectedCameraChannelIds}
+                        batch={layout.cameraBatch}
+                        annotations={layout.snapshotAnnotations.filter(
+                            (annotation) => !layout.isTickAnnotationHidden(annotation)
+                        )}
+                        annotationClasses={layout.annotationClasses}
+                        canProject={!layout.workspace.isShowingSensorFrames}
+                        onPlaybackToggle={layout.onPlayToggle}
+                        onHide={cameraPane.toggle}
+                        dock={layout.cameraStripDock}
+                        onDockChange={layout.onCameraStripDockChange}
+                        onToggleCameraChannel={layout.onToggleCameraChannel}
+                        onSetCameraChannels={layout.onSetCameraChannels}
+                        openCamera={layout.openCamera}
+                        onOpenCameraChange={layout.onOpenCameraChange}
+                    />
+                {/if}
+            </Pane>
+        </PaneGroup>
+    </Pane>
+    {@render paneResizer(trackQualityIsRight, layout.trackQualityCollapsed)}
     <Pane
-        bind:this={cameraPane.pane}
-        defaultSize={26}
-        minSize={12}
+        bind:this={trackQualityPane.pane}
+        defaultSize={30}
+        minSize={15}
         collapsedSize={0}
-        maxSize={45}
+        maxSize={60}
         collapsible
-        onCollapse={() => layout.onCameraStripCollapsedChange(true)}
-        onExpand={() => layout.onCameraStripCollapsedChange(false)}
+        onCollapse={() => layout.onTrackQualityCollapsedChange(true)}
+        onExpand={() => layout.onTrackQualityCollapsedChange(false)}
         class="min-h-0"
     >
-        {#if !layout.cameraStripCollapsed}
-            <CameraProjectionStrip
-                datasetId={layout.datasetId}
-                sequenceId={layout.sequenceId}
-                cameraChannels={layout.workspace.cameraChannels}
-                seqNumber={layout.workspace.currentTick}
-                displayFrameId={layout.workspace.referenceFrameId}
-                selectedChannelIds={layout.selectedCameraChannelIds}
-                batch={layout.cameraBatch}
-                annotations={layout.snapshotAnnotations.filter(
-                    (annotation) => !layout.isTickAnnotationHidden(annotation)
-                )}
-                annotationClasses={layout.annotationClasses}
-                canProject={!layout.workspace.isShowingSensorFrames}
-                onPlaybackToggle={layout.onPlayToggle}
-                onHide={cameraPane.toggle}
-                dock={layout.cameraStripDock}
-                onDockChange={layout.onCameraStripDockChange}
-                onToggleCameraChannel={layout.onToggleCameraChannel}
-                onSetCameraChannels={layout.onSetCameraChannels}
-                openCamera={layout.openCamera}
-                onOpenCameraChange={layout.onOpenCameraChange}
+        {#if !layout.trackQualityCollapsed}
+            <TrackQualityPanel
+                selection={trackQualitySelection}
+                currentSeqNumber={layout.workspace.currentTick}
+                isLoading={trackQuality.query.isPending}
+                dock={layout.trackQualityDock}
+                onDockChange={layout.onTrackQualityDockChange}
+                onHide={trackQualityPane.toggle}
+                onSelectTick={layout.onSelectTick}
+                onSelectAnnotation={layout.onSelect}
             />
         {/if}
     </Pane>

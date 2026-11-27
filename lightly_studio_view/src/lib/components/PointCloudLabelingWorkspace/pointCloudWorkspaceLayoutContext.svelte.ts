@@ -60,6 +60,8 @@ export interface PointCloudWorkspaceLayoutState {
     orthographicDock: PanelDock;
     /** Where the camera strip sits next to the scene column. */
     cameraStripDock: PanelDock;
+    /** Where the Track quality panel sits next to the scene and the camera strip. */
+    trackQualityDock: PanelDock;
     /** Screen-space point size in CSS pixels. */
     pointSize: number;
     /** Whether navigation buttons and shortcut hints are shown. */
@@ -92,6 +94,8 @@ export interface PointCloudWorkspaceLayoutState {
     onSetCameraChannels: (channelIds: number[]) => void;
     /** Whether the camera strip is reduced to its header. */
     cameraStripCollapsed: boolean;
+    /** Whether the Track quality panel is hidden. */
+    trackQualityCollapsed: boolean;
     /** Camera shown in the enlarged camera dialog, or undefined when it is closed. */
     openCamera: string | undefined;
     /** Opens, switches, or closes the enlarged camera dialog. */
@@ -104,12 +108,16 @@ export interface PointCloudWorkspaceLayoutState {
     bufferStatus?: ReturnType<typeof createWorkspaceController>['playback']['bufferStatus'];
     /** Persists the collapsed state reported by the camera pane. */
     onCameraStripCollapsedChange: (collapsed: boolean) => void;
+    /** Persists the collapsed state reported by the Track quality pane. */
+    onTrackQualityCollapsedChange: (collapsed: boolean) => void;
     /** Updates orthographic projection visibility. */
     onToggleOrthographicProjections: (show: boolean) => void | Promise<void>;
     /** Moves the orthographic views. */
     onOrthographicDockChange: (dock: PanelDock) => void;
     /** Moves the camera strip. */
     onCameraStripDockChange: (dock: PanelDock) => void;
+    /** Moves the Track quality panel. */
+    onTrackQualityDockChange: (dock: PanelDock) => void;
     /** Updates the preferred point size. */
     onPointSizeChange: (value: number) => void;
     /** Updates navigation helper visibility. */

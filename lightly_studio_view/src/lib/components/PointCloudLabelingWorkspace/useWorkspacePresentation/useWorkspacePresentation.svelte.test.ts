@@ -9,10 +9,12 @@ vi.mock('$lib/hooks', async () => {
 });
 
 const key = 'lightlyStudio_pointCloudOrthographicViewsEnabled';
+const trackQualityDockKey = 'lightlyStudio_pointCloudTrackQualityDock';
 const cleanups: (() => void)[] = [];
 afterEach(() => {
     cleanups.splice(0).forEach((dispose) => dispose());
     sessionStorage.removeItem(key);
+    sessionStorage.removeItem(trackQualityDockKey);
 });
 
 function setup() {
@@ -33,4 +35,12 @@ it('stores orthographic visibility locally and restores it in a new workspace', 
     expect(presentation.showOrthographicViews).toBe(false);
     expect(sessionStorage.getItem(key)).toBe('false');
     expect(setup().showOrthographicViews).toBe(false);
+});
+
+it('docks the track quality panel at the bottom by default and stores a new dock', () => {
+    const presentation = setup();
+    expect(presentation.trackQualityDock).toBe('bottom');
+    presentation.setTrackQualityDock('right');
+    expect(presentation.trackQualityDock).toBe('right');
+    expect(setup().trackQualityDock).toBe('right');
 });

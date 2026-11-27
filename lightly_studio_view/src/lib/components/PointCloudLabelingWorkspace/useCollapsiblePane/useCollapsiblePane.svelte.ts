@@ -3,8 +3,8 @@ import type { PaneAPI } from 'paneforge';
 import { useSessionStorage } from '$lib/hooks/useSessionStorage/useSessionStorage';
 
 /** Keeps a collapsible pane and its session preference synchronized. */
-export function useCollapsiblePane(storageKey: string) {
-    const collapsedStore = useSessionStorage<boolean>(storageKey, false);
+export function useCollapsiblePane(storageKey: string, defaultCollapsed = false) {
+    const collapsedStore = useSessionStorage<boolean>(storageKey, defaultCollapsed);
     const collapsed = fromStore(collapsedStore);
     let pane = $state<PaneAPI>();
     // Paneforge reports the first layout of a pane as a change. That report must restore the

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import Activity from '@lucide/svelte/icons/activity';
     import Camera from '@lucide/svelte/icons/camera';
     import ChartGantt from '@lucide/svelte/icons/chart-gantt';
     import Grid2x2 from '@lucide/svelte/icons/grid-2x2';
@@ -7,8 +8,15 @@
     import WorkspaceHeader from '../WorkspaceHeader/WorkspaceHeader.svelte';
     import { useWorkspaceControllerContext } from '../pointCloudWorkspaceLayoutContext.svelte';
     const controller = useWorkspaceControllerContext();
-    const { presentation, fullscreen, cameraPane, detailsPane, objectTracksPanel, tagTracksPanel } =
-        controller;
+    const {
+        presentation,
+        fullscreen,
+        cameraPane,
+        trackQualityPane,
+        detailsPane,
+        objectTracksPanel,
+        tagTracksPanel
+    } = controller;
 
     const layoutToggles = $derived([
         {
@@ -35,6 +43,12 @@
             icon: Tags,
             isActive: tagTracksPanel.visible
         },
+        {
+            id: 'trackQuality',
+            label: 'Track quality',
+            icon: Activity,
+            isActive: !trackQualityPane.collapsed
+        },
         { id: 'details', label: 'Details', icon: PanelRight, isActive: !detailsPane.collapsed }
     ]);
     const toggleLayout = (id: string) => {
@@ -46,6 +60,8 @@
             objectTracksPanel.toggle();
         } else if (id === 'tagTracks') {
             tagTracksPanel.toggle();
+        } else if (id === 'trackQuality') {
+            trackQualityPane.toggle();
         } else if (id === 'details') {
             detailsPane.toggle();
         }

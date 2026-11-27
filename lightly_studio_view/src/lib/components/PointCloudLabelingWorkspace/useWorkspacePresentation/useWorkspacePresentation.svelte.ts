@@ -25,9 +25,14 @@ export function useWorkspacePresentation() {
         'lightlyStudio_pointCloudCameraStripDock',
         'bottom'
     );
+    const trackQualityDockStore = useSessionStorage<PanelDock>(
+        'lightlyStudio_pointCloudTrackQualityDock',
+        'bottom'
+    );
     const orthographic = fromStore(showOrthographicViews);
     const orthographicDock = fromStore(orthographicDockStore);
     const cameraStripDock = fromStore(cameraStripDockStore);
+    const trackQualityDock = fromStore(trackQualityDockStore);
     const editing = fromStore(isEditingMode);
     const points = fromStore(pointSize);
     const helpers = fromStore(showNavigationHelpers);
@@ -45,6 +50,9 @@ export function useWorkspacePresentation() {
         get cameraStripDock() {
             return cameraStripDock.current;
         },
+        get trackQualityDock() {
+            return trackQualityDock.current;
+        },
         get pointSize() {
             return points.current;
         },
@@ -61,6 +69,7 @@ export function useWorkspacePresentation() {
         setShowNavigationHelpers: showNavigationHelpers.set,
         toggleOrthographicProjections: showOrthographicViews.set,
         setOrthographicDock: orthographicDockStore.set,
-        setCameraStripDock: cameraStripDockStore.set
+        setCameraStripDock: cameraStripDockStore.set,
+        setTrackQualityDock: trackQualityDockStore.set
     };
 }

@@ -83,6 +83,17 @@ vi.mock('./FrameTimeline/useSequenceTracks.svelte', () => ({
     useSequenceTracks: () => ({ query: { data: { tracks: [] } } })
 }));
 
+const trackQuality = vi.hoisted(() => ({
+    getParams: undefined as (() => { enabled: boolean }) | undefined
+}));
+
+vi.mock('./TrackQualityPanel/useTrackQuality.svelte', () => ({
+    useTrackQuality: (getParams: () => { enabled: boolean }) => {
+        trackQuality.getParams = getParams;
+        return { query: { data: { tracks: [] }, isPending: false } };
+    }
+}));
+
 vi.mock('./FrameTimeline/useSequenceTickTags.svelte', () => ({
     useSequenceTickTags: () => ({ query: { data: { tags: [] } } })
 }));
@@ -263,6 +274,7 @@ describe('PointCloudLabelingWorkspace', () => {
         sessionStorage.removeItem('lightlyStudio_pointCloudBufferEntireSequence');
         sessionStorage.removeItem('lightlyStudio_pointCloudAccumulate');
         sessionStorage.removeItem('lightlyStudio_pointCloudAccumulationRadius');
+        sessionStorage.removeItem('lightlyStudio_pointCloudTrackQualityCollapsed');
         classDialog.isOpen?.set(false);
         Reflect.deleteProperty(document, 'fullscreenElement');
     });
@@ -450,6 +462,25 @@ describe('PointCloudLabelingWorkspace', () => {
             expect(screen.queryByTestId('workspace-status-panel')).not.toBeInTheDocument();
         }
     );
+
+    it('loads and shows track quality only while its panel is shown', async () => {
+        render(PointCloudLabelingWorkspace, { props: defaultProps });
+        const isTrackQualityRequested = () => trackQuality.getParams?.().enabled;
+
+        expect(screen.queryByTestId('workspace-track-quality-panel')).not.toBeInTheDocument();
+        expect(isTrackQualityRequested()).toBe(false);
+
+        await fireEvent.click(screen.getByRole('button', { name: 'Track quality' }));
+        const panel = await screen.findByTestId('workspace-track-quality-panel');
+        expect(panel).toHaveTextContent('Select a cuboid to see its track.');
+        expect(isTrackQualityRequested()).toBe(true);
+
+        await fireEvent.click(within(panel).getByRole('button', { name: 'Hide track quality' }));
+        await waitFor(() =>
+            expect(screen.queryByTestId('workspace-track-quality-panel')).not.toBeInTheDocument()
+        );
+        expect(isTrackQualityRequested()).toBe(false);
+    });
 
     it('renders the source breadcrumb when a path is given', () => {
         render(PointCloudLabelingWorkspace, {
