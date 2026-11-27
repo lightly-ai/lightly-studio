@@ -10,6 +10,10 @@
     } from './pointCloudWorkspaceLayoutContext.svelte';
     import { useTickDetails, useTickCameraFrames } from '$lib/hooks';
     import { useCameraRgbColors, provideCameraRgbColors } from './useCameraRgbColors';
+    import type {
+        SequenceTrackView,
+        TrackQualityWarningView
+    } from '$lib/api/lightly_studio_local/types.gen';
     import { useSequenceTracks } from './FrameTimeline/useSequenceTracks.svelte';
     import { useSequenceTickTags } from './FrameTimeline/useSequenceTickTags.svelte';
     import { TrackQualityPanel, selectTrackQuality, useTrackQuality } from './TrackQualityPanel';
@@ -37,6 +41,17 @@
             quality: trackQuality.query.data?.tracks ?? []
         })
     );
+    const trackWarnings = $derived(
+        layout.trackQualityCollapsed ? [] : (trackQuality.query.data?.tracks ?? [])
+    );
+    // A gap has no annotation at its tick, so it only jumps and keeps the current selection.
+    const selectTrackWarning = (track: SequenceTrackView, warning: TrackQualityWarningView) => {
+        layout.onSelectTick(warning.seq_number);
+        const annotation = track.annotations.find(
+            ({ seq_number }) => seq_number === warning.seq_number
+        );
+        if (annotation) layout.onSelect(annotation.annotation_id);
+    };
     const tickTagsQuery = useSequenceTickTags(() => ({
         datasetId: layout.datasetId,
         sequenceId: layout.sequenceId,
@@ -186,6 +201,8 @@
     <FrameTimeline
         ticks={layout.workspace.ticks}
         tracks={tracksQuery.query.data?.tracks ?? []}
+        {trackWarnings}
+        onSelectWarning={selectTrackWarning}
         selectedAnnotationId={layout.selectedCuboidId}
         currentTick={layout.workspace.currentTick}
         isPlaying={layout.workspace.isPlaying}

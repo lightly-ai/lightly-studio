@@ -3,7 +3,9 @@
     import type {
         SequenceTrackView,
         TickTagView,
-        TickView
+        TickView,
+        TrackQualityView,
+        TrackQualityWarningView
     } from '$lib/api/lightly_studio_local/types.gen';
     import TimelineContent from './TimelineContent/TimelineContent.svelte';
     import TimelineTransportControls from './TimelineTransport/TimelineTransportControls.svelte';
@@ -73,6 +75,9 @@
         /** Hides the frame tag tracks panel. */
         onHideFrameTags?: () => void;
         frameTags?: TickTagView[];
+        /** Track quality of the tracks; the warnings of each show as markers on its row. */
+        trackWarnings?: readonly TrackQualityView[];
+        onSelectWarning?: (track: SequenceTrackView, warning: TrackQualityWarningView) => void;
     }
 
     let {
@@ -106,7 +111,9 @@
         onHideObjectTracks,
         showFrameTags,
         onHideFrameTags,
-        frameTags
+        frameTags,
+        trackWarnings = [],
+        onSelectWarning
     }: Props = $props();
 
     const viewport = useTimelineViewport(
@@ -159,5 +166,7 @@
         {showFrameTags}
         {onHideFrameTags}
         {frameTags}
+        {trackWarnings}
+        {onSelectWarning}
     />
 </div>

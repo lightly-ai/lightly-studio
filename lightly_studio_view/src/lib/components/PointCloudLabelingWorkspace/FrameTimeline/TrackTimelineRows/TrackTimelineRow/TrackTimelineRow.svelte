@@ -1,5 +1,10 @@
 <script lang="ts">
-    import type { SequenceTrackView, TickView } from '$lib/api/lightly_studio_local/types.gen';
+    import type {
+        SequenceTrackView,
+        TickView,
+        TrackQualityWarningRule,
+        TrackQualityWarningView
+    } from '$lib/api/lightly_studio_local/types.gen';
     import { getColorByLabel } from '$lib/utils';
     import { TimelineLane, getTimelineViewport } from '../../TimelineViewport';
     import { buildTrackRuns } from '../buildTrackRuns';
@@ -19,6 +24,9 @@
         onExtendEnd?: () => void;
         /** Set while editing: asks to delete the track. */
         onRequestDelete?: (track: SequenceTrackView) => void;
+        /** Track quality warnings to mark on the row; none are marked by default. */
+        warnings?: readonly TrackQualityWarningView[];
+        onSelectWarning?: (warning: TrackQualityWarningView) => void;
     }
 
     let {
@@ -29,7 +37,9 @@
         onExtend,
         onExtendStart = () => {},
         onExtendEnd = () => {},
-        onRequestDelete
+        onRequestDelete,
+        warnings = [],
+        onSelectWarning
     }: Props = $props();
     let bar = $state<HTMLElement | null>(null);
 
@@ -45,6 +55,27 @@
                 : `Frames ${run.startIndex + 1}–${run.endIndex + 1}`;
         return `${frames} · ${run.interpolated ? 'interpolated' : 'drawn'}`;
     };
+    const WARNING_RULE_TEXT: Record<TrackQualityWarningRule, string> = {
+        speed_spike: 'speed jump',
+        size_change: 'size change',
+        heading_flip: 'heading flip',
+        heading_spike: 'heading jump',
+        gap: 'gap'
+    };
+    const warningTitle = (warning: TrackQualityWarningView) =>
+        `Track quality warning: ${WARNING_RULE_TEXT[warning.rule]}, frame ${warning.seq_number + 1}`;
+    const indexBySeqNumber = $derived(
+        new Map(ticks.map((tick, index) => [tick.seq_number, index]))
+    );
+    // A warning whose ticks are not in the tick list has no place on the row.
+    const placedWarnings = $derived(
+        warnings.flatMap((warning) => {
+            const startIndex = indexBySeqNumber.get(warning.seq_number);
+            if (startIndex === undefined) return [];
+            const endIndex = indexBySeqNumber.get(warning.end_seq_number) ?? startIndex;
+            return [{ warning, startIndex, endIndex }];
+        })
+    );
     const extent = $derived(getTrackExtent(runs));
     const drag = useTrackExtendDrag({
         getTicks: () => ticks,
@@ -111,6 +142,27 @@
                     ></span>
                 {/if}
             </button>
+            {#each placedWarnings as { warning, startIndex, endIndex } (`${warning.rule}-${warning.seq_number}`)}
+                {#if warning.rule === 'gap'}
+                    <span
+                        class="pointer-events-none absolute inset-y-0 border-y border-destructive bg-destructive/30"
+                        style:left={`${(startIndex / ticks.length) * 100}%`}
+                        style:width={`${((endIndex - startIndex + 1) / ticks.length) * 100}%`}
+                        title={warningTitle(warning)}
+                    ></span>
+                {:else}
+                    <button
+                        type="button"
+                        class="absolute -bottom-2 z-10 -translate-x-1/2 text-[10px] leading-none text-destructive hover:text-destructive/70"
+                        style:left={`${((startIndex + 0.5) / ticks.length) * 100}%`}
+                        aria-label={warningTitle(warning)}
+                        title={warningTitle(warning)}
+                        onclick={() => onSelectWarning?.(warning)}
+                    >
+                        ▲
+                    </button>
+                {/if}
+            {/each}
             {#if extent}
                 <TrackExtendHandles
                     {extent}

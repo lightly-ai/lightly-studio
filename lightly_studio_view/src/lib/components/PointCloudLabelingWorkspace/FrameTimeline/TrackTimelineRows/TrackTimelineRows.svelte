@@ -2,7 +2,9 @@
     import type {
         SequenceTrackView,
         TickTagView,
-        TickView
+        TickView,
+        TrackQualityView,
+        TrackQualityWarningView
     } from '$lib/api/lightly_studio_local/types.gen';
     import { TagTimelineRows, useVisibleTags } from '../TagTimelineRows';
     import { DeleteTrackDialog } from './DeleteTrackDialog';
@@ -51,6 +53,10 @@
         rowsHeight?: TrackRowsHeight;
         /** The height the rows currently have on screen. */
         getRowsRenderedHeight?: () => number;
+        /** Track quality of the tracks; the warnings of each show as markers on its row. */
+        trackWarnings?: readonly TrackQualityView[];
+        /** Called when a warning marker is clicked. */
+        onSelectWarning?: (track: SequenceTrackView, warning: TrackQualityWarningView) => void;
     }
 
     let {
@@ -73,7 +79,9 @@
         onHideFrameTags,
         frameTags = [],
         rowsHeight = useTrackRowsHeight(),
-        getRowsRenderedHeight
+        getRowsRenderedHeight,
+        trackWarnings = [],
+        onSelectWarning
     }: Props = $props();
     const visible = useVisibleTracks({
         getTracks: () => tracks,
@@ -116,6 +124,13 @@
             )
         )
     );
+
+    const getWarnings = (track: SequenceTrackView) =>
+        trackWarnings.find(
+            (quality) =>
+                quality.object_track_id === track.object_track_id &&
+                quality.annotation_source_id === track.annotation_source_id
+        )?.warnings;
 
     const selectTrackPosition = (event: MouseEvent, track: SequenceTrackView) => {
         if (ticks.length === 0) return;
@@ -198,6 +213,8 @@
                         {onExtendStart}
                         {onExtendEnd}
                         onRequestDelete={onDeleteTrack ? requestDelete : undefined}
+                        warnings={getWarnings(track)}
+                        onSelectWarning={(warning) => onSelectWarning?.(track, warning)}
                     />
                 {/each}
             </div>

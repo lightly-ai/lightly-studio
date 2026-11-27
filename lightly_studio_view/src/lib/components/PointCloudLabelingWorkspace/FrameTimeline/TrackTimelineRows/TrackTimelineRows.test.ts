@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import TrackTimelineRows from './TrackTimelineRows.svelte';
-import type { SequenceTrackView } from '$lib/api/lightly_studio_local/types.gen';
+import type {
+    SequenceTrackView,
+    TrackQualityView,
+    TrackQualityWarningView
+} from '$lib/api/lightly_studio_local/types.gen';
 
 const track = {
     object_track_id: 'track-1',
@@ -420,5 +424,83 @@ describe('TrackTimelineRows', () => {
                 expect(screen.queryByTestId('tag-visibility-select')).toBeNull();
             });
         });
+    });
+});
+
+describe('TrackTimelineRows track quality warnings', () => {
+    const speedSpike: TrackQualityWarningView = {
+        rule: 'speed_spike',
+        seq_number: 3,
+        end_seq_number: 3,
+        value: 9
+    };
+    const gap: TrackQualityWarningView = {
+        rule: 'gap',
+        seq_number: 1,
+        end_seq_number: 2,
+        value: 2
+    };
+    const quality = (warnings: TrackQualityWarningView[]): TrackQualityView => ({
+        object_track_id: 'track-1',
+        annotation_source_id: 'source',
+        in_world_frame: true,
+        values: [],
+        warnings
+    });
+
+    it('marks a warning at its tick with the rule and the frame', () => {
+        render(TrackTimelineRows, {
+            props: { ...defaultProps, trackWarnings: [quality([speedSpike])] }
+        });
+
+        const markers = screen.getAllByTitle('Track quality warning: speed jump, frame 4');
+        expect(markers).toHaveLength(1);
+        expect(markers[0]?.tagName).toBe('BUTTON');
+    });
+
+    it('draws a gap as a span, not a marker', () => {
+        render(TrackTimelineRows, { props: { ...defaultProps, trackWarnings: [quality([gap])] } });
+
+        const span = screen.getByTitle('Track quality warning: gap, frame 2');
+        expect(span.tagName).toBe('SPAN');
+        expect(screen.queryByRole('button', { name: /Track quality warning/ })).toBeNull();
+    });
+
+    it('shows no marker without track warnings', () => {
+        render(TrackTimelineRows, { props: defaultProps });
+
+        expect(screen.queryByTitle(/Track quality warning/)).toBeNull();
+    });
+
+    it('ignores warnings of another track or annotation source', () => {
+        render(TrackTimelineRows, {
+            props: {
+                ...defaultProps,
+                trackWarnings: [
+                    { ...quality([speedSpike]), object_track_id: 'other' },
+                    { ...quality([speedSpike]), annotation_source_id: 'other' }
+                ]
+            }
+        });
+
+        expect(screen.queryByTitle(/Track quality warning/)).toBeNull();
+    });
+
+    it('reports the clicked warning', async () => {
+        const onSelectWarning = vi.fn();
+        const onSelectTick = vi.fn();
+        render(TrackTimelineRows, {
+            props: {
+                ...defaultProps,
+                onSelectTick,
+                onSelectWarning,
+                trackWarnings: [quality([speedSpike])]
+            }
+        });
+
+        await fireEvent.click(screen.getByTitle('Track quality warning: speed jump, frame 4'));
+
+        expect(onSelectWarning).toHaveBeenCalledWith(track, speedSpike);
+        expect(onSelectTick).not.toHaveBeenCalled();
     });
 });

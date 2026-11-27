@@ -2,7 +2,9 @@
     import type {
         SequenceTrackView,
         TickTagView,
-        TickView
+        TickView,
+        TrackQualityView,
+        TrackQualityWarningView
     } from '$lib/api/lightly_studio_local/types.gen';
     import TimelineTracks from '../TimelineTracks/TimelineTracks.svelte';
     import TrackTimelineRows from '../TrackTimelineRows/TrackTimelineRows.svelte';
@@ -35,6 +37,9 @@
         showFrameTags?: boolean;
         onHideFrameTags?: () => void;
         frameTags?: TickTagView[];
+        /** Track quality of the tracks; the warnings of each show as markers on its row. */
+        trackWarnings?: readonly TrackQualityView[];
+        onSelectWarning?: (track: SequenceTrackView, warning: TrackQualityWarningView) => void;
     }
 
     let {
@@ -57,7 +62,9 @@
         onHideObjectTracks,
         showFrameTags,
         onHideFrameTags,
-        frameTags
+        frameTags,
+        trackWarnings,
+        onSelectWarning
     }: Props = $props();
     const viewport = getTimelineViewport();
     const rowsHeight = useTrackRowsHeight();
@@ -169,6 +176,8 @@
             {showFrameTags}
             {onHideFrameTags}
             {frameTags}
+            {trackWarnings}
+            {onSelectWarning}
             {rowsHeight}
             {getRowsRenderedHeight}
         />
