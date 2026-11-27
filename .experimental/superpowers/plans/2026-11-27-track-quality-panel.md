@@ -4,7 +4,7 @@
 
 **Goal:** Compute per-tick speed, size change and heading change for every cuboid track of an MCAP sequence, flag implausible values, and show them in a movable, hideable "Track quality" panel with timeline markers.
 
-**Architecture:** Pure Python functions compute values and warnings; a recording service loads the sequence's stored cuboids, maps them to the world frame with `WorldPoses`, and a new route `GET /datasets/{dataset_id}/mcap-sequences/{sequence_id}/track-quality` returns the result. The frontend fetches it only while the panel is shown, renders three ECharts line charts for the selected cuboid's track, and draws ▲ markers on the timeline track rows.
+**Architecture:** Pure Python functions compute values and warnings; a recording service loads the sequence's stored cuboids, maps them to the world frame with `WorldPoses`, and a new route `GET /datasets/{dataset_id}/mcap-sequences/{sequence_id}/track-quality` returns the result. The frontend fetches it only while the panel is shown, renders the selected cuboid's track in a generic, reusable `TimeSeriesPlot` (grouped ECharts charts, no track knowledge), and draws ▲ markers on the timeline track rows.
 
 **Tech Stack:** FastAPI, SQLModel, pytest; SvelteKit 5 (runes), TanStack Svelte Query, paneforge, ECharts, Vitest + Testing Library.
 
@@ -30,7 +30,7 @@
 2. Two stored cuboids with equal or missing timestamps: speed is `None`, no `ZeroDivisionError` (Task 1 test).
 3. A cuboid dimension of 0: that dimension is skipped for size change, no `ZeroDivisionError` (Task 1 test).
 4. A track with one stored cuboid, or only interpolated cuboids: empty `values`, only the gap rule can fire, the panel says there are no stored cuboids (Tasks 3 and 7 tests).
-5. A selected cuboid that is not part of a track: the panel shows "The selected cuboid is not part of a track." instead of an empty chart (Task 6 test).
+5. A selected cuboid that is not part of a track: the panel shows "The selected cuboid is not part of a track." instead of an empty chart (Task 7 test).
 
 ---
 
@@ -45,7 +45,8 @@ Backend (`lightly_studio/src/lightly_studio/`):
 - Create `api/routes/mcap_sequences/get_track_quality.py`; modify `api/routes/mcap_sequences/__init__.py`.
 
 Frontend (`lightly_studio_view/src/lib/components/PointCloudLabelingWorkspace/`):
-- Create `TrackQualityPanel/`: `useTrackQuality.svelte.ts`, `selectTrackQuality.ts`, `buildTrackQualityChartOption.ts`, `TrackQualityChart.svelte`, `TrackQualityPanel.svelte`, `index.ts`, tests.
+- Create `lightly_studio_view/src/lib/components/TimeSeriesPlot/`: generic plot (`types.ts`, `buildTimeSeriesOption.ts`, `TimeSeriesPlot.svelte`, `index.ts`, tests).
+- Create `TrackQualityPanel/`: `useTrackQuality.svelte.ts`, `selectTrackQuality.ts`, `trackQualityToTimeSeries.ts`, `TrackQualityPanel.svelte`, `index.ts`, tests.
 - Create `FrameTimeline/invalidateSequenceTrackQueries.ts`.
 - Modify `useWorkspaceEditing/useWorkspaceEditing.svelte.ts`, `useStartSequenceTrack/`, `useExtendSequenceTrack/`, `useDeleteSequenceTrack/` (invalidation).
 - Modify `useWorkspacePresentation/useWorkspacePresentation.svelte.ts`, `createWorkspaceController.svelte.ts`, `pointCloudWorkspaceLayoutContext.svelte.ts`, `WorkspaceChrome/WorkspaceChrome.svelte`, `PointCloudWorkspaceMainColumn.svelte` (panel layout).
@@ -378,20 +379,100 @@ git add lightly_studio_view/src/lib/components/PointCloudLabelingWorkspace
 git commit -m "feat: query track quality and refresh it with the tracks"
 ```
 
-### Task 6: Selected track and chart options
+### Task 6: Generic TimeSeriesPlot component
 
 **Files:**
-- Create: `TrackQualityPanel/selectTrackQuality.ts`, `TrackQualityPanel/buildTrackQualityChartOption.ts`
-- Test: `TrackQualityPanel/selectTrackQuality.test.ts`, `TrackQualityPanel/buildTrackQualityChartOption.test.ts`
+- Create: `lightly_studio_view/src/lib/components/TimeSeriesPlot/types.ts`, `TimeSeriesPlot/buildTimeSeriesOption.ts`, `TimeSeriesPlot/TimeSeriesPlot.svelte`, `TimeSeriesPlot/index.ts`
+- Test: `TimeSeriesPlot/buildTimeSeriesOption.test.ts`, `TimeSeriesPlot/TimeSeriesPlot.test.ts`
+- Optional: `TimeSeriesPlot/TimeSeriesPlot.stories.svelte` with a track-like example (3 groups) and an IMU-like example (ax/ay/az in one group)
+
+The component knows nothing about tracks, annotations or ticks. No import from `PointCloudLabelingWorkspace` or the generated API client.
 
 **Interfaces:**
-- Consumes: generated types `TrackQualityView`, `TrackQualityTickView`, `TrackQualityWarningView`, `SequenceTrackView`.
+- Produces, in `types.ts` (exported from `index.ts`, exactly as in the spec):
+  - `TimeSeriesPoint = { x: number; y: number | null }`
+  - `TimeSeriesSignal = { id: string; label: string; unit?: string; groupId?: string; points: TimeSeriesPoint[]; threshold?: number }`
+  - `TimeSeriesGroup = { id: string; label: string; unit?: string }`
+  - `TimeSeriesMarker = { id: string; x: number; xEnd?: number; signalId?: string; label: string; severity?: 'warning' | 'error' }`
+- `buildTimeSeriesOption(params: { signals: readonly TimeSeriesSignal[]; groups?: readonly TimeSeriesGroup[]; markers?: readonly TimeSeriesMarker[]; cursorX?: number; formatX?: (x: number) => string }): EChartsOption`, plus `getChartGroups(signals, groups): { id: string; label: string; unit?: string; signalIds: string[] }[]` (the chart layout, exported for tests).
+  - Layout: one chart per `groupId` (title/unit from `groups`, falling back to the first signal's label/unit); a signal without `groupId` gets its own chart (id `signal:<id>`, title = its label + unit). Charts in the order of their first signal. One ECharts `grid` + `xAxis` + `yAxis` per chart, all x axes linked (shared `min`/`max` over all points, `axisPointer.link` across all, one `dataZoom` controlling every `xAxisIndex`).
+  - Each signal is a `line` series on its chart (`connectNulls: false`, so `null` breaks the line); a legend item only for charts with more than one signal.
+  - `threshold` → dashed `markLine` (`yAxis: threshold`) on the signal's series.
+  - Point markers (no `xEnd`): one `scatter` series per chart named `markers:<chartId>`; with `signalId` the point's y is that signal's y at the marker's x; without `signalId` it is drawn on every chart as a vertical `markLine` at `x`. Each data item carries `markerId`.
+  - Range markers (`xEnd`): `markArea` band from `x` to `xEnd` on every chart.
+  - Severity colors: `warning` (default) and `error` from the theme's destructive/warning tokens, like `lib/components/BarChart/buildEchartsOption.ts` reads colors.
+  - `cursorX` → vertical `markLine` on every chart (distinct color from markers).
+  - `formatX` → x axis labels and tooltip header.
+- `TimeSeriesPlot.svelte` props: `{ title: string; signals: TimeSeriesSignal[]; groups?: TimeSeriesGroup[]; markers?: TimeSeriesMarker[]; cursorX?: number; formatX?: (x: number) => string; onMarkerClick?: (marker: TimeSeriesMarker) => void; onXClick?: (x: number) => void; class?: string }`. Inits and disposes ECharts like `lib/components/BarChart/BarChart.svelte`, resizes with its container, height grows with the number of charts. Click on a marker item → `onMarkerClick(marker)` (looked up by `markerId`); click elsewhere in a grid → `onXClick(x)` rounded to the nearest x of the data (`convertFromPixel`). Shows the title above the charts and "No data" when `signals` is empty.
+
+- [ ] **Step 1: Write the failing tests**
+
+```ts
+it('puts signals of one group in one chart and others in their own', () => {
+    const charts = getChartGroups([sig('ax', 'acc'), sig('ay', 'acc'), sig('speed')], [{ id: 'acc', label: 'Acceleration', unit: 'm/s²' }]);
+    expect(charts.map((c) => c.signalIds)).toEqual([['ax', 'ay'], ['speed']]);
+    expect(charts[0]).toMatchObject({ label: 'Acceleration', unit: 'm/s²' });
+});
+it('creates one grid per chart with linked x axes', () => {
+    const option = buildTimeSeriesOption({ signals: [sig('a', 'g1'), sig('b', 'g2')] });
+    expect(asArray(option.grid)).toHaveLength(2);
+    expect(asArray(option.dataZoom)[0].xAxisIndex).toEqual([0, 1]);
+});
+it('breaks the line at null values', () => { /* series data keeps null, connectNulls false */ });
+it('draws a dashed threshold line', () => { /* markLine yAxis === threshold, lineStyle.type 'dashed' */ });
+it('places a point marker on its signal line', () => { /* scatter item [x, y of signal at x], markerId */ });
+it('draws a range marker as a band on every chart', () => { /* markArea [[{xAxis:x},{xAxis:xEnd}]] on both charts */ });
+it('draws the cursor on every chart', () => { /* markLine xAxis === cursorX on each chart */ });
+it('shows a legend only for charts with several signals', () => {});
+it('formats x labels with formatX', () => {});
+```
+
+Component test (mock `echarts` like the existing BarChart test does): renders the title; renders "No data" for no signals; a click event on a marker item calls `onMarkerClick` with that marker.
+
+- [ ] **Step 2: Run them to verify they fail**
+
+Run: `cd lightly_studio_view && npm run test:unit -- --run src/lib/components/TimeSeriesPlot`
+Expected: FAIL, modules not found.
+
+- [ ] **Step 3: Implement types, option builder and component**
+
+- [ ] **Step 4: Run the tests to verify they pass**
+
+Run: same as Step 2. Expected: PASS
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add lightly_studio_view/src/lib/components/TimeSeriesPlot
+git commit -m "feat: add a generic time series plot"
+```
+
+### Task 7: Track quality panel
+
+**Files:**
+- Create: `PointCloudLabelingWorkspace/TrackQualityPanel/selectTrackQuality.ts`, `TrackQualityPanel/trackQualityToTimeSeries.ts`, `TrackQualityPanel/TrackQualityPanel.svelte`, `TrackQualityPanel/index.ts`
+- Test: `TrackQualityPanel/selectTrackQuality.test.ts`, `TrackQualityPanel/trackQualityToTimeSeries.test.ts`, `TrackQualityPanel/TrackQualityPanel.test.ts`
+
+**Interfaces:**
+- Consumes: `TimeSeriesPlot` and its types (Task 6); generated types `TrackQualityView`, `TrackQualityWarningView`, `TrackQualityWarningRule`, `SequenceTrackView`; `WorkspacePanel` (`title`, `onHide`, `actions`, `testId`); `PanelDockToggle` (`dock`, `label`, `onChange`).
 - Produces:
   - `type TrackQualitySelection = { kind: 'none' } | { kind: 'untracked' } | { kind: 'track'; track: SequenceTrackView; quality: TrackQualityView | undefined }`
-  - `selectTrackQuality(params: { selectedCuboidId: string | null; tracks: readonly SequenceTrackView[]; quality: readonly TrackQualityView[] }): TrackQualitySelection`: finds the `SequenceTrackView` that has an annotation with `annotation_id === selectedCuboidId`; matches quality by `object_track_id` and `annotation_source_id`.
-  - `type TrackQualityMetric = 'speed_mps' | 'size_change_percent' | 'heading_change_degrees'`
-  - `METRIC_RULES: Record<TrackQualityMetric, readonly TrackQualityWarningRule[]>`: speed → `speed_spike`; size → `size_change`; heading → `heading_flip`, `heading_spike`.
-  - `buildTrackQualityChartOption(params: { values: readonly TrackQualityTickView[]; warnings: readonly TrackQualityWarningView[]; metric: TrackQualityMetric; tickCount: number }): EChartsOption`: x axis is seq numbers `0..tickCount-1`; a line series of the metric (null values break the line); a scatter series named `'warnings'` with points at warning ticks of the metric's rules, data items carrying `seqNumber` and `annotationId`; an axis tooltip showing the value; a dashed `markLine` at the flag threshold: speed `max(3 × median, median + 2)`, size `max(3 × median, 10)`, heading `150` (the flip line), with the median rules' lines only when the metric has at least 3 values (constants mirrored from Task 2 in one `TRACK_QUALITY_THRESHOLDS` object).
+  - `selectTrackQuality(params: { selectedCuboidId: string | null; tracks: readonly SequenceTrackView[]; quality: readonly TrackQualityView[] }): TrackQualitySelection`: the `SequenceTrackView` that has an annotation with `annotation_id === selectedCuboidId`; quality matched by `object_track_id` and `annotation_source_id`.
+  - `TRACK_QUALITY_THRESHOLDS = { medianFactor: 3, minValuesForMedian: 3, speedFloorMps: 2, sizeChangeFloorPercent: 10, headingFlipDegrees: 150 }` (mirrors the backend constants).
+  - `trackQualityToTimeSeries(params: { track: SequenceTrackView; quality: TrackQualityView }): { signals: TimeSeriesSignal[]; groups: TimeSeriesGroup[]; markers: TimeSeriesMarker[]; targets: Map<string, { seqNumber: number; annotationId: string | null }> }`
+    - Signals `speed` (`Speed`, `m/s`, group `speed`), `size_change` (`Size change`, `%`, group `size_change`), `heading_change` (`Heading change`, `°`, group `heading_change`); points `x = seq_number`, `y` = the value (speed may be `null`).
+    - Thresholds: speed `max(3 × median, median + 2)`, size `max(3 × median, 10)` (only with at least 3 values), heading always `150`.
+    - Markers: one per warning, `id` = `${rule}:${seq_number}`; `speed_spike` → `signalId 'speed'`, `size_change` → `'size_change'`, `heading_flip`/`heading_spike` → `'heading_change'`, `gap` → range `x = seq_number`, `xEnd = end_seq_number`, no `signalId`. Labels: "Speed jump", "Size change", "Heading flip", "Heading jump", "Gap of n frames".
+    - `targets` maps each marker id to the tick and the track's annotation at that tick (`null` for a gap).
+  - `TrackQualityPanel` props: `{ selection: TrackQualitySelection; currentSeqNumber: number; isLoading: boolean; dock: PanelDock; onDockChange: (dock: PanelDock) => void; onHide: () => void; onSelectTick: (seqNumber: number) => void; onSelectAnnotation: (annotationId: string) => void }`. Marker click → `onSelectTick(target.seqNumber)` then, if any, `onSelectAnnotation(target.annotationId)`; plain x click → `onSelectTick(x)`. `cursorX = currentSeqNumber`, `formatX = (x) => \`Frame ${x + 1}\``.
+
+Copy (fixed):
+- Panel title: `Track quality`. Dock label: `track quality`. Test id: `workspace-track-quality-panel`.
+- `none`: "Select a cuboid to see its track."
+- `untracked`: "The selected cuboid is not part of a track."
+- Track with no values: "This track has no drawn cuboids to compare."
+- Plot title: `{annotation_label_name} · Track {object_track_number} · {n} warning(s)`.
+- `in_world_frame === false`: "Speed is relative to the sensor, because the recording has no world frame."
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -403,79 +484,26 @@ it('returns untracked for a cuboid outside every track', () => {
     expect(selectTrackQuality({ selectedCuboidId: 'other', tracks, quality }).kind).toBe('untracked');
 });
 it('matches quality by track and annotation source', () => {
-    const selection = selectTrackQuality({ selectedCuboidId: 'a-pred-3', tracks, quality });
-    expect(selection).toMatchObject({ kind: 'track', quality: { annotation_source_id: 'pred' } });
+    expect(selectTrackQuality({ selectedCuboidId: 'a-pred-3', tracks, quality })).toMatchObject({ kind: 'track', quality: { annotation_source_id: 'pred' } });
 });
-it('marks only the warnings of the chart metric', () => {
-    const option = buildTrackQualityChartOption({ values, warnings: [speedSpikeAt4, gapAt7], metric: 'speed_mps', tickCount: 10 });
-    expect(warningSeries(option).data).toEqual([expect.objectContaining({ seqNumber: 4 })]);
+it('maps values to three grouped signals', () => {
+    const { signals } = trackQualityToTimeSeries({ track, quality });
+    expect(signals.map((s) => [s.id, s.groupId, s.unit])).toEqual([['speed', 'speed', 'm/s'], ['size_change', 'size_change', '%'], ['heading_change', 'heading_change', '°']]);
 });
-it('draws the speed threshold at three times the median', () => {
-    const option = buildTrackQualityChartOption({ values: speeds([10, 10, 10, 40]), warnings: [], metric: 'speed_mps', tickCount: 5 });
-    expect(thresholdOf(option)).toBe(30);
-});
-it('draws no median threshold with fewer than three values', () => {
-    const option = buildTrackQualityChartOption({ values: speeds([10, 40]), warnings: [], metric: 'speed_mps', tickCount: 3 });
-    expect(thresholdOf(option)).toBeUndefined();
-});
-it('keeps missing speeds as gaps in the line', () => {
-    const option = buildTrackQualityChartOption({ values: [tick(1, { speed_mps: null })], warnings: [], metric: 'speed_mps', tickCount: 3 });
-    expect(lineSeries(option).data).toEqual([null, null, null]);
-});
+it('sets the speed threshold at three times the median', () => { /* speeds 10,10,10,40 → threshold 30 */ });
+it('sets no median threshold with fewer than three values', () => { /* speed threshold undefined, heading 150 */ });
+it('maps a speed spike to a marker on the speed signal with its annotation as target', () => {});
+it('maps a gap to a range marker without annotation', () => { /* xEnd, no signalId, target annotationId null */ });
 ```
+
+Component tests (mock `TimeSeriesPlot` or `echarts`): each empty message for its selection; the plot title with `2 warnings`; the sensor-frame note; the X calls `onHide`; the dock toggle calls `onDockChange('right')` when `dock` is `'bottom'`; a marker click calls `onSelectTick` then `onSelectAnnotation`.
 
 - [ ] **Step 2: Run them to verify they fail**
 
 Run: `cd lightly_studio_view && npm run test:unit -- --run src/lib/components/PointCloudLabelingWorkspace/TrackQualityPanel`
-Expected: FAIL, modules not found.
+Expected: FAIL (only `useTrackQuality` from Task 5 exists there).
 
-- [ ] **Step 3: Implement both modules** (follow `lib/components/BarChart/buildEchartsOption.ts` for option style and theme colors)
-
-- [ ] **Step 4: Run the tests to verify they pass**
-
-Run: same as Step 2. Expected: PASS
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add lightly_studio_view/src/lib/components/PointCloudLabelingWorkspace/TrackQualityPanel
-git commit -m "feat: select the track quality of the selected cuboid"
-```
-
-### Task 7: Track quality panel component
-
-**Files:**
-- Create: `TrackQualityPanel/TrackQualityChart.svelte`, `TrackQualityPanel/TrackQualityPanel.svelte`, `TrackQualityPanel/index.ts`
-- Test: `TrackQualityPanel/TrackQualityPanel.test.ts`
-
-**Interfaces:**
-- Consumes: `TrackQualitySelection`, `buildTrackQualityChartOption` (Task 6); `WorkspacePanel` (`title`, `onHide`, `actions`, `testId`); `PanelDockToggle` (`dock`, `label`, `onChange`).
-- Produces:
-  - `TrackQualityChart` props: `{ title: string; option: EChartsOption; onSelectWarning: (seqNumber: number, annotationId: string) => void }`. Init ECharts like `lib/components/BarChart/BarChart.svelte`; a click on the `'warnings'` series calls `onSelectWarning`.
-  - `TrackQualityPanel` props: `{ selection: TrackQualitySelection; tickCount: number; isLoading: boolean; dock: PanelDock; onDockChange: (dock: PanelDock) => void; onHide: () => void; onSelectWarning: (seqNumber: number, annotationId: string) => void }`.
-
-Copy (fixed):
-- Title: `Track quality`. Dock label: `track quality`. Test id: `workspace-track-quality-panel`.
-- `none`: "Select a cuboid to see its track."
-- `untracked`: "The selected cuboid is not part of a track."
-- Track with no values: "This track has no drawn cuboids to compare."
-- Header line: `{annotation_label_name} · Track {object_track_number} · {n} warning(s)`.
-- `in_world_frame === false`: "Speed is relative to the sensor, because the recording has no world frame."
-- Chart titles: `Speed (m/s)`, `Size change (%)`, `Heading change (°)`.
-
-- [ ] **Step 1: Write the failing component tests** (mock `TrackQualityChart` or `echarts` like the existing BarChart tests do)
-
-- Renders each of the three empty messages for its selection.
-- Renders the header line with `2 warnings` and three chart titles for a track with values.
-- Renders the sensor-frame note when `in_world_frame` is false.
-- Calls `onHide` on the X button and `onDockChange('right')` on the dock toggle when `dock` is `'bottom'`.
-
-- [ ] **Step 2: Run them to verify they fail**
-
-Run: `cd lightly_studio_view && npm run test:unit -- --run src/lib/components/PointCloudLabelingWorkspace/TrackQualityPanel/TrackQualityPanel.test.ts`
-Expected: FAIL
-
-- [ ] **Step 3: Implement the two components**
+- [ ] **Step 3: Implement selection, adapter and panel**
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
@@ -495,14 +523,14 @@ git commit -m "feat: add the track quality panel"
 - Test: `useWorkspacePresentation` tests (existing file or new), `PointCloudLabelingWorkspace.test.ts`
 
 **Interfaces:**
-- Consumes: `TrackQualityPanel` (Task 7), `useTrackQuality` (Task 5), `selectTrackQuality` (Task 6), `useCollapsiblePane`.
+- Consumes: `TrackQualityPanel` and `selectTrackQuality` (Task 7), `useTrackQuality` (Task 5), `useCollapsiblePane`.
 - Produces:
   - Presentation: `trackQualityDock: PanelDock` (session key `lightlyStudio_pointCloudTrackQualityDock`, default `'bottom'`), `setTrackQualityDock`.
   - Controller: `trackQualityPane = useCollapsiblePane('lightlyStudio_pointCloudTrackQualityCollapsed')`, returned next to `cameraPane`. Hidden by default: the pane's stored default must be collapsed (add an optional `defaultCollapsed = false` parameter to `useCollapsiblePane` and pass `true`).
   - Layout state: `trackQualityDock`, `trackQualityCollapsed`, `onTrackQualityDockChange`, `onTrackQualityCollapsedChange`.
   - Header toggle in `WorkspaceChrome`: `{ id: 'trackQuality', label: 'Track quality', icon: Activity, isActive: !trackQualityPane.collapsed }`, toggled with `trackQualityPane.toggle()`.
 - Layout in `PointCloudWorkspaceMainColumn.svelte`: an outer `PaneGroup` (`horizontal` when `trackQualityDock === 'right'`, else `vertical`) wrapping the existing scene + camera strip `PaneGroup` as its first pane, and a collapsible Track quality pane (`collapsedSize={0}`, `bind:this={trackQualityPane.pane}`) as its second. The `FrameTimeline` stays outside both groups.
-- Wiring: `useTrackQuality({ datasetId, sequenceId, enabled: !layout.trackQualityCollapsed })`; `selectTrackQuality({ selectedCuboidId: layout.selectedCuboidId, tracks: tracksQuery data, quality: trackQuality data })`; `onSelectWarning(seq, annotationId)` calls `layout.onSelectTick(seq)` then `layout.onSelect(annotationId)`.
+- Wiring: `useTrackQuality({ datasetId, sequenceId, enabled: !layout.trackQualityCollapsed })`; `selectTrackQuality({ selectedCuboidId: layout.selectedCuboidId, tracks: tracksQuery data, quality: trackQuality data })`; panel props `currentSeqNumber = layout.workspace.currentTick`, `onSelectTick = layout.onSelectTick`, `onSelectAnnotation = layout.onSelect`.
 
 - [ ] **Step 1: Write the failing tests**
 

@@ -54,6 +54,14 @@ Panel placement:
 - **Graph strip inside the timeline / warning list.** Mockups A and C; B (side panel with three
   stacked charts) was preferred.
 
+Plot component:
+
+- **Generic grouped `TimeSeriesPlot` (picked).** Signals, groups and markers, no track
+  knowledge; related signals (e.g. IMU ax/ay/az) can share a chart later.
+- **Generic stacked plot, one chart per signal.** Simpler now, but related signals could not
+  be compared on one axis; grouping would be added later anyway.
+- **Track-specific chart component.** Rejected: not reusable for time series.
+
 ## Design
 
 ### What is checked
@@ -143,11 +151,57 @@ gaps) and `value`. Rules, with default constants in one module:
   `WorkspaceLayoutToggles`. Shown state and dock remembered with
   `lightlyStudio_pointCloud*` storage keys, using the same storage as the camera strip.
   Hidden by default.
-- **Content:** title "Track quality". With a selected cuboid: track number, class and warning
-  count, then, for the selected cuboid's annotation source, three stacked line charts (speed, size change, heading change) over ticks, with
-  the threshold line dashed and warning ticks as red points. Hover shows the value. Without a
-  selected cuboid: "Select a cuboid to see its track." With no stored values: say so.
-  `in_world_frame == False`: note that speed is relative to the sensor.
+- **Content:** panel title "Track quality". With a selected cuboid, a `TimeSeriesPlot` (below)
+  for the selected cuboid's annotation source: plot title with class, track number and warning
+  count; three signals (speed, size change, heading change), each in its own group, so three
+  stacked charts; dashed thresholds; warnings as markers; gaps as range markers; the current
+  tick as the cursor. Without a selected cuboid: "Select a cuboid to see its track." With no
+  stored values: say so. `in_world_frame == False`: note that speed is relative to the sensor.
+- **Adapter:** all track knowledge lives in `TrackQualityPanel/` (e.g.
+  `trackQualityToTimeSeries.ts`): it turns a `TrackQualityView` into signals, groups and
+  markers (marker `id` maps back to the warning and its annotation). `TimeSeriesPlot` never
+  sees a track.
+
+### Generic `TimeSeriesPlot` component (decided)
+
+A reusable plot in `lightly_studio_view/src/lib/components/TimeSeriesPlot/`, next to
+`BarChart` and `Histogram`, with nothing track-specific, so it can later show recorded time
+series (IMU, odometry, ...). Built on ECharts.
+
+**Grouped layout (decided, option B of the mockups):** signals with the same `groupId` share
+one chart with a legend and one y axis; each group is one chart; groups are stacked in the
+order of their first signal. A signal without `groupId` gets its own chart. All charts share
+the x axis, the cursor, hover tooltip and zoom.
+
+Inputs:
+
+```ts
+type TimeSeriesPoint = { x: number; y: number | null };   // null breaks the line
+type TimeSeriesSignal = {
+    id: string; label: string; unit?: string; groupId?: string;
+    points: TimeSeriesPoint[];
+    threshold?: number;                                   // dashed line in the signal's color
+};
+type TimeSeriesGroup = { id: string; label: string; unit?: string }; // chart title + y unit
+type TimeSeriesMarker = {
+    id: string; x: number; xEnd?: number;                 // xEnd → a range band
+    signalId?: string;                                    // on that line; absent → all charts
+    label: string; severity?: 'warning' | 'error';
+};
+props: {
+    title: string; signals: TimeSeriesSignal[]; groups?: TimeSeriesGroup[];
+    markers?: TimeSeriesMarker[]; cursorX?: number;
+    formatX?: (x: number) => string;                      // "Frame 12" today, "3.2 s" later
+    onMarkerClick?: (marker: TimeSeriesMarker) => void;
+    onXClick?: (x: number) => void;                       // click in a chart → jump there
+}
+```
+
+- A point marker with `signalId` sits on that signal's line at its `x`; a range marker
+  (`xEnd`) is a band across every chart of the plot.
+- For the track panel, `x` is the tick's `seq_number` and `formatX` shows "Frame n" (1-based).
+- Implementation (e.g. one ECharts instance with one grid per group, linked axes) is the
+  builder's choice; the option building is a pure, unit-tested function.
 - **Jump:** clicking a red point or a ▲ marker navigates to that tick through the existing
   tick navigation (`usePointCloudTickNavigation`) and keeps the cuboid of that track selected.
 - **Timeline markers:** while the panel shows, `TrackTimelineRow` draws ▲ at warning ticks
@@ -162,7 +216,7 @@ gaps) and `value`. Rules, with default constants in one module:
   also invalidate the track quality query: preferably in one place, e.g. a shared helper that
   invalidates both keys, or a track quality key nested under the sequence tracks key so the
   existing invalidations cover it.
-- **Charts:** use `echarts` (already a dependency) or plain SVG; builder's choice.
+- **Charts:** the generic `TimeSeriesPlot` above, on `echarts` (already a dependency).
 
 ### Wording
 
