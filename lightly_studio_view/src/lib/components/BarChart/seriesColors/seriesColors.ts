@@ -17,7 +17,8 @@ export function extendedSeriesColor(index: number): string {
     if (index < SERIES_COLORS.length) return SERIES_COLORS[index];
 
     const hue = (index * 137.508) % 360;
-    return `hsl(${hue} 60% 55%)`;
+    // Commas: the chart color lift on hover cannot read a space-separated hsl and drops the stroke.
+    return `hsl(${hue}, 60%, 55%)`;
 }
 
 /** Maps a stable series ID to the same accessible chart colour across renders. */

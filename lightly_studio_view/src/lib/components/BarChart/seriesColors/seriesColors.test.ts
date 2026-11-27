@@ -15,14 +15,14 @@ describe('extendedSeriesColor', () => {
 
     it('generates an opaque color after the base palette', () => {
         const color = extendedSeriesColor(SERIES_COLORS.length);
-        expect(color).toMatch(/^hsl\([\d.]+ 60% 55%\)$/);
+        expect(color).toMatch(/^hsl\([\d.]+, 60%, 55%\)$/);
     });
 
     it('keeps later-cycle colors valid, opaque, and distinct', () => {
         const colors = [extendedSeriesColor(40), extendedSeriesColor(50)];
         expect(colors).toEqual([
-            expect.stringMatching(/^hsl\([\d.]+ 60% 55%\)$/),
-            expect.stringMatching(/^hsl\([\d.]+ 60% 55%\)$/)
+            expect.stringMatching(/^hsl\([\d.]+, 60%, 55%\)$/),
+            expect.stringMatching(/^hsl\([\d.]+, 60%, 55%\)$/)
         ]);
         expect(new Set(colors).size).toBe(2);
     });
