@@ -842,6 +842,7 @@ def test_confusion_matrix__run_from_another_dataset_raises(
         dataset.evaluate().confusion_matrix(run_id=run.id)
 
 
+@pytest.mark.filterwarnings("ignore:filter_by_sample_ids is deprecated:DeprecationWarning")
 def test_readback_does_not_materialize_sample_ids(
     patch_collection: None,  # noqa: ARG001
 ) -> None:

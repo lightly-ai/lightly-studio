@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Generic, Self, cast
 from uuid import UUID
@@ -237,7 +238,9 @@ class DatasetQuery(Generic[T]):
         return self
 
     def filter_by_sample_ids(self, sample_ids_subquery: SelectOfScalar[UUID]) -> Self:
-        """Restrict results to samples whose IDs appear in *sample_ids_subquery*.
+        """Deprecated: restrict the results to the samples with IDs in a subquery.
+
+        This method will be removed in a future version.
 
         Args:
             sample_ids_subquery: A subquery returning the ``sample_id`` values to keep.
@@ -248,6 +251,11 @@ class DatasetQuery(Generic[T]):
         Raises:
             ValueError: If filter_by_sample_ids() has already been called on this instance.
         """
+        warnings.warn(
+            "filter_by_sample_ids is deprecated and will be removed in a future version.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         if self._sample_ids_subquery is not None:
             raise ValueError(
                 "filter_by_sample_ids() can only be called once per DatasetQuery instance"
