@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
 from lightly_studio.core.mcap.errors import TransformNotFoundError
@@ -52,6 +53,26 @@ def test_map_pose__to_the_world_frame() -> None:
 
     assert mapped.position == pytest.approx((10.0, 0.0, 0.0), abs=1e-9)
     assert _yaw_deg(mapped.rotation) == pytest.approx(0.0, abs=1e-9)
+
+
+def test_lookup_transform__maps_points_to_the_world_frame() -> None:
+    world = _rotating_frame()
+
+    matrix = world.lookup_transform(
+        source_frame_id="base_link", target_frame_id="odom", timestamp_ns=2 * SECOND_NS
+    )
+
+    # `base_link` is rotated by 90 degrees, so its x axis is the y axis of `odom`.
+    assert matrix @ np.array([10.0, 0.0, 0.0, 1.0]) == pytest.approx([0.0, 10.0, 0.0, 1.0])
+
+
+def test_lookup_transform__raises_for_frames_that_are_not_connected() -> None:
+    world = _rotating_frame()
+
+    with pytest.raises(TransformNotFoundError):
+        world.lookup_transform(
+            source_frame_id="lidar", target_frame_id="odom", timestamp_ns=2 * SECOND_NS
+        )
 
 
 def test_map_pose__uses_the_closest_edge_out_of_the_window() -> None:

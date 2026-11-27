@@ -3,8 +3,10 @@ from __future__ import annotations
 from uuid import UUID, uuid4
 
 import pytest
+from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.core.mcap.transforms import TransformTree
 from lightly_studio.models.annotation.object_track import ObjectTrackTable
 from lightly_studio.models.dynamic_transform import DynamicTransformCreate
 from lightly_studio.models.track_quality import TrackQualityWarningRule
@@ -14,6 +16,7 @@ from lightly_studio.resolvers import (
     sequence_resolver,
 )
 from lightly_studio.services import recording_service
+from lightly_studio.services.recording_service import world_poses
 from tests.services.object_track_service import helpers
 
 _SECONDS: list[int | None] = [0, 1_000_000_000, 2_000_000_000, 3_000_000_000, 4_000_000_000]
@@ -173,6 +176,114 @@ def test_get_track_quality__world_frame(db_session: Session) -> None:
     assert [v.speed_mps for v in track_quality.values] == pytest.approx([0.0, 0.0], abs=1e-6)
 
 
+def test_get_track_quality__builds_one_transform_tree_per_tick(
+    db_session: Session, mocker: MockerFixture
+) -> None:
+    scene = helpers.create_scene(session=db_session)
+    ticks = helpers.add_sequence(session=db_session, scene=scene, timestamps=_SECONDS[:3])
+    _add_base_link_moving_in_odom(session=db_session, scene=scene, timestamps=_SECONDS[:3])
+    for number in (1, 2):
+        track = helpers.create_track(session=db_session, scene=scene, number=number)
+        for tick_id in ticks:
+            helpers.add_cuboid(
+                session=db_session, scene=scene, tick_id=tick_id, track=track, frame_id="base_link"
+            )
+    build_tree = mocker.patch.object(world_poses, "TransformTree", wraps=TransformTree)
+
+    result = recording_service.get_track_quality(
+        session=db_session,
+        dataset_id=scene.dataset_id,
+        sequence_id=_sequence_id(session=db_session, tick_id=ticks[0]),
+    )
+
+    assert result is not None
+    assert [t.in_world_frame for t in result.tracks] == [True, True]
+    # 2 tracks with 3 stored cuboids each, on 3 ticks.
+    assert build_tree.call_count == 3
+
+
+def test_get_track_quality__cuboid_without_timestamp(db_session: Session) -> None:
+    scene = helpers.create_scene(session=db_session)
+    ticks = helpers.add_sequence(
+        session=db_session, scene=scene, timestamps=[0, 1_000_000_000, None]
+    )
+    _add_base_link_moving_in_odom(session=db_session, scene=scene, timestamps=_SECONDS[:3])
+    track = helpers.create_track(session=db_session, scene=scene, number=1)
+    for tick_id, px in zip(ticks, [20.0, 15.0, 10.0]):
+        helpers.add_cuboid(
+            session=db_session,
+            scene=scene,
+            tick_id=tick_id,
+            track=track,
+            px=px,
+            frame_id="base_link",
+        )
+
+    result = recording_service.get_track_quality(
+        session=db_session,
+        dataset_id=scene.dataset_id,
+        sequence_id=_sequence_id(session=db_session, tick_id=ticks[0]),
+    )
+
+    assert result is not None
+    track_quality = result.tracks[0]
+    assert track_quality.in_world_frame is False
+    # In the stored frame, the object moves 5 m in 1 s.
+    assert track_quality.values[0].speed_mps == pytest.approx(5.0)
+
+
+def test_get_track_quality__frame_without_transform_to_the_world(db_session: Session) -> None:
+    scene = helpers.create_scene(session=db_session)
+    ticks = helpers.add_sequence(session=db_session, scene=scene, timestamps=_SECONDS[:3])
+    _add_base_link_moving_in_odom(session=db_session, scene=scene, timestamps=_SECONDS[:3])
+    track = helpers.create_track(session=db_session, scene=scene, number=1)
+    # No transform names `lidar`, so it cannot be mapped to `odom`.
+    for tick_id, px, frame_id in zip(
+        ticks, [20.0, 15.0, 10.0], ["base_link", "base_link", "lidar"]
+    ):
+        helpers.add_cuboid(
+            session=db_session,
+            scene=scene,
+            tick_id=tick_id,
+            track=track,
+            px=px,
+            frame_id=frame_id,
+        )
+
+    result = recording_service.get_track_quality(
+        session=db_session,
+        dataset_id=scene.dataset_id,
+        sequence_id=_sequence_id(session=db_session, tick_id=ticks[0]),
+    )
+
+    assert result is not None
+    track_quality = result.tracks[0]
+    assert track_quality.in_world_frame is False
+    assert [v.speed_mps for v in track_quality.values] == pytest.approx([5.0, 5.0])
+
+
+def test_get_track_quality__first_frame_without_world_frame(db_session: Session) -> None:
+    scene = helpers.create_scene(session=db_session)
+    ticks = helpers.add_sequence(session=db_session, scene=scene, timestamps=_SECONDS[:3])
+    _add_base_link_moving_in_odom(session=db_session, scene=scene, timestamps=_SECONDS[:3])
+    track = helpers.create_track(session=db_session, scene=scene, number=1)
+    for tick_id, px in zip(ticks, [20.0, 15.0, 10.0]):
+        helpers.add_cuboid(
+            session=db_session, scene=scene, tick_id=tick_id, track=track, px=px, frame_id="lidar"
+        )
+
+    result = recording_service.get_track_quality(
+        session=db_session,
+        dataset_id=scene.dataset_id,
+        sequence_id=_sequence_id(session=db_session, tick_id=ticks[0]),
+    )
+
+    assert result is not None
+    track_quality = result.tracks[0]
+    assert track_quality.in_world_frame is False
+    assert [v.speed_mps for v in track_quality.values] == pytest.approx([5.0, 5.0])
+
+
 def test_get_track_quality__sequence_outside_dataset(db_session: Session) -> None:
     scene = helpers.create_scene(session=db_session)
     ticks = helpers.add_sequence(session=db_session, scene=scene, timestamps=_SECONDS[:3])
@@ -197,6 +308,32 @@ def _source_id(session: Session, scene: helpers.Scene, name: str) -> UUID:
     )
     assert source_id is not None
     return source_id
+
+
+def _add_base_link_moving_in_odom(
+    session: Session, scene: helpers.Scene, timestamps: list[int | None]
+) -> None:
+    """`base_link` moves forward in `odom` by 5 m per second."""
+    dynamic_transform_resolver.create_many(
+        session=session,
+        rows=[
+            DynamicTransformCreate(
+                recording_id=scene.recording_id,
+                parent="odom",
+                child="base_link",
+                timestamp_ns=timestamp_ns,
+                qx=0.0,
+                qy=0.0,
+                qz=0.0,
+                qw=1.0,
+                tx=5.0 * index,
+                ty=0.0,
+                tz=0.0,
+            )
+            for index, timestamp_ns in enumerate(timestamps)
+            if timestamp_ns is not None
+        ],
+    )
 
 
 def _add_cuboids_in_sources(

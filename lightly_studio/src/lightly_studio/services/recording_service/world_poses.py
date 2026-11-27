@@ -8,6 +8,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
+import numpy as np
+from numpy.typing import NDArray
 from sqlmodel import Session
 
 from lightly_studio.core.mcap import transforms
@@ -83,16 +85,30 @@ class WorldPoses:
         """
         if source_frame_id == target_frame_id:
             return pose
+        matrix = self.lookup_transform(
+            source_frame_id=source_frame_id,
+            target_frame_id=target_frame_id,
+            timestamp_ns=timestamp_ns,
+        )
+        position, rotation = transforms.transform_pose(
+            matrix=matrix, position=pose.position, rotation=pose.rotation
+        )
+        return Pose(position=position, rotation=rotation)
+
+    def lookup_transform(
+        self, source_frame_id: str, target_frame_id: str, timestamp_ns: int
+    ) -> NDArray[np.float64]:
+        """Return the 4x4 transform from `source_frame_id` to `target_frame_id` at a capture time.
+
+        Raises:
+            TransformNotFoundError: If the frames are not connected at `timestamp_ns`.
+        """
         closest_dynamic = [
             edges.closest(timestamp_ns=timestamp_ns)
             for edges in self._dynamic_transforms_by_child.values()
         ]
         tree = TransformTree([*self._static_transforms, *closest_dynamic])
-        matrix = tree.lookup(target_frame_id=target_frame_id, source_frame_id=source_frame_id)
-        position, rotation = transforms.transform_pose(
-            matrix=matrix, position=pose.position, rotation=pose.rotation
-        )
-        return Pose(position=position, rotation=rotation)
+        return tree.lookup(target_frame_id=target_frame_id, source_frame_id=source_frame_id)
 
     def hold_in_world(self, pose: Pose, frame_id: str, from_ns: int, to_ns: int) -> Pose:
         """Return the pose at `to_ns` of an object that stands still in the world.

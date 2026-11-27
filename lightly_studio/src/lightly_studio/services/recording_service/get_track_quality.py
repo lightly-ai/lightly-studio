@@ -5,8 +5,11 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from uuid import UUID
 
+import numpy as np
+from numpy.typing import NDArray
 from sqlmodel import Session
 
+from lightly_studio.core.mcap import transforms
 from lightly_studio.core.mcap.errors import TransformNotFoundError
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DAnnotationTable
@@ -21,6 +24,44 @@ from lightly_studio.services.object_track_service.track_quality_values import Qu
 from lightly_studio.services.recording_service import world_poses
 from lightly_studio.services.recording_service.get_ticks import get_ticks
 from lightly_studio.services.recording_service.world_poses import Pose, WorldPoses
+
+
+class _CachedWorldPoses:
+    """Maps poses between frames with one transform lookup for each frame and capture time.
+
+    The cuboids of all tracks on a tick share the transforms of that tick.
+    """
+
+    def __init__(self, world: WorldPoses) -> None:
+        """Store the transforms of the recording."""
+        self._world = world
+        self._matrices: dict[tuple[str, str, int], NDArray[np.float64]] = {}
+
+    def world_frame_of(self, frame_id: str) -> str | None:
+        """Return the root frame above `frame_id`, or None if no transform names it."""
+        return self._world.world_frame_of(frame_id)
+
+    def map_pose(
+        self, pose: Pose, source_frame_id: str, target_frame_id: str, timestamp_ns: int
+    ) -> Pose:
+        """Map a pose like `WorldPoses.map_pose`.
+
+        Raises:
+            TransformNotFoundError: If the frames are not connected at `timestamp_ns`.
+        """
+        if source_frame_id == target_frame_id:
+            return pose
+        key = (source_frame_id, target_frame_id, timestamp_ns)
+        if key not in self._matrices:
+            self._matrices[key] = self._world.lookup_transform(
+                source_frame_id=source_frame_id,
+                target_frame_id=target_frame_id,
+                timestamp_ns=timestamp_ns,
+            )
+        position, rotation = transforms.transform_pose(
+            matrix=self._matrices[key], position=pose.position, rotation=pose.rotation
+        )
+        return Pose(position=position, rotation=rotation)
 
 
 def get_track_quality(
@@ -76,23 +117,24 @@ def get_track_quality(
 
 def _load_world(
     session: Session, sequence_id: UUID, timestamps_ns: Mapping[int, int | None]
-) -> WorldPoses | None:
+) -> _CachedWorldPoses | None:
     timestamps = [timestamp for timestamp in timestamps_ns.values() if timestamp is not None]
     if not timestamps:
         return None
-    return world_poses.load_world_poses(
+    world = world_poses.load_world_poses(
         session=session,
         sequence_id=sequence_id,
         start_ns=min(timestamps),
         end_ns=max(timestamps),
     )
+    return None if world is None else _CachedWorldPoses(world=world)
 
 
 def _track_quality(
     track: SequenceTrackView,
     timestamps_ns: Mapping[int, int | None],
     cuboids_by_annotation_id: Mapping[UUID, AnnotationBaseTable],
-    world: WorldPoses | None,
+    world: _CachedWorldPoses | None,
 ) -> TrackQualityView:
     stored = sorted(
         (a for a in track.annotations if not a.interpolated), key=lambda a: a.seq_number
@@ -140,7 +182,7 @@ def _details(
 
 
 def _to_world(
-    cuboids: Sequence[QualityCuboid], frame_ids: Sequence[str], world: WorldPoses
+    cuboids: Sequence[QualityCuboid], frame_ids: Sequence[str], world: _CachedWorldPoses
 ) -> list[QualityCuboid] | None:
     """Map the cuboids to the world frame of the first one, or None if that is not possible."""
     world_frame_id = world.world_frame_of(frame_ids[0])
