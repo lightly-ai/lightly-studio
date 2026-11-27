@@ -96,6 +96,33 @@ describe('buildTimeSeriesOption', () => {
         expect(yAxis.axisLabel.formatter(3.6040949535999216)).toBe('3.6');
     });
 
+    it('widens the x axis to a range marker before the first value', () => {
+        const option = buildTimeSeriesOption({
+            signals: [{ id: 'a', label: 'a', points: [{ x: 8, y: 1 }] }],
+            markers: [{ id: 'gap', x: 1, xEnd: 7, label: 'Gap' }]
+        });
+        const [xAxis] = asArray(option.xAxis) as { min: number; max: number }[];
+
+        expect([xAxis.min, xAxis.max]).toEqual([1, 8]);
+    });
+
+    it('widens the x axis to a cursor outside the values', () => {
+        const option = buildTimeSeriesOption({ signals: [sig('a')], cursorX: 5 });
+        const [xAxis] = asArray(option.xAxis) as { min: number; max: number }[];
+
+        expect([xAxis.min, xAxis.max]).toEqual([0, 5]);
+    });
+
+    it('keeps a point marker of an unknown signal out of the x axis', () => {
+        const option = buildTimeSeriesOption({
+            signals: [sig('a')],
+            markers: [{ id: 'm1', x: 9, signalId: 'unknown', label: 'Spike' }]
+        });
+        const [xAxis] = asArray(option.xAxis) as { min: number; max: number }[];
+
+        expect([xAxis.min, xAxis.max]).toEqual([0, 2]);
+    });
+
     it('breaks the line at null values', () => {
         const option = buildTimeSeriesOption({ signals: [sig('a')] });
         const line = seriesOf(option).find((series) => series.id === 'a');

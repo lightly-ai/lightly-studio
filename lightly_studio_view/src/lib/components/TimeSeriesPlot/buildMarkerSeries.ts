@@ -2,8 +2,8 @@ import type { ScatterSeriesOption } from 'echarts';
 import type { ChartGroup } from './getChartGroups';
 import type { TimeSeriesMarker, TimeSeriesSignal } from './types';
 
-// Canvas colors cannot read CSS variables. These mirror the theme: --destructive for errors
-// and Tailwind amber-500 for warnings.
+// Canvas colors cannot read CSS variables. The error color matches --destructive of the light
+// theme. The warning color is Tailwind amber-500.
 const SEVERITY_COLORS = { warning: '#f59e0b', error: 'hsl(0, 72%, 51%)' } as const;
 // Tailwind gray-200: brighter than the grid lines, distinct from the severity colors.
 const CURSOR_COLOR = '#e5e7eb';

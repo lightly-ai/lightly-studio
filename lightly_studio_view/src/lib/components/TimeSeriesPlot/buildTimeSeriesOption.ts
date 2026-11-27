@@ -44,7 +44,7 @@ export function buildTimeSeriesOption({
 }: BuildTimeSeriesOptionParams): EChartsOption {
     const charts = getChartGroups(signals, groups);
     const colors = assignSeriesColors(signals.map((signal) => signal.id));
-    const xExtent = getXExtent(signals);
+    const xExtent = getXExtent({ signals, markers, cursorX });
     const chartIndices = charts.map((_, index) => index);
     const signalsOfChart = (chart: ChartGroup) =>
         signals.filter((signal) => chart.signalIds.includes(signal.id));
@@ -110,8 +110,23 @@ function getSlotTopPx(chartIndex: number): number {
     return chartIndex * (HEADER_HEIGHT_PX + GRID_HEIGHT_PX);
 }
 
-function getXExtent(signals: readonly TimeSeriesSignal[]): { min?: number; max?: number } {
-    const xs = signals.flatMap((signal) => signal.points.map((point) => point.x));
+/** Keeps the markers and the cursor in view when they are outside the points of the signals. */
+function getXExtent({
+    signals,
+    markers,
+    cursorX
+}: Pick<BuildTimeSeriesOptionParams, 'signals' | 'cursorX'> & {
+    markers: readonly TimeSeriesMarker[];
+}): { min?: number; max?: number } {
+    const pointXs = signals.flatMap((signal) => signal.points.map((point) => point.x));
+    const signalIds = new Set(signals.map((signal) => signal.id));
+    const markerXs = markers.flatMap((marker) => {
+        if (marker.xEnd !== undefined) return [marker.x, marker.xEnd];
+        const isIgnored = marker.signalId !== undefined && !signalIds.has(marker.signalId);
+        return isIgnored ? [] : [marker.x];
+    });
+    const cursorXs = cursorX === undefined ? [] : [cursorX];
+    const xs = [...pointXs, ...markerXs, ...cursorXs];
     if (xs.length === 0) return {};
     return { min: Math.min(...xs), max: Math.max(...xs) };
 }
