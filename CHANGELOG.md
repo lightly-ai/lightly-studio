@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Label video frames with the "Smart select", "Find all instances", and "Auto-label" tools in the frame details view, as you do on images.
 - Click outside the annotations on the sample details page to clear the selected annotation. In edit mode, this works with the Selection tool.
 - Play videos slower or faster, from 0.25× to 2×, with the speed menu in the video player.
+- Check the quality of a cuboid track in the 3D workspace with the new "Track quality" panel, shown with a toggle in the header. It charts speed, size change and heading change, marks implausible values and gaps, and jumps to a frame when you click a mark. The timeline marks the same warnings on the track rows.
 
 ### Changed
 - Segmentation evaluation reports an error for annotation sources with polygons.
