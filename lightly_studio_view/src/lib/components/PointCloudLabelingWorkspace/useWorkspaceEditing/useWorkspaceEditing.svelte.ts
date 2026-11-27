@@ -10,7 +10,7 @@ import { useStartSequenceTrack } from '../useStartSequenceTrack';
 import { useExtendSequenceTrack } from '../useExtendSequenceTrack';
 import { useDeleteSequenceTrack } from '../useDeleteSequenceTrack';
 import { useUpdateCuboidClass } from '../useUpdateCuboidClass';
-import { getSequenceTracksSequenceQueryKey } from '../FrameTimeline/sequenceTracksQueryKey';
+import { invalidateSequenceTrackQueries } from '../FrameTimeline/invalidateSequenceTrackQueries';
 import { createCuboidTransformState } from '../CuboidLayer/cuboidTransformState';
 import { annotationIds } from '$lib/services/annotationIdMap';
 import { getTickDetailsSequenceQueryKey, useGlobalStorage } from '$lib/hooks';
@@ -27,13 +27,11 @@ export function useWorkspaceEditing(
     getTarget: () => CuboidTarget
 ) {
     const queryClient = useQueryClient();
-    // Track bars show which ticks have annotations, so refresh them when that changes.
+    // Track bars and track quality depend on the annotations, so refresh them when that changes.
     const refreshTracks = () =>
-        queryClient.invalidateQueries({
-            queryKey: getSequenceTracksSequenceQueryKey({
-                datasetId: getOptions().datasetId,
-                sequenceId: getOptions().sequenceId
-            })
+        invalidateSequenceTrackQueries(queryClient, {
+            datasetId: getOptions().datasetId,
+            sequenceId: getOptions().sequenceId
         });
     // Interpolation changes cuboids on other ticks too.
     const invalidateOtherTicks = () =>

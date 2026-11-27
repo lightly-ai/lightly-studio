@@ -44,7 +44,12 @@ describe('useStartSequenceTrack', () => {
             body: { annotation_id: 'annotation-1' }
         });
         const queryIds = invalidateQueries.mock.calls.map(([{ queryKey }]) => queryKey[0]._id);
-        expect(queryIds).toEqual(['getSequenceTracks', 'getTracks', 'getTickDetails']);
+        expect(queryIds).toEqual([
+            'getSequenceTracks',
+            'getTrackQuality',
+            'getTracks',
+            'getTickDetails'
+        ]);
         expect(onStarted).toHaveBeenCalledOnce();
     });
 

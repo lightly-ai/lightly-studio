@@ -161,10 +161,11 @@ describe('useWorkspaceEditing', () => {
         expect(editing.selectedCuboidId).toBeNull();
     });
 
-    it('completes the delete refresh after the tracks and ticks are refetched', async () => {
+    it('completes the delete refresh after the tracks, track quality and ticks are refetched', async () => {
         let finishTicks!: () => void;
         invalidateQueries.mockClear();
         invalidateQueries
+            .mockResolvedValueOnce(undefined)
             .mockResolvedValueOnce(undefined)
             .mockReturnValueOnce(new Promise<void>((resolve) => (finishTicks = resolve)));
         setup();
@@ -173,7 +174,7 @@ describe('useWorkspaceEditing', () => {
 
         const refreshing = refresh().then(() => (isComplete = true));
         await Promise.resolve();
-        expect(invalidateQueries).toHaveBeenCalledTimes(2);
+        expect(invalidateQueries).toHaveBeenCalledTimes(3);
         expect(isComplete).toBe(false);
         finishTicks();
         await refreshing;

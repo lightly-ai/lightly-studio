@@ -3,7 +3,7 @@ import { getTickDetailsSequenceQueryKey } from '$lib/hooks/useTickDetails/getTic
 import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 import { useReversibleActions } from '$lib/hooks/useReversibleActions';
 import { toast } from 'svelte-sonner';
-import { getSequenceTracksSequenceQueryKey } from '../FrameTimeline/sequenceTracksQueryKey';
+import { invalidateSequenceTrackQueries } from '../FrameTimeline/invalidateSequenceTrackQueries';
 
 interface Params {
     getDatasetId: () => string;
@@ -45,9 +45,7 @@ export function useDeleteSequenceTrack({ getDatasetId, getSequenceId, onDeleted 
         }
         invalidateRedo();
         const sequence = { datasetId: getDatasetId(), sequenceId: getSequenceId() };
-        void queryClient.invalidateQueries({
-            queryKey: getSequenceTracksSequenceQueryKey(sequence)
-        });
+        void invalidateSequenceTrackQueries(queryClient, sequence);
         void queryClient.invalidateQueries({ queryKey: getTickDetailsSequenceQueryKey(sequence) });
         try {
             await onDeleted();
