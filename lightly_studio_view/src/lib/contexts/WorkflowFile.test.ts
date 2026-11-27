@@ -202,3 +202,84 @@ describe('createWorkflowFileContext', () => {
         });
     });
 });
+
+describe('recordActivity', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    /** Serves the file and records the time of every heartbeat the context sends. */
+    const stubService = (file: typeof workflowFile) => {
+        const heartbeats: string[] = [];
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string, init?: RequestInit) => {
+                if (url.endsWith('/heartbeats')) {
+                    expect(url).toBe('/workflow/projects/p1/batches/b1/files/s1/heartbeats');
+                    heartbeats.push(JSON.parse(String(init?.body)).at);
+                    return Promise.resolve(new Response(null, { status: 204 }));
+                }
+                return json(file);
+            })
+        );
+        return heartbeats;
+    };
+
+    it('sends at most one heartbeat every 15 seconds while the file is editable', async () => {
+        const heartbeats = stubService(workflowFile);
+        const context = await renderLoadedContext();
+        const start = Date.parse('2026-11-17T12:00:00Z');
+        const now = vi.spyOn(Date, 'now');
+
+        for (const seconds of [0, 5, 14.9, 15, 20, 31]) {
+            now.mockReturnValue(start + seconds * 1000);
+            context.recordActivity();
+        }
+
+        expect(heartbeats).toEqual([
+            '2026-11-17T12:00:00.000Z',
+            '2026-11-17T12:00:15.000Z',
+            '2026-11-17T12:00:31.000Z'
+        ]);
+    });
+
+    it('sends nothing while the user may not edit the file', async () => {
+        const heartbeats = stubService({ ...workflowFile, can_edit: false });
+        const context = await renderLoadedContext();
+
+        context.recordActivity();
+
+        expect(heartbeats).toEqual([]);
+    });
+
+    it('sends nothing for an admin editing a file that is not their turn', async () => {
+        const heartbeats = stubService({ ...workflowFile, can_edit: true, your_turn: false });
+        const context = await renderLoadedContext();
+
+        context.recordActivity();
+
+        expect(heartbeats).toEqual([]);
+    });
+
+    it('keeps working when a heartbeat is refused', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string) =>
+                url.endsWith('/heartbeats') ? json({}, 403) : json(workflowFile)
+            )
+        );
+        const context = await renderLoadedContext();
+
+        expect(() => context.recordActivity()).not.toThrow();
+        await waitFor(() =>
+            expect(fetch).toHaveBeenCalledWith(
+                expect.stringMatching(/\/heartbeats$/),
+                expect.anything()
+            )
+        );
+        expect(screen.getByTestId('probe-state')).toHaveTextContent('in_progress');
+        await waitFor(() => expect(warn).toHaveBeenCalled());
+    });
+});

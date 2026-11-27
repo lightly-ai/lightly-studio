@@ -1,5 +1,10 @@
 import { getContext, setContext } from 'svelte';
-import { useWorkflowFile, useWorkflowFileTransition, type WorkflowFile } from '$lib/hooks';
+import {
+    sendWorkflowHeartbeat,
+    useWorkflowFile,
+    useWorkflowFileTransition,
+    type WorkflowFile
+} from '$lib/hooks';
 
 type WorkflowFileParams = Parameters<typeof useWorkflowFile>[0] extends () => infer P
     ? NonNullable<P>
@@ -8,6 +13,8 @@ type WorkflowFileParams = Parameters<typeof useWorkflowFile>[0] extends () => in
 /** URL search parameters that open a sample inside a hosted workflow batch. */
 export const WORKFLOW_PROJECT_PARAM = 'workflow_project';
 export const WORKFLOW_BATCH_PARAM = 'workflow_batch';
+/** Activity sends one heartbeat per interval; the service counts gaps up to 60 s as active. */
+const HEARTBEAT_INTERVAL_MS = 15_000;
 
 type WorkflowFileContext = {
     /** True when the sample was opened from a batch. */
@@ -34,6 +41,11 @@ type WorkflowFileContext = {
     registerNext(goToNext: () => void): () => void;
     /** Opens the next sample, if the page registered one; otherwise stays on this sample. */
     goToNext(): void;
+    /**
+     * The user worked on the canvas. Counts as active time only while it is their turn on the
+     * file and they may edit it; an admin editing someone else's file sends nothing.
+     */
+    recordActivity(): void;
 };
 
 const CONTEXT_KEY = 'workflow-file';
@@ -52,6 +64,8 @@ export function createWorkflowFileContext(
     const { mutation } = useWorkflowFileTransition(getParams);
     /** The page's → target, registered by its stepper. */
     let goToNextHandler: (() => void) | undefined;
+    /** When the last heartbeat was sent, on any file: the interval holds across file switches. */
+    let lastHeartbeatTime: number | null = null;
     const context: WorkflowFileContext = {
         get active() {
             return getParams() !== null;
@@ -94,6 +108,19 @@ export function createWorkflowFileContext(
         },
         goToNext() {
             goToNextHandler?.();
+        },
+        recordActivity() {
+            const params = getParams();
+            if (!params || query.data?.can_edit !== true || query.data.your_turn !== true) return;
+            const time = Date.now();
+            if (lastHeartbeatTime !== null && time - lastHeartbeatTime < HEARTBEAT_INTERVAL_MS) {
+                return;
+            }
+            lastHeartbeatTime = time;
+            // Active time is best effort: a lost heartbeat must not interrupt the user's work.
+            sendWorkflowHeartbeat(params, new Date(time)).catch((error: unknown) =>
+                console.warn('Could not record active time', error)
+            );
         }
     };
     setContext(CONTEXT_KEY, context);

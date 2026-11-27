@@ -84,6 +84,19 @@ export const STALE_FILE_MESSAGE = 'This file was changed by someone else';
 /** HTTP status the workflow service returns for a move the file's current state forbids. */
 const CONFLICT = 409;
 
+/** Tells the workflow service that the user worked on the file at this moment, for active time. */
+export async function sendWorkflowHeartbeat(params: WorkflowFileParams, at: Date): Promise<void> {
+    const response = await fetch(`${filePath(params)}/heartbeats`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ at: at.toISOString() })
+    });
+    if (!response.ok) {
+        throw new Error(`Could not record active time (${response.status})`);
+    }
+}
+
 /** Moves a batch file to another state; the service checks that the move and the caller are allowed. */
 export async function transitionWorkflowFile(
     params: WorkflowFileParams,

@@ -144,6 +144,7 @@ export { useStickyClass } from '$lib/hooks/useStickyClass/useStickyClass';
 export { useStickyClassName } from '$lib/hooks/useStickyClass/useStickyClassName.svelte';
 export {
     fetchWorkflowFile,
+    sendWorkflowHeartbeat,
     useWorkflowFile,
     useWorkflowFileTransition,
     type WorkflowFile

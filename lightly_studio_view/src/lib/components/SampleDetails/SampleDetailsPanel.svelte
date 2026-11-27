@@ -30,6 +30,7 @@
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
     import { useWorkflowFileContext } from '$lib/contexts/WorkflowFile.svelte';
+    import { trackCanvasActivity } from '$lib/components/Workflow/trackCanvasActivity/trackCanvasActivity';
     import { isDeleteKey, isOverlayTarget, isTextInputTarget } from '$lib/utils';
 
     const {
@@ -302,7 +303,12 @@
                 <Card className="h-full">
                     <CardContent className="h-full">
                         <div class="h-full w-full overflow-hidden">
-                            <div class="sample relative h-full w-full">
+                            <!-- Work on a batch file's canvas counts as active annotation or review time. -->
+                            <div
+                                class="sample relative h-full w-full"
+                                data-testid="sample-details-canvas"
+                                use:trackCanvasActivity={() => workflow?.recordActivity()}
+                            >
                                 {#if selectableBox}
                                     {@render selectableBox()}
                                 {:else}

@@ -443,6 +443,24 @@ describe('SampleDetailsPanel batch context', () => {
         expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
 
+    it('records the user’s activity on the canvas as work on the batch file', async () => {
+        const recordActivity = vi.fn();
+        workflow = {
+            active: true,
+            canEdit: true,
+            isError: false,
+            file: workflowFile,
+            recordActivity
+        };
+
+        render(SampleDetailsPanel, { props: defaultProps });
+        await fireEvent.pointerMove(screen.getByTestId('workflow-file-status'));
+        expect(recordActivity).not.toHaveBeenCalled();
+        await fireEvent.pointerMove(screen.getByTestId('sample-details-canvas'));
+
+        expect(recordActivity).toHaveBeenCalledOnce();
+    });
+
     it('shows the file state, whose turn it is, and why the file is read-only', () => {
         workflow = {
             active: true,

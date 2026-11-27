@@ -3,6 +3,7 @@
     import { goto } from '$app/navigation';
     import { page } from '$app/state';
     import { useMcapSequenceSummary } from '$lib/hooks';
+    import { trackCanvasActivity } from '$lib/components/Workflow/trackCanvasActivity/trackCanvasActivity';
     import PointCloudLabelingWorkspace from '$lib/components/PointCloudLabelingWorkspace/PointCloudLabelingWorkspace.svelte';
     import type { WorkspaceCrumb } from '$lib/components/PointCloudLabelingWorkspace/types';
     import { useCanNavigateDataset } from '$lib/hooks/useCanNavigateDataset/useCanNavigateDataset';
@@ -129,7 +130,12 @@
     class="flex h-full min-h-0 w-full flex-1 bg-card px-2 pb-2 pt-4"
     data-testid="point-cloud-labeling-route"
 >
-    <div class="h-full min-h-0 w-full overflow-hidden">
+    <!-- Work on a batch file's 3D canvas counts as active annotation or review time. -->
+    <div
+        class="h-full min-h-0 w-full overflow-hidden"
+        data-testid="point-cloud-canvas"
+        use:trackCanvasActivity={() => workflow.recordActivity()}
+    >
         <PointCloudLabelingWorkspace
             {datasetId}
             {collectionId}

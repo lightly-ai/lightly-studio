@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { goto } from '$app/navigation';
 import Page from './+page.svelte';
@@ -30,7 +30,8 @@ const workflowMocks = vi.hoisted(() => ({
     file: undefined as WorkflowFile | undefined,
     isError: false,
     params: [] as unknown[],
-    mutateAsync: vi.fn()
+    mutateAsync: vi.fn(),
+    sendHeartbeat: vi.fn()
 }));
 
 const authState = vi.hoisted(() => ({ role: undefined as 'labeler' | 'editor' | undefined }));
@@ -174,6 +175,7 @@ vi.mock('$lib/hooks', async () => {
                 }
             };
         },
+        sendWorkflowHeartbeat: workflowMocks.sendHeartbeat,
         useWorkflowFileTransition: () => ({
             mutation: { mutateAsync: workflowMocks.mutateAsync, isPending: false }
         }),
@@ -204,6 +206,7 @@ describe('[collection_type]/[collection_id]/mcap-sequences/[sequence_id] page', 
         authState.role = undefined;
         workflowMocks.params = [];
         workflowMocks.mutateAsync.mockResolvedValue(undefined);
+        workflowMocks.sendHeartbeat.mockResolvedValue(undefined);
     });
 
     describe('opened from a batch', () => {
@@ -229,6 +232,18 @@ describe('[collection_type]/[collection_id]/mcap-sequences/[sequence_id] page', 
             );
             await user.click(within(header).getByRole('button', { name: 'Submit for review' }));
             expect(workflowMocks.mutateAsync).toHaveBeenCalledWith('in_review');
+        });
+
+        it('records work on the 3D canvas as active time on the batch file', async () => {
+            workflowMocks.file = { ...workflowFile, sample_id: 'sequence-1' };
+            render(Page, { props: { data: mockPageData } });
+
+            await fireEvent.pointerMove(await screen.findByTestId('point-cloud-canvas'));
+
+            expect(workflowMocks.sendHeartbeat).toHaveBeenCalledWith(
+                { projectId: 'project-1', batchId: 'batch-1', sampleId: 'sequence-1' },
+                expect.any(Date)
+            );
         });
 
         it('steps through the batch in batch order when opened from the batch file list', async () => {
