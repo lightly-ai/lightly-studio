@@ -9,6 +9,7 @@
         selection: TrackQualitySelection;
         currentSeqNumber: number;
         isLoading: boolean;
+        isError: boolean;
         dock: PanelDock;
         onDockChange: (dock: PanelDock) => void;
         onHide: () => void;
@@ -20,6 +21,7 @@
         selection,
         currentSeqNumber,
         isLoading,
+        isError,
         dock,
         onDockChange,
         onHide,
@@ -32,22 +34,26 @@
             ? trackQualityToTimeSeries({ track: selection.track, quality: selection.quality })
             : undefined
     );
-    const hasValues = $derived(
-        selection.kind === 'track' && (selection.quality?.values.length ?? 0) > 0
-    );
     const emptyMessage = $derived.by(() => {
         if (selection.kind === 'none') return 'Select a cuboid to see its track.';
         if (selection.kind === 'untracked') return 'The selected cuboid is not part of a track.';
         if (isLoading) return 'Loading track quality…';
-        if (!hasValues) return 'This track has no drawn cuboids to compare.';
+        if (isError) return 'Could not load track quality.';
+        if (!selection.quality) return 'Track quality is not available yet.';
+        if (selection.quality.values.length === 0)
+            return 'This track has no drawn cuboids to compare.';
         return undefined;
     });
     const title = $derived.by(() => {
         if (selection.kind !== 'track') return '';
-        const { annotation_label_name: className, object_track_number: trackNumber } =
-            selection.track;
+        const {
+            annotation_label_name: className,
+            object_track_number: trackNumber,
+            annotation_source_name: sourceName
+        } = selection.track;
         const count = selection.quality?.warnings.length ?? 0;
-        return `${className} · Track ${trackNumber} · ${count} ${count === 1 ? 'warning' : 'warnings'}`;
+        const warnings = `${count} ${count === 1 ? 'warning' : 'warnings'}`;
+        return `${className} · Track ${trackNumber} · ${sourceName} · ${warnings}`;
     });
     const isSensorFrame = $derived(
         selection.kind === 'track' && selection.quality?.in_world_frame === false
@@ -75,9 +81,7 @@
             <p class="p-4 text-center text-sm text-muted-foreground">{emptyMessage}</p>
         {:else}
             {#if isSensorFrame}
-                <p class="pb-2 text-xs text-muted-foreground">
-                    Speed is relative to the sensor, because the recording has no world frame.
-                </p>
+                <p class="pb-2 text-xs text-muted-foreground">Speed is relative to the sensor.</p>
             {/if}
             <TimeSeriesPlot
                 {title}

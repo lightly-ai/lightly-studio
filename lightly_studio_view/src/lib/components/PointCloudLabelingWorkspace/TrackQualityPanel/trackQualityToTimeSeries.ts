@@ -76,7 +76,8 @@ function toMarker(warning: TrackQualityWarningView): TimeSeriesMarker {
         x: warning.seq_number,
         ...(isGap ? { xEnd: warning.end_seq_number } : {}),
         signalId: MARKER_SIGNAL_IDS[warning.rule],
-        label: getMarkerLabel(warning)
+        label: getMarkerLabel(warning),
+        severity: 'error'
     };
 }
 

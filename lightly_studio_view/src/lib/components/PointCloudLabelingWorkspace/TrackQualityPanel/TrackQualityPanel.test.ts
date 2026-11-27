@@ -20,11 +20,15 @@ function trackSelection(
     return { kind: 'track', track: createTrack(), quality };
 }
 
-function renderPanel(selection: TrackQualitySelection) {
+function renderPanel(
+    selection: TrackQualitySelection,
+    { isLoading = false, isError = false } = {}
+) {
     const props = {
         selection,
         currentSeqNumber: 2,
-        isLoading: false,
+        isLoading,
+        isError,
         dock: 'bottom' as const,
         onDockChange: vi.fn(),
         onHide: vi.fn(),
@@ -42,24 +46,39 @@ describe('TrackQualityPanel', () => {
         [
             trackSelection(createQuality({ speeds: [] })),
             'This track has no drawn cuboids to compare.'
+        ],
+        [
+            { kind: 'track', track: createTrack(), quality: undefined },
+            'Track quality is not available yet.'
         ]
     ] as [TrackQualitySelection, string][])('shows an empty message', (selection, message) => {
         renderPanel(selection);
         expect(screen.getByText(message)).toBeInTheDocument();
     });
 
-    it('shows the plot title with the warning count', () => {
+    it('shows a loading message while the request is pending', () => {
+        renderPanel(
+            { kind: 'track', track: createTrack(), quality: undefined },
+            { isLoading: true }
+        );
+        expect(screen.getByText('Loading track quality…')).toBeInTheDocument();
+        expect(screen.queryByText(/no drawn cuboids/)).not.toBeInTheDocument();
+    });
+
+    it('shows an error message when the request fails', () => {
+        renderPanel({ kind: 'track', track: createTrack(), quality: undefined }, { isError: true });
+        expect(screen.getByText('Could not load track quality.')).toBeInTheDocument();
+        expect(screen.queryByText(/no drawn cuboids/)).not.toBeInTheDocument();
+    });
+
+    it('shows the plot title with the annotation source and the warning count', () => {
         renderPanel(trackSelection());
-        expect(screen.getByText('car · Track 7 · 2 warnings')).toBeInTheDocument();
+        expect(screen.getByText('car · Track 7 · Predictions · 2 warnings')).toBeInTheDocument();
     });
 
     it('shows the sensor frame note without a world frame', () => {
         renderPanel(trackSelection(createQuality({ in_world_frame: false })));
-        expect(
-            screen.getByText(
-                'Speed is relative to the sensor, because the recording has no world frame.'
-            )
-        ).toBeInTheDocument();
+        expect(screen.getByText('Speed is relative to the sensor.')).toBeInTheDocument();
     });
 
     it('hides the panel with the X', async () => {

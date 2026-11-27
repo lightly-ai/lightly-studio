@@ -48,7 +48,13 @@ describe('trackQualityToTimeSeries', () => {
         const quality = createQuality({ warnings: [createWarning()] });
         const { markers, targets } = trackQualityToTimeSeries({ track, quality });
         expect(markers).toEqual([
-            { id: 'speed_spike:3', x: 3, signalId: 'speed', label: 'Speed jump' }
+            {
+                id: 'speed_spike:3',
+                x: 3,
+                signalId: 'speed',
+                label: 'Speed jump',
+                severity: 'error'
+            }
         ]);
         expect(targets.get('speed_spike:3')).toEqual({ seqNumber: 3, annotationId: 'a-pred-3' });
     });
@@ -69,7 +75,13 @@ describe('trackQualityToTimeSeries', () => {
             track,
             quality: createQuality({ warnings: [warning] })
         });
-        expect(markers[0]).toEqual({ id: 'gap:4', x: 4, xEnd: 9, label: 'Gap of 6 frames' });
+        expect(markers[0]).toEqual({
+            id: 'gap:4',
+            x: 4,
+            xEnd: 9,
+            label: 'Gap of 6 frames',
+            severity: 'error'
+        });
         expect(markers[0].signalId).toBeUndefined();
         expect(targets.get('gap:4')).toEqual({ seqNumber: 4, annotationId: null });
     });

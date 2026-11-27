@@ -187,6 +187,7 @@
                 selection={trackQualitySelection}
                 currentSeqNumber={layout.workspace.currentTick}
                 isLoading={trackQuality.query.isPending}
+                isError={trackQuality.query.isError}
                 dock={layout.trackQualityDock}
                 onDockChange={layout.onTrackQualityDockChange}
                 onHide={trackQualityPane.toggle}
