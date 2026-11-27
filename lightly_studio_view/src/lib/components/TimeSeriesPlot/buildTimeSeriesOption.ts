@@ -24,6 +24,8 @@ interface BuildTimeSeriesOptionParams {
     markers?: readonly TimeSeriesMarker[];
     cursorX?: number;
     formatX?: (x: number) => string;
+    /** Smallest step between x axis ticks, e.g. 1 for frame numbers. */
+    xMinInterval?: number;
 }
 
 /** Returns the canvas height for the given number of charts. */
@@ -37,7 +39,8 @@ export function buildTimeSeriesOption({
     groups = [],
     markers = [],
     cursorX,
-    formatX = (x) => formatFloat(x)
+    formatX = (x) => formatFloat(x),
+    xMinInterval
 }: BuildTimeSeriesOptionParams): EChartsOption {
     const charts = getChartGroups(signals, groups);
     const colors = assignSeriesColors(signals.map((signal) => signal.id));
@@ -68,6 +71,7 @@ export function buildTimeSeriesOption({
             type: 'value',
             gridIndex: index,
             ...xExtent,
+            minInterval: xMinInterval,
             axisLabel: {
                 ...CHART_AXIS_LABEL,
                 show: index === charts.length - 1,

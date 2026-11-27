@@ -190,4 +190,14 @@ describe('buildTimeSeriesOption', () => {
 
         expect(xAxis.axisLabel.formatter(4)).toBe('Frame 5');
     });
+
+    it('passes xMinInterval to every x axis', () => {
+        const option = buildTimeSeriesOption({
+            signals: [sig('a', 'g1'), sig('b', 'g2')],
+            xMinInterval: 1
+        });
+        const xAxes = asArray(option.xAxis) as { minInterval?: number }[];
+
+        expect(xAxes.map((axis) => axis.minInterval)).toEqual([1, 1]);
+    });
 });

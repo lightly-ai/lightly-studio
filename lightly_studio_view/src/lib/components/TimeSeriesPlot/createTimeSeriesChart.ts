@@ -24,6 +24,10 @@ echarts.use([
     CanvasRenderer
 ]);
 
+const REPLACED_COMPONENTS = ['title', 'legend', 'grid', 'xAxis', 'yAxis', 'series'];
+// A pointer that moves farther than this between mousedown and click pans the zoom.
+const DRAG_THRESHOLD_PX = 4;
+
 interface CreateTimeSeriesChartOptions {
     /** Element the chart mounts into; also observed for resizes. */
     container: HTMLDivElement;
@@ -42,8 +46,8 @@ interface TimeSeriesChartSetup {
     destroy: () => void;
 }
 
-/** The subset of a zrender pointer event that the click handler reads. */
-interface CanvasClickEvent {
+/** The subset of a zrender pointer event that the click handlers read. */
+interface CanvasPointerEvent {
     offsetX: number;
     offsetY: number;
 }
@@ -73,11 +77,19 @@ function setupClickListeners(chart: echarts.ECharts, options: CreateTimeSeriesCh
         isMarkerClick = true;
         options.onMarkerClick(markerId);
     });
-    chart.getZr().on('click', (event: CanvasClickEvent) => {
+    let pressOffsetX = 0;
+    let pressOffsetY = 0;
+    chart.getZr().on('mousedown', (event: CanvasPointerEvent) => {
+        pressOffsetX = event.offsetX;
+        pressOffsetY = event.offsetY;
+    });
+    chart.getZr().on('click', (event: CanvasPointerEvent) => {
         if (isMarkerClick) {
             isMarkerClick = false;
             return;
         }
+        const dragDistance = Math.hypot(event.offsetX - pressOffsetX, event.offsetY - pressOffsetY);
+        if (dragDistance > DRAG_THRESHOLD_PX) return;
         const x = pixelToX(chart, [event.offsetX, event.offsetY], options.getChartCount());
         if (x !== undefined) options.onXClick(x);
     });
@@ -101,4 +113,15 @@ function pixelToX(
         return x;
     }
     return undefined;
+}
+
+/**
+ * Replaces the charts, axes and series but merges the zoom, so that the zoom window stays when
+ * the cursor or the data changes.
+ */
+export function setTimeSeriesOption(
+    chart: echarts.ECharts,
+    option: echarts.EChartsCoreOption
+): void {
+    chart.setOption(option, { replaceMerge: REPLACED_COMPONENTS });
 }

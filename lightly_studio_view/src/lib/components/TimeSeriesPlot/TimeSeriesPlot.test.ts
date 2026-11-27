@@ -4,11 +4,11 @@ import TimeSeriesPlot from './TimeSeriesPlot.svelte';
 import type { TimeSeriesMarker, TimeSeriesSignal } from './types';
 
 type ChartClickHandler = (params: { data?: unknown }) => void;
-type CanvasClickHandler = (event: { offsetX: number; offsetY: number }) => void;
+type CanvasPointerHandler = (event: { offsetX: number; offsetY: number }) => void;
 
 const echartsMock = vi.hoisted(() => {
     let chartClickHandler: ChartClickHandler | undefined;
-    let canvasClickHandler: CanvasClickHandler | undefined;
+    const canvasHandlers = new Map<string, CanvasPointerHandler>();
     const instance = {
         setOption: vi.fn(),
         resize: vi.fn(),
@@ -19,15 +19,17 @@ const echartsMock = vi.hoisted(() => {
             if (event === 'click') chartClickHandler = handler;
         }),
         getZr: () => ({
-            on: vi.fn((event: string, handler: CanvasClickHandler) => {
-                if (event === 'click') canvasClickHandler = handler;
+            on: vi.fn((event: string, handler: CanvasPointerHandler) => {
+                canvasHandlers.set(event, handler);
             })
         })
     };
     return {
         init: vi.fn(() => instance),
         clickChart: (params: { data?: unknown }) => chartClickHandler?.(params),
-        clickCanvas: () => canvasClickHandler?.({ offsetX: 10, offsetY: 10 })
+        pressCanvas: (offsetX: number) =>
+            canvasHandlers.get('mousedown')?.({ offsetX, offsetY: 10 }),
+        clickCanvas: (offsetX = 10) => canvasHandlers.get('click')?.({ offsetX, offsetY: 10 })
     };
 });
 
@@ -99,8 +101,19 @@ describe('TimeSeriesPlot', () => {
         const onXClick = vi.fn();
         render(TimeSeriesPlot, { props: { ...defaultProps, onXClick } });
 
-        echartsMock.clickCanvas();
+        echartsMock.pressCanvas(10);
+        echartsMock.clickCanvas(10);
 
         expect(onXClick).toHaveBeenCalledWith(1);
+    });
+
+    it('does not call onXClick after a drag in a chart', () => {
+        const onXClick = vi.fn();
+        render(TimeSeriesPlot, { props: { ...defaultProps, onXClick } });
+
+        echartsMock.pressCanvas(10);
+        echartsMock.clickCanvas(60);
+
+        expect(onXClick).not.toHaveBeenCalled();
     });
 });

@@ -5,7 +5,7 @@
         getChartGroups,
         getPlotHeightPx
     } from './buildTimeSeriesOption';
-    import { createTimeSeriesChart } from './createTimeSeriesChart';
+    import { createTimeSeriesChart, setTimeSeriesOption } from './createTimeSeriesChart';
     import { findNearestX } from './findNearestX';
     import type { TimeSeriesGroup, TimeSeriesMarker, TimeSeriesSignal } from './types';
 
@@ -18,6 +18,8 @@
         cursorX?: number;
         /** Formats the x axis labels and the tooltip header. */
         formatX?: (x: number) => string;
+        /** Smallest step between x axis ticks, e.g. 1 for frame numbers. */
+        xMinInterval?: number;
         onMarkerClick?: (marker: TimeSeriesMarker) => void;
         /** Called with the nearest x of the data on a click in a chart. */
         onXClick?: (x: number) => void;
@@ -31,6 +33,7 @@
         markers = [],
         cursorX,
         formatX,
+        xMinInterval,
         onMarkerClick,
         onXClick,
         class: className
@@ -62,9 +65,9 @@
 
     $effect(() => {
         if (!chart) return;
-        chart.setOption(
-            buildTimeSeriesOption({ signals, groups, markers, cursorX, formatX }),
-            true
+        setTimeSeriesOption(
+            chart,
+            buildTimeSeriesOption({ signals, groups, markers, cursorX, formatX, xMinInterval })
         );
     });
 </script>
