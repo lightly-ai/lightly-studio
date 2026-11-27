@@ -24,6 +24,7 @@ from lightly_studio.api.routes.mcap_sequences.get_tick_ego_position import (
 )
 from lightly_studio.api.routes.mcap_sequences.get_tick_tags import get_tick_tags_router
 from lightly_studio.api.routes.mcap_sequences.get_ticks import get_ticks_router
+from lightly_studio.api.routes.mcap_sequences.get_track_quality import get_track_quality_router
 from lightly_studio.api.routes.mcap_sequences.start_sequence_track import (
     start_sequence_track_router,
 )
@@ -39,6 +40,7 @@ mcap_sequences_router.include_router(get_tick_ego_position_router)
 mcap_sequences_router.include_router(get_tick_tags_router)
 mcap_sequences_router.include_router(get_tick_data_router)
 mcap_sequences_router.include_router(get_sequence_tracks_router)
+mcap_sequences_router.include_router(get_track_quality_router)
 mcap_sequences_router.include_router(start_sequence_track_router)
 mcap_sequences_router.include_router(extend_sequence_track_router)
 mcap_sequences_router.include_router(delete_sequence_track_router)
