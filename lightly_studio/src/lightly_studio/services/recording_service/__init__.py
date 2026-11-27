@@ -13,6 +13,7 @@ from lightly_studio.services.recording_service.get_tick_tags import get_tick_tag
 from lightly_studio.services.recording_service.get_ticks import (
     get_ticks,
 )
+from lightly_studio.services.recording_service.get_track_quality import get_track_quality
 from lightly_studio.services.recording_service.start_sequence_track import start_sequence_track
 
 __all__ = [
@@ -25,5 +26,6 @@ __all__ = [
     "get_tick_ego_position",
     "get_tick_tags",
     "get_ticks",
+    "get_track_quality",
     "start_sequence_track",
 ]
