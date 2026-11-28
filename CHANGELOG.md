@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Label video frames with the "Smart select", "Find all instances", and "Auto-label" tools in the frame details view, as you do on images.
 - Click outside the annotations on the sample details page to clear the selected annotation. In edit mode, this works with the Selection tool.
 - Play videos slower or faster, from 0.25× to 2×, with the speed menu in the video player.
+- Python SDK: Label images in the GUI with your own model. Subclass `ls.LabelingModel`, register it with `ls.register_labeling_model`, and run it with the "Auto-label" tool.
+- Python SDK: Run your labeling model on a remote server. Serve it with `lightly_studio_serve.serve(labeling_model=...)` and connect a dataset with `ls.register_remote_labeling_model`.
 
 ### Changed
 - Segmentation evaluation reports an error for annotation sources with polygons.
