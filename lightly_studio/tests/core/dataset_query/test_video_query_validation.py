@@ -6,6 +6,7 @@ from lightly_studio.errors import QueryExprError
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.image import ImageTable
 from lightly_studio.models.query_expr import (
+    AndExpr,
     ClassificationMatchExpr,
     EqualityComparisonOperator,
     FieldRef,
@@ -14,6 +15,8 @@ from lightly_studio.models.query_expr import (
     ObjectDetectionMatchExpr,
     OrdinalComparisonOperator,
     OrdinalFloatExpr,
+    OrExpr,
+    PolygonMatchExpr,
     QueryExpr,
     SampleEvaluationMatchExpr,
     StringExpr,
@@ -122,3 +125,45 @@ def test_video_frame_scope__non_frame_field(table: str) -> None:
     expr = StringExpr(field=field, operator=EqualityComparisonOperator.EQ, value="a")
     with pytest.raises(QueryExprError, match="video_frame and parent_video fields"):
         query_translation.to_match_expression(expr=expr, sample_type=SampleType.VIDEO_FRAME)
+
+
+@pytest.mark.parametrize(
+    "table", ["classification", "object_detection", "segmentation_mask", "polygon"]
+)
+@pytest.mark.parametrize("sample_type", [None, SampleType.IMAGE, SampleType.VIDEO])
+def test_annotation_field_outside_annotation_query(
+    table: str, sample_type: SampleType | None
+) -> None:
+    field = StringExpr(
+        field=FieldRef(table=table, name="class_name"),
+        operator=EqualityComparisonOperator.EQ,
+        value="cat",
+    )
+    for expr in (
+        field,
+        AndExpr(children=[field]),
+        OrExpr(children=[field]),
+        NotExpr(child=field),
+    ):
+        with pytest.raises(QueryExprError, match=rf"{table}\.class_name requires its annotation"):
+            query_translation.to_match_expression(expr=expr, sample_type=sample_type)
+
+
+def test_annotation_field_inside_other_annotation_query() -> None:
+    field = StringExpr(
+        field=FieldRef(table="polygon", name="class_name"),
+        operator=EqualityComparisonOperator.EQ,
+        value="cat",
+    )
+    with pytest.raises(QueryExprError, match=r"polygon\.class_name requires its annotation"):
+        query_translation.to_match_expression(expr=ObjectDetectionMatchExpr(subexpr=field))
+
+
+def test_annotation_field_inside_annotation_query() -> None:
+    field = StringExpr(
+        field=FieldRef(table="polygon", name="class_name"),
+        operator=EqualityComparisonOperator.EQ,
+        value="cat",
+    )
+    expr = PolygonMatchExpr(subexpr=NotExpr(child=field))
+    query_translation.to_match_expression(expr=expr, sample_type=SampleType.IMAGE)

@@ -11,7 +11,7 @@ from sqlmodel import Session
 from sqlmodel.sql.expression import SelectOfScalar
 from typing_extensions import TypeVar  # default= needs Python 3.13.
 
-from lightly_studio.core.dataset_query import transport_query
+from lightly_studio.core.dataset_query import annotation_scope_validation, transport_query
 from lightly_studio.core.dataset_query.match_expression import MatchExpression
 from lightly_studio.core.dataset_query.order_by import OrderByExpression
 from lightly_studio.core.image.image_sample import ImageSample
@@ -209,10 +209,12 @@ class DatasetQuery(Generic[T]):
             Self for method chaining.
 
         Raises:
-            ValueError: If match() has already been called on this instance.
+            ValueError: If match() has already been called on this instance, or if an
+                annotation field is outside its annotation query.
         """
         if self.match_expression is not None:
             raise ValueError("match() can only be called once per DatasetQuery instance")
+        annotation_scope_validation.validate(match_expression=match_expression)
 
         self.match_expression = match_expression
         return self
