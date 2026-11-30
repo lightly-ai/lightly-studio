@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 import pytest
 from sqlmodel import Session
 
+from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
+from lightly_studio.core.dataset_query.order_by import OrderByMetadataField
 from lightly_studio.errors import QueryExprError
+from lightly_studio.metadata.gps_coordinate import GPSCoordinate
 from lightly_studio.models.query_expr import (
     FieldRef,
     IntegerExpr,
@@ -13,17 +18,32 @@ from lightly_studio.models.query_expr import (
 )
 from lightly_studio.models.sample_query import (
     EvaluationMetricSortKey,
+    ImageSampleRecord,
+    MetadataRecord,
     SampleInclude,
     SampleQueryRequest,
     SortKey,
 )
 from lightly_studio.models.sort_direction import SortDirection
-from lightly_studio.resolvers import tag_resolver
+from lightly_studio.resolvers import metadata_resolver, tag_resolver
 from lightly_studio.services.sample_services import sample_query_cursor, sample_query_service
-from tests.helpers_resolvers import create_collection, create_image, create_tag
+from tests.helpers_resolvers import (
+    create_annotation,
+    create_annotation_label,
+    create_caption,
+    create_collection,
+    create_image,
+    create_tag,
+)
+from tests.resolvers.evaluation_sample_metric_resolver.helpers import (
+    SampleMetricStub,
+    create_run,
+    create_sample_metrics,
+)
 
 WIDTH = FieldRef(table="image", name="width")
 FILE_NAME = FieldRef(table="image", name="file_name")
+SCORE = FieldRef(table="metadata", name="score")
 
 
 def test_query_samples__filter_and_sort(db_session: Session) -> None:
@@ -117,6 +137,112 @@ def test_query_samples__include_tags(db_session: Session) -> None:
     assert {s.file_name: s.tags for s in page.samples} == {"a.png": ["a", "b"], "b.png": []}
 
 
+def test_query_samples__include_metadata(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.png")
+    create_image(session=db_session, collection_id=collection_id, file_path_abs="/b.png")
+    metadata_resolver.bulk_update_metadata(
+        session=db_session,
+        sample_metadata=[(image.sample_id, {"score": 3, "gps": GPSCoordinate(lat=1.5, lon=2.5)})],
+    )
+    request = SampleQueryRequest(include=[SampleInclude.METADATA])
+
+    page = sample_query_service.query_samples(
+        session=db_session, collection_id=collection_id, request=request
+    )
+
+    assert {s.file_name: s.metadata for s in page.samples} == {
+        "a.png": MetadataRecord(
+            data={"score": 3, "gps": {"lat": 1.5, "lon": 2.5}},
+            metadata_schema={"score": "integer", "gps": "gps_coordinate"},
+        ),
+        "b.png": MetadataRecord(data={}, metadata_schema={}),
+    }
+    assert page.samples[0].tags is None
+
+
+def test_query_samples__include_metadata__copies_values(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    metadata_resolver.bulk_update_metadata(
+        session=db_session,
+        sample_metadata=[(image.sample_id, {"gps": GPSCoordinate(lat=1.5, lon=2.5)})],
+    )
+    # The session keeps a row only while a reference to it exists.
+    [row] = metadata_resolver.get_by_sample_ids(session=db_session, sample_ids=[image.sample_id])
+    request = SampleQueryRequest(include=[SampleInclude.METADATA])
+    page = sample_query_service.query_samples(
+        session=db_session, collection_id=collection_id, request=request
+    )
+    metadata = page.samples[0].metadata
+    assert metadata is not None
+
+    metadata.data["gps"]["lat"] = 0.0
+    metadata.metadata_schema["gps"] = "string"
+
+    assert row.data == {"gps": {"lat": 1.5, "lon": 2.5}}
+    assert row.metadata_schema == {"gps": "gps_coordinate"}
+
+
+def test_query_samples__include_captions(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.png")
+    create_image(session=db_session, collection_id=collection_id, file_path_abs="/b.png")
+    for text in ["a cat", "a dog"]:
+        create_caption(
+            session=db_session,
+            collection_id=collection_id,
+            parent_sample_id=image.sample_id,
+            text=text,
+        )
+    request = SampleQueryRequest(include=[SampleInclude.CAPTIONS])
+
+    page = sample_query_service.query_samples(
+        session=db_session, collection_id=collection_id, request=request
+    )
+
+    texts = {
+        s.file_name: None if s.captions is None else sorted(c.text for c in s.captions)
+        for s in page.samples
+    }
+    assert texts == {"a.png": ["a cat", "a dog"], "b.png": []}
+
+
+def test_query_samples__include_annotations(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.png")
+    create_image(session=db_session, collection_id=collection_id, file_path_abs="/b.png")
+    label = create_annotation_label(
+        session=db_session, root_collection_id=collection_id, label_name="cat"
+    )
+    create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_data={"x": 1, "y": 2, "width": 3, "height": 4},
+    )
+    request = SampleQueryRequest(include=[SampleInclude.ANNOTATIONS])
+
+    page = sample_query_service.query_samples(
+        session=db_session, collection_id=collection_id, request=request
+    )
+
+    annotations = {s.file_name: s.annotations for s in page.samples}
+    assert annotations["b.png"] == []
+    [annotation] = annotations["a.png"] or []
+    assert annotation.annotation_label.annotation_label_name == "cat"
+    assert annotation.object_detection_details is not None
+    assert annotation.object_detection_details.width == 3
+
+
+def test_include_loaders__cover_all_include_values() -> None:
+    include_values = {include.value for include in SampleInclude}
+
+    assert set(sample_query_service._INCLUDE_LOADERS) == set(SampleInclude)
+    assert include_values <= set(ImageSampleRecord.model_fields)
+
+
 def test_query_samples__cursor_of_other_sort__raises(db_session: Session) -> None:
     collection_id = create_collection(session=db_session).collection_id
     for path in ["/a.png", "/b.png"]:
@@ -175,45 +301,130 @@ def test_query_samples__cursor_values_not_valid__raises(
         )
 
 
-@pytest.mark.parametrize(
-    ("request_", "error"),
-    [
-        (SampleQueryRequest(include=[SampleInclude.METADATA]), ValueError),
-        (
-            SampleQueryRequest(sort=[SortKey(field=FieldRef(table="video", name="fps"))]),
-            QueryExprError,
+def test_query_samples__unknown_sort_field__raises(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    request = SampleQueryRequest(sort=[SortKey(field=FieldRef(table="video", name="fps"))])
+
+    with pytest.raises(QueryExprError):
+        sample_query_service.query_samples(
+            session=db_session, collection_id=collection_id, request=request
+        )
+
+
+@pytest.mark.parametrize("direction", [SortDirection.asc, SortDirection.desc])
+def test_query_samples__metadata_sort__pages_in_order_of_sql_path(
+    db_session: Session, direction: SortDirection
+) -> None:
+    collection = create_collection(session=db_session)
+    images = [
+        create_image(session=db_session, collection_id=collection.collection_id, file_path_abs=p)
+        for p in ["/a.png", "/b.png", "/c.png", "/d.png", "/e.png"]
+    ]
+    metadata_resolver.bulk_update_metadata(
+        session=db_session,
+        sample_metadata=[
+            (images[0].sample_id, {"score": 3}),
+            (images[1].sample_id, {"score": 10}),
+            (images[2].sample_id, {"score": 3}),
+            (images[3].sample_id, {"other": 1}),
+        ],
+    )
+    order_by = OrderByMetadataField(field_name="score")
+    sql_query = DatasetQuery(dataset=collection, session=db_session).order_by(
+        order_by.asc() if direction == SortDirection.asc else order_by.desc()
+    )
+    request = SampleQueryRequest(sort=[SortKey(field=SCORE, direction=direction)], limit=2)
+
+    sample_ids = _all_sample_ids(
+        session=db_session, collection_id=collection.collection_id, request=request
+    )
+
+    assert sample_ids == [sample.sample_id for sample in sql_query]
+
+
+def test_query_samples__evaluation_metric_sort(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    low, high, missing = (
+        create_image(session=db_session, collection_id=collection_id, file_path_abs=path)
+        for path in ["/low.png", "/high.png", "/missing.png"]
+    )
+    run = create_run(session=db_session, collection_id=collection_id, name="run")
+    create_sample_metrics(
+        session=db_session,
+        run_id=run.id,
+        sample_metrics=[
+            SampleMetricStub(sample_id=low.sample_id, metrics={"miou": 0.2}),
+            SampleMetricStub(sample_id=high.sample_id, metrics={"miou": 0.8}),
+        ],
+    )
+    sort_key = EvaluationMetricSortKey(
+        run_name="run", metric_name="miou", direction=SortDirection.desc
+    )
+    request = SampleQueryRequest(sort=[sort_key], limit=1, offset=1)
+
+    sample_ids = _all_sample_ids(session=db_session, collection_id=collection_id, request=request)
+
+    assert sample_ids == [low.sample_id, missing.sample_id]
+
+
+def test_query_samples__offset_paging_with_unknown_sort_field__raises(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    request = SampleQueryRequest(
+        sort=[SortKey(field=SCORE), SortKey(field=FieldRef(table="video", name="fps"))]
+    )
+
+    with pytest.raises(QueryExprError, match=r"Unknown sort field: video\.fps"):
+        sample_query_service.query_samples(
+            session=db_session, collection_id=collection_id, request=request
+        )
+
+
+def test_get_sample_ids(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    images = [
+        create_image(session=db_session, collection_id=collection_id, file_path_abs=p, width=w)
+        for p, w in [("/a.png", 10), ("/b.png", 40), ("/c.png", 30), ("/d.png", 20)]
+    ]
+    request = SampleQueryRequest(
+        query_expr=QueryExpr(
+            match_expr=IntegerExpr(field=WIDTH, operator=OrdinalComparisonOperator.GT, value=15)
         ),
-    ],
-)
-def test_query_samples__not_supported__raises(
-    db_session: Session, request_: SampleQueryRequest, error: type[Exception]
-) -> None:
+        sort=[SortKey(field=WIDTH, direction=SortDirection.desc)],
+        offset=1,
+    )
+
+    sample_ids = sample_query_service.get_sample_ids(
+        session=db_session, collection_id=collection_id, request=request, limit=1
+    )
+
+    assert sample_ids == [images[2].sample_id]
+
+
+def test_get_images(db_session: Session) -> None:
     collection_id = create_collection(session=db_session).collection_id
+    create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.png")
+    db_session.expire_all()
 
-    with pytest.raises(error):
-        sample_query_service.query_samples(
-            session=db_session, collection_id=collection_id, request=request_
+    images = sample_query_service.get_images(
+        session=db_session, collection_id=collection_id, request=SampleQueryRequest(), limit=None
+    )
+
+    assert [image.file_path_abs for image in images] == ["/a.png"]
+    assert "sample" in vars(images[0])
+
+
+def _all_sample_ids(
+    session: Session, collection_id: UUID, request: SampleQueryRequest
+) -> list[UUID]:
+    sample_ids = []
+    while True:
+        page = sample_query_service.query_samples(
+            session=session, collection_id=collection_id, request=request
         )
-
-
-@pytest.mark.parametrize(
-    ("sort_key", "message"),
-    [
-        (SortKey(field=FieldRef(table="metadata", name="weather")), "by metadata"),
-        (EvaluationMetricSortKey(run_name="run", metric_name="miou"), "by an evaluation metric"),
-    ],
-)
-def test_query_samples__sort_without_keyset__raises(
-    db_session: Session, sort_key: SortKey | EvaluationMetricSortKey, message: str
-) -> None:
-    collection_id = create_collection(session=db_session).collection_id
-
-    with pytest.raises(QueryExprError, match=f"Sorting {message} is not supported yet"):
-        sample_query_service.query_samples(
-            session=db_session,
-            collection_id=collection_id,
-            request=SampleQueryRequest(sort=[sort_key]),
-        )
+        sample_ids += [sample.sample_id for sample in page.samples]
+        if page.next_cursor is None:
+            return sample_ids
+        request = request.model_copy(update={"cursor": page.next_cursor, "offset": 0})
 
 
 def _width_filter(table: str) -> IntegerExpr:

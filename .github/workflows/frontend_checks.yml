@@ -1,0 +1,94 @@
+name: Frontend Checks
+
+on:
+  workflow_call:
+  # E2E handles ready PRs. If conversion to draft cancels E2E, validate the build here.
+  pull_request:
+    types: [converted_to_draft]
+
+env:
+  NODE_OPTIONS: --max-old-space-size=4096
+
+jobs:
+  check-typescript:
+    name: Static Checks Typescript
+    if: >-
+      github.event.action != 'converted_to_draft' ||
+      (!contains(github.event.pull_request.labels.*.name, 'run-e2e') &&
+      !contains(github.event.pull_request.labels.*.name, 'run-e2e-merge-queue'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+        with:
+          fetch-tags: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+          submodules: recursive
+
+      - name: Set Up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Set Up uv
+        uses: astral-sh/setup-uv@v10.0.1
+        with:
+          version: "0.13.6"
+          python-version: "3.11"
+          enable-cache: true
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Set Up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: lightly_studio_view/.nvmrc
+          cache: npm
+          cache-dependency-path: lightly_studio_view/package-lock.json
+
+      - name: Install LightlyStudio dependencies
+        working-directory: lightly_studio
+        run: make install-optional-deps
+
+      - name: Export schema and generate version file from backend
+        working-directory: lightly_studio
+        run: |
+          make export-schema
+          make export-version
+
+      # E2E owns the build except on unlabeled drafts or a standalone Unit dispatch.
+      - name: Look up frontend build
+        id: cache-build
+        if: >-
+          github.event_name == 'workflow_dispatch' ||
+          (github.event.pull_request.draft == true &&
+          !contains(github.event.pull_request.labels.*.name, 'run-e2e') &&
+          !contains(github.event.pull_request.labels.*.name, 'run-e2e-merge-queue'))
+        uses: ./.github/actions/frontend-build-cache
+
+      - name: Install frontend dependencies
+        working-directory: lightly_studio_view
+        run: npm ci
+
+      - name: Build frontend on cache miss
+        id: build
+        if: steps.cache-build.outcome == 'success' && steps.cache-build.outputs.cache-hit != 'true'
+        working-directory: lightly_studio_view
+        run: npm run build
+
+      - name: Save frontend build for E2E
+        if: github.event_name == 'workflow_dispatch' && steps.build.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: lightly_studio_view/build
+          key: ${{ steps.cache-build.outputs.cache-key }}
+
+      # npm run build already runs both generators through prebuild.
+      - name: Generate sources for static checks
+        if: steps.build.outcome == 'skipped'
+        working-directory: lightly_studio_view
+        run: |
+          npm run generate-language
+          npm run generate-api-client
+
+      - name: Make static checks
+        working-directory: lightly_studio_view
+        run: make static-checks
