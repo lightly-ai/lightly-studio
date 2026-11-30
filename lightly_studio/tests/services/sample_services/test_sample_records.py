@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from uuid import uuid4
+
+import pytest
 from sqlalchemy import event
 from sqlmodel import Session
 
@@ -30,6 +33,39 @@ from tests.helpers_resolvers import (
     create_tag,
 )
 from tests.resolvers.video.helpers import VideoStub, create_video, create_video_with_frames
+
+
+def test_get_records(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image_a = create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.png")
+    image_b = create_image(session=db_session, collection_id=collection_id, file_path_abs="/b.png")
+
+    records = sample_records.get_records(
+        session=db_session,
+        sample_type=SampleType.IMAGE,
+        sample_ids=[image_b.sample_id, uuid4(), image_a.sample_id],
+        include=[],
+    )
+
+    assert [record.sample_id for record in records] == [image_b.sample_id, image_a.sample_id]
+
+
+def test_get_records__other_sample_type(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+
+    records = sample_records.get_records(
+        session=db_session, sample_type=SampleType.VIDEO, sample_ids=[image.sample_id], include=[]
+    )
+
+    assert records == []
+
+
+def test_get_records__sample_type_without_records(db_session: Session) -> None:
+    with pytest.raises(ValueError, match="Samples of type caption have no records"):
+        sample_records.get_records(
+            session=db_session, sample_type=SampleType.CAPTION, sample_ids=[], include=[]
+        )
 
 
 def test_to_records__image(db_session: Session) -> None:

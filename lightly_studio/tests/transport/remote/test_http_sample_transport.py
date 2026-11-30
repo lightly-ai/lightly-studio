@@ -20,6 +20,12 @@ class TestHttpSampleTransport:
         with pytest.raises(NotImplementedError):
             transport.get_by_ids(sample_ids=[])
 
+    def test_get_records(self, test_client: TestClient) -> None:
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        with pytest.raises(NotImplementedError, match="Getting sample records over HTTP"):
+            transport.get_records(sample_type=SampleType.IMAGE, sample_ids=[uuid4()], include=[])
+
     def test_query(self, test_client: TestClient, db_session: Session) -> None:
         collection_id = create_collection(session=db_session).collection_id
         for path in ["/a.png", "/b.png"]:

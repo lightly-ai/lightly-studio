@@ -8,6 +8,7 @@ from uuid import UUID
 
 from sqlmodel import Session
 
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.group import GroupTable
 from lightly_studio.models.image import ImageTable
 from lightly_studio.models.mcap import McapTable
@@ -26,6 +27,13 @@ from lightly_studio.services.sample_services import sample_query_service
 
 SampleRow = ImageTable | VideoTable | VideoFrameTable | GroupTable | McapTable
 
+_TABLES: dict[SampleType, type[SampleRow]] = {
+    SampleType.IMAGE: ImageTable,
+    SampleType.VIDEO: VideoTable,
+    SampleType.VIDEO_FRAME: VideoFrameTable,
+    SampleType.GROUP: GroupTable,
+    SampleType.MCAP: McapTable,
+}
 _RECORD_TYPES: dict[type[SampleRow], type[SampleRecord]] = {
     ImageTable: ImageSampleRecord,
     VideoTable: VideoSampleRecord,
@@ -33,6 +41,27 @@ _RECORD_TYPES: dict[type[SampleRow], type[SampleRecord]] = {
     GroupTable: GroupSampleRecord,
     McapTable: McapSampleRecord,
 }
+
+
+def get_records(
+    session: Session,
+    sample_type: SampleType,
+    sample_ids: Sequence[UUID],
+    include: Sequence[SampleInclude],
+) -> list[SampleRecord]:
+    """Get the records of samples of one type by ID, with the included data.
+
+    The records are in the order of `sample_ids`. IDs without a sample of the type are not in
+    the result.
+
+    Raises:
+        ValueError: If the sample type has no records.
+    """
+    table = _TABLES.get(sample_type)
+    if table is None:
+        raise ValueError(f"Samples of type {sample_type.value} have no records.")
+    rows = _get_rows(session=session, table=table, sample_ids=sample_ids)
+    return to_records(session=session, rows=rows, include=include)
 
 
 def to_records(
