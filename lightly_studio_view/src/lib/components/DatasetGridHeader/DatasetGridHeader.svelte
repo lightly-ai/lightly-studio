@@ -8,7 +8,10 @@
     } from '$lib/components';
     import GridHeaderSelectAllButton from '$lib/components/GridHeaderSelectAllButton/GridHeaderSelectAllButton.svelte';
     import TileFieldsMenu from '$lib/components/TileFieldsMenu/TileFieldsMenu.svelte';
-    import { getTileFieldOptions } from '$lib/components/TileFieldsMenu/getTileFieldOptions';
+    import {
+        getAnnotationTileFieldOptions,
+        getTileFieldOptions
+    } from '$lib/components/TileFieldsMenu/getTileFieldOptions';
     import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
     import { useMetadataFilters } from '$lib/hooks/useMetadataFilters/useMetadataFilters';
     import { useTags } from '$lib/hooks/useTags/useTags';
@@ -65,11 +68,13 @@
     const { tags } = $derived(useTags({ collection_id: collectionId, autoLoad: false }));
     const { collectionIdToName } = useAnnotationCollectionsFilter();
     const tileFieldGroups = $derived(
-        getTileFieldOptions({
-            tags: $tags,
-            sources: Object.entries($collectionIdToName).map(([id, name]) => ({ id, name })),
-            metadataKeys: ($metadataInfo ?? []).map((info) => info.name)
-        })
+        isAnnotations
+            ? getAnnotationTileFieldOptions()
+            : getTileFieldOptions({
+                  tags: $tags,
+                  sources: Object.entries($collectionIdToName).map(([id, name]) => ({ id, name })),
+                  metadataKeys: ($metadataInfo ?? []).map((info) => info.name)
+              })
     );
 </script>
 
@@ -85,7 +90,7 @@
         {/if}
     {/snippet}
     {#snippet auxControls(compact)}
-        {#if isImages && $tileFieldsEnabled}
+        {#if (isImages || isAnnotations) && $tileFieldsEnabled}
             <TileFieldsMenu {collectionId} groups={tileFieldGroups} {compact} />
         {/if}
         {#if isImages}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ImageView } from '$lib/api/lightly_studio_local';
-import { getImageTileChips as buildImageTileChips } from './getTileChips';
+import type { AnnotationView, ImageView } from '$lib/api/lightly_studio_local';
+import { getAnnotationTileChips, getImageTileChips as buildImageTileChips } from './getTileChips';
 
 const annotation = (label: string, sourceId: string, type = 'object_detection') => ({
     annotation_type: type,
@@ -151,5 +151,30 @@ describe('getImageTileChips', () => {
         });
         expect(deer.color).toBe('#112233');
         expect(gt.color).toBe('#445566');
+    });
+});
+
+describe('getAnnotationTileChips', () => {
+    const deerBox = annotation('deer', 'gt') as unknown as AnnotationView;
+    const chipsFor = (fields: string[], customColors = {}) =>
+        getAnnotationTileChips({ fields, annotation: deerBox, customColors });
+
+    it('gives the class name for the classes field', () => {
+        const chips = chipsFor(['classes']);
+        expect(chips.map((chip) => [chip.kind, chip.text])).toEqual([['class', 'deer']]);
+        expect(chips[0].title).toBe('Class: deer');
+    });
+
+    it('gives no chips without fields', () => {
+        expect(chipsFor([])).toEqual([]);
+    });
+
+    it('skips fields an annotation tile does not know', () => {
+        expect(chipsFor(['tags', 'metadata:camera'])).toEqual([]);
+    });
+
+    it('follows the custom label colors', () => {
+        const [chip] = chipsFor(['classes'], { deer: { color: '#123456' } });
+        expect(chip.color).toBe('#123456');
     });
 });

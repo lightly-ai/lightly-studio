@@ -162,4 +162,28 @@ describe('AnnotationTile', () => {
 
         expect(onSelect).toHaveBeenCalledWith(expect.anything(), 'cls-1', 2);
     });
+
+    it('shows no chips by default', () => {
+        render(AnnotationTile, {
+            props: { ...defaultProps, annotation: buildOdAnnotation('od-1') }
+        });
+
+        expect(screen.queryByTestId('tile-field-chips')).not.toBeInTheDocument();
+    });
+
+    it('shows the class name of the annotation for the ticked field', () => {
+        render(AnnotationTile, {
+            props: {
+                ...defaultProps,
+                tileFields: ['classes'],
+                annotation: buildOdAnnotation('od-1')
+            }
+        });
+
+        // jsdom has no layout, so the visible row folds chips; the measuring copy lists them all.
+        const texts = screen
+            .getAllByTestId('tile-field-chip')
+            .map((chip) => chip.textContent?.trim());
+        expect(texts).toContain('dog');
+    });
 });

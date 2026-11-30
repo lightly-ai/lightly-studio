@@ -1,6 +1,9 @@
 <script lang="ts">
     import { AnnotationsGridItem, SelectableBox } from '$lib/components';
     import { GridItem } from '$lib/components/GridItem';
+    import TileFieldChips from '$lib/components/TileFieldChips/TileFieldChips.svelte';
+    import { getAnnotationTileChips } from '$lib/components/TileFieldChips/getTileChips';
+    import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
     import { AnnotationType, type AnnotationWithPayloadView } from '$lib/api/lightly_studio_local';
     import AnnotationClassificationGridItem from '../AnnotationClassificationGridItem/AnnotationClassificationGridItem.svelte';
     import type { CropWindow } from '../AnnotationItem/renderCropObjectUrl';
@@ -40,6 +43,8 @@
         onSelect: (event: MouseEvent | KeyboardEvent, annotationId: string, index: number) => void;
         /** Fires on double-click, navigating to the sample detail view. */
         onDoubleClick: (annotationId: string) => void;
+        /** Ids of the fields shown as chips on the tile. */
+        tileFields?: string[];
     }
 
     let {
@@ -57,12 +62,21 @@
         onCropWindowChange,
         onDragStart,
         onSelect,
-        onDoubleClick
+        onDoubleClick,
+        tileFields = []
     }: Props = $props();
 
     const annotationId = $derived(annotation.annotation.sample_id);
     const isClassification = $derived(
         annotation.annotation.annotation_type === AnnotationType.CLASSIFICATION
+    );
+    const { customLabelColorsStore } = useCustomLabelColors();
+    const chips = $derived(
+        getAnnotationTileChips({
+            fields: tileFields,
+            annotation: annotation.annotation,
+            customColors: $customLabelColorsStore
+        })
     );
     const dragData = $derived(
         isClassification
@@ -122,6 +136,7 @@
                     {onCropWindowChange}
                 />
             {/if}
+            <TileFieldChips {chips} />
         </div>
     </GridItem>
 {/key}

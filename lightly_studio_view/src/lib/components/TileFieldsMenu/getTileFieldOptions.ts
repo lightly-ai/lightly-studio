@@ -58,6 +58,15 @@ export const getTileFieldOptions = ({
     return groups.filter((group) => group.options.length > 0);
 };
 
+/** The fields the "Show on tiles" menu offers on the annotations grid. Tags and metadata follow later. */
+export const getAnnotationTileFieldOptions = (): TileFieldGroup[] => [
+    {
+        label: 'Annotation',
+        kind: 'class',
+        options: [{ id: TILE_FIELD_CLASSES, label: 'Class name' }]
+    }
+];
+
 /** Returns the stored fields that still exist among the options, in option order. */
 export const getShownTileFields = (fields: string[], groups: TileFieldGroup[]): string[] =>
     groups

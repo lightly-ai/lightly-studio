@@ -24,6 +24,11 @@
     import { useAnnotationCropPreview } from './useAnnotationCropPreview/useAnnotationCropPreview.svelte';
     import { useAnnotationTileSelection } from './useAnnotationTileSelection/useAnnotationTileSelection';
     import AnnotationTile from './AnnotationTile/AnnotationTile.svelte';
+    import {
+        getCollectionTileFields,
+        useTileFields,
+        useTileFieldsEnabled
+    } from '$lib/hooks/useTileFields/useTileFields';
     import { get } from 'svelte/store';
     import { toast } from 'svelte-sonner';
 
@@ -51,6 +56,12 @@
 
     // Track the setting value
     let showLabels = $derived($showAnnotationTextLabelsStore);
+
+    const { tileFields } = useTileFields();
+    const tileFieldsEnabled = useTileFieldsEnabled();
+    const shownTileFields = $derived(
+        $tileFieldsEnabled ? getCollectionTileFields($tileFields, collection_id) : []
+    );
 
     // Add collectionVersion state and preload it
     const {
@@ -273,6 +284,7 @@
                                     ann.annotation.sample_id
                                 ) ?? false}
                                 showLabel={showLabels}
+                                tileFields={shownTileFields}
                                 cachedCollectionVersion={collectionVersion}
                                 {canShowSelectionOverlay}
                                 cropWindow={cropWindowByAnnotationId[ann.annotation.sample_id]}

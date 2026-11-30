@@ -58,6 +58,11 @@ vi.mock('$lib/hooks/useVideoOrderBy/useVideoOrderBy', () => ({
     })
 }));
 
+vi.mock('$lib/components/OrderBy/AnnotationOrderBy.svelte', async () => {
+    const { default: Mock } = await import('../GridItem/GridItem.mock.svelte');
+    return { default: Mock };
+});
+
 let tileFieldsEnabled = true;
 vi.mock('$lib/hooks/useTileFields/useTileFields', async (importOriginal) => ({
     ...(await importOriginal<typeof import('$lib/hooks/useTileFields/useTileFields')>()),
@@ -153,6 +158,14 @@ describe('DatasetGridHeader', () => {
         render(DatasetGridHeader, { props: { ...defaultProps, isImages: true } });
 
         expect(screen.getByTestId('tile-fields-trigger')).toBeInTheDocument();
+    });
+
+    it('renders the "Show on tiles" menu on annotations, offering the class name', async () => {
+        render(DatasetGridHeader, { props: { ...defaultProps, isAnnotations: true } });
+
+        await fireEvent.click(screen.getByTestId('tile-fields-trigger'));
+
+        expect(await screen.findByText('Class name')).toBeInTheDocument();
     });
 
     it('hides the "Show on tiles" menu when the feature is off', () => {

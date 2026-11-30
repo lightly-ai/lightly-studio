@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom';
 import { type Writable } from 'svelte/store';
@@ -10,6 +10,8 @@ import {
     type AnnotationWithPayloadView,
     type ImageAnnotationView
 } from '$lib/api/lightly_studio_local';
+import { readable } from 'svelte/store';
+import { useTileFields } from '$lib/hooks/useTileFields/useTileFields';
 import AnnotationsGrid from './AnnotationsGrid.svelte';
 
 const SORT_BY: AnnotationEvaluationMetricSortExpr = {
@@ -38,6 +40,12 @@ const mocks = vi.hoisted(() => ({
     isEditingModeStore: null as unknown as Writable<boolean>,
     hasEmbeddings: false,
     sortBy: null as AnnotationEvaluationMetricSortExpr | null
+}));
+
+let tileFieldsEnabled = true;
+vi.mock('$lib/hooks/useTileFields/useTileFields', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('$lib/hooks/useTileFields/useTileFields')>()),
+    useTileFieldsEnabled: () => readable(tileFieldsEnabled)
 }));
 
 vi.mock('$app/navigation', () => ({
@@ -261,6 +269,8 @@ describe('AnnotationsGrid', () => {
         mocks.textEmbeddingStore.set(undefined);
         mocks.sortBy = null;
         mocks.selectAllAnnotationSnapshot.set(null);
+        tileFieldsEnabled = true;
+        useTileFields().tileFields.set({});
         mocks.relabelAnnotations.mockResolvedValue({
             data: { previous_labels: [{ annotation_id: 'cls-1', label_name: 'cat' }] }
         });
@@ -295,6 +305,27 @@ describe('AnnotationsGrid', () => {
 
         expect(tiles[0]).toHaveAttribute('data-annotation-id', 'cls-1');
         expect(screen.getByTestId('mock-grid-scroll-reset-key')).not.toHaveTextContent('sort:');
+    });
+
+    it('passes the fields ticked for this collection to the tiles', () => {
+        mocks.annotationsData = [buildClassificationAnnotation('cls-1', 'cat')];
+        useTileFields().toggleTileField('col-1', 'classes');
+
+        renderGrid();
+
+        expect(
+            within(screen.getByTestId('tile-field-chips')).getByTestId('tile-field-chip')
+        ).toHaveTextContent('cat');
+    });
+
+    it('shows no chips on the tiles when the feature is off', () => {
+        mocks.annotationsData = [buildClassificationAnnotation('cls-1', 'cat')];
+        useTileFields().toggleTileField('col-1', 'classes');
+        tileFieldsEnabled = false;
+
+        renderGrid();
+
+        expect(screen.queryByTestId('tile-field-chips')).not.toBeInTheDocument();
     });
 
     it('renders two separate tiles for two classification annotations', () => {

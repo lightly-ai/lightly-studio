@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     filterTileFieldGroups,
     getShowingGroup,
+    getAnnotationTileFieldOptions,
     getShownTileFields,
     getTileFieldOptions
 } from './getTileFieldOptions';
@@ -85,6 +86,20 @@ describe('getShowingGroup', () => {
     it('skips ids that have no option', () => {
         expect(getShowingGroup(['tag:gone', 'classes'], groups).map((o) => o.id)).toEqual([
             'classes'
+        ]);
+    });
+});
+
+describe('getAnnotationTileFieldOptions', () => {
+    it('offers the class name in one Annotation group', () => {
+        const groups = getAnnotationTileFieldOptions();
+
+        expect(groups).toEqual([
+            {
+                label: 'Annotation',
+                kind: 'class',
+                options: [{ id: 'classes', label: 'Class name' }]
+            }
         ]);
     });
 });

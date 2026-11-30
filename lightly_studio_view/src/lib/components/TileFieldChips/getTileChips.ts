@@ -1,4 +1,4 @@
-import { AnnotationType, type ImageView } from '$lib/api/lightly_studio_local';
+import { AnnotationType, type AnnotationView, type ImageView } from '$lib/api/lightly_studio_local';
 import {
     getMetadataKey,
     getSourceId,
@@ -67,6 +67,30 @@ export const getImageTileChips = ({
     );
     // Array.sort is stable, so chips of one kind keep the order the fields were ticked in.
     return uniqueChips.sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
+};
+
+/** Chips for an annotation tile: its class name. */
+export const getAnnotationTileChips = ({
+    fields,
+    annotation,
+    customColors
+}: {
+    fields: string[];
+    annotation: AnnotationView;
+    /** The custom label colors, so chip colors follow changes made in the side panel. */
+    customColors: CustomColors;
+}): TileChip[] => {
+    if (!fields.includes(TILE_FIELD_CLASSES)) return [];
+    const name = annotation.annotation_label.annotation_label_name;
+    return [
+        {
+            id: 'class',
+            kind: 'class',
+            text: name,
+            title: `Class: ${name}`,
+            color: getLabelColor(customColors, name)
+        }
+    ];
 };
 
 const getFieldChips = ({
