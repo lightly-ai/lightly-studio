@@ -43,7 +43,9 @@ def test_to_coco_captions_dict(
     # Call the function under test
     samples = DatasetQuery(dataset=collection, session=db_session)
     coco_dict = coco_captions.to_coco_captions_dict(
-        samples=samples, sample_to_image=image_dataset_export.image_sample_to_image
+        session=db_session,
+        samples=samples,
+        sample_to_image=image_dataset_export.image_sample_to_image,
     )
 
     assert coco_dict == {
@@ -67,7 +69,9 @@ def test_to_coco_captions_dict__empty(
     # Call the function under test
     samples = DatasetQuery(dataset=collection, session=db_session)
     coco_dict = coco_captions.to_coco_captions_dict(
-        samples=samples, sample_to_image=image_dataset_export.image_sample_to_image
+        session=db_session,
+        samples=samples,
+        sample_to_image=image_dataset_export.image_sample_to_image,
     )
 
     assert coco_dict == {"images": [], "annotations": []}

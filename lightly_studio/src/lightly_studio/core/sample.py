@@ -5,19 +5,20 @@ from __future__ import annotations
 from abc import ABC
 from collections.abc import Iterable, Mapping
 from contextlib import AbstractContextManager
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar
 from uuid import UUID
 
-from sqlalchemy.orm import object_session
 from sqlmodel import Session
 
-from lightly_studio.core import sample_writes
+from lightly_studio.core import deprecated_sample_access, sample_writes
 from lightly_studio.core.annotation import CreateAnnotation
 from lightly_studio.core.sample_writes import WriteBatch
+from lightly_studio.metadata import complex_metadata
 from lightly_studio.models.annotation.annotation_base import AnnotationType, AnnotationView
-from lightly_studio.models.caption import CaptionCreate
+from lightly_studio.models.caption import CaptionCreate, CaptionView
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleTable
+from lightly_studio.models.sample_query import MetadataRecord, SampleRecord
 from lightly_studio.transport import active_transport
 
 from .annotation import Annotation
@@ -57,48 +58,44 @@ class Sample(ABC):
     sample.add_tag("tag_3")
     sample.remove_tag("tag_1")
     ```
+
+    The sample holds a local copy of its data. The first read of the tags, the metadata or the
+    captions loads them with one request, if the sample did not get them when it was created.
+    Later reads use the local copy. A change from another sample object or from a bulk method
+    does not update the local copy.
     """
 
     sample_type: ClassVar[SampleType]
     """The type of the sample."""
 
-    _sample_table: SampleTable
+    def __init__(self, record: SampleRecord) -> None:
+        """Initialize the Sample.
+
+        Args:
+            record: The sample data. Data that the record does not include is loaded on demand.
+        """
+        self._record = record
+        self._tags = None if record.tags is None else set(record.tags)
+        self._captions = record.captions
+        self._annotations = record.annotations
+        self._metadata = SampleMetadata(
+            sample=self,
+            values=None if record.metadata is None else _metadata_values(record=record.metadata),
+        )
 
     @property
     def sample_id(self) -> UUID:
         """Sample ID."""
-        return self._sample_table.sample_id
-
-    def __init__(self, sample_table: SampleTable) -> None:
-        """Initialize the Sample.
-
-        Args:
-            sample_table: The SampleTable SQLAlchemy model instance.
-        """
-        self._sample_table = sample_table
-        self._metadata = SampleMetadata(self)
+        return self._record.sample_id
 
     @property
     def sample_table(self) -> SampleTable:
-        """Returns the SampleTable associated with this Sample."""
-        # TODO(lukas 12/2025): This should be later removed, as it exposes private implementation.
-        # Remove this once we add a `annotations` property and `embeddings` property.
-        return self._sample_table
+        """Deprecated: the database row of the sample. Not supported in remote mode."""
+        return deprecated_sample_access.get_sample_table(sample_id=self.sample_id)
 
     def get_object_session(self) -> Session:
-        """Get the database session for this sample.
-
-        Returns:
-            The SQLModel session.
-
-        Raises:
-            RuntimeError: If no active session is found.
-        """
-        session = object_session(self._sample_table)
-        if session is None:
-            raise RuntimeError("No active session found for the sample")
-        # Cast from SQLAlchemy Session to SQLModel Session for mypy.
-        return cast(Session, session)
+        """Deprecated: the database session of the Python API. Not supported in remote mode."""
+        return deprecated_sample_access.get_session()
 
     def add_tag(self, name: str) -> None:
         """Add a tag to this sample.
@@ -114,6 +111,8 @@ class Sample(ABC):
             write_batch.add_tag(
                 collection_id=self.collection_id, tag_name=name, sample_id=self.sample_id
             )
+        if self._tags is not None:
+            self._tags.add(name)
 
     def remove_tag(self, name: str) -> None:
         """Remove a tag from this sample.
@@ -128,6 +127,8 @@ class Sample(ABC):
             write_batch.remove_tag(
                 collection_id=self.collection_id, tag_name=name, sample_id=self.sample_id
             )
+        if self._tags is not None:
+            self._tags.discard(name)
 
     @property
     def tags(self) -> set[str]:
@@ -139,10 +140,12 @@ class Sample(ABC):
         Returns:
             A set of tag names as strings.
         """
-        tag_names = active_transport.get_transport().tags.get_names_by_sample_ids(
-            sample_ids=[self.sample_id]
-        )
-        return set(tag_names.get(self.sample_id, []))
+        if self._tags is None:
+            tag_names = active_transport.get_transport().tags.get_names_by_sample_ids(
+                sample_ids=[self.sample_id]
+            )
+            self._tags = set(tag_names.get(self.sample_id, []))
+        return set(self._tags)
 
     @tags.setter
     def tags(self, tags: Iterable[str]) -> None:
@@ -184,7 +187,7 @@ class Sample(ABC):
         Returns:
             The UUID of the collection.
         """
-        return self.sample_table.collection_id
+        return self._record.collection_id
 
     def add_caption(self, text: str) -> None:
         """Add a caption to this sample.
@@ -214,6 +217,7 @@ class Sample(ABC):
 
         with open_write_batch() as write_batch:
             write_batch.add_captions(collection_id=self.collection_id, captions=caption_creates)
+        self._captions = None
 
     @property
     def captions(self) -> list[str]:
@@ -222,8 +226,7 @@ class Sample(ABC):
         In remote mode, setting the captions outside a `with dataset.batch():` block sends
         its own requests. In a loop, use the block or a bulk method.
         """
-        captions = active_transport.get_transport().captions.get(parent_sample_ids=[self.sample_id])
-        return [caption.text for caption in captions]
+        return [caption.text for caption in self._get_captions()]
 
     @captions.setter
     def captions(self, captions: Iterable[str]) -> None:
@@ -232,25 +235,28 @@ class Sample(ABC):
         Args:
             captions: Iterable of caption texts to associate with this sample.
         """
-        existing_captions = active_transport.get_transport().captions.get(
-            parent_sample_ids=[self.sample_id]
-        )
+        existing_captions = self._get_captions()
         with open_write_batch() as write_batch:
             write_batch.discard_captions(sample_id=self.sample_id)
             write_batch.delete_captions(
                 caption_ids=[caption.sample_id for caption in existing_captions]
             )
             self.add_captions(captions=captions)
+        self._captions = None
 
     @property
     def annotations(self) -> list[Annotation]:
         """Returns all annotations.
 
-        Each read sends one request and returns new annotation objects.
+        Each read returns new annotation objects. If the sample did not get the annotations
+        when it was created, each read sends one request.
         """
-        views = active_transport.get_transport().annotations.get_by_sample_ids(
-            sample_ids=[self.sample_id]
-        )
+        views = self._annotations
+        # Loaded views are not kept, because an annotation setter changes only its own copy.
+        if views is None:
+            views = active_transport.get_transport().annotations.get_by_sample_ids(
+                sample_ids=[self.sample_id]
+            )
         return [_annotation_from_view(view=view) for view in views]
 
     def add_annotation(
@@ -290,6 +296,7 @@ class Sample(ABC):
                 annotations=list(annotations),
                 annotation_source=annotation_source,
             )
+        self._annotations = None
 
     def delete_annotation(self, annotation: Annotation) -> None:
         """Delete an annotation from this sample.
@@ -302,18 +309,32 @@ class Sample(ABC):
         """
         with open_write_batch() as write_batch:
             write_batch.delete_annotations(annotation_ids=[annotation.annotation_id])
+        self._annotations = None
+
+    def _get_captions(self) -> list[CaptionView]:
+        if self._captions is None:
+            self._captions = active_transport.get_transport().captions.get(
+                parent_sample_ids=[self.sample_id]
+            )
+        return self._captions
 
 
 class SampleMetadata:
-    """Dictionary-like interface for sample metadata."""
+    """Dictionary-like interface for sample metadata.
 
-    def __init__(self, sample: Sample) -> None:
+    The first read loads the metadata with one request, if it was not given. Later reads use
+    the local copy.
+    """
+
+    def __init__(self, sample: Sample, values: Mapping[str, Any] | None = None) -> None:
         """Initialize SampleMetadata.
 
         Args:
             sample: The Sample instance this metadata belongs to.
+            values: The metadata values. None loads them on the first read.
         """
         self._sample = sample
+        self._values = None if values is None else dict(values)
 
     def __getitem__(self, key: str) -> Any:
         """Get a metadata value by key.
@@ -324,9 +345,11 @@ class SampleMetadata:
         Returns:
             The metadata value for the given key, or None if the key doesn't exist.
         """
-        sample_id = self._sample.sample_id
-        metadata = active_transport.get_transport().metadata.get(sample_ids=[sample_id])
-        return metadata.get(sample_id, {}).get(key)
+        if self._values is None:
+            sample_id = self._sample.sample_id
+            metadata = active_transport.get_transport().metadata.get(sample_ids=[sample_id])
+            self._values = metadata.get(sample_id, {})
+        return self._values.get(key)
 
     def __setitem__(self, key: str, value: Any) -> None:
         """Set a metadata key-value pair.
@@ -338,8 +361,7 @@ class SampleMetadata:
             key: The metadata key.
             value: The metadata value.
         """
-        with open_write_batch() as write_batch:
-            write_batch.update_metadata(sample_id=self._sample.sample_id, metadata={key: value})
+        self.update(other={key: value})
 
     def update(
         self,
@@ -368,6 +390,15 @@ class SampleMetadata:
 
         with open_write_batch() as write_batch:
             write_batch.update_metadata(sample_id=self._sample.sample_id, metadata=new_metadata)
+        if self._values is not None:
+            self._values.update(new_metadata)
+
+
+def record_from_sample_table(sample_table: SampleTable) -> SampleRecord:
+    """Build the record of a sample from its database row, without the related data."""
+    return SampleRecord.model_validate(
+        sample_table.model_dump(include={"sample_id", "collection_id", "created_at", "updated_at"})
+    )
 
 
 def open_write_batch() -> AbstractContextManager[WriteBatch]:
@@ -384,3 +415,13 @@ def _annotation_from_view(view: AnnotationView) -> Annotation:
     # TODO(lukas, 01/2026): Implement more annotation types
     annotation_class = _ANNOTATION_CLASSES.get(view.annotation_type, Annotation)
     return annotation_class(view=view)
+
+
+def _metadata_values(record: MetadataRecord) -> dict[str, Any]:
+    """Get the metadata values, with objects for the values of a complex type."""
+    return {
+        key: complex_metadata.deserialize_complex_metadata(
+            value=value, expected_type=record.metadata_schema.get(key, "")
+        )
+        for key, value in record.data.items()
+    }

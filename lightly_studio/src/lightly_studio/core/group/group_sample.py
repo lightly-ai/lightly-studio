@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from typing import cast
 from uuid import UUID
 
+from sqlalchemy.orm import object_session
 from sqlmodel import Session
 
+from lightly_studio.core import sample
 from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.mcap.mcap_sample import McapSample
 from lightly_studio.core.sample import Sample
@@ -33,7 +36,7 @@ class GroupSample(Sample):
             inner: The GroupTable SQLAlchemy model instance.
         """
         self.inner = inner
-        super().__init__(sample_table=inner.sample)
+        super().__init__(record=sample.record_from_sample_table(sample_table=inner.sample))
 
     def __getitem__(self, key: str) -> Sample | None:
         """Get a component sample by its key.
@@ -47,14 +50,23 @@ class GroupSample(Sample):
         Raises:
             KeyError: If the component key is not in the group schema.
         """
+        session = _get_session(row=self.inner)
         comp_sample_id, comp_type = group_resolver.get_group_component_with_type(
-            session=self.get_object_session(), sample_id=self.sample_id, key=key
+            session=session, sample_id=self.sample_id, key=key
         )
         if comp_sample_id is None:
             return None
         return _create_specific_sample_class(
-            session=self.get_object_session(), sample_id=comp_sample_id, sample_type=comp_type
+            session=session, sample_id=comp_sample_id, sample_type=comp_type
         )
+
+
+def _get_session(row: GroupTable) -> Session:
+    session = object_session(row)
+    if session is None:
+        raise RuntimeError("No active session found for the sample")
+    # Cast from SQLAlchemy Session to SQLModel Session for mypy.
+    return cast(Session, session)
 
 
 def _create_specific_sample_class(
