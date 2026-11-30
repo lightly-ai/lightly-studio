@@ -215,14 +215,31 @@ describe('SampleAnnotation', () => {
     });
 
     it('shows the polygon label at the top-left of its box', () => {
-        render(SampleAnnotation, {
-            props: {
-                ...polygonProps,
-                showLabel: true
+        // The first vertex differs from the box corner (1, 2), so the label
+        // position tells the two apart.
+        const annotation = {
+            ...createPolygonAnnotation(),
+            polygon_details: {
+                x: 1,
+                y: 2,
+                width: 10,
+                height: 12,
+                polygons: [
+                    [
+                        [11, 2],
+                        [11, 14],
+                        [1, 14]
+                    ]
+                ]
             }
+        } satisfies ComponentProps<typeof SampleAnnotation>['annotation'];
+        render(SampleAnnotation, {
+            props: { ...polygonProps, annotation, showLabel: true }
         });
 
-        expect(screen.getByTestId('svg-annotation-text')).toHaveTextContent('car');
+        const labelText = screen.getByTestId('svg-annotation-text');
+        expect(labelText).toHaveTextContent('car');
+        expect(labelText.closest('g')).toHaveAttribute('transform', 'translate(1, 2)');
     });
 
     it('dims a disabled polygon and clears the fill of an active one', async () => {
@@ -307,6 +324,14 @@ describe('SampleAnnotation', () => {
             expect(screen.getByTestId('annotation_box')).toHaveAttribute('stroke', sourceColor);
         });
 
+        it('colors a polygon by the source name when colorBySource is true', () => {
+            setCollectionIdToName({ 'collection-1': 'Predictions' });
+
+            render(SampleAnnotation, { props: { ...polygonProps, colorBySource: true } });
+
+            expect(screen.getByTestId('annotation_polygon')).toHaveAttribute('stroke', sourceColor);
+        });
+
         it('colors by the label when colorBySource is false, even with multiple sources selected', () => {
             setSelectedCollectionIds(['collection-1', 'collection-2']);
             setCollectionIdToName({ 'collection-1': 'Predictions' });
@@ -379,6 +404,16 @@ describe('SampleAnnotation', () => {
                 screen.getByTestId('annotation_box').getAttribute('fill-opacity')
             );
             expect(opacity).toBeCloseTo(0.32); // 0.8 * 0.4
+        });
+
+        it('uses the custom label color and alpha for a polygon', () => {
+            setCustomColor('car', '#ff0000', 0.8);
+
+            render(SampleAnnotation, { props: polygonProps });
+
+            const polygon = screen.getByTestId('annotation_polygon');
+            expect(polygon).toHaveAttribute('stroke', '#ff0000');
+            expect(Number(polygon.getAttribute('fill-opacity'))).toBeCloseTo(0.32); // 0.8 * 0.4
         });
 
         // The mask image is rendered by SampleAnnotationSegmentationRLE, which
