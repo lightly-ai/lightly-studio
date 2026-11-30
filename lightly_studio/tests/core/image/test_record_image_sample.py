@@ -67,6 +67,24 @@ class TestRecordImageSample:
             collection_id=COLLECTION_ID, tag_name="dog", sample_ids=[SAMPLE_ID]
         )
 
+    @pytest.mark.parametrize(("is_remote", "warning_count"), [(True, 1), (False, 0)])
+    def test_add_tag__many_single_writes(
+        self,
+        caplog: pytest.LogCaptureFixture,
+        mocker: MockerFixture,
+        is_remote: bool,
+        warning_count: int,
+    ) -> None:
+        _patch_tag_transport(mocker=mocker)
+        mocker.patch.object(active_transport, "is_remote", return_value=is_remote)
+        sample = RecordImageSample(record=_record(tags=[]))
+
+        for index in range(50):
+            sample.add_tag(f"tag_{index}")
+
+        batch_warnings = [r for r in caplog.records if "dataset.batch()" in r.message]
+        assert len(batch_warnings) == warning_count
+
     def test_remove_tag(self, mocker: MockerFixture) -> None:
         tag_transport = _patch_tag_transport(mocker=mocker)
         sample = RecordImageSample(record=_record(tags=["cat"]))
@@ -77,6 +95,18 @@ class TestRecordImageSample:
         tag_transport.remove_from_samples.assert_called_once_with(
             collection_id=COLLECTION_ID, tag_name="cat", sample_ids=[SAMPLE_ID]
         )
+
+    def test_add_captions__empty_not_counted(
+        self, caplog: pytest.LogCaptureFixture, mocker: MockerFixture
+    ) -> None:
+        _patch_tag_transport(mocker=mocker)
+        mocker.patch.object(active_transport, "is_remote", return_value=True)
+        sample = RecordImageSample(record=_record(tags=[]))
+
+        for _ in range(50):
+            sample.add_captions(captions=[])
+
+        assert not any("dataset.batch()" in record.message for record in caplog.records)
 
     def test_not_supported(self) -> None:
         sample = RecordImageSample(record=_record(tags=[]))

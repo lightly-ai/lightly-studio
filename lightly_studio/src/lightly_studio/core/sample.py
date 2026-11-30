@@ -92,7 +92,9 @@ class Sample(ABC):
     def add_tag(self, name: str) -> None:
         """Add a tag to this sample.
 
-        If the tag doesn't exist, it will be created first.
+        If the tag doesn't exist, it will be created first. In remote mode, each call outside a
+        `with dataset.batch():` block sends one request. In a loop, use the block or a bulk
+        method.
 
         Args:
             name: The name of the tag to add.
@@ -105,6 +107,9 @@ class Sample(ABC):
     def remove_tag(self, name: str) -> None:
         """Remove a tag from this sample.
 
+        In remote mode, each call outside a `with dataset.batch():` block sends one
+        request. In a loop, use the block or a bulk method.
+
         Args:
             name: The name of the tag to remove.
         """
@@ -116,6 +121,9 @@ class Sample(ABC):
     @property
     def tags(self) -> set[str]:
         """Get the tag names associated with this sample.
+
+        In remote mode, setting the tags outside a `with dataset.batch():` block sends one
+        request for each added or removed tag. In a loop, use the block or a bulk method.
 
         Returns:
             A set of tag names as strings.
@@ -170,6 +178,9 @@ class Sample(ABC):
     def add_caption(self, text: str) -> None:
         """Add a caption to this sample.
 
+        In remote mode, each call outside a `with dataset.batch():` block sends one
+        request. In a loop, use the block or a bulk method.
+
         Args:
             text: The text of the caption to add.
         """
@@ -178,21 +189,28 @@ class Sample(ABC):
     def add_captions(self, captions: Iterable[str]) -> None:
         """Add captions to this sample.
 
+        In remote mode, each call outside a `with dataset.batch():` block sends one
+        request. In a loop, use the block or a bulk method.
+
         Args:
             captions: The texts of the captions to add.
         """
+        caption_creates = [
+            CaptionCreate(parent_sample_id=self.sample_id, text=caption) for caption in captions
+        ]
+        if not caption_creates:
+            return
+
         with _write_batch() as write_batch:
-            write_batch.add_captions(
-                collection_id=self.collection_id,
-                captions=[
-                    CaptionCreate(parent_sample_id=self.sample_id, text=caption)
-                    for caption in captions
-                ],
-            )
+            write_batch.add_captions(collection_id=self.collection_id, captions=caption_creates)
 
     @property
     def captions(self) -> list[str]:
-        """Returns the text of all captions."""
+        """Returns the text of all captions.
+
+        In remote mode, setting the captions outside a `with dataset.batch():` block sends
+        its own requests. In a loop, use the block or a bulk method.
+        """
         captions = active_transport.get_transport().captions.get(parent_sample_ids=[self.sample_id])
         return [caption.text for caption in captions]
 
@@ -326,6 +344,9 @@ class SampleMetadata:
     def __setitem__(self, key: str, value: Any) -> None:
         """Set a metadata key-value pair.
 
+        In remote mode, each call outside a `with dataset.batch():` block sends one
+        request. In a loop, use the block or a bulk method.
+
         Args:
             key: The metadata key.
             value: The metadata value.
@@ -346,6 +367,9 @@ class SampleMetadata:
         sample.metadata.update(key3="val3", key4=4)
         ```
 
+        In remote mode, each call outside a `with dataset.batch():` block sends one
+        request. In a loop, use the block or a bulk method.
+
         Args:
             other: An optional mapping of key-value pairs.
             **kwargs: Key-value pairs to update.
@@ -360,4 +384,6 @@ class SampleMetadata:
 
 
 def _write_batch() -> AbstractContextManager[WriteBatch]:
+    if active_transport.is_remote():
+        sample_writes.count_single_write()
     return sample_writes.batch(transport=active_transport.get_transport())
