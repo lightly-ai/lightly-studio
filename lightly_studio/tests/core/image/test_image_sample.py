@@ -87,13 +87,13 @@ class TestImageSample:
         sample = ImageSample(inner=image_table)
 
         # Test adding a tag.
-        assert [tag.name for tag in sample.sample_table.tags] == []
+        assert sample.tags == set()
         sample.add_tag("tag1")
-        assert [tag.name for tag in sample.sample_table.tags] == ["tag1"]
+        assert sample.tags == {"tag1"}
         sample.add_tag("tag2")
-        assert sorted([tag.name for tag in sample.sample_table.tags]) == ["tag1", "tag2"]
+        assert sample.tags == {"tag1", "tag2"}
         sample.add_tag("tag1")
-        assert sorted([tag.name for tag in sample.sample_table.tags]) == ["tag1", "tag2"]
+        assert sample.tags == {"tag1", "tag2"}
 
     @pytest.mark.usefixtures("patch_collection")
     def test_remove_tag(self) -> None:
@@ -108,24 +108,24 @@ class TestImageSample:
         # Add some tags first
         sample.add_tag("tag1")
         sample.add_tag("tag2")
-        assert sorted([tag.name for tag in sample.sample_table.tags]) == ["tag1", "tag2"]
+        assert sample.tags == {"tag1", "tag2"}
 
         # Test removing an existing, associated tag
         sample.remove_tag("tag1")
-        assert [tag.name for tag in sample.sample_table.tags] == ["tag2"]
+        assert sample.tags == {"tag2"}
 
         # Test removing a non-existent tag (should not error)
         sample.remove_tag("nonexistent")
-        assert [tag.name for tag in sample.sample_table.tags] == ["tag2"]
+        assert sample.tags == {"tag2"}
 
         # Test removing a tag that exists in database but isn't associated with sample
         create_tag(session=session, collection_id=collection.collection_id, tag_name="unassociated")
         sample.remove_tag("unassociated")
-        assert [tag.name for tag in sample.sample_table.tags] == ["tag2"]
+        assert sample.tags == {"tag2"}
 
         # Remove the last tag
         sample.remove_tag("tag2")
-        assert [tag.name for tag in sample.sample_table.tags] == []
+        assert sample.tags == set()
 
     @pytest.mark.usefixtures("patch_collection")
     def test_tags_property_get(self) -> None:
@@ -158,17 +158,14 @@ class TestImageSample:
         # Test setting tags from empty to multiple
         sample.tags = {"tag1", "tag2", "tag3"}
         assert sample.tags == {"tag1", "tag2", "tag3"}
-        assert sorted([tag.name for tag in sample.sample_table.tags]) == ["tag1", "tag2", "tag3"]
 
         # Test replacing existing tags with new ones
         sample.tags = {"tag2", "tag4", "tag5"}
         assert sample.tags == {"tag2", "tag4", "tag5"}
-        assert sorted([tag.name for tag in sample.sample_table.tags]) == ["tag2", "tag4", "tag5"]
 
         # Test clearing all tags
         sample.tags = set()
         assert sample.tags == set()
-        assert [tag.name for tag in sample.sample_table.tags] == []
 
     @pytest.mark.usefixtures("patch_collection")
     def test_metadata(self) -> None:

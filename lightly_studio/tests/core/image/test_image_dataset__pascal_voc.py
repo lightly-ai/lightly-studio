@@ -11,6 +11,7 @@ from PIL import Image
 
 from lightly_studio import ImageDataset
 from lightly_studio.core.annotation.segmentation_mask import SegmentationMaskAnnotation
+from tests.helpers_resolvers import count_sample_embeddings
 
 PascalVocPaths = tuple[str, str, str, str]
 PascalVocPathsBuilder = Callable[[Path], PascalVocPaths]
@@ -100,7 +101,11 @@ class TestImageDataset:
         assert samples[0].file_path_abs == str(image1_path)
         assert samples[1].file_path_abs == str(image2_path)
         assert all(
-            len(s.sample_table.embeddings) == 1 for s in samples
+            count_sample_embeddings(
+                session=dataset.session, collection_id=dataset.collection_id, sample_id=s.sample_id
+            )
+            == 1
+            for s in samples
         )  # Embeddings should be generated
 
         # First sample
@@ -197,7 +202,14 @@ class TestImageDataset:
         sample = samples[0]
         assert sample.file_name == "image.jpg"
         assert sample.tags == {"test_split"}
-        assert sample.sample_table.embeddings == []
+        assert (
+            count_sample_embeddings(
+                session=dataset.session,
+                collection_id=dataset.collection_id,
+                sample_id=sample.sample_id,
+            )
+            == 0
+        )
 
     def test_add_samples_from_pascal_voc_segmentations__records_broken_image(
         self,

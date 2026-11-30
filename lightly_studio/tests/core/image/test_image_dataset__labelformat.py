@@ -20,6 +20,7 @@ from lightly_studio.core.image import add_images
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.models.annotation_label import AnnotationLabelTable
 from lightly_studio.models.image import ImageTable
+from tests.helpers_resolvers import count_sample_embeddings
 
 
 @pytest.fixture
@@ -163,14 +164,14 @@ class TestDataset:
         samples = sorted(samples, key=lambda sample: sample.file_path_abs)
 
         # Verify first image and annotation
-        annotation = samples[0].sample_table.annotations[0].annotation_label
+        annotation = samples[0].annotations[0]
         assert samples[0].file_name == "001.jpg"
-        assert annotation.annotation_label_name == "dog"
+        assert annotation.class_name == "dog"
 
         # Verify first image and annotation
-        annotation = samples[1].sample_table.annotations[0].annotation_label
+        annotation = samples[1].annotations[0]
         assert samples[1].file_name == "020.jpg"
-        assert annotation.annotation_label_name == "cat"
+        assert annotation.class_name == "cat"
 
     def test_from_labelformat__limit(
         self,
@@ -221,7 +222,14 @@ class TestDataset:
         # Check that an embedding was not created
         samples = dataset.query().to_list()
         assert len(samples) == 1
-        assert len(samples[0].sample_table.embeddings) == 0
+        assert (
+            count_sample_embeddings(
+                session=dataset.session,
+                collection_id=dataset.collection_id,
+                sample_id=samples[0].sample_id,
+            )
+            == 0
+        )
 
 
 def _get_input(

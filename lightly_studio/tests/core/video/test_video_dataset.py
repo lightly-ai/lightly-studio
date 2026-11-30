@@ -23,6 +23,7 @@ from lightly_studio.resolvers import (
     video_frame_resolver,
     video_resolver,
 )
+from tests.helpers_resolvers import count_sample_embeddings
 from tests.resolvers.video.helpers import create_video_file
 
 
@@ -591,7 +592,14 @@ class TestDataset:
 
         # Verify embeddings were created
         videos = list(dataset)
-        assert len(videos[0].sample_table.embeddings) == 1
+        assert (
+            count_sample_embeddings(
+                session=dataset.session,
+                collection_id=dataset.collection_id,
+                sample_id=videos[0].sample_id,
+            )
+            == 1
+        )
 
     def test_add_videos_from_youtube_vis__invalid_file(
         self,

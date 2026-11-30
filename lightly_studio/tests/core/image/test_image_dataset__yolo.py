@@ -10,14 +10,15 @@ import yaml
 from PIL import Image
 
 from lightly_studio import ImageDataset
+from lightly_studio.core.annotation.object_detection import ObjectDetectionAnnotation
 from lightly_studio.core.annotation.polygon import PolygonAnnotation
 from lightly_studio.core.annotation_file_task import AnnotationFileTask
-from lightly_studio.models.annotation.object_detection import ObjectDetectionAnnotationTable
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     collection_resolver,
 )
+from tests.helpers_resolvers import count_sample_embeddings
 
 
 def get_yolo_yaml_dict_valid() -> dict[str, Any]:
@@ -70,28 +71,30 @@ class TestDataset:
         assert len(samples) == 2
         assert {s.file_name for s in samples} == {"image1.jpg", "image2.jpg"}
         assert all(
-            len(s.sample_table.embeddings) == 1 for s in samples
+            count_sample_embeddings(
+                session=dataset.session, collection_id=dataset.collection_id, sample_id=s.sample_id
+            )
+            == 1
+            for s in samples
         )  # Embeddings should be generated
 
         # Verify first annotation
-        bbox = samples[0].sample_table.annotations[0].object_detection_details
-        annotation = samples[0].sample_table.annotations[0].annotation_label
-        assert isinstance(bbox, ObjectDetectionAnnotationTable)
-        assert bbox.height == 4.0
-        assert bbox.width == 4.0
-        assert bbox.x == 3.0
-        assert bbox.y == 3.0
-        assert annotation.annotation_label_name in ("class_0", "class_1", "class_2")
+        annotation = samples[0].annotations[0]
+        assert isinstance(annotation, ObjectDetectionAnnotation)
+        assert annotation.height == 4
+        assert annotation.width == 4
+        assert annotation.x == 3
+        assert annotation.y == 3
+        assert annotation.class_name in ("class_0", "class_1", "class_2")
 
         # Verify second annotation
-        bbox = samples[1].sample_table.annotations[0].object_detection_details
-        annotation = samples[1].sample_table.annotations[0].annotation_label
-        assert isinstance(bbox, ObjectDetectionAnnotationTable)
-        assert bbox.height == 4.0
-        assert bbox.width == 4.0
-        assert bbox.x == 3.0
-        assert bbox.y == 3.0
-        assert annotation.annotation_label_name in ("class_0", "class_1", "class_2")
+        annotation = samples[1].annotations[0]
+        assert isinstance(annotation, ObjectDetectionAnnotation)
+        assert annotation.height == 4
+        assert annotation.width == 4
+        assert annotation.x == 3
+        assert annotation.y == 3
+        assert annotation.class_name in ("class_0", "class_1", "class_2")
 
     def test_add_samples_from_yolo__valid(
         self,
@@ -331,7 +334,7 @@ class TestDataset:
         assert len(samples) == 2
 
         for sample in samples:
-            assert len(sample.sample_table.annotations) == 0
+            assert len(sample.annotations) == 0
 
     # TODO(Jonas 9/25): We might want a warning here --> since no dir exists
     def test_add_samples_from_yolo__train_path_invalid(
@@ -455,7 +458,14 @@ class TestDataset:
         # No embedding should be created
         samples = list(dataset)
         assert len(samples) == 1
-        assert len(samples[0].sample_table.embeddings) == 0
+        assert (
+            count_sample_embeddings(
+                session=dataset.session,
+                collection_id=dataset.collection_id,
+                sample_id=samples[0].sample_id,
+            )
+            == 0
+        )
 
     def test_add_samples_from_yolo__records_broken_image(
         self,
@@ -573,7 +583,7 @@ class TestDataset:
         assert ("probe.jpg" in names) == probe_added
 
         # The anchor contributes one annotation; the probe adds its expected count on top.
-        total_annotations = sum(len(sample.sample_table.annotations) for sample in samples)
+        total_annotations = sum(len(sample.annotations) for sample in samples)
         assert total_annotations == 1 + probe_annotations
 
         # A broken probe image is recorded BROKEN exactly once; other states record none.
@@ -606,7 +616,7 @@ class TestDataset:
         image2_sample = next((s for s in samples if "image2" in s.file_path_abs), None)
         assert image1_sample is not None, "image1 must be loaded"
         assert image2_sample is not None, "image2 (empty label) must be loaded"
-        assert len(image2_sample.sample_table.annotations) == 0
+        assert len(image2_sample.annotations) == 0
 
         cov_id = collection_resolver.get_or_create_child_collection(
             session=dataset.session,

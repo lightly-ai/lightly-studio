@@ -8,7 +8,8 @@ import pytest
 from PIL import Image
 
 from lightly_studio import ImageDataset
-from lightly_studio.models.annotation.object_detection import ObjectDetectionAnnotationTable
+from lightly_studio.core.annotation.object_detection import ObjectDetectionAnnotation
+from tests.helpers_resolvers import count_sample_embeddings
 
 
 class TestDataset:
@@ -47,43 +48,41 @@ class TestDataset:
         assert len(samples) == 2
         assert {s.file_name for s in samples} == {"image1.jpg", "image2.jpg"}
         assert all(
-            len(s.sample_table.embeddings) == 1 for s in samples
+            count_sample_embeddings(
+                session=dataset.session, collection_id=dataset.collection_id, sample_id=s.sample_id
+            )
+            == 1
+            for s in samples
         )  # Embeddings should be generated
 
         # Verify the first sample and annotation
-        bbox = samples[0].sample_table.annotations[0].object_detection_details
-        annotation = samples[0].sample_table.annotations[0].annotation_label
-        confidence = samples[0].sample_table.annotations[0].confidence
-        assert isinstance(bbox, ObjectDetectionAnnotationTable)
-        assert bbox.height == 200.0
-        assert bbox.width == 200.0
-        assert bbox.x == 100.0
-        assert bbox.y == 100.0
-        assert annotation.annotation_label_name == "cat"
-        assert pytest.approx(confidence) == 0.75
+        annotation = samples[0].annotations[0]
+        assert isinstance(annotation, ObjectDetectionAnnotation)
+        assert annotation.height == 200
+        assert annotation.width == 200
+        assert annotation.x == 100
+        assert annotation.y == 100
+        assert annotation.class_name == "cat"
+        assert pytest.approx(annotation.confidence) == 0.75
 
         # Verify the second sample and annotation
-        bbox = samples[1].sample_table.annotations[0].object_detection_details
-        annotation = samples[1].sample_table.annotations[0].annotation_label
-        confidence = samples[1].sample_table.annotations[0].confidence
-        assert isinstance(bbox, ObjectDetectionAnnotationTable)
-        assert bbox.height == 100.0
-        assert bbox.width == 100.0
-        assert bbox.x == 200.0
-        assert bbox.y == 200.0
-        assert annotation.annotation_label_name == "cat"
-        assert pytest.approx(confidence) == 0.57
+        annotation = samples[1].annotations[0]
+        assert isinstance(annotation, ObjectDetectionAnnotation)
+        assert annotation.height == 100
+        assert annotation.width == 100
+        assert annotation.x == 200
+        assert annotation.y == 200
+        assert annotation.class_name == "cat"
+        assert pytest.approx(annotation.confidence) == 0.57
 
-        bbox = samples[1].sample_table.annotations[1].object_detection_details
-        annotation = samples[1].sample_table.annotations[1].annotation_label
-        confidence = samples[1].sample_table.annotations[1].confidence
-        assert isinstance(bbox, ObjectDetectionAnnotationTable)
-        assert bbox.height == 10.0
-        assert bbox.width == 10.0
-        assert bbox.x == 20.0
-        assert bbox.y == 20.0
-        assert annotation.annotation_label_name == "dog"
-        assert pytest.approx(confidence) == 0.99
+        annotation = samples[1].annotations[1]
+        assert isinstance(annotation, ObjectDetectionAnnotation)
+        assert annotation.height == 10
+        assert annotation.width == 10
+        assert annotation.x == 20
+        assert annotation.y == 20
+        assert annotation.class_name == "dog"
+        assert pytest.approx(annotation.confidence) == 0.99
 
     def test_add_samples_from_lightly__limit(
         self,
