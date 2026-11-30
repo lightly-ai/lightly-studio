@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -23,19 +24,20 @@ class WriteBatch:
 
     def __init__(self) -> None:
         """Create an empty batch."""
-        self._tags: dict[tuple[UUID, str, UUID], bool] = {}
+        # Tag and caption writes are grouped by sample ID, so that a setter can discard them fast.
+        self._tags: defaultdict[UUID, dict[tuple[UUID, str], bool]] = defaultdict(dict)
         self._metadata: dict[UUID, dict[str, Any]] = {}
-        self._captions: defaultdict[UUID, list[CaptionCreate]] = defaultdict(list)
+        self._captions: defaultdict[UUID, dict[UUID, list[CaptionCreate]]] = defaultdict(dict)
         # Dicts with None values keep the order and drop duplicate IDs.
         self._caption_ids_to_delete: dict[UUID, None] = {}
 
     def add_tag(self, collection_id: UUID, tag_name: str, sample_id: UUID) -> None:
         """Add a tag to a sample. Create the tag if it does not exist."""
-        self._tags[(collection_id, tag_name, sample_id)] = True
+        self._tags[sample_id][(collection_id, tag_name)] = True
 
     def remove_tag(self, collection_id: UUID, tag_name: str, sample_id: UUID) -> None:
         """Remove a tag from a sample."""
-        self._tags[(collection_id, tag_name, sample_id)] = False
+        self._tags[sample_id][(collection_id, tag_name)] = False
 
     def update_metadata(self, sample_id: UUID, metadata: Mapping[str, Any]) -> None:
         """Merge new metadata into the metadata of a sample."""
@@ -43,8 +45,8 @@ class WriteBatch:
 
     def add_captions(self, collection_id: UUID, captions: Sequence[CaptionCreate]) -> None:
         """Add captions to samples of a collection."""
-        if captions:
-            self._captions[collection_id].extend(captions)
+        for caption in captions:
+            self._captions[collection_id].setdefault(caption.parent_sample_id, []).append(caption)
 
     def delete_captions(self, caption_ids: Sequence[UUID]) -> None:
         """Delete captions by ID."""
@@ -52,12 +54,12 @@ class WriteBatch:
 
     def discard_tags(self, sample_id: UUID) -> None:
         """Remove the collected tag writes of a sample."""
-        self._tags = {key: is_added for key, is_added in self._tags.items() if key[2] != sample_id}
+        self._tags.pop(sample_id, None)
 
     def discard_captions(self, sample_id: UUID) -> None:
         """Remove the collected captions of a sample."""
-        for captions in self._captions.values():
-            captions[:] = [caption for caption in captions if caption.parent_sample_id != sample_id]
+        for captions_by_sample in self._captions.values():
+            captions_by_sample.pop(sample_id, None)
 
     def send(self, transport: StudioTransport) -> None:
         """Send the collected writes with one bulk call for each kind of write and group."""
@@ -66,13 +68,16 @@ class WriteBatch:
             transport.metadata.update(sample_metadata=list(self._metadata.items()))
         if self._caption_ids_to_delete:
             transport.captions.delete(caption_ids=list(self._caption_ids_to_delete))
-        for collection_id, captions in self._captions.items():
-            transport.captions.add(parent_collection_id=collection_id, captions=captions)
+        for collection_id, captions_by_sample in self._captions.items():
+            captions = list(itertools.chain.from_iterable(captions_by_sample.values()))
+            if captions:
+                transport.captions.add(parent_collection_id=collection_id, captions=captions)
 
     def _send_tags(self, transport: StudioTransport) -> None:
         sample_ids_by_change: defaultdict[tuple[UUID, str, bool], list[UUID]] = defaultdict(list)
-        for (collection_id, tag_name, sample_id), is_added in self._tags.items():
-            sample_ids_by_change[(collection_id, tag_name, is_added)].append(sample_id)
+        for sample_id, tag_writes in self._tags.items():
+            for (collection_id, tag_name), is_added in tag_writes.items():
+                sample_ids_by_change[(collection_id, tag_name, is_added)].append(sample_id)
         for (collection_id, tag_name, is_added), sample_ids in sample_ids_by_change.items():
             if is_added:
                 transport.tags.add_to_samples(

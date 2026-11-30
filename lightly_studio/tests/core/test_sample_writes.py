@@ -98,6 +98,34 @@ class TestWriteBatch:
         )
         assert transport.captions.add.call_count == 2
 
+    def test_discard_tags(self, mocker: MockerFixture) -> None:
+        transport = mocker.MagicMock()
+        write_batch = WriteBatch()
+        write_batch.add_tag(collection_id=COLLECTION_ID, tag_name="cat", sample_id=SAMPLE_ID_1)
+        write_batch.add_tag(collection_id=COLLECTION_ID, tag_name="cat", sample_id=SAMPLE_ID_2)
+
+        write_batch.discard_tags(sample_id=SAMPLE_ID_1)
+        write_batch.send(transport=transport)
+
+        transport.tags.add_to_samples.assert_called_once_with(
+            collection_id=COLLECTION_ID, tag_name="cat", sample_ids=[SAMPLE_ID_2]
+        )
+
+    def test_discard_captions(self, mocker: MockerFixture) -> None:
+        transport = mocker.MagicMock()
+        caption_1 = CaptionCreate(parent_sample_id=SAMPLE_ID_1, text="one")
+        caption_2 = CaptionCreate(parent_sample_id=SAMPLE_ID_2, text="two")
+        write_batch = WriteBatch()
+        write_batch.add_captions(collection_id=COLLECTION_ID, captions=[caption_1])
+        write_batch.add_captions(collection_id=OTHER_COLLECTION_ID, captions=[caption_2])
+
+        write_batch.discard_captions(sample_id=SAMPLE_ID_1)
+        write_batch.send(transport=transport)
+
+        transport.captions.add.assert_called_once_with(
+            parent_collection_id=OTHER_COLLECTION_ID, captions=[caption_2]
+        )
+
 
 def test_batch(mocker: MockerFixture) -> None:
     transport = mocker.MagicMock()
