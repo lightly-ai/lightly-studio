@@ -7,6 +7,7 @@ import {
     useGlobalStorage
 } from '$lib/hooks';
 import { addAnnotationMoveToUndoStack } from '$lib/services/addAnnotationMoveToUndoStack';
+import { buildAnnotationShapeInput } from '$lib/services/buildAnnotationShapeInput';
 import { toast } from 'svelte-sonner';
 
 /**
@@ -45,9 +46,7 @@ export const useMoveAnnotationByCopy = (getCollectionId: () => string) => {
             annotation_type: annotation.annotation_type,
             annotation_collection_name: sourceName,
             parent_sample_id: annotation.parent_sample_id,
-            ...annotation.object_detection_details,
-            ...annotation.segmentation_details,
-            polygons: annotation.polygon_details?.polygons
+            ...buildAnnotationShapeInput(annotation)
         };
         isMoving = true;
         try {
