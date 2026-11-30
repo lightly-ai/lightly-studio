@@ -575,7 +575,7 @@ def test_export_collection_annotations_prepare__segmentation_mask_coco(
     export_job = db_session.get(ExportJobTable, export_key)
     assert export_job is not None
     content = json.loads(Path(export_job.export_path).read_text())
-    content["annotations"].sort(key=lambda annotation: annotation["iscrowd"])
+    content["annotations"].sort(key=lambda annotation: isinstance(annotation["segmentation"], dict))
     assert content == {
         "images": [{"id": 0, "file_name": "img1.jpg", "width": 10, "height": 10}],
         "categories": [{"id": 0, "name": "cat"}],
@@ -592,7 +592,7 @@ def test_export_collection_annotations_prepare__segmentation_mask_coco(
                 "category_id": 0,
                 "segmentation": {"counts": [20, 2, 8, 2, 8, 1, 59], "size": [10, 10]},
                 "bbox": [2.0, 0.0, 3.0, 2.0],
-                "iscrowd": 1,
+                "iscrowd": 0,
             },
         ],
     }
@@ -708,7 +708,9 @@ def test_export_collection_annotations_prepare__pascal_voc(
     assert (export_dir / "SegmentationClass" / "img1.png").exists()
 
 
+@pytest.mark.parametrize("export_format", ["youtube_vis_segmentation", "caption_coco"])
 def test_export_collection_annotations_prepare__unsupported_format(
+    export_format: str,
     db_session: Session,
     test_client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
@@ -722,12 +724,12 @@ def test_export_collection_annotations_prepare__unsupported_format(
 
     response = test_client.post(
         f"/api/collections/{collection.collection_id}/export/annotations/prepare",
-        json={"export_format": "youtube_vis_segmentation"},
+        json={"export_format": export_format},
     )
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
     assert response.json() == {
-        "detail": "Export format 'youtube_vis_segmentation' is not supported for this endpoint."
+        "detail": f"Export format '{export_format}' is not supported for this endpoint."
     }
     generate_annotations_export.assert_not_called()
     make_temp_dir.assert_not_called()
@@ -976,7 +978,7 @@ def test_export_collection_youtube_vis_prepare(
                     None,
                 ],
                 "areas": [1.0, None],
-                "iscrowd": 1,
+                "iscrowd": 0,
                 "height": 2,
                 "width": 3,
                 "length": 2,
