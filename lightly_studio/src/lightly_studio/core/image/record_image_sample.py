@@ -19,8 +19,8 @@ class RecordImageSample(ImageSample):
     """Image sample from a query through the transport.
 
     It reads the image fields and the tags of the query result, and the annotations through
-    the transport. `add_tag` and `remove_tag` write the tags. Other data and all other writes
-    raise `NotImplementedError`.
+    the transport. `add_tag` and `remove_tag` write the tags, and the field setters write the
+    image fields. Other data and all other writes raise `NotImplementedError`.
     """
 
     def __init__(self, record: ImageSampleRecord) -> None:

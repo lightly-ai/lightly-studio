@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 from uuid import UUID
 
 from lightly_studio.database import db_manager
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleView
 from lightly_studio.models.sample_query import SamplePage, SampleQueryRequest
 from lightly_studio.resolvers import image_resolver, sample_resolver, video_resolver
@@ -42,4 +44,14 @@ class LocalSampleTransport:
         """Get the sample IDs of all videos of a collection by file name stem."""
         return video_resolver.get_sample_ids_by_stems(
             session=db_manager.persistent_session(), collection_id=collection_id
+        )
+
+    def update_fields(
+        self, sample_type: SampleType, sample_fields: Sequence[tuple[UUID, Mapping[str, Any]]]
+    ) -> None:
+        """Set fields of samples of one sample type."""
+        sample_resolver.update_fields(
+            session=db_manager.persistent_session(),
+            sample_type=sample_type,
+            sample_fields=sample_fields,
         )

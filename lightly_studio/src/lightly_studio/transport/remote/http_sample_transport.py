@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 from uuid import UUID
 
 import httpx
 
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleView
 from lightly_studio.models.sample_query import SamplePage, SampleQueryRequest
 from lightly_studio.transport.remote import http_requests
@@ -41,3 +43,9 @@ class HttpSampleTransport:
     def get_video_ids_by_stems(self, collection_id: UUID) -> dict[str, UUID]:
         """Get the sample IDs of videos by stem. Not supported over HTTP yet."""
         raise NotImplementedError("Getting videos by stem over HTTP is not supported yet.")
+
+    def update_fields(
+        self, sample_type: SampleType, sample_fields: Sequence[tuple[UUID, Mapping[str, Any]]]
+    ) -> None:
+        """Set fields of samples. Not supported over HTTP yet."""
+        raise NotImplementedError("Setting sample fields over HTTP is not supported yet.")

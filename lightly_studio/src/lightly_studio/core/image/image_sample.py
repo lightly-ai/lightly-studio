@@ -4,6 +4,7 @@ from sqlmodel import col
 
 from lightly_studio.core.db_field import DBField
 from lightly_studio.core.sample import Sample
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.image import ImageTable
 
 
@@ -18,6 +19,8 @@ class ImageSample(Sample):
     print(f"Sample height: {sample.height}")
     ```
     """
+
+    sample_type = SampleType.IMAGE
 
     file_name = DBField(col(ImageTable.file_name))
     """Image file name"""

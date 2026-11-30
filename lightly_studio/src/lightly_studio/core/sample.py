@@ -5,7 +5,7 @@ from __future__ import annotations
 from abc import ABC
 from collections.abc import Iterable, Mapping
 from contextlib import AbstractContextManager
-from typing import Any, cast
+from typing import Any, ClassVar, cast
 from uuid import UUID
 
 from sqlalchemy.orm import object_session
@@ -16,6 +16,7 @@ from lightly_studio.core.annotation import CreateAnnotation
 from lightly_studio.core.sample_writes import WriteBatch
 from lightly_studio.models.annotation.annotation_base import AnnotationType, AnnotationView
 from lightly_studio.models.caption import CaptionCreate
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.transport import active_transport
 
@@ -57,6 +58,9 @@ class Sample(ABC):
     sample.remove_tag("tag_1")
     ```
     """
+
+    sample_type: ClassVar[SampleType]
+    """The type of the sample."""
 
     _sample_table: SampleTable
 

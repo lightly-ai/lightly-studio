@@ -4,6 +4,7 @@ from sqlmodel import col
 
 from lightly_studio.core.db_field import DBField
 from lightly_studio.core.sample import Sample
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.mcap import McapTable
 
 
@@ -16,6 +17,8 @@ class McapSample(Sample):
     print(f"Sample log time: {sample.log_time_ns}")
     ```
     """
+
+    sample_type = SampleType.MCAP
 
     channel_id = DBField(col(McapTable.channel_id))
     """MCAP channel id, unique within the source bag"""
