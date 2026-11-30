@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: `DatasetQuery.filter_by_sample_ids`. It will be removed in a future version.
 
 ### Removed
+- BREAKING: Python SDK: The annotations of `sample.annotations` no longer have `annotation_base`, `inner` and `get_object_session()`. Use `annotation.annotation_id` to get the annotation ID.
 
 ### Fixed
 - Segmentation masks exported to COCO and YouTube-VIS are no longer marked as crowd annotations. COCO evaluation tools now use them instead of ignoring them. Crowd annotations from imported COCO files are also exported as non-crowd.

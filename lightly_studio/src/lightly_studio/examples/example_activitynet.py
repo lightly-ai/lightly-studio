@@ -35,8 +35,6 @@ dataset.add_annotations_from_activitynet(
 for video in dataset:
     print(f"{video.file_name}: {len(video.annotations)} annotation(s)")
     for annotation in video.annotations:
-        span = annotation.annotation_base.temporal_span_details
-        time_range = f"{span.start_time_s:.2f}s - {span.end_time_s:.2f}s" if span else "no span"
-        print(f"  - {annotation.class_name} [{time_range}] (confidence: {annotation.confidence})")
+        print(f"  - {annotation.class_name} (confidence: {annotation.confidence})")
 
 ls.start_gui()

@@ -40,9 +40,7 @@ def make_partially_labeled_dataset(
 
     for sample in samples:
         if sample.sample_id in unlabeled_sample_ids:
-            annotation_ids = [
-                annotation.annotation_base.sample_id for annotation in sample.annotations
-            ]
+            annotation_ids = [annotation.annotation_id for annotation in sample.annotations]
             for annotation_id in annotation_ids:
                 annotation_resolver.delete_annotation(
                     session=dataset.session,
