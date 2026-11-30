@@ -13,6 +13,7 @@ export * from './shadcn';
 export * from './isInputElement';
 export * from './isTextInputTarget';
 export * from './isOverlayTarget';
+export * from './getHistoryShortcut';
 export * from './keyPress';
 export * from './shouldShowBoundingBoxForAnnotation';
 export * from './navigation';
