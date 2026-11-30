@@ -37,6 +37,18 @@ class Annotation:
         return self._view.annotation_label.annotation_label_name
 
     @property
+    def start_time_s(self) -> float | None:
+        """Start (s) of the time range of the annotation. None if it has no time range."""
+        span = self._view.temporal_span_details
+        return span.start_time_s if span is not None else None
+
+    @property
+    def end_time_s(self) -> float | None:
+        """End (s) of the time range of the annotation. None if it has no time range."""
+        span = self._view.temporal_span_details
+        return span.end_time_s if span is not None else None
+
+    @property
     def annotation_source(self) -> str:
         """Name of the annotation source this annotation belongs to.
 

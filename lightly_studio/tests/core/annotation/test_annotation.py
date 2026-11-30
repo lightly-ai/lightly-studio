@@ -5,18 +5,34 @@ from pytest_mock import MockerFixture
 
 from lightly_studio.core.annotation.annotation import Annotation
 from lightly_studio.models.annotation.annotation_base import AnnotationType
+from lightly_studio.models.temporal_span import TemporalSpanView
 from tests.core.annotation import helpers
 
 
 class TestAnnotation:
     def test_init(self) -> None:
         annotation = Annotation(
-            view=helpers.annotation_view(annotation_type=AnnotationType.CLASSIFICATION)
+            view=helpers.annotation_view(
+                annotation_type=AnnotationType.CLASSIFICATION, class_name="cat", confidence=0.5
+            )
         )
 
         assert annotation.annotation_id == helpers.ANNOTATION_ID
         assert annotation.class_name == "cat"
         assert annotation.confidence == 0.5
+        assert annotation.start_time_s is None
+        assert annotation.end_time_s is None
+
+    def test_time_range(self) -> None:
+        annotation = Annotation(
+            view=helpers.annotation_view(
+                annotation_type=AnnotationType.CLASSIFICATION,
+                temporal_span_details=TemporalSpanView(start_time_s=1.5, end_time_s=4.0),
+            )
+        )
+
+        assert annotation.start_time_s == 1.5
+        assert annotation.end_time_s == 4.0
 
     def test_annotation_source(self, mocker: MockerFixture) -> None:
         transport = helpers.patch_transport(mocker=mocker)

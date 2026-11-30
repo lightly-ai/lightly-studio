@@ -13,15 +13,20 @@ ANNOTATION_ID = UUID("00000000-0000-0000-0000-000000000001")
 ANNOTATION_COLLECTION_ID = UUID("00000000-0000-0000-0000-000000000002")
 
 
-def annotation_view(annotation_type: AnnotationType, **details: Any) -> AnnotationView:
-    """Create the data of an annotation of class "cat" with confidence 0.5."""
+def annotation_view(
+    annotation_type: AnnotationType,
+    class_name: str = "cat",
+    confidence: float | None = None,
+    **details: Any,
+) -> AnnotationView:
+    """Create the data of an annotation."""
     return AnnotationView(
         parent_sample_id=UUID("00000000-0000-0000-0000-000000000003"),
         sample_id=ANNOTATION_ID,
         annotation_collection_id=ANNOTATION_COLLECTION_ID,
         annotation_type=annotation_type,
-        annotation_label=AnnotationView.AnnotationLabel(annotation_label_name="cat"),
-        confidence=0.5,
+        annotation_label=AnnotationView.AnnotationLabel(annotation_label_name=class_name),
+        confidence=confidence,
         created_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
         **details,
     )
