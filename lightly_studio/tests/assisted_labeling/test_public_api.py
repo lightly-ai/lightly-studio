@@ -7,6 +7,7 @@ from lightly_studio_serve.labeling import LabelingModel
 from pytest_mock import MockerFixture
 
 import lightly_studio as ls
+from lightly_studio.analytics import tracking
 from lightly_studio.assisted_labeling import labeling_model_registry
 from lightly_studio.assisted_labeling.labeling_model_registry import LabelingModelRegistry
 from lightly_studio.assisted_labeling.remote_labeling_model_runner import RemoteLabelingModelError
@@ -32,6 +33,7 @@ def test_register_labeling_model(mocker: MockerFixture) -> None:
 def test_register_remote_labeling_model(mocker: MockerFixture) -> None:
     dataset = ImageDataset.create(name="test_dataset")
     _serve(mocker=mocker, model=StubLabelingModel(model_id="car-detector"), api_key="secret")
+    track = mocker.patch.object(tracking, "track")
 
     ls.register_remote_labeling_model(dataset=dataset, url=URL, api_key="secret")
 
@@ -39,6 +41,9 @@ def test_register_remote_labeling_model(mocker: MockerFixture) -> None:
         session=dataset.session, dataset_id=dataset.dataset_id
     )
     assert (saved.model_id, saved.url, saved.api_key) == ("car-detector", URL, "secret")
+    track.assert_called_once_with(
+        event=tracking.LABELING_MODEL_REGISTERED, properties={"source": "sdk", "remote": True}
+    )
 
 
 @pytest.mark.usefixtures("patch_collection")
@@ -61,6 +66,7 @@ def test_register_remote_labeling_model__again_updates(mocker: MockerFixture) ->
 def test_register_remote_labeling_model__wrong_api_key(mocker: MockerFixture) -> None:
     dataset = ImageDataset.create(name="test_dataset")
     _serve(mocker=mocker, model=StubLabelingModel(model_id="car-detector"), api_key="secret")
+    track = mocker.patch.object(tracking, "track")
 
     with pytest.raises(RemoteLabelingModelError, match="rejects the API key"):
         ls.register_remote_labeling_model(dataset=dataset, url=URL, api_key="wrong")
@@ -71,6 +77,7 @@ def test_register_remote_labeling_model__wrong_api_key(mocker: MockerFixture) ->
         )
         == []
     )
+    track.assert_not_called()
 
 
 def _serve(mocker: MockerFixture, model: LabelingModel, api_key: str | None) -> None:

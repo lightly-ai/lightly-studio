@@ -6,6 +6,7 @@ from typing import Any
 
 from lightly_studio_serve.labeling import LabelingModel
 
+from lightly_studio.analytics import tracking
 from lightly_studio.assisted_labeling import labeling_model_registry, remote_runner_cache
 from lightly_studio.core.dataset import Dataset
 from lightly_studio.models.labeling_model import LabelingModelCreate
@@ -59,4 +60,7 @@ def register_remote_labeling_model(
         labeling_model=LabelingModelCreate(
             dataset_id=dataset.dataset_id, model_id=model_id, url=url, api_key=api_key
         ),
+    )
+    tracking.track(
+        event=tracking.LABELING_MODEL_REGISTERED, properties={"source": "sdk", "remote": True}
     )
