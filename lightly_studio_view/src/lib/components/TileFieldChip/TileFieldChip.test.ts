@@ -19,6 +19,24 @@ describe('TileFieldChip', () => {
         expect(screen.getByText('cam_03')).toBeInTheDocument();
     });
 
+    it('truncates the key, then the value, when the chip is too narrow', () => {
+        render(TileFieldChip, {
+            props: {
+                chip: {
+                    id: 'metadata:camera',
+                    kind: 'metadata',
+                    label: 'camera',
+                    text: 'cam_03',
+                    title: 'camera: cam_03'
+                }
+            }
+        });
+        // jsdom has no layout, so the test checks the classes that make the chip truncate.
+        expect(screen.getByTestId('tile-field-chip')).toHaveClass('overflow-hidden');
+        expect(screen.getByText('camera')).toHaveClass('truncate', 'min-w-0', 'shrink-[100]');
+        expect(screen.getByText('cam_03')).toHaveClass('truncate', 'min-w-[2ch]');
+    });
+
     it('colors the border of a source chip with the source color', () => {
         render(TileFieldChip, {
             props: {

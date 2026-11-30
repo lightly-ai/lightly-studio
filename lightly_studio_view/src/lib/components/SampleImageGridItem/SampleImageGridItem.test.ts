@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { writable } from 'svelte/store';
 import type { ImageSortExpr } from '$lib/hooks/useImagesInfinite/types';
@@ -105,7 +105,9 @@ describe('SampleImageGridItem', () => {
                 tileFields: ['tags']
             }
         });
-        expect(screen.getByText('checked')).toBeInTheDocument();
+        expect(
+            within(screen.getByTestId('tile-field-chips')).getByText('checked')
+        ).toBeInTheDocument();
     });
 
     it('colors the border of a source chip with the custom source color', () => {
