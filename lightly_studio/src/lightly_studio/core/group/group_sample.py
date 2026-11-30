@@ -59,6 +59,7 @@ class GroupSample(Sample):
 
         Raises:
             KeyError: If the component key is not in the group schema.
+            NotImplementedError: If the sample type of the component is not supported.
         """
         record = active_transport.get_transport().samples.get_group_component(
             group_sample_id=self.sample_id, key=key
@@ -70,6 +71,7 @@ class GroupSample(Sample):
         sample_class = _COMPONENT_SAMPLE_CLASSES.get(type(record))
         if sample_class is None:
             raise NotImplementedError(
-                f"Group component of type '{type(record).__name__}' is not supported yet."
+                f"Group component '{key}' is not supported yet. Supported components are "
+                "images, videos, MCAP samples and groups."
             )
         return sample_class(record=record)

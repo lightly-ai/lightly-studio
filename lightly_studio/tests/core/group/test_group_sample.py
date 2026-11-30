@@ -1,8 +1,6 @@
-from datetime import datetime, timezone
 from uuid import UUID
 
 import pytest
-from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.core.group.group_sample import GroupSample
@@ -10,17 +8,10 @@ from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.mcap.mcap_sample import McapSample
 from lightly_studio.core.video.video_sample import VideoSample
 from lightly_studio.models.collection import SampleType
-from lightly_studio.models.sample_query import GroupSampleRecord
 from lightly_studio.models.video import VideoFrameCreate
 from lightly_studio.resolvers import collection_resolver, group_resolver, video_frame_resolver
-from tests.core.annotation import helpers
 from tests.helpers_resolvers import create_collection, create_image, create_mcap, to_sample
 from tests.resolvers.video.helpers import VideoStub, create_video
-
-GROUP_SAMPLE_ID = UUID("00000000-0000-0000-0000-000000000001")
-COMPONENT_SAMPLE_ID = UUID("00000000-0000-0000-0000-000000000002")
-COLLECTION_ID = UUID("00000000-0000-0000-0000-000000000003")
-CREATED_AT = datetime(2026, 1, 2, tzinfo=timezone.utc)
 
 
 class TestGroupSample:
@@ -94,22 +85,43 @@ class TestGroupSample:
         with pytest.raises(KeyError, match="non_existing"):
             group["non_existing"]
 
-    def test_getitem__group_component(self, mocker: MockerFixture) -> None:
-        transport = helpers.patch_transport(mocker=mocker)
-        transport.samples.get_group_component.return_value = GroupSampleRecord.model_validate(
-            _record_fields(sample_id=COMPONENT_SAMPLE_ID)
+    def test_getitem__group_component(self, persistent_session: Session) -> None:
+        outer_collection = create_collection(
+            session=persistent_session, sample_type=SampleType.GROUP
         )
-        group = GroupSample(
-            record=GroupSampleRecord.model_validate(_record_fields(sample_id=GROUP_SAMPLE_ID))
+        outer_components = collection_resolver.create_group_components(
+            session=persistent_session,
+            parent_collection_id=outer_collection.collection_id,
+            components=[("inner", SampleType.GROUP)],
+        )
+        inner_components = collection_resolver.create_group_components(
+            session=persistent_session,
+            parent_collection_id=outer_components["inner"].collection_id,
+            components=[("img", SampleType.IMAGE)],
+        )
+        image = create_image(
+            session=persistent_session,
+            collection_id=inner_components["img"].collection_id,
+            file_path_abs="front_0.jpg",
+        )
+        inner_id = group_resolver.create_many(
+            session=persistent_session,
+            collection_id=outer_components["inner"].collection_id,
+            groups=[{image.sample_id}],
+        )[0]
+        group = _create_group_sample(
+            session=persistent_session,
+            collection_id=outer_collection.collection_id,
+            component_ids={inner_id},
         )
 
-        component = group["inner_group"]
+        inner_group = group["inner"]
 
-        assert isinstance(component, GroupSample)
-        assert component.sample_id == COMPONENT_SAMPLE_ID
-        transport.samples.get_group_component.assert_called_once_with(
-            group_sample_id=GROUP_SAMPLE_ID, key="inner_group"
-        )
+        assert isinstance(inner_group, GroupSample)
+        assert inner_group.sample_id == inner_id
+        image_sample = inner_group["img"]
+        assert isinstance(image_sample, ImageSample)
+        assert image_sample.sample_id == image.sample_id
 
     def test_getitem__video_frame_component(self, persistent_session: Session) -> None:
         group_collection = create_collection(
@@ -146,7 +158,7 @@ class TestGroupSample:
             component_ids={frame_id},
         )
 
-        with pytest.raises(NotImplementedError, match="not supported yet"):
+        with pytest.raises(NotImplementedError, match="'frame' is not supported yet"):
             group["frame"]
 
 
@@ -159,12 +171,3 @@ def _create_group_sample(
     group_table = group_resolver.get_by_id(session=session, sample_id=group_id)
     assert group_table is not None
     return to_sample(session=session, row=group_table, sample_class=GroupSample)
-
-
-def _record_fields(sample_id: UUID) -> dict[str, object]:
-    return {
-        "sample_id": sample_id,
-        "collection_id": COLLECTION_ID,
-        "created_at": CREATED_AT,
-        "updated_at": CREATED_AT,
-    }

@@ -234,3 +234,18 @@ class TestGroupDataset:
         # Get a slice of samples. We can't order groups yet, so we just check the length.
         sliced_samples = list(group_ds[1:3])
         assert len(sliced_samples) == 2
+
+    def test_iter__tags_and_metadata(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        group_ds = GroupDataset.create(components=[("img", SampleType.IMAGE)])
+        group_sample = group_ds.add_group_sample(components={})
+        group_sample.add_tag(name="reviewed")
+        group_sample.metadata["weather"] = "rain"
+
+        samples = list(group_ds)
+
+        assert len(samples) == 1
+        assert samples[0].tags == {"reviewed"}
+        assert samples[0].metadata["weather"] == "rain"

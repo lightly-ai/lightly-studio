@@ -43,6 +43,7 @@ class SampleTransport(Protocol):
 
         Raises:
             KeyError: If the key is not in the group schema.
+            ValueError: If the component sample has no record of the component type.
         """
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
