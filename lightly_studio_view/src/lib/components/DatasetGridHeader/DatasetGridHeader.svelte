@@ -7,6 +7,12 @@
         VideoOrderBy
     } from '$lib/components';
     import GridHeaderSelectAllButton from '$lib/components/GridHeaderSelectAllButton/GridHeaderSelectAllButton.svelte';
+    import TileFieldsMenu from '$lib/components/TileFieldsMenu/TileFieldsMenu.svelte';
+    import { getTileFieldOptions } from '$lib/components/TileFieldsMenu/getTileFieldOptions';
+    import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
+    import { useMetadataFilters } from '$lib/hooks/useMetadataFilters/useMetadataFilters';
+    import { useTags } from '$lib/hooks/useTags/useTags';
+    import { useTileFieldsEnabled } from '$lib/hooks/useTileFields/useTileFields';
 
     type SearchImage = { name: string; previewUrl: string };
 
@@ -51,6 +57,20 @@
         onSearchError,
         collectionDatasetId
     }: Props = $props();
+
+    const tileFieldsEnabled = useTileFieldsEnabled();
+    // The collection layout loads the metadata info of the collection on screen.
+    const { metadataInfo } = useMetadataFilters();
+    // The tag filter loads the tags of the collection on screen.
+    const { tags } = $derived(useTags({ collection_id: collectionId, autoLoad: false }));
+    const { collectionIdToName } = useAnnotationCollectionsFilter();
+    const tileFieldGroups = $derived(
+        getTileFieldOptions({
+            tags: $tags,
+            sources: Object.entries($collectionIdToName).map(([id, name]) => ({ id, name })),
+            metadataKeys: ($metadataInfo ?? []).map((info) => info.name)
+        })
+    );
 </script>
 
 <GridHeader>
@@ -64,7 +84,10 @@
             />
         {/if}
     {/snippet}
-    {#snippet auxControls()}
+    {#snippet auxControls(compact)}
+        {#if isImages && $tileFieldsEnabled}
+            <TileFieldsMenu {collectionId} groups={tileFieldGroups} {compact} />
+        {/if}
         {#if isImages}
             <ImageOrderBy {collectionId} datasetId={collectionDatasetId} />
         {:else if isVideos}
