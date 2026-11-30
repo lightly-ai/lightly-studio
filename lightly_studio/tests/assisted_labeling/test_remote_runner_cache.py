@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 import time
 from uuid import UUID
 
@@ -22,6 +23,10 @@ from tests.assisted_labeling.helpers import StubLabelingModel
 
 DATASET_ID = UUID(int=3)
 URL = "https://labeling.test"
+# A bound for each wait on a thread, so that a broken lock fails the test and does not hang it.
+THREAD_TIMEOUT_SECONDS = 5.0
+# The time that a blocked request gets to reach the lock of its configuration.
+SECOND_REQUEST_WAIT_SECONDS = 0.2
 
 
 class TestRemoteRunnerCache:
@@ -72,6 +77,61 @@ class TestRemoteRunnerCache:
         monotonic.return_value = 130.0
         assert cache.get(config=config).model_id == "m"
 
+    def test_get__concurrent_requests_build_once(self, mocker: MockerFixture) -> None:
+        _serve(mocker=mocker, model_id="m")
+        build_started, release_build = threading.Event(), threading.Event()
+        build_runner = _block_build_runner(
+            mocker=mocker, build_started=build_started, release_build=release_build
+        )
+        cache = RemoteRunnerCache()
+        config = RemoteLabelingModelConfig(dataset_id=DATASET_ID, model_id="m", url=URL)
+        runners: list[RemoteLabelingModelRunner] = []
+        first, second = (
+            threading.Thread(target=lambda: runners.append(cache.get(config=config)))
+            for _ in range(2)
+        )
+
+        try:
+            first.start()
+            assert build_started.wait(timeout=THREAD_TIMEOUT_SECONDS)
+            second.start()
+            # The second request must wait for the build of the first one.
+            second.join(timeout=SECOND_REQUEST_WAIT_SECONDS)
+            assert second.is_alive()
+        finally:
+            release_build.set()
+            first.join(timeout=THREAD_TIMEOUT_SECONDS)
+            second.join(timeout=THREAD_TIMEOUT_SECONDS)
+
+        assert build_runner.call_count == 1
+        assert runners[0] is runners[1]
+
+    def test_get__slow_build_does_not_block_cached_server(self, mocker: MockerFixture) -> None:
+        _serve(mocker=mocker, model_id="m")
+        cache = RemoteRunnerCache()
+        cached_config = RemoteLabelingModelConfig(
+            dataset_id=DATASET_ID, model_id="m", url="https://cached.test"
+        )
+        cached_runner = cache.get(config=cached_config)
+        build_started, release_build = threading.Event(), threading.Event()
+        _block_build_runner(mocker=mocker, build_started=build_started, release_build=release_build)
+        slow_config = RemoteLabelingModelConfig(dataset_id=DATASET_ID, model_id="m", url=URL)
+        builder = threading.Thread(target=lambda: cache.get(config=slow_config))
+        read_runners: list[RemoteLabelingModelRunner] = []
+        reader = threading.Thread(
+            target=lambda: read_runners.append(cache.get(config=cached_config))
+        )
+
+        try:
+            builder.start()
+            assert build_started.wait(timeout=THREAD_TIMEOUT_SECONDS)
+            reader.start()
+            reader.join(timeout=THREAD_TIMEOUT_SECONDS)
+            assert read_runners == [cached_runner]
+        finally:
+            release_build.set()
+            builder.join(timeout=THREAD_TIMEOUT_SECONDS)
+
 
 def test_build_runner(mocker: MockerFixture) -> None:
     _serve(mocker=mocker, model_id="m")
@@ -106,6 +166,22 @@ def test_connect__url_does_not_parse(url: str) -> None:
 def test_connect__url_is_refused() -> None:
     with pytest.raises(RemoteLabelingModelError, match="is refused"):
         remote_runner_cache.connect(url="not a url", api_key=None)
+
+
+def _block_build_runner(
+    mocker: MockerFixture, build_started: threading.Event, release_build: threading.Event
+) -> MockType:
+    """Make each build wait for ``release_build``, and set ``build_started`` first."""
+    build_runner = remote_runner_cache.build_runner
+
+    def blocked_build_runner(config: RemoteLabelingModelConfig) -> RemoteLabelingModelRunner:
+        build_started.set()
+        release_build.wait(timeout=THREAD_TIMEOUT_SECONDS)
+        return build_runner(config=config)
+
+    return mocker.patch.object(
+        remote_runner_cache, "build_runner", side_effect=blocked_build_runner
+    )
 
 
 def _serve(mocker: MockerFixture, model_id: str) -> MockType:

@@ -53,32 +53,51 @@ class RemoteRunnerCache:
         """Create an empty cache."""
         self._config_to_runner: dict[RemoteLabelingModelConfig, RemoteLabelingModelRunner] = {}
         self._config_to_failure: dict[RemoteLabelingModelConfig, tuple[float, str]] = {}
+        self._config_to_build_lock: dict[RemoteLabelingModelConfig, threading.Lock] = {}
+        # Guards the dicts only. A build holds the build lock of its configuration.
         self._lock = threading.Lock()
 
     def get(self, config: RemoteLabelingModelConfig) -> RemoteLabelingModelRunner:
         """Return the runner of the configuration, and build it if there is none.
 
+        Two requests for one configuration read the describe endpoint once. A slow
+        server does not delay the requests for other configurations.
+
         Raises:
             RemoteLabelingModelError: If the server cannot be connected, or serves
                 another model than the saved one.
         """
-        # One lock for the whole build. Two requests for one server then read its
-        # describe endpoint once.
         with self._lock:
             runner = self._config_to_runner.get(config)
             if runner is not None:
                 return runner
+            build_lock = self._config_to_build_lock.setdefault(config, threading.Lock())
+        with build_lock:
+            return self._get_or_build(config=config)
+
+    def _get_or_build(self, config: RemoteLabelingModelConfig) -> RemoteLabelingModelRunner:
+        """Return the runner of the configuration, or build it. Hold its build lock.
+
+        The runner can be ready here, because another request built it while this
+        request waited for the build lock.
+        """
+        with self._lock:
+            runner = self._config_to_runner.get(config)
             failure = self._config_to_failure.get(config)
-            if failure is not None and time.monotonic() - failure[0] < RETRY_DELAY_SECONDS:
-                raise RemoteLabelingModelError(failure[1])
-            try:
-                runner = build_runner(config=config)
-            except RemoteLabelingModelError as error:
+        if runner is not None:
+            return runner
+        if failure is not None and time.monotonic() - failure[0] < RETRY_DELAY_SECONDS:
+            raise RemoteLabelingModelError(failure[1])
+        try:
+            runner = build_runner(config=config)
+        except RemoteLabelingModelError as error:
+            with self._lock:
                 self._config_to_failure[config] = (time.monotonic(), str(error))
-                raise
+            raise
+        with self._lock:
             self._config_to_failure.pop(config, None)
             self._config_to_runner[config] = runner
-            return runner
+        return runner
 
 
 _cache = RemoteRunnerCache()
