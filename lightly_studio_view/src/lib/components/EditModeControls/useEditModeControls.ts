@@ -37,10 +37,12 @@ export function useEditModeControls(getCollectionId: () => string) {
         errorMessage: string,
         triggeredBy: EditModeTrigger
     ) => {
+        // Read before the step: the user can switch collections while it runs.
+        const collectionId = getCollectionId();
         isBusy.set(true);
         try {
             await step();
-            trackEvent(eventName, { collection_id: getCollectionId(), triggered_by: triggeredBy });
+            trackEvent(eventName, { collection_id: collectionId, triggered_by: triggeredBy });
         } catch {
             toast.error(errorMessage);
         } finally {

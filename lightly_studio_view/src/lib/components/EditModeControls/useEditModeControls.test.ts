@@ -59,6 +59,21 @@ describe('useEditModeControls', () => {
         });
     });
 
+    it('tracks the collection that was open when the redo started', async () => {
+        let collectionId = 'collection-a';
+        mocks.redo.mockImplementation(async () => {
+            collectionId = 'collection-b';
+        });
+        const { redo } = useEditModeControls(() => collectionId);
+
+        await redo('click');
+
+        expect(mocks.trackEvent).toHaveBeenCalledWith('edit_redo', {
+            collection_id: 'collection-a',
+            triggered_by: 'click'
+        });
+    });
+
     it('redo does nothing when there is no undone action', async () => {
         redoableActions.set([]);
         const { redo } = useEditModeControls(() => 'collection-1');
