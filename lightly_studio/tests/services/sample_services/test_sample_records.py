@@ -123,14 +123,14 @@ def test_to_records__video_frame__loads_parent_videos_at_once(db_session: Sessio
         ).frame_sample_ids[0]
         for path in ["/a.mp4", "/b.mp4"]
     ]
-    # Without cached videos, a load of each parent video sends one statement.
+    # Each count starts without cached rows, so that a lazy load of a parent video is counted.
     db_session.expunge_all()
     one_frame = [video_frame_resolver.get_by_id(session=db_session, sample_id=frame_ids[0])]
+    one_frame_statements = _count_statements(session=db_session, rows=one_frame)
+    db_session.expunge_all()
     two_frames = [
         video_frame_resolver.get_by_id(session=db_session, sample_id=i) for i in frame_ids
     ]
-
-    one_frame_statements = _count_statements(session=db_session, rows=one_frame)
     two_frames_statements = _count_statements(session=db_session, rows=two_frames)
 
     assert one_frame_statements == two_frames_statements
