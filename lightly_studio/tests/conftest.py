@@ -567,7 +567,8 @@ def connect_transport(
             mocker.patch.object(env, "LIGHTLY_STUDIO_TRANSPORT_QUERIES", True)
             return
         session = db_manager.persistent_session()
-        app.dependency_overrides[db_manager._session_dependency] = lambda: session
+        # The app opens its sessions here, because remote mode blocks `db_manager.session`.
+        mocker.patch.object(db_manager, "session", return_value=contextlib.nullcontext(session))
         active_transport.set_transport(transport=HttpTransport(client=TestClient(app)))
 
     yield connect
