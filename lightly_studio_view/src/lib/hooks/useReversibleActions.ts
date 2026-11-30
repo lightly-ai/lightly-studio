@@ -34,9 +34,8 @@ async function applyHistory(callback: ReversibleActionCallback) {
 }
 
 function addReversibleAction(action: ReversibleAction) {
+    // The edit request may still fail. The mutation hooks call invalidateRedo() when it succeeds.
     undoStack.update((actions) => [action, ...actions].slice(0, MAX_ENTRIES));
-    // A new edit makes the undone edits obsolete.
-    redoStack.set([]);
 }
 
 async function undo() {

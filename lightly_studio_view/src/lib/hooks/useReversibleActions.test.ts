@@ -265,12 +265,16 @@ describe('useReversibleActions', () => {
             expect(get(storage.reversibleActions)).toEqual([]);
         });
 
-        it('adding an action clears the redo stack', async () => {
-            storage.addReversibleAction(createAction('A'));
+        it('adding an action keeps the redo stack; invalidateRedo clears it', async () => {
+            const actionA = createAction('A');
+            storage.addReversibleAction(actionA);
             await storage.undo();
 
+            // The edit request of the new action may still fail, so only its success clears redo.
             storage.addReversibleAction(createAction('B'));
+            expect(get(storage.redoableActions)).toEqual([actionA]);
 
+            storage.invalidateRedo();
             expect(get(storage.redoableActions)).toEqual([]);
         });
 
@@ -430,7 +434,7 @@ describe('useReversibleActions', () => {
 
                 await storage.redo();
 
-                expect(get(storage.reversibleActions)).toEqual([added]);
+                expect(get(storage.reversibleActions)).toEqual([redone, added]);
                 expect(get(storage.redoableActions)).toEqual([]);
             });
 

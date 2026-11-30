@@ -28,4 +28,21 @@ describe('useAnnotation', () => {
         await updateAnnotation({ annotation_id: 'annotation', collection_id: 'images' });
         expect(onUpdate).toHaveBeenCalledTimes(2);
     });
+
+    it('updateAnnotationOrThrow refreshes after a save and rejects when the save fails', async () => {
+        const onUpdate = vi.fn();
+        const { updateAnnotationOrThrow } = useAnnotation(() => ({
+            collectionId: 'images',
+            annotationId: 'annotation',
+            onUpdate
+        }));
+        const input = { annotation_id: 'annotation', collection_id: 'images' };
+
+        await updateAnnotationOrThrow(input);
+        expect(onUpdate).toHaveBeenCalledTimes(1);
+
+        updateAnnotations.mockRejectedValueOnce(new Error('boom'));
+        await expect(updateAnnotationOrThrow(input)).rejects.toThrow('boom');
+        expect(onUpdate).toHaveBeenCalledTimes(1);
+    });
 });

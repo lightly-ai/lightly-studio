@@ -3,6 +3,8 @@ import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
 import { addAnnotationUpdateToUndoStack } from './addAnnotationUpdateToUndoStack';
 import { annotationIds } from './annotationIdMap';
+import { get } from 'svelte/store';
+import { useReversibleActions } from '$lib/hooks/useReversibleActions';
 
 vi.mock('$lib/components/SampleAnnotation/utils', () => ({
     getBoundingBox: vi.fn(() => ({ x: 1, y: 2, width: 3, height: 4 }))
@@ -152,5 +154,30 @@ describe('addAnnotationUpdateToUndoStack', () => {
 
         const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
         expect(action.redo).toBeUndefined();
+    });
+
+    it('keeps the entry on its stack when the update of an undo or redo rejects', async () => {
+        const storage = useReversibleActions();
+        storage.clearReversibleActions();
+        const updateAnnotation = vi.fn().mockResolvedValue(undefined);
+        addAnnotationUpdateToUndoStack({
+            annotation,
+            collection_id: 'collection-id',
+            addReversibleAction: storage.addReversibleAction,
+            updateAnnotation,
+            next: { boundingBox: { x: 5, y: 6, width: 7, height: 8 } }
+        });
+
+        updateAnnotation.mockRejectedValueOnce(new Error('boom'));
+        await expect(storage.undo()).rejects.toThrow('boom');
+        expect(get(storage.reversibleActions)).toHaveLength(1);
+        expect(get(storage.redoableActions)).toHaveLength(0);
+
+        await storage.undo();
+        updateAnnotation.mockRejectedValueOnce(new Error('boom'));
+        await expect(storage.redo()).rejects.toThrow('boom');
+        expect(get(storage.redoableActions)).toHaveLength(1);
+        expect(get(storage.reversibleActions)).toHaveLength(0);
+        storage.clearReversibleActions();
     });
 });

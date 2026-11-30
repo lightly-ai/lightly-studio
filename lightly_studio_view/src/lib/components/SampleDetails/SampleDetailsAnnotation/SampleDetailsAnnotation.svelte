@@ -44,7 +44,7 @@
 
     // The image already carries its annotations, so only use the hook to save edits.
     // Fetching each annotation again costs one request per box when the view opens.
-    const { updateAnnotation } = useAnnotation(() => ({
+    const { updateAnnotation, updateAnnotationOrThrow } = useAnnotation(() => ({
         collectionId,
         annotationId: annotation.sample_id,
         enabled: false
@@ -81,7 +81,7 @@
                     annotation: previousAnnotation,
                     collection_id: collectionId,
                     addReversibleAction,
-                    updateAnnotation,
+                    updateAnnotation: updateAnnotationOrThrow,
                     onUndo: () => onAnnotationUpdated?.(),
                     next: { boundingBox: bbox }
                 });

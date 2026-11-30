@@ -54,6 +54,12 @@ export const useAnnotation = (
         params.onUpdate?.();
     };
 
+    // Undo and redo need the failure, so they use this instead of `updateAnnotation`.
+    const updateAnnotationOrThrow = async (input: AnnotationUpdateInput) => {
+        await updateAnnotations([input]);
+        refetch();
+    };
+
     const updateAnnotation = async (input: AnnotationUpdateInput) => {
         try {
             await updateAnnotations([input]);
@@ -65,6 +71,7 @@ export const useAnnotation = (
     };
     return {
         updateAnnotation,
+        updateAnnotationOrThrow,
         annotation,
         refetch
     };
