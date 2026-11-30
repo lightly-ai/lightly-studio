@@ -103,7 +103,7 @@ def iter_samples(
         request = request.model_copy(update={"limit": page_size})
         page = transport.samples.query(collection_id=collection_id, request=request)
         for record in page.samples:
-            yield RecordImageSample(record=record, tag_transport=transport.tags)
+            yield RecordImageSample(record=record)
         if page.next_cursor is None:
             return
         if remaining is not None:
