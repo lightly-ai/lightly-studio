@@ -9,7 +9,7 @@ from uuid import UUID
 import pytest
 from fastapi.testclient import TestClient
 from lightly_studio_serve import server
-from lightly_studio_serve.labeling import LabelingModel, PredictedAnnotation
+from lightly_studio_serve.labeling import LabelingModel, ModelTask, PredictedAnnotation
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
@@ -48,7 +48,9 @@ def test_get_labeling_models__saved_server(
 ) -> None:
     _serve_labeling_model(
         mocker=mocker,
-        model=StubLabelingModel(model_id="remote-detector", class_names=["car"]),
+        model=StubLabelingModel(
+            model_id="remote-detector", task=ModelTask.OBJECT_DETECTION, class_names=["car"]
+        ),
     )
     collection = create_collection(session=db_session)
     other_collection = create_collection(session=db_session, collection_name="other")
