@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import contextlib
+from collections.abc import Iterator, Mapping
 from typing import Any
 
 import httpx
@@ -36,6 +37,21 @@ def post(client: httpx.Client, path: str, body: Any) -> Any:
     response = client.post(API_PREFIX + path, json=body)
     _check_status(response=response)
     return None if response.status_code == httpx.codes.NO_CONTENT else response.json()
+
+
+@contextlib.contextmanager
+def stream(client: httpx.Client, path: str) -> Iterator[httpx.Response]:
+    """Send a GET request to a v1 path and give the response before the client reads the body.
+
+    Raises:
+        ValueError: If the server rejects the request with status 400 or 422.
+    """
+    with client.stream("GET", API_PREFIX + path) as response:
+        if response.is_error:
+            # The error message is in the body.
+            response.read()
+            _check_status(response=response)
+        yield response
 
 
 def _check_status(response: httpx.Response) -> None:
