@@ -9,6 +9,7 @@ from pytest_mock import MockerFixture
 from sqlalchemy import event
 from sqlmodel import Session
 
+from lightly_studio.core.dataset_query import dataset_query
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
 from lightly_studio.core.dataset_query.order_by import OrderByField
@@ -180,6 +181,24 @@ class TestDatasetQuery:
         statements_for_four = _count_iter_statements(session=db_session, image_count=4)
 
         assert statements_for_two == statements_for_four
+
+    def test_iter__pages_keep_order_and_slice(
+        self, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        mocker.patch.object(dataset_query, "DEFAULT_PAGE_SIZE", 2)
+        collection = create_collection(session=db_session)
+        for width in [50, 10, 70, 30, 60, 20, 40]:
+            create_image(
+                session=db_session,
+                collection_id=collection.collection_id,
+                file_path_abs=f"/{width}.png",
+                width=width,
+            )
+        query = DatasetQuery(dataset=collection, session=db_session)
+
+        samples = query.order_by(OrderByField(ImageSampleField.width))[1:6].to_list()
+
+        assert [sample.width for sample in samples] == [20, 30, 40, 50, 60]
 
     def test_iter_sample_ids(self, db_session: Session, mocker: MockerFixture) -> None:
         dataset = create_collection(session=db_session)

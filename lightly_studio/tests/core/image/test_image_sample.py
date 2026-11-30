@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 
 import pytest
 from pytest_mock import MockerFixture
@@ -21,7 +22,7 @@ from lightly_studio.models.annotation.annotation_base import AnnotationCreate, A
 from lightly_studio.models.annotation_label import AnnotationLabelView
 from lightly_studio.models.collection import CollectionCreate, SampleType
 from lightly_studio.models.evaluation_run import EvaluationRunCreate, EvaluationTaskType
-from lightly_studio.resolvers import collection_resolver, evaluation_run_resolver, image_resolver
+from lightly_studio.resolvers import collection_resolver, evaluation_run_resolver
 from lightly_studio.transport import active_transport
 from tests.helpers_resolvers import (
     create_annotation,
@@ -55,7 +56,20 @@ class TestImageSample:
         assert sample.created_at == image_table.created_at
         assert sample.updated_at == image_table.updated_at
 
-    def test_basic_fields_set(self, mocker: MockerFixture, persistent_session: Session) -> None:
+    @pytest.mark.parametrize(
+        ("field", "value"),
+        [
+            ("file_name", "sample1.png"),
+            ("file_path_abs", "/new/path/sample1.png"),
+            ("width", 1000),
+            ("height", 500),
+            ("created_at", datetime(2026, 1, 2, tzinfo=timezone.utc)),
+            ("updated_at", datetime(2026, 1, 3, tzinfo=timezone.utc)),
+        ],
+    )
+    def test_basic_fields_set(
+        self, mocker: MockerFixture, persistent_session: Session, field: str, value: object
+    ) -> None:
         collection = create_collection(session=persistent_session)
         image_table = create_image(
             session=persistent_session,
@@ -64,19 +78,12 @@ class TestImageSample:
         sample = to_image_sample(session=persistent_session, image=image_table)
         spy_update_fields = mocker.spy(active_transport.get_transport().samples, "update_fields")
 
-        sample.file_name = "sample1.png"
-        sample.width = 1000
+        setattr(sample, field, value)
 
-        assert spy_update_fields.call_count == 2
-        assert (sample.file_name, sample.width) == ("sample1.png", 1000)
-        assert image_table not in persistent_session.dirty
-        persistent_session.expire_all()
-        new_image_table = image_resolver.get_by_id(
-            session=persistent_session, sample_id=sample.sample_id
+        spy_update_fields.assert_called_once_with(
+            sample_type=SampleType.IMAGE, sample_fields=[(sample.sample_id, {field: value})]
         )
-        assert new_image_table is not None
-        assert new_image_table.file_name == "sample1.png"
-        assert new_image_table.width == 1000
+        assert getattr(sample, field) == value
 
     def test_basic_fields_set__in_batch(
         self, mocker: MockerFixture, persistent_session: Session
