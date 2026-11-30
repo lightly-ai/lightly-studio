@@ -15,7 +15,7 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, and_, or_
+from sqlalchemy import ColumnElement, and_, or_, orm
 from sqlmodel import Session, col, select
 from sqlmodel.sql.expression import SelectOfScalar
 
@@ -115,12 +115,24 @@ def get_sample_ids(
     Raises:
         QueryExprError: If the filter or the sort uses an unknown field.
     """
-    query = _filtered_query(collection_id=collection_id, request=request)
-    for key in request.sort or [_DEFAULT_SORT_KEY]:
-        query = _to_order_by(key=key).apply(query=query)
-    query = query.order_by(col(SampleTable.sample_id))
-    images = session.exec(query.offset(request.offset).limit(limit)).all()
-    return [image.sample_id for image in images]
+    query = _sorted_query(collection_id=collection_id, request=request)
+    sample_ids = query.with_only_columns(col(SampleTable.sample_id))
+    return list(session.scalars(sample_ids.offset(request.offset).limit(limit)).all())
+
+
+def get_images(
+    session: Session, collection_id: UUID, request: SampleQueryRequest, limit: int | None
+) -> list[ImageTable]:
+    """Get the image samples of a collection that match a request, with their samples loaded.
+
+    The sort, the offset and `limit` work as in `get_sample_ids`.
+
+    Raises:
+        QueryExprError: If the filter or the sort uses an unknown field.
+    """
+    query = _sorted_query(collection_id=collection_id, request=request)
+    query = query.options(orm.contains_eager(ImageTable.sample))
+    return list(session.exec(query.offset(request.offset).limit(limit)).all())
 
 
 def _keyset_page(
@@ -186,6 +198,13 @@ def _filtered_query(collection_id: UUID, request: SampleQueryRequest) -> SelectO
         return query
     match = to_image_match_expression(query_expr=request.query_expr)
     return query.where(match.get())
+
+
+def _sorted_query(collection_id: UUID, request: SampleQueryRequest) -> SelectOfScalar[ImageTable]:
+    query = _filtered_query(collection_id=collection_id, request=request)
+    for key in request.sort or [_DEFAULT_SORT_KEY]:
+        query = _to_order_by(key=key).apply(query=query)
+    return query.order_by(col(SampleTable.sample_id))
 
 
 def _check_filter_fields(value: object, table: str) -> None:

@@ -379,6 +379,40 @@ def test_query_samples__offset_paging_with_unknown_sort_field__raises(db_session
         )
 
 
+def test_get_sample_ids(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    images = [
+        create_image(session=db_session, collection_id=collection_id, file_path_abs=p, width=w)
+        for p, w in [("/a.png", 10), ("/b.png", 40), ("/c.png", 30), ("/d.png", 20)]
+    ]
+    request = SampleQueryRequest(
+        query_expr=QueryExpr(
+            match_expr=IntegerExpr(field=WIDTH, operator=OrdinalComparisonOperator.GT, value=15)
+        ),
+        sort=[SortKey(field=WIDTH, direction=SortDirection.desc)],
+        offset=1,
+    )
+
+    sample_ids = sample_query_service.get_sample_ids(
+        session=db_session, collection_id=collection_id, request=request, limit=1
+    )
+
+    assert sample_ids == [images[2].sample_id]
+
+
+def test_get_images(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.png")
+    db_session.expire_all()
+
+    images = sample_query_service.get_images(
+        session=db_session, collection_id=collection_id, request=SampleQueryRequest(), limit=None
+    )
+
+    assert [image.file_path_abs for image in images] == ["/a.png"]
+    assert "sample" in vars(images[0])
+
+
 def _all_sample_ids(
     session: Session, collection_id: UUID, request: SampleQueryRequest
 ) -> list[UUID]:
