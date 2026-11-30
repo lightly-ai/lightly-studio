@@ -254,6 +254,9 @@ class Sample(ABC):
     ) -> None:
         """Add an annotation to this sample.
 
+        Outside a `with dataset.batch():` block, each call sends its own requests. In a loop,
+        use the block or a bulk method.
+
         Args:
             annotation: The annotation to add.
             annotation_source: Name of the annotation source to add the annotation to.
@@ -267,44 +270,34 @@ class Sample(ABC):
     ) -> None:
         """Add annotations to this sample.
 
+        Outside a `with dataset.batch():` block, each call sends its own requests. In a loop,
+        use the block or a bulk method.
+
         Args:
             annotations: The annotations to add.
             annotation_source: Name of the annotation source to add the annotations to.
                 Reusing the same source name appends to that source. If `None`, a
                 default source is used.
         """
-        annotations = list(annotations)
-        transport = active_transport.get_transport()
-        collection = transport.collections.get_by_id(collection_id=self.collection_id)
-        if collection is None:
-            raise RuntimeError("Collection linked to sample not present")
-        labels = transport.annotations.get_or_create_labels(
-            dataset_id=collection.dataset_id,
-            label_names=[annotation.class_name for annotation in annotations],
-        )
-        label_ids = {label.annotation_label_name: label.annotation_label_id for label in labels}
-        transport.annotations.create(
-            parent_collection_id=self.collection_id,
-            annotations=[
-                annotation.to_annotation_create(
-                    annotation_label_id=label_ids[annotation.class_name],
-                    parent_sample_id=self.sample_id,
-                )
-                for annotation in annotations
-            ],
-            collection_name=annotation_source,
-            covered_sample_ids=[],
-        )
+        with _write_batch() as write_batch:
+            write_batch.add_annotations(
+                collection_id=self.collection_id,
+                sample_id=self.sample_id,
+                annotations=list(annotations),
+                annotation_source=annotation_source,
+            )
 
     def delete_annotation(self, annotation: Annotation) -> None:
         """Delete an annotation from this sample.
 
+        Outside a `with dataset.batch():` block, each call sends one request. In a loop,
+        use the block or a bulk method.
+
         Args:
             annotation: The annotation to delete.
         """
-        active_transport.get_transport().annotations.delete(
-            annotation_ids=[annotation.annotation_id]
-        )
+        with _write_batch() as write_batch:
+            write_batch.delete_annotations(annotation_ids=[annotation.annotation_id])
 
 
 class SampleMetadata:
