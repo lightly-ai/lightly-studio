@@ -78,13 +78,11 @@ def export_images(
     images = sample_query_service.get_images(
         session=session, collection_id=collection_id, request=request, limit=limit
     )
+    records = sample_records.to_image_records(session=session, rows=images, include=[])
     exporter = ImageDatasetExport(
         session=session,
         dataset_id=collection.dataset_id,
-        samples=[
-            image_sample.ImageSample(record=record)
-            for record in sample_records.to_image_records(session=session, rows=images, include=[])
-        ],
+        samples=[image_sample.ImageSample(record=record) for record in records],
     )
     export_samples(exporter, task.output_path, task.annotation_collection_id)
 

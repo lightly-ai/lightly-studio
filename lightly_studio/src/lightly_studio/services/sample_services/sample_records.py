@@ -88,7 +88,7 @@ def to_image_records(
 ) -> list[ImageSampleRecord]:
     """Build the records of image rows, with the included data. See `to_records`."""
     records = to_records(session=session, rows=rows, include=include)
-    return [cast(ImageSampleRecord, record) for record in records]
+    return cast(list[ImageSampleRecord], records)
 
 
 def _parent_videos(session: Session, rows: Sequence[SampleRow]) -> dict[UUID, SampleRecord]:
