@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import datetime, timezone
 
 import pytest
@@ -17,7 +16,7 @@ from lightly_studio.models.query_expr import (
     QueryExpr,
 )
 from lightly_studio.models.sample import SampleTable
-from lightly_studio.models.sample_query import SampleQueryRequest
+from lightly_studio.models.sample_query import SampleQueryRequest, SortKey
 from tests.helpers_resolvers import create_collection, create_image
 
 
@@ -39,11 +38,13 @@ class TestDatasetQuery:
             SampleTable.sample_id == image1.sample_id
         )
         query = DatasetQuery(dataset=dataset, session=db_session)
-        result = query.filter_by_sample_ids(subquery).to_list()
+        with pytest.warns(DeprecationWarning, match="filter_by_sample_ids is deprecated"):
+            result = query.filter_by_sample_ids(subquery).to_list()
 
         assert len(result) == 1
         assert result[0].sample_id == image1.sample_id
 
+    @pytest.mark.filterwarnings("ignore:filter_by_sample_ids is deprecated:DeprecationWarning")
     def test_filter_by_sample_ids__called_twice__raises(self, db_session: Session) -> None:
         collection = create_collection(session=db_session)
         query = DatasetQuery(dataset=collection, session=db_session)
@@ -165,31 +166,49 @@ class TestDatasetQuery:
 
     def test_export_request(self, db_session: Session) -> None:
         collection = create_collection(session=db_session)
-        query = DatasetQuery(dataset=collection, session=db_session)
-        query.match(ImageSampleField.width > 10)
+        query = DatasetQuery(dataset=collection)
+        query.match(ImageSampleField.width > 10).order_by(OrderByField(ImageSampleField.width))
+        query.slice(offset=2, limit=10)
 
-        assert query._export_request() == SampleQueryRequest(
+        assert query.build_export_request() == SampleQueryRequest(
             query_expr=QueryExpr(
                 match_expr=IntegerExpr(
                     field=FieldRef(table="image", name="width"),
                     operator=OrdinalComparisonOperator.GT,
                     value=10,
                 )
-            )
+            ),
+            sort=[SortKey(field=FieldRef(table="image", name="width"))],
+            offset=2,
+        )
+        assert query.slice_limit == 10
+
+    @pytest.mark.filterwarnings("ignore:filter_by_sample_ids is deprecated:DeprecationWarning")
+    def test_export_request__sample_ids(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session)
+        query = DatasetQuery(dataset=collection)
+        query.filter_by_sample_ids(sqlmodel.select(SampleTable.sample_id))
+
+        assert query.build_export_request() is None
+
+    def test_export_request__own_session(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session)
+        query = DatasetQuery(dataset=collection, session=db_session)
+
+        assert query.build_export_request() is None
+
+    def test_evaluation_request(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session)
+        query = DatasetQuery(dataset=collection)
+        query.order_by(OrderByField(ImageSampleField.width)).slice(offset=2, limit=10)
+
+        assert query.build_evaluation_request() == SampleQueryRequest(
+            sort=[SortKey(field=FieldRef(table="image", name="width"))], offset=2
         )
 
-    @pytest.mark.parametrize(
-        "restrict",
-        [
-            lambda query: query.order_by(OrderByField(ImageSampleField.width)),
-            lambda query: query.slice(limit=10),
-            lambda query: query.filter_by_sample_ids(sqlmodel.select(SampleTable.sample_id)),
-        ],
-    )
-    def test_export_request__order_slice_or_sample_ids(
-        self, db_session: Session, restrict: Callable[[DatasetQuery], DatasetQuery]
-    ) -> None:
+    def test_evaluation_request__no_slice(self, db_session: Session) -> None:
         collection = create_collection(session=db_session)
-        query = restrict(DatasetQuery(dataset=collection, session=db_session))
+        query = DatasetQuery(dataset=collection)
+        query.order_by(OrderByField(ImageSampleField.width))
 
-        assert query._export_request() is None
+        assert query.build_evaluation_request() == SampleQueryRequest()
