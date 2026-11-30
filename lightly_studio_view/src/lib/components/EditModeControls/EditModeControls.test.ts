@@ -90,4 +90,47 @@ describe('EditModeControls', () => {
         finishRedo();
         await vi.waitFor(() => expect(screen.getByTestId('test-redo-button')).not.toBeDisabled());
     });
+
+    it('shows the progress on Redo, not Undo, while a redo runs', async () => {
+        let finishRedo!: () => void;
+        mocks.redo.mockReturnValue(new Promise<void>((resolve) => (finishRedo = resolve)));
+        reversibleActions.set([createAction('Add annotation')]);
+        redoableActions.set([createAction('Delete annotation')]);
+        render(EditModeControls, { props: { collectionId: 'c', testIdPrefix: 'test' } });
+
+        await fireEvent.click(screen.getByTestId('test-redo-button'));
+
+        expect(screen.getByTestId('test-redo-button')).toHaveAttribute('aria-busy', 'true');
+        expect(screen.getByTestId('test-reverse-action-button')).toHaveAttribute(
+            'aria-busy',
+            'false'
+        );
+        finishRedo();
+        await vi.waitFor(() =>
+            expect(screen.getByTestId('test-redo-button')).toHaveAttribute('aria-busy', 'false')
+        );
+    });
+
+    it('shows the progress on Undo, not Redo, while an undo runs', async () => {
+        let finishUndo!: () => void;
+        mocks.undo.mockReturnValue(new Promise<void>((resolve) => (finishUndo = resolve)));
+        reversibleActions.set([createAction('Add annotation')]);
+        redoableActions.set([createAction('Delete annotation')]);
+        render(EditModeControls, { props: { collectionId: 'c', testIdPrefix: 'test' } });
+
+        await fireEvent.click(screen.getByTestId('test-reverse-action-button'));
+
+        expect(screen.getByTestId('test-reverse-action-button')).toHaveAttribute(
+            'aria-busy',
+            'true'
+        );
+        expect(screen.getByTestId('test-redo-button')).toHaveAttribute('aria-busy', 'false');
+        finishUndo();
+        await vi.waitFor(() =>
+            expect(screen.getByTestId('test-reverse-action-button')).toHaveAttribute(
+                'aria-busy',
+                'false'
+            )
+        );
+    });
 });

@@ -17,18 +17,29 @@
 
     let { collectionId, testIdPrefix }: Props = $props();
 
-    const { isEditingMode, reversibleActions, redoableActions, isBusy, setEditMode, undo, redo } =
-        useEditModeControls(() => collectionId);
+    const {
+        isEditingMode,
+        reversibleActions,
+        redoableActions,
+        isBusy,
+        runningStep,
+        setEditMode,
+        undo,
+        redo
+    } = useEditModeControls(() => collectionId);
+
+    const isUndoing = $derived($runningStep === 'undo');
+    const isRedoing = $derived($runningStep === 'redo');
 </script>
 
 {#if $isEditingMode}
     <Button
-        icon={$isBusy ? LoaderCircle : Undo2}
-        iconClass={$isBusy ? 'animate-spin' : undefined}
+        icon={isUndoing ? LoaderCircle : Undo2}
+        iconClass={isUndoing ? 'animate-spin' : undefined}
         buttonProps={{
             onclick: () => undo('click'),
             disabled: $isBusy || $reversibleActions.length === 0,
-            'aria-busy': $isBusy,
+            'aria-busy': isUndoing,
             title: $reversibleActions[0]
                 ? `Undo: ${$reversibleActions[0].description}`
                 : 'No action to undo',
@@ -39,10 +50,12 @@
         Undo
     </Button>
     <Button
-        icon={Redo2}
+        icon={isRedoing ? LoaderCircle : Redo2}
+        iconClass={isRedoing ? 'animate-spin' : undefined}
         buttonProps={{
             onclick: () => redo('click'),
             disabled: $isBusy || $redoableActions.length === 0,
+            'aria-busy': isRedoing,
             title: $redoableActions[0]
                 ? `Redo: ${$redoableActions[0].description}`
                 : 'No action to redo',
