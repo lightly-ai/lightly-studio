@@ -9,7 +9,10 @@ from lightly_studio_serve import server
 from pytest_mock import MockerFixture, MockType
 
 from lightly_studio.assisted_labeling import remote_runner_cache
-from lightly_studio.assisted_labeling.remote_labeling_model_runner import RemoteLabelingModelError
+from lightly_studio.assisted_labeling.remote_labeling_model_runner import (
+    RemoteLabelingModelError,
+    RemoteLabelingModelRunner,
+)
 from lightly_studio.assisted_labeling.remote_runner_cache import (
     RemoteLabelingModelConfig,
     RemoteRunnerCache,
@@ -68,6 +71,30 @@ class TestRemoteRunnerCache:
         _serve(mocker=mocker, model_id="m")
         monotonic.return_value = 130.0
         assert cache.get(config=config).model_id == "m"
+
+
+def test_build_runner(mocker: MockerFixture) -> None:
+    _serve(mocker=mocker, model_id="m")
+    close = mocker.spy(RemoteLabelingModelRunner, "close")
+
+    runner = remote_runner_cache.build_runner(
+        config=RemoteLabelingModelConfig(dataset_id=DATASET_ID, model_id="m", url=URL)
+    )
+
+    assert runner.model_id == "m"
+    close.assert_not_called()
+
+
+def test_build_runner__other_model_closes_runner(mocker: MockerFixture) -> None:
+    _serve(mocker=mocker, model_id="other")
+    close = mocker.spy(RemoteLabelingModelRunner, "close")
+
+    with pytest.raises(RemoteLabelingModelError, match="serves the model 'other'"):
+        remote_runner_cache.build_runner(
+            config=RemoteLabelingModelConfig(dataset_id=DATASET_ID, model_id="m", url=URL)
+        )
+
+    close.assert_called_once()
 
 
 def test_connect__url_does_not_parse() -> None:

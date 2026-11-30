@@ -108,6 +108,7 @@ def build_runner(config: RemoteLabelingModelConfig) -> RemoteLabelingModelRunner
     """
     runner = connect(url=config.url, api_key=config.api_key)
     if runner.model_id != config.model_id:
+        runner.close()
         raise RemoteLabelingModelError(
             f"The labeling server at {config.url!r} serves the model {runner.model_id!r}. "
             f"The dataset saved {config.model_id!r}. Register the server again."
