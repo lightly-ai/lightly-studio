@@ -4,11 +4,11 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 import pytest
-from pytest_mock import MockerFixture
+from pytest_mock import MockerFixture, MockType
 
 from lightly_studio.core.image.record_image_sample import RecordImageSample
 from lightly_studio.models.sample_query import ImageSampleRecord
-from lightly_studio.transport.tag_transport import TagTransport
+from lightly_studio.transport import active_transport
 
 SAMPLE_ID = UUID("00000000-0000-0000-0000-000000000001")
 COLLECTION_ID = UUID("00000000-0000-0000-0000-000000000002")
@@ -17,7 +17,7 @@ WIDTH = 640
 
 
 class TestRecordImageSample:
-    def test_init(self, mocker: MockerFixture) -> None:
+    def test_init(self) -> None:
         record = ImageSampleRecord(
             sample_id=SAMPLE_ID,
             collection_id=COLLECTION_ID,
@@ -29,7 +29,7 @@ class TestRecordImageSample:
             height=240,
             tags=["cat"],
         )
-        sample = RecordImageSample(record=record, tag_transport=mocker.Mock())
+        sample = RecordImageSample(record=record)
 
         assert sample.sample_id == SAMPLE_ID
         assert sample.collection_id == COLLECTION_ID
@@ -38,13 +38,13 @@ class TestRecordImageSample:
         assert sample.created_at == CREATED_AT
         assert sample.tags == {"cat"}
 
-    def test_init__without_tags(self, mocker: MockerFixture) -> None:
+    def test_init__without_tags(self) -> None:
         with pytest.raises(ValueError, match="must include the tags"):
-            RecordImageSample(record=_record(tags=None), tag_transport=mocker.Mock())
+            RecordImageSample(record=_record(tags=None))
 
     def test_tags__set(self, mocker: MockerFixture) -> None:
-        tag_transport = mocker.create_autospec(TagTransport, instance=True)
-        sample = RecordImageSample(record=_record(tags=["cat"]), tag_transport=tag_transport)
+        tag_transport = _patch_tag_transport(mocker=mocker)
+        sample = RecordImageSample(record=_record(tags=["cat"]))
 
         sample.tags = ["dog"]
 
@@ -57,8 +57,8 @@ class TestRecordImageSample:
         )
 
     def test_add_tag(self, mocker: MockerFixture) -> None:
-        tag_transport = mocker.create_autospec(TagTransport, instance=True)
-        sample = RecordImageSample(record=_record(tags=["cat"]), tag_transport=tag_transport)
+        tag_transport = _patch_tag_transport(mocker=mocker)
+        sample = RecordImageSample(record=_record(tags=["cat"]))
 
         sample.add_tag("dog")
 
@@ -68,8 +68,8 @@ class TestRecordImageSample:
         )
 
     def test_remove_tag(self, mocker: MockerFixture) -> None:
-        tag_transport = mocker.create_autospec(TagTransport, instance=True)
-        sample = RecordImageSample(record=_record(tags=["cat"]), tag_transport=tag_transport)
+        tag_transport = _patch_tag_transport(mocker=mocker)
+        sample = RecordImageSample(record=_record(tags=["cat"]))
 
         sample.remove_tag("cat")
 
@@ -78,8 +78,8 @@ class TestRecordImageSample:
             collection_id=COLLECTION_ID, tag_name="cat", sample_ids=[SAMPLE_ID]
         )
 
-    def test_not_supported(self, mocker: MockerFixture) -> None:
-        sample = RecordImageSample(record=_record(tags=[]), tag_transport=mocker.Mock())
+    def test_not_supported(self) -> None:
+        sample = RecordImageSample(record=_record(tags=[]))
 
         with pytest.raises(NotImplementedError):
             _ = sample.metadata
@@ -102,3 +102,10 @@ def _record(tags: list[str] | None) -> ImageSampleRecord:
         height=480,
         tags=tags,
     )
+
+
+def _patch_tag_transport(mocker: MockerFixture) -> MockType:
+    tag_transport: MockType = mocker.MagicMock()
+    transport = mocker.MagicMock(tags=tag_transport)
+    mocker.patch.object(active_transport._active, "transport", transport)
+    return tag_transport

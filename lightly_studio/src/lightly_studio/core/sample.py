@@ -4,13 +4,16 @@ from __future__ import annotations
 
 from abc import ABC
 from collections.abc import Iterable, Mapping
+from contextlib import AbstractContextManager
 from typing import Any, cast
 from uuid import UUID
 
 from sqlalchemy.orm import object_session
 from sqlmodel import Session
 
+from lightly_studio.core import sample_writes
 from lightly_studio.core.annotation import CreateAnnotation
+from lightly_studio.core.sample_writes import WriteBatch
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.caption import CaptionCreate
 from lightly_studio.models.sample import SampleTable
@@ -94,9 +97,10 @@ class Sample(ABC):
         Args:
             name: The name of the tag to add.
         """
-        active_transport.get_transport().tags.add_to_samples(
-            collection_id=self.collection_id, tag_name=name, sample_ids=[self.sample_id]
-        )
+        with _write_batch() as write_batch:
+            write_batch.add_tag(
+                collection_id=self.collection_id, tag_name=name, sample_id=self.sample_id
+            )
 
     def remove_tag(self, name: str) -> None:
         """Remove a tag from this sample.
@@ -104,9 +108,10 @@ class Sample(ABC):
         Args:
             name: The name of the tag to remove.
         """
-        active_transport.get_transport().tags.remove_from_samples(
-            collection_id=self.collection_id, tag_name=name, sample_ids=[self.sample_id]
-        )
+        with _write_batch() as write_batch:
+            write_batch.remove_tag(
+                collection_id=self.collection_id, tag_name=name, sample_id=self.sample_id
+            )
 
     @property
     def tags(self) -> set[str]:
@@ -173,16 +178,14 @@ class Sample(ABC):
         Args:
             captions: The texts of the captions to add.
         """
-        active_transport.get_transport().captions.add(
-            parent_collection_id=self.collection_id,
-            captions=[
-                CaptionCreate(
-                    parent_sample_id=self.sample_id,
-                    text=caption,
-                )
-                for caption in captions
-            ],
-        )
+        with _write_batch() as write_batch:
+            write_batch.add_captions(
+                collection_id=self.collection_id,
+                captions=[
+                    CaptionCreate(parent_sample_id=self.sample_id, text=caption)
+                    for caption in captions
+                ],
+            )
 
     @property
     def captions(self) -> list[str]:
@@ -197,20 +200,14 @@ class Sample(ABC):
         Args:
             captions: Iterable of caption texts to associate with this sample.
         """
-        caption_transport = active_transport.get_transport().captions
-
-        # Delete all existing captions for this sample
-        existing_captions = caption_transport.get(parent_sample_ids=[self.sample_id])
-        caption_transport.delete(caption_ids=[c.sample_id for c in existing_captions])
-
-        # Create new captions from the provided texts
-        if captions:
-            caption_transport.add(
-                parent_collection_id=self.collection_id,
-                captions=[
-                    CaptionCreate(parent_sample_id=self.sample_id, text=text) for text in captions
-                ],
+        existing_captions = active_transport.get_transport().captions.get(
+            parent_sample_ids=[self.sample_id]
+        )
+        with _write_batch() as write_batch:
+            write_batch.delete_captions(
+                caption_ids=[caption.sample_id for caption in existing_captions]
             )
+            self.add_captions(captions=captions)
 
     @property
     def annotations(self) -> list[Annotation]:
@@ -329,9 +326,8 @@ class SampleMetadata:
             key: The metadata key.
             value: The metadata value.
         """
-        active_transport.get_transport().metadata.update(
-            sample_metadata=[(self._sample.sample_id, {key: value})]
-        )
+        with _write_batch() as write_batch:
+            write_batch.update_metadata(sample_id=self._sample.sample_id, metadata={key: value})
 
     def update(
         self,
@@ -355,6 +351,9 @@ class SampleMetadata:
         if not new_metadata:
             return
 
-        active_transport.get_transport().metadata.update(
-            sample_metadata=[(self._sample.sample_id, new_metadata)]
-        )
+        with _write_batch() as write_batch:
+            write_batch.update_metadata(sample_id=self._sample.sample_id, metadata=new_metadata)
+
+
+def _write_batch() -> AbstractContextManager[WriteBatch]:
+    return sample_writes.batch(transport=active_transport.get_transport())

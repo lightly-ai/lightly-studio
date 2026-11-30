@@ -477,6 +477,33 @@ class TestDataset:
         assert enriched_samples[0].metadata[metadata_name] == 1.0
         assert enriched_samples[2].metadata[metadata_name] == 1.0
 
+    def test_batch(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        mocker: MockerFixture,
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        create_images(
+            db_session=dataset.session,
+            collection_id=dataset.collection_id,
+            images=[ImageStub(path="img0.jpg"), ImageStub(path="img1.jpg")],
+        )
+        tag_transport = active_transport.get_transport().tags
+        add_to_samples = mocker.spy(tag_transport, "add_to_samples")
+
+        with dataset.batch():
+            for sample in dataset:
+                sample.add_tag("reviewed")
+                sample.metadata["score"] = 0.5
+                sample.add_caption("a caption")
+            assert all(sample.tags == set() for sample in dataset)
+
+        add_to_samples.assert_called_once()
+        for sample in dataset:
+            assert sample.tags == {"reviewed"}
+            assert sample.metadata["score"] == 0.5
+            assert sample.captions == ["a caption"]
+
 
 def test_generate_embeddings(
     patch_collection: None,  # noqa: ARG001

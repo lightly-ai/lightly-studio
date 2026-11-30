@@ -5,11 +5,13 @@ from __future__ import annotations
 import logging
 from abc import ABC, abstractmethod
 from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from typing import Any, Generic, Self, TypeVar
 from uuid import UUID
 
 from sqlmodel import Session
 
+from lightly_studio.core import sample_writes
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.dataset_query.match_expression import MatchExpression
 from lightly_studio.core.dataset_query.order_by import OrderByExpression
@@ -212,6 +214,25 @@ class Dataset(Generic[T], ABC):
             ```
         """
         active_transport.get_transport().metadata.update(sample_metadata=sample_metadata)
+
+    @contextmanager
+    def batch(self) -> Iterator[None]:
+        """Collect the sample writes in a `with` block and send them as bulk calls at the end.
+
+        Use it to change many samples with few requests:
+        ```python
+        with dataset.batch():
+            for sample in dataset:
+                sample.add_tag("reviewed")
+                sample.metadata["score"] = 0.5
+        ```
+
+        The block collects the writes of tags, metadata and captions of all samples. If the
+        block raises an exception, the collected writes are not sent. A nested block joins the
+        outer block. Reads in the block can return the data from before the block.
+        """
+        with sample_writes.batch(transport=active_transport.get_transport()):
+            yield
 
 
 class BaseSampleDataset(Dataset[T], ABC):
