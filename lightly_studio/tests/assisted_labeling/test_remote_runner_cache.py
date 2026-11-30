@@ -97,7 +97,13 @@ def test_build_runner__other_model_closes_runner(mocker: MockerFixture) -> None:
     close.assert_called_once()
 
 
-def test_connect__url_does_not_parse() -> None:
+@pytest.mark.parametrize("url", ["https://labeling.test:bad", "http://[::1"])
+def test_connect__url_does_not_parse(url: str) -> None:
+    with pytest.raises(RemoteLabelingModelError, match="does not parse"):
+        remote_runner_cache.connect(url=url, api_key=None)
+
+
+def test_connect__url_is_refused() -> None:
     with pytest.raises(RemoteLabelingModelError, match="is refused"):
         remote_runner_cache.connect(url="not a url", api_key=None)
 

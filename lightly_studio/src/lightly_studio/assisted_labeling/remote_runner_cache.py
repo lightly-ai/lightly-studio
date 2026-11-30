@@ -13,6 +13,8 @@ import time
 from dataclasses import dataclass, field
 from uuid import UUID
 
+import httpx
+
 from lightly_studio.assisted_labeling.remote_labeling_model_runner import (
     RemoteLabelingModelError,
     RemoteLabelingModelRunner,
@@ -125,8 +127,7 @@ def connect(url: str, api_key: str | None) -> RemoteLabelingModelRunner:
     """
     try:
         client = connection.build_client(url=url)
-    except ValueError as error:
-        # `httpx.InvalidURL` is a `ValueError`.
+    except httpx.InvalidURL as error:
         raise RemoteLabelingModelError(
             f"The labeling server URL {url!r} does not parse."
         ) from error
