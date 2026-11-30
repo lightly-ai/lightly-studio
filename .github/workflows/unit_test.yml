@@ -55,18 +55,16 @@ jobs:
           base: ${{ github.event_name == 'push' && github.event.before || '' }}
           ref: ${{ github.event_name == 'push' && github.event.after || '' }}
           filters: |
-            # List paths in `lightly_studio/` to exclude triggering on docs.
-            # E2E tests and examples are included for static checks.
+            # Backend static checks also cover Python files outside src and tests.
             backend:
               - '.github/actions/runner-info/**'
               - '.github/workflows/unit_test.yml'
               - 'Makefile'
+              - 'lightly_studio/**/*.py'
               - 'lightly_studio/Makefile'
               - 'lightly_studio/USAGE.md'
               - 'lightly_studio/alembic.ini'
-              - 'lightly_studio/conftest.py'
               - 'lightly_studio/dataset_examples/**'
-              - 'lightly_studio/docs/mkdocs_hooks.py'
               - 'lightly_studio/e2e-tests/**'
               - 'lightly_studio/pyproject.toml'
               - 'lightly_studio/pytest.ini'
@@ -89,10 +87,13 @@ jobs:
             fast_track:
               - '.github/workflows/unit_test.yml'
               - 'fast_track/**'
-            # Release tooling: CI-internal, so it has its own toolchain.
+            # Release-tooling tests read both published changelogs.
             release_tooling:
               - '.github/scripts/**'
               - '.github/workflows/unit_test.yml'
+              - '.python-version'
+              - 'CHANGELOG.md'
+              - 'lightly_studio_serve/CHANGELOG.md'
             # The embedding server package. Shares the lockfile, not the dependencies.
             lightly_studio_serve:
               - '.github/workflows/unit_test.yml'
