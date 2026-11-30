@@ -9,6 +9,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.models.collection import CollectionTable, SampleType
@@ -57,7 +59,10 @@ class SamplingResponse(BaseModel):
     )
 
 
-@sampling_router.post("/collections/{collection_id}/sampling")
+@sampling_router.post(
+    "/collections/{collection_id}/sampling",
+    dependencies=[Depends(authorization.require(action=Action.SAMPLING_RUN))],
+)
 def create_sampling(
     session: SessionDep,
     collection: Annotated[
