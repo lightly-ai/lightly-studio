@@ -1,5 +1,8 @@
 """Validate the scope of video and annotation expressions before translating them to SQL."""
 
+# TODO(Michal, 11/2026): Rename this module and its tests to query_scope_validation. The module
+# validates also annotation expressions, not only video expressions.
+
 from lightly_studio.errors import QueryExprError
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.query_expr import (
