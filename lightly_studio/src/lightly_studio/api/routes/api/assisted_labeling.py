@@ -8,8 +8,10 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Depends, Header
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.assisted_labeling import fal_sam3_provider, labeling_model_lookup
 from lightly_studio.assisted_labeling.provider import ProviderImage
 from lightly_studio.database import db_manager
@@ -43,7 +45,10 @@ def get_assisted_labeling_status() -> AssistedLabelingStatusView:
     )
 
 
-@assisted_labeling_router.post("/interactive")
+@assisted_labeling_router.post(
+    "/interactive",
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
+)
 async def create_interactive_annotation_preview(
     request: InteractiveAnnotationRequest,
     x_user_email: Annotated[str | None, Header()] = None,
@@ -63,7 +68,10 @@ async def create_interactive_annotation_preview(
     )
 
 
-@assisted_labeling_router.post("/instances")
+@assisted_labeling_router.post(
+    "/instances",
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
+)
 async def create_instances_annotation_preview(
     request: InstancesAnnotationRequest,
     x_user_email: Annotated[str | None, Header()] = None,
@@ -96,7 +104,10 @@ def get_labeling_models() -> LabelingModelsView:
     )
 
 
-@assisted_labeling_router.post("/models/predict")
+@assisted_labeling_router.post(
+    "/models/predict",
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
+)
 async def create_model_annotation_preview(
     request: ModelAnnotationRequest,
 ) -> ModelAnnotationResponse:

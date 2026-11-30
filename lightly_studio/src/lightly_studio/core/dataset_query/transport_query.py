@@ -58,64 +58,32 @@ def build_request(
     )
 
 
-def build_sampling_request(
-    sample_type: SampleType,
-    match_expression: MatchExpression | None,
-    filters_sample_ids: bool,
-    is_ordered: bool,
-    is_sliced: bool,
-) -> SampleQueryRequest | None:
-    """Build the request of a sampling. None means the sampling uses SQL.
-
-    The order of the candidates changes the selection. The transport cannot send an order
-    or a slice yet, so the request uses the default order.
-
-    Raises:
-        UnsupportedQueryError: If the transport is remote and cannot send the query.
-    """
-    if is_ordered or is_sliced:
-        if active_transport.is_remote():
-            raise UnsupportedQueryError(
-                "The transport cannot send the order or the slice of a sampling yet."
-            )
-        return None
-    return build_request(
-        sample_type=sample_type,
-        match_expression=match_expression,
-        order_by=[],
-        filters_sample_ids=filters_sample_ids,
-        offset=0,
-    )
-
-
 def build_export_request(
     sample_type: SampleType,
     match_expression: MatchExpression | None,
+    order_by: Sequence[OrderByExpression],
     filters_sample_ids: bool,
-    is_ordered: bool,
-    is_sliced: bool,
+    offset: int,
 ) -> SampleQueryRequest | None:
     """Build the request of an export. None means the export uses SQL.
 
-    The request has only the filter. The export transport cannot send an order or a slice
-    yet.
+    The export gets all samples in one request, so the request can use each sort.
 
     Raises:
         UnsupportedQueryError: If the transport is remote and cannot send the query.
     """
     try:
-        if is_ordered or is_sliced:
-            raise UnsupportedQueryError("The export transport cannot send an order or a slice.")
         query_expr = _to_image_query_expr(
             sample_type=sample_type,
             match_expression=match_expression,
             filters_sample_ids=filters_sample_ids,
         )
+        sort = query_expr_conversion.to_sort_keys(order_by=order_by, sample_type=sample_type)
     except UnsupportedQueryError:
         if active_transport.is_remote():
             raise
         return None
-    return SampleQueryRequest(query_expr=query_expr)
+    return SampleQueryRequest(query_expr=query_expr, sort=sort, offset=offset)
 
 
 def iter_samples(
@@ -135,7 +103,7 @@ def iter_samples(
         request = request.model_copy(update={"limit": page_size})
         page = transport.samples.query(collection_id=collection_id, request=request)
         for record in page.samples:
-            yield RecordImageSample(record=record, tag_transport=transport.tags)
+            yield RecordImageSample(record=record)
         if page.next_cursor is None:
             return
         if remaining is not None:

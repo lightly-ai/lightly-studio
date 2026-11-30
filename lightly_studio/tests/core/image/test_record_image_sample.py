@@ -4,11 +4,11 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 import pytest
-from pytest_mock import MockerFixture
+from pytest_mock import MockerFixture, MockType
 
 from lightly_studio.core.image.record_image_sample import RecordImageSample
 from lightly_studio.models.sample_query import ImageSampleRecord
-from lightly_studio.transport.tag_transport import TagTransport
+from lightly_studio.transport import active_transport
 
 SAMPLE_ID = UUID("00000000-0000-0000-0000-000000000001")
 COLLECTION_ID = UUID("00000000-0000-0000-0000-000000000002")
@@ -17,7 +17,7 @@ WIDTH = 640
 
 
 class TestRecordImageSample:
-    def test_init(self, mocker: MockerFixture) -> None:
+    def test_init(self) -> None:
         record = ImageSampleRecord(
             sample_id=SAMPLE_ID,
             collection_id=COLLECTION_ID,
@@ -29,7 +29,7 @@ class TestRecordImageSample:
             height=240,
             tags=["cat"],
         )
-        sample = RecordImageSample(record=record, tag_transport=mocker.Mock())
+        sample = RecordImageSample(record=record)
 
         assert sample.sample_id == SAMPLE_ID
         assert sample.collection_id == COLLECTION_ID
@@ -38,13 +38,13 @@ class TestRecordImageSample:
         assert sample.created_at == CREATED_AT
         assert sample.tags == {"cat"}
 
-    def test_init__without_tags(self, mocker: MockerFixture) -> None:
+    def test_init__without_tags(self) -> None:
         with pytest.raises(ValueError, match="must include the tags"):
-            RecordImageSample(record=_record(tags=None), tag_transport=mocker.Mock())
+            RecordImageSample(record=_record(tags=None))
 
     def test_tags__set(self, mocker: MockerFixture) -> None:
-        tag_transport = mocker.create_autospec(TagTransport, instance=True)
-        sample = RecordImageSample(record=_record(tags=["cat"]), tag_transport=tag_transport)
+        tag_transport = _patch_tag_transport(mocker=mocker)
+        sample = RecordImageSample(record=_record(tags=["cat"]))
 
         sample.tags = ["dog"]
 
@@ -57,8 +57,8 @@ class TestRecordImageSample:
         )
 
     def test_add_tag(self, mocker: MockerFixture) -> None:
-        tag_transport = mocker.create_autospec(TagTransport, instance=True)
-        sample = RecordImageSample(record=_record(tags=["cat"]), tag_transport=tag_transport)
+        tag_transport = _patch_tag_transport(mocker=mocker)
+        sample = RecordImageSample(record=_record(tags=["cat"]))
 
         sample.add_tag("dog")
 
@@ -67,9 +67,27 @@ class TestRecordImageSample:
             collection_id=COLLECTION_ID, tag_name="dog", sample_ids=[SAMPLE_ID]
         )
 
+    @pytest.mark.parametrize(("is_remote", "warning_count"), [(True, 1), (False, 0)])
+    def test_add_tag__many_single_writes(
+        self,
+        caplog: pytest.LogCaptureFixture,
+        mocker: MockerFixture,
+        is_remote: bool,
+        warning_count: int,
+    ) -> None:
+        _patch_tag_transport(mocker=mocker)
+        mocker.patch.object(active_transport, "is_remote", return_value=is_remote)
+        sample = RecordImageSample(record=_record(tags=[]))
+
+        for index in range(50):
+            sample.add_tag(f"tag_{index}")
+
+        batch_warnings = [r for r in caplog.records if "dataset.batch()" in r.message]
+        assert len(batch_warnings) == warning_count
+
     def test_remove_tag(self, mocker: MockerFixture) -> None:
-        tag_transport = mocker.create_autospec(TagTransport, instance=True)
-        sample = RecordImageSample(record=_record(tags=["cat"]), tag_transport=tag_transport)
+        tag_transport = _patch_tag_transport(mocker=mocker)
+        sample = RecordImageSample(record=_record(tags=["cat"]))
 
         sample.remove_tag("cat")
 
@@ -78,13 +96,32 @@ class TestRecordImageSample:
             collection_id=COLLECTION_ID, tag_name="cat", sample_ids=[SAMPLE_ID]
         )
 
-    def test_not_supported(self, mocker: MockerFixture) -> None:
-        sample = RecordImageSample(record=_record(tags=[]), tag_transport=mocker.Mock())
+    def test_add_captions__empty_not_counted(
+        self, caplog: pytest.LogCaptureFixture, mocker: MockerFixture
+    ) -> None:
+        _patch_tag_transport(mocker=mocker)
+        mocker.patch.object(active_transport, "is_remote", return_value=True)
+        sample = RecordImageSample(record=_record(tags=[]))
+
+        for _ in range(50):
+            sample.add_captions(captions=[])
+
+        assert not any("dataset.batch()" in record.message for record in caplog.records)
+
+    def test_annotations(self, mocker: MockerFixture) -> None:
+        transport = mocker.MagicMock()
+        transport.annotations.get_by_sample_ids.return_value = []
+        mocker.patch.object(active_transport._active, "transport", transport)
+        sample = RecordImageSample(record=_record(tags=[]))
+
+        assert sample.annotations == []
+        transport.annotations.get_by_sample_ids.assert_called_once_with(sample_ids=[SAMPLE_ID])
+
+    def test_not_supported(self) -> None:
+        sample = RecordImageSample(record=_record(tags=[]))
 
         with pytest.raises(NotImplementedError):
             _ = sample.metadata
-        with pytest.raises(NotImplementedError):
-            _ = sample.annotations
         with pytest.raises(NotImplementedError):
             sample.width = 10
         assert sample.width == WIDTH
@@ -102,3 +139,10 @@ def _record(tags: list[str] | None) -> ImageSampleRecord:
         height=480,
         tags=tags,
     )
+
+
+def _patch_tag_transport(mocker: MockerFixture) -> MockType:
+    tag_transport: MockType = mocker.MagicMock()
+    transport = mocker.MagicMock(tags=tag_transport)
+    mocker.patch.object(active_transport._active, "transport", transport)
+    return tag_transport

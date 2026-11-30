@@ -101,7 +101,10 @@ def read_collection(
     return collection_resolver.get_collection_details(session=session, collection=collection)
 
 
-@collection_router.put("/collections/{collection_id}")
+@collection_router.put(
+    "/collections/{collection_id}",
+    dependencies=[Depends(authorization.require(action=Action.COLLECTION_UPDATE))],
+)
 def update_collection(
     session: SessionDep,
     collection: Annotated[
@@ -119,7 +122,10 @@ def update_collection(
     )
 
 
-@collection_router.delete("/collections/{collection_id}")
+@collection_router.delete(
+    "/collections/{collection_id}",
+    dependencies=[Depends(authorization.require(action=Action.COLLECTION_DELETE))],
+)
 def delete_collection(
     session: SessionDep,
     collection: Annotated[
@@ -154,7 +160,11 @@ class DeepCopyRequest(BaseModel):
     copy_name: str
 
 
-@collection_router.post("/collections/{collection_id}/deep-copy", status_code=HTTP_STATUS_CREATED)
+@collection_router.post(
+    "/collections/{collection_id}/deep-copy",
+    status_code=HTTP_STATUS_CREATED,
+    dependencies=[Depends(authorization.require(action=Action.COLLECTION_CREATE))],
+)
 def deep_copy(
     session: SessionDep,
     collection: Annotated[
