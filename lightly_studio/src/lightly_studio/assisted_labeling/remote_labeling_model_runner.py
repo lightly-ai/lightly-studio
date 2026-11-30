@@ -20,6 +20,7 @@ from lightly_studio.api.routes.api import status
 from lightly_studio.assisted_labeling.provider import (
     ProviderError,
     ProviderImage,
+    ProviderNotCalledError,
     ProviderUnavailableError,
 )
 from lightly_studio.embed.remote import url_policy
@@ -119,6 +120,7 @@ class RemoteLabelingModelRunner:
             NotFoundError: If the image file cannot be read.
             ProviderUnavailableError: If the server gives no answer, rejects the token,
                 or still loads its model.
+            ProviderNotCalledError: If the request is larger than the server accepts.
             ProviderError: If the server fails, or answers a body that the protocol does
                 not allow.
         """
@@ -131,6 +133,12 @@ class RemoteLabelingModelRunner:
             timeout=_PREDICT_TIMEOUT,
         )
         _set_authorization(request=request, api_key=self._api_key)
+        max_request_bytes = self._description.limits.max_request_bytes
+        if int(request.headers["Content-Length"]) > max_request_bytes:
+            raise ProviderNotCalledError(
+                f"The image {image.file_name!r} is larger than one request to the labeling "
+                f"server can be ({max_request_bytes} bytes)."
+            )
         response = _send(client=self._client, request=request)
         body = _validate(model=PredictionsResponse, body=_read_json(response=response))
         if body.model_id != self.model_id:

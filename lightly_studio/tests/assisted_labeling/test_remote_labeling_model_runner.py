@@ -12,6 +12,7 @@ from lightly_studio_serve.protocol import ServerLimits
 from lightly_studio.assisted_labeling.provider import (
     ProviderError,
     ProviderImage,
+    ProviderNotCalledError,
     ProviderUnavailableError,
 )
 from lightly_studio.assisted_labeling.remote_labeling_model_runner import (
@@ -174,6 +175,16 @@ class TestRemoteLabelingModelRunner:
         np.testing.assert_array_equal(first.mask, mask)
         assert second == PredictedAnnotation(class_name="car", box=(1.0, 0.0, 2.0, 1.0), score=0.6)
 
+    def test_predict__image_over_request_limit(self) -> None:
+        model = StubLabelingModel(model_id="m")
+        client = _client(model=model, limits=ServerLimits(max_request_bytes=100))
+        runner = RemoteLabelingModelRunner.connect(client=client)
+
+        with pytest.raises(ProviderNotCalledError, match=r"one request .* \(100 bytes\)"):
+            runner.predict(image=_image(), threshold=0.5)
+
+        assert model.images == []
+
     def test_predict__mask_size_not_image_size(self) -> None:
         # The image has the shape (2, 3), so a mask of shape (3, 2) has the axes swapped.
         # lightly_studio_serve rejects such a mask, so the body comes from a mock server.
@@ -237,10 +248,12 @@ class TestRemoteLabelingModelRunner:
             runner.predict(image=_image(), threshold=0.5)
 
 
-def _client(model: LabelingModel, api_key: str | None = None) -> httpx.Client:
+def _client(
+    model: LabelingModel, api_key: str | None = None, limits: ServerLimits | None = None
+) -> httpx.Client:
     """Return a client that drives a labeling server in this process."""
     return TestClient(
-        server.create_app(labeling_model=model, api_key=api_key),
+        server.create_app(labeling_model=model, api_key=api_key, limits=limits),
         base_url=URL,
         follow_redirects=False,
         raise_server_exceptions=False,
