@@ -2,17 +2,14 @@
 
 from __future__ import annotations
 
-from contextlib import AbstractContextManager
 from typing import Any, ClassVar, Generic, Protocol, TypeVar, cast
 from uuid import UUID
 
 from sqlalchemy.orm import InstrumentedAttribute, Mapped
 from sqlalchemy.orm.attributes import set_committed_value
 
-from lightly_studio.core import sample_writes
-from lightly_studio.core.sample_writes import WriteBatch
+from lightly_studio.core import sample
 from lightly_studio.models.collection import SampleType
-from lightly_studio.transport import active_transport
 
 T = TypeVar("T")
 
@@ -56,7 +53,7 @@ class DBField(Generic[T]):
         Outside a `with dataset.batch():` block, the value is sent at once. In the block, it
         is sent when the block ends. The local copy of the field gets the value at once.
         """
-        with _write_batch() as write_batch:
+        with sample.open_write_batch() as write_batch:
             write_batch.update_fields(
                 sample_type=obj.sample_type,
                 sample_id=obj.sample_id,
@@ -64,9 +61,3 @@ class DBField(Generic[T]):
             )
         # The row is up to date, so it must not write the value again.
         set_committed_value(obj.inner, self._field_name, value)
-
-
-def _write_batch() -> AbstractContextManager[WriteBatch]:
-    if active_transport.is_remote():
-        sample_writes.count_single_write()
-    return sample_writes.batch(transport=active_transport.get_transport())
