@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import contextlib
 import itertools
+import logging
 from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 from contextvars import ContextVar
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
@@ -14,6 +16,10 @@ from uuid import UUID
 if TYPE_CHECKING:
     from lightly_studio.models.caption import CaptionCreate
     from lightly_studio.transport.studio_transport import StudioTransport
+
+logger = logging.getLogger(__name__)
+
+SINGLE_WRITES_BEFORE_WARNING = 50
 
 
 class WriteBatch:
@@ -89,7 +95,15 @@ class WriteBatch:
                 )
 
 
+@dataclass
+class _SingleWriteCount:
+    """The number of sample writes in a row that are sent outside a batch."""
+
+    value: int = 0
+
+
 _active_batch: ContextVar[WriteBatch | None] = ContextVar("_active_batch", default=None)
+_single_write_count = _SingleWriteCount()
 
 
 @contextlib.contextmanager
@@ -113,3 +127,26 @@ def batch(transport: StudioTransport) -> Iterator[WriteBatch]:
     finally:
         _active_batch.reset(token)
     write_batch.send(transport=transport)
+
+
+def count_single_write() -> None:
+    """Count a sample write that is sent at once, outside a batch.
+
+    The 50th write in a row logs one warning. A write in a batch is not counted.
+    `reset_single_write_count` starts a new count.
+    """
+    if _active_batch.get() is not None:
+        return
+    _single_write_count.value += 1
+    if _single_write_count.value == SINGLE_WRITES_BEFORE_WARNING:
+        logger.warning(
+            "%d sample writes in a row sent one request each. To send fewer requests, put the "
+            "writes in a `with dataset.batch():` block, or use a bulk method such as "
+            "`dataset.query().add_tag()` or `dataset.update_metadata()`.",
+            SINGLE_WRITES_BEFORE_WARNING,
+        )
+
+
+def reset_single_write_count() -> None:
+    """Set the count of sample writes in a row outside a batch to zero."""
+    _single_write_count.value = 0

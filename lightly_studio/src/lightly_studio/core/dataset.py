@@ -234,6 +234,7 @@ class Dataset(Generic[T], ABC):
         `dataset.update_metadata`, are sent at once, before the collected writes. The bulk calls
         are not atomic: if one call fails, the calls before it stay stored.
         """
+        sample_writes.reset_single_write_count()
         with sample_writes.batch(transport=active_transport.get_transport()):
             yield
 

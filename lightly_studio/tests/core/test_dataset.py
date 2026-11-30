@@ -6,6 +6,7 @@ import pytest
 from pytest_mock import MockerFixture
 
 from lightly_studio import ImageDataset
+from lightly_studio.core import sample_writes
 from lightly_studio.core.annotation.object_detection import ObjectDetectionAnnotation
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
 from lightly_studio.core.dataset_query.order_by import OrderByField
@@ -558,6 +559,22 @@ class TestDataset:
             sample.captions = ["y"]
 
         assert sample.captions == ["y"]
+
+    def test_batch__resets_single_write_count(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        sample_writes.reset_single_write_count()
+
+        for _ in range(49):
+            sample_writes.count_single_write()
+        with dataset.batch():
+            pass
+        sample_writes.count_single_write()
+
+        assert not any("dataset.batch()" in record.message for record in caplog.records)
 
 
 def test_generate_embeddings(

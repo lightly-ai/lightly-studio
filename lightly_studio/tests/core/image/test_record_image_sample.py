@@ -6,6 +6,7 @@ from uuid import UUID
 import pytest
 from pytest_mock import MockerFixture, MockType
 
+from lightly_studio.core import sample_writes
 from lightly_studio.core.image.record_image_sample import RecordImageSample
 from lightly_studio.models.sample_query import ImageSampleRecord
 from lightly_studio.transport import active_transport
@@ -66,6 +67,25 @@ class TestRecordImageSample:
         tag_transport.add_to_samples.assert_called_once_with(
             collection_id=COLLECTION_ID, tag_name="dog", sample_ids=[SAMPLE_ID]
         )
+
+    @pytest.mark.parametrize(("is_remote", "warning_count"), [(True, 1), (False, 0)])
+    def test_add_tag__many_single_writes(
+        self,
+        caplog: pytest.LogCaptureFixture,
+        mocker: MockerFixture,
+        is_remote: bool,
+        warning_count: int,
+    ) -> None:
+        _patch_tag_transport(mocker=mocker)
+        mocker.patch.object(active_transport, "is_remote", return_value=is_remote)
+        sample_writes.reset_single_write_count()
+        sample = RecordImageSample(record=_record(tags=[]))
+
+        for index in range(50):
+            sample.add_tag(f"tag_{index}")
+
+        batch_warnings = [r for r in caplog.records if "dataset.batch()" in r.message]
+        assert len(batch_warnings) == warning_count
 
     def test_remove_tag(self, mocker: MockerFixture) -> None:
         tag_transport = _patch_tag_transport(mocker=mocker)

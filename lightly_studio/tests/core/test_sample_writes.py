@@ -175,5 +175,48 @@ def test_batch__exception(mocker: MockerFixture) -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("write_count", "warning_count"),
+    [(49, 0), (50, 1), (100, 1)],
+)
+def test_count_single_write(
+    caplog: pytest.LogCaptureFixture, write_count: int, warning_count: int
+) -> None:
+    sample_writes.reset_single_write_count()
+
+    for _ in range(write_count):
+        sample_writes.count_single_write()
+
+    assert _batch_warning_count(caplog=caplog) == warning_count
+
+
+def test_count_single_write__in_batch(
+    caplog: pytest.LogCaptureFixture, mocker: MockerFixture
+) -> None:
+    sample_writes.reset_single_write_count()
+
+    with sample_writes.batch(transport=mocker.MagicMock()):
+        for _ in range(50):
+            sample_writes.count_single_write()
+
+    assert _batch_warning_count(caplog=caplog) == 0
+
+
+def test_reset_single_write_count(caplog: pytest.LogCaptureFixture) -> None:
+    sample_writes.reset_single_write_count()
+
+    for _ in range(49):
+        sample_writes.count_single_write()
+    sample_writes.reset_single_write_count()
+    for _ in range(49):
+        sample_writes.count_single_write()
+
+    assert _batch_warning_count(caplog=caplog) == 0
+
+
 def _add_tag(write_batch: WriteBatch, sample_id: UUID) -> None:
     write_batch.add_tag(collection_id=COLLECTION_ID, tag_name="cat", sample_id=sample_id)
+
+
+def _batch_warning_count(caplog: pytest.LogCaptureFixture) -> int:
+    return sum("dataset.batch()" in record.message for record in caplog.records)

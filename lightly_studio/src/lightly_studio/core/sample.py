@@ -92,7 +92,8 @@ class Sample(ABC):
     def add_tag(self, name: str) -> None:
         """Add a tag to this sample.
 
-        If the tag doesn't exist, it will be created first.
+        If the tag doesn't exist, it will be created first. Outside a `with dataset.batch():`
+        block, each call sends one request. In a loop, use the block or a bulk method.
 
         Args:
             name: The name of the tag to add.
@@ -104,6 +105,9 @@ class Sample(ABC):
 
     def remove_tag(self, name: str) -> None:
         """Remove a tag from this sample.
+
+        Outside a `with dataset.batch():` block, each call sends one request. In a loop,
+        use the block or a bulk method.
 
         Args:
             name: The name of the tag to remove.
@@ -128,6 +132,9 @@ class Sample(ABC):
     @tags.setter
     def tags(self, tags: Iterable[str]) -> None:
         """Set the tags for this sample, replacing any existing tags.
+
+        Outside a `with dataset.batch():` block, each added or removed tag sends one request.
+        In a loop, use the block or a bulk method.
 
         Args:
             tags: Iterable of tag names to associate with this sample.
@@ -170,6 +177,9 @@ class Sample(ABC):
     def add_caption(self, text: str) -> None:
         """Add a caption to this sample.
 
+        Outside a `with dataset.batch():` block, each call sends one request. In a loop,
+        use the block or a bulk method.
+
         Args:
             text: The text of the caption to add.
         """
@@ -177,6 +187,9 @@ class Sample(ABC):
 
     def add_captions(self, captions: Iterable[str]) -> None:
         """Add captions to this sample.
+
+        Outside a `with dataset.batch():` block, each call sends one request. In a loop,
+        use the block or a bulk method.
 
         Args:
             captions: The texts of the captions to add.
@@ -199,6 +212,9 @@ class Sample(ABC):
     @captions.setter
     def captions(self, captions: Iterable[str]) -> None:
         """Set the captions for this sample, replacing any existing captions.
+
+        Outside a `with dataset.batch():` block, each call sends its own requests. In a loop,
+        use the block or a bulk method.
 
         Args:
             captions: Iterable of caption texts to associate with this sample.
@@ -326,6 +342,9 @@ class SampleMetadata:
     def __setitem__(self, key: str, value: Any) -> None:
         """Set a metadata key-value pair.
 
+        Outside a `with dataset.batch():` block, each call sends one request. In a loop,
+        use the block or a bulk method.
+
         Args:
             key: The metadata key.
             value: The metadata value.
@@ -346,6 +365,9 @@ class SampleMetadata:
         sample.metadata.update(key3="val3", key4=4)
         ```
 
+        Outside a `with dataset.batch():` block, each call sends one request. In a loop,
+        use the block or a bulk method.
+
         Args:
             other: An optional mapping of key-value pairs.
             **kwargs: Key-value pairs to update.
@@ -360,4 +382,6 @@ class SampleMetadata:
 
 
 def _write_batch() -> AbstractContextManager[WriteBatch]:
+    if active_transport.is_remote():
+        sample_writes.count_single_write()
     return sample_writes.batch(transport=active_transport.get_transport())
