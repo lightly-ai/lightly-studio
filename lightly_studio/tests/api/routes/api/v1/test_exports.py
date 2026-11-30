@@ -1,0 +1,101 @@
+from __future__ import annotations
+
+import io
+import json
+import zipfile
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+from sqlmodel import Session
+
+from lightly_studio.api.routes.api.status import (
+    HTTP_STATUS_BAD_REQUEST,
+    HTTP_STATUS_NOT_FOUND,
+    HTTP_STATUS_OK,
+)
+from lightly_studio.models.collection import SampleType
+from lightly_studio.models.export_format import ExportFormat
+from lightly_studio.models.export_task import ExportSamplesBody
+from lightly_studio.models.query_expr import FieldRef
+from lightly_studio.models.sample_query import SampleQueryRequest, SortKey
+from tests.helpers_resolvers import create_collection, create_image
+
+
+def test_v1_create_export(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    for path, width in [("/a.png", 300), ("/b.png", 100), ("/c.png", 200)]:
+        create_image(
+            session=db_session, collection_id=collection_id, file_path_abs=path, width=width
+        )
+    body = ExportSamplesBody(
+        request=SampleQueryRequest(sort=[SortKey(field=FieldRef(table="image", name="width"))]),
+        limit=2,
+        export_format=ExportFormat.OBJECT_DETECTION_COCO,
+    )
+    url = f"/api/v1/collections/{collection_id}/exports"
+
+    export_key = test_client.post(url, json=body.model_dump(mode="json")).json()["export_key"]
+    download = test_client.get(f"{url}/{export_key}")
+    second_download = test_client.get(f"{url}/{export_key}")
+
+    assert download.headers["content-type"] == "application/json"
+    assert download.headers["content-disposition"] == "attachment; filename=coco_export.json"
+    coco = json.loads(download.content)
+    assert [image["file_name"] for image in coco["images"]] == ["/b.png", "/c.png"]
+    assert second_download.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_v1_create_export__folder(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    create_image(session=db_session, collection_id=collection_id)
+    body = ExportSamplesBody(
+        request=SampleQueryRequest(), export_format=ExportFormat.OBJECT_DETECTION_YOLO
+    )
+    url = f"/api/v1/collections/{collection_id}/exports"
+
+    created = test_client.post(url, json=body.model_dump(mode="json"))
+    download = test_client.get(f"{url}/{created.json()['export_key']}")
+
+    assert download.headers["content-type"] == "application/zip"
+    with zipfile.ZipFile(io.BytesIO(download.content)) as archive:
+        assert "yolo/data.yaml" in archive.namelist()
+
+
+def test_v1_create_export__video_collection(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    body = ExportSamplesBody(
+        request=SampleQueryRequest(), export_format=ExportFormat.OBJECT_DETECTION_COCO
+    )
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/exports", json=body.model_dump(mode="json")
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert "is not an image collection" in response.json()["error"]
+
+
+def test_v1_download_export__other_collection(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    other_id = create_collection(session=db_session).collection_id
+    body = ExportSamplesBody(
+        request=SampleQueryRequest(), export_format=ExportFormat.CLASSIFICATION_CSV
+    )
+    url = f"/api/v1/collections/{collection_id}/exports"
+    export_key = test_client.post(url, json=body.model_dump(mode="json")).json()["export_key"]
+
+    other = test_client.get(f"/api/v1/collections/{other_id}/exports/{export_key}")
+    own = test_client.get(f"{url}/{export_key}")
+
+    assert other.status_code == HTTP_STATUS_NOT_FOUND
+    assert own.status_code == HTTP_STATUS_OK
+
+
+def test_v1_download_export__unknown_key(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+
+    response = test_client.get(f"/api/v1/collections/{collection_id}/exports/{uuid4()}")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
