@@ -37,7 +37,8 @@ class RunnerSnapshot:
     Attributes:
         runners: A runner for each model that can run now. The registered models come
             first, in registration order. The saved servers follow.
-        has_loading_models: True if a registered model is not ready yet.
+        has_loading_models: True if a registered model is not ready yet, or a saved
+            server cannot be connected now. The cache tries that server again later.
     """
 
     runners: list[LabelingModelRunner]
@@ -56,7 +57,7 @@ def get_runner_snapshot(
 
     A registered model with a property that raises an error is left out and logged, so that
     the other models stay available. Such a model is not loading. A saved server that cannot
-    be connected is left out, with a warning in the log.
+    be connected is left out, with a warning in the log, and counts as loading.
 
     Args:
         saved_models: The labeling servers that the dataset saves.
@@ -64,6 +65,7 @@ def get_runner_snapshot(
     registry = labeling_model_registry.get_registry()
     results = [_create_runner_if_ready(model=model) for model in registry.list_models()]
     runners = [result for result in results if not isinstance(result, _NotRunnable)]
+    has_unavailable_saved_models = False
     for config in saved_models:
         # A registered model that cannot run still wins in `get_runner`.
         if registry.get(model_id=config.model_id) is not None:
@@ -72,7 +74,11 @@ def get_runner_snapshot(
             runners.append(remote_runner_cache.get_cache().get(config=config))
         except RemoteLabelingModelError as error:
             logger.warning("Labeling model %r is not available: %s", config.model_id, error)
-    return RunnerSnapshot(runners=runners, has_loading_models=_NotRunnable.LOADING in results)
+            has_unavailable_saved_models = True
+    return RunnerSnapshot(
+        runners=runners,
+        has_loading_models=_NotRunnable.LOADING in results or has_unavailable_saved_models,
+    )
 
 
 def get_runner(

@@ -164,7 +164,8 @@ def test_get_runner_snapshot__skips_unavailable_server(
     snapshot = labeling_model_lookup.get_runner_snapshot(saved_models=saved)
 
     assert snapshot.runners == []
-    assert not snapshot.has_loading_models
+    # The GUI asks again, so the model appears when the cache retries the server.
+    assert snapshot.has_loading_models
     assert "Labeling model 'remote' is not available" in caplog.text
 
 

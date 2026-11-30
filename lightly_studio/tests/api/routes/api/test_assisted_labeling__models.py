@@ -445,6 +445,22 @@ def test_get_labeling_models__saved_server(
 
 
 @pytest.mark.usefixtures("model_registry")
+def test_get_labeling_models__unavailable_saved_server(
+    db_session: Session, media_test_client: TestClient, mocker: MockerFixture
+) -> None:
+    # The server serves another model than the saved one.
+    _serve_labeling_model(mocker=mocker, model=StubLabelingModel(model_id="other"))
+    collection = create_collection(session=db_session)
+    _save_server(session=db_session, dataset_id=collection.dataset_id, model_id="remote-detector")
+
+    response = media_test_client.get(
+        "/api/annotate/models", params={"collection_id": str(collection.collection_id)}
+    )
+
+    assert response.json() == {"models": [], "has_loading_models": True}
+
+
+@pytest.mark.usefixtures("model_registry")
 def test_create_model_annotation_preview__saved_server(
     db_session: Session, media_test_client: TestClient, mocker: MockerFixture, tmp_path: Path
 ) -> None:

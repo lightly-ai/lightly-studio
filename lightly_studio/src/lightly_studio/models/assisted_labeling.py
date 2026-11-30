@@ -170,10 +170,11 @@ class LabelingModelsView(BaseModel):
     """The labeling models that the GUI can run.
 
     Attributes:
-        models: The registered labeling models that are ready. Empty if no model is
-            registered. Excludes models that are still loading.
-        has_loading_models: True if a registered model is still loading. The GUI requests
-            the models again while this is True.
+        models: The labeling models that are ready. Empty if no model is registered or
+            saved. Excludes models that are still loading.
+        has_loading_models: True if a registered model is still loading, or a saved
+            server cannot be connected now. The GUI requests the models again while this
+            is True.
     """
 
     models: list[LabelingModelView]
