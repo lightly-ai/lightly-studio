@@ -15,7 +15,8 @@ class BoundingBoxAnnotation(Annotation):
     """Annotation with a bounding box.
 
     Setting a coordinate updates the annotation through the active transport. The other
-    coordinates do not change.
+    coordinates do not change. The setter sends the four coordinates of this copy, so it
+    overwrites the changes that were made after the read of the annotation.
     """
 
     _box: ObjectDetectionAnnotationView | SegmentationAnnotationView

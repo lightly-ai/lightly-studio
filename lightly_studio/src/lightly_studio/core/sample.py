@@ -240,7 +240,10 @@ class Sample(ABC):
 
     @property
     def annotations(self) -> list[Annotation]:
-        """Returns all annotations."""
+        """Returns all annotations.
+
+        Each read sends one request and returns new annotation objects.
+        """
         views = active_transport.get_transport().annotations.get_by_sample_ids(
             sample_ids=[self.sample_id]
         )
@@ -377,6 +380,6 @@ def _write_batch() -> AbstractContextManager[WriteBatch]:
 
 
 def _annotation_from_view(view: AnnotationView) -> Annotation:
-    # TODO(lukas 1/2026): implement more annotation types
+    # TODO(lukas, 01/2026): Implement more annotation types
     annotation_class = _ANNOTATION_CLASSES.get(view.annotation_type, Annotation)
     return annotation_class(view=view)
