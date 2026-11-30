@@ -3,8 +3,7 @@
 Reviewers and auditors want to answer "who changed this box, and what was it before?". LightlyStudio
 can't tell them today, because an edit overwrites the annotation and leaves no trace. This doc
 proposes recording every annotation and caption edit and showing it on the sample page. It builds
-on Leonardo's proposal in STU-203 and on a prototype we benchmarked
-(`.experimental/stu-203-changelog-proto/`).
+on Leonardo's proposal in STU-203 and on a prototype we benchmarked.
 
 To review, read until **For humans, the design ends here**, about 80 lines.
 
