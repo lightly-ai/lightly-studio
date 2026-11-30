@@ -90,6 +90,55 @@ export class SampleDetailsPage {
         await this.setLabel(label);
     }
 
+    getUndoButton() {
+        return this.page.getByTestId('breadcrumb-undo-button');
+    }
+
+    getRedoButton() {
+        return this.page.getByTestId('breadcrumb-redo-button');
+    }
+
+    async deleteFirstAnnotation() {
+        const responsePromise = this.page.waitForResponse(
+            (response) =>
+                response.request().method() === 'DELETE' &&
+                response.url().includes('/annotations/') &&
+                response.status() === 200
+        );
+
+        await this.page.locator('svg.lucide-trash-2').first().click();
+
+        await responsePromise;
+    }
+
+    async undoLastAnnotationDelete() {
+        // Undoing a delete creates the annotation again.
+        const responsePromise = this.page.waitForResponse(
+            (response) =>
+                response.request().method() === 'POST' &&
+                response.url().includes('/annotations') &&
+                response.status() === 200
+        );
+
+        await this.getUndoButton().click();
+
+        await responsePromise;
+    }
+
+    async redoLastAnnotationDelete() {
+        // Redoing a delete deletes the annotation again.
+        const responsePromise = this.page.waitForResponse(
+            (response) =>
+                response.request().method() === 'DELETE' &&
+                response.url().includes('/annotations/') &&
+                response.status() === 200
+        );
+
+        await this.getRedoButton().click();
+
+        await responsePromise;
+    }
+
     getAddTagButton() {
         return this.page.getByRole('button', { name: 'Add tag' });
     }
