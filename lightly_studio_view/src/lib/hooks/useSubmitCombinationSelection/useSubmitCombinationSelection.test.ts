@@ -44,11 +44,7 @@ describe('useSubmitCombinationSelection', () => {
     });
 
     it('submits metadata preparation and selection together', async () => {
-        vi.mocked(createSampling).mockResolvedValue({
-            data: undefined,
-            request: new Request('http://localhost'),
-            response: new Response(null, { status: 204 })
-        });
+        vi.mocked(createSampling).mockResolvedValue({ data: {}, error: null } as never);
         const { submit } = useSubmitCombinationSelection({ ...defaultHookParams });
         const call = submit({
             ...defaultSubmitParams,
