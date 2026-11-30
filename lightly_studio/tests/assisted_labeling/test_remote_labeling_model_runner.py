@@ -6,7 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 from lightly_studio_serve import labeling_protocol, server
 from lightly_studio_serve.labeling import LabelingModel, ModelTask, PredictedAnnotation
-from lightly_studio_serve.labeling_protocol import PredictionsResponse
+from lightly_studio_serve.labeling_protocol import LabelingDescribeResponse, PredictionsResponse
+from lightly_studio_serve.protocol import ServerLimits
 
 from lightly_studio.assisted_labeling.provider import (
     ProviderError,
@@ -167,9 +168,6 @@ class TestRemoteLabelingModelRunner:
         assert second == PredictedAnnotation(class_name="car", box=(1.0, 0.0, 2.0, 1.0), score=0.6)
 
     def test_predict__mask_size_not_image_size(self) -> None:
-        runner = RemoteLabelingModelRunner.connect(
-            client=_client(model=StubLabelingModel(model_id="seg"))
-        )
         # The image has the shape (2, 3), so a mask of shape (3, 2) has the axes swapped.
         # lightly_studio_serve rejects such a mask, so the body comes from a mock server.
         prediction = PredictedAnnotation(
@@ -182,12 +180,10 @@ class TestRemoteLabelingModelRunner:
             model_id="seg",
             predictions=[labeling_protocol.to_wire_prediction(prediction=prediction)],
         )
-        runner._client = httpx.Client(
-            base_url=URL,
-            transport=httpx.MockTransport(
-                lambda _request: httpx.Response(200, json=body.model_dump(mode="json"))
-            ),
+        client = _mock_client(
+            model_id="seg", predict_answer=httpx.Response(200, json=body.model_dump(mode="json"))
         )
+        runner = RemoteLabelingModelRunner.connect(client=client)
 
         with pytest.raises(ProviderError, match="mask that is not valid: mask_png has the size"):
             runner.predict(image=_image(), threshold=0.5)
@@ -211,10 +207,11 @@ class TestRemoteLabelingModelRunner:
             runner.predict(image=_image(), threshold=0.5)
 
     def test_predict__server_changed_model(self) -> None:
-        runner = RemoteLabelingModelRunner.connect(
-            client=_client(model=StubLabelingModel(model_id="old"))
+        client = _mock_client(
+            model_id="old",
+            predict_answer=httpx.Response(200, json={"model_id": "new", "predictions": []}),
         )
-        runner._client = _client(model=StubLabelingModel(model_id="new"))
+        runner = RemoteLabelingModelRunner.connect(client=client)
 
         with pytest.raises(ProviderError, match="answered for a model other than 'old'"):
             runner.predict(image=_image(), threshold=0.5)
@@ -228,6 +225,24 @@ def _client(model: LabelingModel, api_key: str | None = None) -> httpx.Client:
         follow_redirects=False,
         raise_server_exceptions=False,
     )
+
+
+def _mock_client(model_id: str, predict_answer: httpx.Response) -> httpx.Client:
+    """Return a client whose server describes ``model_id``, then answers ``predict_answer``."""
+    description = LabelingDescribeResponse(
+        model_id=model_id,
+        task=ModelTask.OBJECT_DETECTION,
+        class_names=[],
+        ready=True,
+        limits=ServerLimits(),
+    )
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == labeling_protocol.LABELING_DESCRIBE_PATH:
+            return httpx.Response(200, json=description.model_dump(mode="json"))
+        return predict_answer
+
+    return httpx.Client(base_url=URL, transport=httpx.MockTransport(answer))
 
 
 def _image() -> ProviderImage:
