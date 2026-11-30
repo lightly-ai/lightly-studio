@@ -108,13 +108,20 @@ class TestRecordImageSample:
 
         assert not any("dataset.batch()" in record.message for record in caplog.records)
 
+    def test_annotations(self, mocker: MockerFixture) -> None:
+        transport = mocker.MagicMock()
+        transport.annotations.get_by_sample_ids.return_value = []
+        mocker.patch.object(active_transport._active, "transport", transport)
+        sample = RecordImageSample(record=_record(tags=[]))
+
+        assert sample.annotations == []
+        transport.annotations.get_by_sample_ids.assert_called_once_with(sample_ids=[SAMPLE_ID])
+
     def test_not_supported(self) -> None:
         sample = RecordImageSample(record=_record(tags=[]))
 
         with pytest.raises(NotImplementedError):
             _ = sample.metadata
-        with pytest.raises(NotImplementedError):
-            _ = sample.annotations
         with pytest.raises(NotImplementedError):
             sample.width = 10
         assert sample.width == WIDTH

@@ -14,7 +14,7 @@ from sqlmodel import Session
 from lightly_studio.core import sample_writes
 from lightly_studio.core.annotation import CreateAnnotation
 from lightly_studio.core.sample_writes import WriteBatch
-from lightly_studio.models.annotation.annotation_base import AnnotationType
+from lightly_studio.models.annotation.annotation_base import AnnotationType, AnnotationView
 from lightly_studio.models.caption import CaptionCreate
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.transport import active_transport
@@ -24,6 +24,13 @@ from .annotation.classification import ClassificationAnnotation
 from .annotation.object_detection import ObjectDetectionAnnotation
 from .annotation.polygon import PolygonAnnotation
 from .annotation.segmentation_mask import SegmentationMaskAnnotation
+
+_ANNOTATION_CLASSES: dict[AnnotationType, type[Annotation]] = {
+    AnnotationType.OBJECT_DETECTION: ObjectDetectionAnnotation,
+    AnnotationType.SEGMENTATION_MASK: SegmentationMaskAnnotation,
+    AnnotationType.POLYGON: PolygonAnnotation,
+    AnnotationType.CLASSIFICATION: ClassificationAnnotation,
+}
 
 
 class Sample(ABC):
@@ -233,31 +240,14 @@ class Sample(ABC):
 
     @property
     def annotations(self) -> list[Annotation]:
-        """Returns all annotations."""
-        annotations: list[Annotation] = []
-        for annotation in self.sample_table.annotations:
-            if annotation.annotation_type == AnnotationType.OBJECT_DETECTION:
-                if annotation.object_detection_details is None:
-                    raise RuntimeError("Invalid sample annotation data")
-                annotations.append(
-                    ObjectDetectionAnnotation(inner=annotation.object_detection_details)
-                )
-            elif annotation.annotation_type == AnnotationType.SEGMENTATION_MASK:
-                if annotation.segmentation_details is None:
-                    raise RuntimeError("Invalid sample annotation data")
-                annotations.append(
-                    SegmentationMaskAnnotation(inner=annotation.segmentation_details)
-                )
-            elif annotation.annotation_type == AnnotationType.POLYGON:
-                if annotation.polygon_details is None:
-                    raise RuntimeError("Invalid sample annotation data")
-                annotations.append(PolygonAnnotation(inner=annotation.polygon_details))
-            elif annotation.annotation_type == AnnotationType.CLASSIFICATION:
-                annotations.append(ClassificationAnnotation(annotation_base=annotation))
-            else:
-                # TODO(lukas 1/2026): implement more annotation types
-                annotations.append(Annotation(annotation_base=annotation))
-        return annotations
+        """Returns all annotations.
+
+        Each read sends one request and returns new annotation objects.
+        """
+        views = active_transport.get_transport().annotations.get_by_sample_ids(
+            sample_ids=[self.sample_id]
+        )
+        return [_annotation_from_view(view=view) for view in views]
 
     def add_annotation(
         self, annotation: CreateAnnotation, annotation_source: str | None = None
@@ -313,7 +303,7 @@ class Sample(ABC):
             annotation: The annotation to delete.
         """
         active_transport.get_transport().annotations.delete(
-            annotation_ids=[annotation.annotation_base.sample_id]
+            annotation_ids=[annotation.annotation_id]
         )
 
 
@@ -387,3 +377,9 @@ def _write_batch() -> AbstractContextManager[WriteBatch]:
     if active_transport.is_remote():
         sample_writes.count_single_write()
     return sample_writes.batch(transport=active_transport.get_transport())
+
+
+def _annotation_from_view(view: AnnotationView) -> Annotation:
+    # TODO(lukas, 01/2026): Implement more annotation types
+    annotation_class = _ANNOTATION_CLASSES.get(view.annotation_type, Annotation)
+    return annotation_class(view=view)

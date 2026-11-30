@@ -1,12 +1,10 @@
 """Interface for object detection annotations."""
 
-from lightly_studio.core.annotation import Annotation
-from lightly_studio.core.annotation.bounding_box_field import BoundingBoxField
-from lightly_studio.models.annotation.annotation_base import AnnotationType
-from lightly_studio.models.annotation.object_detection import ObjectDetectionAnnotationTable
+from lightly_studio.core.annotation.bounding_box_annotation import BoundingBoxAnnotation
+from lightly_studio.models.annotation.annotation_base import AnnotationType, AnnotationView
 
 
-class ObjectDetectionAnnotation(Annotation):
+class ObjectDetectionAnnotation(BoundingBoxAnnotation):
     """Class for object detection annotations.
 
     The properties of the annotation are accessible as attributes of this class.
@@ -17,23 +15,17 @@ class ObjectDetectionAnnotation(Annotation):
     ```
     """
 
-    x = BoundingBoxField()
-    """X coordinate (px) of the object detection bounding box."""
-    y = BoundingBoxField()
-    """Y coordinate (px) of the object detection bounding box."""
-    width = BoundingBoxField()
-    """Width (px) of the object detection bounding box."""
-    height = BoundingBoxField()
-    """Height (px) of the object detection bounding box."""
-
-    def __init__(self, inner: ObjectDetectionAnnotationTable) -> None:
+    def __init__(self, view: AnnotationView) -> None:
         """Initialize the Annotation.
 
         Args:
-            inner: The ObjectDetectionAnnotationTable SQLAlchemy model instance.
+            view: The annotation data with the object detection details.
         """
-        if inner.annotation_base.annotation_type != AnnotationType.OBJECT_DETECTION:
+        if (
+            view.annotation_type != AnnotationType.OBJECT_DETECTION
+            or view.object_detection_details is None
+        ):
             raise ValueError("Expected annotation type: object detection")
 
-        super().__init__(inner.annotation_base)
-        self.inner = inner
+        super().__init__(view=view)
+        self._box = view.object_detection_details
