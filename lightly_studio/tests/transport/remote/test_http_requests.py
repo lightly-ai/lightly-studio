@@ -70,6 +70,25 @@ def test_post__server_error__raises() -> None:
         http_requests.post(client=_client(status_code=500, body={}), path="/x", body={})
 
 
+def test_stream() -> None:
+    sent: list[httpx.Request] = []
+    client = _client(status_code=200, body=b"a,b", sent=sent)
+
+    with http_requests.stream(client=client, path="/exports/1") as response:
+        assert response.read() == b"a,b"
+    assert sent[0].url.path == "/api/v1/exports/1"
+
+
+def test_stream__rejected__raises() -> None:
+    client = _client(status_code=400, body={"error": "bad format"})
+
+    with (
+        pytest.raises(ValueError, match="bad format"),
+        http_requests.stream(client=client, path="/x"),
+    ):
+        pass
+
+
 def _client(
     status_code: int, body: object, sent: list[httpx.Request] | None = None
 ) -> httpx.Client:
