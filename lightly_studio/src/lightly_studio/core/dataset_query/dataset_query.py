@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Generic, Self, cast
 from uuid import UUID
 
@@ -173,6 +173,36 @@ class DatasetQuery(Generic[T]):
         """The database session of the SQL path."""
         return db_manager.persistent_session() if self._session is None else self._session
 
+    @property
+    def slice_limit(self) -> int | None:
+        """The maximum number of samples of the slice. None means no limit."""
+        if self._slice is None or self._slice.stop is None:
+            return None
+        stop: int = self._slice.stop
+        return max(stop - self._offset, 0)
+
+    def build_export_request(self) -> SampleQueryRequest | None:
+        """Build the request of an export through the transport.
+
+        None means that the export uses SQL, because the transport cannot send the query or
+        cannot use the session of the query.
+
+        Raises:
+            UnsupportedQueryError: If the transport is remote and cannot send the query.
+        """
+        return self._build_request(order_by=self.order_by_expressions or [])
+
+    def build_evaluation_request(self) -> SampleQueryRequest | None:
+        """Build the request of an evaluation through the transport. None means SQL.
+
+        The order changes only the samples of a slice, so only the request of a slice has it.
+
+        Raises:
+            UnsupportedQueryError: If the transport is remote and cannot send the query.
+        """
+        order_by = self.order_by_expressions if self._slice is not None else None
+        return self._build_request(order_by=order_by or [])
+
     def match(self, match_expression: MatchExpression) -> Self:
         """Store a field condition for filtering.
 
@@ -294,7 +324,7 @@ class DatasetQuery(Generic[T]):
         request = self._transport_request()
         if request is not None:
             samples = transport_query.iter_samples(
-                collection_id=self.dataset.collection_id, request=request, limit=self._limit()
+                collection_id=self.dataset.collection_id, request=request, limit=self.slice_limit
             )
             yield from cast(Iterator[T], samples)
             return
@@ -358,35 +388,26 @@ class DatasetQuery(Generic[T]):
             match_expression=self.match_expression,
             order_by=self.order_by_expressions or [],
             filters_sample_ids=self._sample_ids_subquery is not None,
-            offset=0 if self._slice is None else self._slice.start or 0,
+            offset=self._offset,
         )
 
-    def _export_request(self) -> SampleQueryRequest | None:
-        """Get the request for the export transport, or None to export with SQL."""
+    def _build_request(self, order_by: Sequence[OrderByExpression]) -> SampleQueryRequest | None:
+        # The transport cannot use the session of the query.
+        if self._session is not None:
+            return None
         return transport_query.build_export_request(
             sample_type=self.dataset.sample_type,
             match_expression=self.match_expression,
+            order_by=order_by,
             filters_sample_ids=self._sample_ids_subquery is not None,
-            is_ordered=bool(self.order_by_expressions),
-            is_sliced=self._slice is not None,
+            offset=self._offset,
         )
 
-    def _evaluation_request(self) -> SampleQueryRequest | None:
-        """Get the request for an evaluation through the transport, or None to use SQL."""
-        return transport_query.build_evaluation_request(
-            sample_type=self.dataset.sample_type,
-            match_expression=self.match_expression,
-            filters_sample_ids=self._sample_ids_subquery is not None,
-            is_sliced=self._slice is not None,
-        )
-
-    def _limit(self) -> int | None:
-        """Get the maximum number of samples of the slice, or None without a limit."""
-        if self._slice is None or self._slice.stop is None:
-            return None
-        stop: int = self._slice.stop
-        start: int = self._slice.start or 0
-        return max(stop - start, 0)
+    @property
+    def _offset(self) -> int:
+        """The number of samples that the slice skips."""
+        start: int = 0 if self._slice is None else self._slice.start or 0
+        return start
 
     def _compose_query(self, query: SelectOfScalar[Table]) -> SelectOfScalar[Table]:
         """Applies match expressions, slicing, etc., to the query."""
@@ -483,7 +504,7 @@ class DatasetQuery(Generic[T]):
         request = self._transport_request()
         if request is not None:
             return Sampling(
-                dataset_id=self.dataset.collection_id, samples=request, limit=self._limit()
+                dataset_id=self.dataset.collection_id, samples=request, limit=self.slice_limit
             )
         snapshot = SampleIdSnapshot(
             session=self.session, sample_ids=[sample.sample_id for sample in self]

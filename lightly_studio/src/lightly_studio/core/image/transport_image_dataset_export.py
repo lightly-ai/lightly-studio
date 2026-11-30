@@ -13,6 +13,7 @@ from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.export import dataset_export, image_dataset_export
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
 from lightly_studio.models.export_format import ExportFormat
+from lightly_studio.models.export_task import ExportTask
 from lightly_studio.transport import active_transport
 from lightly_studio.type_definitions import PathLike
 
@@ -125,16 +126,18 @@ class TransportImageDatasetExport(ImageDatasetExport):
         Raises:
             UnsupportedQueryError: If the transport is remote and cannot send the query.
         """
-        request = self._query._export_request()  # noqa: SLF001
-        # The transport cannot use the session of the query.
-        has_own_session = self._query._session is not None  # noqa: SLF001
-        if request is None or has_own_session:
+        request = self._query.build_export_request()
+        if request is None:
             export_locally(output_path, annotation_collection_id)
             return
-        active_transport.get_transport().export.export(
-            collection_id=self._query.dataset.collection_id,
-            query_expr=request.query_expr,
+        task = ExportTask(
             export_format=export_format,
             output_path=Path(output_path),
             annotation_collection_id=annotation_collection_id,
+        )
+        active_transport.get_transport().export.export(
+            collection_id=self._query.dataset.collection_id,
+            request=request,
+            limit=self._query.slice_limit,
+            task=task,
         )

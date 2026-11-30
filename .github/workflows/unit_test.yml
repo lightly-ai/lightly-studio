@@ -78,6 +78,8 @@ jobs:
               - 'pyproject.toml'
               - 'uv.lock'
             frontend:
+              - '.github/actions/frontend-build-cache/**'
+              - '.github/workflows/frontend_checks.yml'
               - '.github/workflows/unit_test.yml'
               - 'lightly_studio_view/**'
             docs:
@@ -137,55 +139,10 @@ jobs:
         run: make static-checks
 
   check-typescript:
-    name: Static Checks Typescript
     needs: detect
     # Backend changes can alter the exported schema/version, hence the generated TS.
     if: needs.detect.outputs.frontend == 'true' || needs.detect.outputs.backend == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v7
-        with:
-          submodules: recursive
-
-      - name: Set Up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.11"
-
-      - name: Set Up uv
-        uses: astral-sh/setup-uv@v10.0.1
-        with:
-          version: "0.13.6"
-          python-version: "3.11"
-          enable-cache: true
-          save-cache: ${{ env.UV_SAVE_CACHE }}
-
-      - name: Set Up Node
-        uses: actions/setup-node@v6
-        with:
-          node-version-file: lightly_studio_view/.nvmrc
-          cache: npm
-          cache-dependency-path: lightly_studio_view/package-lock.json
-
-      - name: Install LightlyStudio dependencies
-        working-directory: lightly_studio
-        run: make install-optional-deps
-
-      - name: Export schema and generate version file from backend
-        working-directory: lightly_studio
-        run: |
-          make export-schema
-          make export-version
-
-      # `make build` installs deps (build: install) before building.
-      - name: Build app to get svelte types
-        working-directory: lightly_studio_view
-        run:  make build
-
-      - name: Make static checks
-        working-directory: lightly_studio_view
-        run: make static-checks
+    uses: ./.github/workflows/frontend_checks.yml
 
   test-backend:
     name: Backend (${{ matrix.python }}, ${{ matrix.database }})
