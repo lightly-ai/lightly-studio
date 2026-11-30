@@ -7,7 +7,7 @@ from alembic import op
 from sqlmodel.sql.sqltypes import AutoString
 
 revision = "4a26bbcf161f"
-down_revision = "1e2ff606de9f"
+down_revision = "2bf3ded763b0"
 branch_labels = None
 depends_on = None
 
