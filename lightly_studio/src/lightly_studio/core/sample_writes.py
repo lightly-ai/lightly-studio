@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import itertools
 from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
-from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
@@ -92,7 +92,7 @@ class WriteBatch:
 _active_batch: ContextVar[WriteBatch | None] = ContextVar("_active_batch", default=None)
 
 
-@contextmanager
+@contextlib.contextmanager
 def batch(transport: StudioTransport) -> Iterator[WriteBatch]:
     """Collect the sample writes in the block and send them as bulk calls when the block ends.
 

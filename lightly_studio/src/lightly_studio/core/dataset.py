@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 from abc import ABC, abstractmethod
 from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
 from typing import Any, Generic, Self, TypeVar
 from uuid import UUID
 
@@ -215,7 +215,7 @@ class Dataset(Generic[T], ABC):
         """
         active_transport.get_transport().metadata.update(sample_metadata=sample_metadata)
 
-    @contextmanager
+    @contextlib.contextmanager
     def batch(self) -> Iterator[None]:
         """Collect the sample writes in a `with` block and send them as bulk calls at the end.
 
