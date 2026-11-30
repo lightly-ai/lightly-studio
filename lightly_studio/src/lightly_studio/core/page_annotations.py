@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
 from collections.abc import Sequence
 from uuid import UUID
 
@@ -26,21 +25,31 @@ class PageAnnotations:
         self._sample_ids = list(sample_ids)
         self._views_by_sample_id: dict[UUID, list[AnnotationView]] | None = None
 
-    def take(self, sample_id: UUID) -> list[AnnotationView]:
+    def take(self, sample_id: UUID) -> list[AnnotationView] | None:
         """Remove the annotations of a sample of the page and return them.
 
         The first call loads the annotations of all samples of the page with one request.
-        Call it once for each sample: a second call returns an empty list.
+
+        Args:
+            sample_id: The ID of the sample.
+
+        Returns:
+            The annotations of the sample. None if the sample is not in the page or if a
+            call took its annotations before.
         """
         if self._views_by_sample_id is None:
             self._views_by_sample_id = self._load()
-        return self._views_by_sample_id.pop(sample_id, [])
+            # The IDs are not necessary after the load.
+            self._sample_ids = []
+        return self._views_by_sample_id.pop(sample_id, None)
 
     def _load(self) -> dict[UUID, list[AnnotationView]]:
         views = active_transport.get_transport().annotations.get_by_sample_ids(
             sample_ids=self._sample_ids
         )
-        views_by_sample_id: dict[UUID, list[AnnotationView]] = defaultdict(list)
+        views_by_sample_id: dict[UUID, list[AnnotationView]] = {
+            sample_id: [] for sample_id in self._sample_ids
+        }
         for view in views:
             views_by_sample_id[view.parent_sample_id].append(view)
         return views_by_sample_id

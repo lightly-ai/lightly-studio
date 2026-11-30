@@ -65,7 +65,10 @@ class Sample(ABC):
     Later reads use the local copy. A change from another sample object or from a bulk method
     does not update the local copy. In a `with dataset.batch():` block, a read does not see
     the writes of the block. A write in the block removes the local copy, and the sample does
-    not keep the data that a read in the block loads.
+    not keep the data that a read in the block loads. In a loop over the images of a dataset
+    query, the first read of the annotations on any sample of a page loads the annotations of
+    the page. The first read on each other sample of the page uses these annotations, and does
+    not see a change after the load.
     """
 
     sample_type: ClassVar[SampleType]
@@ -267,9 +270,9 @@ class Sample(ABC):
         """Returns all annotations.
 
         Each read returns new annotation objects. The first read uses the annotations that the
-        sample got when it was created, if any. In a loop over a dataset query, the first read
-        uses the annotations that one request loaded for the page of samples. Each other read
-        sends one request.
+        sample got when it was created, if any. In a loop over the images of a dataset query, the
+        first read uses the annotations that one request loaded for the page of samples. Each
+        other read sends one request.
         """
         return [_annotation_from_view(view=view) for view in self._take_annotation_views()]
 
@@ -342,13 +345,13 @@ class Sample(ABC):
         # An annotation setter changes only its own copy, so the views are used once.
         views, self._annotations = self._annotations, None
         page_annotations, self._page_annotations = self._page_annotations, None
-        if views is not None:
-            return views
-        if page_annotations is not None:
-            return page_annotations.take(sample_id=self.sample_id)
-        return active_transport.get_transport().annotations.get_by_sample_ids(
-            sample_ids=[self.sample_id]
-        )
+        if views is None and page_annotations is not None:
+            views = page_annotations.take(sample_id=self.sample_id)
+        if views is None:
+            views = active_transport.get_transport().annotations.get_by_sample_ids(
+                sample_ids=[self.sample_id]
+            )
+        return views
 
     def _get_captions(self) -> list[CaptionView]:
         if self._captions is not None:

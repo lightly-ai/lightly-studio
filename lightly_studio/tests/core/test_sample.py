@@ -260,6 +260,21 @@ class TestSample:
         assert plain_sample.annotations == []
         assert transport.annotations.get_by_sample_ids.call_count == 2
 
+    def test_annotations__from_record_before_page(self, mocker: MockerFixture) -> None:
+        transport = helpers.patch_transport(mocker=mocker)
+        transport.annotations.get_by_sample_ids.return_value = []
+        view = helpers.annotation_view(annotation_type=AnnotationType.CLASSIFICATION)
+        page_annotations = PageAnnotations(sample_ids=[SAMPLE_ID, OTHER_SAMPLE_ID])
+        plain_sample = Sample(record=_record(annotations=[view]), page_annotations=page_annotations)
+
+        first_annotations = plain_sample.annotations
+
+        assert [annotation.annotation_id for annotation in first_annotations] == [
+            helpers.ANNOTATION_ID
+        ]
+        assert plain_sample.annotations == []
+        transport.annotations.get_by_sample_ids.assert_called_once_with(sample_ids=[SAMPLE_ID])
+
     def test_annotations__from_page(self, mocker: MockerFixture) -> None:
         transport = helpers.patch_transport(mocker=mocker)
         view = helpers.annotation_view(annotation_type=AnnotationType.CLASSIFICATION)
@@ -277,6 +292,24 @@ class TestSample:
             helpers.ANNOTATION_ID
         ]
         # The first read loads the page, the second read loads only this sample.
+        requested_sample_ids = [
+            call.kwargs["sample_ids"]
+            for call in transport.annotations.get_by_sample_ids.call_args_list
+        ]
+        assert requested_sample_ids == [[SAMPLE_ID, OTHER_SAMPLE_ID], [SAMPLE_ID]]
+
+    def test_annotations__from_page_taken_before(self, mocker: MockerFixture) -> None:
+        transport = helpers.patch_transport(mocker=mocker)
+        view = helpers.annotation_view(annotation_type=AnnotationType.CLASSIFICATION)
+        transport.annotations.get_by_sample_ids.return_value = [view]
+        page_annotations = PageAnnotations(sample_ids=[SAMPLE_ID, OTHER_SAMPLE_ID])
+        first_sample = Sample(record=_record(), page_annotations=page_annotations)
+        second_sample = Sample(record=_record(), page_annotations=page_annotations)
+
+        _ = first_sample.annotations
+        annotations = second_sample.annotations
+
+        assert [annotation.annotation_id for annotation in annotations] == [helpers.ANNOTATION_ID]
         requested_sample_ids = [
             call.kwargs["sample_ids"]
             for call in transport.annotations.get_by_sample_ids.call_args_list
@@ -303,6 +336,19 @@ class TestSample:
         plain_sample = Sample(record=_record(), page_annotations=page_annotations)
 
         plain_sample.add_annotations(annotations=[])
+
+        assert plain_sample.annotations == []
+        transport.annotations.get_by_sample_ids.assert_called_once_with(sample_ids=[SAMPLE_ID])
+
+    def test_annotations__from_page_after_delete_annotation(self, mocker: MockerFixture) -> None:
+        transport = helpers.patch_transport(mocker=mocker)
+        transport.annotations.get_by_sample_ids.return_value = []
+        view = helpers.annotation_view(annotation_type=AnnotationType.CLASSIFICATION)
+        annotation = Sample(record=_record(annotations=[view])).annotations[0]
+        page_annotations = PageAnnotations(sample_ids=[SAMPLE_ID, OTHER_SAMPLE_ID])
+        plain_sample = Sample(record=_record(), page_annotations=page_annotations)
+
+        plain_sample.delete_annotation(annotation=annotation)
 
         assert plain_sample.annotations == []
         transport.annotations.get_by_sample_ids.assert_called_once_with(sample_ids=[SAMPLE_ID])

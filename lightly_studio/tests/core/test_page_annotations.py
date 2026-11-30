@@ -44,8 +44,15 @@ class TestPageAnnotations:
         page_annotations = PageAnnotations(sample_ids=[SAMPLE_ID_A])
         page_annotations.take(sample_id=SAMPLE_ID_A)
 
-        assert page_annotations.take(sample_id=SAMPLE_ID_A) == []
+        assert page_annotations.take(sample_id=SAMPLE_ID_A) is None
         transport.annotations.get_by_sample_ids.assert_called_once()
+
+    def test_take__sample_not_in_page(self, mocker: MockerFixture) -> None:
+        transport = helpers.patch_transport(mocker=mocker)
+        transport.annotations.get_by_sample_ids.return_value = []
+        page_annotations = PageAnnotations(sample_ids=[SAMPLE_ID_A])
+
+        assert page_annotations.take(sample_id=SAMPLE_ID_B) is None
 
 
 def _view(parent_sample_id: UUID, class_name: str) -> AnnotationView:

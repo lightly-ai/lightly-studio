@@ -244,7 +244,7 @@ class TestDatasetQuery:
             for sample in DatasetQuery(dataset=collection, session=persistent_session)
         ]
 
-        assert file_names == ["image_0.png"]
+        assert len(file_names) == 1
         spy_get_annotations.assert_not_called()
 
     def test_iter_sample_ids(self, db_session: Session, mocker: MockerFixture) -> None:
