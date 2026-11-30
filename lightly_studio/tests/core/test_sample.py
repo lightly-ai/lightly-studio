@@ -8,7 +8,7 @@ import pytest
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
-from lightly_studio.core import sample
+from lightly_studio.core import sample, sample_writes
 from lightly_studio.core.annotation import CreateClassification
 from lightly_studio.core.annotation.annotation import Annotation
 from lightly_studio.core.annotation.classification import ClassificationAnnotation
@@ -20,6 +20,7 @@ from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.annotation_label import AnnotationLabelView
 from lightly_studio.models.caption import CaptionView
 from lightly_studio.models.sample_query import MetadataRecord, SampleRecord
+from lightly_studio.transport import active_transport
 from tests.core.annotation import helpers
 from tests.helpers_resolvers import create_collection, create_image
 
@@ -75,6 +76,17 @@ class TestSample:
         assert plain_sample.tags == {"cat", "dog"}
         transport.tags.get_names_by_sample_ids.assert_called_once_with(sample_ids=[SAMPLE_ID])
 
+    def test_tags__read_in_batch(self, persistent_session: Session) -> None:
+        collection = create_collection(session=persistent_session)
+        image = create_image(session=persistent_session, collection_id=collection.collection_id)
+        image_sample = ImageSample(inner=image)
+
+        with sample_writes.batch(transport=active_transport.get_transport()):
+            image_sample.add_tag("cat")
+            assert image_sample.tags == set()
+
+        assert image_sample.tags == {"cat"}
+
     def test_remove_tag(self, mocker: MockerFixture) -> None:
         transport = helpers.patch_transport(mocker=mocker)
         plain_sample = Sample(record=_record(tags=["cat", "dog"]))
@@ -124,6 +136,17 @@ class TestSample:
         assert plain_sample.captions == ["a cat"]
         assert plain_sample.captions == ["a cat"]
         transport.captions.get.assert_called_once_with(parent_sample_ids=[SAMPLE_ID])
+
+    def test_captions__read_in_batch(self, persistent_session: Session) -> None:
+        collection = create_collection(session=persistent_session)
+        image = create_image(session=persistent_session, collection_id=collection.collection_id)
+        image_sample = ImageSample(inner=image)
+
+        with sample_writes.batch(transport=active_transport.get_transport()):
+            image_sample.add_caption("a cat")
+            assert image_sample.captions == []
+
+        assert image_sample.captions == ["a cat"]
 
     def test_add_captions(self, mocker: MockerFixture) -> None:
         transport = helpers.patch_transport(mocker=mocker)
@@ -265,6 +288,17 @@ class TestSampleMetadata:
         transport.metadata.update.assert_called_once_with(
             sample_metadata=[(SAMPLE_ID, {"weather": "cloudy"})]
         )
+
+    def test_getitem__read_in_batch(self, persistent_session: Session) -> None:
+        collection = create_collection(session=persistent_session)
+        image = create_image(session=persistent_session, collection_id=collection.collection_id)
+        image_sample = ImageSample(inner=image)
+
+        with sample_writes.batch(transport=active_transport.get_transport()):
+            image_sample.metadata["weather"] = "sunny"
+            assert image_sample.metadata["weather"] is None
+
+        assert image_sample.metadata["weather"] == "sunny"
 
     def test_update__complex_type(self, mocker: MockerFixture) -> None:
         helpers.patch_transport(mocker=mocker)

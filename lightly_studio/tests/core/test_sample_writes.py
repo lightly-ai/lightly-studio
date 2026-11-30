@@ -293,6 +293,13 @@ def test_batch__exception(mocker: MockerFixture) -> None:
     )
 
 
+def test_is_batch_active(mocker: MockerFixture) -> None:
+    assert not sample_writes.is_batch_active()
+    with sample_writes.batch(transport=mocker.MagicMock()):
+        assert sample_writes.is_batch_active()
+    assert not sample_writes.is_batch_active()
+
+
 @pytest.mark.parametrize(
     ("write_count", "warning_count"),
     [(49, 0), (50, 1), (100, 1)],

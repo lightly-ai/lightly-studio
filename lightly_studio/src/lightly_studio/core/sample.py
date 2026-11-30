@@ -62,7 +62,8 @@ class Sample(ABC):
     The sample holds a local copy of its data. The first read of the tags, the metadata or the
     captions loads them with one request, if the sample did not get them when it was created.
     Later reads use the local copy. A change from another sample object or from a bulk method
-    does not update the local copy.
+    does not update the local copy. In a `with dataset.batch():` block, a read does not see
+    the writes of the block, and the sample does not keep the data that the read loads.
     """
 
     sample_type: ClassVar[SampleType]
@@ -140,12 +141,15 @@ class Sample(ABC):
         Returns:
             A set of tag names as strings.
         """
-        if self._tags is None:
-            tag_names = active_transport.get_transport().tags.get_names_by_sample_ids(
-                sample_ids=[self.sample_id]
-            )
-            self._tags = set(tag_names.get(self.sample_id, []))
-        return set(self._tags)
+        if self._tags is not None:
+            return set(self._tags)
+        tag_names = active_transport.get_transport().tags.get_names_by_sample_ids(
+            sample_ids=[self.sample_id]
+        )
+        loaded_tags = set(tag_names.get(self.sample_id, []))
+        if not sample_writes.is_batch_active():
+            self._tags = set(loaded_tags)
+        return loaded_tags
 
     @tags.setter
     def tags(self, tags: Iterable[str]) -> None:
@@ -154,12 +158,11 @@ class Sample(ABC):
         Args:
             tags: Iterable of tag names to associate with this sample.
         """
+        current_tags = self.tags
+        new_tags = set(tags)
         with open_write_batch() as write_batch:
             # The diff below replaces the collected tag writes of this sample.
             write_batch.discard_tags(sample_id=self.sample_id)
-            # Get current tag names
-            current_tags = self.tags
-            new_tags = set(tags)
 
             # Remove tags that are no longer needed
             tags_to_remove = current_tags - new_tags
@@ -312,11 +315,12 @@ class Sample(ABC):
         self._annotations = None
 
     def _get_captions(self) -> list[CaptionView]:
-        if self._captions is None:
-            self._captions = active_transport.get_transport().captions.get(
-                parent_sample_ids=[self.sample_id]
-            )
-        return self._captions
+        if self._captions is not None:
+            return self._captions
+        captions = active_transport.get_transport().captions.get(parent_sample_ids=[self.sample_id])
+        if not sample_writes.is_batch_active():
+            self._captions = captions
+        return captions
 
 
 class SampleMetadata:
@@ -345,11 +349,14 @@ class SampleMetadata:
         Returns:
             The metadata value for the given key, or None if the key doesn't exist.
         """
-        if self._values is None:
-            sample_id = self._sample.sample_id
-            metadata = active_transport.get_transport().metadata.get(sample_ids=[sample_id])
-            self._values = metadata.get(sample_id, {})
-        return self._values.get(key)
+        if self._values is not None:
+            return self._values.get(key)
+        sample_id = self._sample.sample_id
+        metadata = active_transport.get_transport().metadata.get(sample_ids=[sample_id])
+        values = metadata.get(sample_id, {})
+        if not sample_writes.is_batch_active():
+            self._values = values
+        return values.get(key)
 
     def __setitem__(self, key: str, value: Any) -> None:
         """Set a metadata key-value pair.

@@ -192,6 +192,11 @@ def batch(transport: StudioTransport) -> Iterator[WriteBatch]:
     write_batch.send(transport=transport)
 
 
+def is_batch_active() -> bool:
+    """Return True in a `batch` block."""
+    return _active_batch.get() is not None
+
+
 def count_single_write() -> None:
     """Count a sample write that is sent at once, outside a batch.
 
@@ -199,7 +204,7 @@ def count_single_write() -> None:
     not counted.
     `reset_single_write_count` starts a new count.
     """
-    if _active_batch.get() is not None:
+    if is_batch_active():
         return
     _single_write_count.value += 1
     if _single_write_count.value == SINGLE_WRITES_BEFORE_WARNING:
