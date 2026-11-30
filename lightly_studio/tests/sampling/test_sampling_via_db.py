@@ -241,7 +241,7 @@ def test_sampling_via_database__no_sample_has_embedding(
         strategies=[EmbeddingDiversityStrategy(embedding_model_name="model")],
     )
 
-    with pytest.raises(ValueError, match=r"No sample has an embedding\."):
+    with pytest.raises(ValueError, match=r"No sample has an embedding of every needed model\."):
         sampling_via_database(session=db_session, config=config, input_sample_ids=sample_ids)
 
 

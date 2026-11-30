@@ -256,9 +256,9 @@ def sampling_via_database(
 
     Raises:
         ValueError: If the preselected tag does not exist, if its sample IDs are
-            not a subset of the input sample IDs, if no input sample or a preselected
-            sample has no embedding of a model that a strategy uses, or if the result
-            tag name is taken by a tag other than the preselected one.
+            not a subset of the input sample IDs, if a preselected sample or every
+            input sample lacks an embedding of a model that a strategy uses, or if the
+            result tag name is taken by a tag other than the preselected one.
     """
     preselected_sample_ids = _get_preselected_sample_ids(
         session=session,
@@ -425,8 +425,8 @@ def _drop_samples_without_embeddings(
     The order of ``input_sample_ids`` is kept, because Mundig indices map back to it.
 
     Raises:
-        ValueError: If a preselected sample, or every input sample, has no embedding of
-            such a model.
+        ValueError: If a preselected sample, or every input sample, lacks an embedding
+            of one of these models.
     """
     embedded_sample_ids = sampling_helpers.get_sample_ids_with_embeddings(
         session=session,
@@ -447,7 +447,7 @@ def _drop_samples_without_embeddings(
     if n_left_out == 0:
         return kept_sample_ids
     if not kept_sample_ids:
-        raise ValueError("No sample has an embedding.")
+        raise ValueError("No sample has an embedding of every needed model.")
     logger.warning(
         "%d of %d samples have no embedding and were left out of sampling.",
         n_left_out,
