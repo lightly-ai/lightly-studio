@@ -1,12 +1,11 @@
-"""Resolvers for the labeling model servers that a dataset saves."""
+"""Save the server of a labeling model in its dataset."""
 
 from __future__ import annotations
 
-from uuid import UUID
-
-from sqlmodel import Session, col, select
+from sqlmodel import Session
 
 from lightly_studio.models.labeling_model import LabelingModelCreate, LabelingModelTable
+from lightly_studio.resolvers.labeling_model_resolver.get_by_model_id import get_by_model_id
 
 
 def set_remote(session: Session, labeling_model: LabelingModelCreate) -> LabelingModelTable:
@@ -33,21 +32,3 @@ def set_remote(session: Session, labeling_model: LabelingModelCreate) -> Labelin
     session.commit()
     session.refresh(db_labeling_model)
     return db_labeling_model
-
-
-def get_by_model_id(session: Session, dataset_id: UUID, model_id: str) -> LabelingModelTable | None:
-    """Retrieve the labeling model of a dataset with the model ID."""
-    query = select(LabelingModelTable).where(
-        LabelingModelTable.dataset_id == dataset_id, LabelingModelTable.model_id == model_id
-    )
-    return session.exec(query).one_or_none()
-
-
-def get_all_by_dataset_id(session: Session, dataset_id: UUID) -> list[LabelingModelTable]:
-    """Retrieve all labeling models of a dataset, ordered by model ID."""
-    query = (
-        select(LabelingModelTable)
-        .where(LabelingModelTable.dataset_id == dataset_id)
-        .order_by(col(LabelingModelTable.model_id))
-    )
-    return list(session.exec(query).all())
