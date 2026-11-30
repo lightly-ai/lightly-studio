@@ -103,13 +103,7 @@ class WriteBatch:
                 transport.captions.add(parent_collection_id=collection_id, captions=captions)
         if self._annotation_ids_to_delete:
             transport.annotations.delete(annotation_ids=list(self._annotation_ids_to_delete))
-        for (collection_id, annotation_source), new_annotations in self._annotations.items():
-            _send_annotations(
-                transport=transport,
-                collection_id=collection_id,
-                annotation_source=annotation_source,
-                annotations=new_annotations,
-            )
+        self._send_annotations(transport=transport)
 
     def _send_tags(self, transport: StudioTransport) -> None:
         sample_ids_by_change: defaultdict[tuple[UUID, str, bool], list[UUID]] = defaultdict(list)
@@ -125,6 +119,29 @@ class WriteBatch:
                 transport.tags.remove_from_samples(
                     collection_id=collection_id, tag_name=tag_name, sample_ids=sample_ids
                 )
+
+    def _send_annotations(self, transport: StudioTransport) -> None:
+        for (collection_id, annotation_source), new_annotations in self._annotations.items():
+            collection = transport.collections.get_by_id(collection_id=collection_id)
+            if collection is None:
+                raise RuntimeError("Collection linked to sample not present")
+            labels = transport.annotations.get_or_create_labels(
+                dataset_id=collection.dataset_id,
+                label_names=[annotation.class_name for _, annotation in new_annotations],
+            )
+            label_ids = {label.annotation_label_name: label.annotation_label_id for label in labels}
+            transport.annotations.create(
+                parent_collection_id=collection_id,
+                annotations=[
+                    annotation.to_annotation_create(
+                        annotation_label_id=label_ids[annotation.class_name],
+                        parent_sample_id=sample_id,
+                    )
+                    for sample_id, annotation in new_annotations
+                ],
+                collection_name=annotation_source,
+                covered_sample_ids=[],
+            )
 
 
 @dataclass
@@ -183,31 +200,3 @@ def count_single_write() -> None:
 def reset_single_write_count() -> None:
     """Set the count of sample writes outside a batch to zero."""
     _single_write_count.value = 0
-
-
-def _send_annotations(
-    transport: StudioTransport,
-    collection_id: UUID,
-    annotation_source: str | None,
-    annotations: Sequence[tuple[UUID, CreateAnnotation]],
-) -> None:
-    """Add the annotations of samples of one collection and annotation source with one call."""
-    collection = transport.collections.get_by_id(collection_id=collection_id)
-    if collection is None:
-        raise RuntimeError("Collection linked to sample not present")
-    labels = transport.annotations.get_or_create_labels(
-        dataset_id=collection.dataset_id,
-        label_names=[annotation.class_name for _, annotation in annotations],
-    )
-    label_ids = {label.annotation_label_name: label.annotation_label_id for label in labels}
-    transport.annotations.create(
-        parent_collection_id=collection_id,
-        annotations=[
-            annotation.to_annotation_create(
-                annotation_label_id=label_ids[annotation.class_name], parent_sample_id=sample_id
-            )
-            for sample_id, annotation in annotations
-        ],
-        collection_name=annotation_source,
-        covered_sample_ids=[],
-    )
