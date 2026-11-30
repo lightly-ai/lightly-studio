@@ -180,7 +180,7 @@
                 refetch,
                 redoWith: {
                     createAnnotation,
-                    labels: annotationLabels.data,
+                    annotationLabelId: label.annotation_label_id!,
                     sources: annotationSources
                 }
             });

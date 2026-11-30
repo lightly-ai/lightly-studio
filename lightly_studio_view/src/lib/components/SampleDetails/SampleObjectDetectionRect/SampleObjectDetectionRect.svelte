@@ -183,6 +183,7 @@
         }
         const pendingOperation = startCreateBoundingBoxPending();
         try {
+            const annotationLabelId = await getLabelId(className);
             const newAnnotation = await createAnnotation({
                 parent_sample_id: sampleId,
                 annotation_type: 'object_detection',
@@ -190,10 +191,10 @@
                 y: Math.round(bbox.y),
                 width: Math.round(bbox.width),
                 height: Math.round(bbox.height),
-                annotation_label_id: await getLabelId(className),
+                annotation_label_id: annotationLabelId,
                 annotation_collection_name: annotationLabelContext.annotationSource ?? undefined
             });
-            onBoxCreated(newAnnotation, pendingToken);
+            onBoxCreated(newAnnotation, annotationLabelId, pendingToken);
             toast.success('Annotation created successfully');
         } catch (error) {
             pendingBbox.clear(pendingToken);
@@ -227,7 +228,11 @@
         getDatasetId: () => datasetId
     });
 
-    const onBoxCreated = (newAnnotation: AnnotationView, pendingToken: number) => {
+    const onBoxCreated = (
+        newAnnotation: AnnotationView,
+        annotationLabelId: string,
+        pendingToken: number
+    ) => {
         if (sample.annotations.length == 0) refetchRootCollection();
         pendingBbox.created(pendingToken, newAnnotation.sample_id);
         addAnnotationCreateToUndoStack({
@@ -237,7 +242,7 @@
             refetch,
             redoWith: {
                 createAnnotation,
-                labels: labels.data ?? [],
+                annotationLabelId,
                 sources: annotationSources
             }
         });

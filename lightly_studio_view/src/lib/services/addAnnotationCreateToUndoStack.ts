@@ -1,7 +1,6 @@
 import type {
     AnnotationCollectionView,
     AnnotationCreateInput,
-    AnnotationLabelTable,
     AnnotationView,
     CreateAnnotationResponse
 } from '$lib/api/lightly_studio_local';
@@ -32,7 +31,7 @@ export const addAnnotationCreateToUndoStack = ({
      *  Without it, the entry is undo-only. */
     redoWith?: {
         createAnnotation: (input: AnnotationCreateInput) => Promise<CreateAnnotationResponse>;
-        labels: AnnotationLabelTable[];
+        annotationLabelId: string;
         sources: AnnotationCollectionView[];
     };
 }) => {
@@ -68,13 +67,9 @@ const buildRedo = ({
     refetch: () => void;
 }): (() => Promise<void>) | undefined => {
     if (!redoWith) return undefined;
-    const labelName = annotation.annotation_label.annotation_label_name;
-    const label = redoWith.labels.find((l) => l.annotation_label_name === labelName);
-    if (!label?.annotation_label_id) return undefined;
-
     const input = buildAnnotationRestoreInput(
         annotation,
-        label.annotation_label_id,
+        redoWith.annotationLabelId,
         redoWith.sources
     );
     return async () => {

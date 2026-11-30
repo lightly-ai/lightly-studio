@@ -3,7 +3,6 @@ import { annotationIds } from './annotationIdMap';
 import { addAnnotationCreateToUndoStack } from './addAnnotationCreateToUndoStack';
 import type {
     AnnotationCollectionView,
-    AnnotationLabelTable,
     AnnotationView,
     CreateAnnotationResponse
 } from '$lib/api/lightly_studio_local';
@@ -87,9 +86,6 @@ describe('addAnnotationCreateToUndoStack', () => {
     });
 
     describe('redo', () => {
-        const labels = [
-            { annotation_label_name: 'car', annotation_label_id: 'label-id-car' }
-        ] as AnnotationLabelTable[];
         const sources = [
             { collection_id: 'source-collection-abc', name: 'my-model-predictions' }
         ] as AnnotationCollectionView[];
@@ -106,7 +102,7 @@ describe('addAnnotationCreateToUndoStack', () => {
                 addReversibleAction,
                 deleteAnnotation,
                 refetch: vi.fn(),
-                redoWith: { createAnnotation, labels, sources }
+                redoWith: { createAnnotation, annotationLabelId: 'label-id-car', sources }
             });
             const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
             return { action, createAnnotation, deleteAnnotation };
@@ -137,6 +133,29 @@ describe('addAnnotationCreateToUndoStack', () => {
             });
 
             expect((addReversibleAction.mock.calls[0][0] as ReversibleAction).redo).toBeUndefined();
+        });
+
+        it('redoes with the supplied label ID for a class the annotation lists only by name', async () => {
+            const addReversibleAction = vi.fn();
+            const createAnnotation = vi
+                .fn()
+                .mockResolvedValue({ sample_id: 'r1' } as CreateAnnotationResponse);
+            addAnnotationCreateToUndoStack({
+                annotation: {
+                    ...mockAnnotation,
+                    annotation_label: { annotation_label_name: 'brand-new-class' }
+                },
+                addReversibleAction,
+                deleteAnnotation: vi.fn(),
+                refetch: vi.fn(),
+                redoWith: { createAnnotation, annotationLabelId: 'label-id-new', sources }
+            });
+
+            await (addReversibleAction.mock.calls[0][0] as ReversibleAction).redo!();
+
+            expect(createAnnotation).toHaveBeenCalledWith(
+                expect.objectContaining({ annotation_label_id: 'label-id-new' })
+            );
         });
 
         it('redo re-creates in the original source', async () => {
