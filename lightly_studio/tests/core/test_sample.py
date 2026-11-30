@@ -501,17 +501,6 @@ class TestSampleMetadata:
         transport.metadata.get.assert_called_once_with(sample_ids=[SAMPLE_ID])
 
 
-def test_record_from_sample_table(persistent_session: Session) -> None:
-    collection = create_collection(session=persistent_session)
-    image = create_image(session=persistent_session, collection_id=collection.collection_id)
-
-    record = sample.record_from_sample_table(sample_table=image.sample)
-
-    assert record.sample_id == image.sample_id
-    assert record.collection_id == collection.collection_id
-    assert record.tags is None
-
-
 def test_annotation_from_view() -> None:
     view = helpers.annotation_view(annotation_type=AnnotationType.CLASSIFICATION)
 

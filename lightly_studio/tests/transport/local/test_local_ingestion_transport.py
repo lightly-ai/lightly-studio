@@ -9,7 +9,6 @@ from pytest_mock import MockerFixture
 
 from lightly_studio.core.file_outcome_report import FileOutcome
 from lightly_studio.core.group.group_dataset import GroupDataset
-from lightly_studio.core.group.group_sample import GroupSample
 from lightly_studio.core.image.create_image import CreateImage
 from lightly_studio.core.mcap.mcap_dataset import McapDataset
 from lightly_studio.database import db_manager
@@ -24,7 +23,6 @@ from lightly_studio.models.recording import RecordingFormat
 from lightly_studio.models.static_transform import StaticTransformCreate
 from lightly_studio.resolvers import (
     collection_resolver,
-    group_resolver,
     image_resolver,
     mcap_group_component_definition_resolver,
     recording_resolver,
@@ -183,9 +181,7 @@ class TestLocalIngestionTransport:
             groups=[{"img": CreateImage(path=str(tmp_path / "a.png"))}, {}],
         )
 
-        session = db_manager.persistent_session()
-        groups = [group_resolver.get_by_id(session=session, sample_id=i) for i in group_ids]
-        images = [GroupSample(inner=group)["img"] for group in groups if group is not None]
+        images = [group_ds.get_sample(sample_id=group_id)["img"] for group_id in group_ids]
         assert [image is not None for image in images] == [True, False]
 
     def test_add_group_samples__wrong_sample_type(self) -> None:

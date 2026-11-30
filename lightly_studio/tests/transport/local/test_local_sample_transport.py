@@ -6,8 +6,14 @@ import pytest
 
 from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.sample import SampleCreate
 from lightly_studio.models.sample_query import ImageSampleRecord, SampleInclude, SampleQueryRequest
-from lightly_studio.resolvers import tag_resolver
+from lightly_studio.resolvers import (
+    collection_resolver,
+    group_resolver,
+    sample_resolver,
+    tag_resolver,
+)
 from lightly_studio.transport.local.local_sample_transport import LocalSampleTransport
 from lightly_studio.transport.sample_transport import SampleTransport
 from tests.helpers_resolvers import create_collection, create_image, create_tag
@@ -46,6 +52,56 @@ class TestLocalSampleTransport:
         assert isinstance(records[0], ImageSampleRecord)
         assert records[0].file_path_abs == "/a.png"
         assert records[0].tags == ["good"]
+
+    def test_get_group_component(self) -> None:
+        session = db_manager.persistent_session()
+        group_collection = create_collection(session=session, sample_type=SampleType.GROUP)
+        components = collection_resolver.create_group_components(
+            session=session,
+            parent_collection_id=group_collection.collection_id,
+            components=[("img", SampleType.IMAGE), ("extra", SampleType.IMAGE)],
+        )
+        image = create_image(
+            session=session, collection_id=components["img"].collection_id, file_path_abs="/a.png"
+        )
+        group_id = group_resolver.create_many(
+            session=session,
+            collection_id=group_collection.collection_id,
+            groups=[{image.sample_id}],
+        )[0]
+        transport: SampleTransport = LocalSampleTransport()
+
+        record = transport.get_group_component(group_sample_id=group_id, key="img")
+        unset_record = transport.get_group_component(group_sample_id=group_id, key="extra")
+
+        assert isinstance(record, ImageSampleRecord)
+        assert record.sample_id == image.sample_id
+        assert record.file_path_abs == "/a.png"
+        assert unset_record is None
+        with pytest.raises(KeyError, match="'unknown'"):
+            transport.get_group_component(group_sample_id=group_id, key="unknown")
+
+    def test_get_group_component__no_sample_of_component_type(self) -> None:
+        session = db_manager.persistent_session()
+        group_collection = create_collection(session=session, sample_type=SampleType.GROUP)
+        components = collection_resolver.create_group_components(
+            session=session,
+            parent_collection_id=group_collection.collection_id,
+            components=[("vid", SampleType.VIDEO)],
+        )
+        # A sample without a video row, so that the video component has no record.
+        sample = sample_resolver.create(
+            session=session, sample=SampleCreate(collection_id=components["vid"].collection_id)
+        )
+        group_id = group_resolver.create_many(
+            session=session,
+            collection_id=group_collection.collection_id,
+            groups=[{sample.sample_id}],
+        )[0]
+        transport: SampleTransport = LocalSampleTransport()
+
+        with pytest.raises(ValueError, match="of type 'video' does not exist"):
+            transport.get_group_component(group_sample_id=group_id, key="vid")
 
     def test_query(self) -> None:
         session = db_manager.persistent_session()

@@ -26,6 +26,12 @@ class TestHttpSampleTransport:
         with pytest.raises(NotImplementedError, match="Getting sample records over HTTP"):
             transport.get_records(sample_type=SampleType.IMAGE, sample_ids=[uuid4()], include=[])
 
+    def test_get_group_component(self, test_client: TestClient) -> None:
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        with pytest.raises(NotImplementedError, match="Getting group components over HTTP"):
+            transport.get_group_component(group_sample_id=uuid4(), key="img")
+
     def test_query(self, test_client: TestClient, db_session: Session) -> None:
         collection_id = create_collection(session=db_session).collection_id
         for path in ["/a.png", "/b.png"]:

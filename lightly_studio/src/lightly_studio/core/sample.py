@@ -443,13 +443,6 @@ class SampleMetadata:
             self._values.update(new_metadata)
 
 
-def record_from_sample_table(sample_table: SampleTable) -> SampleRecord:
-    """Build the record of a sample from its database row, without the related data."""
-    return SampleRecord.model_validate(
-        sample_table.model_dump(include={"sample_id", "collection_id", "created_at", "updated_at"})
-    )
-
-
 def open_write_batch() -> AbstractContextManager[WriteBatch]:
     """Join the active write batch, or start one that sends the writes when the block ends.
 

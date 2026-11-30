@@ -337,10 +337,6 @@ class DatasetQuery(Generic[T]):
             )
             yield from cast(Iterator[T], samples)
             return
-        if self.dataset.sample_type == SampleType.GROUP:
-            for row in self._sql_rows():
-                yield self._sample_class(row)  # type: ignore[arg-type]
-            return
         yield from self._iter_sql_samples()
 
     def iter_sample_ids(self) -> Iterator[UUID]:

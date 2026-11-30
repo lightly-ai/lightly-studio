@@ -2,26 +2,25 @@
 
 from __future__ import annotations
 
-from typing import cast
-from uuid import UUID
-
-from sqlalchemy.orm import object_session
-from sqlmodel import Session
-
-from lightly_studio.core import sample
 from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.mcap.mcap_sample import McapSample
+from lightly_studio.core.page_annotations import PageAnnotations
 from lightly_studio.core.sample import Sample
 from lightly_studio.core.video.video_sample import VideoSample
 from lightly_studio.models.collection import SampleType
-from lightly_studio.models.group import GroupTable
-from lightly_studio.resolvers import group_resolver
-from lightly_studio.services.sample_services import sample_records
+from lightly_studio.models.sample_query import (
+    GroupSampleRecord,
+    ImageSampleRecord,
+    McapSampleRecord,
+    SampleRecord,
+    VideoSampleRecord,
+)
+from lightly_studio.transport import active_transport
 
-_COMPONENT_SAMPLE_CLASSES: dict[SampleType, type[Sample]] = {
-    SampleType.IMAGE: ImageSample,
-    SampleType.VIDEO: VideoSample,
-    SampleType.MCAP: McapSample,
+_COMPONENT_SAMPLE_CLASSES: dict[type[SampleRecord], type[Sample]] = {
+    ImageSampleRecord: ImageSample,
+    VideoSampleRecord: VideoSample,
+    McapSampleRecord: McapSample,
 }
 
 
@@ -35,15 +34,19 @@ class GroupSample(Sample):
     """
 
     sample_type = SampleType.GROUP
+    _record: GroupSampleRecord
 
-    def __init__(self, inner: GroupTable) -> None:
+    def __init__(
+        self, record: GroupSampleRecord, page_annotations: PageAnnotations | None = None
+    ) -> None:
         """Initialize the Sample.
 
         Args:
-            inner: The GroupTable SQLAlchemy model instance.
+            record: The sample data. Data that the record does not include is loaded on demand.
+            page_annotations: The annotations of the page of samples that this sample is in.
+                None loads the annotations of this sample only.
         """
-        self.inner = inner
-        super().__init__(record=sample.record_from_sample_table(sample_table=inner.sample))
+        super().__init__(record=record, page_annotations=page_annotations)
 
     def __getitem__(self, key: str) -> Sample | None:
         """Get a component sample by its key.
@@ -57,42 +60,16 @@ class GroupSample(Sample):
         Raises:
             KeyError: If the component key is not in the group schema.
         """
-        session = _get_session(row=self.inner)
-        comp_sample_id, comp_type = group_resolver.get_group_component_with_type(
-            session=session, sample_id=self.sample_id, key=key
+        record = active_transport.get_transport().samples.get_group_component(
+            group_sample_id=self.sample_id, key=key
         )
-        if comp_sample_id is None:
+        if record is None:
             return None
-        return _create_specific_sample_class(
-            session=session, sample_id=comp_sample_id, sample_type=comp_type
-        )
-
-
-def _get_session(row: GroupTable) -> Session:
-    session = object_session(row)
-    if session is None:
-        raise RuntimeError("No active session found for the sample")
-    # Cast from SQLAlchemy Session to SQLModel Session for mypy.
-    return cast(Session, session)
-
-
-def _create_specific_sample_class(
-    session: Session, sample_id: UUID, sample_type: SampleType
-) -> Sample:
-    if sample_type == SampleType.GROUP:
-        group_table = group_resolver.get_by_id(session=session, sample_id=sample_id)
-        if group_table is None:
-            raise ValueError(f"Group sample with id '{sample_id}' does not exist.")
-        return GroupSample(inner=group_table)
-    if sample_type not in _COMPONENT_SAMPLE_CLASSES:
-        raise NotImplementedError(
-            f"Group component of SampleType '{sample_type}' is not supported yet."
-        )
-    records = sample_records.get_records(
-        session=session, sample_type=sample_type, sample_ids=[sample_id], include=[]
-    )
-    if not records:
-        raise ValueError(
-            f"Sample with id '{sample_id}' of type '{sample_type.value}' does not exist."
-        )
-    return _COMPONENT_SAMPLE_CLASSES[sample_type](record=records[0])
+        if isinstance(record, GroupSampleRecord):
+            return GroupSample(record=record)
+        sample_class = _COMPONENT_SAMPLE_CLASSES.get(type(record))
+        if sample_class is None:
+            raise NotImplementedError(
+                f"Group component of type '{type(record).__name__}' is not supported yet."
+            )
+        return sample_class(record=record)

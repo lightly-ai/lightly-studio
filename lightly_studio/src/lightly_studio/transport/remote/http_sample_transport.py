@@ -36,6 +36,10 @@ class HttpSampleTransport:
         """Get the records of samples by ID. Not supported over HTTP yet."""
         raise NotImplementedError("Getting sample records over HTTP is not supported yet.")
 
+    def get_group_component(self, group_sample_id: UUID, key: str) -> SampleRecord | None:
+        """Get the record of a group component. Not supported over HTTP yet."""
+        raise NotImplementedError("Getting group components over HTTP is not supported yet.")
+
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
         """Get one page of the image samples of a collection that match a request."""
         body = http_requests.post(
