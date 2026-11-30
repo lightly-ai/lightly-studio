@@ -30,6 +30,7 @@ jobs:
       # GitHub uses the null SHA when a push creates or deletes a ref.
       NULL_SHA: '0000000000000000000000000000000000000000'
     outputs:
+      filtered-push: ${{ github.event_name == 'push' && steps.filter.outcome == 'success' }}
       # Manual and scheduled runs, and pushes with no usable diff, run all suites.
       backend: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.backend || 'true' }}
       frontend: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.frontend || 'true' }}
@@ -162,12 +163,15 @@ jobs:
       fail-fast: false
       matrix:
         # PRs cover 3.11/Postgres. Scheduled runs cover all four combinations.
-        # The queue, main pushes, and manual runs cover the remaining three.
+        # The queue, manual runs, and pushes without a diff cover the other three.
+        # Filtered pushes keep the wheel build and the migration check.
         python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11"]' || '["3.11", "3.15"]') }}
         database: ${{ fromJSON(github.event_name == 'pull_request' && '["Postgres"]' || '["DuckDB", "Postgres"]') }}
         exclude: >-
           ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'pull_request') &&
-            '[]' || '[{"python": "3.11", "database": "Postgres"}]') }}
+            '[]' || needs.detect.outputs.filtered-push == 'true' &&
+            '[{"python": "3.11", "database": "Postgres"}, {"python": "3.15", "database": "DuckDB"}]' ||
+            '[{"python": "3.11", "database": "Postgres"}]') }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
