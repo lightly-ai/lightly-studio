@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from pathlib import Path
+from typing import cast
 from uuid import UUID
 
 from labelformat.formats import (
@@ -22,7 +23,7 @@ from lightly_studio.dataset import fsspec_lister
 from lightly_studio.export.video_dataset_export import VideoDatasetExport
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
-from lightly_studio.resolvers import video_resolver
+from lightly_studio.models.sample_query import VideoSampleRecord
 from lightly_studio.transport import active_transport
 from lightly_studio.type_definitions import PathLike
 
@@ -105,11 +106,12 @@ class VideoDataset(BaseSampleDataset[VideoSample]):
         Raises:
             IndexError: If no sample is found with the given sample_id.
         """
-        sample = video_resolver.get_by_id(self.session, sample_id=sample_id)
-
-        if sample is None:
+        records = active_transport.get_transport().samples.get_records(
+            sample_type=SampleType.VIDEO, sample_ids=[sample_id], include=[]
+        )
+        if not records:
             raise IndexError(f"No sample found for sample_id: {sample_id}")
-        return VideoSample(inner=sample)
+        return VideoSample(record=cast(VideoSampleRecord, records[0]))
 
     def add_videos_from_path(  # noqa: PLR0913
         self,

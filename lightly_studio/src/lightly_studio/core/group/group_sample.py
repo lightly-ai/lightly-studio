@@ -15,8 +15,13 @@ from lightly_studio.core.sample import Sample
 from lightly_studio.core.video.video_sample import VideoSample
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.group import GroupTable
-from lightly_studio.resolvers import group_resolver, image_resolver, mcap_resolver, video_resolver
+from lightly_studio.resolvers import group_resolver, mcap_resolver
 from lightly_studio.services.sample_services import sample_records
+
+_COMPONENT_SAMPLE_CLASSES: dict[SampleType, type[Sample]] = {
+    SampleType.IMAGE: ImageSample,
+    SampleType.VIDEO: VideoSample,
+}
 
 
 class GroupSample(Sample):
@@ -73,17 +78,6 @@ def _get_session(row: GroupTable) -> Session:
 def _create_specific_sample_class(
     session: Session, sample_id: UUID, sample_type: SampleType
 ) -> Sample:
-    if sample_type == SampleType.IMAGE:
-        image_table = image_resolver.get_by_id(session=session, sample_id=sample_id)
-        if image_table is None:
-            raise ValueError(f"Image sample with id '{sample_id}' does not exist.")
-        records = sample_records.to_image_records(session=session, rows=[image_table], include=[])
-        return ImageSample(record=records[0])
-    if sample_type == SampleType.VIDEO:
-        video_table = video_resolver.get_by_id(session=session, sample_id=sample_id)
-        if video_table is None:
-            raise ValueError(f"Video sample with id '{sample_id}' does not exist.")
-        return VideoSample(inner=video_table)
     if sample_type == SampleType.MCAP:
         mcap_table = mcap_resolver.get_by_id(session=session, sample_id=sample_id)
         if mcap_table is None:
@@ -94,6 +88,13 @@ def _create_specific_sample_class(
         if group_table is None:
             raise ValueError(f"Group sample with id '{sample_id}' does not exist.")
         return GroupSample(inner=group_table)
-    raise NotImplementedError(
-        f"Group component of SampleType '{sample_type}' is not supported yet."
+    if sample_type not in _COMPONENT_SAMPLE_CLASSES:
+        raise NotImplementedError(
+            f"Group component of SampleType '{sample_type}' is not supported yet."
+        )
+    records = sample_records.get_records(
+        session=session, sample_type=sample_type, sample_ids=[sample_id], include=[]
     )
+    if not records:
+        raise ValueError(f"{sample_type.value} sample with id '{sample_id}' does not exist.")
+    return _COMPONENT_SAMPLE_CLASSES[sample_type](record=records[0])

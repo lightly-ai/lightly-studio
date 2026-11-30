@@ -1,3 +1,5 @@
+from typing import cast
+
 import pytest
 from sqlmodel import Session
 
@@ -5,7 +7,10 @@ from lightly_studio.core.annotation import ClassificationAnnotation, CreateClass
 from lightly_studio.core.video.video_sample import VideoSample
 from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.sample_query import VideoSampleRecord
+from lightly_studio.models.video import VideoTable
 from lightly_studio.resolvers import video_resolver
+from lightly_studio.services.sample_services import sample_records
 from tests.helpers_resolvers import create_collection
 from tests.resolvers.video.helpers import VideoStub, create_video
 
@@ -21,7 +26,7 @@ class TestImageSample:
             video=VideoStub(path="/path/to/sample1.mp4", width=320, height=240),
         )
 
-        sample = VideoSample(inner=video_table)
+        sample = _to_video_sample(session=db_session, video=video_table)
         assert sample.file_name == "sample1.mp4"
         assert sample.width == 320
         assert sample.height == 240
@@ -39,7 +44,7 @@ def test_add_annotation_classification() -> None:
         collection_id=collection.collection_id,
         video=VideoStub(path="/path/to/sample.mp4"),
     )
-    video = VideoSample(inner=video_table)
+    video = _to_video_sample(session=session, video=video_table)
 
     video.add_annotation(
         CreateClassification(class_name="cat", confidence=0.75),
@@ -63,7 +68,7 @@ def test_set_field() -> None:
         collection_id=collection.collection_id,
         video=VideoStub(path="/path/to/sample.mp4", fps=30.0),
     )
-    video = VideoSample(inner=video_table)
+    video = _to_video_sample(session=session, video=video_table)
 
     video.fps = 25.0
 
@@ -72,3 +77,8 @@ def test_set_field() -> None:
     video_in_db = video_resolver.get_by_id(session=session, sample_id=video.sample_id)
     assert video_in_db is not None
     assert video_in_db.fps == 25.0
+
+
+def _to_video_sample(session: Session, video: VideoTable) -> VideoSample:
+    records = sample_records.to_records(session=session, rows=[video], include=[])
+    return VideoSample(record=cast(VideoSampleRecord, records[0]))

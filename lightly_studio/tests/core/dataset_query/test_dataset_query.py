@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
@@ -14,6 +15,8 @@ from lightly_studio.core.dataset_query import dataset_query
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
 from lightly_studio.core.dataset_query.order_by import OrderByField
+from lightly_studio.core.video.video_frame_sample import VideoFrameSample
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.query_expr import (
     FieldRef,
     IntegerExpr,
@@ -22,7 +25,7 @@ from lightly_studio.models.query_expr import (
 )
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.sample_query import SampleQueryRequest, SortKey
-from lightly_studio.resolvers import tag_resolver
+from lightly_studio.resolvers import collection_resolver, tag_resolver
 from lightly_studio.services.sample_services import sample_records
 from lightly_studio.transport.local.local_annotation_transport import LocalAnnotationTransport
 from tests.helpers_resolvers import (
@@ -33,6 +36,7 @@ from tests.helpers_resolvers import (
     create_image_with_metadata,
     create_tag,
 )
+from tests.resolvers.video.helpers import VideoStub, create_video_with_frames
 
 
 class TestDatasetQuery:
@@ -183,6 +187,13 @@ class TestDatasetQuery:
         # Two and four images fit in one page, so both need the same number of statements.
         statements_for_two = _count_iter_statements(session=db_session, image_count=2)
         statements_for_four = _count_iter_statements(session=db_session, image_count=4)
+
+        assert statements_for_two == statements_for_four
+
+    def test_iter__loads_parent_videos_per_page(self, db_session: Session) -> None:
+        # Two and four frames fit in one page, so both need the same number of statements.
+        statements_for_two = _count_frame_iter_statements(session=db_session, video_count=2)
+        statements_for_four = _count_frame_iter_statements(session=db_session, video_count=4)
 
         assert statements_for_two == statements_for_four
 
@@ -344,6 +355,43 @@ def _count_iter_statements(session: Session, image_count: int) -> int:
     tag_resolver.add_sample_ids_to_tag_id(
         session=session, tag_id=tag.tag_id, sample_ids=[image.sample_id for image in images]
     )
+
+    def read_samples() -> None:
+        for sample in DatasetQuery(dataset=collection, session=session):
+            assert sample.tags == {tag.name}
+            assert sample.metadata["key"] is not None
+            assert sample.captions == []
+
+    return _count_statements(session=session, read_samples=read_samples)
+
+
+def _count_frame_iter_statements(session: Session, video_count: int) -> int:
+    """Count the statements of a loop that reads the parent videos of frames, one per video."""
+    collection = create_collection(
+        session=session, collection_name=f"videos_{video_count}", sample_type=SampleType.VIDEO
+    )
+    for index in range(video_count):
+        frames = create_video_with_frames(
+            session=session,
+            collection_id=collection.collection_id,
+            video=VideoStub(path=f"/video_{index}.mp4", duration_s=1.0, fps=1.0),
+        )
+    frame_collection = collection_resolver.get_by_id(
+        session=session, collection_id=frames.video_frames_collection_id
+    )
+    assert frame_collection is not None
+
+    def read_samples() -> None:
+        query = DatasetQuery(
+            dataset=frame_collection, session=session, sample_class=VideoFrameSample
+        )
+        file_paths = {frame.parent_video.file_path_abs for frame in query}
+        assert len(file_paths) == video_count
+
+    return _count_statements(session=session, read_samples=read_samples)
+
+
+def _count_statements(session: Session, read_samples: Callable[[], None]) -> int:
     statements: list[str] = []
 
     def record_statement(*args: Any) -> None:
@@ -353,10 +401,7 @@ def _count_iter_statements(session: Session, image_count: int) -> int:
     engine = session.get_bind()
     event.listen(engine, "before_cursor_execute", record_statement)
     try:
-        for sample in DatasetQuery(dataset=collection, session=session):
-            assert sample.tags == {tag.name}
-            assert sample.metadata["key"] is not None
-            assert sample.captions == []
+        read_samples()
     finally:
         event.remove(engine, "before_cursor_execute", record_statement)
     return len(statements)

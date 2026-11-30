@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import cast
 from uuid import UUID
 
 from lightly_studio.core.dataset import Dataset
@@ -9,7 +10,8 @@ from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.video.video_frame_sample import VideoFrameSample
 from lightly_studio.export.video_frame_dataset_export import VideoFrameDatasetExport
 from lightly_studio.models.collection import SampleType
-from lightly_studio.resolvers import video_frame_resolver
+from lightly_studio.models.sample_query import VideoFrameSampleRecord
+from lightly_studio.transport import active_transport
 
 
 class VideoFrameDataset(Dataset[VideoFrameSample]):
@@ -58,9 +60,16 @@ class VideoFrameDataset(Dataset[VideoFrameSample]):
 
         Returns:
             A single VideoFrameSample object.
+
+        Raises:
+            IndexError: If no sample is found with the given sample_id.
         """
-        inner = video_frame_resolver.get_by_id(session=self.session, sample_id=sample_id)
-        return VideoFrameSample(inner=inner)
+        records = active_transport.get_transport().samples.get_records(
+            sample_type=SampleType.VIDEO_FRAME, sample_ids=[sample_id], include=[]
+        )
+        if not records:
+            raise IndexError(f"No sample found for sample_id: {sample_id}")
+        return VideoFrameSample(record=cast(VideoFrameSampleRecord, records[0]))
 
     def export(
         self, query: DatasetQuery[VideoFrameSample] | None = None

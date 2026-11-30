@@ -9,7 +9,7 @@ import tempfile
 from collections.abc import Generator
 from datetime import datetime, timezone
 from pathlib import Path as PathlibPath
-from typing import Annotated
+from typing import Annotated, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Path
@@ -32,6 +32,7 @@ from lightly_studio.export import (
 )
 from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.models.export_format import ExportFormat
+from lightly_studio.models.sample_query import VideoSampleRecord
 from lightly_studio.resolvers import (
     collection_resolver,
     export_job_resolver,
@@ -615,7 +616,8 @@ def _video_samples(
     videos = dataset_query_service.get_videos(
         session=session, collection_id=collection_id, query=SqlSampleQuery(sample_ids=sample_ids)
     )
-    return [VideoSample(inner=video) for video in videos]
+    records = sample_records.to_records(session=session, rows=videos, include=[])
+    return [VideoSample(record=cast(VideoSampleRecord, record)) for record in records]
 
 
 def _stream_file_and_cleanup(
