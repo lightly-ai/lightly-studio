@@ -7,6 +7,7 @@ server that speaks the same protocol. The wire models come from
 
 from __future__ import annotations
 
+import logging
 from typing import TypeVar
 
 import httpx
@@ -36,6 +37,8 @@ _STATUS_ERROR_FLOOR = 400
 _MAX_DETAIL_LENGTH = 200
 
 _WireModelT = TypeVar("_WireModelT", bound=BaseModel)
+
+logger = logging.getLogger(__name__)
 
 
 class RemoteLabelingModelError(RuntimeError):
@@ -115,21 +118,26 @@ class RemoteLabelingModelRunner:
             ProviderError: If the server fails, or answers a body that the protocol does
                 not allow.
         """
-        data = image.read_bytes()
-        response = _request(
-            client=self._client,
-            headers=self._headers,
+        image_bytes = image.read_bytes()
+        request = self._client.build_request(
             method="POST",
-            path=labeling_protocol.LABELING_PREDICT_PATH,
-            timeout=_PREDICT_TIMEOUT,
-            files={labeling_protocol.IMAGE_FIELD_NAME: (image.file_name, data)},
+            url=labeling_protocol.LABELING_PREDICT_PATH,
+            headers=self._headers,
+            files={labeling_protocol.IMAGE_FIELD_NAME: (image.file_name, image_bytes)},
             data={labeling_protocol.THRESHOLD_FIELD_NAME: repr(threshold)},
+            timeout=_PREDICT_TIMEOUT,
         )
-        body = _validate(model=PredictionsResponse, response=response)
+        response = _send(client=self._client, request=request)
+        body = _validate(model=PredictionsResponse, body=_read_json(response=response))
         if body.model_id != self.model_id:
+            logger.warning(
+                "The labeling server answered for the model %r, expected %r.",
+                body.model_id,
+                self.model_id,
+            )
             raise ProviderError(
-                f"The labeling server answered for the model {body.model_id!r}, "
-                f"expected {self.model_id!r}. Register the server again."
+                f"The labeling server answered for a model other than {self.model_id!r}. "
+                "Register the server again."
             )
         try:
             return [
@@ -155,29 +163,23 @@ def _headers(api_key: str | None) -> dict[str, str]:
 
 def _describe(client: httpx.Client, headers: dict[str, str]) -> LabelingDescribeResponse:
     """Read what the server reports about its labeling model."""
-    response = _request(
-        client=client,
-        headers=headers,
+    request = client.build_request(
         method="GET",
-        path=labeling_protocol.LABELING_DESCRIBE_PATH,
+        url=labeling_protocol.LABELING_DESCRIBE_PATH,
+        headers=headers,
         timeout=_DESCRIBE_TIMEOUT,
     )
-    description = _validate(model=LabelingDescribeResponse, response=response)
-    _check_protocol_version(served=description.protocol_version)
-    return description
+    body = _read_json(response=_send(client=client, request=request))
+    # Before the model, not after it. See `_check_protocol_version`.
+    _check_protocol_version(body=body)
+    return _validate(model=LabelingDescribeResponse, body=body)
 
 
-# PLR0913: The arguments are the parts of one HTTP request.
-def _request(  # noqa: PLR0913
-    client: httpx.Client,
-    headers: dict[str, str],
-    method: str,
-    path: str,
-    timeout: httpx.Timeout,
-    files: dict[str, tuple[str, bytes]] | None = None,
-    data: dict[str, str] | None = None,
-) -> httpx.Response:
+def _send(client: httpx.Client, request: httpx.Request) -> httpx.Response:
     """Send one request, and turn a failure into an error of the provider interface.
+
+    The messages hold no text of the server, because API callers see them. The log gets
+    that text.
 
     Raises:
         ProviderUnavailableError: If the server gives no answer, rejects the token, or
@@ -185,9 +187,8 @@ def _request(  # noqa: PLR0913
         ProviderError: If the server answers another error status.
     """
     try:
-        response = client.request(
-            method=method, url=path, headers=headers, timeout=timeout, files=files, data=data
-        )
+        # The `auth` of a lent client must not replace the token of the runner.
+        response = client.send(request, auth=None)
     except httpx.HTTPError as error:
         raise ProviderUnavailableError(
             f"The labeling server at {client.base_url} gives no answer: {type(error).__name__}."
@@ -197,24 +198,49 @@ def _request(  # noqa: PLR0913
             f"The labeling server at {client.base_url} rejects the API key."
         )
     if response.status_code == _STATUS_UNAVAILABLE:
+        logger.warning(
+            "The labeling server at %s is not ready: %s",
+            client.base_url,
+            _detail(response=response),
+        )
         raise ProviderUnavailableError(
-            f"The labeling server at {client.base_url} is not ready: {_detail(response=response)}"
+            f"The labeling server at {client.base_url} is not ready. Try again later."
         )
     if response.status_code >= _STATUS_ERROR_FLOOR:
+        logger.warning(
+            "The labeling server answered %s: %s",
+            response.status_code,
+            _detail(response=response),
+        )
         raise ProviderError(
-            f"The labeling server answered {response.status_code}: {_detail(response=response)}"
+            f"The labeling server answered {response.status_code}. See the server log."
         )
     return response
 
 
-def _validate(model: type[_WireModelT], response: httpx.Response) -> _WireModelT:
-    """Read the body of an answer as a wire model.
+def _read_json(response: httpx.Response) -> object:
+    """Read the body of an answer as JSON, whatever shape it has.
+
+    Raises:
+        ProviderError: If the body is not JSON.
+    """
+    try:
+        return response.json()
+    except ValueError as error:
+        raise ProviderError(
+            "The labeling server answered a body that is not JSON. "
+            "Check that the URL names a labeling server."
+        ) from error
+
+
+def _validate(model: type[_WireModelT], body: object) -> _WireModelT:
+    """Read a JSON body as a wire model.
 
     Raises:
         ProviderError: If the body is not what the protocol allows.
     """
     try:
-        return model.model_validate_json(response.content)
+        return model.model_validate(body)
     except ValidationError as error:
         raise ProviderError(
             f"The labeling server answered a body that is not a {model.__name__}. "
@@ -222,12 +248,20 @@ def _validate(model: type[_WireModelT], response: httpx.Response) -> _WireModelT
         ) from error
 
 
-def _check_protocol_version(served: str) -> None:
+def _check_protocol_version(body: object) -> None:
     """Check that the server speaks the major version that this client reads.
+
+    The check reads the raw body, because it runs before the model does. A server of
+    another major version can answer a body of another shape, and the model would then
+    fail on the fields and not on the version. A body that carries no version reaches the
+    model, which holds the default.
 
     Raises:
         ProviderError: If the major versions are different.
     """
+    served = body.get("protocol_version") if isinstance(body, dict) else None
+    if not isinstance(served, str):
+        return
     if served.partition(".")[0] != protocol.PROTOCOL_VERSION.partition(".")[0]:
         raise ProviderError(
             f"The labeling server speaks protocol {served!r}. "
@@ -236,7 +270,7 @@ def _check_protocol_version(served: str) -> None:
 
 
 def _detail(response: httpx.Response) -> str:
-    """Read the message of an error answer, short enough to put in an exception."""
+    """Read the message of an error answer, short enough for one line of the log."""
     try:
         body = response.json()
     except ValueError:

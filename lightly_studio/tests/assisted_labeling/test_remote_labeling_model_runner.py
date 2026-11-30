@@ -49,13 +49,47 @@ class TestRemoteLabelingModelRunner:
         with pytest.raises(RemoteLabelingModelError, match="rejects the API key"):
             RemoteLabelingModelRunner.connect(client=client, api_key="wrong")
 
-    def test_connect__not_a_labeling_server(self) -> None:
+    def test_connect__client_auth_not_sent(self) -> None:
+        client = _client(model=StubLabelingModel(model_id="m"), api_key="secret")
+        client.auth = httpx.BasicAuth(username="user", password="password")
+
+        runner = RemoteLabelingModelRunner.connect(client=client, api_key="secret")
+
+        assert runner.model_id == "m"
+
+    def test_connect__not_a_labeling_server(self, caplog: pytest.LogCaptureFixture) -> None:
         client = httpx.Client(
             base_url=URL,
             transport=httpx.MockTransport(lambda _request: httpx.Response(404, text="Not Found")),
         )
 
-        with pytest.raises(RemoteLabelingModelError, match="answered 404: Not Found"):
+        with pytest.raises(RemoteLabelingModelError) as error_info:
+            RemoteLabelingModelRunner.connect(client=client)
+
+        assert str(error_info.value) == "The labeling server answered 404. See the server log."
+        assert "answered 404: Not Found" in caplog.text
+
+    def test_connect__body_not_json(self) -> None:
+        client = httpx.Client(
+            base_url=URL,
+            transport=httpx.MockTransport(lambda _request: httpx.Response(200, text="<html>")),
+        )
+
+        with pytest.raises(RemoteLabelingModelError, match="a body that is not JSON"):
+            RemoteLabelingModelRunner.connect(client=client)
+
+    def test_connect__body_not_a_description(self) -> None:
+        client = httpx.Client(
+            base_url=URL,
+            transport=httpx.MockTransport(
+                lambda _request: httpx.Response(200, json={"model_id": "m"})
+            ),
+        )
+
+        with pytest.raises(
+            RemoteLabelingModelError,
+            match=r"not a LabelingDescribeResponse\. Check that the URL names a labeling server\.",
+        ):
             RemoteLabelingModelRunner.connect(client=client)
 
     def test_connect__no_answer(self) -> None:
@@ -89,6 +123,18 @@ class TestRemoteLabelingModelRunner:
         client = httpx.Client(
             base_url=URL,
             transport=httpx.MockTransport(lambda _request: httpx.Response(200, json=body)),
+        )
+
+        with pytest.raises(RemoteLabelingModelError, match=r"speaks protocol '2\.0'"):
+            RemoteLabelingModelRunner.connect(client=client)
+
+    def test_connect__other_major_version_other_body(self) -> None:
+        # A server of protocol 2 can answer a body that is not a v1 description.
+        client = httpx.Client(
+            base_url=URL,
+            transport=httpx.MockTransport(
+                lambda _request: httpx.Response(200, json={"protocol_version": "2.0"})
+            ),
         )
 
         with pytest.raises(RemoteLabelingModelError, match=r"speaks protocol '2\.0'"):
@@ -146,24 +192,22 @@ class TestRemoteLabelingModelRunner:
         with pytest.raises(ProviderError, match="mask that is not valid: mask_png has the size"):
             runner.predict(image=_image(), threshold=0.5)
 
-    def test_predict__model_error(self) -> None:
+    def test_predict__model_error(self, caplog: pytest.LogCaptureFixture) -> None:
         model = StubLabelingModel(model_id="m", error=RuntimeError("secret output"))
         runner = RemoteLabelingModelRunner.connect(client=_client(model=model))
 
         with pytest.raises(ProviderError) as error_info:
             runner.predict(image=_image(), threshold=0.5)
 
-        assert str(error_info.value) == (
-            "The labeling server answered 500: "
-            "The labeling model raised RuntimeError. See the server log."
-        )
+        assert str(error_info.value) == "The labeling server answered 500. See the server log."
+        assert "The labeling model raised RuntimeError" in caplog.text
 
     def test_predict__model_not_ready(self) -> None:
         runner = RemoteLabelingModelRunner.connect(
             client=_client(model=_LoadingModel(model_id="m"))
         )
 
-        with pytest.raises(ProviderUnavailableError, match="is not ready: The model is still"):
+        with pytest.raises(ProviderUnavailableError, match=r"is not ready\. Try again later\."):
             runner.predict(image=_image(), threshold=0.5)
 
     def test_predict__server_changed_model(self) -> None:
@@ -172,7 +216,7 @@ class TestRemoteLabelingModelRunner:
         )
         runner._client = _client(model=StubLabelingModel(model_id="new"))
 
-        with pytest.raises(ProviderError, match="answered for the model 'new', expected 'old'"):
+        with pytest.raises(ProviderError, match="answered for a model other than 'old'"):
             runner.predict(image=_image(), threshold=0.5)
 
 
