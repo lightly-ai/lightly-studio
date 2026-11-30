@@ -14,11 +14,14 @@ from sqlmodel.sql.expression import SelectOfScalar
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
 from lightly_studio.core.dataset_query.match_expression import MatchExpression
 from lightly_studio.core.dataset_query.order_by import OrderByExpression, OrderByField
+from lightly_studio.models.collection import SampleType
+from lightly_studio.models.group import GroupTable
 from lightly_studio.models.image import ImageTable
 from lightly_studio.models.sample import SampleTable
-from lightly_studio.models.video import VideoTable
+from lightly_studio.models.video import VideoFrameTable, VideoTable
 
-_Table = TypeVar("_Table", ImageTable, VideoTable)
+_SampleTable = ImageTable | VideoTable | GroupTable | VideoFrameTable
+_Table = TypeVar("_Table", ImageTable, VideoTable, GroupTable, VideoFrameTable)
 
 
 @dataclass(frozen=True)
@@ -40,6 +43,25 @@ class SqlSampleQuery:
     limit: int | None = None
 
 
+def get_samples(
+    session: Session, collection_id: UUID, sample_type: SampleType, query: SqlSampleQuery
+) -> Sequence[_SampleTable]:
+    """Get the samples of a collection that match a query.
+
+    Raises:
+        NotImplementedError: If the sample type has no SQL query.
+    """
+    if sample_type == SampleType.IMAGE:
+        return get_images(session=session, collection_id=collection_id, query=query)
+    if sample_type == SampleType.VIDEO:
+        return get_videos(session=session, collection_id=collection_id, query=query)
+    if sample_type == SampleType.GROUP:
+        return _get_groups(session=session, collection_id=collection_id, query=query)
+    if sample_type == SampleType.VIDEO_FRAME:
+        return _get_video_frames(session=session, collection_id=collection_id, query=query)
+    raise NotImplementedError(f"No SQL query for sample type {sample_type}.")
+
+
 def get_images(session: Session, collection_id: UUID, query: SqlSampleQuery) -> list[ImageTable]:
     """Get the images of a collection that match a query. The default order is by creation."""
     order_by = query.order_by or [OrderByField(ImageSampleField.created_at)]
@@ -50,6 +72,25 @@ def get_images(session: Session, collection_id: UUID, query: SqlSampleQuery) -> 
 def get_videos(session: Session, collection_id: UUID, query: SqlSampleQuery) -> list[VideoTable]:
     """Get the videos of a collection that match a query. Without an order, any order is used."""
     statement = _select(table=VideoTable, collection_id=collection_id)
+    return _get(session=session, statement=statement, query=query)
+
+
+def _get_groups(session: Session, collection_id: UUID, query: SqlSampleQuery) -> list[GroupTable]:
+    statement = _select(table=GroupTable, collection_id=collection_id)
+    return _get(session=session, statement=statement, query=query)
+
+
+def _get_video_frames(
+    session: Session, collection_id: UUID, query: SqlSampleQuery
+) -> list[VideoFrameTable]:
+    # Load the parent video in the same query, so parent_video needs no query per frame.
+    statement = _select(table=VideoFrameTable, collection_id=collection_id).options(
+        orm.joinedload(VideoFrameTable.video)
+    )
+    if not query.order_by:
+        statement = statement.join(VideoFrameTable.video).order_by(
+            col(VideoTable.file_path_abs), col(VideoFrameTable.frame_number)
+        )
     return _get(session=session, statement=statement, query=query)
 
 

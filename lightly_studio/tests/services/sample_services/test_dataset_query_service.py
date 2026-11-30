@@ -1,12 +1,25 @@
 from datetime import datetime, timezone
+from uuid import uuid4
 
+import pytest
 from sqlmodel import Session, col, select
 
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.services.sample_services import dataset_query_service
 from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
 from tests.helpers_resolvers import create_collection, create_image
+
+
+def test_get_samples__unsupported_sample_type(db_session: Session) -> None:
+    with pytest.raises(NotImplementedError, match="No SQL query for sample type"):
+        dataset_query_service.get_samples(
+            session=db_session,
+            collection_id=uuid4(),
+            sample_type=SampleType.SEQUENCE,
+            query=SqlSampleQuery(),
+        )
 
 
 def test_get_images(db_session: Session) -> None:
