@@ -141,7 +141,7 @@ class TestSample:
     def test_tags__set_empty_after_remove_tag_in_batch(self, persistent_session: Session) -> None:
         collection = create_collection(session=persistent_session)
         image = create_image(session=persistent_session, collection_id=collection.collection_id)
-        image_sample = ImageSample(inner=image)
+        image_sample = to_image_sample(session=persistent_session, image=image)
         image_sample.add_tag("cat")
         assert image_sample.tags == {"cat"}
 
@@ -149,7 +149,7 @@ class TestSample:
             image_sample.remove_tag("cat")
             image_sample.tags = []
 
-        assert ImageSample(inner=image).tags == set()
+        assert to_image_sample(session=persistent_session, image=image).tags == set()
         assert image_sample.tags == set()
 
     def test_add_tag__write_fails(self, mocker: MockerFixture) -> None:
