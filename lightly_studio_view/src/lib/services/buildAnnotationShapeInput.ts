@@ -13,12 +13,23 @@ type AnnotationShapeInput = Pick<
     | 'end_time_s'
 >;
 
+type AnnotationShapeDetails = Pick<
+    AnnotationView,
+    | 'object_detection_details'
+    | 'segmentation_details'
+    | 'polygon_details'
+    | 'cuboid_3d_details'
+    | 'temporal_span_details'
+>;
+
 /**
  * Builds the shape fields of an AnnotationCreateInput from an existing annotation, so a new
  * annotation gets the same geometry. The result does not include the object track: a track has at
  * most one cuboid on each group, so a copy of a cuboid cannot be in the same track.
  */
-export const buildAnnotationShapeInput = (annotation: AnnotationView): AnnotationShapeInput => {
+export const buildAnnotationShapeInput = (
+    annotation: AnnotationShapeDetails
+): AnnotationShapeInput => {
     const rectangle = annotation.object_detection_details ?? annotation.segmentation_details;
     return {
         x: rectangle?.x,

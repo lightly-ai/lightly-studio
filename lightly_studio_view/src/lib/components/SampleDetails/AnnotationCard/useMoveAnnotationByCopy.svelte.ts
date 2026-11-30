@@ -53,7 +53,11 @@ export const useMoveAnnotationByCopy = (getCollectionId: () => string) => {
             return await copyThenDelete({
                 annotation,
                 copyInput,
-                originalInput: { ...copyInput, annotation_collection_name: originalSource.name },
+                originalInput: {
+                    ...copyInput,
+                    annotation_collection_name: originalSource.name,
+                    object_track_id: annotation.object_track_id
+                },
                 refetch
             });
         } finally {

@@ -132,6 +132,43 @@ describe('useMoveAnnotationByCopy', () => {
         );
     });
 
+    it('moves a cuboid out of its track, and undo puts the original back in the track', async () => {
+        mocks.create.mockResolvedValue({ sample_id: 'copy', annotation_type: 'cuboid_3d' });
+        const cuboid: AnnotationView = {
+            ...box,
+            annotation_type: 'cuboid_3d',
+            object_detection_details: undefined,
+            cuboid_3d_details: {
+                frame_id: 'frame',
+                px: 1,
+                py: 2,
+                pz: 3,
+                qx: 0,
+                qy: 0,
+                qz: 0,
+                qw: 1,
+                sx: 4,
+                sy: 5,
+                sz: 6
+            },
+            object_track_id: 'track'
+        };
+
+        await moveByCopy(cuboid, 'gt');
+        const copyInput = mocks.create.mock.lastCall?.[0];
+        expect(copyInput).toMatchObject({ cuboid_3d: cuboid.cuboid_3d_details });
+        expect(copyInput.object_track_id).toBeUndefined();
+
+        await mocks.undoActions[0].execute();
+        expect(mocks.create).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                annotation_collection_name: 'predictions',
+                cuboid_3d: cuboid.cuboid_3d_details,
+                object_track_id: 'track'
+            })
+        );
+    });
+
     it('deletes nothing when the copy fails', async () => {
         mocks.create.mockRejectedValue(new Error('offline'));
 
