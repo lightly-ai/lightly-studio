@@ -21,6 +21,10 @@ from lightly_studio.models.sample_query import (
 )
 from lightly_studio.transport import active_transport
 
+# The related data that a loop over samples loads for each page. The sample loads its
+# annotations on demand, because they are slow to load for a page.
+ITER_INCLUDE = (SampleInclude.TAGS, SampleInclude.METADATA, SampleInclude.CAPTIONS)
+
 
 def build_request(
     sample_type: SampleType,
@@ -54,7 +58,7 @@ def build_request(
             raise
         return None
     return SampleQueryRequest(
-        query_expr=query_expr, sort=sort, offset=offset, include=list(SampleInclude)
+        query_expr=query_expr, sort=sort, offset=offset, include=list(ITER_INCLUDE)
     )
 
 

@@ -42,9 +42,8 @@ class TestDatasetExport:
         engine = dataset.session.get_bind()
         event.listen(engine, "before_cursor_execute", record_statement)
         try:
-            # The samples are loaded before, because a query loads the annotation details.
             ImageDatasetExport(
-                session=dataset.session, dataset_id=dataset.dataset_id, samples=samples
+                session=dataset.session, dataset_id=dataset.dataset_id, samples=dataset.query()
             ).to_pascalvoc_segmentation_mask(output_folder=tmp_path / "pascalvoc")
         finally:
             event.remove(engine, "before_cursor_execute", record_statement)

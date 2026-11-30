@@ -24,7 +24,6 @@ from lightly_studio.models.collection import (
 )
 from lightly_studio.models.sample_query import (
     DEFAULT_PAGE_SIZE,
-    SampleInclude,
     SampleQueryRequest,
 )
 from lightly_studio.resolvers.sample_resolver.get_rows_by_ids import SampleRow
@@ -383,7 +382,7 @@ class DatasetQuery(Generic[T]):
         # Load the included data of a page of samples at once, not for each sample.
         for page in batching.batched(items=images, batch_size=DEFAULT_PAGE_SIZE):
             records = sample_records.to_image_records(
-                session=self.session, rows=page, include=list(SampleInclude)
+                session=self.session, rows=page, include=transport_query.ITER_INCLUDE
             )
             for record in records:
                 yield ImageSample(record=record)

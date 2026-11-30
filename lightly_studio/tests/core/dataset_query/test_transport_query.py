@@ -29,7 +29,6 @@ from lightly_studio.models.query_expr import (
 )
 from lightly_studio.models.sample_query import (
     EvaluationMetricSortKey,
-    SampleInclude,
     SampleQueryRequest,
     SortKey,
 )
@@ -206,7 +205,7 @@ def test_dataset_query__through_transport(mocker: MockerFixture) -> None:
     query.add_tag("picked")
 
     requests = [call.kwargs["request"] for call in spy_iter_samples.call_args_list]
-    assert [request.include for request in requests] == [list(SampleInclude), []]
+    assert [request.include for request in requests] == [list(transport_query.ITER_INCLUDE), []]
     assert [sample.file_name for sample in samples] == ["c.png", "b.png"]
     assert [sample.tags for sample in query] == [{"picked"}, {"picked"}]
 
