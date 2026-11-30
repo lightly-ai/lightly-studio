@@ -58,6 +58,13 @@ class TestRemoteLabelingModelRunner:
 
         assert runner.model_id == "m"
 
+    def test_connect__client_authorization_header_not_sent(self) -> None:
+        client = _client(model=StubLabelingModel(model_id="m"), api_key="secret")
+        client.headers["Authorization"] = "Bearer secret"
+
+        with pytest.raises(RemoteLabelingModelError, match="rejects the API key"):
+            RemoteLabelingModelRunner.connect(client=client)
+
     def test_connect__not_a_labeling_server(self, caplog: pytest.LogCaptureFixture) -> None:
         client = httpx.Client(
             base_url=URL,

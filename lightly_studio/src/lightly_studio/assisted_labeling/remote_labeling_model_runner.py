@@ -57,7 +57,7 @@ class RemoteLabelingModelRunner:
         Use ``connect``, which reads the description from the server.
         """
         self._client = client
-        self._headers = _headers(api_key=api_key)
+        self._api_key = api_key
         self._description = description
 
     @classmethod
@@ -85,7 +85,7 @@ class RemoteLabelingModelRunner:
                 f"The labeling server URL {str(client.base_url)!r} is refused: {error}"
             ) from error
         try:
-            description = _describe(client=client, headers=_headers(api_key=api_key))
+            description = _describe(client=client, api_key=api_key)
         except (ProviderError, ProviderUnavailableError) as error:
             raise RemoteLabelingModelError(str(error)) from error
         return cls(client=client, api_key=api_key, description=description)
@@ -119,11 +119,11 @@ class RemoteLabelingModelRunner:
         request = self._client.build_request(
             method="POST",
             url=labeling_protocol.LABELING_PREDICT_PATH,
-            headers=self._headers,
             files={labeling_protocol.IMAGE_FIELD_NAME: (image.file_name, image_bytes)},
             data={labeling_protocol.THRESHOLD_FIELD_NAME: repr(threshold)},
             timeout=_PREDICT_TIMEOUT,
         )
+        _set_authorization(request=request, api_key=self._api_key)
         response = _send(client=self._client, request=request)
         body = _validate(model=PredictionsResponse, body=_read_json(response=response))
         if body.model_id != self.model_id:
@@ -149,23 +149,26 @@ class RemoteLabelingModelRunner:
             ) from error
 
 
-def _headers(api_key: str | None) -> dict[str, str]:
-    """The headers of every request. They go on the request, not on the client.
+def _set_authorization(request: httpx.Request, api_key: str | None) -> None:
+    """Give a request the token of the runner, and no other token.
 
-    The caller owns the client, and a runner must not put a token on a client that it
-    was lent.
+    The token goes on the request, not on the client: the caller owns the client, and a
+    runner must not put a token on a client that it was lent. A default ``Authorization``
+    header of that client must not reach the server either.
     """
-    return {} if api_key is None else {"Authorization": f"Bearer {api_key}"}
+    request.headers.pop("Authorization", None)
+    if api_key is not None:
+        request.headers["Authorization"] = f"Bearer {api_key}"
 
 
-def _describe(client: httpx.Client, headers: dict[str, str]) -> LabelingDescribeResponse:
+def _describe(client: httpx.Client, api_key: str | None) -> LabelingDescribeResponse:
     """Read what the server reports about its labeling model."""
     request = client.build_request(
         method="GET",
         url=labeling_protocol.LABELING_DESCRIBE_PATH,
-        headers=headers,
         timeout=_DESCRIBE_TIMEOUT,
     )
+    _set_authorization(request=request, api_key=api_key)
     body = _read_json(response=_send(client=client, request=request))
     # Before the model, not after it. See `_check_protocol_version`.
     _check_protocol_version(body=body)
