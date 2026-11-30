@@ -5,10 +5,12 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, Depends, Path
 from fastapi.params import Body
 from pydantic import BaseModel
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationType,
@@ -48,6 +50,7 @@ class AnnotationCreateInput(BaseModel):
 @create_annotation_router.post(
     "/annotations",
     response_model=AnnotationView,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
 )
 def create_annotation(
     collection_id: Annotated[

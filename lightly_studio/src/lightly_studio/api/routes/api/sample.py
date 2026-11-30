@@ -8,6 +8,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, Field
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_CREATED,
     HTTP_STATUS_NOT_FOUND,
@@ -70,6 +72,7 @@ def read_samples(
 @sample_router.post(
     "/collections/{collection_id}/samples/{sample_id}/tag/{tag_id}",
     status_code=HTTP_STATUS_CREATED,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
 )
 def add_tag_to_sample(
     session: SessionDep,
@@ -94,7 +97,10 @@ def add_tag_to_sample(
     return True
 
 
-@sample_router.delete("/collections/{collection_id}/samples/{sample_id}/tag/{tag_id}")
+@sample_router.delete(
+    "/collections/{collection_id}/samples/{sample_id}/tag/{tag_id}",
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
+)
 def remove_tag_from_sample(
     session: SessionDep,
     tag_id: UUID,
