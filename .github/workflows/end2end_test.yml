@@ -120,6 +120,8 @@ jobs:
     timeout-minutes: 15
     needs: check-success
     if: needs.check-success.outputs.skip != 'true'
+    outputs:
+      frontend-cache-key: ${{ steps.cache-build.outputs.cache-key }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
@@ -307,7 +309,6 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
         with:
-          fetch-tags: true
           submodules: recursive
 
       - name: Log runner hardware
@@ -330,6 +331,7 @@ jobs:
         uses: ./.github/actions/frontend-build-cache
         with:
           lookup-only: 'false'
+          cache-key: ${{ needs.prepare-caches.outputs.frontend-cache-key }}
 
       - name: Install the frontend bundle for the E2E server
         if: steps.cache-success.outputs.cache-hit != 'true'
