@@ -14,20 +14,20 @@ test('user can undo and redo an annotation delete', async ({ samplesPage, sample
     await expect(sampleDetailsPage.getSampleName()).toHaveText(SAMPLE_NAME);
     await sampleDetailsPage.clickEditButton();
 
-    const boxes = sampleDetailsPage.getAnnotationBoxes();
-    await expect(boxes.first()).toBeVisible();
-    const countBefore = await boxes.count();
+    const shapes = sampleDetailsPage.getAnnotationShapes();
+    await expect(shapes.first()).toBeVisible();
+    const countBefore = await shapes.count();
 
     await sampleDetailsPage.deleteFirstAnnotation();
-    await expect(boxes).toHaveCount(countBefore - 1);
+    await expect(shapes).toHaveCount(countBefore - 1);
 
     await sampleDetailsPage.undoLastAnnotationDelete();
-    await expect(boxes).toHaveCount(countBefore);
+    await expect(shapes).toHaveCount(countBefore);
 
     await sampleDetailsPage.redoLastAnnotationDelete();
-    await expect(boxes).toHaveCount(countBefore - 1);
+    await expect(shapes).toHaveCount(countBefore - 1);
 
     // Restore the annotation for other tests.
     await sampleDetailsPage.undoLastAnnotationDelete();
-    await expect(boxes).toHaveCount(countBefore);
+    await expect(shapes).toHaveCount(countBefore);
 });

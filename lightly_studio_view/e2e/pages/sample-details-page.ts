@@ -30,8 +30,10 @@ export class SampleDetailsPage {
         return this.page.getByTestId('sample-metadata-filename');
     }
 
-    getAnnotationBoxes() {
-        return this.page.getByTestId('annotation_box');
+    getAnnotationShapes() {
+        return this.page.locator(
+            '[data-testid="selectable-svg-group"] :is([data-testid="annotation_box"], [data-testid="annotation_polygon"])'
+        );
     }
 
     getNextButton() {
