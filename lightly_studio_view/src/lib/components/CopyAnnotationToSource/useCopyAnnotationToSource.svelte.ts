@@ -1,10 +1,5 @@
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import {
-    useAnnotationCollections,
-    useAnnotationLabels,
-    useCreateAnnotation,
-    useDeleteAnnotation
-} from '$lib/hooks';
+import type { AnnotationCreateInput, AnnotationView } from '$lib/api/lightly_studio_local';
+import { useAnnotationLabels, useCreateAnnotation, useDeleteAnnotation } from '$lib/hooks';
 import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
 import { addAnnotationCreateToUndoStack } from '$lib/services/addAnnotationCreateToUndoStack';
 import { get, writable } from 'svelte/store';
@@ -18,7 +13,6 @@ interface Params {
 
 export const useCopyAnnotationToSource = (getParams: () => Params) => {
     const labels = useAnnotationLabels(() => ({ collectionId: getParams().collectionId }));
-    const sources = useAnnotationCollections(() => ({ collectionId: getParams().collectionId }));
     const getCollectionId = () => getParams().collectionId;
     const { createAnnotation } = useCreateAnnotation({ getCollectionId });
     const { deleteAnnotation } = useDeleteAnnotation({ getCollectionId });
@@ -35,7 +29,7 @@ export const useCopyAnnotationToSource = (getParams: () => Params) => {
         }
         pending.set(true);
         try {
-            const created = await createAnnotation({
+            const input: AnnotationCreateInput = {
                 annotation_label_id: label.annotation_label_id,
                 annotation_type: annotation.annotation_type,
                 annotation_collection_name: sourceName,
@@ -43,17 +37,14 @@ export const useCopyAnnotationToSource = (getParams: () => Params) => {
                 ...annotation.object_detection_details,
                 ...annotation.segmentation_details,
                 polygons: annotation.polygon_details?.polygons
-            });
+            };
+            const created = await createAnnotation(input);
             addAnnotationCreateToUndoStack({
                 annotation: created,
                 addReversibleAction,
                 deleteAnnotation: (id, type) => deleteAnnotation(id, type, collectionId),
                 refetch: onCopied,
-                redoWith: {
-                    createAnnotation,
-                    annotationLabelId: label.annotation_label_id,
-                    sources: sources.data ?? []
-                }
+                redoWith: { createAnnotation, input }
             });
             onCopied();
             return true;

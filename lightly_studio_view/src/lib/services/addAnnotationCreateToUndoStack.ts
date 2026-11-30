@@ -1,12 +1,10 @@
 import type {
-    AnnotationCollectionView,
     AnnotationCreateInput,
     AnnotationView,
     CreateAnnotationResponse
 } from '$lib/api/lightly_studio_local';
 import type { ReversibleAction, ReversibleActionCallback } from '$lib/hooks/useReversibleActions';
 import { annotationIds } from '$lib/services/annotationIdMap';
-import { buildAnnotationRestoreInput } from '$lib/services/buildAnnotationRestoreInput';
 
 export const ANNOTATION_CREATE_GROUP_ID = 'annotation-create';
 
@@ -27,12 +25,11 @@ export const addAnnotationCreateToUndoStack = ({
     /** Called after deletion succeeds, before refetch. Use to clean up UI state
      *  (e.g. clear the selected annotation ID from context). */
     onDelete?: ReversibleActionCallback;
-    /** Makes the entry redoable: redo creates the annotation again in its class and source.
+    /** Makes the entry redoable: redo sends `input` again, the exact input the create sent.
      *  Without it, the entry is undo-only. */
     redoWith?: {
         createAnnotation: (input: AnnotationCreateInput) => Promise<CreateAnnotationResponse>;
-        annotationLabelId: string;
-        sources: AnnotationCollectionView[];
+        input: AnnotationCreateInput;
     };
 }) => {
     const execute = async () => {
@@ -67,13 +64,8 @@ const buildRedo = ({
     refetch: () => void;
 }): (() => Promise<void>) | undefined => {
     if (!redoWith) return undefined;
-    const input = buildAnnotationRestoreInput(
-        annotation,
-        redoWith.annotationLabelId,
-        redoWith.sources
-    );
     return async () => {
-        const created = await redoWith.createAnnotation(input);
+        const created = await redoWith.createAnnotation(redoWith.input);
         // Later entries for this annotation must use the new ID.
         annotationIds.replace(annotationIds.resolve(annotation.sample_id), created.sample_id);
         refetch();

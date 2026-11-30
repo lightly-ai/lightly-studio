@@ -1,5 +1,4 @@
 <script lang="ts">
-    import { useAnnotationCollections } from '$lib/hooks/useAnnotationCollections/useAnnotationCollections';
     import { useAnnotationLabels } from '$lib/hooks/useAnnotationLabels/useAnnotationLabels';
     import { useCreateAnnotation } from '$lib/hooks/useCreateAnnotation/useCreateAnnotation';
     import { getCreateLabelErrorMessage, useCreateLabel } from '$lib/hooks';
@@ -9,7 +8,7 @@
     import { toast } from 'svelte-sonner';
     import { select } from 'd3-selection';
     import { onDestroy } from 'svelte';
-    import type { AnnotationView } from '$lib/api/lightly_studio_local';
+    import type { AnnotationCreateInput, AnnotationView } from '$lib/api/lightly_studio_local';
     import { useCollectionWithChildren } from '$lib/hooks/useCollection/useCollection';
     import { page } from '$app/state';
     import { addAnnotationCreateToUndoStack } from '$lib/services/addAnnotationCreateToUndoStack';
@@ -64,8 +63,6 @@
     const pendingBoxes = pendingBbox.boxes;
     const { trackEvent } = usePostHog();
     const labels = useAnnotationLabels(() => ({ collectionId }));
-    const annotationCollectionsQuery = useAnnotationCollections(() => ({ collectionId }));
-    const annotationSources = $derived(annotationCollectionsQuery.data ?? []);
 
     const stickyClass = useStickyClassName(() => collectionId);
     const { requestClass, cancel: cancelPendingBoxClass } = usePendingBoxClass();
@@ -184,7 +181,7 @@
         const pendingOperation = startCreateBoundingBoxPending();
         try {
             const annotationLabelId = await getLabelId(className);
-            const newAnnotation = await createAnnotation({
+            const input: AnnotationCreateInput = {
                 parent_sample_id: sampleId,
                 annotation_type: 'object_detection',
                 x: Math.round(bbox.x),
@@ -193,8 +190,9 @@
                 height: Math.round(bbox.height),
                 annotation_label_id: annotationLabelId,
                 annotation_collection_name: annotationLabelContext.annotationSource ?? undefined
-            });
-            onBoxCreated(newAnnotation, annotationLabelId, pendingToken);
+            };
+            const newAnnotation = await createAnnotation(input);
+            onBoxCreated(newAnnotation, input, pendingToken);
             toast.success('Annotation created successfully');
         } catch (error) {
             pendingBbox.clear(pendingToken);
@@ -230,7 +228,7 @@
 
     const onBoxCreated = (
         newAnnotation: AnnotationView,
-        annotationLabelId: string,
+        input: AnnotationCreateInput,
         pendingToken: number
     ) => {
         if (sample.annotations.length == 0) refetchRootCollection();
@@ -240,11 +238,7 @@
             addReversibleAction,
             deleteAnnotation,
             refetch,
-            redoWith: {
-                createAnnotation,
-                annotationLabelId,
-                sources: annotationSources
-            }
+            redoWith: { createAnnotation, input }
         });
         refetch();
         // A box drawn since then keeps the focus: selecting this one would pull it away.

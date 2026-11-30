@@ -3,7 +3,11 @@
     import { useCanCreateAnnotationClass } from '$lib/hooks';
     import { CopyAnnotationToSource } from '$lib/components/CopyAnnotationToSource';
     // TODO (Mihnea, 06/2026): Refactor this component, as it is way past the 100-line guideline.
-    import { AnnotationType, type AnnotationView } from '$lib/api/lightly_studio_local';
+    import {
+        AnnotationType,
+        type AnnotationCreateInput,
+        type AnnotationView
+    } from '$lib/api/lightly_studio_local';
     import { Button, SampleDetailsAnnotationSourceGroup, Segment } from '$lib/components';
     import LabelNotFound from '$lib/components/LabelNotFound/LabelNotFound.svelte';
     import SelectList from '$lib/components/SelectList/SelectList.svelte';
@@ -162,12 +166,13 @@
                 });
             }
 
-            const newAnnotation = await createAnnotation({
+            const input: AnnotationCreateInput = {
                 parent_sample_id: sampleId,
                 annotation_type: AnnotationType.CLASSIFICATION,
                 annotation_label_id: label.annotation_label_id!,
                 annotation_collection_name: annotationLabelContext.annotationSource ?? undefined
-            });
+            };
+            const newAnnotation = await createAnnotation(input);
 
             if (annotations.length === 0) {
                 refetchRootCollection();
@@ -178,11 +183,7 @@
                 addReversibleAction,
                 deleteAnnotation,
                 refetch,
-                redoWith: {
-                    createAnnotation,
-                    annotationLabelId: label.annotation_label_id!,
-                    sources: annotationSources
-                }
+                redoWith: { createAnnotation, input }
             });
 
             refetch();
