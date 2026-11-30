@@ -435,19 +435,8 @@ def export_download(
     export_key: UUID,
 ) -> StreamingResponse:
     """Stream the export identified by *export_key*."""
-    return stream_export(
-        session=session, collection_id=collection.collection_id, export_key=export_key
-    )
-
-
-def stream_export(session: Session, collection_id: UUID, export_key: UUID) -> StreamingResponse:
-    """Stream an export of a collection, then delete it. A folder streams as a zip file.
-
-    Raises:
-        NotFoundError: If the export does not exist or belongs to another collection.
-    """
     job = export_job_resolver.get(session=session, export_key=export_key)
-    if job is None or job.collection_id != collection_id:
+    if job is None or job.collection_id != collection.collection_id:
         raise NotFoundError("Export key not found.")
 
     export_path = PathlibPath(job.export_path)

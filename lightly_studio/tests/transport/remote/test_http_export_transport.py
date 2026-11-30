@@ -16,14 +16,16 @@ from tests.helpers_resolvers import create_collection, create_image
 
 
 class TestHttpExportTransport:
-    def test_export(self, test_client: TestClient, db_session: Session, tmp_path: Path) -> None:
+    def test_export(
+        self, media_test_client: TestClient, db_session: Session, tmp_path: Path
+    ) -> None:
         collection_id = create_collection(session=db_session).collection_id
         for path, width in [("/a.png", 300), ("/b.png", 100), ("/c.png", 200), ("/d.png", 400)]:
             create_image(
                 session=db_session, collection_id=collection_id, file_path_abs=path, width=width
             )
         output_json = tmp_path / "out" / "coco.json"
-        transport: ExportTransport = HttpExportTransport(client=test_client)
+        transport: ExportTransport = HttpExportTransport(client=media_test_client)
 
         transport.export(
             collection_id=collection_id,
@@ -42,13 +44,13 @@ class TestHttpExportTransport:
         assert [image["file_name"] for image in coco["images"]] == ["/c.png", "/a.png"]
 
     def test_export__folder(
-        self, test_client: TestClient, db_session: Session, tmp_path: Path
+        self, media_test_client: TestClient, db_session: Session, tmp_path: Path
     ) -> None:
         collection_id = create_collection(session=db_session).collection_id
         create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.png")
         output_folder = tmp_path / "yolo"
 
-        HttpExportTransport(client=test_client).export(
+        HttpExportTransport(client=media_test_client).export(
             collection_id=collection_id,
             request=SampleQueryRequest(),
             limit=None,
