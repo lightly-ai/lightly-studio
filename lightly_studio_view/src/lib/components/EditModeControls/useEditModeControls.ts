@@ -11,8 +11,12 @@ const isUndoing = writable(false);
 
 /** Starts and finishes editing, and undoes the latest edit. */
 export function useEditModeControls(getCollectionId: () => string) {
-    const { isEditingMode, setIsEditingMode, reversibleActions, executeReversibleAction } =
-        useGlobalStorage();
+    const {
+        isEditingMode,
+        setIsEditingMode,
+        reversibleActions,
+        undo: undoLatestAction
+    } = useGlobalStorage();
     const { trackEvent } = usePostHog();
 
     const setEditMode = (active: boolean, triggeredBy: EditModeTrigger) => {
@@ -31,7 +35,7 @@ export function useEditModeControls(getCollectionId: () => string) {
         trackEvent('edit_undo', { collection_id: getCollectionId(), triggered_by: triggeredBy });
         isUndoing.set(true);
         try {
-            await executeReversibleAction(latestAction.id);
+            await undoLatestAction();
         } catch {
             toast.error('Failed to undo. Please try again.');
         } finally {

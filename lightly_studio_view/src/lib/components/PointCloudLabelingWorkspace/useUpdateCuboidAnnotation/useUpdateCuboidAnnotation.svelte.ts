@@ -8,7 +8,7 @@ import type {
 import type { CuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
 import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
 import { addCuboidGeometryChangeToUndoStack } from '$lib/services/addCuboidGeometryChangeToUndoStack';
-import type { AnnotationIdMap } from '../cuboidUndo';
+import type { AnnotationIdMap } from '$lib/services/annotationIdMap';
 
 interface Params {
     getCollectionId: () => string | undefined;

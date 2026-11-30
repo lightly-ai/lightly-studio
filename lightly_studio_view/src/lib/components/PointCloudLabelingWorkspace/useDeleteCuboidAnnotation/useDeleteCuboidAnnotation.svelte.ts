@@ -1,6 +1,6 @@
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import { useDeleteAnnotationWithUndo } from '$lib/hooks';
-import type { AnnotationIdMap } from '../cuboidUndo';
+import type { AnnotationIdMap } from '$lib/services/annotationIdMap';
 
 interface Params {
     getCollectionId: () => string | undefined;

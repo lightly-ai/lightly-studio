@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'svelte-sonner';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
-import { createAnnotationIdMap } from '../cuboidUndo';
+import { createAnnotationIdMap } from '$lib/services/annotationIdMap';
 import { useUpdateCuboidAnnotation } from './useUpdateCuboidAnnotation.svelte';
 
 const { updateAnnotations } = vi.hoisted(() => ({ updateAnnotations: vi.fn() }));

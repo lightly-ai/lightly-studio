@@ -7,7 +7,7 @@ import {
 } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
-import { createAnnotationIdMap } from '../cuboidUndo';
+import { createAnnotationIdMap } from '$lib/services/annotationIdMap';
 import { useUpdateCuboidClass } from './useUpdateCuboidClass.svelte';
 
 const { updateAnnotations } = vi.hoisted(() => ({ updateAnnotations: vi.fn() }));

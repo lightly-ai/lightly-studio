@@ -38,7 +38,7 @@ vi.mock('$lib/hooks/useGlobalStorage', () => ({
         clearReversibleActions: vi.fn(),
         addReversibleAction: vi.fn(),
         reversibleActions: writable([]),
-        executeReversibleAction: vi.fn(),
+        undo: vi.fn(),
         lastAnnotationBrushSize: writable({}),
         imageBrightness: writable(0),
         imageContrast: writable(0),

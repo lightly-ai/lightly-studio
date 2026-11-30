@@ -16,7 +16,7 @@ const {
     invalidateQueries,
     classDialog,
     setIsEditingMode,
-    executeReversibleAction
+    undo
 } = vi.hoisted(() => ({
     cloudQuery: {
         data: undefined as unknown,
@@ -45,7 +45,7 @@ const {
     invalidateQueries: vi.fn(),
     classDialog: { isOpen: undefined as Writable<boolean> | undefined },
     setIsEditingMode: vi.fn(),
-    executeReversibleAction: vi.fn()
+    undo: vi.fn()
 }));
 
 vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
@@ -150,7 +150,7 @@ vi.mock('$lib/hooks/useGlobalStorage', async () => {
             reversibleActions: writable([
                 { id: 'move-cuboid', description: 'Move cuboid', execute: vi.fn() }
             ]),
-            executeReversibleAction
+            undo
         })
     };
 });
@@ -373,7 +373,7 @@ describe('PointCloudLabelingWorkspace', () => {
         expect(await within(workspace).findByRole('dialog')).toBeInTheDocument();
         expect(await within(workspace).findByText('Saving the cuboid failed')).toBeInTheDocument();
         await fireEvent.click(within(workspace).getByRole('button', { name: 'Undo' }));
-        expect(executeReversibleAction).toHaveBeenCalledWith('move-cuboid');
+        expect(undo).toHaveBeenCalledOnce();
         await fireEvent.click(within(workspace).getByRole('button', { name: 'Finish Editing' }));
         expect(setIsEditingMode).toHaveBeenCalledWith(false);
     });

@@ -62,19 +62,19 @@ describe('Header', () => {
     interface SetupProps {
         isEditingMode: boolean;
         reversibleActions?: ReversibleAction[];
-        executeReversibleAction?: vi.Mock;
+        undo?: vi.Mock;
         collection?: CollectionView;
         user?: { username: string; email: string; role: string } | null;
     }
 
     const mockPage = (props: SetupProps) => {
         const setIsEditingModeSpy = vi.fn();
-        const executeReversibleActionSpy = props.executeReversibleAction || vi.fn();
+        const undoSpy = props.undo || vi.fn();
         globalStorage.current = {
             isEditingMode: writable(props?.isEditingMode),
             setIsEditingMode: setIsEditingModeSpy,
             reversibleActions: writable(props.reversibleActions || []),
-            executeReversibleAction: executeReversibleActionSpy
+            undo: undoSpy
         };
         vi.spyOn(appState, 'page', 'get').mockReturnValue({
             data: {},
@@ -87,11 +87,11 @@ describe('Header', () => {
                 pattern: '/datasets/[dataset_id]/[collection_type]/[collection_id]/images'
             }
         } as unknown as Page<Record<string, string>, string | null>);
-        return { setIsEditingModeSpy, executeReversibleActionSpy };
+        return { setIsEditingModeSpy, undoSpy };
     };
 
     const setup = (props: SetupProps = { isEditingMode: false }) => {
-        const { setIsEditingModeSpy, executeReversibleActionSpy } = mockPage(props);
+        const { setIsEditingModeSpy, undoSpy } = mockPage(props);
 
         (useCollectionWithChildren as unknown as vi.Mock).mockReturnValue({
             collection: readable({
@@ -121,7 +121,7 @@ describe('Header', () => {
 
         return {
             setIsEditingModeSpy,
-            executeReversibleActionSpy,
+            undoSpy,
             collection: props.collection || mockCollection
         };
     };
@@ -222,7 +222,7 @@ describe('Header', () => {
             expect(undoButton).toHaveAttribute('title', 'Test reversible action');
         });
 
-        it('should call executeReversibleAction when undo button is clicked', async () => {
+        it('should call undo when undo button is clicked', async () => {
             const mockAction = {
                 id: 'test-action',
                 description: 'Test reversible action',
@@ -230,12 +230,12 @@ describe('Header', () => {
                 timestamp: new Date()
             };
 
-            const executeReversibleActionMock = vi.fn().mockResolvedValue(undefined);
+            const undoMock = vi.fn().mockResolvedValue(undefined);
 
             const { collection } = setup({
                 isEditingMode: true,
                 reversibleActions: [mockAction],
-                executeReversibleAction: executeReversibleActionMock
+                undo: undoMock
             });
 
             render(Header, { props: { collection } });
@@ -243,7 +243,7 @@ describe('Header', () => {
             const undoButton = screen.getByTestId('header-reverse-action-button');
             await fireEvent.click(undoButton);
 
-            expect(executeReversibleActionMock).toHaveBeenCalledWith('test-action');
+            expect(undoMock).toHaveBeenCalledOnce();
         });
 
         it('should show most recent action description in tooltip', () => {
@@ -272,7 +272,7 @@ describe('Header', () => {
             expect(undoButton).toHaveAttribute('title', 'Most recent action');
         });
 
-        it('should handle async executeReversibleAction calls', async () => {
+        it('should handle async undo calls', async () => {
             const mockAction = {
                 id: 'async-action',
                 description: 'Async action',
@@ -280,14 +280,14 @@ describe('Header', () => {
                 timestamp: new Date()
             };
 
-            const executeReversibleActionMock = vi.fn().mockImplementation(async () => {
+            const undoMock = vi.fn().mockImplementation(async () => {
                 await new Promise((resolve) => setTimeout(resolve, 10));
             });
 
             const { collection } = setup({
                 isEditingMode: true,
                 reversibleActions: [mockAction],
-                executeReversibleAction: executeReversibleActionMock
+                undo: undoMock
             });
 
             render(Header, { props: { collection } });
@@ -296,13 +296,13 @@ describe('Header', () => {
 
             await fireEvent.click(undoButton);
 
-            expect(executeReversibleActionMock).toHaveBeenCalledWith('async-action');
+            expect(undoMock).toHaveBeenCalledOnce();
             await vi.waitFor(() => expect(undoButton).toHaveAttribute('aria-busy', 'false'));
         });
 
         it('shows a spinning loader and blocks a second undo while the undo runs', async () => {
             let finishUndo!: () => void;
-            const executeReversibleActionMock = vi
+            const undoMock = vi
                 .fn()
                 .mockReturnValue(new Promise<void>((resolve) => (finishUndo = resolve)));
             const { collection } = setup({
@@ -315,7 +315,7 @@ describe('Header', () => {
                         timestamp: new Date()
                     }
                 ],
-                executeReversibleAction: executeReversibleActionMock
+                undo: undoMock
             });
             render(Header, { props: { collection } });
             const undoButton = screen.getByTestId('header-reverse-action-button');
@@ -326,7 +326,7 @@ describe('Header', () => {
             expect(undoButton).toBeDisabled();
             expect(undoButton).toHaveAttribute('aria-busy', 'true');
             expect(undoButton.querySelector('.animate-spin')).not.toBeNull();
-            expect(executeReversibleActionMock).toHaveBeenCalledOnce();
+            expect(undoMock).toHaveBeenCalledOnce();
 
             finishUndo();
             await vi.waitFor(() => expect(undoButton).not.toBeDisabled());
@@ -334,13 +334,13 @@ describe('Header', () => {
         });
 
         it('reports a failed undo and enables the button again', async () => {
-            const executeReversibleActionMock = vi.fn().mockRejectedValue(new Error('failed'));
+            const undoMock = vi.fn().mockRejectedValue(new Error('failed'));
             const { collection } = setup({
                 isEditingMode: true,
                 reversibleActions: [
                     { id: 'action', description: 'Action', execute: vi.fn(), timestamp: new Date() }
                 ],
-                executeReversibleAction: executeReversibleActionMock
+                undo: undoMock
             });
             render(Header, { props: { collection } });
             const undoButton = screen.getByTestId('header-reverse-action-button');
@@ -351,13 +351,13 @@ describe('Header', () => {
             expect(toast.error).toHaveBeenCalledWith('Failed to undo. Please try again.');
         });
 
-        it('should not call executeReversibleAction when no actions are available', async () => {
-            const executeReversibleActionMock = vi.fn();
+        it('should not call undo when no actions are available', async () => {
+            const undoMock = vi.fn();
 
             const { collection } = setup({
                 isEditingMode: true,
                 reversibleActions: [],
-                executeReversibleAction: executeReversibleActionMock
+                undo: undoMock
             });
 
             render(Header, { props: { collection } });
@@ -365,7 +365,7 @@ describe('Header', () => {
             const undoButton = screen.getByTestId('header-reverse-action-button');
             await fireEvent.click(undoButton);
 
-            expect(executeReversibleActionMock).not.toHaveBeenCalled();
+            expect(undoMock).not.toHaveBeenCalled();
         });
     });
 

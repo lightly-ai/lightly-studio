@@ -5,7 +5,7 @@ import { readAnnotationLabelsOptions } from '$lib/api/lightly_studio_local/@tans
 import type { AnnotationUpdateInput, AnnotationView } from '$lib/api/lightly_studio_local';
 import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
 import { addAnnotationLabelChangeToUndoStack } from '$lib/services/addAnnotationLabelChangeToUndoStack';
-import type { AnnotationIdMap } from '../cuboidUndo';
+import type { AnnotationIdMap } from '$lib/services/annotationIdMap';
 
 interface Params {
     getCollectionId: () => string | undefined;

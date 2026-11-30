@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { createAnnotationIdMap } from '../cuboidUndo';
+import { createAnnotationIdMap } from '$lib/services/annotationIdMap';
 import { useDeleteCuboidAnnotation } from './useDeleteCuboidAnnotation.svelte';
 
 const { deleteWithUndo } = vi.hoisted(() => ({ deleteWithUndo: vi.fn() }));

@@ -19,8 +19,7 @@
 
     let { collectionId }: Props = $props();
 
-    const { isEditingMode, setIsEditingMode, reversibleActions, executeReversibleAction } =
-        useGlobalStorage();
+    const { isEditingMode, setIsEditingMode, reversibleActions, undo } = useGlobalStorage();
     const { openOperatorsDialog } = useOperatorsDialog();
     const { openSettingsDialog } = useSettingsDialog();
     const { settingsStore } = useSettings();
@@ -49,7 +48,7 @@
                 collection_id: collectionId,
                 triggered_by: triggeredBy
             });
-            await executeReversibleAction(latestAction.id);
+            await undo();
         }
     };
 

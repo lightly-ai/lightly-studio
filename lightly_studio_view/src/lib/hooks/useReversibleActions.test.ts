@@ -1,6 +1,7 @@
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useReversibleActions } from './useReversibleActions';
+import { annotationIds } from '$lib/services/annotationIdMap';
+import { useReversibleActions, type ReversibleAction } from './useReversibleActions';
 
 describe('useReversibleActions', () => {
     let storage: ReturnType<typeof useReversibleActions>;
@@ -82,92 +83,6 @@ describe('useReversibleActions', () => {
         expect(actions[49].id).toBe('test-action-5');
     });
 
-    it('should execute a reversible action and remove it and subsequent actions', async () => {
-        const mockExecute1 = vi.fn().mockResolvedValue(undefined);
-        const mockExecute2 = vi.fn().mockResolvedValue(undefined);
-        const mockExecute3 = vi.fn().mockResolvedValue(undefined);
-
-        const action1 = {
-            id: 'test-action-1',
-            description: 'First action',
-            execute: mockExecute1,
-            timestamp: new Date('2023-01-01'),
-            groupId: 'test-group'
-        };
-        const action2 = {
-            id: 'test-action-2',
-            description: 'Second action',
-            execute: mockExecute2,
-            timestamp: new Date('2023-01-02'),
-            groupId: 'test-group'
-        };
-        const action3 = {
-            id: 'test-action-3',
-            description: 'Third action',
-            execute: mockExecute3,
-            timestamp: new Date('2023-01-03'),
-            groupId: 'test-group'
-        };
-
-        storage.addReversibleAction(action1);
-        storage.addReversibleAction(action2);
-        storage.addReversibleAction(action3);
-
-        // Execute the second action (middle one)
-        await storage.executeReversibleAction('test-action-2');
-
-        expect(mockExecute2).toHaveBeenCalledOnce();
-        expect(mockExecute1).not.toHaveBeenCalled();
-        expect(mockExecute3).not.toHaveBeenCalled();
-
-        // Should keep only actions that were added before the executed action
-        const remainingActions = get(storage.reversibleActions);
-        expect(remainingActions).toHaveLength(1);
-        expect(remainingActions[0].id).toBe('test-action-1');
-    });
-
-    it('should handle async execution functions', async () => {
-        let executed = false;
-        const asyncExecute = vi.fn().mockImplementation(async () => {
-            await new Promise((resolve) => setTimeout(resolve, 10));
-            executed = true;
-        });
-
-        const action = {
-            id: 'async-action',
-            description: 'Async action',
-            execute: asyncExecute,
-            timestamp: new Date(),
-            groupId: 'async-group'
-        };
-
-        storage.addReversibleAction(action);
-
-        await storage.executeReversibleAction('async-action');
-
-        expect(asyncExecute).toHaveBeenCalledOnce();
-        expect(executed).toBe(true);
-        expect(get(storage.reversibleActions)).toHaveLength(0);
-    });
-
-    it('should do nothing when executing non-existent action', async () => {
-        const mockExecute = vi.fn();
-        const action = {
-            id: 'existing-action',
-            description: 'Existing action',
-            execute: mockExecute,
-            timestamp: new Date(),
-            groupId: 'test-group'
-        };
-
-        storage.addReversibleAction(action);
-
-        await storage.executeReversibleAction('non-existent-action');
-
-        expect(mockExecute).not.toHaveBeenCalled();
-        expect(get(storage.reversibleActions)).toHaveLength(1);
-    });
-
     it('should clear all reversible actions', () => {
         const mockExecute = vi.fn();
         const action1 = {
@@ -223,44 +138,6 @@ describe('useReversibleActions', () => {
         // Clearing actions should trigger subscriber
         storage.clearReversibleActions();
         expect(subscriber).toHaveBeenCalled();
-    });
-
-    it('should handle execution with proper action ordering', async () => {
-        const executionOrder: string[] = [];
-
-        const createAction = (id: string, timestamp: Date) => ({
-            id,
-            description: `Action ${id}`,
-            execute: vi.fn().mockImplementation(async () => {
-                executionOrder.push(id);
-            }),
-            timestamp,
-            groupId: 'test-group'
-        });
-
-        const action1 = createAction('1', new Date('2023-01-01'));
-        const action2 = createAction('2', new Date('2023-01-02'));
-        const action3 = createAction('3', new Date('2023-01-03'));
-
-        storage.addReversibleAction(action1);
-        storage.addReversibleAction(action2);
-        storage.addReversibleAction(action3);
-
-        // Actions should be in reverse chronological order (newest first)
-        const actions = get(storage.reversibleActions);
-        expect(actions[0].id).toBe('3');
-        expect(actions[1].id).toBe('2');
-        expect(actions[2].id).toBe('1');
-
-        // Execute the middle action
-        await storage.executeReversibleAction('2');
-
-        expect(executionOrder).toEqual(['2']);
-
-        // Only action 1 should remain (action 3 was removed along with action 2)
-        const remainingActions = get(storage.reversibleActions);
-        expect(remainingActions).toHaveLength(1);
-        expect(remainingActions[0].id).toBe('1');
     });
 
     it('should clear reversible actions by group ID', () => {
@@ -321,5 +198,201 @@ describe('useReversibleActions', () => {
 
         expect(get(storage.reversibleActions)).toHaveLength(1);
         expect(get(storage.reversibleActions)[0].id).toBe('test-action');
+    });
+
+    describe('undo and redo', () => {
+        const createAction = (id: string) => ({
+            id,
+            description: `Action ${id}`,
+            execute: vi.fn(),
+            redo: vi.fn(),
+            timestamp: new Date(),
+            groupId: 'test-group'
+        });
+        const createUndoOnlyAction = (id: string): ReversibleAction => ({
+            id,
+            description: `Action ${id}`,
+            execute: vi.fn(),
+            timestamp: new Date(),
+            groupId: 'test-group'
+        });
+
+        it('undo moves a redoable action to the redo stack', async () => {
+            const actionA = createAction('A');
+            storage.addReversibleAction(actionA);
+
+            await storage.undo();
+
+            expect(actionA.execute).toHaveBeenCalledOnce();
+            expect(get(storage.reversibleActions)).toEqual([]);
+            expect(get(storage.redoableActions)).toEqual([actionA]);
+        });
+
+        it('undo of an undo-only action clears the redo stack', async () => {
+            const actionA = createUndoOnlyAction('A');
+            const actionB = createAction('B');
+            storage.addReversibleAction(actionA);
+            storage.addReversibleAction(actionB);
+
+            await storage.undo();
+            await storage.undo();
+
+            expect(get(storage.redoableActions)).toEqual([]);
+        });
+
+        it('undo does nothing when there is no action', async () => {
+            await storage.undo();
+
+            expect(get(storage.reversibleActions)).toEqual([]);
+            expect(get(storage.redoableActions)).toEqual([]);
+        });
+
+        it('redo moves the action back to the undo stack', async () => {
+            const actionA = createAction('A');
+            storage.addReversibleAction(actionA);
+            await storage.undo();
+
+            await storage.redo();
+
+            expect(actionA.redo).toHaveBeenCalledOnce();
+            expect(get(storage.reversibleActions)).toEqual([actionA]);
+            expect(get(storage.redoableActions)).toEqual([]);
+        });
+
+        it('redo does nothing when there is no action', async () => {
+            await storage.redo();
+
+            expect(get(storage.reversibleActions)).toEqual([]);
+        });
+
+        it('adding an action clears the redo stack', async () => {
+            storage.addReversibleAction(createAction('A'));
+            await storage.undo();
+
+            storage.addReversibleAction(createAction('B'));
+
+            expect(get(storage.redoableActions)).toEqual([]);
+        });
+
+        it('redo does not clear the remaining redo stack', async () => {
+            const actionA = createAction('A');
+            const actionB = createAction('B');
+            storage.addReversibleAction(actionA);
+            storage.addReversibleAction(actionB);
+            await storage.undo();
+            await storage.undo();
+
+            await storage.redo();
+
+            expect(get(storage.redoableActions)).toEqual([actionB]);
+        });
+
+        it('a failed undo keeps the stacks unchanged', async () => {
+            const actionA = createAction('A');
+            actionA.execute.mockRejectedValue(new Error('failed'));
+            storage.addReversibleAction(actionA);
+
+            await expect(storage.undo()).rejects.toThrow('failed');
+
+            expect(get(storage.reversibleActions)).toEqual([actionA]);
+            expect(get(storage.redoableActions)).toEqual([]);
+        });
+
+        it('a failed redo keeps the stacks unchanged', async () => {
+            const actionA = createAction('A');
+            actionA.redo.mockRejectedValue(new Error('failed'));
+            storage.addReversibleAction(actionA);
+            await storage.undo();
+
+            await expect(storage.redo()).rejects.toThrow('failed');
+
+            expect(get(storage.reversibleActions)).toEqual([]);
+            expect(get(storage.redoableActions)).toEqual([actionA]);
+        });
+
+        it('invalidateRedo clears the redo stack', async () => {
+            const actionA = createAction('A');
+            const actionB = createAction('B');
+            storage.addReversibleAction(actionA);
+            storage.addReversibleAction(actionB);
+            await storage.undo();
+
+            storage.invalidateRedo();
+
+            expect(get(storage.redoableActions)).toEqual([]);
+            expect(get(storage.reversibleActions)).toEqual([actionA]);
+        });
+
+        it('invalidateRedo is ignored while an undo runs', async () => {
+            const actionA = createAction('A');
+            const actionB = createAction('B');
+            actionA.execute.mockImplementation(() => storage.invalidateRedo());
+            storage.addReversibleAction(actionA);
+            storage.addReversibleAction(actionB);
+            await storage.undo();
+
+            await storage.undo();
+
+            expect(get(storage.redoableActions)).toEqual([actionA, actionB]);
+        });
+
+        it('invalidateRedo is ignored while a redo runs', async () => {
+            const actionA = createAction('A');
+            const actionB = createAction('B');
+            const actionC = createAction('C');
+            actionA.redo.mockImplementation(() => storage.invalidateRedo());
+            storage.addReversibleAction(actionA);
+            storage.addReversibleAction(actionB);
+            storage.addReversibleAction(actionC);
+            await storage.undo();
+            await storage.undo();
+            await storage.undo();
+
+            await storage.redo();
+
+            expect(get(storage.redoableActions)).toEqual([actionB, actionC]);
+        });
+
+        it('each stack keeps 50 entries', async () => {
+            for (let i = 0; i < 51; i++) {
+                storage.addReversibleAction(createAction(`${i}`));
+            }
+            expect(get(storage.reversibleActions)).toHaveLength(50);
+
+            for (let i = 0; i < 50; i++) {
+                await storage.undo();
+            }
+            expect(get(storage.redoableActions)).toHaveLength(50);
+        });
+
+        it('clearReversibleActions clears both stacks and the ID map', async () => {
+            storage.addReversibleAction(createAction('A'));
+            storage.addReversibleAction(createAction('B'));
+            await storage.undo();
+            annotationIds.replace('a', 'b');
+
+            storage.clearReversibleActions();
+
+            expect(get(storage.reversibleActions)).toEqual([]);
+            expect(get(storage.redoableActions)).toEqual([]);
+            expect(annotationIds.resolve('a')).toBe('a');
+        });
+
+        it('clearReversibleActionsByGroupId removes the group from both stacks', async () => {
+            const kept = { ...createAction('kept'), groupId: 'other' };
+            const removed = createAction('removed');
+            storage.addReversibleAction(kept);
+            storage.addReversibleAction(removed);
+            storage.addReversibleAction(kept);
+            storage.addReversibleAction(removed);
+            await storage.undo();
+            await storage.undo();
+            // Undo stack: [removed, kept]; redo stack: [kept, removed].
+
+            storage.clearReversibleActionsByGroupId('test-group');
+
+            expect(get(storage.reversibleActions)).toEqual([kept]);
+            expect(get(storage.redoableActions)).toEqual([kept]);
+        });
     });
 });

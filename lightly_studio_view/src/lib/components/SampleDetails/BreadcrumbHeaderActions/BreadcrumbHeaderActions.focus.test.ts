@@ -11,7 +11,7 @@ vi.mock('$lib/hooks', () => ({
         isEditingMode,
         setIsEditingMode: vi.fn(),
         reversibleActions: writable([]),
-        executeReversibleAction: vi.fn()
+        undo: vi.fn()
     }),
     useOperatorsDialog: () => ({ openOperatorsDialog: vi.fn() }),
     useSettings: () => ({ settingsStore: writable({ key_toggle_edit_mode: 'e' }) }),
