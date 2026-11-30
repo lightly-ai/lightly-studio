@@ -7,11 +7,11 @@ import {
     type TileFieldKind
 } from '$lib/hooks/useTileFields/useTileFields';
 
-export type TileFieldOption = { id: string; label: string; count?: number };
+export type TileFieldOption = { id: string; label: string };
 
 export type TileFieldGroup = {
     label: string;
-    /** The kind of the group's options, for the header marker. */
+    /** The kind of the group's options, which picks the marker drawn in the group header. */
     kind: TileFieldKind;
     options: TileFieldOption[];
 };
@@ -63,6 +63,15 @@ export const getShownTileFields = (fields: string[], groups: TileFieldGroup[]): 
     groups
         .flatMap((group) => group.options.map((option) => option.id))
         .filter((id) => fields.includes(id));
+
+/** Returns the options of the given field ids, in the given order. Ids without an option are skipped. */
+export const getShowingGroup = (
+    fieldIds: string[],
+    groups: TileFieldGroup[]
+): TileFieldOption[] => {
+    const options = groups.flatMap((group) => group.options);
+    return fieldIds.flatMap((id) => options.find((option) => option.id === id) ?? []);
+};
 
 /** Keeps the options whose name contains the query, ignoring case, and drops emptied groups. */
 export const filterTileFieldGroups = (

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     filterTileFieldGroups,
+    getShowingGroup,
     getShownTileFields,
     getTileFieldOptions
 } from './getTileFieldOptions';
@@ -69,5 +70,21 @@ describe('filterTileFieldGroups', () => {
     it('returns every group for an empty query and none when nothing matches', () => {
         expect(filterTileFieldGroups(groups, '')).toEqual(groups);
         expect(filterTileFieldGroups(groups, 'zebra')).toEqual([]);
+    });
+});
+
+describe('getShowingGroup', () => {
+    const groups = getTileFieldOptions({ tags, sources, metadataKeys: ['location'] });
+
+    it('returns the options of the ids in the given order', () => {
+        const options = getShowingGroup(['metadata:location', 'tag:t1'], groups);
+
+        expect(options.map((option) => option.label)).toEqual(['location', 'train']);
+    });
+
+    it('skips ids that have no option', () => {
+        expect(getShowingGroup(['tag:gone', 'classes'], groups).map((o) => o.id)).toEqual([
+            'classes'
+        ]);
     });
 });
