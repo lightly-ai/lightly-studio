@@ -17,6 +17,8 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, StringConstraints
 from sqlmodel import Field, Session
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api import collection as collection_api
 from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.mcap import annotation_mcap
@@ -353,7 +355,10 @@ def export_collection_scene_update_prepare(
     return ExportKeyResponse(export_key=export.export_key)
 
 
-@export_router.post("/export/scene-update/write")
+@export_router.post(
+    "/export/scene-update/write",
+    dependencies=[Depends(authorization.require(action=Action.EXPORT_WRITE))],
+)
 def export_collection_scene_update_write(
     collection: Annotated[
         CollectionTable,
