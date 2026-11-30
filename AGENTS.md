@@ -22,6 +22,8 @@ When the task matches, also load:
 - [adding-analytics-events](./.agents/skills/adding-analytics-events/SKILL.md): a change that adds or
   changes a user action in the GUI, SDK, or CLI. Each action that the skill marks as eligible fires
   one PostHog event in the same PR.
+- [run-lightly-studio](./.agents/skills/run-lightly-studio/SKILL.md): run the GUI against a real
+  backend, drive it in a headless browser, and take screenshots.
 - [Contributing](./CONTRIBUTING.md): setup and tests.
 
 Claude Code gives you a reminder. A `PreToolUse` hook (`.claude/settings.json` and
