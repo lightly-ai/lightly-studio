@@ -71,7 +71,7 @@ class RecordImageSample(ImageSample):
             self.add_tag(name)
 
     def get_object_session(self) -> Session:
-        """Not supported for samples from the transport. Writes need a session."""
+        """Not supported for samples from the transport."""
         _raise_not_supported()
 
     def add_tag(self, name: str) -> None:
