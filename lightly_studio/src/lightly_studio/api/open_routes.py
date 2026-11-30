@@ -18,6 +18,7 @@ OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/classifiers/get_negative_samples"),
         ("GET", "/api/classifiers/{classifier_id}/sample_history"),
         ("GET", "/api/classifiers/{classifier_id}/samples_to_refine"),
+        ("POST", "/api/classifiers/{classifier_id}/save_classifier_to_file"),
         ("GET", "/api/collections"),
         ("GET", "/api/collections/overview"),
         ("GET", "/api/collections/{collection_id}"),

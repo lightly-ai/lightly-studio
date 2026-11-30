@@ -46,6 +46,11 @@ def test_open_routes__exist() -> None:
     assert OPEN_ROUTES - routes == set()
 
 
+def test_open_routes__no_action() -> None:
+    # An open route with an action would hide it if the action is removed later.
+    assert OPEN_ROUTES & set(_routes_with_action()) == set()
+
+
 @pytest.mark.parametrize(("method", "path"), _routes_with_action())
 def test_route_with_action__forbidden(test_client: TestClient, method: str, path: str) -> None:
     # The check of the action runs before the route reads its parameters or the database.
