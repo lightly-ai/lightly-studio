@@ -8,6 +8,7 @@ import BreadcrumbHeaderActions from './BreadcrumbHeaderActions.svelte';
 const mocks = vi.hoisted(() => ({
     setIsEditingMode: vi.fn(),
     undo: vi.fn(),
+    redo: vi.fn(),
     openOperatorsDialog: vi.fn(),
     openSettingsDialog: vi.fn(),
     trackEvent: vi.fn(),
@@ -16,13 +17,16 @@ const mocks = vi.hoisted(() => ({
 
 const isEditingMode = writable(false);
 const reversibleActions = writable<ReversibleAction[]>([]);
+const redoableActions = writable<ReversibleAction[]>([]);
 
 vi.mock('$lib/hooks/useGlobalStorage', () => ({
     useGlobalStorage: () => ({
         isEditingMode,
         setIsEditingMode: mocks.setIsEditingMode,
         reversibleActions,
-        undo: mocks.undo
+        redoableActions,
+        undo: mocks.undo,
+        redo: mocks.redo
     })
 }));
 vi.mock('$lib/hooks/useOperatorsDialog/useOperatorsDialog', () => ({
@@ -41,12 +45,22 @@ vi.mock('$lib/hooks/useAuth/useAuth', () => ({
     default: () => ({ user: mocks.userRole ? { role: mocks.userRole } : undefined })
 }));
 
+const createAction = (id: string, description: string): ReversibleAction => ({
+    id,
+    description,
+    execute: vi.fn(),
+    redo: vi.fn(),
+    timestamp: new Date(),
+    groupId: 'group-1'
+});
+
 describe('BreadcrumbHeaderActions', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         mocks.userRole = 'labeler';
         isEditingMode.set(false);
         reversibleActions.set([]);
+        redoableActions.set([]);
     });
 
     it('turns edit mode on and tracks the event when Edit is clicked', async () => {
@@ -195,6 +209,66 @@ describe('BreadcrumbHeaderActions', () => {
         expect(screen.queryByTestId('breadcrumb-undo-button')).not.toBeInTheDocument();
         expect(mocks.setIsEditingMode).not.toHaveBeenCalled();
         expect(mocks.undo).not.toHaveBeenCalled();
+    });
+
+    it('runs the latest undone action when Redo is clicked', async () => {
+        isEditingMode.set(true);
+        redoableActions.set([createAction('action-1', 'Delete annotation')]);
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
+
+        await fireEvent.click(screen.getByTestId('breadcrumb-redo-button'));
+
+        expect(mocks.redo).toHaveBeenCalledOnce();
+        expect(mocks.trackEvent).toHaveBeenCalledWith('edit_redo', {
+            collection_id: 'collection-1',
+            triggered_by: 'click'
+        });
+    });
+
+    it('disables Redo when there is no undone action', () => {
+        isEditingMode.set(true);
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
+
+        expect(screen.getByTestId('breadcrumb-redo-button')).toBeDisabled();
+    });
+
+    it('disables Undo and Redo while an undo runs', async () => {
+        isEditingMode.set(true);
+        let finishUndo!: () => void;
+        mocks.undo.mockReturnValue(new Promise<void>((resolve) => (finishUndo = resolve)));
+        reversibleActions.set([createAction('action-1', 'Add annotation')]);
+        redoableActions.set([createAction('action-2', 'Delete annotation')]);
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
+
+        await fireEvent.click(screen.getByTestId('breadcrumb-undo-button'));
+
+        expect(screen.getByTestId('breadcrumb-undo-button')).toBeDisabled();
+        expect(screen.getByTestId('breadcrumb-redo-button')).toBeDisabled();
+        finishUndo();
+        await vi.waitFor(() =>
+            expect(screen.getByTestId('breadcrumb-redo-button')).not.toBeDisabled()
+        );
+    });
+
+    it('runs redo once when Ctrl+Shift+Z is pressed', async () => {
+        redoableActions.set([createAction('action-1', 'Delete annotation')]);
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
+
+        await fireEvent.keyDown(window, { key: 'Z', ctrlKey: true, shiftKey: true });
+
+        expect(mocks.redo).toHaveBeenCalledOnce();
+        expect(mocks.undo).not.toHaveBeenCalled();
+    });
+
+    it('runs redo when Ctrl+Y is pressed but not when Cmd+Y is pressed', async () => {
+        redoableActions.set([createAction('action-1', 'Delete annotation')]);
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
+
+        await fireEvent.keyDown(window, { key: 'y', metaKey: true });
+        expect(mocks.redo).not.toHaveBeenCalled();
+
+        await fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+        expect(mocks.redo).toHaveBeenCalledOnce();
     });
 
     it('opens the Plugins dialog when Plugins is clicked', async () => {

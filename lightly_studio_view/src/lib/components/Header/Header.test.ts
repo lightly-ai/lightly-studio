@@ -62,7 +62,9 @@ describe('Header', () => {
     interface SetupProps {
         isEditingMode: boolean;
         reversibleActions?: ReversibleAction[];
+        redoableActions?: ReversibleAction[];
         undo?: vi.Mock;
+        redo?: vi.Mock;
         collection?: CollectionView;
         user?: { username: string; email: string; role: string } | null;
     }
@@ -70,11 +72,14 @@ describe('Header', () => {
     const mockPage = (props: SetupProps) => {
         const setIsEditingModeSpy = vi.fn();
         const undoSpy = props.undo || vi.fn();
+        const redoSpy = props.redo || vi.fn();
         globalStorage.current = {
             isEditingMode: writable(props?.isEditingMode),
             setIsEditingMode: setIsEditingModeSpy,
             reversibleActions: writable(props.reversibleActions || []),
-            undo: undoSpy
+            redoableActions: writable(props.redoableActions || []),
+            undo: undoSpy,
+            redo: redoSpy
         };
         vi.spyOn(appState, 'page', 'get').mockReturnValue({
             data: {},
@@ -87,11 +92,11 @@ describe('Header', () => {
                 pattern: '/datasets/[dataset_id]/[collection_type]/[collection_id]/images'
             }
         } as unknown as Page<Record<string, string>, string | null>);
-        return { setIsEditingModeSpy, undoSpy };
+        return { setIsEditingModeSpy, undoSpy, redoSpy };
     };
 
     const setup = (props: SetupProps = { isEditingMode: false }) => {
-        const { setIsEditingModeSpy, undoSpy } = mockPage(props);
+        const { setIsEditingModeSpy, undoSpy, redoSpy } = mockPage(props);
 
         (useCollectionWithChildren as unknown as vi.Mock).mockReturnValue({
             collection: readable({
@@ -122,6 +127,7 @@ describe('Header', () => {
         return {
             setIsEditingModeSpy,
             undoSpy,
+            redoSpy,
             collection: props.collection || mockCollection
         };
     };
@@ -219,7 +225,7 @@ describe('Header', () => {
             const undoButton = screen.getByTestId('header-reverse-action-button');
             expect(undoButton).toBeInTheDocument();
             expect(undoButton).not.toBeDisabled();
-            expect(undoButton).toHaveAttribute('title', 'Test reversible action');
+            expect(undoButton).toHaveAttribute('title', 'Undo: Test reversible action');
         });
 
         it('should call undo when undo button is clicked', async () => {
@@ -269,7 +275,7 @@ describe('Header', () => {
             render(Header, { props: { collection } });
 
             const undoButton = screen.getByTestId('header-reverse-action-button');
-            expect(undoButton).toHaveAttribute('title', 'Most recent action');
+            expect(undoButton).toHaveAttribute('title', 'Undo: Most recent action');
         });
 
         it('should handle async undo calls', async () => {
@@ -366,6 +372,103 @@ describe('Header', () => {
             await fireEvent.click(undoButton);
 
             expect(undoMock).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('Redo button', () => {
+        const redoableAction = {
+            id: 'redo-action',
+            description: 'Delete annotation',
+            execute: vi.fn(),
+            redo: vi.fn(),
+            timestamp: new Date(),
+            groupId: 'group-1'
+        };
+
+        it('disables Redo with a hint when nothing was undone', () => {
+            const { collection } = setup({ isEditingMode: true });
+
+            render(Header, { props: { collection } });
+
+            const redoButton = screen.getByTestId('header-redo-button');
+            expect(redoButton).toBeDisabled();
+            expect(redoButton).toHaveAttribute('title', 'No action to redo');
+        });
+
+        it('enables Redo and titles it with the latest undone action', () => {
+            const { collection } = setup({
+                isEditingMode: true,
+                redoableActions: [redoableAction]
+            });
+
+            render(Header, { props: { collection } });
+
+            const redoButton = screen.getByTestId('header-redo-button');
+            expect(redoButton).not.toBeDisabled();
+            expect(redoButton).toHaveAttribute('title', 'Redo: Delete annotation');
+        });
+
+        it('calls redo when Redo is clicked', async () => {
+            const redoMock = vi.fn().mockResolvedValue(undefined);
+            const { collection } = setup({
+                isEditingMode: true,
+                redoableActions: [redoableAction],
+                redo: redoMock
+            });
+            render(Header, { props: { collection } });
+
+            await fireEvent.click(screen.getByTestId('header-redo-button'));
+
+            expect(redoMock).toHaveBeenCalledOnce();
+        });
+
+        it('disables Redo while an undo runs', async () => {
+            let finishUndo!: () => void;
+            const undoMock = vi
+                .fn()
+                .mockReturnValue(new Promise<void>((resolve) => (finishUndo = resolve)));
+            const { collection } = setup({
+                isEditingMode: true,
+                reversibleActions: [redoableAction],
+                redoableActions: [redoableAction],
+                undo: undoMock
+            });
+            render(Header, { props: { collection } });
+
+            await fireEvent.click(screen.getByTestId('header-reverse-action-button'));
+
+            expect(screen.getByTestId('header-redo-button')).toBeDisabled();
+            finishUndo();
+            await vi.waitFor(() =>
+                expect(screen.getByTestId('header-redo-button')).not.toBeDisabled()
+            );
+        });
+
+        it('redoes on Ctrl+Shift+Z and calls it once per key press', async () => {
+            const { redoSpy, undoSpy, collection } = setup({
+                isEditingMode: true,
+                redoableActions: [redoableAction]
+            });
+            render(Header, { props: { collection } });
+
+            await fireEvent.keyDown(window, { key: 'Z', ctrlKey: true, shiftKey: true });
+
+            expect(redoSpy).toHaveBeenCalledOnce();
+            expect(undoSpy).not.toHaveBeenCalled();
+        });
+
+        it('redoes on Ctrl+Y but not on Cmd+Y', async () => {
+            const { redoSpy, collection } = setup({
+                isEditingMode: true,
+                redoableActions: [redoableAction]
+            });
+            render(Header, { props: { collection } });
+
+            await fireEvent.keyDown(window, { key: 'y', metaKey: true });
+            expect(redoSpy).not.toHaveBeenCalled();
+
+            await fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+            expect(redoSpy).toHaveBeenCalledOnce();
         });
     });
 

@@ -5,17 +5,19 @@ import { usePostHog } from '$lib/hooks/usePostHog';
 
 export type EditModeTrigger = 'click' | 'keyboard_shortcut';
 
-// The app header and the fullscreen workspace header undo from the same history.
-// An undo stays in the history until it is complete, so a second undo must wait.
-const isUndoing = writable(false);
+// Both headers undo and redo through the same history.
+// An undo or a redo stays in the history until it is complete, so the next one must wait.
+const isBusy = writable(false);
 
-/** Starts and finishes editing, and undoes the latest edit. */
+/** Starts and finishes editing, and undoes and redoes edits. */
 export function useEditModeControls(getCollectionId: () => string) {
     const {
         isEditingMode,
         setIsEditingMode,
         reversibleActions,
-        undo: undoLatestAction
+        redoableActions,
+        undo: undoLatestAction,
+        redo: redoLatestAction
     } = useGlobalStorage();
     const { trackEvent } = usePostHog();
 
@@ -29,19 +31,50 @@ export function useEditModeControls(getCollectionId: () => string) {
         setIsEditingMode(active);
     };
 
-    const undo = async (triggeredBy: EditModeTrigger) => {
-        const latestAction = get(reversibleActions)[0];
-        if (!latestAction || get(isUndoing)) return;
-        trackEvent('edit_undo', { collection_id: getCollectionId(), triggered_by: triggeredBy });
-        isUndoing.set(true);
+    const runHistoryStep = async (
+        step: () => Promise<void>,
+        eventName: 'edit_undo' | 'edit_redo',
+        errorMessage: string,
+        triggeredBy: EditModeTrigger
+    ) => {
+        trackEvent(eventName, { collection_id: getCollectionId(), triggered_by: triggeredBy });
+        isBusy.set(true);
         try {
-            await undoLatestAction();
+            await step();
         } catch {
-            toast.error('Failed to undo. Please try again.');
+            toast.error(errorMessage);
         } finally {
-            isUndoing.set(false);
+            isBusy.set(false);
         }
     };
 
-    return { isEditingMode, reversibleActions, isUndoing, setEditMode, undo };
+    const undo = async (triggeredBy: EditModeTrigger) => {
+        if (get(reversibleActions).length === 0 || get(isBusy)) return;
+        await runHistoryStep(
+            undoLatestAction,
+            'edit_undo',
+            'Failed to undo. Please try again.',
+            triggeredBy
+        );
+    };
+
+    const redo = async (triggeredBy: EditModeTrigger) => {
+        if (get(redoableActions).length === 0 || get(isBusy)) return;
+        await runHistoryStep(
+            redoLatestAction,
+            'edit_redo',
+            'Failed to redo. Please try again.',
+            triggeredBy
+        );
+    };
+
+    return {
+        isEditingMode,
+        reversibleActions,
+        redoableActions,
+        isBusy,
+        setEditMode,
+        undo,
+        redo
+    };
 }

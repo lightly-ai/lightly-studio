@@ -1,0 +1,114 @@
+import { get, writable } from 'svelte/store';
+import { toast } from 'svelte-sonner';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { useEditModeControls } from './useEditModeControls';
+
+vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
+
+const mocks = vi.hoisted(() => ({
+    undo: vi.fn(),
+    redo: vi.fn(),
+    trackEvent: vi.fn()
+}));
+
+const reversibleActions = writable<ReversibleAction[]>([]);
+const redoableActions = writable<ReversibleAction[]>([]);
+
+vi.mock('$lib/hooks/useGlobalStorage', () => ({
+    useGlobalStorage: () => ({
+        isEditingMode: writable(true),
+        setIsEditingMode: vi.fn(),
+        reversibleActions,
+        redoableActions,
+        undo: mocks.undo,
+        redo: mocks.redo
+    })
+}));
+vi.mock('$lib/hooks/usePostHog', () => ({
+    usePostHog: () => ({ trackEvent: mocks.trackEvent })
+}));
+
+const createAction = (id: string): ReversibleAction => ({
+    id,
+    description: `Action ${id}`,
+    execute: vi.fn(),
+    redo: vi.fn(),
+    timestamp: new Date(),
+    groupId: 'group-1'
+});
+
+describe('useEditModeControls', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mocks.undo.mockResolvedValue(undefined);
+        mocks.redo.mockResolvedValue(undefined);
+        reversibleActions.set([createAction('undoable')]);
+        redoableActions.set([createAction('redoable')]);
+    });
+
+    it('redo runs the latest undone action and tracks edit_redo', async () => {
+        const { redo } = useEditModeControls(() => 'collection-1');
+
+        await redo('keyboard_shortcut');
+
+        expect(mocks.redo).toHaveBeenCalledOnce();
+        expect(mocks.trackEvent).toHaveBeenCalledWith('edit_redo', {
+            collection_id: 'collection-1',
+            triggered_by: 'keyboard_shortcut'
+        });
+    });
+
+    it('redo does nothing when there is no undone action', async () => {
+        redoableActions.set([]);
+        const { redo } = useEditModeControls(() => 'collection-1');
+
+        await redo('click');
+
+        expect(mocks.redo).not.toHaveBeenCalled();
+        expect(mocks.trackEvent).not.toHaveBeenCalled();
+    });
+
+    it('redo shows "Failed to redo. Please try again." and keeps the entry when it fails', async () => {
+        mocks.redo.mockRejectedValue(new Error('failed'));
+        const { redo, isBusy } = useEditModeControls(() => 'collection-1');
+
+        await redo('click');
+
+        expect(toast.error).toHaveBeenCalledWith('Failed to redo. Please try again.');
+        expect(get(redoableActions)).toHaveLength(1);
+        expect(get(isBusy)).toBe(false);
+    });
+
+    it('a second redo or an undo is ignored while a redo runs', async () => {
+        let finishRedo!: () => void;
+        mocks.redo.mockReturnValue(new Promise<void>((resolve) => (finishRedo = resolve)));
+        const { redo, undo, isBusy } = useEditModeControls(() => 'collection-1');
+
+        const firstRedo = redo('click');
+        await redo('click');
+        await undo('click');
+
+        expect(get(isBusy)).toBe(true);
+        expect(mocks.redo).toHaveBeenCalledOnce();
+        expect(mocks.undo).not.toHaveBeenCalled();
+
+        finishRedo();
+        await firstRedo;
+        expect(get(isBusy)).toBe(false);
+    });
+
+    it('a redo is ignored while an undo runs', async () => {
+        let finishUndo!: () => void;
+        mocks.undo.mockReturnValue(new Promise<void>((resolve) => (finishUndo = resolve)));
+        const { redo, undo } = useEditModeControls(() => 'collection-1');
+
+        const firstUndo = undo('click');
+        await redo('click');
+
+        expect(mocks.redo).not.toHaveBeenCalled();
+
+        finishUndo();
+        await firstUndo;
+    });
+});

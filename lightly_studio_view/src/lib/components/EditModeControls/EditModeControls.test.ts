@@ -1,0 +1,93 @@
+import { fireEvent, render, screen } from '@testing-library/svelte';
+import { writable } from 'svelte/store';
+import '@testing-library/jest-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import EditModeControls from './EditModeControls.svelte';
+
+vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
+
+const mocks = vi.hoisted(() => ({ undo: vi.fn(), redo: vi.fn() }));
+
+const reversibleActions = writable<ReversibleAction[]>([]);
+const redoableActions = writable<ReversibleAction[]>([]);
+
+vi.mock('$lib/hooks/useGlobalStorage', () => ({
+    useGlobalStorage: () => ({
+        isEditingMode: writable(true),
+        setIsEditingMode: vi.fn(),
+        reversibleActions,
+        redoableActions,
+        undo: mocks.undo,
+        redo: mocks.redo
+    })
+}));
+vi.mock('$lib/hooks/usePostHog', () => ({
+    usePostHog: () => ({ trackEvent: vi.fn() })
+}));
+
+const createAction = (description: string): ReversibleAction => ({
+    id: description,
+    description,
+    execute: vi.fn(),
+    redo: vi.fn(),
+    timestamp: new Date(),
+    groupId: 'group-1'
+});
+
+describe('EditModeControls', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mocks.undo.mockResolvedValue(undefined);
+        mocks.redo.mockResolvedValue(undefined);
+        reversibleActions.set([]);
+        redoableActions.set([]);
+    });
+
+    it('disables Redo when nothing was undone', () => {
+        render(EditModeControls, { props: { collectionId: 'c', testIdPrefix: 'test' } });
+
+        const redoButton = screen.getByTestId('test-redo-button');
+        expect(redoButton).toBeDisabled();
+        expect(redoButton).toHaveAttribute('title', 'No action to redo');
+    });
+
+    it('titles Redo and Undo with the next action to run', () => {
+        reversibleActions.set([createAction('Add annotation')]);
+        redoableActions.set([createAction('Delete annotation')]);
+        render(EditModeControls, { props: { collectionId: 'c', testIdPrefix: 'test' } });
+
+        expect(screen.getByTestId('test-redo-button')).toHaveAttribute(
+            'title',
+            'Redo: Delete annotation'
+        );
+        expect(screen.getByTestId('test-reverse-action-button')).toHaveAttribute(
+            'title',
+            'Undo: Add annotation'
+        );
+    });
+
+    it('calls redo when Redo is clicked', async () => {
+        redoableActions.set([createAction('Delete annotation')]);
+        render(EditModeControls, { props: { collectionId: 'c', testIdPrefix: 'test' } });
+
+        await fireEvent.click(screen.getByTestId('test-redo-button'));
+
+        expect(mocks.redo).toHaveBeenCalledOnce();
+    });
+
+    it('disables Undo and Redo while a redo runs', async () => {
+        let finishRedo!: () => void;
+        mocks.redo.mockReturnValue(new Promise<void>((resolve) => (finishRedo = resolve)));
+        reversibleActions.set([createAction('Add annotation')]);
+        redoableActions.set([createAction('Delete annotation')]);
+        render(EditModeControls, { props: { collectionId: 'c', testIdPrefix: 'test' } });
+
+        await fireEvent.click(screen.getByTestId('test-redo-button'));
+
+        expect(screen.getByTestId('test-redo-button')).toBeDisabled();
+        expect(screen.getByTestId('test-reverse-action-button')).toBeDisabled();
+        finishRedo();
+        await vi.waitFor(() => expect(screen.getByTestId('test-redo-button')).not.toBeDisabled());
+    });
+});
