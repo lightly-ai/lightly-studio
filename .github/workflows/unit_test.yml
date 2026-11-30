@@ -7,21 +7,21 @@ on:
   pull_request:
   merge_group:
   workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 0" # Sunday at 03:17 UTC
 
 env:
   NODE_OPTIONS: --max-old-space-size=4096
   # Every run restores the uv cache, only main writes one: per-ref copies are
   # ~3.4GB each and blew the 10GB quota, evicting the caches the e2e skip needs.
-  # The Python version is part of the uv cache key, so each step passes the one its job runs:
-  # the 3.11 jobs share an entry instead of the release-tooling key, whose deps are ~30MB.
+  # Workspace jobs share the uv.lock key for their Python version.
   UV_SAVE_CACHE: ${{ github.ref == 'refs/heads/main' }}
 
 concurrency:
   # Each push checks only its own diff, so later pushes must let it finish.
-  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.run_id || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: true
 
-  
 jobs:
   detect:
     name: Detect changes
@@ -30,7 +30,7 @@ jobs:
       # GitHub uses the null SHA when a push creates or deletes a ref.
       NULL_SHA: '0000000000000000000000000000000000000000'
     outputs:
-      # A manual run or an unavailable push diff runs all suites.
+      # Manual and scheduled runs, and pushes with no usable diff, run all suites.
       backend: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.backend || 'true' }}
       frontend: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.frontend || 'true' }}
       docs: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.docs || 'true' }}
@@ -41,7 +41,8 @@ jobs:
       - name: Check out code for change detection
         id: checkout
         if: >-
-          github.event_name != 'push' || (
+          github.event_name == 'pull_request' || github.event_name == 'merge_group' || (
+            github.event_name == 'push' &&
             github.event.before && github.event.before != env.NULL_SHA &&
             github.event.after && github.event.after != env.NULL_SHA
           )
@@ -50,7 +51,7 @@ jobs:
 
       - name: Filter changed paths
         id: filter
-        if: github.event_name != 'workflow_dispatch' && steps.checkout.outcome == 'success'
+        if: steps.checkout.outcome == 'success'
         continue-on-error: ${{ github.event_name == 'push' }}
         uses: dorny/paths-filter@fbd0ab8f3e69293af611ebaee6363fc25e6d187d # v4.0.1
         with:
@@ -109,6 +110,10 @@ jobs:
               - 'pyproject.toml'
               - 'uv.lock'
 
+      - name: Warn when push change detection falls back to all suites
+        if: github.event_name == 'push' && steps.filter.outcome != 'success'
+        run: echo "::warning::Could not determine the changed paths for this push. Running all Unit suites."
+
   check-python:
     name: Static Checks Python
     needs: detect
@@ -126,6 +131,7 @@ jobs:
           version: "0.13.6"
           python-version: "3.11"
           enable-cache: true
+          cache-dependency-glob: uv.lock
           save-cache: ${{ env.UV_SAVE_CACHE }}
 
       - name: Set Up Python
@@ -155,16 +161,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Pull requests run one suite, Postgres on the lowest Python. The merge
-        # queue, main, and manual runs test the other three combinations.
-        include: >-
-          ${{ fromJSON(github.event_name == 'pull_request' && '[
-            {"python": "3.11", "database": "Postgres", "make_target": "test-postgres"}
-          ]' || '[
-            {"python": "3.11", "database": "DuckDB", "make_target": "test"},
-            {"python": "3.15", "database": "Postgres", "make_target": "test-postgres"},
-            {"python": "3.15", "database": "DuckDB", "make_target": "test"}
-          ]') }}
+        # PRs cover 3.11/Postgres. Weekly runs cover all four combinations.
+        # The queue, main pushes, and manual runs cover the remaining three.
+        python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11"]' || '["3.11", "3.15"]') }}
+        database: ${{ fromJSON(github.event_name == 'pull_request' && '["Postgres"]' || '["DuckDB", "Postgres"]') }}
+        exclude: >-
+          ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'pull_request') &&
+            '[]' || '[{"python": "3.11", "database": "Postgres"}]') }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
@@ -182,6 +185,7 @@ jobs:
           version: "0.13.6"
           python-version: ${{ matrix.python }}
           enable-cache: true
+          cache-dependency-glob: uv.lock
           save-cache: ${{ env.UV_SAVE_CACHE }}
           # Other jobs on the same Python install fewer packages and finish first. With a shared
           # key their small cache wins, and on 3.15 this job then builds packages from source.
@@ -219,7 +223,7 @@ jobs:
           UV_PYTHON: ${{ matrix.python }}
           # Lists the slowest tests and saves the time of every test.
           PYTEST_ADDOPTS: --durations=30 --junitxml=pytest-report.xml
-        run: make ${{ matrix.make_target }}
+        run: make ${{ matrix.database == 'Postgres' && 'test-postgres' || 'test' }}
 
       - name: Upload test timings
         if: always()
@@ -266,6 +270,7 @@ jobs:
           version: "0.13.6"
           python-version: "3.11"
           enable-cache: true
+          cache-dependency-glob: uv.lock
           save-cache: ${{ env.UV_SAVE_CACHE }}
 
       - name: Set Up Node
@@ -326,6 +331,7 @@ jobs:
           version: "0.13.6"
           python-version: "3.11"
           enable-cache: true
+          cache-dependency-glob: uv.lock
           save-cache: ${{ env.UV_SAVE_CACHE }}
 
       - name: Set Up Python
@@ -396,6 +402,11 @@ jobs:
         with:
           version: "0.13.6"
           enable-cache: true
+          # Release tooling installs its own tools with uv run --no-project.
+          cache-dependency-glob: |
+            .github/scripts/Makefile
+            .github/scripts/pyproject.toml
+            .python-version
           save-cache: ${{ env.UV_SAVE_CACHE }}
 
       - name: Static checks
@@ -435,6 +446,7 @@ jobs:
           version: "0.13.6"
           python-version: ${{ matrix.python }}
           enable-cache: true
+          cache-dependency-glob: uv.lock
           save-cache: ${{ env.UV_SAVE_CACHE }}
 
       - name: Set Up Python
