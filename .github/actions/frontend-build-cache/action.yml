@@ -1,0 +1,36 @@
+name: Frontend production build cache
+description: Look up a bundle before building it, or restore the prepared bundle for E2E.
+inputs:
+  lookup-only:
+    description: Producers look up the bundle. Consumers require an exact hit and restore it.
+    default: 'true'
+  cache-key:
+    description: Exact key to restore when lookup-only is false.
+    required: false
+outputs:
+  cache-key:
+    description: Cache key computed by the producer.
+    value: ${{ steps.key.outputs.key }}
+  cache-hit:
+    description: Whether the bundle exists for this checkout.
+    value: ${{ steps.cache.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    # export_version.py embeds the commit and whether its version tag points to HEAD.
+    - name: Compute frontend build cache key
+      id: key
+      if: inputs.lookup-only == 'true'
+      shell: bash
+      run: |
+        tags=$(git tag --points-at HEAD --list 'v*' --sort=refname | sha256sum | cut -d' ' -f1)
+        echo "key=python-build-v2-$RUNNER_OS-$RUNNER_ARCH-$GITHUB_SHA-$tags" >> "$GITHUB_OUTPUT"
+
+    - name: Look up or restore the frontend bundle
+      id: cache
+      uses: actions/cache/restore@v6
+      with:
+        path: lightly_studio_view/build
+        key: ${{ steps.key.outputs.key || inputs.cache-key }}
+        lookup-only: ${{ inputs.lookup-only }}
+        fail-on-cache-miss: ${{ inputs.lookup-only == 'false' }}
