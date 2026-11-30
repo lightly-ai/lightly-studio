@@ -17,7 +17,8 @@ env:
   UV_SAVE_CACHE: ${{ github.ref == 'refs/heads/main' }}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Each push checks only its own diff, so later pushes must let it finish.
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: true
 
   
