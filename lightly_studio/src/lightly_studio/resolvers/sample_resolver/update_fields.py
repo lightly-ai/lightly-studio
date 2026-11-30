@@ -43,6 +43,13 @@ def update_fields(
     table = _TABLES_BY_SAMPLE_TYPE.get(sample_type)
     if table is None:
         raise ValueError(f"Samples of type '{sample_type.value}' have no fields to set.")
+    # TODO(Iunir, 11/2026): Accept only the field names of the samples before an HTTP route uses it.
     for sample_id, fields in sample_fields:
-        session.execute(update(table).where(col(table.sample_id) == sample_id).values(**fields))
+        session.execute(
+            update(table)
+            .where(col(table.sample_id) == sample_id)
+            .values(**fields)
+            # A session sync scans all loaded rows for each sample. The caller sets the rows.
+            .execution_options(synchronize_session=False)
+        )
     session.commit()
