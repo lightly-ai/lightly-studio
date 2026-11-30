@@ -8,10 +8,10 @@ import { annotationIds } from '$lib/services/annotationIdMap';
 export const ANNOTATION_MOVE_GROUP_ID = 'annotation-move';
 
 /**
- * Adds the undo and redo of a move by copy. It re-creates the original in its source first, then deletes
- * the copy, so a failed step leaves both annotations instead of none. The re-created original
- * gets a new ID, and like the undo of a delete it has no confidence. The redo creates the copy
- * again and deletes the original in the same order.
+ * Adds the undo and redo of a move by copy. It re-creates the original in its source first,
+ * then deletes the copy, so a failed step leaves both annotations instead of none. The
+ * re-created original gets a new ID, and like the undo of a delete it has no confidence. The
+ * redo creates the copy again and deletes the original in the same order.
  */
 export const addAnnotationMoveToUndoStack = ({
     copy,

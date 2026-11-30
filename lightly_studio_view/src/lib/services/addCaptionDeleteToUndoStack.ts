@@ -24,7 +24,8 @@ export const addCaptionDeleteToUndoStack = ({
     const execute = async () => {
         const created = await createCaption({ parent_sample_id: parentSampleId, text });
         createdCaptionId = created.sample_id;
-        await refetch();
+        // The caption exists again, so a failed refresh must not keep the undo in the history.
+        await Promise.allSettled([refetch()]);
     };
 
     const redo = async () => {

@@ -375,7 +375,7 @@ describe('AnnotationsGrid', () => {
 
         expect(mocks.addReversibleAction).toHaveBeenCalledWith(
             expect.objectContaining({
-                description: 'label change for 2 annotations',
+                description: 'class change for 2 annotations',
                 groupId: 'annotation-label-change'
             })
         );

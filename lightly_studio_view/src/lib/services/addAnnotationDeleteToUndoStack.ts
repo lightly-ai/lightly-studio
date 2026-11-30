@@ -18,8 +18,7 @@ export const addAnnotationDeleteToUndoStack = ({
     addReversibleAction,
     createAnnotation,
     deleteAnnotation,
-    refetch,
-    onRestored
+    refetch
 }: {
     annotation: AnnotationView;
     labels: AnnotationLabelTable[];
@@ -31,8 +30,6 @@ export const addAnnotationDeleteToUndoStack = ({
     deleteAnnotation: (annotationId: string, annotationType: string) => Promise<void>;
     /** The undo and redo wait for a returned promise, so they are complete when the view is current. */
     refetch: () => unknown;
-    /** Receives the re-created annotation. It has a new ID. */
-    onRestored?: (annotation: AnnotationView) => void;
 }) => {
     const labelName = annotation.annotation_label.annotation_label_name;
     const label = labels.find((l) => l.annotation_label_name === labelName);
@@ -48,7 +45,6 @@ export const addAnnotationDeleteToUndoStack = ({
         const restored = await createAnnotation(annotationInput);
         // Later entries for this annotation must use the new ID.
         annotationIds.replace(annotationIds.resolve(annotation.sample_id), restored.sample_id);
-        onRestored?.(restored);
         // The annotation exists again, so a failed refresh must not keep the undo in the history.
         await Promise.allSettled([refetch()]);
     };

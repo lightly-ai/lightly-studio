@@ -57,7 +57,7 @@ export const addAnnotationLabelChangeToUndoStack = ({
     const count = annotations.length;
     addReversibleAction({
         id: `annotation-label-change-${Date.now()}`,
-        description: `label change for ${count} annotation${count > 1 ? 's' : ''}`,
+        description: `class change for ${count} annotation${count > 1 ? 's' : ''}`,
         execute,
         redo,
         timestamp: new Date(),

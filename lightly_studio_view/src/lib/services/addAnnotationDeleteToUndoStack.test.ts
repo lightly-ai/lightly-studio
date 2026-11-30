@@ -247,25 +247,4 @@ describe('addAnnotationDeleteToUndoStack', () => {
             ]);
         });
     });
-
-    it('passes the restored annotation to onRestored', async () => {
-        const addReversibleAction = vi.fn();
-        const onRestored = vi.fn();
-        addAnnotationDeleteToUndoStack({
-            annotation: mockAnnotation,
-            labels: mockLabels,
-            sources: mockSources,
-            addReversibleAction,
-            createAnnotation: vi
-                .fn()
-                .mockResolvedValue({ sample_id: 'restored-1' } as CreateAnnotationResponse),
-            deleteAnnotation: vi.fn(),
-            refetch: vi.fn(),
-            onRestored
-        });
-
-        await (addReversibleAction.mock.calls[0][0] as ReversibleAction).execute();
-
-        expect(onRestored).toHaveBeenCalledWith({ sample_id: 'restored-1' });
-    });
 });

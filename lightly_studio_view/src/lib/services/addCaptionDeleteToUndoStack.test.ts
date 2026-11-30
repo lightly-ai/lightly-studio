@@ -126,4 +126,20 @@ describe('addCaptionDeleteToUndoStack', () => {
         expect(createCaption).toHaveBeenCalledTimes(2);
         expect(deleteCaption.mock.calls).toEqual([['new-1'], ['new-2']]);
     });
+
+    it('does not fail the undo when the refresh after the create fails', async () => {
+        const addReversibleAction = vi.fn();
+        addCaptionDeleteToUndoStack({
+            text: 'A caption about a dog',
+            parentSampleId: 'sample-123',
+            addReversibleAction,
+            createCaption: vi.fn().mockResolvedValue({ sample_id: 'c1' } as CreateCaptionResponse),
+            deleteCaption: vi.fn(),
+            refetch: vi.fn().mockRejectedValue(new Error('refresh failed'))
+        });
+
+        const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
+
+        await expect(action.execute()).resolves.toBeUndefined();
+    });
 });

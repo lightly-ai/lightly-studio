@@ -47,17 +47,6 @@ describe('useDeleteAnnotationWithUndo', () => {
         expect(refetch).toHaveBeenCalled();
     });
 
-    it('passes onRestored to the undo', async () => {
-        const onRestored = vi.fn();
-        const { deleteWithUndo } = useDeleteAnnotationWithUndo(() => 'col-1');
-
-        await deleteWithUndo(annotation, vi.fn(), onRestored);
-
-        expect(mocks.addDeleteToUndoStack).toHaveBeenCalledWith(
-            expect.objectContaining({ onRestored })
-        );
-    });
-
     it('passes the delete to the undo for its redo', async () => {
         const { deleteWithUndo } = useDeleteAnnotationWithUndo(() => 'col-1');
 
