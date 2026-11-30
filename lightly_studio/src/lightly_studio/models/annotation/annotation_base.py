@@ -254,11 +254,12 @@ class AnnotationView(BaseModel):
         if parent_track_class_names is not None and parent_track_id is not None:
             parent_track_class_name = parent_track_class_names.get(parent_track_id)
 
+        annotation_type = annotation.annotation_type
         return cls(
             parent_sample_id=annotation.parent_sample_id,
             sample_id=annotation.sample_id,
             annotation_collection_id=annotation.sample.collection_id,
-            annotation_type=annotation.annotation_type,
+            annotation_type=annotation_type,
             confidence=annotation.confidence,
             order_value=order_value,
             created_at=annotation.created_at,
@@ -279,15 +280,15 @@ class AnnotationView(BaseModel):
             annotation_label=cls.AnnotationLabel(
                 annotation_label_name=annotation.annotation_label.annotation_label_name
             ),
-            # TODO(Michal, 11/2026): Read only the details of the annotation type. Each read of an
-            # unloaded details relationship runs one lazy SELECT.
+            # Check the type first. Each read of unloaded details runs a lazy SELECT.
             object_detection_details=ObjectDetectionAnnotationView(
                 x=annotation.object_detection_details.x,
                 y=annotation.object_detection_details.y,
                 width=annotation.object_detection_details.width,
                 height=annotation.object_detection_details.height,
             )
-            if annotation.object_detection_details
+            if annotation_type == AnnotationType.OBJECT_DETECTION
+            and annotation.object_detection_details
             else None,
             cuboid_3d_details=Cuboid3DAnnotationView(
                 frame_id=annotation.cuboid_3d_details.frame_id,
@@ -303,7 +304,7 @@ class AnnotationView(BaseModel):
                 sz=annotation.cuboid_3d_details.sz,
                 interpolated=annotation.cuboid_3d_details.interpolated,
             )
-            if annotation.cuboid_3d_details
+            if annotation_type == AnnotationType.CUBOID_3D and annotation.cuboid_3d_details
             else None,
             segmentation_details=SegmentationAnnotationView(
                 width=annotation.segmentation_details.width,
@@ -312,10 +313,11 @@ class AnnotationView(BaseModel):
                 y=annotation.segmentation_details.y,
                 segmentation_mask=annotation.segmentation_details.segmentation_mask,
             )
-            if annotation.segmentation_details
+            if annotation_type == AnnotationType.SEGMENTATION_MASK
+            and annotation.segmentation_details
             else None,
             polygon_details=PolygonAnnotationView.model_validate(annotation.polygon_details)
-            if annotation.polygon_details
+            if annotation_type == AnnotationType.POLYGON and annotation.polygon_details
             else None,
             tags=[
                 cls.AnnotationViewTag(tag_id=t.tag_id, name=t.name) for t in annotation.sample.tags
