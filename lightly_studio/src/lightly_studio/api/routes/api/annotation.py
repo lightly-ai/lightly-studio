@@ -10,6 +10,8 @@ from fastapi.params import Query
 from pydantic import BaseModel, Field
 from sqlmodel import col
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api import annotations as annotations_module
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND
@@ -309,6 +311,7 @@ class AnnotationUpdateInput(BaseModel):
 
 @annotations_router.put(
     "/annotations",
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
 )
 def update_annotations(
     session: SessionDep,
@@ -363,7 +366,10 @@ def get_annotation(
     )
 
 
-@annotations_router.delete("/annotations/{annotation_id}")
+@annotations_router.delete(
+    "/annotations/{annotation_id}",
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
+)
 def delete_annotation(
     session: SessionDep,
     # We need collection_id because generator doesn't include it
