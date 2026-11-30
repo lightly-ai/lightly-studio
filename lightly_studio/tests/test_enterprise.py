@@ -35,7 +35,7 @@ def _patch_env_vars(mocker: MockerFixture) -> None:
 
 @pytest.fixture
 def patch_db_connect(mocker: MockerFixture) -> MockType:
-    return mocker.patch.object(db_manager, "connect")
+    return mocker.patch.object(db_manager, "connect_without_migrations")
 
 
 def test_connect__success(mocker: MockerFixture, patch_db_connect: MockType) -> None:
@@ -498,7 +498,9 @@ def test_connect__tracks_attempted_but_not_established_when_db_connect_fails(
     }
     mocker.patch.object(requests, "get", return_value=mock_response)
     mocker.patch.object(
-        db_manager, "connect", side_effect=ConnectionError("PostgreSQL unavailable")
+        db_manager,
+        "connect_without_migrations",
+        side_effect=ConnectionError("PostgreSQL unavailable"),
     )
     mock_identify = mocker.patch.object(tracking, "identify")
     mock_track = mocker.patch.object(tracking, "track")

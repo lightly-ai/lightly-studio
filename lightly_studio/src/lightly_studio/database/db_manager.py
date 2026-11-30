@@ -42,6 +42,16 @@ class DatabaseBackend(str, Enum):
     POSTGRESQL = "postgresql"
 
 
+class SchemaSetup(str, Enum):
+    """What a new PostgreSQL engine does with the schema. DuckDB has no migrations."""
+
+    MIGRATE = "migrate"
+    """Create the database if necessary and apply the pending migrations."""
+
+    CHECK_HEAD = "check_head"
+    """Change nothing. Raise if the schema is not at the head revision of this package."""
+
+
 class DatabaseEngine:
     """Database engine wrapper."""
 
@@ -57,6 +67,7 @@ class DatabaseEngine:
         cleanup_existing: bool = False,
         must_exist: bool = False,
         single_threaded: bool = False,
+        schema_setup: SchemaSetup = SchemaSetup.MIGRATE,
     ) -> None:
         """Create a new instance of the DatabaseEngine.
 
@@ -66,10 +77,12 @@ class DatabaseEngine:
             cleanup_existing: If True, removes the existing database before use.
             must_exist: If True, raises FileNotFoundError when the database does not exist.
             single_threaded: If True, creates a single-threaded engine suitable for testing.
+            schema_setup: What a PostgreSQL engine does with the schema.
 
         Raises:
             FileNotFoundError: If must_exist is True and the database does not exist.
-            RuntimeError: If the DuckDB file is already open in another process.
+            RuntimeError: If the DuckDB file is already open in another process, or if
+                schema_setup is CHECK_HEAD and the schema is not at the head revision.
         """
         # Guards every access to the persistent session. A SQLAlchemy Session is not
         # thread-safe, and the session below is reached from many threads at once: FastAPI
@@ -145,11 +158,12 @@ class DatabaseEngine:
         # For DuckDB, create_engine will create the database file if it does not exist.
         # For Postgres, we need to create the database.
         if self._backend == DatabaseBackend.POSTGRESQL:
-            _initialize_postgres_schema(
+            _set_up_postgres_schema(
                 engine=self._engine,
                 engine_url=self._engine_url,
                 db_exists=db_exists,
                 cleanup_existing=cleanup_existing,
+                schema_setup=schema_setup,
             )
         else:
             _create_duckdb_schema(engine=self._engine, engine_url=self._engine_url)
@@ -312,6 +326,25 @@ def connect(
     set_engine(engine=engine)
 
 
+def connect_without_migrations(db_url: str) -> None:
+    """Set up the connection to a PostgreSQL database that a server owns.
+
+    Does not create the database and does not apply migrations. The client can have
+    fewer privileges than the server, and the server migrates the database.
+
+    Args:
+        db_url: Full PostgreSQL database URL.
+
+    Raises:
+        RuntimeError: If the schema of the database is not at the head revision of this
+            package.
+        NotImplementedError: If the Python client uses a remote transport.
+    """
+    _check_local()
+    engine = DatabaseEngine(engine_url=db_url, schema_setup=SchemaSetup.CHECK_HEAD)
+    set_engine(engine=engine)
+
+
 @contextmanager
 def session() -> Generator[Session, None, None]:
     """Create a short-lived database session. The session is autoclosed."""
@@ -367,6 +400,24 @@ def require_postgres_backend(session: Session) -> None:
             "This operation is only supported on the PostgreSQL backend. "
             f"Current backend: {backend.value}."
         )
+
+
+def _set_up_postgres_schema(
+    engine: Engine,
+    engine_url: str,
+    db_exists: bool,
+    cleanup_existing: bool,
+    schema_setup: SchemaSetup,
+) -> None:
+    if schema_setup == SchemaSetup.CHECK_HEAD:
+        db_migrations.ensure_database_at_head(engine=engine)
+        return
+    _initialize_postgres_schema(
+        engine=engine,
+        engine_url=engine_url,
+        db_exists=db_exists,
+        cleanup_existing=cleanup_existing,
+    )
 
 
 def _initialize_postgres_schema(

@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Segmentation masks exported to COCO and YouTube-VIS are no longer marked as crowd annotations. COCO evaluation tools now use them instead of ignoring them. Crowd annotations from imported COCO files are also exported as non-crowd.
 - COCO import reads RLE segmentation masks that are not marked as crowd annotations.
+- Python SDK: `ls.connect()` no longer changes the database schema of the server. If the installed lightly-studio version does not match the server, it stops with an error that tells you to install the matching version.
 
 ### Security
 - The GUI server no longer has an endpoint that sets cloud storage credentials without authentication.

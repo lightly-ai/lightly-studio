@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from importlib import metadata
 from pathlib import Path
 from typing import NamedTuple
 
@@ -97,6 +98,36 @@ def run_migrations(
         fn=command.upgrade,
         revision="head",
     )
+
+
+def ensure_database_at_head(engine: Engine) -> None:
+    """Raise unless the database is at the head revision of this package.
+
+    Reads only ``alembic_version`` of this package. The version tables of extensions are
+    in their own schemas and do not change the result.
+
+    Args:
+        engine: SQLAlchemy engine bound to the target database.
+
+    Raises:
+        RuntimeError: If the database has no revision, or a revision that is not the head
+            revision of this package.
+    """
+    with engine.connect() as connection:
+        database_revision = MigrationContext.configure(connection=connection).get_current_revision()
+    if database_revision is None:
+        raise RuntimeError(
+            "The database has no LightlyStudio schema. "
+            "Start the LightlyStudio server on this database first."
+        )
+    head_revision = get_head_revision()
+    if database_revision != head_revision:
+        client_version = metadata.version("lightly-studio")
+        raise RuntimeError(
+            f"Schema mismatch: the database has schema revision {database_revision}, "
+            f"this client (lightly-studio {client_version}) has {head_revision}. "
+            "Install the lightly-studio version that matches the server."
+        )
 
 
 def get_head_revision() -> str:
