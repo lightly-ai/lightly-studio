@@ -222,14 +222,7 @@ class TestDataset:
         # Check that an embedding was not created
         samples = dataset.query().to_list()
         assert len(samples) == 1
-        assert (
-            count_sample_embeddings(
-                session=dataset.session,
-                collection_id=dataset.collection_id,
-                sample_id=samples[0].sample_id,
-            )
-            == 0
-        )
+        assert count_sample_embeddings(session=dataset.session, sample_id=samples[0].sample_id) == 0
 
 
 def _get_input(

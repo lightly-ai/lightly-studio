@@ -35,10 +35,7 @@ class TestDataset:
         assert len(samples) == 2
         assert {s.file_name for s in samples} == {"image1.jpg", "image2.jpg"}
         assert all(
-            count_sample_embeddings(
-                session=dataset.session, collection_id=dataset.collection_id, sample_id=s.sample_id
-            )
-            == 1
+            count_sample_embeddings(session=dataset.session, sample_id=s.sample_id) == 1
             for s in samples
         )  # Embeddings should be generated
 
@@ -161,12 +158,7 @@ class TestDataset:
         # Check that an embedding was not created
         samples = list(dataset)
         assert all(
-            count_sample_embeddings(
-                session=dataset.session,
-                collection_id=dataset.collection_id,
-                sample_id=sample.sample_id,
-            )
-            == 0
+            count_sample_embeddings(session=dataset.session, sample_id=sample.sample_id) == 0
             for sample in samples
         )
 

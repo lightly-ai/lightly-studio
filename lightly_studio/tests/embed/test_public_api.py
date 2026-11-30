@@ -108,14 +108,7 @@ def test_register_default_embedder__embeds_added_images(tmp_path: Path) -> None:
     samples = dataset.query().to_list()
     assert len(samples) == 2
     for sample in samples:
-        assert (
-            count_sample_embeddings(
-                session=dataset.session,
-                collection_id=dataset.collection_id,
-                sample_id=sample.sample_id,
-            )
-            == 1
-        )
+        assert count_sample_embeddings(session=dataset.session, sample_id=sample.sample_id) == 1
         # The embedding is linked to the registered embedder's model.
         embeddings = sample_embedding_resolver.get_by_sample_ids(
             session=dataset.session,

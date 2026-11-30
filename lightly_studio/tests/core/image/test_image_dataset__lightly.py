@@ -48,10 +48,7 @@ class TestDataset:
         assert len(samples) == 2
         assert {s.file_name for s in samples} == {"image1.jpg", "image2.jpg"}
         assert all(
-            count_sample_embeddings(
-                session=dataset.session, collection_id=dataset.collection_id, sample_id=s.sample_id
-            )
-            == 1
+            count_sample_embeddings(session=dataset.session, sample_id=s.sample_id) == 1
             for s in samples
         )  # Embeddings should be generated
 
@@ -65,23 +62,26 @@ class TestDataset:
         assert annotation.class_name == "cat"
         assert pytest.approx(annotation.confidence) == 0.75
 
-        # Verify the second sample and annotation
-        annotation = samples[1].annotations[0]
+        # Verify the second sample and its annotations
+        annotations_by_class_name = {
+            annotation.class_name: annotation for annotation in samples[1].annotations
+        }
+        assert annotations_by_class_name.keys() == {"cat", "dog"}
+
+        annotation = annotations_by_class_name["cat"]
         assert isinstance(annotation, ObjectDetectionAnnotation)
         assert annotation.height == 100
         assert annotation.width == 100
         assert annotation.x == 200
         assert annotation.y == 200
-        assert annotation.class_name == "cat"
         assert pytest.approx(annotation.confidence) == 0.57
 
-        annotation = samples[1].annotations[1]
+        annotation = annotations_by_class_name["dog"]
         assert isinstance(annotation, ObjectDetectionAnnotation)
         assert annotation.height == 10
         assert annotation.width == 10
         assert annotation.x == 20
         assert annotation.y == 20
-        assert annotation.class_name == "dog"
         assert pytest.approx(annotation.confidence) == 0.99
 
     def test_add_samples_from_lightly__limit(

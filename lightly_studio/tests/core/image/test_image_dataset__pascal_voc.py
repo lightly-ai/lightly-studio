@@ -101,10 +101,7 @@ class TestImageDataset:
         assert samples[0].file_path_abs == str(image1_path)
         assert samples[1].file_path_abs == str(image2_path)
         assert all(
-            count_sample_embeddings(
-                session=dataset.session, collection_id=dataset.collection_id, sample_id=s.sample_id
-            )
-            == 1
+            count_sample_embeddings(session=dataset.session, sample_id=s.sample_id) == 1
             for s in samples
         )  # Embeddings should be generated
 
@@ -202,14 +199,7 @@ class TestImageDataset:
         sample = samples[0]
         assert sample.file_name == "image.jpg"
         assert sample.tags == {"test_split"}
-        assert (
-            count_sample_embeddings(
-                session=dataset.session,
-                collection_id=dataset.collection_id,
-                sample_id=sample.sample_id,
-            )
-            == 0
-        )
+        assert count_sample_embeddings(session=dataset.session, sample_id=sample.sample_id) == 0
 
     def test_add_samples_from_pascal_voc_segmentations__records_broken_image(
         self,

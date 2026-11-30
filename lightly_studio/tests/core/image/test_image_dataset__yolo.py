@@ -71,10 +71,7 @@ class TestDataset:
         assert len(samples) == 2
         assert {s.file_name for s in samples} == {"image1.jpg", "image2.jpg"}
         assert all(
-            count_sample_embeddings(
-                session=dataset.session, collection_id=dataset.collection_id, sample_id=s.sample_id
-            )
-            == 1
+            count_sample_embeddings(session=dataset.session, sample_id=s.sample_id) == 1
             for s in samples
         )  # Embeddings should be generated
 
@@ -458,14 +455,7 @@ class TestDataset:
         # No embedding should be created
         samples = list(dataset)
         assert len(samples) == 1
-        assert (
-            count_sample_embeddings(
-                session=dataset.session,
-                collection_id=dataset.collection_id,
-                sample_id=samples[0].sample_id,
-            )
-            == 0
-        )
+        assert count_sample_embeddings(session=dataset.session, sample_id=samples[0].sample_id) == 0
 
     def test_add_samples_from_yolo__records_broken_image(
         self,

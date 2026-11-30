@@ -50,12 +50,7 @@ class TestDataset:
         }
         # Check that embeddings were created
         assert all(
-            count_sample_embeddings(
-                session=dataset.session,
-                collection_id=dataset.collection_id,
-                sample_id=sample.sample_id,
-            )
-            == 1
+            count_sample_embeddings(session=dataset.session, sample_id=sample.sample_id) == 1
             for sample in samples
         )
 
@@ -208,14 +203,7 @@ class TestDataset:
         # Check that embeddings were not created
         samples = dataset.query().to_list()
         assert len(samples) == 1
-        assert (
-            count_sample_embeddings(
-                session=dataset.session,
-                collection_id=dataset.collection_id,
-                sample_id=samples[0].sample_id,
-            )
-            == 0
-        )
+        assert count_sample_embeddings(session=dataset.session, sample_id=samples[0].sample_id) == 0
 
     def test_dataset_add_images_from_path__embedder_dimension_mismatch(
         self,
@@ -350,9 +338,7 @@ def _patch_registry(mocker: Mocker, embedder: RandomEmbedder) -> None:
 def _embedding_count_by_file_name(dataset: ImageDataset) -> dict[str, int]:
     return {
         sample.file_name: count_sample_embeddings(
-            session=dataset.session,
-            collection_id=dataset.collection_id,
-            sample_id=sample.sample_id,
+            session=dataset.session, sample_id=sample.sample_id
         )
         for sample in dataset.query().to_list()
     }

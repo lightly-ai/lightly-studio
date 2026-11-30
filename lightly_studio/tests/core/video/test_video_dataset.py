@@ -592,14 +592,7 @@ class TestDataset:
 
         # Verify embeddings were created
         videos = list(dataset)
-        assert (
-            count_sample_embeddings(
-                session=dataset.session,
-                collection_id=dataset.collection_id,
-                sample_id=videos[0].sample_id,
-            )
-            == 1
-        )
+        assert count_sample_embeddings(session=dataset.session, sample_id=videos[0].sample_id) == 1
 
     def test_add_videos_from_youtube_vis__invalid_file(
         self,
