@@ -148,6 +148,7 @@ describe('BreadcrumbHeaderActions', () => {
         await fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
 
         expect(mocks.undo).toHaveBeenCalledOnce();
+        expect(mocks.redo).not.toHaveBeenCalled();
     });
 
     it('runs undo when Cmd+Z is pressed', async () => {

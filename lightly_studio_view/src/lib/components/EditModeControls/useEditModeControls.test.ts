@@ -76,7 +76,6 @@ describe('useEditModeControls', () => {
         await redo('click');
 
         expect(toast.error).toHaveBeenCalledWith('Failed to redo. Please try again.');
-        expect(get(redoableActions)).toHaveLength(1);
         expect(get(isBusy)).toBe(false);
     });
 

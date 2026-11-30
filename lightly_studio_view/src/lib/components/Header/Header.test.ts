@@ -375,6 +375,23 @@ describe('Header', () => {
         });
     });
 
+    describe('Undo shortcut', () => {
+        it('calls undo once for one Ctrl+Z press', async () => {
+            const { undoSpy, redoSpy, collection } = setup({
+                isEditingMode: true,
+                reversibleActions: [
+                    { id: 'a', description: 'Action', execute: vi.fn(), timestamp: new Date() }
+                ]
+            });
+            render(Header, { props: { collection } });
+
+            await fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+
+            expect(undoSpy).toHaveBeenCalledOnce();
+            expect(redoSpy).not.toHaveBeenCalled();
+        });
+    });
+
     describe('Redo button', () => {
         const redoableAction = {
             id: 'redo-action',

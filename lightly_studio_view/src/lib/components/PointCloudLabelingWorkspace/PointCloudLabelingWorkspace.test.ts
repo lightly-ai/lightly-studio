@@ -150,7 +150,9 @@ vi.mock('$lib/hooks/useGlobalStorage', async () => {
             reversibleActions: writable([
                 { id: 'move-cuboid', description: 'Move cuboid', execute: vi.fn() }
             ]),
-            undo
+            redoableActions: writable([]),
+            undo,
+            redo: vi.fn()
         })
     };
 });
