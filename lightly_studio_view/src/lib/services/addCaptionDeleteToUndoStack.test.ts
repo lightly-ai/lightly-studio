@@ -10,6 +10,7 @@ describe('addCaptionDeleteToUndoStack', () => {
     it('should add a reversible action to the undo stack', () => {
         const addReversibleAction = vi.fn();
         const createCaption = vi.fn().mockResolvedValue({} as CreateCaptionResponse);
+        const deleteCaption = vi.fn().mockResolvedValue(undefined);
         const refetch = vi.fn();
 
         addCaptionDeleteToUndoStack({
@@ -17,19 +18,21 @@ describe('addCaptionDeleteToUndoStack', () => {
             parentSampleId: 'sample-123',
             addReversibleAction,
             createCaption,
+            deleteCaption,
             refetch
         });
 
         expect(addReversibleAction).toHaveBeenCalledTimes(1);
         const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
         expect(action.id).toContain('caption-delete-sample-123');
-        expect(action.description).toBe('Undo delete caption');
+        expect(action.description).toBe('delete caption');
         expect(action.groupId).toBe(CAPTION_DELETE_GROUP_ID);
     });
 
     it('should call createCaption with the original text and parentSampleId when execute is called', async () => {
         const addReversibleAction = vi.fn();
         const createCaption = vi.fn().mockResolvedValue({} as CreateCaptionResponse);
+        const deleteCaption = vi.fn().mockResolvedValue(undefined);
         const refetch = vi.fn();
 
         addCaptionDeleteToUndoStack({
@@ -37,6 +40,7 @@ describe('addCaptionDeleteToUndoStack', () => {
             parentSampleId: 'sample-123',
             addReversibleAction,
             createCaption,
+            deleteCaption,
             refetch
         });
 
@@ -53,6 +57,7 @@ describe('addCaptionDeleteToUndoStack', () => {
     it('should handle an empty caption text', async () => {
         const addReversibleAction = vi.fn();
         const createCaption = vi.fn().mockResolvedValue({} as CreateCaptionResponse);
+        const deleteCaption = vi.fn().mockResolvedValue(undefined);
         const refetch = vi.fn();
 
         addCaptionDeleteToUndoStack({
@@ -60,6 +65,7 @@ describe('addCaptionDeleteToUndoStack', () => {
             parentSampleId: 'sample-123',
             addReversibleAction,
             createCaption,
+            deleteCaption,
             refetch
         });
 
@@ -71,5 +77,53 @@ describe('addCaptionDeleteToUndoStack', () => {
             text: ''
         });
         expect(refetch).toHaveBeenCalled();
+    });
+
+    it('redo deletes the caption the undo re-created', async () => {
+        const addReversibleAction = vi.fn();
+        const createCaption = vi.fn().mockResolvedValue({ sample_id: 'new-1' });
+        const deleteCaption = vi.fn().mockResolvedValue(undefined);
+        const refetch = vi.fn();
+        addCaptionDeleteToUndoStack({
+            text: 'a',
+            parentSampleId: 'sample-123',
+            addReversibleAction,
+            createCaption,
+            deleteCaption,
+            refetch
+        });
+        const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
+
+        await action.execute();
+        await action.redo!();
+
+        expect(deleteCaption).toHaveBeenCalledExactlyOnceWith('new-1');
+        expect(refetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('undo, redo, undo, redo creates twice and deletes both created IDs in order', async () => {
+        const addReversibleAction = vi.fn();
+        const createCaption = vi
+            .fn()
+            .mockResolvedValueOnce({ sample_id: 'new-1' })
+            .mockResolvedValueOnce({ sample_id: 'new-2' });
+        const deleteCaption = vi.fn().mockResolvedValue(undefined);
+        addCaptionDeleteToUndoStack({
+            text: 'a',
+            parentSampleId: 'sample-123',
+            addReversibleAction,
+            createCaption,
+            deleteCaption,
+            refetch: vi.fn()
+        });
+        const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
+
+        await action.execute();
+        await action.redo!();
+        await action.execute();
+        await action.redo!();
+
+        expect(createCaption).toHaveBeenCalledTimes(2);
+        expect(deleteCaption.mock.calls).toEqual([['new-1'], ['new-2']]);
     });
 });

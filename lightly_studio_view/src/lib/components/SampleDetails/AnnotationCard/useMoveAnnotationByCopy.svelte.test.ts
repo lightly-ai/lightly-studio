@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { annotationIds } from '$lib/services/annotationIdMap';
 import { useMoveAnnotationByCopy } from './useMoveAnnotationByCopy.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -47,6 +48,7 @@ const box: AnnotationView = {
 describe('useMoveAnnotationByCopy', () => {
     beforeEach(() => {
         vi.resetAllMocks();
+        annotationIds.reset();
         mocks.labels = [{ annotation_label_name: 'car', annotation_label_id: 'class' }];
         mocks.sources = [{ collection_id: 'predictions', name: 'predictions' }];
         mocks.undoActions = [];
