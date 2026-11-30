@@ -2,26 +2,34 @@ from __future__ import annotations
 
 import io
 import json
+import shutil
+import tempfile
 import zipfile
-from uuid import uuid4
+from pathlib import Path
+from uuid import UUID, uuid4
 
+import pytest
 from fastapi.testclient import TestClient
+from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.api.app import app
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_BAD_REQUEST,
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_OK,
 )
+from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.export_format import ExportFormat
 from lightly_studio.models.export_task import ExportSamplesBody
 from lightly_studio.models.query_expr import FieldRef
 from lightly_studio.models.sample_query import SampleQueryRequest, SortKey
+from lightly_studio.resolvers import export_job_resolver
 from tests.helpers_resolvers import create_collection, create_image
 
 
-def test_v1_create_export(test_client: TestClient, db_session: Session) -> None:
+def test_v1_create_export(media_test_client: TestClient, db_session: Session) -> None:
     collection_id = create_collection(session=db_session).collection_id
     for path, width in [("/a.png", 300), ("/b.png", 100), ("/c.png", 200)]:
         create_image(
@@ -34,9 +42,9 @@ def test_v1_create_export(test_client: TestClient, db_session: Session) -> None:
     )
     url = f"/api/v1/collections/{collection_id}/exports"
 
-    export_key = test_client.post(url, json=body.model_dump(mode="json")).json()["export_key"]
-    download = test_client.get(f"{url}/{export_key}")
-    second_download = test_client.get(f"{url}/{export_key}")
+    export_key = media_test_client.post(url, json=body.model_dump(mode="json")).json()["export_key"]
+    download = media_test_client.get(f"{url}/{export_key}")
+    second_download = media_test_client.get(f"{url}/{export_key}")
 
     assert download.headers["content-type"] == "application/json"
     assert download.headers["content-disposition"] == "attachment; filename=coco_export.json"
@@ -45,23 +53,29 @@ def test_v1_create_export(test_client: TestClient, db_session: Session) -> None:
     assert second_download.status_code == HTTP_STATUS_NOT_FOUND
 
 
-def test_v1_create_export__folder(test_client: TestClient, db_session: Session) -> None:
+def test_v1_create_export__folder(
+    mocker: MockerFixture, media_test_client: TestClient, db_session: Session
+) -> None:
     collection_id = create_collection(session=db_session).collection_id
     create_image(session=db_session, collection_id=collection_id)
     body = ExportSamplesBody(
         request=SampleQueryRequest(), export_format=ExportFormat.OBJECT_DETECTION_YOLO
     )
     url = f"/api/v1/collections/{collection_id}/exports"
+    mkdtemp = mocker.spy(tempfile, "mkdtemp")
 
-    created = test_client.post(url, json=body.model_dump(mode="json"))
-    download = test_client.get(f"{url}/{created.json()['export_key']}")
+    created = media_test_client.post(url, json=body.model_dump(mode="json"))
+    download = media_test_client.get(f"{url}/{created.json()['export_key']}")
 
     assert download.headers["content-type"] == "application/zip"
     with zipfile.ZipFile(io.BytesIO(download.content)) as archive:
         assert "yolo/data.yaml" in archive.namelist()
+    assert not Path(mkdtemp.spy_return).exists()
 
 
-def test_v1_create_export__video_collection(test_client: TestClient, db_session: Session) -> None:
+def test_v1_create_export__video_collection(
+    media_test_client: TestClient, db_session: Session
+) -> None:
     collection_id = create_collection(
         session=db_session, sample_type=SampleType.VIDEO
     ).collection_id
@@ -69,7 +83,7 @@ def test_v1_create_export__video_collection(test_client: TestClient, db_session:
         request=SampleQueryRequest(), export_format=ExportFormat.OBJECT_DETECTION_COCO
     )
 
-    response = test_client.post(
+    response = media_test_client.post(
         f"/api/v1/collections/{collection_id}/exports", json=body.model_dump(mode="json")
     )
 
@@ -77,25 +91,63 @@ def test_v1_create_export__video_collection(test_client: TestClient, db_session:
     assert "is not an image collection" in response.json()["error"]
 
 
-def test_v1_download_export__other_collection(test_client: TestClient, db_session: Session) -> None:
+def test_v1_download_export__other_collection(
+    media_test_client: TestClient, db_session: Session
+) -> None:
     collection_id = create_collection(session=db_session).collection_id
     other_id = create_collection(session=db_session).collection_id
     body = ExportSamplesBody(
         request=SampleQueryRequest(), export_format=ExportFormat.CLASSIFICATION_CSV
     )
     url = f"/api/v1/collections/{collection_id}/exports"
-    export_key = test_client.post(url, json=body.model_dump(mode="json")).json()["export_key"]
+    export_key = media_test_client.post(url, json=body.model_dump(mode="json")).json()["export_key"]
 
-    other = test_client.get(f"/api/v1/collections/{other_id}/exports/{export_key}")
-    own = test_client.get(f"{url}/{export_key}")
+    other = media_test_client.get(f"/api/v1/collections/{other_id}/exports/{export_key}")
+    own = media_test_client.get(f"{url}/{export_key}")
 
     assert other.status_code == HTTP_STATUS_NOT_FOUND
     assert own.status_code == HTTP_STATUS_OK
 
 
-def test_v1_download_export__unknown_key(test_client: TestClient, db_session: Session) -> None:
+def test_v1_download_export__unknown_key(
+    media_test_client: TestClient, db_session: Session
+) -> None:
     collection_id = create_collection(session=db_session).collection_id
 
-    response = test_client.get(f"/api/v1/collections/{collection_id}/exports/{uuid4()}")
+    response = media_test_client.get(f"/api/v1/collections/{collection_id}/exports/{uuid4()}")
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_v1_download_export__short_lived_sessions() -> None:
+    collection_id = create_collection(session=db_manager.persistent_session()).collection_id
+    body = ExportSamplesBody(
+        request=SampleQueryRequest(), export_format=ExportFormat.CLASSIFICATION_CSV
+    )
+    client = TestClient(app)
+    url = f"/api/v1/collections/{collection_id}/exports"
+    export_key = client.post(url, json=body.model_dump(mode="json")).json()["export_key"]
+
+    download = client.get(f"{url}/{export_key}")
+
+    assert download.status_code == HTTP_STATUS_OK
+
+
+def test_v1_download_export__zip_fails(
+    mocker: MockerFixture, media_test_client: TestClient, db_session: Session
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    body = ExportSamplesBody(
+        request=SampleQueryRequest(), export_format=ExportFormat.OBJECT_DETECTION_YOLO
+    )
+    url = f"/api/v1/collections/{collection_id}/exports"
+    mkdtemp = mocker.spy(tempfile, "mkdtemp")
+    export_key = media_test_client.post(url, json=body.model_dump(mode="json")).json()["export_key"]
+    mocker.patch.object(shutil, "make_archive", side_effect=OSError("disk full"))
+
+    with pytest.raises(OSError, match="disk full"):
+        media_test_client.get(f"{url}/{export_key}")
+
+    assert not Path(mkdtemp.spy_return).exists()
+    assert export_job_resolver.get(session=db_session, export_key=UUID(export_key)) is None
