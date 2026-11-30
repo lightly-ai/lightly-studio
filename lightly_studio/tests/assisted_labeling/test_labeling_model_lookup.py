@@ -137,6 +137,22 @@ def test_get_runner_snapshot__registered_model_wins(
     assert build_client.call_count == 0
 
 
+def test_get_runner_snapshot__loading_registered_model_wins(
+    registry: LabelingModelRegistry, mocker: MockerFixture
+) -> None:
+    loading_model = StubLabelingModel(model_id="detector")
+    loading_model.is_ready = False
+    registry.register(model=loading_model)
+    build_client = _serve(mocker=mocker, model_id="detector")
+    saved = [RemoteLabelingModelConfig(dataset_id=DATASET_ID, model_id="detector", url=URL)]
+
+    snapshot = labeling_model_lookup.get_runner_snapshot(saved_models=saved)
+
+    assert snapshot.runners == []
+    assert snapshot.has_loading_models
+    assert build_client.call_count == 0
+
+
 @pytest.mark.usefixtures("registry")
 def test_get_runner_snapshot__skips_unavailable_server(
     mocker: MockerFixture, caplog: pytest.LogCaptureFixture

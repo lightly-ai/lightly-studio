@@ -61,12 +61,12 @@ def get_runner_snapshot(
     Args:
         saved_models: The labeling servers that the dataset saves.
     """
-    models = labeling_model_registry.get_registry().list_models()
-    results = [_create_runner_if_ready(model=model) for model in models]
+    registry = labeling_model_registry.get_registry()
+    results = [_create_runner_if_ready(model=model) for model in registry.list_models()]
     runners = [result for result in results if not isinstance(result, _NotRunnable)]
-    registered_ids = {runner.model_id for runner in runners}
     for config in saved_models:
-        if config.model_id in registered_ids:
+        # A registered model that cannot run still wins in `get_runner`.
+        if registry.get(model_id=config.model_id) is not None:
             continue
         try:
             runners.append(remote_runner_cache.get_cache().get(config=config))
