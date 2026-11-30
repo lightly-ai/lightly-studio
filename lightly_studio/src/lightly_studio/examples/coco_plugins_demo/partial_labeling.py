@@ -29,8 +29,13 @@ def make_partially_labeled_dataset(
         raise ValueError("ratio must be between 0 and 1")
 
     samples = list(dataset)
-    samples_with_annotations = [sample for sample in samples if sample.annotations]
-    samples_without_annotations = [sample for sample in samples if not sample.annotations]
+    annotations_by_sample_id = {sample.sample_id: sample.annotations for sample in samples}
+    samples_with_annotations = [
+        sample for sample in samples if annotations_by_sample_id[sample.sample_id]
+    ]
+    samples_without_annotations = [
+        sample for sample in samples if not annotations_by_sample_id[sample.sample_id]
+    ]
 
     rng = random.Random(seed)
     num_unlabeled = int(len(samples_with_annotations) * ratio)
@@ -40,13 +45,10 @@ def make_partially_labeled_dataset(
 
     for sample in samples:
         if sample.sample_id in unlabeled_sample_ids:
-            annotation_ids = [
-                annotation.annotation_base.sample_id for annotation in sample.annotations
-            ]
-            for annotation_id in annotation_ids:
+            for annotation in annotations_by_sample_id[sample.sample_id]:
                 annotation_resolver.delete_annotation(
                     session=dataset.session,
-                    annotation_id=annotation_id,
+                    annotation_id=annotation.annotation_id,
                 )
             sample.add_tag(TAG_UNLABELED)
         else:

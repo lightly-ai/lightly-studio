@@ -37,11 +37,14 @@ def test_post() -> None:
     sent: list[httpx.Request] = []
     client = _client(status_code=200, body={"tag_id": "1"}, sent=sent)
 
-    body = http_requests.post(client=client, path="/tags", body={"name": "cat"})
+    body = http_requests.post(
+        client=client, path="/tags", body={"name": "cat"}, timeout=httpx.Timeout(timeout=7.0)
+    )
 
     assert body == {"tag_id": "1"}
     assert sent[0].url.path == "/api/v1/tags"
     assert json.loads(sent[0].content) == {"name": "cat"}
+    assert sent[0].extensions["timeout"]["read"] == 7.0
 
 
 def test_post__no_content__returns_none() -> None:
@@ -68,6 +71,27 @@ def test_post__rejected__raises(status_code: int, body: object, message: str) ->
 def test_post__server_error__raises() -> None:
     with pytest.raises(httpx.HTTPStatusError):
         http_requests.post(client=_client(status_code=500, body={}), path="/x", body={})
+
+
+def test_stream() -> None:
+    sent: list[httpx.Request] = []
+    client = _client(status_code=200, body=b"a,b", sent=sent)
+
+    timeout = httpx.Timeout(timeout=7.0)
+    with http_requests.stream(client=client, path="/exports/1", timeout=timeout) as response:
+        assert response.read() == b"a,b"
+    assert sent[0].url.path == "/api/v1/exports/1"
+    assert sent[0].extensions["timeout"]["read"] == 7.0
+
+
+def test_stream__rejected__raises() -> None:
+    client = _client(status_code=400, body={"error": "bad format"})
+
+    with (
+        pytest.raises(ValueError, match="bad format"),
+        http_requests.stream(client=client, path="/x"),
+    ):
+        pass
 
 
 def _client(

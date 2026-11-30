@@ -62,11 +62,11 @@ export class SampleDetailsPage {
         await this.page.getByTestId('breadcrumb-edit-button').click();
     }
 
-    getAnnotationBoxByLabel(label: string) {
+    getAnnotationShapeByLabel(label: string) {
         // Match `data-annotation-label` (always rendered), not the `data-label` text overlay that
         // only appears when the "show annotation text labels" setting is on.
         return this.page.locator(
-            `[data-testid="selectable-svg-group"] [data-annotation-label="${label}"] [data-testid="annotation_box"]`
+            `[data-testid="selectable-svg-group"] [data-annotation-label="${label}"] :is([data-testid="annotation_box"], [data-testid="annotation_polygon"])`
         );
     }
 

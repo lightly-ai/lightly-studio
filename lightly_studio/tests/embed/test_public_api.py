@@ -24,7 +24,12 @@ from lightly_studio.embed import embed_samples, embedder_registry, public_api
 from lightly_studio.embed.embedder_registry import EmbedderRegistry
 from lightly_studio.embed.remote import connection
 from lightly_studio.embed.remote.errors import RemoteEmbedderConfigError
-from lightly_studio.resolvers import collection_embedding_model_resolver, embedding_model_resolver
+from lightly_studio.resolvers import (
+    collection_embedding_model_resolver,
+    embedding_model_resolver,
+    sample_embedding_resolver,
+)
+from tests.helpers_resolvers import count_sample_embeddings
 
 _EMBEDDING_DIMENSION = 7
 
@@ -103,10 +108,14 @@ def test_register_default_embedder__embeds_added_images(tmp_path: Path) -> None:
     samples = dataset.query().to_list()
     assert len(samples) == 2
     for sample in samples:
-        embeddings = sample.sample_table.embeddings
-        assert len(embeddings) == 1
+        assert count_sample_embeddings(session=dataset.session, sample_id=sample.sample_id) == 1
         # The embedding is linked to the registered embedder's model.
-        assert embeddings[0].embedding_model_id == default_model.embedding_model_id
+        embeddings = sample_embedding_resolver.get_by_sample_ids(
+            session=dataset.session,
+            sample_ids=[sample.sample_id],
+            embedding_model_id=default_model.embedding_model_id,
+        )
+        assert len(embeddings) == 1
         # The vector comes from the registered embedder: its dimension and value.
         assert embeddings[0].embedding.shape == (_EMBEDDING_DIMENSION,)
         assert np.array_equal(embeddings[0].embedding, np.ones(_EMBEDDING_DIMENSION))

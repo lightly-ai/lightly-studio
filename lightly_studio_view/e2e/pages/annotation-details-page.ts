@@ -1,5 +1,8 @@
 import { type Page, expect } from '@playwright/test';
 
+// An annotation draws a box, or a polygon for a polygon annotation.
+const ANNOTATION_SHAPE = '[data-testid="annotation_box"], [data-testid="annotation_polygon"]';
+
 export class AnnotationDetailsPage {
     constructor(public readonly page: Page) {
         this.page = page;
@@ -17,7 +20,7 @@ export class AnnotationDetailsPage {
         await expect(this.getSampleName()).toBeVisible({
             timeout: 10000
         });
-        await expect(this.getAnnotationBox()).toBeVisible({
+        await expect(this.getAnnotationShape()).toBeVisible({
             timeout: 10000
         });
     }
@@ -38,8 +41,8 @@ export class AnnotationDetailsPage {
         return this.page.getByTestId('sample-metadata-filepath');
     }
 
-    getAnnotationBoxes() {
-        return this.page.getByTestId('annotation_box');
+    getAnnotationShapes() {
+        return this.page.locator(ANNOTATION_SHAPE);
     }
 
     getAnnotationDeleteButton() {
@@ -238,19 +241,19 @@ export class AnnotationDetailsPage {
         await this.page.waitForTimeout(400);
     }
 
-    getAnnotationBox() {
+    getAnnotationShape() {
         const annotationId = this.getCurrentAnnotationId();
         if (annotationId) {
             return this.page
                 .locator(`[data-annotation-id="${annotationId}"]`)
-                .getByTestId('annotation_box')
+                .locator(ANNOTATION_SHAPE)
                 .first();
         }
-        return this.page.getByTestId('annotation_box').first();
+        return this.getAnnotationShapes().first();
     }
 
     async getAnnotationBoxCenterX() {
-        const box = await this.getAnnotationBox().boundingBox();
+        const box = await this.getAnnotationShape().boundingBox();
         if (!box) {
             throw new Error('Annotation box bounding box is not available');
         }
@@ -258,7 +261,7 @@ export class AnnotationDetailsPage {
     }
 
     async dragAnnotationBox(deltaX: number, deltaY: number) {
-        const box = await this.getAnnotationBox().boundingBox();
+        const box = await this.getAnnotationShape().boundingBox();
         if (!box) {
             throw new Error('Annotation box bounding box is not available');
         }
