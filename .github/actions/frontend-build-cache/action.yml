@@ -26,9 +26,9 @@ runs:
         tags=$(git tag --points-at HEAD --list 'v*' --sort=refname | sha256sum | cut -d' ' -f1)
         echo "key=python-build-v2-$RUNNER_OS-$RUNNER_ARCH-$GITHUB_SHA-$tags" >> "$GITHUB_OUTPUT"
 
-    - name: Cache frontend bundle
+    - name: Look up or restore the frontend bundle
       id: cache
-      uses: actions/cache@v6
+      uses: actions/cache/restore@v6
       with:
         path: lightly_studio_view/build
         key: ${{ steps.key.outputs.key || inputs.cache-key }}

@@ -126,7 +126,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
         with:
-          fetch-tags: true
+          fetch-tags: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
           submodules: recursive
 
       - name: Cache build
@@ -194,6 +194,13 @@ jobs:
         if: steps.cache-build.outputs.cache-hit != 'true'
         working-directory: lightly_studio_view
         run: npm run build
+
+      - name: Save frontend build for E2E
+        if: steps.cache-build.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: lightly_studio_view/build
+          key: ${{ steps.cache-build.outputs.cache-key }}
 
   prepare-general:
     name: Prepare General DuckDB fixture
