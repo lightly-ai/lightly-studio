@@ -98,6 +98,7 @@ class TestTransportImageDatasetEvaluate:
         assert {sample.width for sample in query} == {20, 30}
         transport_evaluate.assert_called_once()
 
+    @pytest.mark.filterwarnings("ignore:filter_by_sample_ids is deprecated:DeprecationWarning")
     @pytest.mark.parametrize(
         ("method_name", "default_config"),
         [
