@@ -49,11 +49,11 @@ class TestRecordImageSample:
 
     def test_tags__set(self, mocker: MockerFixture) -> None:
         tag_transport = _patch_tag_transport(mocker=mocker)
+        tag_transport.get_names_by_sample_ids.return_value = {SAMPLE_ID: ["cat"]}
         sample = RecordImageSample(record=_record(tags=["cat"]))
 
         sample.tags = ["dog"]
 
-        assert sample.tags == {"dog"}
         tag_transport.add_to_samples.assert_called_once_with(
             collection_id=COLLECTION_ID, tag_name="dog", sample_ids=[SAMPLE_ID]
         )

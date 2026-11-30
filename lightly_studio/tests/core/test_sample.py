@@ -100,17 +100,44 @@ class TestSample:
 
     def test_tags__set(self, mocker: MockerFixture) -> None:
         transport = helpers.patch_transport(mocker=mocker)
-        plain_sample = Sample(record=_record(tags=["cat"]))
+        transport.tags.get_names_by_sample_ids.return_value = {SAMPLE_ID: ["cat"]}
+        plain_sample = Sample(record=_record())
 
         plain_sample.tags = ["dog"]
 
-        assert plain_sample.tags == {"dog"}
         transport.tags.add_to_samples.assert_called_once_with(
             collection_id=COLLECTION_ID, tag_name="dog", sample_ids=[SAMPLE_ID]
         )
         transport.tags.remove_from_samples.assert_called_once_with(
             collection_id=COLLECTION_ID, tag_name="cat", sample_ids=[SAMPLE_ID]
         )
+        transport.tags.get_names_by_sample_ids.return_value = {SAMPLE_ID: ["dog"]}
+        assert plain_sample.tags == {"dog"}
+
+    def test_tags__set_with_old_local_copy(self, mocker: MockerFixture) -> None:
+        transport = helpers.patch_transport(mocker=mocker)
+        transport.tags.get_names_by_sample_ids.return_value = {SAMPLE_ID: ["cat", "dog"]}
+        plain_sample = Sample(record=_record(tags=["cat"]))
+
+        plain_sample.tags = []
+
+        removed_tags = {
+            call.kwargs["tag_name"] for call in transport.tags.remove_from_samples.call_args_list
+        }
+        assert removed_tags == {"cat", "dog"}
+
+    def test_tags__set_after_add_tag_in_batch(self, persistent_session: Session) -> None:
+        collection = create_collection(session=persistent_session)
+        image = create_image(session=persistent_session, collection_id=collection.collection_id)
+        image_sample = ImageSample(inner=image)
+        assert image_sample.tags == set()
+
+        with sample_writes.batch(transport=active_transport.get_transport()):
+            image_sample.add_tag("cat")
+            image_sample.tags = ["cat"]
+
+        assert ImageSample(inner=image).tags == {"cat"}
+        assert image_sample.tags == {"cat"}
 
     def test_add_tag__write_fails(self, mocker: MockerFixture) -> None:
         transport = helpers.patch_transport(mocker=mocker)
@@ -120,6 +147,22 @@ class TestSample:
         with pytest.raises(NotImplementedError):
             plain_sample.add_tag("dog")
         assert plain_sample.tags == {"cat"}
+
+    def test_add_tag__batch_fails(self, persistent_session: Session) -> None:
+        collection = create_collection(session=persistent_session)
+        image = create_image(session=persistent_session, collection_id=collection.collection_id)
+        image_sample = ImageSample(inner=image)
+        assert image_sample.tags == set()
+
+        def add_tag_and_fail() -> None:
+            with sample_writes.batch(transport=active_transport.get_transport()):
+                image_sample.add_tag("cat")
+                raise ValueError("stop")
+
+        with pytest.raises(ValueError, match="stop"):
+            add_tag_and_fail()
+
+        assert image_sample.tags == set()
 
     def test_captions__from_record(self, mocker: MockerFixture) -> None:
         transport = helpers.patch_transport(mocker=mocker)
@@ -161,7 +204,9 @@ class TestSample:
 
     def test_captions__set(self, mocker: MockerFixture) -> None:
         transport = helpers.patch_transport(mocker=mocker)
-        plain_sample = Sample(record=_record(captions=[_caption(text="a cat")]))
+        transport.captions.get.return_value = [_caption(text="a cat")]
+        # The local copy is old: the setter must delete the stored caption.
+        plain_sample = Sample(record=_record(captions=[]))
 
         plain_sample.captions = ["a dog"]
 
@@ -179,6 +224,17 @@ class TestSample:
 
         assert [annotation.annotation_id for annotation in annotations] == [helpers.ANNOTATION_ID]
         transport.annotations.get_by_sample_ids.assert_not_called()
+
+    def test_annotations__from_record_used_once(self, mocker: MockerFixture) -> None:
+        transport = helpers.patch_transport(mocker=mocker)
+        transport.annotations.get_by_sample_ids.return_value = []
+        view = helpers.annotation_view(annotation_type=AnnotationType.CLASSIFICATION)
+        plain_sample = Sample(record=_record(annotations=[view]))
+
+        _ = plain_sample.annotations
+
+        assert plain_sample.annotations == []
+        transport.annotations.get_by_sample_ids.assert_called_once_with(sample_ids=[SAMPLE_ID])
 
     def test_annotations__loaded_on_each_read(self, mocker: MockerFixture) -> None:
         transport = helpers.patch_transport(mocker=mocker)
@@ -299,6 +355,22 @@ class TestSampleMetadata:
             assert image_sample.metadata["weather"] is None
 
         assert image_sample.metadata["weather"] == "sunny"
+
+    def test_update__batch_fails(self, persistent_session: Session) -> None:
+        collection = create_collection(session=persistent_session)
+        image = create_image(session=persistent_session, collection_id=collection.collection_id)
+        image_sample = ImageSample(inner=image)
+        assert image_sample.metadata["weather"] is None
+
+        def set_metadata_and_fail() -> None:
+            with sample_writes.batch(transport=active_transport.get_transport()):
+                image_sample.metadata["weather"] = "sunny"
+                raise ValueError("stop")
+
+        with pytest.raises(ValueError, match="stop"):
+            set_metadata_and_fail()
+
+        assert image_sample.metadata["weather"] is None
 
     def test_update__complex_type(self, mocker: MockerFixture) -> None:
         helpers.patch_transport(mocker=mocker)

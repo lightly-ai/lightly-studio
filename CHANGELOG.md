@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Segmentation evaluation reports an error for annotation sources with polygons.
-- Python SDK: A sample keeps the tags, metadata and captions that it read. To see changes from other sample objects or bulk methods, run a new query.
+- BREAKING: Python SDK: A sample keeps the tags, metadata and captions that it read. To see changes from other sample objects or bulk methods, run a new query.
 - BREAKING: Python SDK: COCO instance segmentation loads polygons as polygon annotations with their vertices, not as segmentation masks with only a box. Query them with `PolygonQuery` instead of `SegmentationMaskQuery`.
 
 ### Deprecated

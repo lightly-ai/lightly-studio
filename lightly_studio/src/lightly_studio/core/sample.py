@@ -63,7 +63,8 @@ class Sample(ABC):
     captions loads them with one request, if the sample did not get them when it was created.
     Later reads use the local copy. A change from another sample object or from a bulk method
     does not update the local copy. In a `with dataset.batch():` block, a read does not see
-    the writes of the block, and the sample does not keep the data that the read loads.
+    the writes of the block. A write in the block removes the local copy, and the sample does
+    not keep the data that a read in the block loads.
     """
 
     sample_type: ClassVar[SampleType]
@@ -112,7 +113,9 @@ class Sample(ABC):
             write_batch.add_tag(
                 collection_id=self.collection_id, tag_name=name, sample_id=self.sample_id
             )
-        if self._tags is not None:
+        if sample_writes.is_batch_active():
+            self._tags = None
+        elif self._tags is not None:
             self._tags.add(name)
 
     def remove_tag(self, name: str) -> None:
@@ -128,7 +131,9 @@ class Sample(ABC):
             write_batch.remove_tag(
                 collection_id=self.collection_id, tag_name=name, sample_id=self.sample_id
             )
-        if self._tags is not None:
+        if sample_writes.is_batch_active():
+            self._tags = None
+        elif self._tags is not None:
             self._tags.discard(name)
 
     @property
@@ -158,6 +163,8 @@ class Sample(ABC):
         Args:
             tags: Iterable of tag names to associate with this sample.
         """
+        # The diff must use the stored tags, not a local copy that can be old.
+        self._tags = None
         current_tags = self.tags
         new_tags = set(tags)
         with open_write_batch() as write_batch:
@@ -238,6 +245,8 @@ class Sample(ABC):
         Args:
             captions: Iterable of caption texts to associate with this sample.
         """
+        # The delete must use the stored captions, not a local copy that can be old.
+        self._captions = None
         existing_captions = self._get_captions()
         with open_write_batch() as write_batch:
             write_batch.discard_captions(sample_id=self.sample_id)
@@ -251,11 +260,11 @@ class Sample(ABC):
     def annotations(self) -> list[Annotation]:
         """Returns all annotations.
 
-        Each read returns new annotation objects. If the sample did not get the annotations
-        when it was created, each read sends one request.
+        Each read returns new annotation objects. The first read uses the annotations that the
+        sample got when it was created, if any. Each other read sends one request.
         """
-        views = self._annotations
-        # Loaded views are not kept, because an annotation setter changes only its own copy.
+        # An annotation setter changes only its own copy, so the views are used once.
+        views, self._annotations = self._annotations, None
         if views is None:
             views = active_transport.get_transport().annotations.get_by_sample_ids(
                 sample_ids=[self.sample_id]
@@ -327,7 +336,8 @@ class SampleMetadata:
     """Dictionary-like interface for sample metadata.
 
     The first read loads the metadata with one request, if it was not given. Later reads use
-    the local copy.
+    the local copy. A read returns the value in the local copy, not a copy of it: a change to a
+    returned list or dict changes only the local copy.
     """
 
     def __init__(self, sample: Sample, values: Mapping[str, Any] | None = None) -> None:
@@ -397,7 +407,9 @@ class SampleMetadata:
 
         with open_write_batch() as write_batch:
             write_batch.update_metadata(sample_id=self._sample.sample_id, metadata=new_metadata)
-        if self._values is not None:
+        if sample_writes.is_batch_active():
+            self._values = None
+        elif self._values is not None:
             self._values.update(new_metadata)
 
 
