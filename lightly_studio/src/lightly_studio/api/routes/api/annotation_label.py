@@ -10,6 +10,8 @@ from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel
 from pydantic_core import PydanticCustomError
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_CREATED,
@@ -58,6 +60,7 @@ class AnnotationLabelColorRequest(BaseModel):
 @annotations_label_router.post(
     "/collections/{collection_id}/annotation_labels",
     status_code=HTTP_STATUS_CREATED,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_LABEL_WRITE))],
 )
 def create_annotation_label(
     input_label: AnnotationLabelCreateRequest,
@@ -134,7 +137,10 @@ def read_annotation_label(
     return label
 
 
-@annotations_label_router.put("/annotation_labels/{label_id}")
+@annotations_label_router.put(
+    "/annotation_labels/{label_id}",
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_LABEL_WRITE))],
+)
 def update_annotation_label(
     label_id: UUID,
     label_input: AnnotationLabelCreate,
@@ -152,7 +158,10 @@ def update_annotation_label(
     return label
 
 
-@annotations_label_router.put("/annotation_labels/{label_id}/color")
+@annotations_label_router.put(
+    "/annotation_labels/{label_id}/color",
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_LABEL_WRITE))],
+)
 def set_annotation_label_color(
     label_id: UUID,
     color_input: AnnotationLabelColorRequest,
@@ -170,7 +179,10 @@ def set_annotation_label_color(
     return label
 
 
-@annotations_label_router.delete("/annotation_labels/{label_id}")
+@annotations_label_router.delete(
+    "/annotation_labels/{label_id}",
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_LABEL_WRITE))],
+)
 def delete_annotation_label(
     label_id: UUID,
     session: SessionDep,

@@ -5,9 +5,11 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.services import annotation_source_service
 
@@ -23,6 +25,7 @@ class DeleteAnnotationSourceResult(BaseModel):
 @annotation_sources_router.delete(
     "/annotation_collections/{annotation_collection_id}",
     response_model=DeleteAnnotationSourceResult,
+    dependencies=[Depends(authorization.require(action=Action.COLLECTION_DELETE))],
 )
 def delete_annotation_source(
     session: SessionDep,
