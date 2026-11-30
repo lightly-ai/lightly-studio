@@ -124,6 +124,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
         with:
+          fetch-tags: true
           submodules: recursive
 
       - name: Cache build
@@ -254,6 +255,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
         with:
+          fetch-tags: true
           submodules: recursive
 
       - name: Log runner hardware

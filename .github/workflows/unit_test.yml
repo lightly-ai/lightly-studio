@@ -130,6 +130,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
         with:
+          fetch-tags: true
           submodules: recursive
 
       - name: Set Up Python
@@ -295,6 +296,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
         with:
+          fetch-tags: true
           submodules: recursive
 
       - name: Log runner hardware
