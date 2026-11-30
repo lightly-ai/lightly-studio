@@ -28,25 +28,33 @@ def get(client: httpx.Client, path: str, params: Mapping[str, Any] | None = None
     return response.json()
 
 
-def post(client: httpx.Client, path: str, body: Any) -> Any:
+def post(client: httpx.Client, path: str, body: Any, timeout: httpx.Timeout | None = None) -> Any:
     """Send a POST request to a v1 path and return the JSON body, or None if it is empty.
+
+    The `timeout` replaces the timeout of the client. None uses the timeout of the client.
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
     """
-    response = client.post(API_PREFIX + path, json=body)
+    timeout_or_default = httpx.USE_CLIENT_DEFAULT if timeout is None else timeout
+    response = client.post(API_PREFIX + path, json=body, timeout=timeout_or_default)
     _check_status(response=response)
     return None if response.status_code == httpx.codes.NO_CONTENT else response.json()
 
 
 @contextlib.contextmanager
-def stream(client: httpx.Client, path: str) -> Iterator[httpx.Response]:
+def stream(
+    client: httpx.Client, path: str, timeout: httpx.Timeout | None = None
+) -> Iterator[httpx.Response]:
     """Send a GET request to a v1 path and give the response before the client reads the body.
+
+    The `timeout` replaces the timeout of the client. None uses the timeout of the client.
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
     """
-    with client.stream("GET", API_PREFIX + path) as response:
+    timeout_or_default = httpx.USE_CLIENT_DEFAULT if timeout is None else timeout
+    with client.stream("GET", API_PREFIX + path, timeout=timeout_or_default) as response:
         if response.is_error:
             # The error message is in the body.
             response.read()
