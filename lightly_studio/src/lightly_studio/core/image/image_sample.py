@@ -18,7 +18,8 @@ class ImageSample(Sample):
     print(f"Sample height: {sample.height}")
     ```
 
-    The fields are a local copy. In remote mode, setting a field is not supported yet.
+    The fields are a local copy. A read of a field sees a new value at once, also in a
+    `with dataset.batch():` block. In remote mode, setting a field is not supported yet.
     """
 
     sample_type = SampleType.IMAGE
