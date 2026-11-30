@@ -1,9 +1,17 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { annotationIds } from './annotationIdMap';
 import { addAnnotationCreateToUndoStack } from './addAnnotationCreateToUndoStack';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type {
+    AnnotationCollectionView,
+    AnnotationLabelTable,
+    AnnotationView,
+    CreateAnnotationResponse
+} from '$lib/api/lightly_studio_local';
 import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
 
 describe('addAnnotationCreateToUndoStack', () => {
+    beforeEach(() => annotationIds.reset());
+
     const mockAnnotation: AnnotationView = {
         sample_id: 'annotation-123',
         parent_sample_id: 'sample-456',
@@ -12,6 +20,7 @@ describe('addAnnotationCreateToUndoStack', () => {
         annotation_label: {
             annotation_label_name: 'car'
         },
+        annotation_collection_id: 'source-collection-abc',
         created_at: new Date()
     };
 
@@ -30,7 +39,7 @@ describe('addAnnotationCreateToUndoStack', () => {
         expect(addReversibleAction).toHaveBeenCalledTimes(1);
         const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
         expect(action.id).toContain('annotation-create-annotation-123');
-        expect(action.description).toBe('Undo create annotation');
+        expect(action.description).toBe('create annotation');
         expect(action.groupId).toBe('annotation-create');
     });
 
@@ -75,5 +84,72 @@ describe('addAnnotationCreateToUndoStack', () => {
         expect(onUndo.mock.invocationCallOrder[0]).toBeLessThan(
             refetch.mock.invocationCallOrder[0]
         );
+    });
+
+    describe('redo', () => {
+        const labels = [
+            { annotation_label_name: 'car', annotation_label_id: 'label-id-car' }
+        ] as AnnotationLabelTable[];
+        const sources = [
+            { collection_id: 'source-collection-abc', name: 'my-model-predictions' }
+        ] as AnnotationCollectionView[];
+
+        const setup = () => {
+            const addReversibleAction = vi.fn();
+            const createAnnotation = vi
+                .fn()
+                .mockResolvedValueOnce({ sample_id: 'r1' } as CreateAnnotationResponse)
+                .mockResolvedValueOnce({ sample_id: 'r2' } as CreateAnnotationResponse);
+            const deleteAnnotation = vi.fn().mockResolvedValue(undefined);
+            addAnnotationCreateToUndoStack({
+                annotation: mockAnnotation,
+                addReversibleAction,
+                deleteAnnotation,
+                refetch: vi.fn(),
+                redoWith: { createAnnotation, labels, sources }
+            });
+            const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
+            return { action, createAnnotation, deleteAnnotation };
+        };
+
+        it('create → undo → redo → undo uses each new ID', async () => {
+            const { action, createAnnotation, deleteAnnotation } = setup();
+
+            await action.execute();
+            expect(deleteAnnotation).toHaveBeenLastCalledWith('annotation-123', 'object_detection');
+            await action.redo!();
+            expect(createAnnotation).toHaveBeenCalledTimes(1);
+            await action.execute();
+            expect(deleteAnnotation).toHaveBeenLastCalledWith('r1', 'object_detection');
+            await action.redo!();
+            await action.execute();
+            expect(deleteAnnotation).toHaveBeenLastCalledWith('r2', 'object_detection');
+        });
+
+        it('has no redo without redoWith', () => {
+            const addReversibleAction = vi.fn();
+
+            addAnnotationCreateToUndoStack({
+                annotation: mockAnnotation,
+                addReversibleAction,
+                deleteAnnotation: vi.fn(),
+                refetch: vi.fn()
+            });
+
+            expect((addReversibleAction.mock.calls[0][0] as ReversibleAction).redo).toBeUndefined();
+        });
+
+        it('redo re-creates in the original source', async () => {
+            const { action, createAnnotation } = setup();
+
+            await action.redo!();
+
+            expect(createAnnotation).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    annotation_collection_name: 'my-model-predictions',
+                    annotation_label_id: 'label-id-car'
+                })
+            );
+        });
     });
 });

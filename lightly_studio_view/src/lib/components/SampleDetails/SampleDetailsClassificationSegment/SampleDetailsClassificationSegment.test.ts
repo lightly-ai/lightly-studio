@@ -173,7 +173,10 @@ describe('SampleDetailsClassificationSegment', () => {
         mocks.lastCreatedAnnotationId = null;
         mocks.annotationLabels = [];
         mocks.deleteAnnotation.mockReset().mockResolvedValue(undefined);
-        mocks.createAnnotation.mockReset().mockResolvedValue({ sample_id: 'created-1' });
+        mocks.createAnnotation.mockReset().mockResolvedValue({
+            sample_id: 'created-1',
+            annotation_label: { annotation_label_name: 'cat' }
+        });
         mocks.createLabel.mockReset();
         mocks.updateAnnotations.mockReset().mockResolvedValue(undefined);
         mocks.addReversibleAction.mockReset();

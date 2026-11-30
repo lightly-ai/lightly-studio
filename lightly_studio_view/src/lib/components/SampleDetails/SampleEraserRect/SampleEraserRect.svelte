@@ -186,6 +186,7 @@
                 sources: annotationSources,
                 addReversibleAction,
                 createAnnotation,
+                deleteAnnotation,
                 refetch
             });
 

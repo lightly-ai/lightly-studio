@@ -58,6 +58,16 @@ describe('useDeleteAnnotationWithUndo', () => {
         );
     });
 
+    it('passes the delete to the undo for its redo', async () => {
+        const { deleteWithUndo } = useDeleteAnnotationWithUndo(() => 'col-1');
+
+        await deleteWithUndo(annotation, vi.fn());
+
+        expect(mocks.addDeleteToUndoStack).toHaveBeenCalledWith(
+            expect.objectContaining({ deleteAnnotation: mocks.deleteAnnotation })
+        );
+    });
+
     it('adds no undo when the delete fails', async () => {
         mocks.deleteAnnotation.mockRejectedValueOnce(new Error('offline'));
         const { deleteWithUndo } = useDeleteAnnotationWithUndo(() => 'col-1');

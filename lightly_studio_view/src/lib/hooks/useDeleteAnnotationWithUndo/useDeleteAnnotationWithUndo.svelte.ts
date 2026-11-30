@@ -47,6 +47,7 @@ export const useDeleteAnnotationWithUndo = (getCollectionId: () => string) => {
             sources: undoSources,
             addReversibleAction,
             createAnnotation,
+            deleteAnnotation,
             refetch,
             onRestored
         });

@@ -131,6 +131,7 @@
                 sources: annotationSources,
                 addReversibleAction,
                 createAnnotation,
+                deleteAnnotation,
                 refetch
             });
 
@@ -176,7 +177,12 @@
                 annotation: newAnnotation,
                 addReversibleAction,
                 deleteAnnotation,
-                refetch
+                refetch,
+                redoWith: {
+                    createAnnotation,
+                    labels: annotationLabels.data,
+                    sources: annotationSources
+                }
             });
 
             refetch();

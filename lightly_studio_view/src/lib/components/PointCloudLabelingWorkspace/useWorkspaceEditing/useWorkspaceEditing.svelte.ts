@@ -179,7 +179,6 @@ export function useWorkspaceEditing(
     const { handleDeleteCuboid: deleteCuboidAnnotation } = useDeleteCuboidAnnotation({
         getCollectionId: () => getOptions().annotationSourceCollectionId,
         getAnnotations: getPersistedAnnotations,
-        annotationIds,
         // The undo can restore the cuboid on a tick other than the active one.
         refresh: () =>
             Promise.all([

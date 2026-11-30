@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
     error: vi.fn()
 }));
 vi.mock('$lib/hooks', () => ({
+    useAnnotationCollections: () => ({ data: [] }),
     useAnnotationLabels: () => ({
         data: [{ annotation_label_name: 'car', annotation_label_id: 'class' }]
     }),
@@ -97,4 +98,16 @@ it('blocks repeated requests, reports failure, and allows retry', async () => {
     expect(mocks.error).toHaveBeenCalled();
     expect(mocks.undo).not.toHaveBeenCalled();
     expect(await action.copy('human')).toBe(true);
+});
+
+it('adds a redo that copies the annotation again', async () => {
+    mocks.create.mockResolvedValue({ ...annotation, sample_id: 'copy' });
+    await useCopyAnnotationToSource(() => params()).copy('human');
+    mocks.create.mockClear();
+
+    await mocks.undo.mock.lastCall![0].redo();
+
+    expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({ annotation_label_id: 'class', annotation_type: 'classification' })
+    );
 });

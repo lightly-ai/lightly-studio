@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { useAnnotationCollections } from '$lib/hooks/useAnnotationCollections/useAnnotationCollections';
     import { useAnnotationLabels } from '$lib/hooks/useAnnotationLabels/useAnnotationLabels';
     import { useCreateAnnotation } from '$lib/hooks/useCreateAnnotation/useCreateAnnotation';
     import { getCreateLabelErrorMessage, useCreateLabel } from '$lib/hooks';
@@ -63,6 +64,8 @@
     const pendingBoxes = pendingBbox.boxes;
     const { trackEvent } = usePostHog();
     const labels = useAnnotationLabels(() => ({ collectionId }));
+    const annotationCollectionsQuery = useAnnotationCollections(() => ({ collectionId }));
+    const annotationSources = $derived(annotationCollectionsQuery.data ?? []);
 
     const stickyClass = useStickyClassName(() => collectionId);
     const { requestClass, cancel: cancelPendingBoxClass } = usePendingBoxClass();
@@ -231,7 +234,12 @@
             annotation: newAnnotation,
             addReversibleAction,
             deleteAnnotation,
-            refetch
+            refetch,
+            redoWith: {
+                createAnnotation,
+                labels: labels.data ?? [],
+                sources: annotationSources
+            }
         });
         refetch();
         // A box drawn since then keeps the focus: selecting this one would pull it away.

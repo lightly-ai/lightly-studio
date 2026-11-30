@@ -1,5 +1,10 @@
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { useAnnotationLabels, useCreateAnnotation, useDeleteAnnotation } from '$lib/hooks';
+import {
+    useAnnotationCollections,
+    useAnnotationLabels,
+    useCreateAnnotation,
+    useDeleteAnnotation
+} from '$lib/hooks';
 import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
 import { addAnnotationCreateToUndoStack } from '$lib/services/addAnnotationCreateToUndoStack';
 import { get, writable } from 'svelte/store';
@@ -13,6 +18,7 @@ interface Params {
 
 export const useCopyAnnotationToSource = (getParams: () => Params) => {
     const labels = useAnnotationLabels(() => ({ collectionId: getParams().collectionId }));
+    const sources = useAnnotationCollections(() => ({ collectionId: getParams().collectionId }));
     const getCollectionId = () => getParams().collectionId;
     const { createAnnotation } = useCreateAnnotation({ getCollectionId });
     const { deleteAnnotation } = useDeleteAnnotation({ getCollectionId });
@@ -42,7 +48,12 @@ export const useCopyAnnotationToSource = (getParams: () => Params) => {
                 annotation: created,
                 addReversibleAction,
                 deleteAnnotation: (id, type) => deleteAnnotation(id, type, collectionId),
-                refetch: onCopied
+                refetch: onCopied,
+                redoWith: {
+                    createAnnotation,
+                    labels: labels.data ?? [],
+                    sources: sources.data ?? []
+                }
             });
             onCopied();
             return true;
