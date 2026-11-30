@@ -26,6 +26,9 @@ jobs:
   detect:
     name: Detect changes
     runs-on: ubuntu-latest
+    env:
+      # GitHub uses the null SHA when a push creates or deletes a ref.
+      NULL_SHA: '0000000000000000000000000000000000000000'
     outputs:
       # A manual run or an unavailable push diff runs all suites.
       backend: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.backend || 'true' }}
@@ -35,19 +38,19 @@ jobs:
       release_tooling: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.release_tooling || 'true' }}
       lightly_studio_serve: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.lightly_studio_serve || 'true' }}
     steps:
-      - name: Checkout Code
+      - name: Check out code for change detection
         id: checkout
+        if: >-
+          github.event_name != 'push' || (
+            github.event.before && github.event.before != env.NULL_SHA &&
+            github.event.after && github.event.after != env.NULL_SHA
+          )
         continue-on-error: ${{ github.event_name == 'push' }}
         uses: actions/checkout@v7
 
       - name: Filter changed paths
         id: filter
-        if: >-
-          github.event_name == 'pull_request' || github.event_name == 'merge_group' ||
-          (github.event_name == 'push' && steps.checkout.outcome == 'success' &&
-          github.event.before && github.event.after &&
-          github.event.before != '0000000000000000000000000000000000000000' &&
-          github.event.after != '0000000000000000000000000000000000000000')
+        if: github.event_name != 'workflow_dispatch' && steps.checkout.outcome == 'success'
         continue-on-error: ${{ github.event_name == 'push' }}
         uses: dorny/paths-filter@fbd0ab8f3e69293af611ebaee6363fc25e6d187d # v4.0.1
         with:
