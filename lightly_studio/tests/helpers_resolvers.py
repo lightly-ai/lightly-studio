@@ -10,7 +10,7 @@ from typing import Any
 from uuid import UUID
 
 import numpy as np
-from sqlmodel import Session
+from sqlmodel import Session, col, func, select
 
 from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.models.annotation.annotation_base import (
@@ -489,6 +489,16 @@ def create_sample_embedding(
             embedding=np.asarray(embedding, dtype=np.float32),
         ),
     )
+
+
+def count_sample_embeddings(session: Session, sample_id: UUID) -> int:
+    """Counts the embeddings of a sample over all embedding models."""
+    statement = (
+        select(func.count())
+        .select_from(SampleEmbeddingTable)
+        .where(col(SampleEmbeddingTable.sample_id) == sample_id)
+    )
+    return session.exec(statement).one()
 
 
 def create_samples_with_embeddings(
