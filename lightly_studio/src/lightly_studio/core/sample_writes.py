@@ -104,10 +104,6 @@ class WriteBatch:
         self._send_tags(transport=transport)
         if self._metadata:
             transport.metadata.update(sample_metadata=list(self._metadata.items()))
-        for sample_type, sample_fields in self._fields.items():
-            transport.samples.update_fields(
-                sample_type=sample_type, sample_fields=list(sample_fields.items())
-            )
         if self._caption_ids_to_delete:
             transport.captions.delete(caption_ids=list(self._caption_ids_to_delete))
         for collection_id, captions_by_sample in self._captions.items():
@@ -117,6 +113,11 @@ class WriteBatch:
         if self._annotation_ids_to_delete:
             transport.annotations.delete(annotation_ids=list(self._annotation_ids_to_delete))
         self._send_annotations(transport=transport)
+        # The HTTP transport cannot set fields yet, so the other writes go first.
+        for sample_type, sample_fields in self._fields.items():
+            transport.samples.update_fields(
+                sample_type=sample_type, sample_fields=list(sample_fields.items())
+            )
 
     def _send_tags(self, transport: StudioTransport) -> None:
         sample_ids_by_change: defaultdict[tuple[UUID, str, bool], list[UUID]] = defaultdict(list)
