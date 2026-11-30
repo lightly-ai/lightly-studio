@@ -5,6 +5,7 @@ import { useImageAnnotationCountsQueryKey } from '$lib/hooks/useImageAnnotationC
 import { usePostHog } from '$lib/hooks';
 import { useInvalidateAnnotationGridQueries } from '$lib/hooks/useInvalidateAnnotationGridQueries';
 import { useInvalidateEvaluationRunsQueries } from '$lib/hooks/useEvaluationRuns/useEvaluationRuns';
+import { useReversibleActions } from '$lib/hooks/useReversibleActions';
 
 export const useUpdateAnnotationsMutation = ({
     getCollectionId
@@ -17,6 +18,7 @@ export const useUpdateAnnotationsMutation = ({
     const { trackEvent } = usePostHog();
     const invalidateAnnotationGridQueries = useInvalidateAnnotationGridQueries();
     const invalidateEvaluationRunsQueries = useInvalidateEvaluationRunsQueries();
+    const { invalidateRedo } = useReversibleActions();
 
     const refetch = (collectionId: string) => {
         invalidateAnnotationGridQueries(collectionId);
@@ -37,6 +39,7 @@ export const useUpdateAnnotationsMutation = ({
             },
             body: inputs
         });
+        invalidateRedo();
         refetch(collectionId);
         const labelInputs = inputs.filter((input) => input.label_name != null);
         if (inputs.length === 1) {

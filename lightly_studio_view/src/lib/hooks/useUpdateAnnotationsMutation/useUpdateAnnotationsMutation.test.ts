@@ -20,6 +20,11 @@ vi.mock('$lib/hooks/useInvalidateAnnotationGridQueries', () => ({
     useInvalidateAnnotationGridQueries
 }));
 
+const { invalidateRedo } = vi.hoisted(() => ({ invalidateRedo: vi.fn() }));
+vi.mock('$lib/hooks/useReversibleActions', () => ({
+    useReversibleActions: () => ({ invalidateRedo })
+}));
+
 describe('useUpdateAnnotationsMutation', () => {
     const invalidateQueries = vi.fn();
 
@@ -48,6 +53,34 @@ describe('useUpdateAnnotationsMutation', () => {
         expect(invalidateQueries).toHaveBeenCalledWith({
             queryKey: [{ _id: 'getEvaluationRuns' }]
         });
+    });
+
+    it('clears the redo history after a successful update', async () => {
+        vi.mocked(createMutation).mockReturnValue({
+            mutateAsync: vi.fn().mockResolvedValue(undefined)
+        } as unknown as ReturnType<typeof createMutation>);
+
+        const { updateAnnotations } = useUpdateAnnotationsMutation({
+            getCollectionId: () => 'col-1'
+        });
+        await updateAnnotations([{ annotation_id: 'ann-1', collection_id: 'col-1' }]);
+
+        expect(invalidateRedo).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the redo history when the update fails', async () => {
+        vi.mocked(createMutation).mockReturnValue({
+            mutateAsync: vi.fn().mockRejectedValue(new Error('boom'))
+        } as unknown as ReturnType<typeof createMutation>);
+
+        const { updateAnnotations } = useUpdateAnnotationsMutation({
+            getCollectionId: () => 'col-1'
+        });
+        await expect(
+            updateAnnotations([{ annotation_id: 'ann-1', collection_id: 'col-1' }])
+        ).rejects.toThrow();
+
+        expect(invalidateRedo).not.toHaveBeenCalled();
     });
 
     it('sends the update to the collection that the caller passes', async () => {

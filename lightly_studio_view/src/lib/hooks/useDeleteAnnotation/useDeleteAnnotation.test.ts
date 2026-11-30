@@ -20,6 +20,11 @@ vi.mock('$lib/hooks/useInvalidateAnnotationGridQueries', () => ({
     useInvalidateAnnotationGridQueries
 }));
 
+const { invalidateRedo } = vi.hoisted(() => ({ invalidateRedo: vi.fn() }));
+vi.mock('$lib/hooks/useReversibleActions', () => ({
+    useReversibleActions: () => ({ invalidateRedo })
+}));
+
 describe('useDeleteAnnotation', () => {
     const invalidateQueries = vi.fn();
     const mockMutateAsync = vi.fn();
@@ -77,6 +82,22 @@ describe('useDeleteAnnotation', () => {
         ]);
         expect(invalidateAnnotationGridQueries).toHaveBeenCalledTimes(1);
         expect(trackEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears the redo history after a successful delete', async () => {
+        const { deleteAnnotation } = useDeleteAnnotation({ getCollectionId: () => 'col-1' });
+        await deleteAnnotation('ann-1', 'classification');
+
+        expect(invalidateRedo).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the redo history when the delete fails', async () => {
+        mockMutateAsync.mockRejectedValue(new Error('boom'));
+
+        const { deleteAnnotation } = useDeleteAnnotation({ getCollectionId: () => 'col-1' });
+        await expect(deleteAnnotation('ann-1', 'classification')).rejects.toThrow();
+
+        expect(invalidateRedo).not.toHaveBeenCalled();
     });
 
     it('rejects with the same error and does not refetch when mutateAsync rejects', async () => {

@@ -2,11 +2,13 @@ import { deleteAnnotationMutation } from '$lib/api/lightly_studio_local/@tanstac
 import { createMutation } from '@tanstack/svelte-query';
 import { usePostHog } from '$lib/hooks';
 import { useInvalidateAnnotationQueries } from '$lib/hooks/useInvalidateAnnotationQueries';
+import { useReversibleActions } from '$lib/hooks/useReversibleActions';
 
 export const useDeleteAnnotation = ({ getCollectionId }: { getCollectionId: () => string }) => {
     const mutation = createMutation(() => deleteAnnotationMutation());
     const { trackEvent } = usePostHog();
     const refetch = useInvalidateAnnotationQueries();
+    const { invalidateRedo } = useReversibleActions();
 
     const deleteAnnotation = async (
         annotationId: string,
@@ -20,6 +22,7 @@ export const useDeleteAnnotation = ({ getCollectionId }: { getCollectionId: () =
                 annotation_id: annotationId
             }
         });
+        invalidateRedo();
         refetch(collectionId);
         trackEvent('annotation_deleted', {
             collection_id: collectionId,

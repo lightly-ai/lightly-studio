@@ -6,12 +6,14 @@ import { createAnnotationMutation } from '$lib/api/lightly_studio_local/@tanstac
 import { createMutation } from '@tanstack/svelte-query';
 import { usePostHog } from '$lib/hooks';
 import { useInvalidateAnnotationQueries } from '$lib/hooks/useInvalidateAnnotationQueries';
+import { useReversibleActions } from '$lib/hooks/useReversibleActions';
 import { page } from '$app/state';
 
 export const useCreateAnnotation = ({ getCollectionId }: { getCollectionId: () => string }) => {
     const mutation = createMutation(() => createAnnotationMutation());
     const { trackEvent } = usePostHog();
     const refetch = useInvalidateAnnotationQueries();
+    const { invalidateRedo } = useReversibleActions();
 
     // Pass `skipRefetch` to create many annotations and call `refetch` once at the end.
     const createAnnotation = async (
@@ -26,6 +28,7 @@ export const useCreateAnnotation = ({ getCollectionId }: { getCollectionId: () =
             },
             body: inputs
         });
+        invalidateRedo();
         if (!skipRefetch) refetch(collectionId);
         trackEvent('annotation_created', {
             collection_id: collectionId,
