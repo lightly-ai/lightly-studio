@@ -195,14 +195,14 @@ class Sample(ABC):
         Args:
             captions: The texts of the captions to add.
         """
+        caption_creates = [
+            CaptionCreate(parent_sample_id=self.sample_id, text=caption) for caption in captions
+        ]
+        if not caption_creates:
+            return
+
         with _write_batch() as write_batch:
-            write_batch.add_captions(
-                collection_id=self.collection_id,
-                captions=[
-                    CaptionCreate(parent_sample_id=self.sample_id, text=caption)
-                    for caption in captions
-                ],
-            )
+            write_batch.add_captions(collection_id=self.collection_id, captions=caption_creates)
 
     @property
     def captions(self) -> list[str]:

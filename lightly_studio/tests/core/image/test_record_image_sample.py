@@ -96,6 +96,18 @@ class TestRecordImageSample:
             collection_id=COLLECTION_ID, tag_name="cat", sample_ids=[SAMPLE_ID]
         )
 
+    def test_add_captions__empty_not_counted(
+        self, caplog: pytest.LogCaptureFixture, mocker: MockerFixture
+    ) -> None:
+        _patch_tag_transport(mocker=mocker)
+        mocker.patch.object(active_transport, "is_remote", return_value=True)
+        sample = RecordImageSample(record=_record(tags=[]))
+
+        for _ in range(50):
+            sample.add_captions(captions=[])
+
+        assert not any("dataset.batch()" in record.message for record in caplog.records)
+
     def test_not_supported(self) -> None:
         sample = RecordImageSample(record=_record(tags=[]))
 
