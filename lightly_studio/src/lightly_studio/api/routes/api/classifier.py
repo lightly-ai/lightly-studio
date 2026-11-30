@@ -148,7 +148,6 @@ def drop_temp_classifier(
 
 @classifier_router.post(
     "/classifiers/{classifier_id}/save_classifier_to_file",
-    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_WRITE))],
 )
 def save_classifier_to_file(
     classifier_id: UUID,
