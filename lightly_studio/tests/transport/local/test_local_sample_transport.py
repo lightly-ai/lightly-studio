@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from uuid import uuid4
+import uuid
 
 import pytest
 
@@ -38,7 +38,7 @@ class TestLocalSampleTransport:
 
         records = transport.get_records(
             sample_type=SampleType.IMAGE,
-            sample_ids=[uuid4(), image.sample_id],
+            sample_ids=[uuid.uuid4(), image.sample_id],
             include=[SampleInclude.TAGS],
         )
 

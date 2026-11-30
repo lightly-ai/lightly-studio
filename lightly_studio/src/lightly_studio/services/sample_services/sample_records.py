@@ -23,17 +23,9 @@ from lightly_studio.models.sample_query import (
 )
 from lightly_studio.models.video import VideoFrameTable, VideoTable
 from lightly_studio.resolvers import sample_resolver, video_resolver
+from lightly_studio.resolvers.sample_resolver.get_rows_by_ids import SampleRow
 from lightly_studio.services.sample_services import sample_query_service
 
-SampleRow = ImageTable | VideoTable | VideoFrameTable | GroupTable | McapTable
-
-_TABLES: dict[SampleType, type[SampleRow]] = {
-    SampleType.IMAGE: ImageTable,
-    SampleType.VIDEO: VideoTable,
-    SampleType.VIDEO_FRAME: VideoFrameTable,
-    SampleType.GROUP: GroupTable,
-    SampleType.MCAP: McapTable,
-}
 _RECORD_TYPES: dict[type[SampleRow], type[SampleRecord]] = {
     ImageTable: ImageSampleRecord,
     VideoTable: VideoSampleRecord,
@@ -52,15 +44,14 @@ def get_records(
     """Get the records of samples of one type by ID, with the included data.
 
     The records are in the order of `sample_ids`. IDs without a sample of the type are not in
-    the result.
+    the result. An ID that is in `sample_ids` two times gives two records.
 
     Raises:
         ValueError: If the sample type has no records.
     """
-    table = _TABLES.get(sample_type)
-    if table is None:
-        raise ValueError(f"Samples of type {sample_type.value} have no records.")
-    rows = _get_rows(session=session, table=table, sample_ids=sample_ids)
+    rows = sample_resolver.get_rows_by_ids(
+        session=session, sample_type=sample_type, sample_ids=sample_ids
+    )
     return to_records(session=session, rows=rows, include=include)
 
 
