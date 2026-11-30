@@ -22,6 +22,9 @@ type AnnotationShapeDetails = Pick<
     | 'temporal_span_details'
 >;
 
+// TODO (Michal, 11/2026): Decide how a copy of a tracked annotation handles its object
+// track. A copy now leaves the track out but keeps track data such as
+// `cuboid_3d.interpolated`. Resolve this when copy and move support cuboids.
 /**
  * Builds the shape fields of an AnnotationCreateInput from an existing annotation, so a new
  * annotation gets the same geometry. The result does not include the object track: a track has at
