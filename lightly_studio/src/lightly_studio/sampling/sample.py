@@ -7,10 +7,7 @@ from dataclasses import dataclass
 from typing import Final, Literal
 from uuid import UUID
 
-from sqlmodel import Session
-
 from lightly_studio.models.sample_query import SampleQueryRequest
-from lightly_studio.resolvers import collection_resolver
 from lightly_studio.sampling.sampling_config import (
     AnnotationClassBalancingStrategy,
     AnnotationClassToTarget,
@@ -23,15 +20,13 @@ from lightly_studio.sampling.sampling_config import (
     Strategy,
     SubpartDiversityStrategy,
 )
-from lightly_studio.sampling.sampling_via_db import sampling_via_database
 from lightly_studio.transport import active_transport
 
 
 @dataclass(frozen=True)
 class SampleIdSnapshot:
-    """The sample IDs of a query result. A sampling from a snapshot uses SQL."""
+    """The sample IDs of a query result. A sampling from a snapshot sends the sample IDs."""
 
-    session: Session
     sample_ids: list[UUID]
 
 
@@ -390,22 +385,13 @@ class Sampling:
             strategies=sampling_strategies,
             selected_sequence_length=selected_sequence_length,
         )
+        compute = active_transport.get_transport().compute
         if isinstance(self._samples, SampleIdSnapshot):
-            sampling_via_database(
-                session=self._samples.session,
-                config=config,
-                input_sample_ids=self._samples.sample_ids,
-            )
+            compute.sampling_by_ids(config=config, sample_ids=self._samples.sample_ids)
             return
-        active_transport.get_transport().compute.sampling(
-            config=config, request=self._samples, limit=self._limit
-        )
+        compute.sampling(config=config, request=self._samples, limit=self._limit)
 
     def _get_annotation_source_id(self, name: str) -> UUID | None:
-        if isinstance(self._samples, SampleIdSnapshot):
-            return collection_resolver.get_by_name(
-                session=self._samples.session, name=name, parent_collection_id=self._dataset_id
-            )
         collection = active_transport.get_transport().collections.get_by_name(
             name=name, parent_collection_id=self._dataset_id
         )

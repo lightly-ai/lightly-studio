@@ -26,13 +26,13 @@ from tests.helpers_resolvers import (
 class TestDatasetExport:
     def test_to_yolo_object_detections(
         self,
-        db_session: Session,
+        persistent_session: Session,
         tmp_path: Path,
     ) -> None:
         """Tests exporting object detections to YOLO format."""
-        collection = create_collection(session=db_session)
+        collection = create_collection(session=persistent_session)
         images = create_images(
-            db_session=db_session,
+            db_session=persistent_session,
             collection_id=collection.collection_id,
             images=[
                 ImageStub(path="image0.jpg", width=100, height=100),
@@ -40,10 +40,12 @@ class TestDatasetExport:
             ],
         )
         label = create_annotation_label(
-            session=db_session, root_collection_id=collection.collection_id, label_name="dog"
+            session=persistent_session,
+            root_collection_id=collection.collection_id,
+            label_name="dog",
         )
         annotation_resolver.create_many(
-            session=db_session,
+            session=persistent_session,
             parent_collection_id=collection.collection_id,
             annotations=[
                 AnnotationCreate(
@@ -60,9 +62,9 @@ class TestDatasetExport:
 
         output_folder = tmp_path / "yolo"
         ImageDatasetExport(
-            session=db_session,
+            session=persistent_session,
             dataset_id=collection.dataset_id,
-            samples=DatasetQuery(dataset=collection, session=db_session),
+            samples=DatasetQuery(dataset=collection),
         ).to_yolo_object_detections(output_folder=output_folder, annotation_collection_id=None)
 
         # The dataset config lists the single category.
@@ -77,21 +79,23 @@ class TestDatasetExport:
 
     def test_to_yolo_object_detections__filters_by_annotation_collection(
         self,
-        db_session: Session,
+        persistent_session: Session,
         tmp_path: Path,
     ) -> None:
         """Annotations from other annotation collections are excluded from the export."""
-        collection = create_collection(session=db_session)
+        collection = create_collection(session=persistent_session)
         images = create_images(
-            db_session=db_session,
+            db_session=persistent_session,
             collection_id=collection.collection_id,
             images=[ImageStub(path="image0.jpg", width=100, height=100)],
         )
         label = create_annotation_label(
-            session=db_session, root_collection_id=collection.collection_id, label_name="dog"
+            session=persistent_session,
+            root_collection_id=collection.collection_id,
+            label_name="dog",
         )
         annotation_resolver.create_many(
-            session=db_session,
+            session=persistent_session,
             parent_collection_id=collection.collection_id,
             annotations=[
                 AnnotationCreate(
@@ -108,9 +112,9 @@ class TestDatasetExport:
 
         output_folder = tmp_path / "yolo"
         ImageDatasetExport(
-            session=db_session,
+            session=persistent_session,
             dataset_id=collection.dataset_id,
-            samples=DatasetQuery(dataset=collection, session=db_session),
+            samples=DatasetQuery(dataset=collection),
         ).to_yolo_object_detections(
             output_folder=output_folder, annotation_collection_id=uuid.uuid4()
         )

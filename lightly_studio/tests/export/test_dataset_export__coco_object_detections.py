@@ -41,7 +41,9 @@ class TestDatasetExport:
             ImageStub(path="image2.jpg", width=300, height=300),
         ]
         images = create_images(
-            db_session=dataset.session, collection_id=dataset.collection_id, images=images_to_create
+            db_session=dataset.session,
+            collection_id=dataset.collection_id,
+            images=images_to_create,
         )
         label = create_annotation_label(
             session=dataset.session, root_collection_id=dataset.collection_id, label_name="dog"
@@ -126,7 +128,7 @@ class TestDatasetExport:
 
     def test_to_coco_object_detections__multiple_categories(
         self,
-        db_session: Session,
+        persistent_session: Session,
         collection_with_annotations: CollectionTable,
         tmp_path: Path,
     ) -> None:
@@ -135,9 +137,9 @@ class TestDatasetExport:
 
         output_json = tmp_path / "task_obj_det_1.json"
         ImageDatasetExport(
-            session=db_session,
+            session=persistent_session,
             dataset_id=collection.dataset_id,
-            samples=DatasetQuery(dataset=collection, session=db_session),
+            samples=DatasetQuery(dataset=collection),
         ).to_coco_object_detections(output_json=output_json, annotation_collection_id=None)
 
         with open(output_json) as f:
@@ -162,22 +164,26 @@ class TestDatasetExport:
 
     def test_to_coco_object_detections__no_annotations(
         self,
-        db_session: Session,
+        persistent_session: Session,
         tmp_path: Path,
     ) -> None:
         """Tests exporting to COCO format when there are no annotations."""
-        collection = create_collection(session=db_session)
+        collection = create_collection(session=persistent_session)
         images = [
             ImageStub(path="img1", width=100, height=100),
             ImageStub(path="img2", width=200, height=200),
         ]
-        create_images(db_session=db_session, collection_id=collection.collection_id, images=images)
+        create_images(
+            db_session=persistent_session,
+            collection_id=collection.collection_id,
+            images=images,
+        )
 
         output_json = tmp_path / "task_no_ann.json"
         ImageDatasetExport(
-            session=db_session,
+            session=persistent_session,
             dataset_id=collection.dataset_id,
-            samples=DatasetQuery(dataset=collection, session=db_session),
+            samples=DatasetQuery(dataset=collection),
         ).to_coco_object_detections(output_json=output_json, annotation_collection_id=None)
 
         with open(output_json) as f:

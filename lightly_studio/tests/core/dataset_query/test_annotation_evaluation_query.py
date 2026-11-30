@@ -24,23 +24,23 @@ from tests.resolvers.evaluation_sample_metric_resolver.helpers import (
 )
 
 
-def test_annotation_metric_query__filters_matching_samples(db_session: Session) -> None:
-    collection = create_collection(session=db_session)
+def test_annotation_metric_query__filters_matching_samples(persistent_session: Session) -> None:
+    collection = create_collection(session=persistent_session)
     collection_id = collection.collection_id
     [image_a, image_b] = create_images(
-        db_session=db_session,
+        db_session=persistent_session,
         collection_id=collection_id,
         images=[ImageStub(path="/path/to/a.jpg"), ImageStub(path="/path/to/b.jpg")],
     )
-    run = create_run(session=db_session, collection_id=collection_id, name="run1")
+    run = create_run(session=persistent_session, collection_id=collection_id, name="run1")
     cat_label = create_annotation_label(
-        session=db_session, root_collection_id=collection_id, label_name="cat"
+        session=persistent_session, root_collection_id=collection_id, label_name="cat"
     )
     dog_label = create_annotation_label(
-        session=db_session, root_collection_id=collection_id, label_name="dog"
+        session=persistent_session, root_collection_id=collection_id, label_name="dog"
     )
     create_annotation_metrics(
-        session=db_session,
+        session=persistent_session,
         run_id=run.id,
         annotation_metrics=[
             AnnotationMetricStub(sample_id=image_a.sample_id, metric_name="score", value=0.95),
@@ -61,7 +61,7 @@ def test_annotation_metric_query__filters_matching_samples(db_session: Session) 
         ],
     )
 
-    results = DatasetQuery(dataset=collection, session=db_session).match(
+    results = DatasetQuery(dataset=collection).match(
         AnnotationMetricQuery.confusion(
             "run1",
             "cat",
@@ -73,33 +73,33 @@ def test_annotation_metric_query__filters_matching_samples(db_session: Session) 
     assert [result.sample_id for result in results] == [image_b.sample_id]
 
 
-def test_annotation_metric_query__scopes_run_name_to_dataset(db_session: Session) -> None:
-    collection = create_collection(session=db_session)
+def test_annotation_metric_query__scopes_run_name_to_dataset(persistent_session: Session) -> None:
+    collection = create_collection(session=persistent_session)
     collection_id = collection.collection_id
     [image_a, image_b] = create_images(
-        db_session=db_session,
+        db_session=persistent_session,
         collection_id=collection_id,
         images=[ImageStub(path="/path/to/a.jpg"), ImageStub(path="/path/to/b.jpg")],
     )
-    run = create_run(session=db_session, collection_id=collection_id, name="run1")
+    run = create_run(session=persistent_session, collection_id=collection_id, name="run1")
     cat_label = create_annotation_label(
-        session=db_session, root_collection_id=collection_id, label_name="cat"
+        session=persistent_session, root_collection_id=collection_id, label_name="cat"
     )
 
-    other_dataset = create_collection(session=db_session)
+    other_dataset = create_collection(session=persistent_session)
     other_image = create_image(
-        session=db_session,
+        session=persistent_session,
         collection_id=other_dataset.collection_id,
         file_path_abs="/path/to/other.jpg",
     )
     other_run = create_run(
-        session=db_session, collection_id=other_dataset.collection_id, name="run1"
+        session=persistent_session, collection_id=other_dataset.collection_id, name="run1"
     )
     other_label = create_annotation_label(
-        session=db_session, root_collection_id=other_dataset.collection_id, label_name="cat"
+        session=persistent_session, root_collection_id=other_dataset.collection_id, label_name="cat"
     )
     create_annotation_metrics(
-        session=db_session,
+        session=persistent_session,
         run_id=run.id,
         pair_metric_stubs=[
             TruePositiveMetricStub(
@@ -115,7 +115,7 @@ def test_annotation_metric_query__scopes_run_name_to_dataset(db_session: Session
         ],
     )
     create_annotation_metrics(
-        session=db_session,
+        session=persistent_session,
         run_id=other_run.id,
         pair_metric_stubs=[
             TruePositiveMetricStub(
@@ -126,7 +126,7 @@ def test_annotation_metric_query__scopes_run_name_to_dataset(db_session: Session
         ],
     )
 
-    results = DatasetQuery(dataset=collection, session=db_session).match(
+    results = DatasetQuery(dataset=collection).match(
         AnnotationMetricQuery.confusion(
             "run1",
             "cat",
@@ -137,20 +137,20 @@ def test_annotation_metric_query__scopes_run_name_to_dataset(db_session: Session
     assert [result.sample_id for result in results] == [image_b.sample_id]
 
 
-def test_annotation_metric_query__matches_multiple_metrics(db_session: Session) -> None:
-    collection = create_collection(session=db_session)
+def test_annotation_metric_query__matches_multiple_metrics(persistent_session: Session) -> None:
+    collection = create_collection(session=persistent_session)
     collection_id = collection.collection_id
     [image_a, image_b] = create_images(
-        db_session=db_session,
+        db_session=persistent_session,
         collection_id=collection_id,
         images=[ImageStub(path="/path/to/a.jpg"), ImageStub(path="/path/to/b.jpg")],
     )
-    run = create_run(session=db_session, collection_id=collection_id, name="run1")
+    run = create_run(session=persistent_session, collection_id=collection_id, name="run1")
     cat_label = create_annotation_label(
-        session=db_session, root_collection_id=collection_id, label_name="cat"
+        session=persistent_session, root_collection_id=collection_id, label_name="cat"
     )
     create_annotation_metrics(
-        session=db_session,
+        session=persistent_session,
         run_id=run.id,
         pair_metric_stubs=[
             TruePositiveMetricStub(
@@ -166,7 +166,7 @@ def test_annotation_metric_query__matches_multiple_metrics(db_session: Session) 
         ],
     )
 
-    results = DatasetQuery(dataset=collection, session=db_session).match(
+    results = DatasetQuery(dataset=collection).match(
         AnnotationMetricQuery.confusion(
             "run1",
             "cat",
@@ -179,20 +179,22 @@ def test_annotation_metric_query__matches_multiple_metrics(db_session: Session) 
 
 
 def test_annotation_metric_query__does_not_mix_criteria_across_annotation_pairs(
-    db_session: Session,
+    persistent_session: Session,
 ) -> None:
-    collection = create_collection(session=db_session)
+    collection = create_collection(session=persistent_session)
     image = create_image(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection.collection_id,
         file_path_abs="/path/to/a.jpg",
     )
-    run = create_run(session=db_session, collection_id=collection.collection_id, name="run1")
+    run = create_run(
+        session=persistent_session, collection_id=collection.collection_id, name="run1"
+    )
     cat_label = create_annotation_label(
-        session=db_session, root_collection_id=collection.collection_id, label_name="cat"
+        session=persistent_session, root_collection_id=collection.collection_id, label_name="cat"
     )
     create_annotation_metrics(
-        session=db_session,
+        session=persistent_session,
         run_id=run.id,
         pair_metric_stubs=[
             TruePositiveMetricStub(
@@ -208,7 +210,7 @@ def test_annotation_metric_query__does_not_mix_criteria_across_annotation_pairs(
         ],
     )
 
-    results = DatasetQuery(dataset=collection, session=db_session).match(
+    results = DatasetQuery(dataset=collection).match(
         AnnotationMetricQuery.confusion(
             "run1",
             "cat",
@@ -222,25 +224,27 @@ def test_annotation_metric_query__does_not_mix_criteria_across_annotation_pairs(
 
 
 def test_annotation_metric_query__matches_run_without_criteria(
-    db_session: Session,
+    persistent_session: Session,
 ) -> None:
-    collection = create_collection(session=db_session)
+    collection = create_collection(session=persistent_session)
     image_a = create_image(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection.collection_id,
         file_path_abs="/path/to/a.jpg",
     )
     create_image(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection.collection_id,
         file_path_abs="/path/to/b.jpg",
     )
-    run = create_run(session=db_session, collection_id=collection.collection_id, name="run1")
+    run = create_run(
+        session=persistent_session, collection_id=collection.collection_id, name="run1"
+    )
     cat_label = create_annotation_label(
-        session=db_session, root_collection_id=collection.collection_id, label_name="cat"
+        session=persistent_session, root_collection_id=collection.collection_id, label_name="cat"
     )
     create_annotation_metrics(
-        session=db_session,
+        session=persistent_session,
         run_id=run.id,
         pair_metric_stubs=[
             TruePositiveMetricStub(
@@ -251,7 +255,7 @@ def test_annotation_metric_query__matches_run_without_criteria(
         ],
     )
 
-    results = DatasetQuery(dataset=collection, session=db_session).match(
+    results = DatasetQuery(dataset=collection).match(
         AnnotationMetricQuery.confusion("run1", "cat", "cat")
     )
 
@@ -259,27 +263,29 @@ def test_annotation_metric_query__matches_run_without_criteria(
 
 
 def test_annotation_metric_query__matches_off_diagonal_confusion_cell(
-    db_session: Session,
+    persistent_session: Session,
 ) -> None:
-    collection = create_collection(session=db_session)
+    collection = create_collection(session=persistent_session)
     image = create_image(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection.collection_id,
         file_path_abs="/path/to/a.jpg",
     )
-    run = create_run(session=db_session, collection_id=collection.collection_id, name="run1")
+    run = create_run(
+        session=persistent_session, collection_id=collection.collection_id, name="run1"
+    )
     cat_label = create_annotation_label(
-        session=db_session,
+        session=persistent_session,
         root_collection_id=collection.collection_id,
         label_name="cat",
     )
     dog_label = create_annotation_label(
-        session=db_session,
+        session=persistent_session,
         root_collection_id=collection.collection_id,
         label_name="dog",
     )
     create_annotation_metrics(
-        session=db_session,
+        session=persistent_session,
         run_id=run.id,
         pair_metric_stubs=[
             TruePositiveMetricStub(
@@ -291,7 +297,7 @@ def test_annotation_metric_query__matches_off_diagonal_confusion_cell(
         ],
     )
 
-    results = DatasetQuery(dataset=collection, session=db_session).match(
+    results = DatasetQuery(dataset=collection).match(
         AnnotationMetricQuery.confusion(run_name="run1", ground_truth="cat", prediction="dog")
     )
 
@@ -299,11 +305,11 @@ def test_annotation_metric_query__matches_off_diagonal_confusion_cell(
 
 
 def test_annotation_metric_query__matches_false_positive_bucket(
-    db_session: Session,
+    persistent_session: Session,
 ) -> None:
-    collection = create_collection(session=db_session)
+    collection = create_collection(session=persistent_session)
     [image_a, image_b, image_c] = create_images(
-        db_session=db_session,
+        db_session=persistent_session,
         collection_id=collection.collection_id,
         images=[
             ImageStub(path="/path/to/fp-dog.jpg"),
@@ -311,19 +317,21 @@ def test_annotation_metric_query__matches_false_positive_bucket(
             ImageStub(path="/path/to/tp-dog.jpg"),
         ],
     )
-    run = create_run(session=db_session, collection_id=collection.collection_id, name="run1")
+    run = create_run(
+        session=persistent_session, collection_id=collection.collection_id, name="run1"
+    )
     dog_label = create_annotation_label(
-        session=db_session,
+        session=persistent_session,
         root_collection_id=collection.collection_id,
         label_name="dog",
     )
     cat_label = create_annotation_label(
-        session=db_session,
+        session=persistent_session,
         root_collection_id=collection.collection_id,
         label_name="cat",
     )
     create_annotation_metrics(
-        session=db_session,
+        session=persistent_session,
         run_id=run.id,
         pair_metric_stubs=[
             FalsePositiveMetricStub(
@@ -342,7 +350,7 @@ def test_annotation_metric_query__matches_false_positive_bucket(
         ],
     )
 
-    results = DatasetQuery(dataset=collection, session=db_session).match(
+    results = DatasetQuery(dataset=collection).match(
         AnnotationMetricQuery.false_positive(run_name="run1", prediction="dog")
     )
 
@@ -350,11 +358,11 @@ def test_annotation_metric_query__matches_false_positive_bucket(
 
 
 def test_annotation_metric_query__matches_false_negative_bucket(
-    db_session: Session,
+    persistent_session: Session,
 ) -> None:
-    collection = create_collection(session=db_session)
+    collection = create_collection(session=persistent_session)
     [image_a, image_b, image_c] = create_images(
-        db_session=db_session,
+        db_session=persistent_session,
         collection_id=collection.collection_id,
         images=[
             ImageStub(path="/path/to/fn-dog.jpg"),
@@ -362,19 +370,21 @@ def test_annotation_metric_query__matches_false_negative_bucket(
             ImageStub(path="/path/to/tp-dog.jpg"),
         ],
     )
-    run = create_run(session=db_session, collection_id=collection.collection_id, name="run1")
+    run = create_run(
+        session=persistent_session, collection_id=collection.collection_id, name="run1"
+    )
     dog_label = create_annotation_label(
-        session=db_session,
+        session=persistent_session,
         root_collection_id=collection.collection_id,
         label_name="dog",
     )
     cat_label = create_annotation_label(
-        session=db_session,
+        session=persistent_session,
         root_collection_id=collection.collection_id,
         label_name="cat",
     )
     create_annotation_metrics(
-        session=db_session,
+        session=persistent_session,
         run_id=run.id,
         pair_metric_stubs=[
             FalseNegativeMetricStub(
@@ -393,7 +403,7 @@ def test_annotation_metric_query__matches_false_negative_bucket(
         ],
     )
 
-    results = DatasetQuery(dataset=collection, session=db_session).match(
+    results = DatasetQuery(dataset=collection).match(
         AnnotationMetricQuery.false_negative(run_name="run1", ground_truth="dog")
     )
 

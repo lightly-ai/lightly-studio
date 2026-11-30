@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -10,6 +10,7 @@ from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleView
 from lightly_studio.models.sample_query import (
+    DEFAULT_PAGE_SIZE,
     SampleInclude,
     SamplePage,
     SampleQueryRequest,
@@ -21,7 +22,13 @@ from lightly_studio.resolvers import (
     sample_resolver,
     video_resolver,
 )
-from lightly_studio.services.sample_services import sample_query_service, sample_records
+from lightly_studio.services.sample_services import (
+    dataset_query_service,
+    sample_query_service,
+    sample_records,
+)
+from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
+from lightly_studio.utils import batching
 
 
 class LocalSampleTransport:
@@ -67,6 +74,34 @@ class LocalSampleTransport:
         return sample_query_service.query_samples(
             session=db_manager.persistent_session(), collection_id=collection_id, request=request
         )
+
+    def iter_sql_records(
+        self,
+        collection_id: UUID,
+        sample_type: SampleType,
+        query: SqlSampleQuery,
+        include: Sequence[SampleInclude],
+    ) -> Iterator[list[SampleRecord]]:
+        """Iterate over the records of the samples that match a SQL query, one page at a time."""
+        session = db_manager.persistent_session()
+        rows = dataset_query_service.get_samples(
+            session=session, collection_id=collection_id, sample_type=sample_type, query=query
+        )
+        # Load the included data of a page of samples at once, not for each sample.
+        for page in batching.batched(items=rows, batch_size=DEFAULT_PAGE_SIZE):
+            yield sample_records.to_records(session=session, rows=page, include=include)
+
+    def get_sql_sample_ids(
+        self, collection_id: UUID, sample_type: SampleType, query: SqlSampleQuery
+    ) -> list[UUID]:
+        """Get the IDs of the samples that match a SQL query, in query order."""
+        rows = dataset_query_service.get_samples(
+            session=db_manager.persistent_session(),
+            collection_id=collection_id,
+            sample_type=sample_type,
+            query=query,
+        )
+        return [row.sample_id for row in rows]
 
     def get_image_ids_by_paths(
         self, collection_id: UUID, file_paths: Sequence[str]

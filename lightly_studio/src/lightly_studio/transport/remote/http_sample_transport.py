@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from typing import Any
+from collections.abc import Iterator, Mapping, Sequence
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 import httpx
@@ -17,6 +17,9 @@ from lightly_studio.models.sample_query import (
     SampleRecord,
 )
 from lightly_studio.transport.remote import http_requests
+
+if TYPE_CHECKING:
+    from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
 
 
 class HttpSampleTransport:
@@ -48,6 +51,22 @@ class HttpSampleTransport:
             body=request.model_dump(mode="json"),
         )
         return SamplePage.model_validate(body)
+
+    def iter_sql_records(
+        self,
+        collection_id: UUID,
+        sample_type: SampleType,
+        query: SqlSampleQuery,
+        include: Sequence[SampleInclude],
+    ) -> Iterator[list[SampleRecord]]:
+        """Iterate over the records of a SQL query. Not supported over HTTP."""
+        raise NotImplementedError("SQL queries over HTTP are not supported.")
+
+    def get_sql_sample_ids(
+        self, collection_id: UUID, sample_type: SampleType, query: SqlSampleQuery
+    ) -> list[UUID]:
+        """Get the sample IDs of a SQL query. Not supported over HTTP."""
+        raise NotImplementedError("SQL queries over HTTP are not supported.")
 
     def get_image_ids_by_paths(
         self, collection_id: UUID, file_paths: Sequence[str]

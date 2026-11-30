@@ -8,6 +8,7 @@ from sqlmodel import Session
 
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample_query import SampleInclude, SampleQueryRequest
+from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
 from lightly_studio.transport.remote.http_sample_transport import HttpSampleTransport
 from lightly_studio.transport.sample_transport import SampleTransport
 from tests.helpers_resolvers import create_collection, create_image
@@ -55,6 +56,25 @@ class TestHttpSampleTransport:
 
         with pytest.raises(ValueError, match="not valid"):
             transport.query(collection_id=collection_id, request=SampleQueryRequest(cursor="x"))
+
+    def test_iter_sql_records(self, test_client: TestClient) -> None:
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        with pytest.raises(NotImplementedError, match="SQL queries over HTTP"):
+            transport.iter_sql_records(
+                collection_id=uuid4(),
+                sample_type=SampleType.IMAGE,
+                query=SqlSampleQuery(),
+                include=[],
+            )
+
+    def test_get_sql_sample_ids(self, test_client: TestClient) -> None:
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        with pytest.raises(NotImplementedError, match="SQL queries over HTTP"):
+            transport.get_sql_sample_ids(
+                collection_id=uuid4(), sample_type=SampleType.IMAGE, query=SqlSampleQuery()
+            )
 
     def test_get_image_ids_by_paths(self, test_client: TestClient) -> None:
         transport: SampleTransport = HttpSampleTransport(client=test_client)

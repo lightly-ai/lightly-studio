@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 import uuid
+from typing import cast
 
 import pytest
+from pytest_mock import MockerFixture
 
+from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
+from lightly_studio.core.dataset_query.order_by import OrderByField
 from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleCreate
@@ -14,6 +18,8 @@ from lightly_studio.resolvers import (
     sample_resolver,
     tag_resolver,
 )
+from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
+from lightly_studio.transport.local import local_sample_transport
 from lightly_studio.transport.local.local_sample_transport import LocalSampleTransport
 from lightly_studio.transport.sample_transport import SampleTransport
 from tests.helpers_resolvers import create_collection, create_image, create_tag
@@ -119,6 +125,55 @@ class TestLocalSampleTransport:
         assert [sample.file_name for sample in page.samples] == ["a.png"]
         assert [sample.file_name for sample in next_page.samples] == ["b.png"]
         assert next_page.next_cursor is None
+
+    def test_iter_sql_records(self, mocker: MockerFixture) -> None:
+        mocker.patch.object(local_sample_transport, "DEFAULT_PAGE_SIZE", 2)
+        session = db_manager.persistent_session()
+        collection_id = create_collection(session=session).collection_id
+        images = [
+            create_image(
+                session=session, collection_id=collection_id, file_path_abs=path, width=width
+            )
+            for path, width in [("/a.png", 30), ("/b.png", 10), ("/c.png", 20), ("/d.png", 40)]
+        ]
+        tag = create_tag(session=session, collection_id=collection_id, tag_name="good")
+        tag_resolver.add_sample_ids_to_tag_id(
+            session=session, tag_id=tag.tag_id, sample_ids=[images[0].sample_id]
+        )
+        transport: SampleTransport = LocalSampleTransport()
+
+        pages = transport.iter_sql_records(
+            collection_id=collection_id,
+            sample_type=SampleType.IMAGE,
+            query=SqlSampleQuery(
+                match_expression=ImageSampleField.width < 35,
+                order_by=[OrderByField(ImageSampleField.width)],
+            ),
+            include=[SampleInclude.TAGS],
+        )
+
+        records = [[cast(ImageSampleRecord, record) for record in page] for page in pages]
+        assert [[record.file_name for record in page] for page in records] == [
+            ["b.png", "c.png"],
+            ["a.png"],
+        ]
+        assert [[record.tags for record in page] for page in records] == [[[], []], [["good"]]]
+
+    def test_get_sql_sample_ids(self) -> None:
+        session = db_manager.persistent_session()
+        collection_id = create_collection(
+            session=session, sample_type=SampleType.VIDEO
+        ).collection_id
+        video = create_video(
+            session=session, collection_id=collection_id, video=VideoStub(path="/v/clip.mp4")
+        )
+        transport: SampleTransport = LocalSampleTransport()
+
+        sample_ids = transport.get_sql_sample_ids(
+            collection_id=collection_id, sample_type=SampleType.VIDEO, query=SqlSampleQuery()
+        )
+
+        assert sample_ids == [video.sample_id]
 
     def test_get_image_ids_by_paths(self) -> None:
         session = db_manager.persistent_session()

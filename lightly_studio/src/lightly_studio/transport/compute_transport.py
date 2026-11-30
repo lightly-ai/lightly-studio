@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Protocol
 from uuid import UUID
 
@@ -67,6 +68,17 @@ class ComputeTransport(Protocol):
             request: The filter, the sort and the offset of the samples to sample from. The
                 `cursor` and the `limit` of the request are not used.
             limit: The maximum number of samples to sample from. None uses all.
+        """
+
+    def sampling_by_ids(self, config: SamplingConfig, sample_ids: Sequence[UUID]) -> None:
+        """Sample from samples by ID and tag the result with the tag of `config`.
+
+        Only the local transport supports it. It is for the samples of a query that `sampling`
+        cannot send, for example a query of video frames.
+
+        Args:
+            config: The sampling config. It also sets the collection.
+            sample_ids: The samples to sample from.
         """
 
     def evaluate(

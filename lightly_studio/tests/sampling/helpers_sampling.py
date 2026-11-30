@@ -43,7 +43,7 @@ def fill_db_metadata(
     """Fetches a collection from the database and adds metadata to it."""
     collection = collection_resolver.get_by_id(session, collection_id)
     assert collection is not None
-    query = DatasetQuery(collection, session)
+    query = DatasetQuery(dataset=collection)
     metadata_resolver.bulk_update_metadata(
         session=session,
         sample_metadata=[

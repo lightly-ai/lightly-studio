@@ -1536,21 +1536,21 @@ def test_sampling_via_database__metadata_balancing_missing_values_not_dropped(
 
 
 def test_sampling_via_database__metadata_balancing_two_keys(
-    db_session: Session, mocker: MockerFixture
+    persistent_session: Session, mocker: MockerFixture
 ) -> None:
     """Balances two metadata keys by combining one strategy per key."""
     collection_id = helpers_sampling.fill_db_with_samples_and_metadata(
-        session=db_session,
+        session=persistent_session,
         metadata=["sunny", "sunny", "rainy"],
         metadata_key="weather",
     )
     helpers_sampling.fill_db_metadata(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection_id,
         metadata=["day", "night", "night"],
         metadata_key="time_of_day",
     )
-    sample_ids = _all_sample_ids(session=db_session, collection_id=collection_id)
+    sample_ids = _all_sample_ids(session=persistent_session, collection_id=collection_id)
     config = SamplingConfig(
         n_samples_to_select=2,
         collection_id=collection_id,
@@ -1562,7 +1562,7 @@ def test_sampling_via_database__metadata_balancing_two_keys(
     )
 
     spy_add_class_balancing = mocker.spy(Mundig, "add_class_balancing")
-    sampling_via_database(session=db_session, config=config, input_sample_ids=sample_ids)
+    sampling_via_database(session=persistent_session, config=config, input_sample_ids=sample_ids)
 
     # Each key is balanced on its own, so each adds its own balancing strategy.
     assert spy_add_class_balancing.call_count == 2

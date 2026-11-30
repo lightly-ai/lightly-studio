@@ -197,7 +197,7 @@ def test_dataset_query__through_transport(mocker: MockerFixture) -> None:
         create_image(
             session=session, collection_id=collection.collection_id, file_path_abs=path, width=width
         )
-    query = DatasetQuery(dataset=collection, session=session)
+    query = DatasetQuery(dataset=collection)
     query.match(AND(ImageSampleField.width > 15)).order_by(
         OrderByField(ImageSampleField.width).desc()
     )[1:3]
@@ -231,7 +231,7 @@ def test_dataset_query__annotations_of_a_page_through_transport(mocker: MockerFi
     )
     spy_get_annotations = mocker.spy(LocalAnnotationTransport, "get_by_sample_ids")
 
-    samples = list(DatasetQuery(dataset=collection, session=session))
+    samples = list(DatasetQuery(dataset=collection))
     annotation_counts = {sample.sample_id: len(sample.annotations) for sample in samples}
 
     assert annotation_counts == {
@@ -268,7 +268,7 @@ def test_dataset_query__metadata_sort_through_transport(
             (images[2].sample_id, {"score": 3}),
         ],
     )
-    query = DatasetQuery(dataset=collection, session=session).order_by(
+    query = DatasetQuery(dataset=collection).order_by(
         OrderByMetadataField(field_name="score").desc()
     )
     sql_file_names = [sample.file_name for sample in query]
@@ -300,7 +300,7 @@ def test_dataset_query__sampling_through_transport(mocker: MockerFixture) -> Non
             (ImageStub(path="a.png", width=50), [0.0, 1.0]),
         ],
     )
-    query = DatasetQuery(dataset=collection, session=session)
+    query = DatasetQuery(dataset=collection)
     query.order_by(OrderByField(ImageSampleField.width).desc())[1:4]
     mocker.patch.object(env, "LIGHTLY_STUDIO_TRANSPORT_QUERIES", False)
     query.sampling().diverse(n_samples_to_select=2, sampling_result_tag_name="sql")
@@ -310,7 +310,7 @@ def test_dataset_query__sampling_through_transport(mocker: MockerFixture) -> Non
     query.sampling().diverse(n_samples_to_select=2, sampling_result_tag_name="transport")
 
     def tagged_file_names(tag_name: str) -> set[str]:
-        tagged = DatasetQuery(dataset=collection, session=session)
+        tagged = DatasetQuery(dataset=collection)
         tagged.match(ImageSampleField.tags.contains(tag_name))
         return {sample.file_name for sample in tagged}
 
