@@ -182,8 +182,6 @@ def test_batch__exception(mocker: MockerFixture) -> None:
 def test_count_single_write(
     caplog: pytest.LogCaptureFixture, write_count: int, warning_count: int
 ) -> None:
-    sample_writes.reset_single_write_count()
-
     for _ in range(write_count):
         sample_writes.count_single_write()
 
@@ -193,8 +191,6 @@ def test_count_single_write(
 def test_count_single_write__in_batch(
     caplog: pytest.LogCaptureFixture, mocker: MockerFixture
 ) -> None:
-    sample_writes.reset_single_write_count()
-
     with sample_writes.batch(transport=mocker.MagicMock()):
         for _ in range(50):
             sample_writes.count_single_write()
@@ -203,8 +199,6 @@ def test_count_single_write__in_batch(
 
 
 def test_reset_single_write_count(caplog: pytest.LogCaptureFixture) -> None:
-    sample_writes.reset_single_write_count()
-
     for _ in range(49):
         sample_writes.count_single_write()
     sample_writes.reset_single_write_count()

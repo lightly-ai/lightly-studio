@@ -92,8 +92,9 @@ class Sample(ABC):
     def add_tag(self, name: str) -> None:
         """Add a tag to this sample.
 
-        If the tag doesn't exist, it will be created first. Outside a `with dataset.batch():`
-        block, each call sends one request. In a loop, use the block or a bulk method.
+        If the tag doesn't exist, it will be created first. In remote mode, each call outside a
+        `with dataset.batch():` block sends one request. In a loop, use the block or a bulk
+        method.
 
         Args:
             name: The name of the tag to add.
@@ -106,8 +107,8 @@ class Sample(ABC):
     def remove_tag(self, name: str) -> None:
         """Remove a tag from this sample.
 
-        Outside a `with dataset.batch():` block, each call sends one request. In a loop,
-        use the block or a bulk method.
+        In remote mode, each call outside a `with dataset.batch():` block sends one
+        request. In a loop, use the block or a bulk method.
 
         Args:
             name: The name of the tag to remove.
@@ -121,6 +122,9 @@ class Sample(ABC):
     def tags(self) -> set[str]:
         """Get the tag names associated with this sample.
 
+        In remote mode, setting the tags outside a `with dataset.batch():` block sends one
+        request for each added or removed tag. In a loop, use the block or a bulk method.
+
         Returns:
             A set of tag names as strings.
         """
@@ -132,9 +136,6 @@ class Sample(ABC):
     @tags.setter
     def tags(self, tags: Iterable[str]) -> None:
         """Set the tags for this sample, replacing any existing tags.
-
-        Outside a `with dataset.batch():` block, each added or removed tag sends one request.
-        In a loop, use the block or a bulk method.
 
         Args:
             tags: Iterable of tag names to associate with this sample.
@@ -177,8 +178,8 @@ class Sample(ABC):
     def add_caption(self, text: str) -> None:
         """Add a caption to this sample.
 
-        Outside a `with dataset.batch():` block, each call sends one request. In a loop,
-        use the block or a bulk method.
+        In remote mode, each call outside a `with dataset.batch():` block sends one
+        request. In a loop, use the block or a bulk method.
 
         Args:
             text: The text of the caption to add.
@@ -188,8 +189,8 @@ class Sample(ABC):
     def add_captions(self, captions: Iterable[str]) -> None:
         """Add captions to this sample.
 
-        Outside a `with dataset.batch():` block, each call sends one request. In a loop,
-        use the block or a bulk method.
+        In remote mode, each call outside a `with dataset.batch():` block sends one
+        request. In a loop, use the block or a bulk method.
 
         Args:
             captions: The texts of the captions to add.
@@ -205,16 +206,17 @@ class Sample(ABC):
 
     @property
     def captions(self) -> list[str]:
-        """Returns the text of all captions."""
+        """Returns the text of all captions.
+
+        In remote mode, setting the captions outside a `with dataset.batch():` block sends
+        its own requests. In a loop, use the block or a bulk method.
+        """
         captions = active_transport.get_transport().captions.get(parent_sample_ids=[self.sample_id])
         return [caption.text for caption in captions]
 
     @captions.setter
     def captions(self, captions: Iterable[str]) -> None:
         """Set the captions for this sample, replacing any existing captions.
-
-        Outside a `with dataset.batch():` block, each call sends its own requests. In a loop,
-        use the block or a bulk method.
 
         Args:
             captions: Iterable of caption texts to associate with this sample.
@@ -342,8 +344,8 @@ class SampleMetadata:
     def __setitem__(self, key: str, value: Any) -> None:
         """Set a metadata key-value pair.
 
-        Outside a `with dataset.batch():` block, each call sends one request. In a loop,
-        use the block or a bulk method.
+        In remote mode, each call outside a `with dataset.batch():` block sends one
+        request. In a loop, use the block or a bulk method.
 
         Args:
             key: The metadata key.
@@ -365,8 +367,8 @@ class SampleMetadata:
         sample.metadata.update(key3="val3", key4=4)
         ```
 
-        Outside a `with dataset.batch():` block, each call sends one request. In a loop,
-        use the block or a bulk method.
+        In remote mode, each call outside a `with dataset.batch():` block sends one
+        request. In a loop, use the block or a bulk method.
 
         Args:
             other: An optional mapping of key-value pairs.

@@ -566,7 +566,6 @@ class TestDataset:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
-        sample_writes.reset_single_write_count()
 
         for _ in range(49):
             sample_writes.count_single_write()

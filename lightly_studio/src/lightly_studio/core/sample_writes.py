@@ -97,7 +97,7 @@ class WriteBatch:
 
 @dataclass
 class _SingleWriteCount:
-    """The number of sample writes in a row that are sent outside a batch."""
+    """The number of sample writes that are sent outside a batch."""
 
     value: int = 0
 
@@ -132,7 +132,8 @@ def batch(transport: StudioTransport) -> Iterator[WriteBatch]:
 def count_single_write() -> None:
     """Count a sample write that is sent at once, outside a batch.
 
-    The 50th write in a row logs one warning. A write in a batch is not counted.
+    The write number `SINGLE_WRITES_BEFORE_WARNING` logs one warning. A write in a batch is
+    not counted.
     `reset_single_write_count` starts a new count.
     """
     if _active_batch.get() is not None:
@@ -140,7 +141,7 @@ def count_single_write() -> None:
     _single_write_count.value += 1
     if _single_write_count.value == SINGLE_WRITES_BEFORE_WARNING:
         logger.warning(
-            "%d sample writes in a row sent one request each. To send fewer requests, put the "
+            "%d sample writes sent one request each. To send fewer requests, put the "
             "writes in a `with dataset.batch():` block, or use a bulk method such as "
             "`dataset.query().add_tag()` or `dataset.update_metadata()`.",
             SINGLE_WRITES_BEFORE_WARNING,
@@ -148,5 +149,5 @@ def count_single_write() -> None:
 
 
 def reset_single_write_count() -> None:
-    """Set the count of sample writes in a row outside a batch to zero."""
+    """Set the count of sample writes outside a batch to zero."""
     _single_write_count.value = 0

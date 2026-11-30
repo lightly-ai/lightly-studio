@@ -76,8 +76,8 @@ class RecordImageSample(ImageSample):
     def add_tag(self, name: str) -> None:
         """Add a tag to this sample. Create the tag if it does not exist.
 
-        Outside a `with dataset.batch():` block, each call sends one request. In a loop,
-        use the block or a bulk method.
+        In remote mode, each call outside a `with dataset.batch():` block sends one
+        request. In a loop, use the block or a bulk method.
         """
         super().add_tag(name=name)
         self._tags.add(name)
@@ -85,8 +85,8 @@ class RecordImageSample(ImageSample):
     def remove_tag(self, name: str) -> None:
         """Remove a tag from this sample.
 
-        Outside a `with dataset.batch():` block, each call sends one request. In a loop,
-        use the block or a bulk method.
+        In remote mode, each call outside a `with dataset.batch():` block sends one
+        request. In a loop, use the block or a bulk method.
         """
         super().remove_tag(name=name)
         self._tags.discard(name)

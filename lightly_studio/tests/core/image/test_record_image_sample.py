@@ -6,7 +6,6 @@ from uuid import UUID
 import pytest
 from pytest_mock import MockerFixture, MockType
 
-from lightly_studio.core import sample_writes
 from lightly_studio.core.image.record_image_sample import RecordImageSample
 from lightly_studio.models.sample_query import ImageSampleRecord
 from lightly_studio.transport import active_transport
@@ -78,7 +77,6 @@ class TestRecordImageSample:
     ) -> None:
         _patch_tag_transport(mocker=mocker)
         mocker.patch.object(active_transport, "is_remote", return_value=is_remote)
-        sample_writes.reset_single_write_count()
         sample = RecordImageSample(record=_record(tags=[]))
 
         for index in range(50):
