@@ -487,6 +487,19 @@ describe('Header', () => {
             await fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
             expect(redoSpy).toHaveBeenCalledOnce();
         });
+
+        it('ignores the redo shortcuts when edit mode is off', async () => {
+            const { redoSpy, collection } = setup({
+                isEditingMode: false,
+                redoableActions: [redoableAction]
+            });
+            render(Header, { props: { collection } });
+
+            await fireEvent.keyDown(window, { key: 'Z', ctrlKey: true, shiftKey: true });
+            await fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+
+            expect(redoSpy).not.toHaveBeenCalled();
+        });
     });
 
     describe('Role-based gating of Edit Annotations button', () => {

@@ -390,7 +390,7 @@ describe('useReversibleActions', () => {
 
             await storage.redo();
 
-            expect(get(storage.reversibleActions)).toEqual([actionA, edit]);
+            expect(get(storage.reversibleActions)).toEqual([edit, actionA]);
             expect(get(storage.redoableActions)).toEqual([]);
         });
 
@@ -463,7 +463,7 @@ describe('useReversibleActions', () => {
                 expect(get(storage.redoableActions)).toEqual([]);
             });
 
-            it('an entry added during a redo stays on the undo stack', async () => {
+            it('an entry added during a redo stays on top of the redone entry', async () => {
                 const added = createAction('added');
                 const redone = createAction('redone');
                 storage.addReversibleAction(redone);
@@ -472,8 +472,31 @@ describe('useReversibleActions', () => {
 
                 await storage.redo();
 
-                expect(get(storage.reversibleActions)).toEqual([redone, added]);
+                expect(get(storage.reversibleActions)).toEqual([added, redone]);
                 expect(get(storage.redoableActions)).toEqual([]);
+            });
+
+            it('the redone entry goes below the entries added during the redo', async () => {
+                const older = createAction('older');
+                const redone = createAction('redone');
+                const firstAdded = createAction('first-added');
+                const secondAdded = createAction('second-added');
+                storage.addReversibleAction(older);
+                storage.addReversibleAction(redone);
+                await storage.undo();
+                redone.redo.mockImplementation(() => {
+                    storage.addReversibleAction(firstAdded);
+                    storage.addReversibleAction(secondAdded);
+                });
+
+                await storage.redo();
+
+                expect(get(storage.reversibleActions)).toEqual([
+                    secondAdded,
+                    firstAdded,
+                    redone,
+                    older
+                ]);
             });
 
             it('a clear during a redo leaves both stacks empty', async () => {

@@ -252,6 +252,7 @@ describe('BreadcrumbHeaderActions', () => {
     });
 
     it('runs redo once when Ctrl+Shift+Z is pressed', async () => {
+        isEditingMode.set(true);
         redoableActions.set([createAction('action-1', 'Delete annotation')]);
         render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
 
@@ -262,6 +263,7 @@ describe('BreadcrumbHeaderActions', () => {
     });
 
     it('runs redo when Ctrl+Y is pressed but not when Cmd+Y is pressed', async () => {
+        isEditingMode.set(true);
         redoableActions.set([createAction('action-1', 'Delete annotation')]);
         render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
 
@@ -270,6 +272,16 @@ describe('BreadcrumbHeaderActions', () => {
 
         await fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
         expect(mocks.redo).toHaveBeenCalledOnce();
+    });
+
+    it('ignores the redo shortcuts when edit mode is off', async () => {
+        redoableActions.set([createAction('action-1', 'Delete annotation')]);
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
+
+        await fireEvent.keyDown(window, { key: 'Z', ctrlKey: true, shiftKey: true });
+        await fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+
+        expect(mocks.redo).not.toHaveBeenCalled();
     });
 
     it('opens the Plugins dialog when Plugins is clicked', async () => {

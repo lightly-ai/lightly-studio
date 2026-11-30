@@ -41,7 +41,8 @@
         } else if (historyShortcut === 'undo') {
             event.preventDefault();
             void undo('keyboard_shortcut');
-        } else if (historyShortcut === 'redo') {
+        } else if (historyShortcut === 'redo' && $isEditingMode) {
+            // Redo applies an edit again, so it runs only while the Redo button shows.
             event.preventDefault();
             void redo('keyboard_shortcut');
         }

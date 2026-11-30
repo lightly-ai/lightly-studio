@@ -65,12 +65,31 @@ async function redo() {
     const action = get(redoStack)[0];
     if (!action?.redo) return;
     const countBefore = addedActionCount;
+    const undoStackBefore = get(undoStack);
     await applyHistory(action.redo);
-    // A clear or a new edit while the callback ran removed the entry.
+    // A clear while the callback ran removed the entry.
     if (!get(redoStack).includes(action)) return;
     redoStack.update((actions) => actions.filter((entry) => entry !== action));
-    undoStack.update((actions) => [action, ...actions].slice(0, MAX_ENTRIES));
-    if (addedActionCount !== countBefore) redoStack.set([]);
+    if (addedActionCount === countBefore) {
+        undoStack.update((actions) => [action, ...actions].slice(0, MAX_ENTRIES));
+        return;
+    }
+    // The edits added meanwhile are newer than the redone entry, so they are undone first.
+    undoStack.update((actions) => insertBelowNewEntries(actions, undoStackBefore, action));
+    redoStack.set([]);
+}
+
+function insertBelowNewEntries(
+    actions: ReversibleAction[],
+    actionsBefore: ReversibleAction[],
+    action: ReversibleAction
+): ReversibleAction[] {
+    const firstOldIndex = actions.findIndex((entry) => actionsBefore.includes(entry));
+    const insertIndex = firstOldIndex === -1 ? actions.length : firstOldIndex;
+    return [...actions.slice(0, insertIndex), action, ...actions.slice(insertIndex)].slice(
+        0,
+        MAX_ENTRIES
+    );
 }
 
 function invalidateRedo() {
