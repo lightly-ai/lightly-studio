@@ -20,6 +20,12 @@
 
     const ARROW_STEP = 1;
     const SHIFT_ARROW_STEP = 10;
+    const SLIDER_ARROW_DIRECTIONS: Partial<Record<string, number>> = {
+        ArrowRight: 1,
+        ArrowUp: 1,
+        ArrowLeft: -1,
+        ArrowDown: -1
+    };
 
     let draft = $state('');
     $effect(() => {
@@ -47,17 +53,30 @@
         applySize(parsedSize);
     };
 
-    const stepSize = (event: KeyboardEvent, direction: number) => {
-        event.preventDefault();
+    const getSteppedSize = (event: KeyboardEvent, baseSize: number, direction: number) => {
         const step = event.shiftKey ? SHIFT_ARROW_STEP : ARROW_STEP;
-        const baseSize = parseBrushSize(draft) ?? size;
-        applySize(clampBrushSize(baseSize + direction * step));
+        return clampBrushSize(baseSize + direction * step);
+    };
+
+    const stepFieldSize = (event: KeyboardEvent, direction: number) => {
+        event.preventDefault();
+        applySize(getSteppedSize(event, parseBrushSize(draft) ?? size, direction));
     };
 
     const onFieldKeyDown = (event: KeyboardEvent) => {
         if (event.key === 'Enter') applyDraft();
-        else if (event.key === 'ArrowUp') stepSize(event, 1);
-        else if (event.key === 'ArrowDown') stepSize(event, -1);
+        else if (event.key === 'ArrowUp') stepFieldSize(event, 1);
+        else if (event.key === 'ArrowDown') stepFieldSize(event, -1);
+    };
+
+    // Arrow keys step the diameter in px, because one step of the log scale can keep the same size.
+    const onSliderKeyDown = (event: KeyboardEvent) => {
+        const direction = SLIDER_ARROW_DIRECTIONS[event.key];
+        if (direction === undefined) return;
+        event.preventDefault();
+        const nextSize = getSteppedSize(event, size, direction);
+        sliderPosition = brushSizeToSliderPosition(nextSize);
+        applySize(nextSize);
     };
 
     const onSliderInput = (event: Event & { currentTarget: HTMLInputElement }) => {
@@ -94,6 +113,7 @@
         aria-valuetext={`${size} px`}
         value={sliderPosition}
         oninput={onSliderInput}
+        onkeydown={onSliderKeyDown}
         class="w-full accent-primary"
     />
 </div>

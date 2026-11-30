@@ -116,6 +116,29 @@ describe('BrushSizeInput', () => {
         expect(onChange).toHaveBeenCalledOnce();
     });
 
+    it('steps the slider by 1 px with the arrow keys', async () => {
+        const onChange = vi.fn();
+        render(BrushSizeInput, { props: { size: 1, onChange } });
+        const slider = screen.getByRole('slider', { name: 'Brush size' });
+
+        await fireEvent.keyDown(slider, { key: 'ArrowRight' });
+
+        expect(onChange).toHaveBeenCalledWith(2);
+        expect(slider).toHaveValue('112');
+    });
+
+    it('steps the slider by 10 px with Shift and the arrow keys', async () => {
+        const onChange = vi.fn();
+        render(BrushSizeInput, { props: { size: 100, onChange } });
+
+        await fireEvent.keyDown(screen.getByRole('slider', { name: 'Brush size' }), {
+            key: 'ArrowLeft',
+            shiftKey: true
+        });
+
+        expect(onChange).toHaveBeenCalledWith(90);
+    });
+
     it('keeps the slider where it was dragged', async () => {
         const onChange = vi.fn();
         const { rerender } = render(BrushSizeInput, { props: { size: 1, onChange } });
