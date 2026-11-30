@@ -24,6 +24,10 @@ const redoableActions = readonly(redoStack);
 // Those calls must not clear the redo stack.
 let isApplyingHistory = false;
 
+// Counts the edits. A change while a callback runs means an independent edit was added meanwhile.
+// The callbacks never add edits themselves.
+let addedActionCount = 0;
+
 async function applyHistory(callback: ReversibleActionCallback) {
     isApplyingHistory = true;
     try {
@@ -34,6 +38,7 @@ async function applyHistory(callback: ReversibleActionCallback) {
 }
 
 function addReversibleAction(action: ReversibleAction) {
+    addedActionCount++;
     // The edit request may still fail. The mutation hooks call invalidateRedo() when it succeeds.
     undoStack.update((actions) => [action, ...actions].slice(0, MAX_ENTRIES));
 }
@@ -41,10 +46,17 @@ function addReversibleAction(action: ReversibleAction) {
 async function undo() {
     const action = get(undoStack)[0];
     if (!action) return;
+    const countBefore = addedActionCount;
     await applyHistory(action.execute);
     // A clear while the callback ran removed the entry.
     if (!get(undoStack).includes(action)) return;
     undoStack.update((actions) => actions.filter((entry) => entry !== action));
+    if (addedActionCount !== countBefore) {
+        // The edit added meanwhile invalidates every undone entry, and its own invalidation
+        // was suppressed.
+        redoStack.set([]);
+        return;
+    }
     // An action without `redo` cannot be redone, and it invalidates the entries undone before.
     redoStack.update((actions) => (action.redo ? [action, ...actions].slice(0, MAX_ENTRIES) : []));
 }
@@ -52,11 +64,13 @@ async function undo() {
 async function redo() {
     const action = get(redoStack)[0];
     if (!action?.redo) return;
+    const countBefore = addedActionCount;
     await applyHistory(action.redo);
     // A clear or a new edit while the callback ran removed the entry.
     if (!get(redoStack).includes(action)) return;
     redoStack.update((actions) => actions.filter((entry) => entry !== action));
     undoStack.update((actions) => [action, ...actions].slice(0, MAX_ENTRIES));
+    if (addedActionCount !== countBefore) redoStack.set([]);
 }
 
 function invalidateRedo() {

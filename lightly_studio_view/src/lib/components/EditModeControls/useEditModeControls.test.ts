@@ -77,6 +77,17 @@ describe('useEditModeControls', () => {
 
         expect(toast.error).toHaveBeenCalledWith('Failed to redo. Please try again.');
         expect(get(isBusy)).toBe(false);
+        expect(mocks.trackEvent).not.toHaveBeenCalled();
+    });
+
+    it('a failed undo does not track edit_undo', async () => {
+        mocks.undo.mockRejectedValue(new Error('failed'));
+        const { undo } = useEditModeControls(() => 'collection-1');
+
+        await undo('click');
+
+        expect(toast.error).toHaveBeenCalledWith('Failed to undo. Please try again.');
+        expect(mocks.trackEvent).not.toHaveBeenCalled();
     });
 
     it('a second redo or an undo is ignored while a redo runs', async () => {

@@ -31,7 +31,8 @@ export const addCaptionDeleteToUndoStack = ({
     const redo = async () => {
         if (createdCaptionId === null) return;
         await deleteCaption(createdCaptionId);
-        await refetch();
+        // The caption is gone, so a failed refresh must not keep the redo in the history.
+        await Promise.allSettled([refetch()]);
     };
 
     addReversibleAction({

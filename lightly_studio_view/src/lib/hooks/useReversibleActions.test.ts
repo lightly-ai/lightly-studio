@@ -357,6 +357,43 @@ describe('useReversibleActions', () => {
             expect(get(storage.redoableActions)).toEqual([actionB, actionC]);
         });
 
+        it('an edit added during an undo leaves nothing to redo', async () => {
+            const actionA = createAction('A');
+            const actionB = createAction('B');
+            const edit = createAction('edit');
+            storage.addReversibleAction(actionA);
+            storage.addReversibleAction(actionB);
+            await storage.undo();
+            actionA.execute.mockImplementation(() => {
+                storage.addReversibleAction(edit);
+                storage.invalidateRedo();
+            });
+
+            await storage.undo();
+
+            expect(get(storage.reversibleActions)).toEqual([edit]);
+            expect(get(storage.redoableActions)).toEqual([]);
+        });
+
+        it('an edit added during a redo clears the rest of the redo stack', async () => {
+            const actionA = createAction('A');
+            const actionB = createAction('B');
+            const edit = createAction('edit');
+            storage.addReversibleAction(actionA);
+            storage.addReversibleAction(actionB);
+            await storage.undo();
+            await storage.undo();
+            actionA.redo.mockImplementation(() => {
+                storage.addReversibleAction(edit);
+                storage.invalidateRedo();
+            });
+
+            await storage.redo();
+
+            expect(get(storage.reversibleActions)).toEqual([actionA, edit]);
+            expect(get(storage.redoableActions)).toEqual([]);
+        });
+
         it('each stack keeps 50 entries', async () => {
             for (let i = 0; i < 51; i++) {
                 storage.addReversibleAction(createAction(`${i}`));
@@ -402,7 +439,7 @@ describe('useReversibleActions', () => {
         });
 
         describe('history changes while a callback runs', () => {
-            it('an entry added during an undo stays on the undo stack', async () => {
+            it('an entry added during an undo stays on the undo stack and is not redoable', async () => {
                 const added = createAction('added');
                 const undone = createAction('undone');
                 undone.execute.mockImplementation(() => storage.addReversibleAction(added));
@@ -411,7 +448,8 @@ describe('useReversibleActions', () => {
                 await storage.undo();
 
                 expect(get(storage.reversibleActions)).toEqual([added]);
-                expect(get(storage.redoableActions)).toEqual([undone]);
+                // The new edit invalidates the undone entry.
+                expect(get(storage.redoableActions)).toEqual([]);
             });
 
             it('a clear during an undo leaves both stacks empty', async () => {

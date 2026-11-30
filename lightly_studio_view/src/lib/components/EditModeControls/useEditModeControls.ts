@@ -37,10 +37,10 @@ export function useEditModeControls(getCollectionId: () => string) {
         errorMessage: string,
         triggeredBy: EditModeTrigger
     ) => {
-        trackEvent(eventName, { collection_id: getCollectionId(), triggered_by: triggeredBy });
         isBusy.set(true);
         try {
             await step();
+            trackEvent(eventName, { collection_id: getCollectionId(), triggered_by: triggeredBy });
         } catch {
             toast.error(errorMessage);
         } finally {

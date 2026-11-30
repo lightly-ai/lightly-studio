@@ -173,6 +173,8 @@
 
     // `pendingToken` is the drawn box that stays on screen until the annotation is loaded.
     const createObjectDetectionAnnotation = async (bbox: BoundingBox, pendingToken: number) => {
+        // The view may move to another sample while the class is picked or looked up.
+        const parentSampleId = sampleId;
         const className = await getNewBoxClass(bbox);
         if (!className) {
             pendingBbox.clear(pendingToken);
@@ -182,7 +184,7 @@
         try {
             const annotationLabelId = await getLabelId(className);
             const input: AnnotationCreateInput = {
-                parent_sample_id: sampleId,
+                parent_sample_id: parentSampleId,
                 annotation_type: 'object_detection',
                 x: Math.round(bbox.x),
                 y: Math.round(bbox.y),
