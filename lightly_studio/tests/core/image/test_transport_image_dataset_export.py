@@ -145,6 +145,7 @@ class TestTransportImageDatasetExport:
 
         assert transport.export.export.call_args.kwargs["task"].output_path == output_path
 
+    @pytest.mark.filterwarnings("ignore:filter_by_sample_ids is deprecated:DeprecationWarning")
     @pytest.mark.parametrize(
         ("export_samples", "local_export_method"),
         [
@@ -196,6 +197,7 @@ class TestTransportImageDatasetExport:
         export_locally.assert_called_once_with(tmp_path / "export", None)
         transport_export.assert_not_called()
 
+    @pytest.mark.filterwarnings("ignore:filter_by_sample_ids is deprecated:DeprecationWarning")
     def test_export__unsupported_query__captions(
         self, mocker: MockerFixture, tmp_path: Path
     ) -> None:
