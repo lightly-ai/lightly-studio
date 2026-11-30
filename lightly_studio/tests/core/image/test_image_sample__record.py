@@ -6,7 +6,7 @@ from uuid import UUID
 import pytest
 from pytest_mock import MockerFixture, MockType
 
-from lightly_studio.core.image.record_image_sample import RecordImageSample
+from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample_query import ImageSampleRecord
 from lightly_studio.transport import active_transport
@@ -17,7 +17,7 @@ CREATED_AT = datetime(2026, 1, 2, tzinfo=timezone.utc)
 WIDTH = 640
 
 
-class TestRecordImageSample:
+class TestImageSample:
     def test_init(self) -> None:
         record = ImageSampleRecord(
             sample_id=SAMPLE_ID,
@@ -30,7 +30,7 @@ class TestRecordImageSample:
             height=240,
             tags=["cat"],
         )
-        sample = RecordImageSample(record=record)
+        sample = ImageSample(record=record)
 
         assert sample.sample_id == SAMPLE_ID
         assert sample.collection_id == COLLECTION_ID
@@ -42,7 +42,7 @@ class TestRecordImageSample:
     def test_init__without_tags(self, mocker: MockerFixture) -> None:
         tag_transport = _patch_tag_transport(mocker=mocker)
         tag_transport.get_names_by_sample_ids.return_value = {SAMPLE_ID: ["cat"]}
-        sample = RecordImageSample(record=_record(tags=None))
+        sample = ImageSample(record=_record(tags=None))
 
         assert sample.tags == {"cat"}
         tag_transport.get_names_by_sample_ids.assert_called_once_with(sample_ids=[SAMPLE_ID])
@@ -50,7 +50,7 @@ class TestRecordImageSample:
     def test_tags__set(self, mocker: MockerFixture) -> None:
         tag_transport = _patch_tag_transport(mocker=mocker)
         tag_transport.get_names_by_sample_ids.return_value = {SAMPLE_ID: ["cat"]}
-        sample = RecordImageSample(record=_record(tags=["cat"]))
+        sample = ImageSample(record=_record(tags=["cat"]))
 
         sample.tags = ["dog"]
 
@@ -63,7 +63,7 @@ class TestRecordImageSample:
 
     def test_add_tag(self, mocker: MockerFixture) -> None:
         tag_transport = _patch_tag_transport(mocker=mocker)
-        sample = RecordImageSample(record=_record(tags=["cat"]))
+        sample = ImageSample(record=_record(tags=["cat"]))
 
         sample.add_tag("dog")
 
@@ -82,7 +82,7 @@ class TestRecordImageSample:
     ) -> None:
         _patch_tag_transport(mocker=mocker)
         mocker.patch.object(active_transport, "is_remote", return_value=is_remote)
-        sample = RecordImageSample(record=_record(tags=[]))
+        sample = ImageSample(record=_record(tags=[]))
 
         for index in range(50):
             sample.add_tag(f"tag_{index}")
@@ -92,7 +92,7 @@ class TestRecordImageSample:
 
     def test_remove_tag(self, mocker: MockerFixture) -> None:
         tag_transport = _patch_tag_transport(mocker=mocker)
-        sample = RecordImageSample(record=_record(tags=["cat"]))
+        sample = ImageSample(record=_record(tags=["cat"]))
 
         sample.remove_tag("cat")
 
@@ -106,7 +106,7 @@ class TestRecordImageSample:
     ) -> None:
         _patch_tag_transport(mocker=mocker)
         mocker.patch.object(active_transport, "is_remote", return_value=True)
-        sample = RecordImageSample(record=_record(tags=[]))
+        sample = ImageSample(record=_record(tags=[]))
 
         for _ in range(50):
             sample.add_captions(captions=[])
@@ -117,7 +117,7 @@ class TestRecordImageSample:
         transport = mocker.MagicMock()
         transport.annotations.get_by_sample_ids.return_value = []
         mocker.patch.object(active_transport._active, "transport", transport)
-        sample = RecordImageSample(record=_record(tags=[]))
+        sample = ImageSample(record=_record(tags=[]))
 
         assert sample.annotations == []
         transport.annotations.get_by_sample_ids.assert_called_once_with(sample_ids=[SAMPLE_ID])
@@ -125,7 +125,7 @@ class TestRecordImageSample:
     def test_set_field(self, mocker: MockerFixture) -> None:
         transport = mocker.MagicMock()
         mocker.patch.object(active_transport._active, "transport", transport)
-        sample = RecordImageSample(record=_record(tags=[]))
+        sample = ImageSample(record=_record(tags=[]))
 
         sample.width = 10
 
@@ -138,7 +138,7 @@ class TestRecordImageSample:
         transport = mocker.MagicMock()
         transport.samples.update_fields.side_effect = NotImplementedError
         mocker.patch.object(active_transport._active, "transport", transport)
-        sample = RecordImageSample(record=_record(tags=[]))
+        sample = ImageSample(record=_record(tags=[]))
 
         with pytest.raises(NotImplementedError):
             sample.width = 10

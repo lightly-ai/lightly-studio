@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 from sqlmodel import Session
@@ -81,6 +81,14 @@ def to_records(
             fields["video"] = videos[row.parent_sample_id]
         records.append(_RECORD_TYPES[type(row)].model_validate(fields))
     return records
+
+
+def to_image_records(
+    session: Session, rows: Sequence[ImageTable], include: Sequence[SampleInclude]
+) -> list[ImageSampleRecord]:
+    """Build the records of image rows, with the included data. See `to_records`."""
+    records = to_records(session=session, rows=rows, include=include)
+    return [cast(ImageSampleRecord, record) for record in records]
 
 
 def _parent_videos(session: Session, rows: Sequence[SampleRow]) -> dict[UUID, SampleRecord]:

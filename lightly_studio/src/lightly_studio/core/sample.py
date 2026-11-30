@@ -323,6 +323,17 @@ class Sample(ABC):
             write_batch.delete_annotations(annotation_ids=[annotation.annotation_id])
         self._annotations = None
 
+    def _set_field(self, name: str, value: Any) -> None:
+        """Set a field of the record through the transport and in the local copy.
+
+        In a `with dataset.batch():` block, the value is sent when the block ends.
+        """
+        with open_write_batch() as write_batch:
+            write_batch.update_fields(
+                sample_type=self.sample_type, sample_id=self.sample_id, fields={name: value}
+            )
+        setattr(self._record, name, value)
+
     def _get_captions(self) -> list[CaptionView]:
         if self._captions is not None:
             return self._captions

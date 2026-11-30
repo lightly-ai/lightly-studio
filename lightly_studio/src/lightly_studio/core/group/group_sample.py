@@ -16,6 +16,7 @@ from lightly_studio.core.video.video_sample import VideoSample
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.group import GroupTable
 from lightly_studio.resolvers import group_resolver, image_resolver, mcap_resolver, video_resolver
+from lightly_studio.services.sample_services import sample_records
 
 
 class GroupSample(Sample):
@@ -76,7 +77,8 @@ def _create_specific_sample_class(
         image_table = image_resolver.get_by_id(session=session, sample_id=sample_id)
         if image_table is None:
             raise ValueError(f"Image sample with id '{sample_id}' does not exist.")
-        return ImageSample(inner=image_table)
+        records = sample_records.to_image_records(session=session, rows=[image_table], include=[])
+        return ImageSample(record=records[0])
     if sample_type == SampleType.VIDEO:
         video_table = video_resolver.get_by_id(session=session, sample_id=sample_id)
         if video_table is None:

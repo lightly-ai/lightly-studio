@@ -18,7 +18,6 @@ from lightly_studio.core.dataset_query.order_by import (
 )
 from lightly_studio.core.dataset_query.query_expr_conversion import UnsupportedQueryError
 from lightly_studio.core.dataset_query.video_frame_sample_field import VideoFrameSampleField
-from lightly_studio.core.image.record_image_sample import RecordImageSample
 from lightly_studio.database import db_manager
 from lightly_studio.dataset import env
 from lightly_studio.models.collection import SampleType
@@ -30,6 +29,7 @@ from lightly_studio.models.query_expr import (
 )
 from lightly_studio.models.sample_query import (
     EvaluationMetricSortKey,
+    SampleInclude,
     SampleQueryRequest,
     SortKey,
 )
@@ -200,10 +200,13 @@ def test_dataset_query__through_transport(mocker: MockerFixture) -> None:
         OrderByField(ImageSampleField.width).desc()
     )[1:3]
 
+    spy_iter_samples = mocker.spy(transport_query, "iter_samples")
+
     samples = query.to_list()
     query.add_tag("picked")
 
-    assert all(isinstance(sample, RecordImageSample) for sample in samples)
+    requests = [call.kwargs["request"] for call in spy_iter_samples.call_args_list]
+    assert [request.include for request in requests] == [list(SampleInclude), []]
     assert [sample.file_name for sample in samples] == ["c.png", "b.png"]
     assert [sample.tags for sample in query] == [{"picked"}, {"picked"}]
 
@@ -233,10 +236,11 @@ def test_dataset_query__metadata_sort_through_transport(
     )
     sql_file_names = [sample.file_name for sample in query]
     connect_transport()
+    spy_iter_samples = mocker.spy(transport_query, "iter_samples")
 
     samples = query.to_list()
 
-    assert all(isinstance(sample, RecordImageSample) for sample in samples)
+    spy_iter_samples.assert_called_once()
     assert [sample.file_name for sample in samples] == sql_file_names
 
 

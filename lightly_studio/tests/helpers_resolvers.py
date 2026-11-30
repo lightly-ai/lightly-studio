@@ -53,6 +53,7 @@ from lightly_studio.resolvers import (
     sample_embedding_resolver,
     tag_resolver,
 )
+from lightly_studio.services.sample_services import sample_records
 from lightly_studio.type_definitions import PathLike
 from tests.resolvers.video import helpers as video_helpers
 
@@ -187,7 +188,13 @@ def create_image_with_metadata(  # noqa: PLR0913
     metadata_resolver.bulk_update_metadata(
         session=session, sample_metadata=[(image.sample_id, metadata)]
     )
-    return ImageSample(inner=image)
+    return to_image_sample(session=session, image=image)
+
+
+def to_image_sample(session: Session, image: ImageTable) -> ImageSample:
+    """Create the image sample of an image row, without the related data."""
+    records = sample_records.to_image_records(session=session, rows=[image], include=[])
+    return ImageSample(record=records[0])
 
 
 def create_mcap(  # noqa: PLR0913

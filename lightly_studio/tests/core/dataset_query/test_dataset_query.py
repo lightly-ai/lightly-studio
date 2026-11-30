@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import Any
 
 import pytest
 import sqlmodel
+from pytest_mock import MockerFixture
+from sqlalchemy import event
 from sqlmodel import Session
 
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
@@ -17,7 +20,16 @@ from lightly_studio.models.query_expr import (
 )
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.sample_query import SampleQueryRequest, SortKey
-from tests.helpers_resolvers import create_collection, create_image
+from lightly_studio.resolvers import tag_resolver
+from lightly_studio.services.sample_services import sample_records
+from tests.helpers_resolvers import (
+    create_annotation,
+    create_annotation_label,
+    create_collection,
+    create_image,
+    create_image_with_metadata,
+    create_tag,
+)
 
 
 class TestDatasetQuery:
@@ -164,6 +176,23 @@ class TestDatasetQuery:
         with pytest.raises(StopIteration):
             next(it)
 
+    def test_iter__loads_related_data_per_page(self, db_session: Session) -> None:
+        # Two and four images fit in one page, so both need the same number of statements.
+        statements_for_two = _count_iter_statements(session=db_session, image_count=2)
+        statements_for_four = _count_iter_statements(session=db_session, image_count=4)
+
+        assert statements_for_two == statements_for_four
+
+    def test_iter_sample_ids(self, db_session: Session, mocker: MockerFixture) -> None:
+        dataset = create_collection(session=db_session)
+        image = create_image(session=db_session, collection_id=dataset.collection_id)
+        spy_to_records = mocker.spy(sample_records, "to_records")
+
+        sample_ids = list(DatasetQuery(dataset=dataset, session=db_session).iter_sample_ids())
+
+        assert sample_ids == [image.sample_id]
+        spy_to_records.assert_not_called()
+
     def test_export_request(self, db_session: Session) -> None:
         collection = create_collection(session=db_session)
         query = DatasetQuery(dataset=collection)
@@ -212,3 +241,46 @@ class TestDatasetQuery:
         query.order_by(OrderByField(ImageSampleField.width))
 
         assert query.build_evaluation_request() == SampleQueryRequest()
+
+
+def _count_iter_statements(session: Session, image_count: int) -> int:
+    """Count the statements of a loop that reads the related data of each image."""
+    collection = create_collection(session=session, collection_name=f"images_{image_count}")
+    tag = create_tag(session=session, collection_id=collection.collection_id)
+    label = create_annotation_label(session=session, root_collection_id=collection.collection_id)
+    images = [
+        create_image_with_metadata(
+            session=session,
+            collection_id=collection.collection_id,
+            metadata={"key": index},
+            file_path_abs=f"/image_{index}.png",
+        )
+        for index in range(image_count)
+    ]
+    for image in images:
+        create_annotation(
+            session=session,
+            collection_id=collection.collection_id,
+            sample_id=image.sample_id,
+            annotation_label_id=label.annotation_label_id,
+        )
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=session, tag_id=tag.tag_id, sample_ids=[image.sample_id for image in images]
+    )
+    statements: list[str] = []
+
+    def record_statement(*args: Any) -> None:
+        # The arguments are (conn, cursor, statement, parameters, context, executemany).
+        statements.append(args[2])
+
+    engine = session.get_bind()
+    event.listen(engine, "before_cursor_execute", record_statement)
+    try:
+        for sample in DatasetQuery(dataset=collection, session=session):
+            assert sample.tags == {tag.name}
+            assert len(sample.annotations) == 1
+            assert sample.metadata["key"] is not None
+            assert sample.captions == []
+    finally:
+        event.remove(engine, "before_cursor_execute", record_statement)
+    return len(statements)

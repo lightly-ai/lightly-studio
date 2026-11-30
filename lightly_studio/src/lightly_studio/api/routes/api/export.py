@@ -42,7 +42,7 @@ from lightly_studio.resolvers.mcap_group_sequence_resolver.mcap_sequence_filter 
     McapSequenceFilter,
 )
 from lightly_studio.resolvers.video_resolver.video_filter import VideoFilter
-from lightly_studio.services.sample_services import dataset_query_service
+from lightly_studio.services.sample_services import dataset_query_service, sample_records
 from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
 
 export_router = APIRouter(prefix="/collections/{collection_id}", tags=["export"])
@@ -602,7 +602,8 @@ def _image_samples(
     images = dataset_query_service.get_images(
         session=session, collection_id=collection_id, query=SqlSampleQuery(sample_ids=sample_ids)
     )
-    return [ImageSample(inner=image) for image in images]
+    records = sample_records.to_image_records(session=session, rows=images, include=[])
+    return [ImageSample(record=record) for record in records]
 
 
 def _video_samples(
