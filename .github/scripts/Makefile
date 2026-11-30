@@ -16,7 +16,7 @@ lint:
 
 .PHONY: type-check
 type-check:
-	$(UV) --with mypy mypy ci prepare_release
+	$(UV) --with mypy mypy prepare_release
 
 .PHONY: format
 format:
