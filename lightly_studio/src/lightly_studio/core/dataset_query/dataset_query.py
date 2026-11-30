@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+import warnings
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Generic, Self, cast
 from uuid import UUID
 
-from sqlalchemy import orm
-from sqlmodel import Session, col, select
+from sqlmodel import Session
 from sqlmodel.sql.expression import SelectOfScalar
 from typing_extensions import TypeVar  # default= needs Python 3.13.
 
 from lightly_studio.core.dataset_query import transport_query
-from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
 from lightly_studio.core.dataset_query.match_expression import MatchExpression
-from lightly_studio.core.dataset_query.order_by import OrderByExpression, OrderByField
+from lightly_studio.core.dataset_query.order_by import OrderByExpression
 from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.sample import Sample
 from lightly_studio.database import db_manager
@@ -23,19 +22,16 @@ from lightly_studio.models.collection import (
     CollectionWithoutChildrenView,
     SampleType,
 )
-from lightly_studio.models.group import GroupTable
-from lightly_studio.models.image import ImageTable
-from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.sample_query import SampleQueryRequest
-from lightly_studio.models.video import VideoFrameTable, VideoTable
 from lightly_studio.sampling.sample import SampleIdSnapshot, Sampling
+from lightly_studio.services.sample_services import dataset_query_service
+from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
 from lightly_studio.transport import active_transport
 
 _SliceType = slice  # to avoid shadowing built-in slice in type annotations
 
 
 T = TypeVar("T", default=ImageSample, bound=Sample)
-Table = TypeVar("Table", default=ImageTable)
 
 
 class DatasetQuery(Generic[T]):
@@ -173,6 +169,36 @@ class DatasetQuery(Generic[T]):
         """The database session of the SQL path."""
         return db_manager.persistent_session() if self._session is None else self._session
 
+    @property
+    def slice_limit(self) -> int | None:
+        """The maximum number of samples of the slice. None means no limit."""
+        if self._slice is None or self._slice.stop is None:
+            return None
+        stop: int = self._slice.stop
+        return max(stop - self._offset, 0)
+
+    def build_export_request(self) -> SampleQueryRequest | None:
+        """Build the request of an export through the transport.
+
+        None means that the export uses SQL, because the transport cannot send the query or
+        cannot use the session of the query.
+
+        Raises:
+            UnsupportedQueryError: If the transport is remote and cannot send the query.
+        """
+        return self._build_request(order_by=self.order_by_expressions or [])
+
+    def build_evaluation_request(self) -> SampleQueryRequest | None:
+        """Build the request of an evaluation through the transport. None means SQL.
+
+        The order changes only the samples of a slice, so only the request of a slice has it.
+
+        Raises:
+            UnsupportedQueryError: If the transport is remote and cannot send the query.
+        """
+        order_by = self.order_by_expressions if self._slice is not None else None
+        return self._build_request(order_by=order_by or [])
+
     def match(self, match_expression: MatchExpression) -> Self:
         """Store a field condition for filtering.
 
@@ -212,7 +238,9 @@ class DatasetQuery(Generic[T]):
         return self
 
     def filter_by_sample_ids(self, sample_ids_subquery: SelectOfScalar[UUID]) -> Self:
-        """Restrict results to samples whose IDs appear in *sample_ids_subquery*.
+        """Deprecated: restrict the results to the samples with IDs in a subquery.
+
+        This method will be removed in a future version.
 
         Args:
             sample_ids_subquery: A subquery returning the ``sample_id`` values to keep.
@@ -223,6 +251,11 @@ class DatasetQuery(Generic[T]):
         Raises:
             ValueError: If filter_by_sample_ids() has already been called on this instance.
         """
+        warnings.warn(
+            "filter_by_sample_ids is deprecated and will be removed in a future version.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         if self._sample_ids_subquery is not None:
             raise ValueError(
                 "filter_by_sample_ids() can only be called once per DatasetQuery instance"
@@ -294,62 +327,18 @@ class DatasetQuery(Generic[T]):
         request = self._transport_request()
         if request is not None:
             samples = transport_query.iter_samples(
-                collection_id=self.dataset.collection_id, request=request, limit=self._limit()
+                collection_id=self.dataset.collection_id, request=request, limit=self.slice_limit
             )
             yield from cast(Iterator[T], samples)
             return
-        # Reuse the joined base sample so wrapper construction needs no per-sample query.
-        if self.dataset.sample_type == SampleType.IMAGE:
-            image_query: SelectOfScalar[ImageTable] = (
-                select(ImageTable)
-                .join(ImageTable.sample)
-                .options(orm.contains_eager(ImageTable.sample))
-                .where(SampleTable.collection_id == self.dataset.collection_id)
-            )
-            image_query = self._compose_query(image_query)
-            for image_table in self.session.exec(image_query):
-                # Calling the constructor of `ImageSample`
-                yield self._sample_class(image_table)  # type: ignore[arg-type]
-        elif self.dataset.sample_type == SampleType.VIDEO:
-            video_query: SelectOfScalar[VideoTable] = (
-                select(VideoTable)
-                .join(VideoTable.sample)
-                .options(orm.contains_eager(VideoTable.sample))
-                .where(SampleTable.collection_id == self.dataset.collection_id)
-            )
-            video_query = self._compose_query(video_query)
-            for video_table in self.session.exec(video_query):
-                # Calling the constructor of `VideoSample`
-                yield self._sample_class(video_table)  # type: ignore[arg-type]
-        elif self.dataset.sample_type == SampleType.GROUP:
-            group_query: SelectOfScalar[GroupTable] = (
-                select(GroupTable)
-                .join(GroupTable.sample)
-                .options(orm.contains_eager(GroupTable.sample))
-                .where(SampleTable.collection_id == self.dataset.collection_id)
-            )
-            group_query = self._compose_query(group_query)
-            for group_table in self.session.exec(group_query):
-                # Calling the constructor of `GroupSample`
-                yield self._sample_class(group_table)  # type: ignore[arg-type]
-        elif self.dataset.sample_type == SampleType.VIDEO_FRAME:
-            video_frame_query: SelectOfScalar[VideoFrameTable] = (
-                select(VideoFrameTable)
-                .join(VideoFrameTable.sample)
-                .options(orm.contains_eager(VideoFrameTable.sample))
-                .where(SampleTable.collection_id == self.dataset.collection_id)
-                # Eager-load the parent video so VideoFrameSample.parent_video does not
-                # trigger a query per frame (many-to-one, so no row multiplication).
-                .options(orm.joinedload(VideoFrameTable.video))
-            )
-            video_frame_query = self._compose_query(video_frame_query)
-            for video_frame_table in self.session.exec(video_frame_query):
-                # Calling the constructor of `VideoFrameSample`
-                yield self._sample_class(video_frame_table)  # type: ignore[arg-type]
-        else:
-            raise NotImplementedError(
-                f"Iter is not implemented for sample type {self.dataset.sample_type}"
-            )
+        tables = dataset_query_service.get_samples(
+            session=self.session,
+            collection_id=self.dataset.collection_id,
+            sample_type=self.dataset.sample_type,
+            query=self._sql_query(),
+        )
+        for table in tables:
+            yield self._sample_class(table)  # type: ignore[arg-type]
 
     def _transport_request(self) -> SampleQueryRequest | None:
         """Get the request for the transport, or None to use SQL."""
@@ -358,61 +347,35 @@ class DatasetQuery(Generic[T]):
             match_expression=self.match_expression,
             order_by=self.order_by_expressions or [],
             filters_sample_ids=self._sample_ids_subquery is not None,
-            offset=0 if self._slice is None else self._slice.start or 0,
+            offset=self._offset,
         )
 
-    def _export_request(self) -> SampleQueryRequest | None:
-        """Get the request for the export transport, or None to export with SQL."""
+    def _build_request(self, order_by: Sequence[OrderByExpression]) -> SampleQueryRequest | None:
+        # The transport cannot use the session of the query.
+        if self._session is not None:
+            return None
         return transport_query.build_export_request(
             sample_type=self.dataset.sample_type,
             match_expression=self.match_expression,
+            order_by=order_by,
             filters_sample_ids=self._sample_ids_subquery is not None,
-            is_ordered=bool(self.order_by_expressions),
-            is_sliced=self._slice is not None,
+            offset=self._offset,
         )
 
-    def _limit(self) -> int | None:
-        """Get the maximum number of samples of the slice, or None without a limit."""
-        if self._slice is None or self._slice.stop is None:
-            return None
-        stop: int = self._slice.stop
-        start: int = self._slice.start or 0
-        return max(stop - start, 0)
+    @property
+    def _offset(self) -> int:
+        """The number of samples that the slice skips."""
+        start: int = 0 if self._slice is None else self._slice.start or 0
+        return start
 
-    def _compose_query(self, query: SelectOfScalar[Table]) -> SelectOfScalar[Table]:
-        """Applies match expressions, slicing, etc., to the query."""
-        # Apply filter if present
-        if self.match_expression:
-            query = query.where(self.match_expression.get())
-
-        # Apply sample ID subquery filter if present
-        if self._sample_ids_subquery is not None:
-            query = query.where(col(SampleTable.sample_id).in_(self._sample_ids_subquery))
-
-        # Apply ordering
-        order_by_expressions = self.order_by_expressions
-        if not order_by_expressions and self.dataset.sample_type == SampleType.IMAGE:
-            # TODO(lukas 1/2026): provide default order for other sample types
-            order_by_expressions = [OrderByField(ImageSampleField.created_at)]
-        if order_by_expressions:
-            for order_by in order_by_expressions:
-                query = order_by.apply(query)
-            # The sample ID breaks ties, as in the transport.
-            query = query.order_by(col(SampleTable.sample_id))
-        elif self.dataset.sample_type == SampleType.VIDEO_FRAME:
-            query = query.join(VideoFrameTable.video).order_by(
-                col(VideoTable.file_path_abs),
-                col(VideoFrameTable.frame_number),
-            )
-
-        # Apply slicing if present
-        if self._slice is not None:
-            start = self._slice.start or 0
-            query = query.offset(start)
-            if self._slice.stop is not None:
-                limit = max(self._slice.stop - start, 0)
-                query = query.limit(limit)
-        return query
+    def _sql_query(self) -> SqlSampleQuery:
+        return SqlSampleQuery(
+            match_expression=self.match_expression,
+            order_by=self.order_by_expressions or [],
+            sample_ids=self._sample_ids_subquery,
+            offset=self._offset,
+            limit=self.slice_limit,
+        )
 
     def to_list(self) -> list[T]:
         """Execute the query and return the results as a list.
@@ -474,7 +437,7 @@ class DatasetQuery(Generic[T]):
         request = self._transport_request()
         if request is not None:
             return Sampling(
-                dataset_id=self.dataset.collection_id, samples=request, limit=self._limit()
+                dataset_id=self.dataset.collection_id, samples=request, limit=self.slice_limit
             )
         snapshot = SampleIdSnapshot(
             session=self.session, sample_ids=[sample.sample_id for sample in self]
