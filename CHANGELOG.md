@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Deprecated
 - Python SDK: `annotation_type` in the COCO methods. Use `annotation_task` instead.
+- Python SDK: `DatasetQuery.filter_by_sample_ids`. It will be removed in a future version.
 
 ### Removed
 

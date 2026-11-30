@@ -38,11 +38,13 @@ class TestDatasetQuery:
             SampleTable.sample_id == image1.sample_id
         )
         query = DatasetQuery(dataset=dataset, session=db_session)
-        result = query.filter_by_sample_ids(subquery).to_list()
+        with pytest.warns(DeprecationWarning, match="filter_by_sample_ids is deprecated"):
+            result = query.filter_by_sample_ids(subquery).to_list()
 
         assert len(result) == 1
         assert result[0].sample_id == image1.sample_id
 
+    @pytest.mark.filterwarnings("ignore:filter_by_sample_ids is deprecated:DeprecationWarning")
     def test_filter_by_sample_ids__called_twice__raises(self, db_session: Session) -> None:
         collection = create_collection(session=db_session)
         query = DatasetQuery(dataset=collection, session=db_session)
@@ -181,6 +183,7 @@ class TestDatasetQuery:
         )
         assert query.slice_limit == 10
 
+    @pytest.mark.filterwarnings("ignore:filter_by_sample_ids is deprecated:DeprecationWarning")
     def test_export_request__sample_ids(self, db_session: Session) -> None:
         collection = create_collection(session=db_session)
         query = DatasetQuery(dataset=collection)
