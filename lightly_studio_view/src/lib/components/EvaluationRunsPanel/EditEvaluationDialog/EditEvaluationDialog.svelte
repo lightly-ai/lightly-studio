@@ -15,7 +15,7 @@
     const { datasetId, run, onClose }: Props = $props();
     // This dialog mounts for each edit, so cancelled changes never become saved defaults.
     const config = untrack(() => run.evaluation_run_configuration);
-    const hasMatchingSettings = typeof config.iou_threshold === 'number';
+    const hasIouThreshold = typeof config.iou_threshold === 'number';
     let iouThreshold = $state(
         typeof config.iou_threshold === 'number' ? config.iou_threshold : 0.5
     );
@@ -24,7 +24,7 @@
         datasetId,
         runId: run.id,
         onSuccess: onClose,
-        config: hasMatchingSettings ? { ...config, iou_threshold: iouThreshold, classwise } : config
+        config: hasIouThreshold ? { ...config, iou_threshold: iouThreshold, classwise } : config
     }));
     const close = () => {
         if (!mutation.isPending) onClose();
@@ -52,7 +52,7 @@
                     predictions={run.pred_annotation_source}
                 />
                 <fieldset disabled={mutation.isPending} class="grid gap-4">
-                    {#if hasMatchingSettings}
+                    {#if hasIouThreshold}
                         <MatchingSettingsFields bind:iouThreshold bind:classwise />
                     {:else}
                         <p class="text-sm text-muted-foreground">

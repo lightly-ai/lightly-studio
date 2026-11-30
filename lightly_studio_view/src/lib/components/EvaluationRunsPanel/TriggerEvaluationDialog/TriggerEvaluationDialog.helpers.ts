@@ -3,6 +3,7 @@ import type { CreateEvaluationRunData } from '$lib/api/lightly_studio_local/type
 type EvaluationRunRequest = CreateEvaluationRunData['body'];
 export type EvaluationTaskType = EvaluationRunRequest['task_type'];
 type MatchingTaskType = Extract<EvaluationTaskType, 'object_detection' | 'instance_segmentation'>;
+type MatchingEvaluationRunRequest = Extract<EvaluationRunRequest, { task_type: MatchingTaskType }>;
 
 interface BuildEvaluationRunBodyParams {
     taskType: EvaluationTaskType;
@@ -39,6 +40,11 @@ export const defaultEvaluationRunName = (
 /** Whether the task matches predictions to ground truth by IoU and class. */
 export const hasMatchingSettings = (taskType: EvaluationTaskType): taskType is MatchingTaskType =>
     taskType === 'object_detection' || taskType === 'instance_segmentation';
+
+/** Whether the request carries the IoU threshold and class-wise config. */
+export const isMatchingRequest = (
+    body: EvaluationRunRequest
+): body is MatchingEvaluationRunRequest => hasMatchingSettings(body.task_type);
 
 /**
  * Build the request body for triggering an evaluation run.
