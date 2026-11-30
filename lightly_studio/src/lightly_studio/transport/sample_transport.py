@@ -57,6 +57,8 @@ class SampleTransport(Protocol):
             QueryExprError: If the query uses an unknown field.
         """
 
+    # TODO(Iunir, 11/2026): Remove the SQL methods when the transport sends the queries of all
+    # sample types and `filter_by_sample_ids` is removed.
     def iter_sql_records(
         self,
         collection_id: UUID,
