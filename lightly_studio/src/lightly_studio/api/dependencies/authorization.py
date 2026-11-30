@@ -23,7 +23,7 @@ class Action(str, Enum):
     """An action a user can do. The value is the name the API returns.
 
     Each route that changes data names one action. A route that only reads data names no
-    action.
+    action and is in `api.open_routes.OPEN_ROUTES`.
     """
 
     ANNOTATION_WRITE = "annotation.write"

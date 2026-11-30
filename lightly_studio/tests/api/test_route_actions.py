@@ -7,8 +7,10 @@ import pytest
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
+from lightly_studio.api import app as app_module
 from lightly_studio.api.app import app
 from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.open_routes import OPEN_ROUTES
 from lightly_studio.api.routes.api.status import HTTP_STATUS_FORBIDDEN
 from tests.api.dependencies import helpers
 
@@ -23,6 +25,25 @@ def _routes_with_action() -> list[tuple[str, str]]:
         for method in route.methods
         if f"{method} {route.path}" not in without_action
     )
+
+
+def test_routes_without_action() -> None:
+    # A route that is not open must name its action, so that a policy can deny it.
+    assert (
+        authorization.routes_without_action(app=app_module.create_app(), open_routes=OPEN_ROUTES)
+        == set()
+    )
+
+
+def test_open_routes__exist() -> None:
+    routes = {
+        (method, route.path)
+        for route in app_module.create_app().routes
+        if isinstance(route, APIRoute)
+        for method in route.methods
+    }
+
+    assert OPEN_ROUTES - routes == set()
 
 
 @pytest.mark.parametrize(("method", "path"), _routes_with_action())
