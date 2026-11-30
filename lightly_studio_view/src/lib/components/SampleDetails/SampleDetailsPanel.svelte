@@ -26,9 +26,9 @@
     import SampleDetailsSelectableBox from './SampleDetailsSelectableBox/SampleDetailsSelectableBox.svelte';
     import SampleDetailsImageContainer from './SampleDetailsImageContainer/SampleDetailsImageContainer.svelte';
     import { createAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+    import { DEFAULT_BRUSH_SIZE } from '$lib/components/SampleDetails/BrushToolPopUp/brushSize';
     import {
         createSampleDetailsToolbarContext,
-        DEFAULT_BRUSH_SIZE,
         isAssistedLabelingStatus,
         useSampleDetailsToolbarContext
     } from '$lib/contexts/SampleDetailsToolbar.svelte';

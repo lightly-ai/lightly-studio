@@ -1,3 +1,4 @@
+import { DEFAULT_BRUSH_SIZE } from '$lib/components/SampleDetails/BrushToolPopUp/brushSize';
 import { getContext, setContext } from 'svelte';
 
 export type BrushMode = 'brush' | 'eraser';
@@ -12,10 +13,6 @@ export type ToolbarStatus =
     | 'cursor'
     | 'slic'
     | AssistedLabelingStatus;
-
-export const MIN_BRUSH_SIZE = 1;
-export const MAX_BRUSH_SIZE = 500;
-export const DEFAULT_BRUSH_SIZE = 100;
 
 export type SampleDetailsToolbarContext = {
     status: ToolbarStatus;

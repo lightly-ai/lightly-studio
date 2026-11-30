@@ -1,5 +1,6 @@
-import { MAX_BRUSH_SIZE, MIN_BRUSH_SIZE } from '$lib/contexts/SampleDetailsToolbar.svelte';
-
+export const MIN_BRUSH_SIZE = 1;
+export const MAX_BRUSH_SIZE = 500;
+export const DEFAULT_BRUSH_SIZE = 100;
 export const SLIDER_STEPS = 1000;
 const WHEEL_STEP_RATIO = 0.1;
 const WHOLE_NUMBER = /^-?\d+$/;
