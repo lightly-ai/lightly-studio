@@ -26,39 +26,55 @@ jobs:
     name: Detect changes
     runs-on: ubuntu-latest
     outputs:
-      # Empty when the filter is skipped (non-PR/MG events), so `|| 'true'`
-      # runs everything. A real 'false' is non-empty and preserved.
-      backend: ${{ steps.filter.outputs.backend || 'true' }}
-      frontend: ${{ steps.filter.outputs.frontend || 'true' }}
-      docs: ${{ steps.filter.outputs.docs || 'true' }}
-      fast_track: ${{ steps.filter.outputs.fast_track || 'true' }}
-      release_tooling: ${{ steps.filter.outputs.release_tooling || 'true' }}
-      lightly_studio_serve: ${{ steps.filter.outputs.lightly_studio_serve || 'true' }}
+      # A manual run or an unavailable push diff runs all suites.
+      backend: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.backend || 'true' }}
+      frontend: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.frontend || 'true' }}
+      docs: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.docs || 'true' }}
+      fast_track: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.fast_track || 'true' }}
+      release_tooling: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.release_tooling || 'true' }}
+      lightly_studio_serve: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.lightly_studio_serve || 'true' }}
     steps:
-      - name: Checkout Code # Needed for merge_group event
+      - name: Checkout Code
+        id: checkout
+        continue-on-error: ${{ github.event_name == 'push' }}
         uses: actions/checkout@v7
 
       - name: Filter changed paths
         id: filter
-        # Other events have no base to diff; they fall back to running all jobs.
-        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        if: >-
+          github.event_name == 'pull_request' || github.event_name == 'merge_group' ||
+          (github.event_name == 'push' && steps.checkout.outcome == 'success' &&
+          github.event.before && github.event.after &&
+          github.event.before != '0000000000000000000000000000000000000000' &&
+          github.event.after != '0000000000000000000000000000000000000000')
+        continue-on-error: ${{ github.event_name == 'push' }}
         uses: dorny/paths-filter@fbd0ab8f3e69293af611ebaee6363fc25e6d187d # v4.0.1
         with:
+          # A single push can land several queued commits.
+          base: ${{ github.event_name == 'push' && github.event.before || '' }}
+          ref: ${{ github.event_name == 'push' && github.event.after || '' }}
           filters: |
             # List paths in `lightly_studio/` to exclude triggering on docs.
             # E2E tests and examples are included for static checks.
             backend:
+              - '.github/actions/runner-info/**'
               - '.github/workflows/unit_test.yml'
               - 'Makefile'
               - 'lightly_studio/Makefile'
+              - 'lightly_studio/USAGE.md'
               - 'lightly_studio/alembic.ini'
+              - 'lightly_studio/conftest.py'
               - 'lightly_studio/dataset_examples/**'
+              - 'lightly_studio/docs/mkdocs_hooks.py'
               - 'lightly_studio/e2e-tests/**'
               - 'lightly_studio/pyproject.toml'
               - 'lightly_studio/pytest.ini'
               - 'lightly_studio/ruff.toml'
               - 'lightly_studio/src/**'
               - 'lightly_studio/tests/**'
+              - 'lightly_studio_serve/README.md'
+              - 'lightly_studio_serve/pyproject.toml'
+              - 'lightly_studio_serve/src/**'
               - 'make/**'
               - 'pyproject.toml'
               - 'uv.lock'
