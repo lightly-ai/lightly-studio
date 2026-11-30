@@ -52,7 +52,8 @@
                         annotation,
                         collection_id: collectionId,
                         addReversibleAction,
-                        updateAnnotation
+                        updateAnnotation,
+                        next: { boundingBox: bbox }
                     });
             } catch (error) {
                 console.error('Failed to update annotation:', (error as Error).message);

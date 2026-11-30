@@ -207,6 +207,7 @@
                     }
                 }
             ],
+            nextLabelName: labelName,
             collectionId,
             addReversibleAction,
             updateAnnotations,

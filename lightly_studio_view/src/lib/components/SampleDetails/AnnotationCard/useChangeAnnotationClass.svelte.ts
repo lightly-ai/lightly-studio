@@ -62,6 +62,7 @@ export const useChangeAnnotationClass = (getParams: () => Params) => {
                         annotation_label: { annotation_label_name: currentClass }
                     }
                 ],
+                nextLabelName: className,
                 collectionId,
                 addReversibleAction,
                 updateAnnotations,

@@ -1,5 +1,6 @@
 import type { AnnotationUpdateInput } from '$lib/api/lightly_studio_local';
 import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { annotationIds } from '$lib/services/annotationIdMap';
 
 export const ANNOTATION_LABEL_CHANGE_GROUP_ID = 'annotation-label-change';
 
@@ -12,33 +13,53 @@ interface AnnotationWithLabel {
 
 export const addAnnotationLabelChangeToUndoStack = ({
     annotations,
+    nextLabelName,
     collectionId,
     addReversibleAction,
     updateAnnotations,
     refresh
 }: {
     annotations: AnnotationWithLabel[];
+    /** The label that all annotations have after the change. */
+    nextLabelName: string;
     collectionId: string;
     addReversibleAction: (action: ReversibleAction) => void;
     updateAnnotations: (inputs: AnnotationUpdateInput[]) => Promise<void>;
     refresh: () => void;
 }) => {
     const previousLabels = annotations.map((annotation) => ({
-        annotation_id: annotation.sample_id,
-        label_name: annotation.annotation_label.annotation_label_name,
-        collection_id: collectionId
+        annotationId: annotation.sample_id,
+        labelName: annotation.annotation_label.annotation_label_name
     }));
 
     const execute = async () => {
-        await updateAnnotations(previousLabels);
+        await updateAnnotations(
+            previousLabels.map(({ annotationId, labelName }) => ({
+                annotation_id: annotationIds.resolve(annotationId),
+                label_name: labelName,
+                collection_id: collectionId
+            }))
+        );
+        refresh();
+    };
+
+    const redo = async () => {
+        await updateAnnotations(
+            previousLabels.map(({ annotationId }) => ({
+                annotation_id: annotationIds.resolve(annotationId),
+                label_name: nextLabelName,
+                collection_id: collectionId
+            }))
+        );
         refresh();
     };
 
     const count = annotations.length;
     addReversibleAction({
         id: `annotation-label-change-${Date.now()}`,
-        description: `Undo label change for ${count} annotation${count > 1 ? 's' : ''}`,
+        description: `label change for ${count} annotation${count > 1 ? 's' : ''}`,
         execute,
+        redo,
         timestamp: new Date(),
         groupId: ANNOTATION_LABEL_CHANGE_GROUP_ID
     });

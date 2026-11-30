@@ -208,6 +208,7 @@
                 sample_id: previousLabel.annotation_id,
                 annotation_label: { annotation_label_name: previousLabel.label_name }
             })),
+            nextLabelName: item.value,
             collectionId: collection_id,
             addReversibleAction,
             updateAnnotations: updateAnnotationsRaw,

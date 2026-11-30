@@ -128,15 +128,13 @@ export function useUpdateCuboidAnnotation({
         const collectionId = getCollectionId();
         // Saves of one cuboid run in sequence, so this is the geometry of the previous save.
         const previousCuboid = findSavedCuboid(transform.annotationId);
-        const saved = await saveCuboid(
-            collectionId,
-            transform.annotationId,
-            buildCuboidInput(transform)
-        );
+        const nextCuboid = buildCuboidInput(transform);
+        const saved = await saveCuboid(collectionId, transform.annotationId, nextCuboid);
         if (saved && previousCuboid) {
             addCuboidGeometryChangeToUndoStack({
                 annotationId: transform.annotationId,
                 previousCuboid,
+                nextCuboid,
                 addReversibleAction,
                 restoreGeometry: (annotationId, cuboid) =>
                     restoreGeometry(collectionId, annotationId, cuboid)

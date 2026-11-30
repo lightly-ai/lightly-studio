@@ -93,11 +93,13 @@ export function useUpdateCuboidClass({
 
     function addUndo(
         previousAnnotation: AnnotationView,
+        nextLabelName: string,
         annotationSourceId: string,
         collectionId: string
     ): void {
         addAnnotationLabelChangeToUndoStack({
             annotations: [previousAnnotation],
+            nextLabelName,
             collectionId,
             addReversibleAction,
             updateAnnotations: (inputs) =>
@@ -138,7 +140,7 @@ export function useUpdateCuboidClass({
         const classChanged =
             previousAnnotation?.annotation_label.annotation_label_name !== className;
         if (previousAnnotation && classChanged)
-            addUndo(previousAnnotation, annotationSourceId, collectionId);
+            addUndo(previousAnnotation, className, annotationSourceId, collectionId);
         await refreshAfterClassChange(annotationSourceId);
     }
 

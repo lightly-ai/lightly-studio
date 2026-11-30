@@ -186,6 +186,7 @@
                                                         }
                                                     }
                                                 ],
+                                                nextLabelName: item.value,
                                                 collectionId,
                                                 addReversibleAction,
                                                 updateAnnotations: updateAnnotationsRaw,
