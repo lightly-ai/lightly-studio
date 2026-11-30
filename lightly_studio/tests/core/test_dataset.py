@@ -9,6 +9,7 @@ from lightly_studio import ImageDataset
 from lightly_studio.core.annotation.object_detection import ObjectDetectionAnnotation
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
 from lightly_studio.core.dataset_query.order_by import OrderByField
+from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.video.video_dataset import VideoDataset
 from lightly_studio.database import db_manager
 from lightly_studio.embed.embedder_registry import EmbedderRegistry, NoEmbedderReason
@@ -504,6 +505,60 @@ class TestDataset:
             assert sample.metadata["score"] == 0.5
             assert sample.captions == ["a caption"]
 
+    def test_batch__tags_setter_after_add_tag(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        sample = _create_sample(dataset=dataset)
+
+        with dataset.batch():
+            sample.add_tag("a")
+            sample.tags = ["b"]
+
+        assert sample.tags == {"b"}
+
+    def test_batch__tags_setter_after_remove_tag(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        sample = _create_sample(dataset=dataset)
+        sample.add_tag("b")
+
+        with dataset.batch():
+            sample.remove_tag("b")
+            sample.tags = ["b"]
+
+        assert sample.tags == {"b"}
+
+    def test_batch__captions_setter_twice(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        sample = _create_sample(dataset=dataset)
+        sample.add_caption("old")
+
+        with dataset.batch():
+            sample.captions = ["a"]
+            sample.captions = ["b"]
+
+        assert sample.captions == ["b"]
+
+    def test_batch__captions_setter_after_add_caption(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        sample = _create_sample(dataset=dataset)
+
+        with dataset.batch():
+            sample.add_caption("x")
+            sample.captions = ["y"]
+
+        assert sample.captions == ["y"]
+
 
 def test_generate_embeddings(
     patch_collection: None,  # noqa: ARG001
@@ -585,3 +640,12 @@ def test_generate_embeddings__rerun_embeds_missing_samples(
 
     assert len(image1.sample.embeddings) == 1
     assert len(image2.sample.embeddings) == 1
+
+
+def _create_sample(dataset: ImageDataset) -> ImageSample:
+    create_images(
+        db_session=dataset.session,
+        collection_id=dataset.collection_id,
+        images=[ImageStub(path="img0.jpg")],
+    )
+    return next(iter(dataset))

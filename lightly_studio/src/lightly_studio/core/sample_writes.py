@@ -50,6 +50,15 @@ class WriteBatch:
         """Delete captions by ID."""
         self._caption_ids_to_delete.update(dict.fromkeys(caption_ids))
 
+    def discard_tags(self, sample_id: UUID) -> None:
+        """Remove the collected tag writes of a sample."""
+        self._tags = {key: is_added for key, is_added in self._tags.items() if key[2] != sample_id}
+
+    def discard_captions(self, sample_id: UUID) -> None:
+        """Remove the collected captions of a sample."""
+        for captions in self._captions.values():
+            captions[:] = [caption for caption in captions if caption.parent_sample_id != sample_id]
+
     def send(self, transport: StudioTransport) -> None:
         """Send the collected writes with one bulk call for each kind of write and group."""
         self._send_tags(transport=transport)

@@ -132,19 +132,22 @@ class Sample(ABC):
         Args:
             tags: Iterable of tag names to associate with this sample.
         """
-        # Get current tag names
-        current_tags = self.tags
-        new_tags = set(tags)
+        with _write_batch() as write_batch:
+            # The diff below replaces the collected tag writes of this sample.
+            write_batch.discard_tags(sample_id=self.sample_id)
+            # Get current tag names
+            current_tags = self.tags
+            new_tags = set(tags)
 
-        # Remove tags that are no longer needed
-        tags_to_remove = current_tags - new_tags
-        for tag_name in tags_to_remove:
-            self.remove_tag(tag_name)
+            # Remove tags that are no longer needed
+            tags_to_remove = current_tags - new_tags
+            for tag_name in tags_to_remove:
+                self.remove_tag(tag_name)
 
-        # Add new tags
-        tags_to_add = new_tags - current_tags
-        for tag_name in tags_to_add:
-            self.add_tag(tag_name)
+            # Add new tags
+            tags_to_add = new_tags - current_tags
+            for tag_name in tags_to_add:
+                self.add_tag(tag_name)
 
     @property
     def metadata(self) -> SampleMetadata:
@@ -204,6 +207,7 @@ class Sample(ABC):
             parent_sample_ids=[self.sample_id]
         )
         with _write_batch() as write_batch:
+            write_batch.discard_captions(sample_id=self.sample_id)
             write_batch.delete_captions(
                 caption_ids=[caption.sample_id for caption in existing_captions]
             )
