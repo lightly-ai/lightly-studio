@@ -285,9 +285,9 @@ def sampling_via_database(
     _check_preselection(
         input_sample_ids=input_sample_ids, preselected_sample_ids=preselected_sample_ids
     )
-    embedding_model_names = _get_strategy_embedding_model_names(
-        strategies=config.strategies
-    ).union(required_embedding_model_names)
+    embedding_model_names = _get_strategy_embedding_model_names(strategies=config.strategies).union(
+        required_embedding_model_names
+    )
     input_sample_ids = _drop_samples_without_embeddings(
         session=session,
         collection_id=config.collection_id,
