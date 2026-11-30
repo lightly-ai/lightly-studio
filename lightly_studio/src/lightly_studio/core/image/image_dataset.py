@@ -111,9 +111,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         """
         if query is None:
             query = self.query()
-        return TransportImageDatasetExport(
-            session=self.session, dataset_id=self.dataset_id, query=query
-        )
+        return TransportImageDatasetExport(dataset_id=self.dataset_id, query=query)
 
     def get_sample(self, sample_id: UUID) -> ImageSample:
         """Get a single sample from the dataset by its ID.
