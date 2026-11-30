@@ -379,20 +379,72 @@ describe('useReversibleActions', () => {
         });
 
         it('clearReversibleActionsByGroupId removes the group from both stacks', async () => {
-            const kept = { ...createAction('kept'), groupId: 'other' };
-            const removed = createAction('removed');
-            storage.addReversibleAction(kept);
-            storage.addReversibleAction(removed);
-            storage.addReversibleAction(kept);
-            storage.addReversibleAction(removed);
+            const undoneKept = { ...createAction('undone-kept'), groupId: 'other' };
+            const keptOnUndo = { ...createAction('kept-on-undo'), groupId: 'other' };
+            const undoneRemoved = createAction('undone-removed');
+            const removedOnUndo = createAction('removed-on-undo');
+            storage.addReversibleAction(undoneKept);
+            storage.addReversibleAction(undoneRemoved);
+            storage.addReversibleAction(keptOnUndo);
+            storage.addReversibleAction(removedOnUndo);
+            // The redo stack gets the last two entries, the undo stack keeps the first two.
             await storage.undo();
             await storage.undo();
-            // Undo stack: [removed, kept]; redo stack: [kept, removed].
 
             storage.clearReversibleActionsByGroupId('test-group');
 
-            expect(get(storage.reversibleActions)).toEqual([kept]);
-            expect(get(storage.redoableActions)).toEqual([kept]);
+            expect(get(storage.reversibleActions)).toEqual([undoneKept]);
+            expect(get(storage.redoableActions)).toEqual([keptOnUndo]);
+        });
+
+        describe('history changes while a callback runs', () => {
+            it('an entry added during an undo stays on the undo stack', async () => {
+                const added = createAction('added');
+                const undone = createAction('undone');
+                undone.execute.mockImplementation(() => storage.addReversibleAction(added));
+                storage.addReversibleAction(undone);
+
+                await storage.undo();
+
+                expect(get(storage.reversibleActions)).toEqual([added]);
+                expect(get(storage.redoableActions)).toEqual([undone]);
+            });
+
+            it('a clear during an undo leaves both stacks empty', async () => {
+                const undone = createAction('undone');
+                undone.execute.mockImplementation(() => storage.clearReversibleActions());
+                storage.addReversibleAction(undone);
+
+                await storage.undo();
+
+                expect(get(storage.reversibleActions)).toEqual([]);
+                expect(get(storage.redoableActions)).toEqual([]);
+            });
+
+            it('an entry added during a redo stays on the undo stack', async () => {
+                const added = createAction('added');
+                const redone = createAction('redone');
+                storage.addReversibleAction(redone);
+                await storage.undo();
+                redone.redo.mockImplementation(() => storage.addReversibleAction(added));
+
+                await storage.redo();
+
+                expect(get(storage.reversibleActions)).toEqual([added]);
+                expect(get(storage.redoableActions)).toEqual([]);
+            });
+
+            it('a clear during a redo leaves both stacks empty', async () => {
+                const redone = createAction('redone');
+                storage.addReversibleAction(redone);
+                await storage.undo();
+                redone.redo.mockImplementation(() => storage.clearReversibleActions());
+
+                await storage.redo();
+
+                expect(get(storage.reversibleActions)).toEqual([]);
+                expect(get(storage.redoableActions)).toEqual([]);
+            });
         });
     });
 });

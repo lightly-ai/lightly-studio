@@ -20,8 +20,8 @@ const redoStack = writable<ReversibleAction[]>([]);
 const reversibleActions = readonly(undoStack);
 const redoableActions = readonly(redoStack);
 
-// The callbacks of an undo or a redo edit data and may add history entries on the way.
-// Those must not clear the redo stack.
+// The callbacks call the annotation mutation hooks, which call invalidateRedo().
+// Those calls must not clear the redo stack.
 let isApplyingHistory = false;
 
 async function applyHistory(callback: ReversibleActionCallback) {
@@ -43,7 +43,9 @@ async function undo() {
     const action = get(undoStack)[0];
     if (!action) return;
     await applyHistory(action.execute);
-    undoStack.update((actions) => actions.slice(1));
+    // A clear while the callback ran removed the entry.
+    if (!get(undoStack).includes(action)) return;
+    undoStack.update((actions) => actions.filter((entry) => entry !== action));
     // An action without `redo` cannot be redone, and it invalidates the entries undone before.
     redoStack.update((actions) => (action.redo ? [action, ...actions].slice(0, MAX_ENTRIES) : []));
 }
@@ -52,7 +54,9 @@ async function redo() {
     const action = get(redoStack)[0];
     if (!action?.redo) return;
     await applyHistory(action.redo);
-    redoStack.update((actions) => actions.slice(1));
+    // A clear or a new edit while the callback ran removed the entry.
+    if (!get(redoStack).includes(action)) return;
+    redoStack.update((actions) => actions.filter((entry) => entry !== action));
     undoStack.update((actions) => [action, ...actions].slice(0, MAX_ENTRIES));
 }
 

@@ -23,4 +23,12 @@ describe('createAnnotationIdMap', () => {
 
         expect(annotationIds.resolve('a')).toBe('a');
     });
+
+    it('ignores a replacement of an ID by itself', () => {
+        const annotationIds = createAnnotationIdMap();
+
+        annotationIds.replace('a', 'a');
+
+        expect(annotationIds.resolve('a')).toBe('a');
+    });
 });
