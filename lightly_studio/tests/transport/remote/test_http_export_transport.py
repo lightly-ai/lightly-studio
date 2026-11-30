@@ -3,7 +3,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import httpx
 from fastapi.testclient import TestClient
+from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.models.export_format import ExportFormat
@@ -11,13 +13,18 @@ from lightly_studio.models.export_task import ExportTask
 from lightly_studio.models.query_expr import FieldRef
 from lightly_studio.models.sample_query import SampleQueryRequest, SortKey
 from lightly_studio.transport.export_transport import ExportTransport
+from lightly_studio.transport.remote import http_requests
 from lightly_studio.transport.remote.http_export_transport import HttpExportTransport
 from tests.helpers_resolvers import create_collection, create_image
 
 
 class TestHttpExportTransport:
     def test_export(
-        self, media_test_client: TestClient, db_session: Session, tmp_path: Path
+        self,
+        mocker: MockerFixture,
+        media_test_client: TestClient,
+        db_session: Session,
+        tmp_path: Path,
     ) -> None:
         collection_id = create_collection(session=db_session).collection_id
         for path, width in [("/a.png", 300), ("/b.png", 100), ("/c.png", 200), ("/d.png", 400)]:
@@ -25,6 +32,8 @@ class TestHttpExportTransport:
                 session=db_session, collection_id=collection_id, file_path_abs=path, width=width
             )
         output_json = tmp_path / "out" / "coco.json"
+        post = mocker.spy(http_requests, "post")
+        stream = mocker.spy(http_requests, "stream")
         transport: ExportTransport = HttpExportTransport(client=media_test_client)
 
         transport.export(
@@ -42,6 +51,8 @@ class TestHttpExportTransport:
 
         coco = json.loads(output_json.read_text())
         assert [image["file_name"] for image in coco["images"]] == ["/c.png", "/a.png"]
+        assert post.call_args.kwargs["timeout"] == httpx.Timeout(timeout=5.0, read=None)
+        assert stream.call_args.kwargs["timeout"] == httpx.Timeout(timeout=5.0, read=None)
 
     def test_export__folder(
         self, media_test_client: TestClient, db_session: Session, tmp_path: Path

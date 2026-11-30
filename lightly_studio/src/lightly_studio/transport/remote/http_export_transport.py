@@ -15,6 +15,8 @@ from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.transport.remote import http_requests
 
 _ZIP_MEDIA_TYPE = "application/zip"
+# The server writes the full export before it responds, so the read has no time limit.
+_EXPORT_TIMEOUT = httpx.Timeout(timeout=5.0, read=None)
 
 
 class HttpExportTransport:
@@ -46,13 +48,18 @@ class HttpExportTransport:
         )
         path = f"/collections/{collection_id}/exports"
         created = http_requests.post(
-            client=self._client, path=path, body=body.model_dump(mode="json")
+            client=self._client,
+            path=path,
+            body=body.model_dump(mode="json"),
+            timeout=_EXPORT_TIMEOUT,
         )
         self._download(path=f"{path}/{created['export_key']}", output_path=task.output_path)
 
     def _download(self, path: str, output_path: Path) -> None:
         """Download a file to the output path, or a zip file of a folder into the output path."""
-        with http_requests.stream(client=self._client, path=path) as response:
+        with http_requests.stream(
+            client=self._client, path=path, timeout=_EXPORT_TIMEOUT
+        ) as response:
             if response.headers.get("content-type") != _ZIP_MEDIA_TYPE:
                 _write_body(response=response, output_file=output_path)
                 return
