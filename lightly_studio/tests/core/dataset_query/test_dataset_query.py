@@ -370,14 +370,16 @@ def _count_frame_iter_statements(session: Session, video_count: int) -> int:
     collection = create_collection(
         session=session, collection_name=f"videos_{video_count}", sample_type=SampleType.VIDEO
     )
-    for index in range(video_count):
-        frames = create_video_with_frames(
+    videos = [
+        create_video_with_frames(
             session=session,
             collection_id=collection.collection_id,
             video=VideoStub(path=f"/video_{index}.mp4", duration_s=1.0, fps=1.0),
         )
+        for index in range(video_count)
+    ]
     frame_collection = collection_resolver.get_by_id(
-        session=session, collection_id=frames.video_frames_collection_id
+        session=session, collection_id=videos[0].video_frames_collection_id
     )
     assert frame_collection is not None
 

@@ -96,5 +96,7 @@ def _create_specific_sample_class(
         session=session, sample_type=sample_type, sample_ids=[sample_id], include=[]
     )
     if not records:
-        raise ValueError(f"{sample_type.value} sample with id '{sample_id}' does not exist.")
+        raise ValueError(
+            f"Sample with id '{sample_id}' of type '{sample_type.value}' does not exist."
+        )
     return _COMPONENT_SAMPLE_CLASSES[sample_type](record=records[0])

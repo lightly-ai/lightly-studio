@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from lightly_studio.core.video.video_dataset import VideoDataset
@@ -46,9 +48,20 @@ class TestVideoFrameSample:
         assert parent.width == 640
         assert parent.height == 480
 
+    @pytest.mark.parametrize(
+        ("field", "value"),
+        [
+            ("frame_number", 7),
+            ("frame_timestamp_s", 2.5),
+            ("frame_timestamp_pts", 9),
+            ("rotation_deg", 90),
+        ],
+    )
     def test_set_field(
         self,
         patch_collection: None,  # noqa: ARG002
+        field: str,
+        value: Any,
     ) -> None:
         dataset = VideoDataset.create(name="test_dataset")
         result = create_video_with_frames(
@@ -58,11 +71,11 @@ class TestVideoFrameSample:
         )
         frame = dataset.frames().get_sample(result.frame_sample_ids[1])
 
-        frame.rotation_deg = 90
+        setattr(frame, field, value)
 
-        assert frame.rotation_deg == 90
+        assert getattr(frame, field) == value
         dataset.session.expire_all()
         frame_in_db = video_frame_resolver.get_by_id(
             session=dataset.session, sample_id=frame.sample_id
         )
-        assert frame_in_db.rotation_deg == 90
+        assert getattr(frame_in_db, field) == value

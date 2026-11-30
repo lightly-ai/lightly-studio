@@ -2,16 +2,11 @@
 
 from __future__ import annotations
 
-from typing import cast
-from uuid import UUID
-
 from lightly_studio.core.dataset import Dataset
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.video.video_frame_sample import VideoFrameSample
 from lightly_studio.export.video_frame_dataset_export import VideoFrameDatasetExport
 from lightly_studio.models.collection import SampleType
-from lightly_studio.models.sample_query import VideoFrameSampleRecord
-from lightly_studio.transport import active_transport
 
 
 class VideoFrameDataset(Dataset[VideoFrameSample]):
@@ -51,25 +46,6 @@ class VideoFrameDataset(Dataset[VideoFrameSample]):
     def sample_class() -> type[VideoFrameSample]:
         """Returns the sample class."""
         return VideoFrameSample
-
-    def get_sample(self, sample_id: UUID) -> VideoFrameSample:
-        """Get a single video frame sample from the dataset by its ID.
-
-        Args:
-            sample_id: The UUID of the video frame sample to retrieve.
-
-        Returns:
-            A single VideoFrameSample object.
-
-        Raises:
-            IndexError: If no sample is found with the given sample_id.
-        """
-        records = active_transport.get_transport().samples.get_records(
-            sample_type=SampleType.VIDEO_FRAME, sample_ids=[sample_id], include=[]
-        )
-        if not records:
-            raise IndexError(f"No sample found for sample_id: {sample_id}")
-        return VideoFrameSample(record=cast(VideoFrameSampleRecord, records[0]))
 
     def export(
         self, query: DatasetQuery[VideoFrameSample] | None = None
