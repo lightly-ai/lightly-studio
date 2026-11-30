@@ -35,9 +35,12 @@ from lightly_studio.models.sample_query import (
 from lightly_studio.models.sort_direction import SortDirection
 from lightly_studio.resolvers import metadata_resolver
 from lightly_studio.transport import active_transport
+from lightly_studio.transport.local.local_annotation_transport import LocalAnnotationTransport
 from lightly_studio.transport.local.local_compute_transport import LocalComputeTransport
 from tests.helpers_resolvers import (
     ImageStub,
+    create_annotation,
+    create_annotation_label,
     create_collection,
     create_embedding_model,
     create_image,
@@ -208,6 +211,41 @@ def test_dataset_query__through_transport(mocker: MockerFixture) -> None:
     assert [request.include for request in requests] == [list(transport_query.ITER_INCLUDE), []]
     assert [sample.file_name for sample in samples] == ["c.png", "b.png"]
     assert [sample.tags for sample in query] == [{"picked"}, {"picked"}]
+
+
+@pytest.mark.usefixtures("patch_collection", "_transport_queries")
+def test_dataset_query__annotations_of_a_page_through_transport(mocker: MockerFixture) -> None:
+    mocker.patch.object(transport_query, "DEFAULT_PAGE_SIZE", 2)
+    session = db_manager.persistent_session()
+    collection = create_collection(session=session)
+    label = create_annotation_label(session=session, root_collection_id=collection.collection_id)
+    images = [
+        create_image(session=session, collection_id=collection.collection_id, file_path_abs=path)
+        for path in ["/a.png", "/b.png", "/c.png"]
+    ]
+    create_annotation(
+        session=session,
+        collection_id=collection.collection_id,
+        sample_id=images[1].sample_id,
+        annotation_label_id=label.annotation_label_id,
+    )
+    spy_get_annotations = mocker.spy(LocalAnnotationTransport, "get_by_sample_ids")
+
+    samples = list(DatasetQuery(dataset=collection, session=session))
+    annotation_counts = {sample.sample_id: len(sample.annotations) for sample in samples}
+
+    assert annotation_counts == {
+        images[0].sample_id: 0,
+        images[1].sample_id: 1,
+        images[2].sample_id: 0,
+    }
+    requested_sample_ids = [
+        call.kwargs["sample_ids"] for call in spy_get_annotations.call_args_list
+    ]
+    assert requested_sample_ids == [
+        [samples[0].sample_id, samples[1].sample_id],
+        [samples[2].sample_id],
+    ]
 
 
 @pytest.mark.usefixtures("patch_collection")

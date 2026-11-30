@@ -12,6 +12,7 @@ from sqlmodel import Session
 
 from lightly_studio.core import deprecated_sample_access, sample_writes
 from lightly_studio.core.annotation import CreateAnnotation
+from lightly_studio.core.page_annotations import PageAnnotations
 from lightly_studio.core.sample_writes import WriteBatch
 from lightly_studio.metadata import complex_metadata
 from lightly_studio.models.annotation.annotation_base import AnnotationType, AnnotationView
@@ -70,16 +71,21 @@ class Sample(ABC):
     sample_type: ClassVar[SampleType]
     """The type of the sample."""
 
-    def __init__(self, record: SampleRecord) -> None:
+    def __init__(
+        self, record: SampleRecord, page_annotations: PageAnnotations | None = None
+    ) -> None:
         """Initialize the Sample.
 
         Args:
             record: The sample data. Data that the record does not include is loaded on demand.
+            page_annotations: The annotations of the page of samples that this sample is in.
+                None loads the annotations of this sample only.
         """
         self._record = record
         self._tags = None if record.tags is None else set(record.tags)
         self._captions = record.captions
         self._annotations = record.annotations
+        self._page_annotations = page_annotations
         self._metadata = SampleMetadata(
             sample=self,
             values=None if record.metadata is None else _metadata_values(record=record.metadata),
@@ -261,15 +267,11 @@ class Sample(ABC):
         """Returns all annotations.
 
         Each read returns new annotation objects. The first read uses the annotations that the
-        sample got when it was created, if any. Each other read sends one request.
+        sample got when it was created, if any. In a loop over a dataset query, the first read
+        uses the annotations that one request loaded for the page of samples. Each other read
+        sends one request.
         """
-        # An annotation setter changes only its own copy, so the views are used once.
-        views, self._annotations = self._annotations, None
-        if views is None:
-            views = active_transport.get_transport().annotations.get_by_sample_ids(
-                sample_ids=[self.sample_id]
-            )
-        return [_annotation_from_view(view=view) for view in views]
+        return [_annotation_from_view(view=view) for view in self._take_annotation_views()]
 
     def add_annotation(
         self, annotation: CreateAnnotation, annotation_source: str | None = None
@@ -309,6 +311,7 @@ class Sample(ABC):
                 annotation_source=annotation_source,
             )
         self._annotations = None
+        self._page_annotations = None
 
     def delete_annotation(self, annotation: Annotation) -> None:
         """Delete an annotation from this sample.
@@ -322,6 +325,7 @@ class Sample(ABC):
         with open_write_batch() as write_batch:
             write_batch.delete_annotations(annotation_ids=[annotation.annotation_id])
         self._annotations = None
+        self._page_annotations = None
 
     def _set_field(self, name: str, value: Any) -> None:
         """Set a field of the record through the transport and in the local copy.
@@ -333,6 +337,18 @@ class Sample(ABC):
                 sample_type=self.sample_type, sample_id=self.sample_id, fields={name: value}
             )
         setattr(self._record, name, value)
+
+    def _take_annotation_views(self) -> list[AnnotationView]:
+        # An annotation setter changes only its own copy, so the views are used once.
+        views, self._annotations = self._annotations, None
+        page_annotations, self._page_annotations = self._page_annotations, None
+        if views is not None:
+            return views
+        if page_annotations is not None:
+            return page_annotations.take(sample_id=self.sample_id)
+        return active_transport.get_transport().annotations.get_by_sample_ids(
+            sample_ids=[self.sample_id]
+        )
 
     def _get_captions(self) -> list[CaptionView]:
         if self._captions is not None:

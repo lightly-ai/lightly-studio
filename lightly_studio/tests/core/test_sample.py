@@ -12,6 +12,7 @@ from lightly_studio.core import sample, sample_writes
 from lightly_studio.core.annotation import CreateClassification
 from lightly_studio.core.annotation.annotation import Annotation
 from lightly_studio.core.annotation.classification import ClassificationAnnotation
+from lightly_studio.core.page_annotations import PageAnnotations
 from lightly_studio.core.sample import Sample
 from lightly_studio.database import db_manager
 from lightly_studio.metadata.gps_coordinate import GPSCoordinate
@@ -28,6 +29,7 @@ COLLECTION_ID = UUID("00000000-0000-0000-0000-000000000004")
 CAPTION_ID = UUID("00000000-0000-0000-0000-000000000005")
 LABEL_ID = UUID("00000000-0000-0000-0000-000000000006")
 DATASET_ID = UUID("00000000-0000-0000-0000-000000000007")
+OTHER_SAMPLE_ID = UUID("00000000-0000-0000-0000-000000000008")
 CREATED_AT = datetime(2026, 1, 2, tzinfo=timezone.utc)
 
 
@@ -257,6 +259,53 @@ class TestSample:
         assert plain_sample.annotations == []
         assert plain_sample.annotations == []
         assert transport.annotations.get_by_sample_ids.call_count == 2
+
+    def test_annotations__from_page(self, mocker: MockerFixture) -> None:
+        transport = helpers.patch_transport(mocker=mocker)
+        view = helpers.annotation_view(annotation_type=AnnotationType.CLASSIFICATION)
+        transport.annotations.get_by_sample_ids.return_value = [view]
+        page_annotations = PageAnnotations(sample_ids=[SAMPLE_ID, OTHER_SAMPLE_ID])
+        plain_sample = Sample(record=_record(), page_annotations=page_annotations)
+
+        first_annotations = plain_sample.annotations
+        second_annotations = plain_sample.annotations
+
+        assert [annotation.annotation_id for annotation in first_annotations] == [
+            helpers.ANNOTATION_ID
+        ]
+        assert [annotation.annotation_id for annotation in second_annotations] == [
+            helpers.ANNOTATION_ID
+        ]
+        # The first read loads the page, the second read loads only this sample.
+        requested_sample_ids = [
+            call.kwargs["sample_ids"]
+            for call in transport.annotations.get_by_sample_ids.call_args_list
+        ]
+        assert requested_sample_ids == [[SAMPLE_ID, OTHER_SAMPLE_ID], [SAMPLE_ID]]
+
+    def test_annotations__from_page_in_batch(self, mocker: MockerFixture) -> None:
+        transport = helpers.patch_transport(mocker=mocker)
+        transport.annotations.get_by_sample_ids.return_value = []
+        page_annotations = PageAnnotations(sample_ids=[SAMPLE_ID, OTHER_SAMPLE_ID])
+        plain_sample = Sample(record=_record(), page_annotations=page_annotations)
+
+        with sample_writes.batch(transport=transport):
+            assert plain_sample.annotations == []
+
+        transport.annotations.get_by_sample_ids.assert_called_once_with(
+            sample_ids=[SAMPLE_ID, OTHER_SAMPLE_ID]
+        )
+
+    def test_annotations__from_page_after_add_annotations(self, mocker: MockerFixture) -> None:
+        transport = helpers.patch_transport(mocker=mocker)
+        transport.annotations.get_by_sample_ids.return_value = []
+        page_annotations = PageAnnotations(sample_ids=[SAMPLE_ID, OTHER_SAMPLE_ID])
+        plain_sample = Sample(record=_record(), page_annotations=page_annotations)
+
+        plain_sample.add_annotations(annotations=[])
+
+        assert plain_sample.annotations == []
+        transport.annotations.get_by_sample_ids.assert_called_once_with(sample_ids=[SAMPLE_ID])
 
     def test_add_annotations(self, mocker: MockerFixture) -> None:
         transport = helpers.patch_transport(mocker=mocker)

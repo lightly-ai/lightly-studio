@@ -10,6 +10,7 @@ from lightly_studio.core.dataset_query.match_expression import MatchExpression
 from lightly_studio.core.dataset_query.order_by import OrderByExpression
 from lightly_studio.core.dataset_query.query_expr_conversion import UnsupportedQueryError
 from lightly_studio.core.image.image_sample import ImageSample
+from lightly_studio.core.page_annotations import PageAnnotations
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.query_expr import QueryExpr
 from lightly_studio.models.sample_query import (
@@ -21,8 +22,8 @@ from lightly_studio.models.sample_query import (
 )
 from lightly_studio.transport import active_transport
 
-# The related data that a loop over samples loads for each page. The sample loads its
-# annotations on demand, because they are slow to load for a page.
+# The related data that a loop over samples loads for each page. The annotations of a page
+# load on the first read, because they are slow to load.
 ITER_INCLUDE = (SampleInclude.TAGS, SampleInclude.METADATA, SampleInclude.CAPTIONS)
 
 
@@ -106,8 +107,9 @@ def iter_samples(
         page_size = DEFAULT_PAGE_SIZE if remaining is None else min(remaining, DEFAULT_PAGE_SIZE)
         request = request.model_copy(update={"limit": page_size})
         page = transport.samples.query(collection_id=collection_id, request=request)
+        page_annotations = PageAnnotations(sample_ids=[record.sample_id for record in page.samples])
         for record in page.samples:
-            yield ImageSample(record=record)
+            yield ImageSample(record=record, page_annotations=page_annotations)
         if page.next_cursor is None:
             return
         if remaining is not None:
