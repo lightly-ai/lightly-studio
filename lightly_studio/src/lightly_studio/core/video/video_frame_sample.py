@@ -80,7 +80,7 @@ class VideoFrameSample(Sample):
     def parent_video(self) -> VideoSample:
         """The parent video this frame belongs to.
 
-        Each read returns a new sample object. The tags, metadata and captions of the parent
-        video load on demand.
+        Each read returns a new sample object with its own copy of the fields. The tags, metadata
+        and captions of the parent video load on demand.
         """
-        return VideoSample(record=self._record.video)
+        return VideoSample(record=self._record.video.model_copy())
