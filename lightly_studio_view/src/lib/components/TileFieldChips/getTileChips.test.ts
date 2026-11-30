@@ -1,14 +1,51 @@
 import { describe, expect, it } from 'vitest';
 import type { ImageView } from '$lib/api/lightly_studio_local';
-import { getImageTileChips } from './getTileChips';
+import { getImageTileChips as buildImageTileChips } from './getTileChips';
+
+const annotation = (label: string, sourceId: string, type = 'object_detection') => ({
+    annotation_type: type,
+    annotation_collection_id: sourceId,
+    annotation_label: { annotation_label_name: label }
+});
 
 const sample = {
+    annotations: [
+        annotation('deer', 'gt'),
+        annotation('deer', 'gt'),
+        annotation('car', 'gt'),
+        annotation('car', 'pred'),
+        annotation('cat', 'gt', 'classification')
+    ],
     tags: [
         { tag_id: 't1', name: 'checked' },
         { tag_id: 't3', name: 'fixed' }
     ],
     metadata_dict: { data: { camera: 'cam_03' } }
-} as unknown as Pick<ImageView, 'tags' | 'metadata_dict'>;
+} as unknown as Pick<ImageView, 'annotations' | 'tags' | 'metadata_dict'>;
+
+const sourceNames = { gt: 'Ground truth', pred: 'Predictions' };
+
+const getImageTileChips = ({
+    fields,
+    sample: tileSample = sample,
+    isSourceVisible = () => true,
+    customColors = {},
+    customSourceColors = {}
+}: {
+    fields: string[];
+    sample?: typeof sample;
+    isSourceVisible?: (sourceId: string) => boolean;
+    customColors?: Record<string, { color: string }>;
+    customSourceColors?: Record<string, { color: string }>;
+}) =>
+    buildImageTileChips({
+        fields,
+        sample: tileSample,
+        isSourceVisible,
+        sourceNames,
+        customColors,
+        customSourceColors
+    });
 
 describe('getImageTileChips', () => {
     it('gives one chip per tag for the tags field', () => {
@@ -24,7 +61,7 @@ describe('getImageTileChips', () => {
 
     it('gives one chip for a tag ticked as all tags and as a single tag', () => {
         const chips = getImageTileChips({ fields: ['tags', 'tag:t1'], sample });
-        expect(chips.map((chip) => chip.text)).toEqual(['checked', 'fixed']);
+        expect(chips.map((chip) => chip.id)).toEqual(['tag:t1', 'tag:t3']);
     });
 
     it('gives nothing for a tag the image lacks', () => {
@@ -47,5 +84,72 @@ describe('getImageTileChips', () => {
 
     it('gives nothing for an unknown field id', () => {
         expect(getImageTileChips({ fields: ['bogus'], sample })).toEqual([]);
+    });
+
+    it('gives one chip per class, with a count when the class is repeated', () => {
+        const chips = getImageTileChips({ fields: ['classes'] });
+        expect(chips.map((chip) => chip.text)).toEqual(['deer ×2', 'car ×2']);
+        expect(chips.every((chip) => chip.kind === 'class' && chip.color)).toBe(true);
+    });
+
+    it('shows a class seen once without a count', () => {
+        const single = { ...sample, annotations: [annotation('car', 'gt')] } as typeof sample;
+        const [chip] = getImageTileChips({ fields: ['classes'], sample: single });
+        expect(chip).toMatchObject({ id: 'class:car', text: 'car' });
+    });
+
+    it('skips classification annotations', () => {
+        const onlyClassification = {
+            ...sample,
+            annotations: [annotation('cat', 'gt', 'classification')]
+        } as typeof sample;
+        expect(getImageTileChips({ fields: ['classes'], sample: onlyClassification })).toEqual([]);
+    });
+
+    it('counts classes of visible sources only, but keeps a hidden source for its own field', () => {
+        const isSourceVisible = (sourceId: string) => sourceId !== 'gt';
+        const classes = getImageTileChips({ fields: ['classes'], isSourceVisible });
+        expect(classes.map((chip) => chip.text)).toEqual(['car']);
+        const source = getImageTileChips({ fields: ['source:gt'], isSourceVisible });
+        expect(source.map((chip) => chip.text)).toEqual(['deer ×2', 'car']);
+    });
+
+    it('gives one chip per class of a source, labelled with the source name', () => {
+        const chips = getImageTileChips({ fields: ['source:gt'] });
+        expect(chips.map((chip) => [chip.id, chip.label, chip.text])).toEqual([
+            ['source:gt:deer', 'Ground truth', 'deer ×2'],
+            ['source:gt:car', 'Ground truth', 'car']
+        ]);
+        expect(chips.every((chip) => chip.kind === 'source' && chip.color)).toBe(true);
+    });
+
+    it('gives nothing for a source the image has no annotations from', () => {
+        expect(getImageTileChips({ fields: ['source:other'] })).toEqual([]);
+    });
+
+    it('stacks tags, classes, sources, then metadata', () => {
+        const chips = getImageTileChips({
+            fields: ['metadata:camera', 'source:pred', 'classes', 'tag:t1']
+        });
+        expect(chips.map((chip) => chip.kind)).toEqual([
+            'tag',
+            'class',
+            'class',
+            'source',
+            'metadata'
+        ]);
+    });
+
+    it('uses the custom color of a class and of a source', () => {
+        const customColors = { deer: { color: '#112233' }, 'Ground truth': { color: '#778899' } };
+        const customSourceColors = { 'Ground truth': { color: '#445566' } };
+        const [deer] = getImageTileChips({ fields: ['classes'], customColors });
+        const [gt] = getImageTileChips({
+            fields: ['source:gt'],
+            customColors,
+            customSourceColors
+        });
+        expect(deer.color).toBe('#112233');
+        expect(gt.color).toBe('#445566');
     });
 });

@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { writable } from 'svelte/store';
 import type { ImageSortExpr } from '$lib/hooks/useImagesInfinite/types';
 import type { ImageView } from '$lib/api/lightly_studio_local';
+import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
+import { useCustomSourceColors } from '$lib/hooks/useCustomSourceColors';
 import SampleImageGridItem from './SampleImageGridItem.svelte';
 
 const imageSortBy = writable<ImageSortExpr[] | null>(null);
@@ -24,7 +26,11 @@ vi.mock('$lib/components/SampleClassificationPills/SampleClassificationPills.sve
 });
 
 describe('SampleImageGridItem', () => {
-    beforeEach(() => imageSortBy.set(null));
+    beforeEach(() => {
+        imageSortBy.set(null);
+        useAnnotationCollectionsFilter().setCollectionIdToName({});
+        useCustomSourceColors().reset();
+    });
 
     it('marks missing evaluation results and leaves ordinary missing sort values blank', async () => {
         render(SampleImageGridItem, {
@@ -100,5 +106,30 @@ describe('SampleImageGridItem', () => {
             }
         });
         expect(screen.getByText('checked')).toBeInTheDocument();
+    });
+
+    it('colors the border of a source chip with the custom source color', () => {
+        useAnnotationCollectionsFilter().setCollectionIdToName({ gt: 'Ground truth' });
+        useCustomSourceColors().setCustomColor('Ground truth', '#445566');
+        render(SampleImageGridItem, {
+            props: {
+                sample: {
+                    sample_id: 'image-1',
+                    annotations: [
+                        {
+                            annotation_type: 'object_detection',
+                            annotation_collection_id: 'gt',
+                            annotation_label: { annotation_label_name: 'car' }
+                        }
+                    ],
+                    tags: []
+                } as unknown as ImageView,
+                tileWidth: 240,
+                tileHeight: 160,
+                tileFields: ['source:gt']
+            }
+        });
+        const [chip] = screen.getAllByTestId('tile-field-chip');
+        expect(chip).toHaveStyle({ 'border-color': '#445566' });
     });
 });

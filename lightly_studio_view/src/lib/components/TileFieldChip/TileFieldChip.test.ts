@@ -18,4 +18,39 @@ describe('TileFieldChip', () => {
         expect(screen.getByText('camera')).toBeInTheDocument();
         expect(screen.getByText('cam_03')).toBeInTheDocument();
     });
+
+    it('colors the border of a source chip with the source color', () => {
+        render(TileFieldChip, {
+            props: {
+                chip: {
+                    id: 'source:gt:car',
+                    kind: 'source',
+                    label: 'Ground truth',
+                    text: 'car',
+                    title: 'Source Ground truth: car',
+                    color: 'rgb(1, 2, 3)'
+                }
+            }
+        });
+        expect(screen.getByTestId('tile-field-chip')).toHaveStyle({
+            'border-color': 'rgb(1, 2, 3)'
+        });
+    });
+
+    it('colors the dot of a class chip with the class color', () => {
+        const { container } = render(TileFieldChip, {
+            props: {
+                chip: {
+                    id: 'class:car',
+                    kind: 'class',
+                    text: 'car',
+                    title: 'Class: car',
+                    color: 'rgb(4, 5, 6)'
+                }
+            }
+        });
+        expect(container.querySelector('span.rounded-full')).toHaveStyle({
+            'background-color': 'rgb(4, 5, 6)'
+        });
+    });
 });

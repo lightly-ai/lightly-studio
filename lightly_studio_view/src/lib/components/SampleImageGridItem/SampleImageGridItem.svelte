@@ -5,6 +5,9 @@
     import { hasValueBadge } from '$lib/components/SampleValueBadge/SampleValueBadge.helpers';
     import TileFieldChips from '$lib/components/TileFieldChips/TileFieldChips.svelte';
     import { getImageTileChips } from '$lib/components/TileFieldChips/getTileChips';
+    import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
+    import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
+    import { useCustomSourceColors } from '$lib/hooks/useCustomSourceColors';
     import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
     import { useSettings } from '$lib/hooks/useSettings';
     import { SampleAnnotations, SampleImage } from '..';
@@ -29,13 +32,25 @@
 
     const { gridViewThumbnailQualityStore } = useSettings();
     const { imageSortBy } = useImageFilters();
+    const { isSourceVisible, collectionIdToName } = useAnnotationCollectionsFilter();
+    const { customLabelColorsStore } = useCustomLabelColors();
+    const { customSourceColorsStore } = useCustomSourceColors();
     // Missing metrics mean the image has no result for this evaluation, not a measured zero.
     const showMissingValue = $derived(
         $imageSortBy?.[0]?.source === 'evaluation_metric' &&
             sample.order_value == null &&
             sample.similarity_score == null
     );
-    const chips = $derived(getImageTileChips({ fields: tileFields, sample }));
+    const chips = $derived(
+        getImageTileChips({
+            fields: tileFields,
+            sample,
+            isSourceVisible: $isSourceVisible,
+            sourceNames: $collectionIdToName,
+            customColors: $customLabelColorsStore,
+            customSourceColors: $customSourceColorsStore
+        })
+    );
 </script>
 
 <SampleImage

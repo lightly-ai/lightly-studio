@@ -3,27 +3,36 @@
     import Tag from '@lucide/svelte/icons/tag';
     import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
     import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
+    import { useCustomSourceColors } from '$lib/hooks/useCustomSourceColors';
     import { useSettings } from '$lib/hooks/useSettings';
-    import type { getTileFieldKind } from '$lib/hooks/useTileFields/useTileFields';
-    import { getColorByLabel, resolveEffectiveColorBySource } from '$lib/utils';
+    import type { TileFieldKind } from '$lib/hooks/useTileFields/useTileFields';
+    import { getColorByLabel, getColorBySource, resolveEffectiveColorBySource } from '$lib/utils';
 
     interface Props {
-        kind: ReturnType<typeof getTileFieldKind>;
+        kind: TileFieldKind;
         /** The annotation class or source name that picks the color. Generic fields have none. */
         name?: string;
+        /** A ready color, for chips that already know it. Wins over the one picked by name. */
+        color?: string;
     }
 
-    const { kind, name }: Props = $props();
+    const { kind, name, color: givenColor }: Props = $props();
 
     const { customLabelColorsStore } = useCustomLabelColors();
+    const { customSourceColorsStore } = useCustomSourceColors();
     const { multipleSourcesVisible } = useAnnotationCollectionsFilter();
     const { enforceColoringByClassStore } = useSettings();
 
-    // The store holds custom colors and is refreshed when the class color order changes, so
-    // reading it keeps the color in step with boxes and plots.
-    const color = $derived(
-        name && $customLabelColorsStore ? getColorByLabel(name).color : undefined
-    );
+    // The stores hold custom colors and the label store is refreshed when the class color order
+    // changes, so reading them keeps the color in step with boxes and plots.
+    const nameColor = $derived.by(() => {
+        if (!name) return undefined;
+        if (kind === 'source') {
+            return $customSourceColorsStore[name]?.color ?? getColorBySource(name).color;
+        }
+        return $customLabelColorsStore ? getColorByLabel(name).color : undefined;
+    });
+    const color = $derived(givenColor ?? nameColor);
     // Sources have a color only while boxes are colored by source, as in the side menu.
     const showSourceColor = $derived(
         resolveEffectiveColorBySource({

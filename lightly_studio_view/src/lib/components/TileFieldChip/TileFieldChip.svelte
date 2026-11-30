@@ -13,7 +13,8 @@
     // they never read as a class; metadata stays plain.
     const kindClass = {
         class: 'rounded font-medium',
-        source: 'rounded font-medium',
+        // The border takes the source color, so chips of one source read as a group.
+        source: 'rounded border border-solid font-medium',
         tag: 'rounded-full border border-white/70 font-medium',
         metadata: 'rounded font-normal'
     };
@@ -27,8 +28,9 @@
     title={chip.title}
     data-testid="tile-field-chip"
     data-kind={chip.kind}
+    style:border-color={chip.kind === 'source' ? chip.color : undefined}
 >
-    <TileFieldMarker kind={chip.kind} />
+    <TileFieldMarker kind={chip.kind} color={chip.kind === 'class' ? chip.color : undefined} />
     {#if chip.label}
         <span class="shrink-0 font-normal text-white/70">{chip.label}</span>
     {/if}
