@@ -213,6 +213,19 @@ class TestRemoteLabelingModelRunner:
         with pytest.raises(ProviderUnavailableError, match=r"is not ready\. Try again later\."):
             runner.predict(image=_image(), threshold=0.5)
 
+    def test_predict__client_changed_after_connect(self) -> None:
+        requests: list[httpx.Request] = []
+        redirect = httpx.Response(307, headers={"Location": "https://other.test/predict"})
+        client = _mock_client(model_id="m", predict_answer=redirect, requests=requests)
+        runner = RemoteLabelingModelRunner.connect(client=client)
+        client.base_url = httpx.URL("https://other.test")
+        client.follow_redirects = True
+
+        with pytest.raises(ProviderError):
+            runner.predict(image=_image(), threshold=0.5)
+
+        assert [request.url.host for request in requests] == ["labeling.test", "labeling.test"]
+
     def test_predict__server_changed_model(self) -> None:
         client = _mock_client(
             model_id="old",
@@ -234,8 +247,13 @@ def _client(model: LabelingModel, api_key: str | None = None) -> httpx.Client:
     )
 
 
-def _mock_client(model_id: str, predict_answer: httpx.Response) -> httpx.Client:
-    """Return a client whose server describes ``model_id``, then answers ``predict_answer``."""
+def _mock_client(
+    model_id: str, predict_answer: httpx.Response, requests: list[httpx.Request] | None = None
+) -> httpx.Client:
+    """Return a client whose server describes ``model_id``, then answers ``predict_answer``.
+
+    The server adds each request that it gets to ``requests``, if the test gives a list.
+    """
     description = LabelingDescribeResponse(
         model_id=model_id,
         task=ModelTask.OBJECT_DETECTION,
@@ -245,6 +263,8 @@ def _mock_client(model_id: str, predict_answer: httpx.Response) -> httpx.Client:
     )
 
     def answer(request: httpx.Request) -> httpx.Response:
+        if requests is not None:
+            requests.append(request)
         if request.url.path == labeling_protocol.LABELING_DESCRIBE_PATH:
             return httpx.Response(200, json=description.model_dump(mode="json"))
         return predict_answer

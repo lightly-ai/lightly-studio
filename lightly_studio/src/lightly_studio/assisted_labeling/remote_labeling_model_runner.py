@@ -50,13 +50,18 @@ class RemoteLabelingModelRunner:
     """Runs the labeling model of one server. Implements ``LabelingModelRunner``."""
 
     def __init__(
-        self, client: httpx.Client, api_key: str | None, description: LabelingDescribeResponse
+        self,
+        client: httpx.Client,
+        base_url: httpx.URL,
+        api_key: str | None,
+        description: LabelingDescribeResponse,
     ) -> None:
-        """Run the model that ``description`` describes through ``client``.
+        """Run the model that ``description`` describes on the server at ``base_url``.
 
-        Use ``connect``, which reads the description from the server.
+        Use ``connect``, which checks ``base_url`` and reads the description from the server.
         """
         self._client = client
+        self._base_url = base_url
         self._api_key = api_key
         self._description = description
 
@@ -77,18 +82,20 @@ class RemoteLabelingModelRunner:
                 follows redirects, the server gives no answer, rejects the token, or
                 answers a description that the protocol does not allow.
         """
+        # Every request goes to this address, also if the caller changes the client later.
+        base_url = client.base_url
         try:
-            url_policy.check_url(url=str(client.base_url), api_key=api_key)
+            url_policy.check_url(url=str(base_url), api_key=api_key)
             url_policy.check_no_redirects(client=client)
         except ValueError as error:
             raise RemoteLabelingModelError(
-                f"The labeling server URL {str(client.base_url)!r} is refused: {error}"
+                f"The labeling server URL {str(base_url)!r} is refused: {error}"
             ) from error
         try:
-            description = _describe(client=client, api_key=api_key)
+            description = _describe(client=client, base_url=base_url, api_key=api_key)
         except (ProviderError, ProviderUnavailableError) as error:
             raise RemoteLabelingModelError(str(error)) from error
-        return cls(client=client, api_key=api_key, description=description)
+        return cls(client=client, base_url=base_url, api_key=api_key, description=description)
 
     @property
     def model_id(self) -> str:
@@ -118,7 +125,7 @@ class RemoteLabelingModelRunner:
         image_bytes = image.read_bytes()
         request = self._client.build_request(
             method="POST",
-            url=labeling_protocol.LABELING_PREDICT_PATH,
+            url=_url(base_url=self._base_url, path=labeling_protocol.LABELING_PREDICT_PATH),
             files={labeling_protocol.IMAGE_FIELD_NAME: (image.file_name, image_bytes)},
             data={labeling_protocol.THRESHOLD_FIELD_NAME: repr(threshold)},
             timeout=_PREDICT_TIMEOUT,
@@ -149,6 +156,15 @@ class RemoteLabelingModelRunner:
             ) from error
 
 
+def _url(base_url: httpx.URL, path: str) -> httpx.URL:
+    """Join a path of the protocol to the server address that ``connect`` checked.
+
+    The URL is absolute, so a later change to the ``base_url`` of the lent client does not
+    apply. The path joins as a relative one, which keeps a path prefix of ``base_url``.
+    """
+    return base_url.join(path.lstrip("/"))
+
+
 def _set_authorization(request: httpx.Request, api_key: str | None) -> None:
     """Give a request the token of the runner, and no other token.
 
@@ -161,11 +177,13 @@ def _set_authorization(request: httpx.Request, api_key: str | None) -> None:
         request.headers["Authorization"] = f"Bearer {api_key}"
 
 
-def _describe(client: httpx.Client, api_key: str | None) -> LabelingDescribeResponse:
+def _describe(
+    client: httpx.Client, base_url: httpx.URL, api_key: str | None
+) -> LabelingDescribeResponse:
     """Read what the server reports about its labeling model."""
     request = client.build_request(
         method="GET",
-        url=labeling_protocol.LABELING_DESCRIBE_PATH,
+        url=_url(base_url=base_url, path=labeling_protocol.LABELING_DESCRIBE_PATH),
         timeout=_DESCRIBE_TIMEOUT,
     )
     _set_authorization(request=request, api_key=api_key)
@@ -187,8 +205,9 @@ def _send(client: httpx.Client, request: httpx.Request) -> httpx.Response:
         ProviderError: If the server answers another error status.
     """
     try:
-        # The `auth` of a lent client must not replace the token of the runner.
-        response = client.send(request, auth=None)
+        # The `auth` and the redirects of a lent client do not apply. A redirect can carry the
+        # image and the token to an address that the URL policy did not check.
+        response = client.send(request, auth=None, follow_redirects=False)
     except httpx.HTTPError as error:
         raise ProviderUnavailableError(
             f"The labeling server at {client.base_url} gives no answer: {type(error).__name__}."
