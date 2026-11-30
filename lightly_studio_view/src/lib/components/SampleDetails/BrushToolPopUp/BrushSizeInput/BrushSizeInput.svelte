@@ -99,7 +99,7 @@
             oninput={(event) => (draft = event.currentTarget.value)}
             onkeydown={onFieldKeyDown}
             onblur={applyDraft}
-            class="h-8 w-16 px-1 py-1 text-right"
+            class="h-8 w-16 px-1 py-1 text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             wrapperClass="w-auto"
         />
         <span class="ml-1 text-sm text-muted-foreground">px</span>
