@@ -6,7 +6,10 @@ import pytest
 from pytest_mock import MockerFixture
 
 from lightly_studio.core import sample_writes
+from lightly_studio.core.annotation import CreateClassification
 from lightly_studio.core.sample_writes import WriteBatch
+from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
+from lightly_studio.models.annotation_label import AnnotationLabelView
 from lightly_studio.models.caption import CaptionCreate
 
 COLLECTION_ID = UUID("00000000-0000-0000-0000-000000000001")
@@ -14,6 +17,10 @@ OTHER_COLLECTION_ID = UUID("00000000-0000-0000-0000-000000000002")
 SAMPLE_ID_1 = UUID("00000000-0000-0000-0000-000000000011")
 SAMPLE_ID_2 = UUID("00000000-0000-0000-0000-000000000012")
 CAPTION_ID = UUID("00000000-0000-0000-0000-000000000021")
+ANNOTATION_ID_1 = UUID("00000000-0000-0000-0000-000000000031")
+ANNOTATION_ID_2 = UUID("00000000-0000-0000-0000-000000000032")
+DATASET_ID = UUID("00000000-0000-0000-0000-000000000041")
+LABEL_ID = UUID("00000000-0000-0000-0000-000000000051")
 
 
 class TestWriteBatch:
@@ -22,6 +29,13 @@ class TestWriteBatch:
         write_batch = WriteBatch()
         write_batch.add_captions(collection_id=COLLECTION_ID, captions=[])
         write_batch.delete_captions(caption_ids=[])
+        write_batch.add_annotations(
+            collection_id=COLLECTION_ID,
+            sample_id=SAMPLE_ID_1,
+            annotations=[],
+            annotation_source=None,
+        )
+        write_batch.delete_annotations(annotation_ids=[])
 
         write_batch.send(transport=transport)
 
@@ -125,6 +139,86 @@ class TestWriteBatch:
         transport.captions.add.assert_called_once_with(
             parent_collection_id=OTHER_COLLECTION_ID, captions=[caption_2]
         )
+
+    def test_send__annotations(self, mocker: MockerFixture) -> None:
+        transport = mocker.MagicMock()
+        transport.collections.get_by_id.return_value.dataset_id = DATASET_ID
+        transport.annotations.get_or_create_labels.return_value = [
+            AnnotationLabelView(
+                annotation_label_id=LABEL_ID, dataset_id=DATASET_ID, annotation_label_name="cat"
+            )
+        ]
+        write_batch = WriteBatch()
+        for sample_id in [SAMPLE_ID_1, SAMPLE_ID_2]:
+            write_batch.add_annotations(
+                collection_id=COLLECTION_ID,
+                sample_id=sample_id,
+                annotations=[CreateClassification(class_name="cat")],
+                annotation_source="gt",
+            )
+        write_batch.delete_annotations(annotation_ids=[ANNOTATION_ID_1])
+        write_batch.delete_annotations(annotation_ids=[ANNOTATION_ID_2, ANNOTATION_ID_1])
+
+        write_batch.send(transport=transport)
+
+        transport.annotations.delete.assert_called_once_with(
+            annotation_ids=[ANNOTATION_ID_1, ANNOTATION_ID_2]
+        )
+        transport.collections.get_by_id.assert_called_once_with(collection_id=COLLECTION_ID)
+        transport.annotations.get_or_create_labels.assert_called_once_with(
+            dataset_id=DATASET_ID, label_names=["cat", "cat"]
+        )
+        transport.annotations.create.assert_called_once_with(
+            parent_collection_id=COLLECTION_ID,
+            annotations=[
+                AnnotationCreate(
+                    annotation_label_id=LABEL_ID,
+                    annotation_type=AnnotationType.CLASSIFICATION,
+                    parent_sample_id=sample_id,
+                )
+                for sample_id in [SAMPLE_ID_1, SAMPLE_ID_2]
+            ],
+            collection_name="gt",
+            covered_sample_ids=[],
+        )
+
+    def test_send__annotations_of_two_sources(self, mocker: MockerFixture) -> None:
+        transport = mocker.MagicMock()
+        transport.annotations.get_or_create_labels.return_value = [
+            AnnotationLabelView(
+                annotation_label_id=LABEL_ID, dataset_id=DATASET_ID, annotation_label_name="cat"
+            )
+        ]
+        write_batch = WriteBatch()
+        for annotation_source in ["gt", None]:
+            write_batch.add_annotations(
+                collection_id=COLLECTION_ID,
+                sample_id=SAMPLE_ID_1,
+                annotations=[CreateClassification(class_name="cat")],
+                annotation_source=annotation_source,
+            )
+
+        write_batch.send(transport=transport)
+
+        assert transport.annotations.create.call_count == 2
+        collection_names = [
+            call.kwargs["collection_name"] for call in transport.annotations.create.call_args_list
+        ]
+        assert collection_names == ["gt", None]
+
+    def test_send__annotations_without_collection(self, mocker: MockerFixture) -> None:
+        transport = mocker.MagicMock()
+        transport.collections.get_by_id.return_value = None
+        write_batch = WriteBatch()
+        write_batch.add_annotations(
+            collection_id=COLLECTION_ID,
+            sample_id=SAMPLE_ID_1,
+            annotations=[CreateClassification(class_name="cat")],
+            annotation_source=None,
+        )
+
+        with pytest.raises(RuntimeError, match="Collection linked to sample not present"):
+            write_batch.send(transport=transport)
 
 
 def test_batch(mocker: MockerFixture) -> None:

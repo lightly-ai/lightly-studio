@@ -7,6 +7,7 @@ from pytest_mock import MockerFixture
 
 from lightly_studio import ImageDataset
 from lightly_studio.core import sample_writes
+from lightly_studio.core.annotation import CreateClassification
 from lightly_studio.core.annotation.object_detection import ObjectDetectionAnnotation
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
 from lightly_studio.core.dataset_query.order_by import OrderByField
@@ -505,6 +506,34 @@ class TestDataset:
             assert sample.tags == {"reviewed"}
             assert sample.metadata["score"] == 0.5
             assert sample.captions == ["a caption"]
+
+    def test_batch__annotations(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        mocker: MockerFixture,
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        create_images(
+            db_session=dataset.session,
+            collection_id=dataset.collection_id,
+            images=[ImageStub(path="img0.jpg"), ImageStub(path="img1.jpg")],
+        )
+        for sample in dataset:
+            sample.add_annotation(CreateClassification(class_name="old"))
+        annotation_transport = active_transport.get_transport().annotations
+        create = mocker.spy(annotation_transport, "create")
+        delete = mocker.spy(annotation_transport, "delete")
+
+        with dataset.batch():
+            for sample in dataset:
+                (old_annotation,) = sample.annotations
+                sample.delete_annotation(old_annotation)
+                sample.add_annotation(CreateClassification(class_name="new"))
+
+        create.assert_called_once()
+        delete.assert_called_once()
+        for sample in dataset:
+            assert [annotation.class_name for annotation in sample.annotations] == ["new"]
 
     def test_batch__tags_setter_after_add_tag(
         self,

@@ -14,6 +14,7 @@ from uuid import UUID
 
 # A runtime import of these modules here makes an import cycle.
 if TYPE_CHECKING:
+    from lightly_studio.core.annotation.annotation_create import CreateAnnotation
     from lightly_studio.models.caption import CaptionCreate
     from lightly_studio.transport.studio_transport import StudioTransport
 
@@ -26,6 +27,7 @@ class WriteBatch:
     """Collects writes and sends them as bulk calls.
 
     For each tag and sample, the last add or remove wins. The metadata of a sample is merged.
+    Annotations of one collection and annotation source are added with one call.
     """
 
     def __init__(self) -> None:
@@ -36,6 +38,10 @@ class WriteBatch:
         self._captions: defaultdict[UUID, dict[UUID, list[CaptionCreate]]] = defaultdict(dict)
         # Dicts with None values keep the order and drop duplicate IDs.
         self._caption_ids_to_delete: dict[UUID, None] = {}
+        self._annotations: defaultdict[
+            tuple[UUID, str | None], list[tuple[UUID, CreateAnnotation]]
+        ] = defaultdict(list)
+        self._annotation_ids_to_delete: dict[UUID, None] = {}
 
     def add_tag(self, collection_id: UUID, tag_name: str, sample_id: UUID) -> None:
         """Add a tag to a sample. Create the tag if it does not exist."""
@@ -58,6 +64,23 @@ class WriteBatch:
         """Delete captions by ID."""
         self._caption_ids_to_delete.update(dict.fromkeys(caption_ids))
 
+    def add_annotations(
+        self,
+        collection_id: UUID,
+        sample_id: UUID,
+        annotations: Sequence[CreateAnnotation],
+        annotation_source: str | None,
+    ) -> None:
+        """Add annotations to a sample of a collection. None uses the default annotation source."""
+        if annotations:
+            self._annotations[(collection_id, annotation_source)].extend(
+                (sample_id, annotation) for annotation in annotations
+            )
+
+    def delete_annotations(self, annotation_ids: Sequence[UUID]) -> None:
+        """Delete annotations by ID."""
+        self._annotation_ids_to_delete.update(dict.fromkeys(annotation_ids))
+
     def discard_tags(self, sample_id: UUID) -> None:
         """Remove the collected tag writes of a sample."""
         self._tags.pop(sample_id, None)
@@ -78,6 +101,15 @@ class WriteBatch:
             captions = list(itertools.chain.from_iterable(captions_by_sample.values()))
             if captions:
                 transport.captions.add(parent_collection_id=collection_id, captions=captions)
+        if self._annotation_ids_to_delete:
+            transport.annotations.delete(annotation_ids=list(self._annotation_ids_to_delete))
+        for (collection_id, annotation_source), new_annotations in self._annotations.items():
+            _send_annotations(
+                transport=transport,
+                collection_id=collection_id,
+                annotation_source=annotation_source,
+                annotations=new_annotations,
+            )
 
     def _send_tags(self, transport: StudioTransport) -> None:
         sample_ids_by_change: defaultdict[tuple[UUID, str, bool], list[UUID]] = defaultdict(list)
@@ -151,3 +183,31 @@ def count_single_write() -> None:
 def reset_single_write_count() -> None:
     """Set the count of sample writes outside a batch to zero."""
     _single_write_count.value = 0
+
+
+def _send_annotations(
+    transport: StudioTransport,
+    collection_id: UUID,
+    annotation_source: str | None,
+    annotations: Sequence[tuple[UUID, CreateAnnotation]],
+) -> None:
+    """Add the annotations of samples of one collection and annotation source with one call."""
+    collection = transport.collections.get_by_id(collection_id=collection_id)
+    if collection is None:
+        raise RuntimeError("Collection linked to sample not present")
+    labels = transport.annotations.get_or_create_labels(
+        dataset_id=collection.dataset_id,
+        label_names=[annotation.class_name for _, annotation in annotations],
+    )
+    label_ids = {label.annotation_label_name: label.annotation_label_id for label in labels}
+    transport.annotations.create(
+        parent_collection_id=collection_id,
+        annotations=[
+            annotation.to_annotation_create(
+                annotation_label_id=label_ids[annotation.class_name], parent_sample_id=sample_id
+            )
+            for sample_id, annotation in annotations
+        ],
+        collection_name=annotation_source,
+        covered_sample_ids=[],
+    )
