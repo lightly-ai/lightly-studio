@@ -27,13 +27,15 @@ export const useTriggerEvaluation = (getParams: () => UseTriggerEvaluationParams
     const { trackEvent } = usePostHog();
 
     const trigger = (body: EvaluationRunRequest): Promise<boolean> => {
+        const matchingConfig =
+            body.task_type === 'object_detection' || body.task_type === 'instance_segmentation'
+                ? body.config
+                : undefined;
         trackEvent('evaluation_run_started', {
             collection_id: body.collection_id,
             evaluation_type: body.task_type,
-            iou_threshold:
-                body.task_type === 'object_detection' ? (body.config?.iou_threshold ?? null) : null,
-            class_wise:
-                body.task_type === 'object_detection' ? (body.config?.classwise ?? null) : null
+            iou_threshold: matchingConfig?.iou_threshold ?? null,
+            class_wise: matchingConfig?.classwise ?? null
         });
         return new Promise((resolve) => {
             const { datasetId } = getParams();

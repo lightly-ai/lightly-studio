@@ -4,7 +4,7 @@
     import { Button } from '$lib/components';
     import * as Dialog from '$lib/components/ui/dialog';
     import { useRecomputeEvaluationRun } from '$lib/hooks';
-    import ObjectDetectionConfigFields from '../TriggerEvaluationDialog/ObjectDetectionConfigFields.svelte';
+    import MatchingSettingsFields from '../TriggerEvaluationDialog/MatchingSettingsFields.svelte';
     import EvaluationRunSummary from '../EvaluationRunItem/EvaluationRunSummary/EvaluationRunSummary.svelte';
 
     interface Props {
@@ -53,7 +53,7 @@
                 />
                 <fieldset disabled={mutation.isPending} class="grid gap-4">
                     {#if hasMatchingSettings}
-                        <ObjectDetectionConfigFields bind:iouThreshold bind:classwise />
+                        <MatchingSettingsFields bind:iouThreshold bind:classwise />
                     {:else}
                         <p class="text-sm text-muted-foreground">
                             This evaluation has no adjustable parameters.
