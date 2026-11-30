@@ -4,9 +4,15 @@ import pytest
 from sqlmodel import Session
 
 from lightly_studio.models.collection import SampleType
-from lightly_studio.resolvers import image_resolver, sample_resolver, video_resolver
-from tests.helpers_resolvers import create_collection, create_image
-from tests.resolvers.video.helpers import VideoStub, create_video
+from lightly_studio.resolvers import (
+    image_resolver,
+    mcap_resolver,
+    sample_resolver,
+    video_frame_resolver,
+    video_resolver,
+)
+from tests.helpers_resolvers import create_collection, create_image, create_mcap
+from tests.resolvers.video.helpers import VideoStub, create_video, create_video_with_frames
 
 
 def test_update_fields(db_session: Session) -> None:
@@ -57,6 +63,41 @@ def test_update_fields__video(db_session: Session) -> None:
     video_in_db = video_resolver.get_by_id(session=db_session, sample_id=video.sample_id)
     assert video_in_db is not None
     assert video_in_db.fps == 25.0
+
+
+def test_update_fields__video_frame(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    frame_id = create_video_with_frames(
+        session=db_session, collection_id=collection_id, video=VideoStub(duration_s=1.0, fps=1.0)
+    ).frame_sample_ids[0]
+
+    sample_resolver.update_fields(
+        session=db_session,
+        sample_type=SampleType.VIDEO_FRAME,
+        sample_fields=[(frame_id, {"rotation_deg": 90})],
+    )
+
+    db_session.expire_all()
+    frame = video_frame_resolver.get_by_id(session=db_session, sample_id=frame_id)
+    assert frame.rotation_deg == 90
+
+
+def test_update_fields__mcap(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session, sample_type=SampleType.MCAP).collection_id
+    mcap = create_mcap(session=db_session, collection_id=collection_id, channel_id=1)
+
+    sample_resolver.update_fields(
+        session=db_session,
+        sample_type=SampleType.MCAP,
+        sample_fields=[(mcap.sample_id, {"channel_id": 2})],
+    )
+
+    db_session.expire_all()
+    mcap_in_db = mcap_resolver.get_by_id(session=db_session, sample_id=mcap.sample_id)
+    assert mcap_in_db is not None
+    assert mcap_in_db.channel_id == 2
 
 
 def test_update_fields__sample_type_without_fields(db_session: Session) -> None:
