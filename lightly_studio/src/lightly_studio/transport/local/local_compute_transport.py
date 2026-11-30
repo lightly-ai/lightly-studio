@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from uuid import UUID
 
 from lightly_studio.database import db_manager
+from lightly_studio.evaluation.image_dataset_evaluate import ImageDatasetEvaluate
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.evaluation_confusion_matrix import ConfusionMatrix
+from lightly_studio.models.evaluation_metrics import EvaluationMetrics
+from lightly_studio.models.evaluation_run import EvaluationRunView
+from lightly_studio.models.evaluation_task import EvaluationResult, EvaluationTask
 from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.resolvers import collection_resolver, tag_resolver
 from lightly_studio.sampling import sampling_via_db
@@ -70,3 +76,57 @@ class LocalComputeTransport:
         sampling_via_db.sampling_via_database(
             session=session, config=config, input_sample_ids=input_sample_ids
         )
+
+    def evaluate(
+        self,
+        collection_id: UUID,
+        request: SampleQueryRequest,
+        limit: int | None,
+        task: EvaluationTask,
+    ) -> EvaluationResult:
+        """Create an evaluation run on the matching image samples and store its metrics.
+
+        Raises:
+            ValueError: If the collection is not an image collection, or an annotation source
+                is not valid for the task.
+            QueryExprError: If the filter or the sort uses an unknown field.
+        """
+        session = db_manager.persistent_session()
+        collection = collection_resolver.get_by_id(session=session, collection_id=collection_id)
+        if collection is None or collection.sample_type != SampleType.IMAGE:
+            raise ValueError(f"Collection {collection_id} is not an image collection.")
+        root = collection_resolver.get_root_collection(session=session, collection_id=collection_id)
+        evaluation = ImageDatasetEvaluate(
+            session=session,
+            collection_id=root.collection_id,
+            sample_ids=sample_query_service.get_sample_ids(
+                session=session, collection_id=collection_id, request=request, limit=limit
+            ),
+        )
+        # Each task method has the name of its task type.
+        evaluate_task: Callable[..., EvaluationResult] = getattr(evaluation, task.task_type.value)
+        return evaluate_task(
+            name=task.name,
+            gt_annotation_source=task.gt_annotation_source,
+            pred_annotation_source=task.pred_annotation_source,
+            config=task.config,
+        )
+
+    def list_evaluation_runs(self, collection_id: UUID) -> list[EvaluationRunView]:
+        """List the evaluation runs of the dataset of a collection, newest first."""
+        return _evaluation_of_dataset(collection_id=collection_id).list_runs()
+
+    def get_evaluation_confusion_matrix(self, collection_id: UUID, run_id: UUID) -> ConfusionMatrix:
+        """Get the confusion matrix of an evaluation run of the dataset of a collection."""
+        return _evaluation_of_dataset(collection_id=collection_id).confusion_matrix(run_id=run_id)
+
+    def get_evaluation_metrics(self, collection_id: UUID, run_id: UUID) -> EvaluationMetrics:
+        """Get the aggregate metrics of an evaluation run of the dataset of a collection."""
+        return _evaluation_of_dataset(collection_id=collection_id).metrics(run_id=run_id)
+
+
+def _evaluation_of_dataset(collection_id: UUID) -> ImageDatasetEvaluate:
+    """Get the evaluation of the dataset of a collection, without samples to evaluate."""
+    return ImageDatasetEvaluate(
+        session=db_manager.persistent_session(), collection_id=collection_id, sample_ids=()
+    )
