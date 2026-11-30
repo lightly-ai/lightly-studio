@@ -33,6 +33,9 @@ jobs:
     name: Check E2E Success Cache
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
     outputs:
       file-hash: ${{ steps.file-hash.outputs.hash }}
       general: ${{ steps.fixture-keys.outputs.general }}
@@ -56,6 +59,8 @@ jobs:
             '.github/workflows/end2end_test.yml',
             '.github/actions/e2e-*/**',
             '.github/actions/frontend-build-cache/**',
+            '.github/actions/report-merge-queue/**',
+            '.github/scripts/ci/**',
             'Makefile',
             'lightly_studio/Makefile',
             'lightly_studio/alembic.ini',
@@ -112,6 +117,13 @@ jobs:
           lookup-only: true
           path: .e2e-success-all
           key: e2e-success-all-${{ steps.file-hash.outputs.hash }}
+
+      - name: Report merge queue results
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: ./.github/actions/report-merge-queue
+        with:
+          workflow: end2end_test.yml
 
   prepare-caches:
     name: Build Cache and Skip Steps

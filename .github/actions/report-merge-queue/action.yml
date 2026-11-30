@@ -1,0 +1,14 @@
+name: Report merge queue results
+description: Show which checks already passed for this main commit.
+inputs:
+  workflow:
+    description: Workflow filename to look up in the merge queue.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        WORKFLOW: ${{ inputs.workflow }}
+      run: python3 .github/scripts/ci/merge_queue_results.py "$WORKFLOW" >> "$GITHUB_STEP_SUMMARY"
