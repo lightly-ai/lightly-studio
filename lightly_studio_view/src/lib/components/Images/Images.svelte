@@ -12,6 +12,11 @@
     } from '$lib/hooks/useMetadataFilters/useMetadataFilters';
     import { useSettings } from '$lib/hooks/useSettings';
     import { useSelectedAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
+    import {
+        getCollectionTileFields,
+        useTileFields,
+        useTileFieldsEnabled
+    } from '$lib/hooks/useTileFields/useTileFields';
     import { useTags } from '$lib/hooks/useTags/useTags';
     import { routeHelpers } from '$lib/routes';
     import { onMount } from 'svelte';
@@ -74,6 +79,12 @@
         sampleSize
     } = useGlobalStorage();
     const columnCount = $derived($sampleSize.width);
+
+    const { tileFields } = useTileFields();
+    const tileFieldsEnabled = useTileFieldsEnabled();
+    const shownTileFields = $derived(
+        $tileFieldsEnabled ? getCollectionTileFields($tileFields, collection_id) : []
+    );
 
     const samplesParams = $derived({
         collection_id,
@@ -343,6 +354,7 @@
                                         tileWidth={width}
                                         tileHeight={height}
                                         {displayTextOnImage}
+                                        tileFields={shownTileFields}
                                     />
                                 </GridItem>
                             {/key}

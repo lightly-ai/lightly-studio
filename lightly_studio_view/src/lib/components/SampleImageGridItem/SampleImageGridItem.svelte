@@ -3,6 +3,8 @@
     import SampleClassificationPills from '$lib/components/SampleClassificationPills/SampleClassificationPills.svelte';
     import SampleValueBadge from '$lib/components/SampleValueBadge/SampleValueBadge.svelte';
     import { hasValueBadge } from '$lib/components/SampleValueBadge/SampleValueBadge.helpers';
+    import TileFieldChips from '$lib/components/TileFieldChips/TileFieldChips.svelte';
+    import { getImageTileChips } from '$lib/components/TileFieldChips/getTileChips';
     import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
     import { useSettings } from '$lib/hooks/useSettings';
     import { SampleAnnotations, SampleImage } from '..';
@@ -13,13 +15,16 @@
         objectFit,
         tileWidth,
         tileHeight,
-        displayTextOnImage
+        displayTextOnImage,
+        tileFields = []
     }: {
         sample: ImageView;
         objectFit?: SampleImageObjectFit;
         tileWidth: number;
         tileHeight: number;
         displayTextOnImage?: string;
+        /** Ids of the fields shown as chips on the tile. */
+        tileFields?: string[];
     } = $props();
 
     const { gridViewThumbnailQualityStore } = useSettings();
@@ -30,6 +35,7 @@
             sample.order_value == null &&
             sample.similarity_score == null
     );
+    const chips = $derived(getImageTileChips({ fields: tileFields, sample }));
 </script>
 
 <SampleImage
@@ -45,6 +51,7 @@
     hasRightOverlay={showMissingValue || hasValueBadge(sample.order_value, sample.similarity_score)}
 />
 <SampleAnnotations {sample} {objectFit} outputWidth={tileWidth} outputHeight={tileHeight} />
+<TileFieldChips {chips} />
 
 <SampleValueBadge
     {showMissingValue}

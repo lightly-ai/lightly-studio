@@ -69,4 +69,36 @@ describe('SampleImageGridItem', () => {
             'cover'
         );
     });
+
+    it('renders no chips without tile fields', () => {
+        render(SampleImageGridItem, {
+            props: {
+                sample: {
+                    sample_id: 'image-1',
+                    annotations: [],
+                    tags: [{ tag_id: 't1', name: 'checked' }]
+                } as unknown as ImageView,
+                tileWidth: 240,
+                tileHeight: 160,
+                tileFields: []
+            }
+        });
+        expect(screen.queryByTestId('tile-field-chips')).not.toBeInTheDocument();
+    });
+
+    it('renders a chip for each ticked tag', () => {
+        render(SampleImageGridItem, {
+            props: {
+                sample: {
+                    sample_id: 'image-1',
+                    annotations: [],
+                    tags: [{ tag_id: 't1', name: 'checked' }]
+                } as unknown as ImageView,
+                tileWidth: 240,
+                tileHeight: 160,
+                tileFields: ['tags']
+            }
+        });
+        expect(screen.getByText('checked')).toBeInTheDocument();
+    });
 });
