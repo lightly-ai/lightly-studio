@@ -16,6 +16,7 @@ from lightly_studio_serve.labeling import ModelTask, PredictedAnnotation
 from lightly_studio_serve.labeling_protocol import LabelingDescribeResponse, PredictionsResponse
 from pydantic import BaseModel, ValidationError
 
+from lightly_studio.api.routes.api import status
 from lightly_studio.assisted_labeling.provider import (
     ProviderError,
     ProviderImage,
@@ -30,10 +31,6 @@ _DESCRIBE_TIMEOUT = httpx.Timeout(timeout=10.0, connect=_CONNECT_SECONDS)
 # One forward pass over one image. A user waits for the answer in the GUI.
 _PREDICT_TIMEOUT = httpx.Timeout(timeout=120.0, connect=_CONNECT_SECONDS)
 
-_STATUS_UNAUTHORIZED = 401
-_STATUS_FORBIDDEN = 403
-_STATUS_UNAVAILABLE = 503
-_STATUS_ERROR_FLOOR = 400
 _MAX_DETAIL_LENGTH = 200
 
 _WireModelT = TypeVar("_WireModelT", bound=BaseModel)
@@ -193,11 +190,11 @@ def _send(client: httpx.Client, request: httpx.Request) -> httpx.Response:
         raise ProviderUnavailableError(
             f"The labeling server at {client.base_url} gives no answer: {type(error).__name__}."
         ) from error
-    if response.status_code in (_STATUS_UNAUTHORIZED, _STATUS_FORBIDDEN):
+    if response.status_code in (status.HTTP_STATUS_UNAUTHORIZED, status.HTTP_STATUS_FORBIDDEN):
         raise ProviderUnavailableError(
             f"The labeling server at {client.base_url} rejects the API key."
         )
-    if response.status_code == _STATUS_UNAVAILABLE:
+    if response.status_code == status.HTTP_STATUS_SERVICE_UNAVAILABLE:
         logger.warning(
             "The labeling server at %s is not ready: %s",
             client.base_url,
@@ -206,7 +203,7 @@ def _send(client: httpx.Client, request: httpx.Request) -> httpx.Response:
         raise ProviderUnavailableError(
             f"The labeling server at {client.base_url} is not ready. Try again later."
         )
-    if response.status_code >= _STATUS_ERROR_FLOOR:
+    if response.status_code >= status.HTTP_STATUS_BAD_REQUEST:
         logger.warning(
             "The labeling server answered %s: %s",
             response.status_code,
