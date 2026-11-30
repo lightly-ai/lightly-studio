@@ -30,6 +30,8 @@ LIGHTLY_STUDIO_TRANSPORT_QUERIES: bool = env.bool("LIGHTLY_STUDIO_TRANSPORT_QUER
 # Anonymous usage tracking. Covers the Python package and the GUI, which reads the flag back from
 # the API. See lightly_studio/analytics/tracking.py.
 LIGHTLY_STUDIO_ANALYTICS_ENABLED: bool = env.bool("LIGHTLY_STUDIO_ANALYTICS_ENABLED", True)
+# Switches on the "Show on tiles" menu in the GUI. The GUI reads it back from the API.
+LIGHTLY_STUDIO_TILE_FIELDS_ENABLED: bool = env.bool("LIGHTLY_STUDIO_TILE_FIELDS_ENABLED", False)
 # Overrides the project to report against. Unset or empty, it follows the cohort of the
 # installation, see lightly_studio/analytics/posthog_project.py.
 LIGHTLY_STUDIO_POSTHOG_KEY: str | None = env.str("LIGHTLY_STUDIO_POSTHOG_KEY", default=None)
