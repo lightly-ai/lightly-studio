@@ -8,6 +8,7 @@ import pytest
 from pytest_mock import MockerFixture
 
 from lightly_studio.core.image.image_dataset import ImageDataset
+from lightly_studio.database import db_manager
 from lightly_studio.evaluation import validators
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
@@ -69,11 +70,11 @@ def test_validate_annotation_types__raises_on_type_mismatch() -> None:
 def test__validate_annotation_collection__raises_when_collection_not_found(
     patch_collection: None,  # noqa: ARG001
 ) -> None:
-    dataset = ImageDataset.create(name="test_dataset")
+    ImageDataset.create(name="test_dataset")
     missing_id = uuid.uuid4()
     with pytest.raises(ValueError, match=str(missing_id)):
         validators._validate_annotation_collection(
-            session=dataset.session, collection_id=missing_id
+            session=db_manager.persistent_session(), collection_id=missing_id
         )
 
 
@@ -82,14 +83,14 @@ def test__validate_annotation_collection__raises_on_wrong_sample_type(
 ) -> None:
     dataset = ImageDataset.create(name="test_dataset")
     image_collection_id = collection_resolver.get_or_create_child_collection(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_type=SampleType.IMAGE,
         name="images",
     )
     with pytest.raises(ValueError, match="annotation"):
         validators._validate_annotation_collection(
-            session=dataset.session, collection_id=image_collection_id
+            session=db_manager.persistent_session(), collection_id=image_collection_id
         )
 
 
@@ -98,13 +99,13 @@ def test__validate_annotation_collection__passes_for_annotation_collection(
 ) -> None:
     dataset = ImageDataset.create(name="test_dataset")
     annotation_collection_id = collection_resolver.get_or_create_child_collection(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
         name="gt",
     )
     validators._validate_annotation_collection(
-        session=dataset.session, collection_id=annotation_collection_id
+        session=db_manager.persistent_session(), collection_id=annotation_collection_id
     )
 
 
@@ -113,13 +114,13 @@ def test_resolve_and_validate_collection__passes(
 ) -> None:
     dataset = ImageDataset.create(name="test_dataset")
     collection_resolver.get_or_create_child_collection(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
         name="gt",
     )
     collection_id = validators.resolve_and_validate_collection(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         collection_name="gt",
         task_type=EvaluationTaskType.OBJECT_DETECTION,
@@ -132,11 +133,13 @@ def test_resolve_and_validate_collection__raises_on_type_mismatch(
 ) -> None:
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
-        session=dataset.session, root_collection_id=dataset.collection_id
+        session=db_manager.persistent_session(), root_collection_id=dataset.collection_id
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -145,7 +148,7 @@ def test_resolve_and_validate_collection__raises_on_type_mismatch(
     )
     with pytest.raises(ValueError, match="object_detection"):
         validators.resolve_and_validate_collection(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             collection_name="gt",
             task_type=EvaluationTaskType.OBJECT_DETECTION,
@@ -158,7 +161,7 @@ def test_resolve_and_validate_collection__raises_when_not_found(
     dataset = ImageDataset.create(name="test_dataset")
     with pytest.raises(ValueError, match="'gt'"):
         validators.resolve_and_validate_collection(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             collection_name="gt",
             task_type=EvaluationTaskType.OBJECT_DETECTION,
@@ -170,14 +173,14 @@ def test_resolve_and_validate_collection__raises_when_wrong_sample_type(
 ) -> None:
     dataset = ImageDataset.create(name="test_dataset")
     collection_resolver.get_or_create_child_collection(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_type=SampleType.IMAGE,
         name="gt",
     )
     with pytest.raises(ValueError, match="annotation"):
         validators.resolve_and_validate_collection(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             collection_name="gt",
             task_type=EvaluationTaskType.OBJECT_DETECTION,
@@ -192,7 +195,7 @@ def test_resolve_and_validate_collection__raises_on_unsupported_task_type(
     unsupported_task_type = mocker.MagicMock(spec=EvaluationTaskType)
     with pytest.raises(ValueError, match="Unsupported evaluation task type"):
         validators.resolve_and_validate_collection(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             collection_name="gt",
             task_type=unsupported_task_type,
@@ -213,11 +216,13 @@ def test_resolve_and_validate_collection__polygon_source(
 ) -> None:
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
-        session=dataset.session, root_collection_id=dataset.collection_id
+        session=db_manager.persistent_session(), root_collection_id=dataset.collection_id
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -226,7 +231,7 @@ def test_resolve_and_validate_collection__polygon_source(
         polygons=[[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)]],
     )
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -239,7 +244,7 @@ def test_resolve_and_validate_collection__polygon_source(
         match=f"Polygon annotations are not yet supported for {task_label} evaluation.",
     ):
         validators.resolve_and_validate_collection(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             collection_name="gt",
             task_type=task_type,
@@ -251,11 +256,13 @@ def test_resolve_and_validate_collection__masks_only_still_ok(
 ) -> None:
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
-        session=dataset.session, root_collection_id=dataset.collection_id
+        session=db_manager.persistent_session(), root_collection_id=dataset.collection_id
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -264,7 +271,7 @@ def test_resolve_and_validate_collection__masks_only_still_ok(
         annotation_data={"segmentation_mask": [0, 1, 1, 0]},
     )
     collection_id = validators.resolve_and_validate_collection(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         collection_name="gt",
         task_type=EvaluationTaskType.INSTANCE_SEGMENTATION,

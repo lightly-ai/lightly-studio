@@ -9,6 +9,7 @@ from PIL import Image
 
 from lightly_studio import ImageDataset
 from lightly_studio.core.annotation.object_detection import ObjectDetectionAnnotation
+from lightly_studio.database import db_manager
 from tests.helpers_resolvers import count_sample_embeddings
 
 
@@ -48,7 +49,8 @@ class TestDataset:
         assert len(samples) == 2
         assert {s.file_name for s in samples} == {"image1.jpg", "image2.jpg"}
         assert all(
-            count_sample_embeddings(session=dataset.session, sample_id=s.sample_id) == 1
+            count_sample_embeddings(session=db_manager.persistent_session(), sample_id=s.sample_id)
+            == 1
             for s in samples
         )  # Embeddings should be generated
 

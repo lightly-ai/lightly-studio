@@ -10,6 +10,7 @@ from pytest_mock import MockerFixture
 
 from lightly_studio.analytics import tracking
 from lightly_studio.core.video.video_dataset import VideoDataset
+from lightly_studio.database import db_manager
 from lightly_studio.embed import embedder_registry
 from lightly_studio.embed.embedder_registry import EmbedderRegistry
 from lightly_studio.embed.random_embedder import RandomEmbedder
@@ -27,20 +28,20 @@ from tests.helpers_resolvers import count_sample_embeddings
 from tests.resolvers.video.helpers import create_video_file
 
 
-def _count_sample_embeddings(dataset: VideoDataset, collection_id: UUID) -> int:
+def _count_sample_embeddings(collection_id: UUID) -> int:
     """Return the number of embeddings stored for a collection's default model.
 
     A collection with no default model has no embeddings, so this returns 0.
     """
     model_id = collection_embedding_model_resolver.get_default_by_collection_id(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=collection_id,
     )
     if model_id is None:
         return 0
     return len(
         sample_embedding_resolver.get_all_by_collection_id(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=collection_id,
             embedding_model_id=model_id,
         )
@@ -73,7 +74,7 @@ class TestDataset:
 
         # Verify frames are in the database
         videos = video_resolver.get_all_by_collection_id(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
         ).samples
         assert len(videos) == 2
@@ -83,12 +84,12 @@ class TestDataset:
         }
         # Check that embeddings were created
         model_id = collection_embedding_model_resolver.get_default_by_collection_id(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
         )
         assert model_id is not None
         embeddings = sample_embedding_resolver.get_all_by_collection_id(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             embedding_model_id=model_id,
         )
@@ -143,22 +144,22 @@ class TestDataset:
         dataset.add_videos_from_path(path=tmp_path, embed=embed, embed_frames=embed_frames)
 
         frames_collection_id = collection_resolver.get_or_create_child_collection(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_type=SampleType.VIDEO_FRAME,
         )
         frame_samples = video_frame_resolver.get_all_by_collection_id(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=frames_collection_id,
         ).samples
         assert len(frame_samples) == 3
 
         assert (
-            _count_sample_embeddings(dataset=dataset, collection_id=dataset.collection_id)
+            _count_sample_embeddings(collection_id=dataset.collection_id)
             == expected_video_embeddings
         )
         assert (
-            _count_sample_embeddings(dataset=dataset, collection_id=frames_collection_id)
+            _count_sample_embeddings(collection_id=frames_collection_id)
             == expected_frame_embeddings
         )
 
@@ -189,16 +190,16 @@ class TestDataset:
 
         # The frames take the space of the videos, because the videos got a default first
         frames_collection_id = collection_resolver.get_or_create_child_collection(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_type=SampleType.VIDEO_FRAME,
         )
         frame_model = collection_embedding_model_resolver.get_default_model_by_collection_id(
-            session=dataset.session, collection_id=frames_collection_id
+            session=db_manager.persistent_session(), collection_id=frames_collection_id
         )
         assert frame_model is not None
         assert frame_model.name == "random_model"
-        assert _count_sample_embeddings(dataset=dataset, collection_id=frames_collection_id) == 3
+        assert _count_sample_embeddings(collection_id=frames_collection_id) == 3
 
     def test_dataset_add_videos_from_path__limit(
         self,
@@ -216,7 +217,7 @@ class TestDataset:
         dataset.add_videos_from_path(path=tmp_path, limit=1, embed=False, embed_frames=False)
 
         videos = video_resolver.get_all_by_collection_id(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
         ).samples
         assert len(videos) == 1
@@ -250,7 +251,7 @@ class TestDataset:
 
         # The video-level fps remains the original source rate.
         videos = video_resolver.get_all_by_collection_id(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
         ).samples
         assert len(videos) == 1
@@ -258,12 +259,12 @@ class TestDataset:
 
         # Only a subset of frames is kept, with their original frame numbers preserved.
         frames_collection_id = collection_resolver.get_or_create_child_collection(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_type=SampleType.VIDEO_FRAME,
         )
         frames = video_frame_resolver.get_all_by_collection_id(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=frames_collection_id,
         ).samples
         assert [frame.frame_number for frame in frames] == [0, 3, 6, 9, 12, 15, 18, 21, 24, 27]
@@ -333,14 +334,14 @@ class TestDataset:
 
         # Verify videos are in the database.
         videos = video_resolver.get_all_by_collection_id(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
         ).samples
         assert len(videos) == 1
         assert videos[0].file_name == "video_001.mp4"
 
         # Verify annotations were created.
-        all_annotations = annotation_resolver.get_all(dataset.session).annotations
+        all_annotations = annotation_resolver.get_all(db_manager.persistent_session()).annotations
         assert len(all_annotations) == 2
         assert all(a.annotation_type == "object_detection" for a in all_annotations)
 
@@ -397,14 +398,14 @@ class TestDataset:
 
         # Only the first video from the annotations file is loaded.
         videos = video_resolver.get_all_by_collection_id(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
         ).samples
         assert len(videos) == 1
         assert videos[0].file_name == "video_001.mp4"
 
         # Annotations of the video beyond the limit are skipped.
-        all_annotations = annotation_resolver.get_all(dataset.session).annotations
+        all_annotations = annotation_resolver.get_all(db_manager.persistent_session()).annotations
         assert len(all_annotations) == 2
 
     def test_add_videos_from_youtube_vis__segmentation_mask(
@@ -464,13 +465,13 @@ class TestDataset:
 
         # Verify videos are in the database.
         videos = video_resolver.get_all_by_collection_id(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
         ).samples
         assert len(videos) == 1
 
         # Verify annotations were created.
-        all_annotations = annotation_resolver.get_all(dataset.session).annotations
+        all_annotations = annotation_resolver.get_all(db_manager.persistent_session()).annotations
         assert len(all_annotations) == 2
         assert all(a.annotation_type == "segmentation_mask" for a in all_annotations)
 
@@ -592,7 +593,12 @@ class TestDataset:
 
         # Verify embeddings were created
         videos = list(dataset)
-        assert count_sample_embeddings(session=dataset.session, sample_id=videos[0].sample_id) == 1
+        assert (
+            count_sample_embeddings(
+                session=db_manager.persistent_session(), sample_id=videos[0].sample_id
+            )
+            == 1
+        )
 
     def test_add_videos_from_youtube_vis__invalid_file(
         self,

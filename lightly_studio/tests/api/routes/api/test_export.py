@@ -1219,7 +1219,7 @@ def test_scene_update_prepare__sequence_id_scope(
     assert len(sequences) == 2
     recordings = [
         recording_resolver.get_by_id(
-            session=dataset.group_dataset.session, recording_id=sequence.recording_id
+            session=db_manager.persistent_session(), recording_id=sequence.recording_id
         )
         for sequence in sequences
     ]
@@ -1388,7 +1388,7 @@ def _write_cuboid_labels(
 
 def _prepare_body(dataset: McapDataset) -> dict[str, str]:
     annotation_collection = collection_resolver.get_annotation_collections(
-        session=dataset.group_dataset.session,
+        session=db_manager.persistent_session(),
         parent_collection_id=dataset.group_dataset.collection_id,
     )[0]
     return {

@@ -50,7 +50,7 @@ class TestDataset:
         # Validate that the CollectionTable is created correctly
         assert dataset._inner.name == "test_dataset"
         samples = image_resolver.get_all_by_collection_id(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
         ).samples
         assert len(samples) == 0
@@ -238,7 +238,7 @@ class TestDataset:
     ) -> None:
         dataset = VideoDataset.create(name="test_dataset")
         video = create_video(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path="/path/to/video1.mp4", fps=25.0),
         )
@@ -255,9 +255,9 @@ class TestDataset:
         patch_collection: None,  # noqa: ARG002
     ) -> None:
         dataset = VideoDataset.create(name="test_dataset")
-        image_collection = create_collection(session=dataset.session)
+        image_collection = create_collection(session=db_manager.persistent_session())
         image = create_image(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=image_collection.collection_id,
             file_path_abs="/path/to/image1.jpg",
         )
@@ -273,7 +273,7 @@ class TestDataset:
         dataset = ImageDataset.create(name="test_dataset")
 
         image = create_image(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             file_path_abs="/path/to/image1.jpg",
             width=640,
@@ -458,13 +458,13 @@ class TestDataset:
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         embedding_model = create_embedding_model(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             embedding_model_name="example_embedding_model",
             set_as_default=True,
         )
         create_samples_with_embeddings(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             embedding_model_id=embedding_model.embedding_model_id,
             images_and_embeddings=[
@@ -486,13 +486,13 @@ class TestDataset:
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         embedding_model = create_embedding_model(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             embedding_model_name="example_embedding_model",
             set_as_default=True,
         )
         create_samples_with_embeddings(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             embedding_model_id=embedding_model.embedding_model_id,
             images_and_embeddings=[
@@ -505,10 +505,12 @@ class TestDataset:
 
         samples = list(dataset.query())
         query_tag = create_tag(
-            session=dataset.session, collection_id=dataset.collection_id, tag_name="query"
+            session=db_manager.persistent_session(),
+            collection_id=dataset.collection_id,
+            tag_name="query",
         )
         tag_resolver.add_sample_ids_to_tag_id(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             tag_id=query_tag.tag_id,
             sample_ids=[samples[0].sample_id, samples[2].sample_id],
         )
@@ -536,7 +538,7 @@ class TestDataset:
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
-            db_session=dataset.session,
+            db_session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             images=[ImageStub(path="img0.jpg"), ImageStub(path="img1.jpg")],
         )
@@ -563,7 +565,7 @@ class TestDataset:
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
-            db_session=dataset.session,
+            db_session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             images=[ImageStub(path="img0.jpg"), ImageStub(path="img1.jpg")],
         )
@@ -738,7 +740,7 @@ def test_generate_embeddings__rerun_embeds_missing_samples(
 
 def _create_sample(dataset: ImageDataset) -> ImageSample:
     create_images(
-        db_session=dataset.session,
+        db_session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         images=[ImageStub(path="img0.jpg")],
     )
