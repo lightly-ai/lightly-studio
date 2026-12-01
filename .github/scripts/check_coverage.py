@@ -67,7 +67,7 @@ def load_report(path: Path) -> dict[str, FileCoverage]:
     if not path.is_file():
         raise CoverageCheckError(f"coverage report not found: {path}")
     try:
-        files = json.loads(path.read_text())["files"]
+        files = json.loads(path.read_text(encoding="utf-8"))["files"]
         return {
             name: FileCoverage(
                 percent=float(entry["summary"]["percent_covered"]),
@@ -85,7 +85,7 @@ def load_allowlist(path: Path) -> dict[str, int]:
     if not path.is_file():
         raise CoverageCheckError(f"allowlist not found: {path}")
     try:
-        content = tomllib.loads(path.read_text())
+        content = tomllib.loads(path.read_text(encoding="utf-8"))
     except tomllib.TOMLDecodeError as error:
         raise CoverageCheckError(f"invalid allowlist {path}: {error}") from error
     floors = content.get("floors")
@@ -173,7 +173,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         report = load_report(path=args.report)
         if args.write_allowlist is not None:
-            args.write_allowlist.write_text(render_allowlist(report=report))
+            args.write_allowlist.write_text(render_allowlist(report=report), encoding="utf-8")
             return 0
         floors = load_allowlist(path=args.allowlist)
         violations = find_violations(report=report, floors=floors)
