@@ -30,6 +30,9 @@ from tests.helpers_resolvers import (
     create_tag,
 )
 
+UNKNOWN_FIELD = {"table": "image", "name": "unknown"}
+UNKNOWN_FIELD_FILTER = {"type": "integer_expr", "field": UNKNOWN_FIELD, "operator": ">", "value": 1}
+
 
 def test_v1_query_samples__pages(test_client: TestClient, db_session: Session) -> None:
     collection_id = create_collection(
@@ -48,6 +51,26 @@ def test_v1_query_samples__pages(test_client: TestClient, db_session: Session) -
     assert [s["file_name"] for s in first["samples"]] == ["c.png", "b.png"]
     assert [s["file_name"] for s in second["samples"]] == ["a.png"]
     assert second["next_cursor"] is None
+
+
+def test_v1_query_samples__filter_and_sort(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.IMAGE
+    ).collection_id
+    for path, width in [("/a.png", 10), ("/b.png", 20), ("/c.png", 30)]:
+        create_image(
+            session=db_session, collection_id=collection_id, file_path_abs=path, width=width
+        )
+    width_field = {"table": "image", "name": "width"}
+    width_filter = {"type": "integer_expr", "field": width_field, "operator": ">", "value": 15}
+    body = {
+        "query_expr": {"match_expr": width_filter},
+        "sort": [{"field": width_field, "direction": "desc"}],
+    }
+
+    response = test_client.post(f"/api/v1/collections/{collection_id}/samples:query", json=body)
+
+    assert [s["file_name"] for s in response.json()["samples"]] == ["c.png", "b.png"]
 
 
 def test_v1_query_samples__include_all(test_client: TestClient, db_session: Session) -> None:
@@ -100,6 +123,8 @@ def test_v1_query_samples__include_all(test_client: TestClient, db_session: Sess
         ({"cursor": "not a cursor"}, HTTP_STATUS_BAD_REQUEST),
         ({"limit": 1001}, HTTP_STATUS_UNPROCESSABLE_ENTITY),
         ({"cursor": "x", "offset": 1}, HTTP_STATUS_UNPROCESSABLE_ENTITY),
+        ({"query_expr": {"match_expr": UNKNOWN_FIELD_FILTER}}, HTTP_STATUS_BAD_REQUEST),
+        ({"sort": [{"field": UNKNOWN_FIELD}]}, HTTP_STATUS_BAD_REQUEST),
     ],
 )
 def test_v1_query_samples__bad_request(
