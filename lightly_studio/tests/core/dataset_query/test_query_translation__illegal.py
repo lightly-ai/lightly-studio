@@ -35,7 +35,7 @@ from tests.helpers_resolvers import (
 
 
 def test_to_match_expression__image_field_inside_classification_matcher(
-    db_session: Session,
+    persistent_session: Session,
 ) -> None:
     """image.width inside ClassificationMatchExpr is nonsensical.
 
@@ -45,24 +45,29 @@ def test_to_match_expression__image_field_inside_classification_matcher(
     evaluates on the image row rather than the annotation — silently producing
     wrong results.
     """
-    dataset = create_collection(session=db_session)
+    dataset = create_collection(session=persistent_session)
     cid = dataset.collection_id
     wide_image = create_image(
-        session=db_session, collection_id=cid, file_path_abs="/path/to/wide.jpg", width=800
+        session=persistent_session, collection_id=cid, file_path_abs="/path/to/wide.jpg", width=800
     )
     narrow_image = create_image(
-        session=db_session, collection_id=cid, file_path_abs="/path/to/narrow.jpg", width=200
+        session=persistent_session,
+        collection_id=cid,
+        file_path_abs="/path/to/narrow.jpg",
+        width=200,
     )
-    label = create_annotation_label(session=db_session, root_collection_id=cid, label_name="cat")
+    label = create_annotation_label(
+        session=persistent_session, root_collection_id=cid, label_name="cat"
+    )
     create_annotation(
-        session=db_session,
+        session=persistent_session,
         collection_id=cid,
         sample_id=wide_image.sample_id,
         annotation_label_id=label.annotation_label_id,
         annotation_type=AnnotationType.CLASSIFICATION,
     )
     create_annotation(
-        session=db_session,
+        session=persistent_session,
         collection_id=cid,
         sample_id=narrow_image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -77,7 +82,7 @@ def test_to_match_expression__image_field_inside_classification_matcher(
         )
     )
     match = query_translation.to_match_expression(expr)
-    results = DatasetQuery(dataset=dataset, session=db_session).match(match).to_list()
+    results = DatasetQuery(dataset=dataset).match(match).to_list()
 
     # Wrong: both samples have the same classification annotation shape, but
     # only the wide image matches because image.width is resolved from the
@@ -86,7 +91,7 @@ def test_to_match_expression__image_field_inside_classification_matcher(
 
 
 def test_to_match_expression__classification_field_inside_object_detection_matcher(
-    db_session: Session,
+    persistent_session: Session,
 ) -> None:
     """classification.class_name inside ObjectDetectionMatchExpr mixes annotation contexts.
 
@@ -95,33 +100,33 @@ def test_to_match_expression__classification_field_inside_object_detection_match
     ObjectDetectionMatchExpr, the same annotation class predicate is silently evaluated
     against object-detection annotations instead of classification ones.
     """
-    dataset = create_collection(session=db_session)
+    dataset = create_collection(session=persistent_session)
     cid = dataset.collection_id
     classification_image = create_image(
-        session=db_session, collection_id=cid, file_path_abs="/path/to/classification.jpg"
+        session=persistent_session, collection_id=cid, file_path_abs="/path/to/classification.jpg"
     )
     object_detection_image = create_image(
-        session=db_session, collection_id=cid, file_path_abs="/path/to/object_detection.jpg"
+        session=persistent_session, collection_id=cid, file_path_abs="/path/to/object_detection.jpg"
     )
     other_detection_image = create_image(
-        session=db_session, collection_id=cid, file_path_abs="/path/to/other_detection.jpg"
+        session=persistent_session, collection_id=cid, file_path_abs="/path/to/other_detection.jpg"
     )
     dog_label = create_annotation_label(
-        session=db_session, root_collection_id=cid, label_name="dog"
+        session=persistent_session, root_collection_id=cid, label_name="dog"
     )
     cat_label = create_annotation_label(
-        session=db_session, root_collection_id=cid, label_name="cat"
+        session=persistent_session, root_collection_id=cid, label_name="cat"
     )
 
     create_annotation(
-        session=db_session,
+        session=persistent_session,
         collection_id=cid,
         sample_id=classification_image.sample_id,
         annotation_label_id=dog_label.annotation_label_id,
         annotation_type=AnnotationType.CLASSIFICATION,
     )
     create_annotation(
-        session=db_session,
+        session=persistent_session,
         collection_id=cid,
         sample_id=object_detection_image.sample_id,
         annotation_label_id=dog_label.annotation_label_id,
@@ -129,7 +134,7 @@ def test_to_match_expression__classification_field_inside_object_detection_match
         annotation_data={"x": 0, "y": 0, "width": 10, "height": 10},
     )
     create_annotation(
-        session=db_session,
+        session=persistent_session,
         collection_id=cid,
         sample_id=other_detection_image.sample_id,
         annotation_label_id=cat_label.annotation_label_id,
@@ -145,7 +150,7 @@ def test_to_match_expression__classification_field_inside_object_detection_match
         )
     )
     match = query_translation.to_match_expression(expr)
-    results = DatasetQuery(dataset=dataset, session=db_session).match(match).to_list()
+    results = DatasetQuery(dataset=dataset).match(match).to_list()
 
     # Wrong: the field says "classification.class_name", but the matcher's
     # annotation_type filter makes it behave like a generic annotation class predicate on
@@ -155,7 +160,7 @@ def test_to_match_expression__classification_field_inside_object_detection_match
 
 
 def test_to_match_expression__classification_class_name_at_top_level(
-    db_session: Session,
+    persistent_session: Session,
 ) -> None:
     """classification.class_name at the top level without ClassificationMatchExpr.
 
@@ -163,25 +168,27 @@ def test_to_match_expression__classification_class_name_at_top_level(
     query executes without error.  However, it matches *any* annotation whose
     annotation class equals the value, regardless of annotation type.
     """
-    dataset = create_collection(session=db_session)
+    dataset = create_collection(session=persistent_session)
     cid = dataset.collection_id
     object_detection_image = create_image(
-        session=db_session, collection_id=cid, file_path_abs="/path/to/object_detection.jpg"
+        session=persistent_session, collection_id=cid, file_path_abs="/path/to/object_detection.jpg"
     )
     classification_other_label_image = create_image(
-        session=db_session, collection_id=cid, file_path_abs="/path/to/classification_other.jpg"
+        session=persistent_session,
+        collection_id=cid,
+        file_path_abs="/path/to/classification_other.jpg",
     )
     bare_image = create_image(
-        session=db_session, collection_id=cid, file_path_abs="/path/to/bare.jpg"
+        session=persistent_session, collection_id=cid, file_path_abs="/path/to/bare.jpg"
     )
     cat_label = create_annotation_label(
-        session=db_session, root_collection_id=cid, label_name="cat"
+        session=persistent_session, root_collection_id=cid, label_name="cat"
     )
     dog_label = create_annotation_label(
-        session=db_session, root_collection_id=cid, label_name="dog"
+        session=persistent_session, root_collection_id=cid, label_name="dog"
     )
     create_annotation(
-        session=db_session,
+        session=persistent_session,
         collection_id=cid,
         sample_id=object_detection_image.sample_id,
         annotation_label_id=cat_label.annotation_label_id,
@@ -189,7 +196,7 @@ def test_to_match_expression__classification_class_name_at_top_level(
         annotation_data={"x": 0, "y": 0, "width": 10, "height": 10},
     )
     create_annotation(
-        session=db_session,
+        session=persistent_session,
         collection_id=cid,
         sample_id=classification_other_label_image.sample_id,
         annotation_label_id=dog_label.annotation_label_id,
@@ -202,7 +209,7 @@ def test_to_match_expression__classification_class_name_at_top_level(
         value="cat",
     )
     match = query_translation.to_match_expression(expr)
-    results = DatasetQuery(dataset=dataset, session=db_session).match(match).to_list()
+    results = DatasetQuery(dataset=dataset).match(match).to_list()
 
     # Wrong: the top-level EXISTS subquery is not scoped to the current sample,
     # and the predicate ignores annotation_type. A single object-detection

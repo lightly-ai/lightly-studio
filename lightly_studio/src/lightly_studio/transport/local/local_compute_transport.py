@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from uuid import UUID
 
 from lightly_studio.database import db_manager
@@ -75,6 +75,14 @@ class LocalComputeTransport:
         )
         sampling_via_db.sampling_via_database(
             session=session, config=config, input_sample_ids=input_sample_ids
+        )
+
+    def sampling_by_ids(self, config: SamplingConfig, sample_ids: Sequence[UUID]) -> None:
+        """Sample from samples by ID and tag the result with the tag of `config`."""
+        sampling_via_db.sampling_via_database(
+            session=db_manager.persistent_session(),
+            config=config,
+            input_sample_ids=list(sample_ids),
         )
 
     def evaluate(

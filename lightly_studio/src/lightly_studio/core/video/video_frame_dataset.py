@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-from uuid import UUID
-
 from lightly_studio.core.dataset import Dataset
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.video.video_frame_sample import VideoFrameSample
 from lightly_studio.export.video_frame_dataset_export import VideoFrameDatasetExport
 from lightly_studio.models.collection import SampleType
-from lightly_studio.resolvers import video_frame_resolver
 
 
 class VideoFrameDataset(Dataset[VideoFrameSample]):
@@ -49,18 +46,6 @@ class VideoFrameDataset(Dataset[VideoFrameSample]):
     def sample_class() -> type[VideoFrameSample]:
         """Returns the sample class."""
         return VideoFrameSample
-
-    def get_sample(self, sample_id: UUID) -> VideoFrameSample:
-        """Get a single video frame sample from the dataset by its ID.
-
-        Args:
-            sample_id: The UUID of the video frame sample to retrieve.
-
-        Returns:
-            A single VideoFrameSample object.
-        """
-        inner = video_frame_resolver.get_by_id(session=self.session, sample_id=sample_id)
-        return VideoFrameSample(inner=inner)
 
     def export(
         self, query: DatasetQuery[VideoFrameSample] | None = None

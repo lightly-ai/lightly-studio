@@ -1,5 +1,5 @@
 <script lang="ts">
-    import ObjectDetectionConfigFields from './ObjectDetectionConfigFields.svelte';
+    import MatchingSettingsFields from './MatchingSettingsFields.svelte';
 
     let {
         iouThreshold = $bindable(0.5),
@@ -10,7 +10,7 @@
     } = $props();
 </script>
 
-<ObjectDetectionConfigFields bind:iouThreshold bind:classwise />
+<MatchingSettingsFields bind:iouThreshold bind:classwise />
 
 <span data-testid="iou-threshold-state">{iouThreshold.toFixed(2)}</span>
 <span data-testid="classwise-state">{String(classwise)}</span>

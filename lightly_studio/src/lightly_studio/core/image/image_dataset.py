@@ -42,10 +42,7 @@ from lightly_studio.evaluation.image_dataset_evaluate import ImageDatasetEvaluat
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
-from lightly_studio.resolvers import (
-    collection_resolver,
-    image_resolver,
-)
+from lightly_studio.resolvers import collection_resolver
 from lightly_studio.services import annotation_source_service
 from lightly_studio.transport import active_transport
 from lightly_studio.type_definitions import PathLike
@@ -112,24 +109,6 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         if query is None:
             query = self.query()
         return TransportImageDatasetExport(dataset_id=self.dataset_id, query=query)
-
-    def get_sample(self, sample_id: UUID) -> ImageSample:
-        """Get a single sample from the dataset by its ID.
-
-        Args:
-            sample_id: The UUID of the sample to retrieve.
-
-        Returns:
-            A single ImageSample object.
-
-        Raises:
-            IndexError: If no sample is found with the given sample_id.
-        """
-        sample = image_resolver.get_by_id(self.session, sample_id=sample_id)
-
-        if sample is None:
-            raise IndexError(f"No sample found for sample_id: {sample_id}")
-        return ImageSample(inner=sample)
 
     def add_images_from_path(
         self,

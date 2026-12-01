@@ -5,7 +5,10 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, TypedDict
 
+from sqlmodel import Session
+
 from lightly_studio.export.lightly_studio_label_input import SampleToImage
+from lightly_studio.resolvers import caption_resolver
 
 if TYPE_CHECKING:
     from lightly_studio.core.sample import Sample
@@ -36,12 +39,14 @@ class CocoCaptionsJson(TypedDict):
 
 
 def to_coco_captions_dict(
+    session: Session,
     samples: Iterable[Sample],
     sample_to_image: SampleToImage,
 ) -> CocoCaptionsJson:
     """Convert samples with captions to a COCO captions dictionary.
 
     Args:
+        session: The database session that reads the captions.
         samples: The samples to export.
         sample_to_image: Strategy mapping a sample to a labelformat `Image` (used for the
             file name and dimensions).
@@ -63,8 +68,10 @@ def to_coco_captions_dict(
                 "height": image.height,
             }
         )
-        # The ORM row reads the captions in the session of the export request.
-        for caption in sample.sample_table.captions:
+        captions = caption_resolver.get_by_parent_sample_ids(
+            session=session, parent_sample_ids=[sample.sample_id]
+        )
+        for caption in captions:
             coco_annotations.append(
                 {
                     "id": annotation_id,

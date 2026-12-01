@@ -28,9 +28,8 @@ from lightly_studio.transport import active_transport
 class TransportImageDatasetEvaluate(ImageDatasetEvaluate):
     """Evaluates the samples of a query through the active transport.
 
-    A query that the transport cannot send, or that has its own session, is evaluated with the
-    database session. The runs, confusion matrices and metrics are always read through the
-    transport.
+    A query that the transport cannot send is evaluated with the database session. The runs,
+    confusion matrices and metrics are always read through the transport.
     """
 
     def __init__(self, session: Session, collection_id: UUID, query: DatasetQuery) -> None:
@@ -39,7 +38,7 @@ class TransportImageDatasetEvaluate(ImageDatasetEvaluate):
             session=session,
             collection_id=collection_id,
             # A generator, so the dataset scan runs only when the SQL path reads sample_ids.
-            sample_ids=(sample.sample_id for sample in query),
+            sample_ids=query.iter_sample_ids(),
         )
         self._query = query
 

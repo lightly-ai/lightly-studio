@@ -61,9 +61,24 @@ class Dataset(Generic[T], ABC):
         """Iterate over samples in the dataset."""
         return self.query().__iter__()
 
-    @abstractmethod
     def get_sample(self, sample_id: UUID) -> T:
-        """Get a single sample from the dataset by its ID."""
+        """Get a single sample from the dataset by its ID.
+
+        Args:
+            sample_id: The UUID of the sample to retrieve.
+
+        Returns:
+            A single sample object.
+
+        Raises:
+            IndexError: If no sample is found with the given sample_id.
+        """
+        records = active_transport.get_transport().samples.get_records(
+            sample_type=self.sample_type(), sample_ids=[sample_id], include=[]
+        )
+        if not records:
+            raise IndexError(f"No sample found for sample_id: {sample_id}")
+        return self.sample_class()(record=records[0])
 
     @property
     def collection_id(self) -> UUID:
@@ -86,7 +101,7 @@ class Dataset(Generic[T], ABC):
         Returns:
             A DatasetQuery instance for querying samples in this dataset.
         """
-        return DatasetQuery(dataset=self._inner, session=None, sample_class=self.sample_class())
+        return DatasetQuery(dataset=self._inner, sample_class=self.sample_class())
 
     def match(self, match_expression: MatchExpression) -> DatasetQuery[T]:
         """Create a query on the dataset and store a field condition for filtering.
@@ -227,13 +242,13 @@ class Dataset(Generic[T], ABC):
                 sample.metadata["score"] = 0.5
         ```
 
-        The block collects the writes of tags, metadata, captions and annotations of all
-        samples. If an exception leaves the outermost block, the collected writes are not sent,
-        but the samples from a remote query can still show them. A nested block joins the outer
-        block. Reads in the block can return the data from before the block. Other writes, for
-        example `dataset.update_metadata` or `annotation.x = 10`, are sent at once, before the
-        collected writes. The bulk calls are not atomic: if one call fails, the calls before it
-        stay stored.
+        The block collects the writes of tags, metadata, captions, annotations and fields, for
+        example `sample.width = 640`, of all samples. If an exception leaves the outermost
+        block, the collected writes are not sent, but the samples can still show them. A nested
+        block joins the outer block. Reads in the block can return the data from before the
+        block. Other writes, for example `dataset.update_metadata` or `annotation.x = 10`, are
+        sent at once, before the collected writes. The bulk calls are not atomic: if one call
+        fails, the calls before it stay stored.
         """
         sample_writes.reset_single_write_count()
         with sample_writes.batch(transport=active_transport.get_transport()):

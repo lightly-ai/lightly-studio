@@ -25,6 +25,10 @@ class TestHttpTransport:
             assert isinstance(transport.ingestion, HttpIngestionTransport)
             assert isinstance(transport.export, HttpExportTransport)
 
+    def test_api_url(self) -> None:
+        with httpx.Client(base_url="https://studio.example.com/") as client:
+            assert HttpTransport(client=client).api_url == "https://studio.example.com/"
+
     @pytest.mark.parametrize("area", ["metadata", "captions", "compute"])
     def test_area__not_implemented(self, area: str) -> None:
         with httpx.Client() as client, pytest.raises(AttributeError, match=r"does not exist yet"):

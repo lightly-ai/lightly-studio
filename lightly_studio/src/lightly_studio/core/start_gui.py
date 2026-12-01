@@ -15,6 +15,8 @@ from fastapi import FastAPI
 from lightly_studio.api.server import Server
 from lightly_studio.database import db_manager
 from lightly_studio.resolvers import collection_resolver, sample_resolver
+from lightly_studio.transport import active_transport
+from lightly_studio.transport.remote.http_transport import HttpTransport
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +37,11 @@ def start_gui(
 
     Returns:
         The Server instance.
+
+    Raises:
+        RuntimeError: If the Python client is connected to a remote server.
     """
+    _raise_if_remote()
     _validate_has_samples()
     return _serve(server=Server(host=host, port=port), open_browser=open_browser)
 
@@ -119,10 +125,14 @@ def start_gui_background(
 
     Returns:
         The Server instance.
+
+    Raises:
+        RuntimeError: If the Python client is connected to a remote server.
     """
     global _GUI_BACKGROUND_STATE  # noqa: PLW0603
     # TODO(Malte, 01/26): Handle start when a background server is already running.
 
+    _raise_if_remote()
     _validate_has_samples()
 
     server = Server(host=host, port=port)
@@ -174,6 +184,15 @@ def _run_uvicorn_server(uvicorn_server: uvicorn.Server) -> None:
 
     # start the app with connection limits and timeouts
     uvicorn_server.run()
+
+
+def _raise_if_remote() -> None:
+    transport = active_transport.get_transport()
+    if isinstance(transport, HttpTransport):
+        raise RuntimeError(
+            "Cannot start the GUI while the Python client is connected to a remote server. "
+            f"Open the GUI of the server at {transport.api_url}"
+        )
 
 
 def _validate_has_samples() -> None:
