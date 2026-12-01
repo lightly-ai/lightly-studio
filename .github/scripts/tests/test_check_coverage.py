@@ -154,6 +154,39 @@ def test_format_failure__only_reached_target_says_remove_entry():
     assert "add tests" not in output
 
 
+def test_format_failure__only_not_in_report_says_rename_or_remove_entry():
+    violation = Violation(
+        path="a.py",
+        percent=None,
+        required=60,
+        reason="allowlisted but not in the coverage report",
+        missing_lines=[],
+    )
+
+    output = check_coverage.format_failure(violations=[violation])
+
+    assert "Rename or remove the entry in coverage_allowlist.toml." in output
+    assert "add tests" not in output
+
+
+def test_format_failure__mixed_reasons_mention_renaming_entries():
+    not_in_report = Violation(
+        path="a.py",
+        percent=None,
+        required=60,
+        reason="allowlisted but not in the coverage report",
+        missing_lines=[],
+    )
+    below_minimum = Violation(
+        path="b.py", percent=10.0, required=60, reason="below minimum", missing_lines=[]
+    )
+
+    output = check_coverage.format_failure(violations=[not_in_report, below_minimum])
+
+    assert "add tests" in output
+    assert "Rename or remove the entry of a file that is not in the coverage report." in output
+
+
 def test_render_allowlist__rounds_down_to_5():
     report = {
         "a.py": _file(percent=67.9),

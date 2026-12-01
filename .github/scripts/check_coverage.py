@@ -31,7 +31,10 @@ ALLOWLIST_HEADER: Final = f"""\
 
 FIX_ADD_TESTS: Final = """\
 To fix, either add tests for these files, or add or lower the file's entry in
-coverage_allowlist.toml and explain why in the pull request."""
+coverage_allowlist.toml and explain why in the pull request.
+Rename or remove the entry of a file that is not in the coverage report."""
+FIX_STALE_ENTRY: Final = """\
+Rename or remove the entry in coverage_allowlist.toml. The file was possibly renamed or deleted."""
 FIX_REMOVE_ENTRY: Final = "Remove the entry from coverage_allowlist.toml."
 
 
@@ -142,10 +145,13 @@ def find_entries_at_target(
 def format_failure(violations: Sequence[Violation]) -> str:
     """Describe the violations and how to fix them."""
     blocks = [_format_violation(violation=violation) for violation in violations]
-    is_only_reached_target = all(
-        violation.reason == REASON_REACHED_TARGET for violation in violations
-    )
-    fix = FIX_REMOVE_ENTRY if is_only_reached_target else FIX_ADD_TESTS
+    reasons = {violation.reason for violation in violations}
+    if reasons == {REASON_REACHED_TARGET}:
+        fix = FIX_REMOVE_ENTRY
+    elif reasons == {REASON_NOT_IN_REPORT}:
+        fix = FIX_STALE_ENTRY
+    else:
+        fix = FIX_ADD_TESTS
     return "\n".join(blocks) + "\n\n" + fix
 
 
