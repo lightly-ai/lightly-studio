@@ -5,6 +5,7 @@ from __future__ import annotations
 from lightly_studio.core.dataset import Dataset
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.video.video_frame_sample import VideoFrameSample
+from lightly_studio.database import db_manager
 from lightly_studio.export.video_frame_dataset_export import VideoFrameDatasetExport
 from lightly_studio.models.collection import SampleType
 
@@ -59,7 +60,7 @@ class VideoFrameDataset(Dataset[VideoFrameSample]):
         if query is None:
             query = self.query()
         return VideoFrameDatasetExport(
-            session=self.session,
+            session=db_manager.persistent_session(),
             dataset_id=self.dataset_id,
             samples=query,
         )
