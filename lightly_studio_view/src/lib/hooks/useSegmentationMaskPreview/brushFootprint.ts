@@ -74,9 +74,21 @@ export function getStrokeSpans(stroke: BrushStroke): BrushSpan[] {
     return toMergedSpans(collectRowRanges(stroke));
 }
 
-/** Return an SVG path that outlines the pixels the brush paints at `point`. */
-export function getBrushOutlinePath(point: BrushPoint, size: number): string {
-    return toOutlinePath(getBrushSpans(getBrushAnchor(point, size), size));
+/** The size of an image in pixels. */
+export interface ImageSize {
+    width: number;
+    height: number;
+}
+
+/**
+ * Return an SVG path that outlines the pixels the brush paints at `point`.
+ * Pixels outside the image are left out, as the brush does not paint them.
+ */
+export function getBrushOutlinePath(point: BrushPoint, size: number, image: ImageSize): string {
+    const anchor = getBrushAnchor(point, size);
+    return toOutlinePath(
+        getStrokeSpans({ from: anchor, to: anchor, size, width: image.width, height: image.height })
+    );
 }
 
 /** The brush cursor: an outline of the exact pixels, or a circle around them. */
@@ -91,10 +103,10 @@ const MAX_SIZE_FOR_PIXEL_OUTLINE = 3;
  * Return the brush cursor at `point`. The circle is centered on the painted disc,
  * so it stays in the same place as the pixel outline.
  */
-export function getBrushCursor(point: BrushPoint, size: number): BrushCursor {
+export function getBrushCursor(point: BrushPoint, size: number, image: ImageSize): BrushCursor {
     const wholeSize = toWholePixels(size);
     if (wholeSize <= MAX_SIZE_FOR_PIXEL_OUTLINE) {
-        return { type: 'outline', path: getBrushOutlinePath(point, wholeSize) };
+        return { type: 'outline', path: getBrushOutlinePath(point, wholeSize, image) };
     }
     return { type: 'circle', center: getDiscCenter(point, wholeSize), radius: wholeSize / 2 };
 }

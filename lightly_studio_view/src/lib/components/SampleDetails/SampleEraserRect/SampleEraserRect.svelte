@@ -86,7 +86,9 @@
 
     // The slider sets a radius; the eraser clears a disc of 2 * radius pixels.
     const brushSize = $derived(brushRadius * 2);
-    const brushCursor = $derived(mousePosition ? getBrushCursor(mousePosition, brushSize) : null);
+    const brushCursor = $derived(
+        mousePosition ? getBrushCursor(mousePosition, brushSize, sample) : null
+    );
 
     // Parse the color once and cache it for direct mask rendering.
     const parsedColor = $derived(parseColor(drawerStrokeColor));

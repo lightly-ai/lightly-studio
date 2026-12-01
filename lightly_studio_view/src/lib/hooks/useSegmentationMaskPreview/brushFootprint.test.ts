@@ -213,11 +213,13 @@ describe('getStrokeSpans', () => {
 
 describe('getBrushOutlinePath', () => {
     it('outlines the single pixel of size 1', () => {
-        expect(getBrushOutlinePath({ x: 3.7, y: 5.2 }, 1)).toBe('M3 5H4V6H3V5Z');
+        expect(getBrushOutlinePath({ x: 3.7, y: 5.2 }, 1, { width: 100, height: 100 })).toBe(
+            'M3 5H4V6H3V5Z'
+        );
     });
 
     it('outlines the staircase of a size 4 disc', () => {
-        expect(getBrushOutlinePath({ x: 10.4, y: 19.6 }, 4)).toBe(
+        expect(getBrushOutlinePath({ x: 10.4, y: 19.6 }, 4, { width: 100, height: 100 })).toBe(
             'M9 18H11V19H12V20H12V21H11V22H9V21H8V20H8V19H9V18Z'
         );
     });
@@ -225,14 +227,28 @@ describe('getBrushOutlinePath', () => {
 
 describe('getBrushCursor', () => {
     it('outlines the exact pixels for a size of 3', () => {
-        expect(getBrushCursor({ x: 3.7, y: 5.2 }, 3)).toEqual({
+        expect(getBrushCursor({ x: 3.7, y: 5.2 }, 3, { width: 100, height: 100 })).toEqual({
             type: 'outline',
             path: 'M2 4H5V5H5V6H5V7H2V6H2V5H2V4Z'
         });
     });
 
+    it('outlines only the pixels inside the image at the top-left corner', () => {
+        expect(getBrushCursor({ x: 0.1, y: 0.1 }, 2, { width: 10, height: 8 })).toEqual({
+            type: 'outline',
+            path: 'M0 0H1V1H0V0Z'
+        });
+    });
+
+    it('outlines only the pixels inside the image at the bottom-right corner', () => {
+        expect(getBrushCursor({ x: 9.9, y: 7.9 }, 2, { width: 10, height: 8 })).toEqual({
+            type: 'outline',
+            path: 'M9 7H10V8H9V7Z'
+        });
+    });
+
     it('shows a circle on the nearest pixel corner for an even size above 3', () => {
-        expect(getBrushCursor({ x: 10.4, y: 19.6 }, 4)).toEqual({
+        expect(getBrushCursor({ x: 10.4, y: 19.6 }, 4, { width: 100, height: 100 })).toEqual({
             type: 'circle',
             center: { x: 10, y: 20 },
             radius: 2
@@ -240,7 +256,7 @@ describe('getBrushCursor', () => {
     });
 
     it('shows a circle on the center of the pixel under the cursor for an odd size above 3', () => {
-        expect(getBrushCursor({ x: 3.7, y: 5.2 }, 5)).toEqual({
+        expect(getBrushCursor({ x: 3.7, y: 5.2 }, 5, { width: 100, height: 100 })).toEqual({
             type: 'circle',
             center: { x: 3.5, y: 5.5 },
             radius: 2.5
