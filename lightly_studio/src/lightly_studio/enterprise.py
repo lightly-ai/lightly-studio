@@ -3,7 +3,7 @@
 Provides ``connect`` to establish a database connection to a remote
 LightlyStudio enterprise instance. The function exchanges an API key or JWT
 token for the database engine URL, applies any server-provided cloud storage
-credentials, and delegates to ``db_manager.connect``.
+credentials, and delegates to ``db_manager.connect_without_migrations``.
 """
 
 from __future__ import annotations
@@ -56,7 +56,8 @@ def connect(
     Exchanges a JWT token or an API key for the connection configuration via
     the enterprise API, applies any server-provided cloud storage credentials
     to the local environment, then sets up the global database connection using
-    ``db_manager.connect``.
+    ``db_manager.connect_without_migrations``. The server owns the database schema, so
+    the client applies no migrations and requires the same schema revision.
 
     Parameters can be passed explicitly or read from environment variables
     ``LIGHTLY_STUDIO_API_URL``, ``LIGHTLY_STUDIO_TOKEN``, or
@@ -77,7 +78,8 @@ def connect(
             are missing/provided together.
         ConnectionError: If the enterprise instance is unreachable.
         PermissionError: If authentication or authorization fails.
-        RuntimeError: If the server is not configured for remote connections.
+        RuntimeError: If the server is not configured for remote connections, or if the
+            schema revision of the server differs from the one of this client.
     """
     api_url = api_url or LIGHTLY_STUDIO_API_URL
     if token is None:
@@ -122,7 +124,7 @@ def connect(
         for key in config.cloud_credentials:
             logger.info(f"  {key}: configured")
 
-    db_manager.connect(db_url=config.engine_url)
+    db_manager.connect_without_migrations(db_url=config.engine_url)
 
     _track_connection(
         config=config, auth_method=auth_method, event=tracking.ENTERPRISE_CONNECTION_ESTABLISHED
