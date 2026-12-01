@@ -51,6 +51,8 @@ from tests.resolvers.video.helpers import VideoStub, create_video_with_frames
 
 CREATED_AT = datetime(2024, 1, 1, tzinfo=timezone.utc)
 
+pytestmark = pytest.mark.usefixtures("both_transports")
+
 
 class TestDatasetQuery:
     def test_init__session(self, persistent_session: Session) -> None:
@@ -59,6 +61,7 @@ class TestDatasetQuery:
         with pytest.warns(DeprecationWarning, match="session argument of DatasetQuery"):
             DatasetQuery(dataset=collection, session=persistent_session)
 
+    @pytest.mark.remote_unsupported(reason="The transport cannot filter by sample IDs.")
     def test_filter_by_sample_ids__filters_samples(self, persistent_session: Session) -> None:
         dataset = create_collection(session=persistent_session)
         image1 = create_image(
@@ -202,6 +205,7 @@ class TestDatasetQuery:
         with pytest.raises(StopIteration):
             next(it)
 
+    @pytest.mark.local_only
     def test_iter__sql_query_through_transport(self, mocker: MockerFixture) -> None:
         record = ImageSampleRecord(
             sample_id=uuid4(),
@@ -251,6 +255,7 @@ class TestDatasetQuery:
             (SampleType.GROUP, GroupSample),
         ],
     )
+    @pytest.mark.local_only
     def test_iter__each_sample_type_through_local_transport(
         self,
         persistent_session: Session,
@@ -275,6 +280,7 @@ class TestDatasetQuery:
 
         assert statements_for_two == statements_for_four
 
+    @pytest.mark.local_only
     def test_iter__loads_parent_videos_per_page(self, persistent_session: Session) -> None:
         # Two and four frames fit in one page, so both need the same number of statements.
         statements_for_two = _count_frame_iter_statements(session=persistent_session, video_count=2)
@@ -302,6 +308,7 @@ class TestDatasetQuery:
 
         assert [sample.width for sample in samples] == [20, 30, 40, 50, 60]
 
+    @pytest.mark.local_only
     def test_iter__loads_annotations_of_a_page_with_one_request(
         self, persistent_session: Session, mocker: MockerFixture
     ) -> None:
@@ -371,6 +378,7 @@ class TestDatasetQuery:
         )
         assert query.slice_limit == 10
 
+    @pytest.mark.remote_unsupported(reason="The transport cannot filter by sample IDs.")
     @pytest.mark.filterwarnings("ignore:filter_by_sample_ids is deprecated:DeprecationWarning")
     def test_export_request__sample_ids(self, persistent_session: Session) -> None:
         collection = create_collection(session=persistent_session)

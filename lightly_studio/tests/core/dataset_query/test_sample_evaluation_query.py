@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 from sqlmodel import Session
 
 from lightly_studio.core.dataset_query import AND
@@ -15,6 +16,8 @@ from lightly_studio.resolvers import (
     evaluation_sample_metric_resolver,
 )
 from tests.helpers_resolvers import create_collection, create_image
+
+pytestmark = pytest.mark.usefixtures("both_transports")
 
 
 def test_sample_evaluation_query__filters_matching_samples(persistent_session: Session) -> None:

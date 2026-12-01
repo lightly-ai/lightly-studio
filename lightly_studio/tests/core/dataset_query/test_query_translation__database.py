@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+import pytest
 from sqlmodel import Session
 
 from lightly_studio.core.dataset_query import query_translation
@@ -40,6 +41,8 @@ from tests.helpers_resolvers import (
     create_image,
     create_tag,
 )
+
+pytestmark = pytest.mark.usefixtures("both_transports")
 
 
 def test_to_match_expression__string_eq(persistent_session: Session) -> None:
