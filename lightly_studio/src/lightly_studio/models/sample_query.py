@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum
-from typing import Any, Self
+from typing import Any, Literal, Self, TypeAlias
 from uuid import UUID
 
 import pydantic
@@ -12,8 +12,10 @@ from pydantic import BaseModel
 
 from lightly_studio.models.annotation.annotation_base import AnnotationView
 from lightly_studio.models.caption import CaptionView
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.query_expr import FieldRef, QueryExpr
 from lightly_studio.models.sort_direction import SortDirection
+from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 
 DEFAULT_PAGE_SIZE = 256
 MAX_PAGE_SIZE = 1000
@@ -207,3 +209,44 @@ class SamplePage(BaseModel):
 
     samples: list[ImageSampleRecord]
     next_cursor: str | None = None
+
+
+AnySampleRecord: TypeAlias = (
+    ImageSampleRecord
+    | VideoSampleRecord
+    | VideoFrameSampleRecord
+    | GroupSampleRecord
+    | McapSampleRecord
+)
+"""The record of a sample of any sample type that has records."""
+
+RecordSampleType: TypeAlias = Literal[
+    SampleType.IMAGE, SampleType.VIDEO, SampleType.VIDEO_FRAME, SampleType.GROUP, SampleType.MCAP
+]
+"""A sample type that has records."""
+
+
+class SampleBatchGetRequest(BaseModel):
+    """The samples of one sample type to get by ID.
+
+    Attributes:
+        sample_type: The type of the samples. Only the sample types that have records are valid.
+        sample_ids: The IDs of the samples.
+        include: The related data to return with each sample.
+    """
+
+    sample_type: RecordSampleType
+    sample_ids: list[UUID] = pydantic.Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
+    include: list[SampleInclude] = []
+
+
+class SampleBatchGetResponse(BaseModel):
+    """The samples of a batch get by ID.
+
+    Attributes:
+        samples: The samples in the order of `sample_ids`. An ID that is two times in
+            `sample_ids` gives two samples. IDs without a sample of the type are not in the
+            result.
+    """
+
+    samples: list[AnySampleRecord]
