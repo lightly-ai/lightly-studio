@@ -1,12 +1,10 @@
 <script lang="ts">
     import { Input } from '$lib/components/ui/input';
+    import { MAX_BRUSH_SIZE, MIN_BRUSH_SIZE, clampBrushSize } from '$lib/contexts/brushSize';
     import { untrack } from 'svelte';
     import {
-        MAX_BRUSH_SIZE,
-        MIN_BRUSH_SIZE,
         SLIDER_STEPS,
         brushSizeToSliderPosition,
-        clampBrushSize,
         parseBrushSize,
         sliderPositionToBrushSize
     } from '../brushSize';

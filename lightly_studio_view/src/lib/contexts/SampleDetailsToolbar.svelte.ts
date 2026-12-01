@@ -1,4 +1,4 @@
-import { DEFAULT_BRUSH_SIZE } from '$lib/components/SampleDetails/BrushToolPopUp/brushSize';
+import { DEFAULT_BRUSH_SIZE } from './brushSize';
 import { getContext, setContext } from 'svelte';
 
 export type BrushMode = 'brush' | 'eraser';

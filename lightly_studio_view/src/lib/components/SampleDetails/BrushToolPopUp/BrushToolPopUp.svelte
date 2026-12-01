@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { clampBrushSize } from '$lib/contexts/brushSize';
     import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
     import { useSampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
     import { useGlobalStorage } from '$lib/hooks';
@@ -9,7 +10,7 @@
     import { onDestroy, onMount } from 'svelte';
     import FinishAnnotationButton from '../FinishAnnotationButton/FinishAnnotationButton.svelte';
     import BrushSizeInput from './BrushSizeInput/BrushSizeInput.svelte';
-    import { clampBrushSize, getWheelStep } from './brushSize';
+    import { getWheelStep } from './brushSize';
 
     interface Props {
         collectionId: string;
