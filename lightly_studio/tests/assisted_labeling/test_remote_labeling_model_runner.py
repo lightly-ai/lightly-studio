@@ -34,6 +34,27 @@ class _LoadingModel(StubLabelingModel):
 
 
 class TestRemoteLabelingModelRunner:
+    def test_init__base_url_without_trailing_slash(self) -> None:
+        requests: list[httpx.Request] = []
+        answer = httpx.Response(200, json={"model_id": "m", "predictions": []})
+        description = LabelingDescribeResponse(
+            model_id="m",
+            task=ModelTask.OBJECT_DETECTION,
+            class_names=[],
+            ready=True,
+            limits=ServerLimits(),
+        )
+        runner = RemoteLabelingModelRunner(
+            client=_mock_client(model_id="m", predict_answer=answer, requests=requests),
+            base_url=httpx.URL("https://labeling.test/prefix"),
+            api_key=None,
+            description=description,
+        )
+
+        runner.predict(image=_image(), threshold=0.5)
+
+        assert [request.url.path for request in requests] == ["/prefix/v1/labeling/predict"]
+
     def test_connect(self) -> None:
         model = StubLabelingModel(
             model_id="seg", task=ModelTask.INSTANCE_SEGMENTATION, class_names=["car", "person"]

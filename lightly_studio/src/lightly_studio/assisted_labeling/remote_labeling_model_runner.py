@@ -94,7 +94,12 @@ class RemoteLabelingModelRunner:
         Use ``connect``, which checks ``base_url`` and reads the description from the server.
         """
         self._client = client
-        self._base_url = base_url
+        # `_url` joins a path as a relative one, which replaces the last segment of a base path
+        # without a trailing slash. `httpx.Client` adds the slash to its `base_url` the same way.
+        has_trailing_slash = base_url.path.endswith("/")
+        self._base_url = (
+            base_url if has_trailing_slash else base_url.copy_with(path=f"{base_url.path}/")
+        )
         self._api_key = api_key
         self._description = description
 
