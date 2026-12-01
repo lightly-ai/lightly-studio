@@ -311,7 +311,8 @@ class ImageDatasetEvaluate:
             run_id: ID of the evaluation run.
 
         Returns:
-            One view for each sample and metric of the run.
+            One view for each sample and metric of the run, ordered by sample ID and metric
+            name.
 
         Raises:
             ValueError: If no run with ``run_id`` exists in this dataset.

@@ -30,7 +30,7 @@ class TransportImageDatasetEvaluate(ImageDatasetEvaluate):
     """Evaluates the samples of a query through the active transport.
 
     A query that the transport cannot send is evaluated with the database session. The runs,
-    confusion matrices and metrics are always read through the transport.
+    confusion matrices, metrics and sample metrics are always read through the transport.
     """
 
     def __init__(self, session: Session, collection_id: UUID, query: DatasetQuery) -> None:
