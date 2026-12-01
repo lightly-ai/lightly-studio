@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from typing import Any, Protocol
+from collections.abc import Iterator, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Protocol
 from uuid import UUID
 
 from lightly_studio.models.collection import SampleType
@@ -14,6 +14,9 @@ from lightly_studio.models.sample_query import (
     SampleQueryRequest,
     SampleRecord,
 )
+
+if TYPE_CHECKING:
+    from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
 
 
 # TODO(Iunir, 11/2026): Return a model without DB tables. `SampleView.tags` holds `TagTable`.
@@ -52,6 +55,38 @@ class SampleTransport(Protocol):
         Raises:
             ValueError: If the cursor is not valid or an include value is not supported.
             QueryExprError: If the query uses an unknown field.
+        """
+
+    # TODO(Iunir, 11/2026): Remove the SQL methods when the transport sends the queries of all
+    # sample types and `filter_by_sample_ids` is removed.
+    def iter_sql_records(
+        self,
+        collection_id: UUID,
+        sample_type: SampleType,
+        query: SqlSampleQuery,
+        include: Sequence[SampleInclude],
+    ) -> Iterator[list[SampleRecord]]:
+        """Iterate over the records of the samples of a collection that match a SQL query.
+
+        Gives one page of records at a time, with the included data. Only the local transport
+        supports it, because the query holds SQL expressions. Use it for the queries that
+        `query` cannot send.
+
+        Raises:
+            NotImplementedError: If the transport is not local, or the sample type has no SQL
+                query.
+        """
+
+    def get_sql_sample_ids(
+        self, collection_id: UUID, sample_type: SampleType, query: SqlSampleQuery
+    ) -> list[UUID]:
+        """Get the IDs of the samples of a collection that match a SQL query, in query order.
+
+        Only the local transport supports it, as `iter_sql_records`.
+
+        Raises:
+            NotImplementedError: If the transport is not local, or the sample type has no SQL
+                query.
         """
 
     def get_image_ids_by_paths(

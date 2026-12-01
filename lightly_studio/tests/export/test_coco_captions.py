@@ -13,12 +13,12 @@ from tests.helpers_resolvers import (
 
 
 def test_to_coco_captions_dict(
-    db_session: Session,
+    persistent_session: Session,
 ) -> None:
     """Tests conversion to COCO captions format."""
-    collection = create_collection(session=db_session)
+    collection = create_collection(session=persistent_session)
     images = create_images(
-        db_session=db_session,
+        db_session=persistent_session,
         collection_id=collection.collection_id,
         images=[
             ImageStub(path="/path/image0.jpg", width=100, height=100),
@@ -28,22 +28,22 @@ def test_to_coco_captions_dict(
 
     # No captions for image0.jpg, two captions for image1.jpg
     create_caption(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection.collection_id,
         parent_sample_id=images[1].sample_id,
         text="caption one",
     )
     create_caption(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection.collection_id,
         parent_sample_id=images[1].sample_id,
         text="caption two",
     )
 
     # Call the function under test
-    samples = DatasetQuery(dataset=collection, session=db_session)
+    samples = DatasetQuery(dataset=collection)
     coco_dict = coco_captions.to_coco_captions_dict(
-        session=db_session,
+        session=persistent_session,
         samples=samples,
         sample_to_image=image_dataset_export.image_sample_to_image,
     )
@@ -61,15 +61,15 @@ def test_to_coco_captions_dict(
 
 
 def test_to_coco_captions_dict__empty(
-    db_session: Session,
+    persistent_session: Session,
 ) -> None:
     """Tests conversion to COCO captions format when there are no captions."""
-    collection = create_collection(session=db_session)
+    collection = create_collection(session=persistent_session)
 
     # Call the function under test
-    samples = DatasetQuery(dataset=collection, session=db_session)
+    samples = DatasetQuery(dataset=collection)
     coco_dict = coco_captions.to_coco_captions_dict(
-        session=db_session,
+        session=persistent_session,
         samples=samples,
         sample_to_image=image_dataset_export.image_sample_to_image,
     )

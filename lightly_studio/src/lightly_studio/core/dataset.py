@@ -101,7 +101,7 @@ class Dataset(Generic[T], ABC):
         Returns:
             A DatasetQuery instance for querying samples in this dataset.
         """
-        return DatasetQuery(dataset=self._inner, session=None, sample_class=self.sample_class())
+        return DatasetQuery(dataset=self._inner, sample_class=self.sample_class())
 
     def match(self, match_expression: MatchExpression) -> DatasetQuery[T]:
         """Create a query on the dataset and store a field condition for filtering.

@@ -34,12 +34,12 @@ class TestMetadataField:
     )
     def test_comparisons__numbers(
         self,
-        db_session: Session,
+        persistent_session: Session,
         threshold: int | float,
         compare: Any,
         expected_indices: list[int],
     ) -> None:
-        collection = create_collection(session=db_session)
+        collection = create_collection(session=persistent_session)
         # Numeric strings, booleans, null, containers, and missing paths never match.
         metadata_values: list[dict[str, Any]] = [
             {"value": -1.5},
@@ -58,7 +58,7 @@ class TestMetadataField:
         ]
         images = [
             create_image_with_metadata(
-                session=db_session,
+                session=persistent_session,
                 collection_id=collection.collection_id,
                 file_path_abs=f"/image{index}.jpg",
                 metadata=metadata,
@@ -66,7 +66,6 @@ class TestMetadataField:
             for index, metadata in enumerate(metadata_values)
         ]
         _assert_matching_ids(
-            session=db_session,
             collection=collection,
             expression=compare(ImageSampleField.metadata["value"], threshold),
             expected_samples=[images[index] for index in expected_indices],
@@ -89,16 +88,16 @@ class TestMetadataField:
     )
     def test_comparisons__numeric_precision(
         self,
-        db_session: Session,
+        persistent_session: Session,
         lower: int | float,
         upper: int | float,
         compare: Any,
         expected_indices: list[int],
     ) -> None:
-        collection = create_collection(session=db_session)
+        collection = create_collection(session=persistent_session)
         images = [
             create_image_with_metadata(
-                session=db_session,
+                session=persistent_session,
                 collection_id=collection.collection_id,
                 file_path_abs=f"/image{index}.jpg",
                 metadata={"value": value},
@@ -106,22 +105,20 @@ class TestMetadataField:
             for index, value in enumerate([lower, upper])
         ]
         _assert_matching_ids(
-            session=db_session,
             collection=collection,
             expression=compare(ImageSampleField.metadata["value"], lower),
             expected_samples=[images[index] for index in expected_indices],
         )
 
     @pytest.mark.parametrize("path", ["odometry.speed", "odometry.acc[1]", "odometry.acc[-1]"])
-    def test_comparisons__nested_numbers(self, db_session: Session, path: str) -> None:
-        collection = create_collection(session=db_session)
+    def test_comparisons__nested_numbers(self, persistent_session: Session, path: str) -> None:
+        collection = create_collection(session=persistent_session)
         image = create_image_with_metadata(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             metadata={"odometry": {"speed": 2.5, "acc": [100, 2.5]}},
         )
         _assert_matching_ids(
-            session=db_session,
             collection=collection,
             expression=ImageSampleField.metadata[path] < 3,
             expected_samples=[image],
@@ -140,11 +137,11 @@ class TestMetadataField:
         with pytest.raises(ValueError, match="do not support NaN"):
             compare(ImageSampleField.metadata["score"], float("nan"))
 
-    def test_eq_ne__strings(self, db_session: Session) -> None:
-        collection = create_collection(session=db_session)
+    def test_eq_ne__strings(self, persistent_session: Session) -> None:
+        collection = create_collection(session=persistent_session)
         images = [
             create_image_with_metadata(
-                session=db_session,
+                session=persistent_session,
                 collection_id=collection.collection_id,
                 file_path_abs=f"/image{index}.jpg",
                 metadata={"camera": value},
@@ -153,23 +150,21 @@ class TestMetadataField:
         ]
         field = ImageSampleField.metadata["camera"]
         _assert_matching_ids(
-            session=db_session,
             collection=collection,
             expression=field == "front",
             expected_samples=[images[0]],
         )
         _assert_matching_ids(
-            session=db_session,
             collection=collection,
             expression=field != "front",
             expected_samples=[images[1]],
         )
 
-    def test_eq_ne__booleans(self, db_session: Session) -> None:
-        collection = create_collection(session=db_session)
+    def test_eq_ne__booleans(self, persistent_session: Session) -> None:
+        collection = create_collection(session=persistent_session)
         images = [
             create_image_with_metadata(
-                session=db_session,
+                session=persistent_session,
                 collection_id=collection.collection_id,
                 file_path_abs=f"/image{index}.jpg",
                 metadata={"reviewed": value},
@@ -178,72 +173,66 @@ class TestMetadataField:
         ]
         field = ImageSampleField.metadata["reviewed"]
         _assert_matching_ids(
-            session=db_session,
             collection=collection,
             expression=field == True,  # noqa: E712
             expected_samples=[images[0]],
         )
         _assert_matching_ids(
-            session=db_session,
             collection=collection,
             expression=field == False,  # noqa: E712
             expected_samples=[images[1]],
         )
         _assert_matching_ids(
-            session=db_session,
             collection=collection,
             expression=field != True,  # noqa: E712
             expected_samples=[images[1]],
         )
         _assert_matching_ids(
-            session=db_session,
             collection=collection,
             expression=field == "true",
             expected_samples=[images[2]],
         )
 
-    def test_eq_ne__nested_paths(self, db_session: Session) -> None:
-        collection = create_collection(session=db_session)
+    def test_eq_ne__nested_paths(self, persistent_session: Session) -> None:
+        collection = create_collection(session=persistent_session)
         image = create_image_with_metadata(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             metadata={"odometry": {"camera": "front", "cameras": ["front", "rear"]}},
         )
         _assert_matching_ids(
-            session=db_session,
             collection=collection,
             expression=ImageSampleField.metadata["odometry.camera"] == "front",
             expected_samples=[image],
         )
         _assert_matching_ids(
-            session=db_session,
             collection=collection,
             expression=ImageSampleField.metadata["odometry.cameras[0]"] == "front",
             expected_samples=[image],
         )
         _assert_matching_ids(
-            session=db_session,
             collection=collection,
             expression=ImageSampleField.metadata["odometry.cameras[-1]"] != "front",
             expected_samples=[image],
         )
 
-    def test_eq__special_characters(self, db_session: Session) -> None:
-        collection = create_collection(session=db_session)
+    def test_eq__special_characters(self, persistent_session: Session) -> None:
+        collection = create_collection(session=persistent_session)
         image = create_image_with_metadata(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             metadata={"camera's name": "O'Brien"},
         )
         _assert_matching_ids(
-            session=db_session,
             collection=collection,
             expression=ImageSampleField.metadata["camera's name"] == "O'Brien",
             expected_samples=[image],
         )
 
-    def test_eq_ne__non_scalar_numeric_and_missing_values(self, db_session: Session) -> None:
-        collection = create_collection(session=db_session)
+    def test_eq_ne__non_scalar_numeric_and_missing_values(
+        self, persistent_session: Session
+    ) -> None:
+        collection = create_collection(session=persistent_session)
         # The last image has no metadata row. The preceding one has a missing path.
         metadata_values: list[dict[str, Any]] = [
             {"value": {}},
@@ -254,44 +243,38 @@ class TestMetadataField:
         ]
         for index, metadata in enumerate(metadata_values):
             create_image_with_metadata(
-                session=db_session,
+                session=persistent_session,
                 collection_id=collection.collection_id,
                 file_path_abs=f"/image{index}.jpg",
                 metadata=metadata,
             )
         field = ImageSampleField.metadata["value"]
         _assert_matching_ids(
-            session=db_session,
             collection=collection,
             expression=field == "{}",
             expected_samples=[],
         )
         _assert_matching_ids(
-            session=db_session,
             collection=collection,
             expression=field == "[]",
             expected_samples=[],
         )
         _assert_matching_ids(
-            session=db_session,
             collection=collection,
             expression=field == "7",
             expected_samples=[],
         )
         _assert_matching_ids(
-            session=db_session,
             collection=collection,
             expression=field != "front",
             expected_samples=[],
         )
         _assert_matching_ids(
-            session=db_session,
             collection=collection,
             expression=field == True,  # noqa: E712
             expected_samples=[],
         )
         _assert_matching_ids(
-            session=db_session,
             collection=collection,
             expression=field != True,  # noqa: E712
             expected_samples=[],
@@ -331,13 +314,12 @@ class TestMetadataComparisonExpression:
 
 
 def _assert_matching_ids(
-    session: Session,
     collection: CollectionTable,
     expression: MatchExpression,
     expected_samples: Sequence[ImageSample],
 ) -> None:
     """Assert that an expression matches the expected image samples."""
-    query = DatasetQuery(dataset=collection, session=session)
+    query = DatasetQuery(dataset=collection)
     actual_ids = {sample.sample_id for sample in query.match(expression).to_list()}
     expected_ids = {sample.sample_id for sample in expected_samples}
     assert actual_ids == expected_ids

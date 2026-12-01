@@ -10,6 +10,7 @@ from typing_extensions import override  # typing.override needs Python 3.12.
 
 from lightly_studio.analytics import tracking
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
+from lightly_studio.database import db_manager
 from lightly_studio.export import dataset_export, image_dataset_export
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
 from lightly_studio.models.export_format import ExportFormat
@@ -21,9 +22,9 @@ from lightly_studio.type_definitions import PathLike
 class TransportImageDatasetExport(ImageDatasetExport):
     """Exports the samples of a query through the active transport.
 
-    A query that the transport cannot send, or that has its own session, is exported with the
-    database session. Remote mode has no database session, so the class gets the session only
-    for such a query and does not call the parent constructor.
+    A query that the transport cannot send is exported with the database session. Remote mode
+    has no database session, so the class gets the session only for such a query and does not
+    call the parent constructor.
     """
 
     def __init__(self, dataset_id: UUID, query: DatasetQuery) -> None:
@@ -134,7 +135,9 @@ class TransportImageDatasetExport(ImageDatasetExport):
         request = self._query.build_export_request()
         if request is None:
             sql_export = ImageDatasetExport(
-                session=self._query.session, dataset_id=self._dataset_id, samples=self._query
+                session=db_manager.persistent_session(),
+                dataset_id=self._dataset_id,
+                samples=self._query,
             )
             export_locally(sql_export, output_path, annotation_collection_id)
         else:
