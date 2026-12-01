@@ -13,18 +13,13 @@ from check_coverage import CoverageCheckError, FileCoverage, Violation
 def test_find_violations__file_at_target_passes():
     report = {"a.py": _file(percent=90.0)}
 
-    assert (
-        check_coverage.find_violations(report=report, floors={}, allow_entries_at_target=False)
-        == []
-    )
+    assert check_coverage.find_violations(report=report, floors={}) == []
 
 
 def test_find_violations__just_below_target_fails():
     report = {"a.py": _file(percent=89.995)}
 
-    violations = check_coverage.find_violations(
-        report=report, floors={}, allow_entries_at_target=False
-    )
+    violations = check_coverage.find_violations(report=report, floors={})
 
     assert len(violations) == 1
     assert violations[0].path == "a.py"
@@ -36,18 +31,13 @@ def test_find_violations__just_below_target_fails():
 def test_find_violations__no_statements_passes(percent: float):
     report = {"a.py": _file(percent=percent, num_statements=0)}
 
-    assert (
-        check_coverage.find_violations(report=report, floors={}, allow_entries_at_target=False)
-        == []
-    )
+    assert check_coverage.find_violations(report=report, floors={}) == []
 
 
 def test_find_violations__allowlisted_file_at_floor_passes():
     report = {"a.py": _file(percent=62.0)}
 
-    violations = check_coverage.find_violations(
-        report=report, floors={"a.py": 60}, allow_entries_at_target=False
-    )
+    violations = check_coverage.find_violations(report=report, floors={"a.py": 60})
 
     assert violations == []
 
@@ -55,9 +45,7 @@ def test_find_violations__allowlisted_file_at_floor_passes():
 def test_find_violations__allowlisted_file_below_floor_fails():
     report = {"a.py": _file(percent=58.0)}
 
-    violations = check_coverage.find_violations(
-        report=report, floors={"a.py": 60}, allow_entries_at_target=False
-    )
+    violations = check_coverage.find_violations(report=report, floors={"a.py": 60})
 
     assert len(violations) == 1
     assert violations[0].required == 60
@@ -65,9 +53,7 @@ def test_find_violations__allowlisted_file_below_floor_fails():
 
 
 def test_find_violations__entry_missing_from_report():
-    violations = check_coverage.find_violations(
-        report={}, floors={"gone.py": 60}, allow_entries_at_target=False
-    )
+    violations = check_coverage.find_violations(report={}, floors={"gone.py": 60})
 
     assert len(violations) == 1
     assert violations[0].path == "gone.py"
@@ -76,33 +62,28 @@ def test_find_violations__entry_missing_from_report():
     assert violations[0].reason == "allowlisted but not in the coverage report"
 
 
-def test_find_violations__entry_at_target_fails():
+def test_find_violations__entry_at_target_is_not_a_violation():
     report = {"a.py": _file(percent=91.0)}
 
-    violations = check_coverage.find_violations(
-        report=report, floors={"a.py": 60}, allow_entries_at_target=False
-    )
-
-    assert len(violations) == 1
-    assert violations[0].reason == "reached 90%, remove it from the allowlist"
+    assert check_coverage.find_violations(report=report, floors={"a.py": 60}) == []
 
 
-def test_find_violations__entry_at_target_allowed_when_flag_set():
+def test_find_entries_at_target__reports_reached_entries_only():
     report = {"a.py": _file(percent=91.0), "b.py": _file(percent=58.0)}
 
-    violations = check_coverage.find_violations(
-        report=report, floors={"a.py": 60, "b.py": 60}, allow_entries_at_target=True
+    violations = check_coverage.find_entries_at_target(
+        report=report, floors={"a.py": 60, "b.py": 60, "gone.py": 60}
     )
 
-    assert [violation.path for violation in violations] == ["b.py"]
+    assert [violation.path for violation in violations] == ["a.py"]
+    assert violations[0].required == 60
+    assert violations[0].reason == "reached 90%, remove it from the allowlist"
 
 
 def test_find_violations__sorted_by_path():
     report = {"b.py": _file(percent=10.0), "a.py": _file(percent=10.0)}
 
-    violations = check_coverage.find_violations(
-        report=report, floors={"c.py": 60}, allow_entries_at_target=False
-    )
+    violations = check_coverage.find_violations(report=report, floors={"c.py": 60})
 
     assert [violation.path for violation in violations] == ["a.py", "b.py", "c.py"]
 
@@ -187,27 +168,54 @@ def test_render_allowlist__rounds_down_to_5():
 
 
 def test_main__passes(tmp_path: Path):
-    report = _report(tmp_path, {"a.py": (95.0, 10, [])})
-    allowlist = _allowlist(tmp_path, "")
+    report = _report(tmp_path=tmp_path, files={"a.py": (95.0, 10, [])})
+    allowlist = _allowlist(tmp_path=tmp_path, entries="")
 
-    assert check_coverage.main(["--report", str(report), "--allowlist", str(allowlist)]) == 0
+    assert check_coverage.main(argv=["--report", str(report), "--allowlist", str(allowlist)]) == 0
 
 
 def test_main__fails(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
-    report = _report(tmp_path, {"a.py": (50.0, 10, [1, 2])})
-    allowlist = _allowlist(tmp_path, "")
+    report = _report(tmp_path=tmp_path, files={"a.py": (50.0, 10, [1, 2])})
+    allowlist = _allowlist(tmp_path=tmp_path, entries="")
 
-    exit_code = check_coverage.main(["--report", str(report), "--allowlist", str(allowlist)])
+    exit_code = check_coverage.main(argv=["--report", str(report), "--allowlist", str(allowlist)])
 
     assert exit_code == 1
     assert "a.py" in capsys.readouterr().out
 
 
-def test_main__missing_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
-    allowlist = _allowlist(tmp_path, "")
+def test_main__entry_at_target_fails(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    report = _report(tmp_path=tmp_path, files={"a.py": (91.0, 10, [])})
+    allowlist = _allowlist(tmp_path=tmp_path, entries='"a.py" = 60\n')
+
+    exit_code = check_coverage.main(argv=["--report", str(report), "--allowlist", str(allowlist)])
+
+    assert exit_code == 1
+    assert "reached 90%" in capsys.readouterr().out
+
+
+def test_main__entry_at_target_allowed_with_flag(tmp_path: Path):
+    report = _report(tmp_path=tmp_path, files={"a.py": (91.0, 10, [])})
+    allowlist = _allowlist(tmp_path=tmp_path, entries='"a.py" = 60\n')
 
     exit_code = check_coverage.main(
-        ["--report", str(tmp_path / "nope.json"), "--allowlist", str(allowlist)]
+        argv=[
+            "--report",
+            str(report),
+            "--allowlist",
+            str(allowlist),
+            "--allow-entries-at-target",
+        ]
+    )
+
+    assert exit_code == 0
+
+
+def test_main__missing_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+    allowlist = _allowlist(tmp_path=tmp_path, entries="")
+
+    exit_code = check_coverage.main(
+        argv=["--report", str(tmp_path / "nope.json"), "--allowlist", str(allowlist)]
     )
 
     assert exit_code == 1
@@ -215,11 +223,11 @@ def test_main__missing_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]
 
 
 def test_main__write_allowlist_round_trips(tmp_path: Path):
-    report = _report(tmp_path, {"a.py": (67.9, 10, [1]), "b.py": (95.0, 10, [])})
+    report = _report(tmp_path=tmp_path, files={"a.py": (67.9, 10, [1]), "b.py": (95.0, 10, [])})
     out = tmp_path / "out.toml"
 
-    assert check_coverage.main(["--report", str(report), "--write-allowlist", str(out)]) == 0
-    assert check_coverage.main(["--report", str(report), "--allowlist", str(out)]) == 0
+    assert check_coverage.main(argv=["--report", str(report), "--write-allowlist", str(out)]) == 0
+    assert check_coverage.main(argv=["--report", str(report), "--allowlist", str(out)]) == 0
     assert tomllib.loads(out.read_text()) == {"floors": {"a.py": 65}}
 
 
@@ -234,7 +242,7 @@ def test_load_report__malformed_files(tmp_path: Path, files: str):
 
 def test_script__exits_with_error_code(tmp_path: Path):
     script = Path(check_coverage.__file__)
-    allowlist = _allowlist(tmp_path, "")
+    allowlist = _allowlist(tmp_path=tmp_path, entries="")
 
     result = subprocess.run(
         [

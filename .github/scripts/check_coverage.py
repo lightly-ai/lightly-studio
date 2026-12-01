@@ -9,6 +9,7 @@ import json
 import math
 import sys
 import tomllib
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -99,21 +100,18 @@ def load_allowlist(path: Path) -> dict[str, int]:
 
 
 def find_violations(
-    report: dict[str, FileCoverage], floors: dict[str, int], allow_entries_at_target: bool
+    report: Mapping[str, FileCoverage], floors: Mapping[str, int]
 ) -> list[Violation]:
-    """Return the files that break the coverage rules, sorted by path."""
-    violations = [
-        violation
-        for name, coverage in report.items()
-        if (
-            violation := _check_file(
-                name=name,
-                coverage=coverage,
-                floor=floors.get(name),
-                allow_entry_at_target=allow_entries_at_target,
+    """Return the files below their minimum and the entries not in the report, sorted by path."""
+    violations = []
+    for name, coverage in report.items():
+        required = floors.get(name, TARGET_PERCENT)
+        if not _is_at_target(coverage=coverage) and coverage.percent < required:
+            violations.append(
+                _file_violation(
+                    name=name, coverage=coverage, required=required, reason=REASON_BELOW_MINIMUM
+                )
             )
-        )
-    ]
     violations.extend(
         Violation(
             path=name,
@@ -128,7 +126,20 @@ def find_violations(
     return sorted(violations, key=lambda violation: violation.path)
 
 
-def format_failure(violations: list[Violation]) -> str:
+def find_entries_at_target(
+    report: Mapping[str, FileCoverage], floors: Mapping[str, int]
+) -> list[Violation]:
+    """Return the allowlisted files that reached the target, sorted by path."""
+    return [
+        _file_violation(
+            name=name, coverage=report[name], required=floor, reason=REASON_REACHED_TARGET
+        )
+        for name, floor in sorted(floors.items())
+        if name in report and _is_at_target(coverage=report[name])
+    ]
+
+
+def format_failure(violations: Sequence[Violation]) -> str:
     """Describe the violations and how to fix them."""
     blocks = [_format_violation(violation=violation) for violation in violations]
     is_only_reached_target = all(
@@ -138,7 +149,7 @@ def format_failure(violations: list[Violation]) -> str:
     return "\n".join(blocks) + "\n\n" + fix
 
 
-def render_allowlist(report: dict[str, FileCoverage]) -> str:
+def render_allowlist(report: Mapping[str, FileCoverage]) -> str:
     """Render an allowlist with a floor for every file below the target."""
     lines = [ALLOWLIST_HEADER, "[floors]"]
     for name in sorted(report):
@@ -150,7 +161,7 @@ def render_allowlist(report: dict[str, FileCoverage]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     """Run the coverage check or write an allowlist. Return the exit code."""
     args = _parse_args(argv=argv)
     try:
@@ -158,11 +169,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.write_allowlist is not None:
             args.write_allowlist.write_text(render_allowlist(report=report))
             return 0
-        violations = find_violations(
-            report=report,
-            floors=load_allowlist(path=args.allowlist),
-            allow_entries_at_target=args.allow_entries_at_target,
-        )
+        floors = load_allowlist(path=args.allowlist)
+        violations = find_violations(report=report, floors=floors)
+        if not args.allow_entries_at_target:
+            violations += find_entries_at_target(report=report, floors=floors)
+            violations.sort(key=lambda violation: violation.path)
     except CoverageCheckError as error:
         print(error, file=sys.stderr)
         return 1
@@ -172,17 +183,7 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def _check_file(
-    name: str, coverage: FileCoverage, floor: int | None, allow_entry_at_target: bool
-) -> Violation | None:
-    required = TARGET_PERCENT if floor is None else floor
-    reason = None
-    if not _is_at_target(coverage=coverage) and coverage.percent < required:
-        reason = REASON_BELOW_MINIMUM
-    elif floor is not None and _is_at_target(coverage=coverage) and not allow_entry_at_target:
-        reason = REASON_REACHED_TARGET
-    if reason is None:
-        return None
+def _file_violation(name: str, coverage: FileCoverage, required: int, reason: str) -> Violation:
     return Violation(
         path=name,
         percent=coverage.percent,
@@ -209,7 +210,7 @@ def _format_violation(violation: Violation) -> str:
     return text
 
 
-def _format_ranges(lines: list[int]) -> str:
+def _format_ranges(lines: Sequence[int]) -> str:
     ranges: list[list[int]] = []
     for line in sorted(lines):
         if ranges and line == ranges[-1][1] + 1:
@@ -219,7 +220,7 @@ def _format_ranges(lines: list[int]) -> str:
     return ", ".join(str(start) if start == end else f"{start}-{end}" for start, end in ranges)
 
 
-def _parse_args(argv: list[str] | None) -> argparse.Namespace:
+def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path, required=True, help="Path of coverage.json.")
     mode = parser.add_mutually_exclusive_group(required=True)
