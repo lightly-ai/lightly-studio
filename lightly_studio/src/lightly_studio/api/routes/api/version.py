@@ -8,6 +8,8 @@ from pathlib import Path
 from fastapi import APIRouter
 from pydantic import BaseModel
 
+from lightly_studio import api_compatibility
+
 version_router = APIRouter(tags=["version"])
 package_root = Path(__file__).resolve().parent.parent.parent.parent
 version_file = package_root / "dist_lightly_studio_view_app" / "version-info.json"
@@ -19,6 +21,8 @@ class RuntimeVersionInfo(BaseModel):
     version: str
     git_sha: str
     is_tagged_commit: bool
+    api_version: int
+    min_client_version: str
 
 
 def _load_version_info_from_file() -> RuntimeVersionInfo | None:
@@ -45,6 +49,8 @@ def _load_version_info_from_file() -> RuntimeVersionInfo | None:
         version=version,
         git_sha=git_sha,
         is_tagged_commit=is_tagged_commit,
+        api_version=api_compatibility.API_VERSION,
+        min_client_version=api_compatibility.MIN_CLIENT_VERSION,
     )
 
 
@@ -62,4 +68,6 @@ def get_version() -> RuntimeVersionInfo:
         version="version not available",
         git_sha="version not available",
         is_tagged_commit=False,
+        api_version=api_compatibility.API_VERSION,
+        min_client_version=api_compatibility.MIN_CLIENT_VERSION,
     )
