@@ -19,6 +19,7 @@ from lightly_studio.analytics import tracking
 from lightly_studio.api import features
 from lightly_studio.api.app import app
 from lightly_studio.api.routes.api import analytics
+from lightly_studio.core import sample_writes
 from lightly_studio.database import db_manager
 from lightly_studio.database.db_manager import DatabaseBackend, DatabaseEngine
 from lightly_studio.dataset import env
@@ -87,6 +88,12 @@ def _disable_analytics(mocker: MockerFixture) -> None:
     mocker.patch.object(tracking, "LIGHTLY_STUDIO_ANALYTICS_ENABLED", False)
     mocker.patch.object(analytics, "LIGHTLY_STUDIO_ANALYTICS_ENABLED", False)
     mocker.patch.object(tracking, "_tracker", None)
+
+
+@pytest.fixture(autouse=True)
+def _reset_single_write_count() -> None:
+    """Start each test with no counted sample writes, because the count is module state."""
+    sample_writes.reset_single_write_count()
 
 
 @pytest.fixture(scope="session")
@@ -567,7 +574,8 @@ def connect_transport(
             mocker.patch.object(env, "LIGHTLY_STUDIO_TRANSPORT_QUERIES", True)
             return
         session = db_manager.persistent_session()
-        app.dependency_overrides[db_manager._session_dependency] = lambda: session
+        # The app opens its sessions here, because remote mode blocks `db_manager.session`.
+        mocker.patch.object(db_manager, "session", return_value=contextlib.nullcontext(session))
         active_transport.set_transport(transport=HttpTransport(client=TestClient(app)))
 
     yield connect

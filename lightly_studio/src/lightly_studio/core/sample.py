@@ -4,14 +4,17 @@ from __future__ import annotations
 
 from abc import ABC
 from collections.abc import Iterable, Mapping
+from contextlib import AbstractContextManager
 from typing import Any, cast
 from uuid import UUID
 
 from sqlalchemy.orm import object_session
 from sqlmodel import Session
 
+from lightly_studio.core import sample_writes
 from lightly_studio.core.annotation import CreateAnnotation
-from lightly_studio.models.annotation.annotation_base import AnnotationType
+from lightly_studio.core.sample_writes import WriteBatch
+from lightly_studio.models.annotation.annotation_base import AnnotationType, AnnotationView
 from lightly_studio.models.caption import CaptionCreate
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.transport import active_transport
@@ -21,6 +24,13 @@ from .annotation.classification import ClassificationAnnotation
 from .annotation.object_detection import ObjectDetectionAnnotation
 from .annotation.polygon import PolygonAnnotation
 from .annotation.segmentation_mask import SegmentationMaskAnnotation
+
+_ANNOTATION_CLASSES: dict[AnnotationType, type[Annotation]] = {
+    AnnotationType.OBJECT_DETECTION: ObjectDetectionAnnotation,
+    AnnotationType.SEGMENTATION_MASK: SegmentationMaskAnnotation,
+    AnnotationType.POLYGON: PolygonAnnotation,
+    AnnotationType.CLASSIFICATION: ClassificationAnnotation,
+}
 
 
 class Sample(ABC):
@@ -89,28 +99,38 @@ class Sample(ABC):
     def add_tag(self, name: str) -> None:
         """Add a tag to this sample.
 
-        If the tag doesn't exist, it will be created first.
+        If the tag doesn't exist, it will be created first. In remote mode, each call outside a
+        `with dataset.batch():` block sends one request. In a loop, use the block or a bulk
+        method.
 
         Args:
             name: The name of the tag to add.
         """
-        active_transport.get_transport().tags.add_to_samples(
-            collection_id=self.collection_id, tag_name=name, sample_ids=[self.sample_id]
-        )
+        with _write_batch() as write_batch:
+            write_batch.add_tag(
+                collection_id=self.collection_id, tag_name=name, sample_id=self.sample_id
+            )
 
     def remove_tag(self, name: str) -> None:
         """Remove a tag from this sample.
 
+        In remote mode, each call outside a `with dataset.batch():` block sends one
+        request. In a loop, use the block or a bulk method.
+
         Args:
             name: The name of the tag to remove.
         """
-        active_transport.get_transport().tags.remove_from_samples(
-            collection_id=self.collection_id, tag_name=name, sample_ids=[self.sample_id]
-        )
+        with _write_batch() as write_batch:
+            write_batch.remove_tag(
+                collection_id=self.collection_id, tag_name=name, sample_id=self.sample_id
+            )
 
     @property
     def tags(self) -> set[str]:
         """Get the tag names associated with this sample.
+
+        In remote mode, setting the tags outside a `with dataset.batch():` block sends one
+        request for each added or removed tag. In a loop, use the block or a bulk method.
 
         Returns:
             A set of tag names as strings.
@@ -127,19 +147,22 @@ class Sample(ABC):
         Args:
             tags: Iterable of tag names to associate with this sample.
         """
-        # Get current tag names
-        current_tags = self.tags
-        new_tags = set(tags)
+        with _write_batch() as write_batch:
+            # The diff below replaces the collected tag writes of this sample.
+            write_batch.discard_tags(sample_id=self.sample_id)
+            # Get current tag names
+            current_tags = self.tags
+            new_tags = set(tags)
 
-        # Remove tags that are no longer needed
-        tags_to_remove = current_tags - new_tags
-        for tag_name in tags_to_remove:
-            self.remove_tag(tag_name)
+            # Remove tags that are no longer needed
+            tags_to_remove = current_tags - new_tags
+            for tag_name in tags_to_remove:
+                self.remove_tag(tag_name)
 
-        # Add new tags
-        tags_to_add = new_tags - current_tags
-        for tag_name in tags_to_add:
-            self.add_tag(tag_name)
+            # Add new tags
+            tags_to_add = new_tags - current_tags
+            for tag_name in tags_to_add:
+                self.add_tag(tag_name)
 
     @property
     def metadata(self) -> SampleMetadata:
@@ -162,6 +185,9 @@ class Sample(ABC):
     def add_caption(self, text: str) -> None:
         """Add a caption to this sample.
 
+        In remote mode, each call outside a `with dataset.batch():` block sends one
+        request. In a loop, use the block or a bulk method.
+
         Args:
             text: The text of the caption to add.
         """
@@ -170,23 +196,28 @@ class Sample(ABC):
     def add_captions(self, captions: Iterable[str]) -> None:
         """Add captions to this sample.
 
+        In remote mode, each call outside a `with dataset.batch():` block sends one
+        request. In a loop, use the block or a bulk method.
+
         Args:
             captions: The texts of the captions to add.
         """
-        active_transport.get_transport().captions.add(
-            parent_collection_id=self.collection_id,
-            captions=[
-                CaptionCreate(
-                    parent_sample_id=self.sample_id,
-                    text=caption,
-                )
-                for caption in captions
-            ],
-        )
+        caption_creates = [
+            CaptionCreate(parent_sample_id=self.sample_id, text=caption) for caption in captions
+        ]
+        if not caption_creates:
+            return
+
+        with _write_batch() as write_batch:
+            write_batch.add_captions(collection_id=self.collection_id, captions=caption_creates)
 
     @property
     def captions(self) -> list[str]:
-        """Returns the text of all captions."""
+        """Returns the text of all captions.
+
+        In remote mode, setting the captions outside a `with dataset.batch():` block sends
+        its own requests. In a loop, use the block or a bulk method.
+        """
         captions = active_transport.get_transport().captions.get(parent_sample_ids=[self.sample_id])
         return [caption.text for caption in captions]
 
@@ -197,53 +228,34 @@ class Sample(ABC):
         Args:
             captions: Iterable of caption texts to associate with this sample.
         """
-        caption_transport = active_transport.get_transport().captions
-
-        # Delete all existing captions for this sample
-        existing_captions = caption_transport.get(parent_sample_ids=[self.sample_id])
-        caption_transport.delete(caption_ids=[c.sample_id for c in existing_captions])
-
-        # Create new captions from the provided texts
-        if captions:
-            caption_transport.add(
-                parent_collection_id=self.collection_id,
-                captions=[
-                    CaptionCreate(parent_sample_id=self.sample_id, text=text) for text in captions
-                ],
+        existing_captions = active_transport.get_transport().captions.get(
+            parent_sample_ids=[self.sample_id]
+        )
+        with _write_batch() as write_batch:
+            write_batch.discard_captions(sample_id=self.sample_id)
+            write_batch.delete_captions(
+                caption_ids=[caption.sample_id for caption in existing_captions]
             )
+            self.add_captions(captions=captions)
 
     @property
     def annotations(self) -> list[Annotation]:
-        """Returns all annotations."""
-        annotations: list[Annotation] = []
-        for annotation in self.sample_table.annotations:
-            if annotation.annotation_type == AnnotationType.OBJECT_DETECTION:
-                if annotation.object_detection_details is None:
-                    raise RuntimeError("Invalid sample annotation data")
-                annotations.append(
-                    ObjectDetectionAnnotation(inner=annotation.object_detection_details)
-                )
-            elif annotation.annotation_type == AnnotationType.SEGMENTATION_MASK:
-                if annotation.segmentation_details is None:
-                    raise RuntimeError("Invalid sample annotation data")
-                annotations.append(
-                    SegmentationMaskAnnotation(inner=annotation.segmentation_details)
-                )
-            elif annotation.annotation_type == AnnotationType.POLYGON:
-                if annotation.polygon_details is None:
-                    raise RuntimeError("Invalid sample annotation data")
-                annotations.append(PolygonAnnotation(inner=annotation.polygon_details))
-            elif annotation.annotation_type == AnnotationType.CLASSIFICATION:
-                annotations.append(ClassificationAnnotation(annotation_base=annotation))
-            else:
-                # TODO(lukas 1/2026): implement more annotation types
-                annotations.append(Annotation(annotation_base=annotation))
-        return annotations
+        """Returns all annotations.
+
+        Each read sends one request and returns new annotation objects.
+        """
+        views = active_transport.get_transport().annotations.get_by_sample_ids(
+            sample_ids=[self.sample_id]
+        )
+        return [_annotation_from_view(view=view) for view in views]
 
     def add_annotation(
         self, annotation: CreateAnnotation, annotation_source: str | None = None
     ) -> None:
         """Add an annotation to this sample.
+
+        Outside a `with dataset.batch():` block, each call sends its own requests. In a loop,
+        use the block or a bulk method.
 
         Args:
             annotation: The annotation to add.
@@ -258,44 +270,34 @@ class Sample(ABC):
     ) -> None:
         """Add annotations to this sample.
 
+        Outside a `with dataset.batch():` block, each call sends its own requests. In a loop,
+        use the block or a bulk method.
+
         Args:
             annotations: The annotations to add.
             annotation_source: Name of the annotation source to add the annotations to.
                 Reusing the same source name appends to that source. If `None`, a
                 default source is used.
         """
-        annotations = list(annotations)
-        transport = active_transport.get_transport()
-        collection = transport.collections.get_by_id(collection_id=self.collection_id)
-        if collection is None:
-            raise RuntimeError("Collection linked to sample not present")
-        labels = transport.annotations.get_or_create_labels(
-            dataset_id=collection.dataset_id,
-            label_names=[annotation.class_name for annotation in annotations],
-        )
-        label_ids = {label.annotation_label_name: label.annotation_label_id for label in labels}
-        transport.annotations.create(
-            parent_collection_id=self.collection_id,
-            annotations=[
-                annotation.to_annotation_create(
-                    annotation_label_id=label_ids[annotation.class_name],
-                    parent_sample_id=self.sample_id,
-                )
-                for annotation in annotations
-            ],
-            collection_name=annotation_source,
-            covered_sample_ids=[],
-        )
+        with _write_batch() as write_batch:
+            write_batch.add_annotations(
+                collection_id=self.collection_id,
+                sample_id=self.sample_id,
+                annotations=list(annotations),
+                annotation_source=annotation_source,
+            )
 
     def delete_annotation(self, annotation: Annotation) -> None:
         """Delete an annotation from this sample.
 
+        Outside a `with dataset.batch():` block, each call sends one request. In a loop,
+        use the block or a bulk method.
+
         Args:
             annotation: The annotation to delete.
         """
-        active_transport.get_transport().annotations.delete(
-            annotation_ids=[annotation.annotation_base.sample_id]
-        )
+        with _write_batch() as write_batch:
+            write_batch.delete_annotations(annotation_ids=[annotation.annotation_id])
 
 
 class SampleMetadata:
@@ -325,13 +327,15 @@ class SampleMetadata:
     def __setitem__(self, key: str, value: Any) -> None:
         """Set a metadata key-value pair.
 
+        In remote mode, each call outside a `with dataset.batch():` block sends one
+        request. In a loop, use the block or a bulk method.
+
         Args:
             key: The metadata key.
             value: The metadata value.
         """
-        active_transport.get_transport().metadata.update(
-            sample_metadata=[(self._sample.sample_id, {key: value})]
-        )
+        with _write_batch() as write_batch:
+            write_batch.update_metadata(sample_id=self._sample.sample_id, metadata={key: value})
 
     def update(
         self,
@@ -346,6 +350,9 @@ class SampleMetadata:
         sample.metadata.update(key3="val3", key4=4)
         ```
 
+        In remote mode, each call outside a `with dataset.batch():` block sends one
+        request. In a loop, use the block or a bulk method.
+
         Args:
             other: An optional mapping of key-value pairs.
             **kwargs: Key-value pairs to update.
@@ -355,6 +362,17 @@ class SampleMetadata:
         if not new_metadata:
             return
 
-        active_transport.get_transport().metadata.update(
-            sample_metadata=[(self._sample.sample_id, new_metadata)]
-        )
+        with _write_batch() as write_batch:
+            write_batch.update_metadata(sample_id=self._sample.sample_id, metadata=new_metadata)
+
+
+def _write_batch() -> AbstractContextManager[WriteBatch]:
+    if active_transport.is_remote():
+        sample_writes.count_single_write()
+    return sample_writes.batch(transport=active_transport.get_transport())
+
+
+def _annotation_from_view(view: AnnotationView) -> Annotation:
+    # TODO(lukas, 01/2026): Implement more annotation types
+    annotation_class = _ANNOTATION_CLASSES.get(view.annotation_type, Annotation)
+    return annotation_class(view=view)

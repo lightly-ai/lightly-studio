@@ -9,6 +9,8 @@ from fastapi import APIRouter, Depends, Path
 from fastapi.params import Body
 from pydantic import BaseModel, Field
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.models.collection import CollectionTable
@@ -39,6 +41,7 @@ class BulkDeleteAnnotationsResult(BaseModel):
 @bulk_delete_annotations_router.post(
     "/annotations/bulk_delete",
     response_model=BulkDeleteAnnotationsResult,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
 )
 def bulk_delete_annotations(
     # The path prefix has collection_id, the generator needs it as a parameter
@@ -63,6 +66,7 @@ def bulk_delete_annotations(
 @bulk_delete_annotations_router.post(
     "/annotations/bulk_delete_by_filter",
     response_model=BulkDeleteAnnotationsResult,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
 )
 def bulk_delete_annotations_by_filter(
     collection: Annotated[

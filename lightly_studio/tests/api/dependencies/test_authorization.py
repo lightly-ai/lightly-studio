@@ -49,3 +49,39 @@ def test_require__override_denies(app: FastAPI, client: TestClient) -> None:
 
     assert response.status_code == HTTP_STATUS_FORBIDDEN
     assert response.json() == {"error": "The action 'dataset.delete' is not allowed."}
+
+
+def test_routes_without_action() -> None:
+    app = FastAPI()
+
+    @app.delete(
+        "/dataset",
+        dependencies=[Depends(authorization.require(action=Action.DATASET_DELETE))],
+    )
+    def _delete_dataset() -> None:
+        pass
+
+    @app.get("/dataset")
+    def _get_dataset() -> None:
+        pass
+
+    @app.post("/dataset")
+    def _create_dataset() -> None:
+        pass
+
+    assert authorization.routes_without_action(app=app, open_routes={("GET", "/dataset")}) == {
+        "POST /dataset"
+    }
+
+
+def test_routes_without_action__nested_require() -> None:
+    app = FastAPI()
+
+    def _check(_: None = Depends(authorization.require(action=Action.TAG_WRITE))) -> None:
+        pass
+
+    @app.post("/tags", dependencies=[Depends(_check)])
+    def _create_tag() -> None:
+        pass
+
+    assert authorization.routes_without_action(app=app, open_routes=set()) == set()

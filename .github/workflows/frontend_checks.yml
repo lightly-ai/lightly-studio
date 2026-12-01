@@ -21,7 +21,9 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
         with:
-          fetch-tags: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+          fetch-tags: >-
+            ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+            github.event_name == 'schedule' }}
           submodules: recursive
 
       - name: Set Up Python
@@ -35,6 +37,7 @@ jobs:
           version: "0.13.6"
           python-version: "3.11"
           enable-cache: true
+          cache-dependency-glob: uv.lock
           save-cache: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Set Up Node
@@ -54,7 +57,7 @@ jobs:
           make export-schema
           make export-version
 
-      # E2E owns the build except on unlabeled drafts or a standalone Unit dispatch.
+      # Check for an existing build on unlabeled drafts or a manual Unit run.
       - name: Look up frontend build
         id: cache-build
         if: >-
@@ -68,9 +71,11 @@ jobs:
         working-directory: lightly_studio_view
         run: npm ci
 
-      - name: Build frontend on cache miss
+      - name: Build frontend on schedule or cache miss
         id: build
-        if: steps.cache-build.outcome == 'success' && steps.cache-build.outputs.cache-hit != 'true'
+        if: >-
+          github.event_name == 'schedule' ||
+          (steps.cache-build.outcome == 'success' && steps.cache-build.outputs.cache-hit != 'true')
         working-directory: lightly_studio_view
         run: npm run build
 
