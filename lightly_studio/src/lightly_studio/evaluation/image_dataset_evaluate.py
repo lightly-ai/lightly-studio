@@ -28,6 +28,7 @@ from lightly_studio.models.evaluation_run import (
     EvaluationRunView,
     EvaluationTaskType,
 )
+from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricView
 from lightly_studio.models.evaluation_task import (
     ClassificationEvaluationConfig,
     EvaluationResult,
@@ -43,6 +44,7 @@ from lightly_studio.resolvers import (
     evaluation_annotation_metric_resolver,
     evaluation_class_metric_resolver,
     evaluation_run_resolver,
+    evaluation_sample_metric_resolver,
 )
 
 __all__ = [
@@ -297,6 +299,33 @@ class ImageDatasetEvaluate:
                 label.annotation_label_name: by_label[label.annotation_label_id] for label in labels
             },
         )
+
+    def sample_metrics(self, run_id: UUID) -> list[EvaluationSampleMetricView]:
+        """Return the metric values of each sample of an evaluation run.
+
+        The metric names depend on the task type of the run, for example ``tp``, ``fp``
+        and ``fn`` for object detection, ``disagreement`` for classification, and ``miou``
+        for semantic segmentation.
+
+        Args:
+            run_id: ID of the evaluation run.
+
+        Returns:
+            One view for each sample and metric of the run.
+
+        Raises:
+            ValueError: If no run with ``run_id`` exists in this dataset.
+        """
+        run = evaluation_run_resolver.get_by_id(session=self.session, evaluation_id=run_id)
+        if run is None or run.dataset_id != self._dataset_id():
+            raise ValueError(f"Evaluation run {run_id} not found in this dataset.")
+        sample_metrics = evaluation_sample_metric_resolver.get_all_by_evaluation_run_id(
+            session=self.session, evaluation_run_id=run_id
+        )
+        return [
+            EvaluationSampleMetricView.model_validate(sample_metric, from_attributes=True)
+            for sample_metric in sample_metrics
+        ]
 
     def _confusion_matrix_with_run(
         self, run_id: UUID

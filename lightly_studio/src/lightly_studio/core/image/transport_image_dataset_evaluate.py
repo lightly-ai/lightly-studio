@@ -13,6 +13,7 @@ from lightly_studio.evaluation.image_dataset_evaluate import ImageDatasetEvaluat
 from lightly_studio.models.evaluation_confusion_matrix import ConfusionMatrix
 from lightly_studio.models.evaluation_metrics import EvaluationMetrics
 from lightly_studio.models.evaluation_run import EvaluationRunView, EvaluationTaskType
+from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricView
 from lightly_studio.models.evaluation_task import (
     ClassificationEvaluationConfig,
     EvaluationConfig,
@@ -121,6 +122,12 @@ class TransportImageDatasetEvaluate(ImageDatasetEvaluate):
     @override
     def metrics(self, run_id: UUID) -> EvaluationMetrics:
         return active_transport.get_transport().compute.get_evaluation_metrics(
+            collection_id=self.collection_id, run_id=run_id
+        )
+
+    @override
+    def sample_metrics(self, run_id: UUID) -> list[EvaluationSampleMetricView]:
+        return active_transport.get_transport().compute.get_evaluation_sample_metrics(
             collection_id=self.collection_id, run_id=run_id
         )
 

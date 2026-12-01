@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: Log a warning when a loop sends many single sample writes to a remote server. The warning suggests a `with dataset.batch():` block.
 - Python SDK: Get the sample IDs of a query without the sample data with `query.iter_sample_ids()`.
 - After each undo, a message in the corner names the action that was undone.
+- Python SDK: Get the metric values of each sample of an evaluation run with `dataset.evaluate().sample_metrics(run_id=...)`.
 
 ### Changed
 - Segmentation evaluation reports an error for annotation sources with polygons.

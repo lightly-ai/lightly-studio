@@ -281,11 +281,26 @@ class TestLocalComputeTransport:
         assert metrics.precision == 1.0
         assert metrics.recall == 1.0
 
+    def test_get_evaluation_sample_metrics(self) -> None:
+        collection_id, run_id = _create_evaluation_run(image_widths=(10,), label_name="dog")
+        transport: ComputeTransport = LocalComputeTransport()
+
+        sample_metrics = transport.get_evaluation_sample_metrics(
+            collection_id=collection_id, run_id=run_id
+        )
+
+        assert sorted((metric.metric_name, metric.value) for metric in sample_metrics) == [
+            ("fn", 0.0),
+            ("fp", 0.0),
+            ("tp", 1.0),
+        ]
+
     @pytest.mark.parametrize(
         "read_run",
         [
             LocalComputeTransport.get_evaluation_confusion_matrix,
             LocalComputeTransport.get_evaluation_metrics,
+            LocalComputeTransport.get_evaluation_sample_metrics,
         ],
     )
     def test_get_evaluation__run_of_other_dataset(self, read_run: Callable[..., object]) -> None:

@@ -150,6 +150,11 @@ class TestTransportImageDatasetEvaluate:
                 "get_evaluation_metrics",
                 {"run_id": RUN_ID},
             ),
+            (
+                lambda evaluate: evaluate.sample_metrics(run_id=RUN_ID),
+                "get_evaluation_sample_metrics",
+                {"run_id": RUN_ID},
+            ),
         ],
     )
     def test_read_methods(
