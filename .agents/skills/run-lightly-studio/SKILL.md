@@ -23,9 +23,11 @@ make download-example-dataset
 ## Build the frontend (about 3 minutes)
 
 ```bash
+rm -rf lightly_studio/src/lightly_studio/dist_lightly_studio_view_app
 (cd lightly_studio_view && source ~/.nvm/nvm.sh && nvm use && cd ../lightly_studio && make build-lightly_studio_view)
 ```
 
+The `rm` is necessary: GNU `cp` copies a rebuild into a subfolder and keeps the old app.
 Rebuild after each frontend or API change. The footer of the GUI shows the commit of the build.
 Compare it with `git rev-parse --short HEAD`.
 
@@ -47,8 +49,8 @@ For parallel runs, give each server its own `--db` and a free `--port` (default 
 the driver the same `--url`. Wait for the server (at most 2 minutes), then run the driver:
 
 ```bash
-curl -sf -o /dev/null --retry 60 --retry-delay 2 --retry-connrefused http://localhost:8011/
-node .agents/skills/run-lightly-studio/driver.cjs --out /tmp/ls-shots
+curl -sf -o /dev/null --retry 60 --retry-delay 2 --retry-connrefused http://localhost:8011/ &&
+  node .agents/skills/run-lightly-studio/driver.cjs --out /tmp/ls-shots
 ```
 
 If `curl` fails, read the server output. Without a flow, the driver saves `grid.png`. To run a
