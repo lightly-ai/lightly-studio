@@ -112,6 +112,14 @@ def test_load_allowlist__missing_floors_table(tmp_path: Path):
         check_coverage.load_allowlist(path=allowlist)
 
 
+def test_load_allowlist__rejects_invalid_utf8(tmp_path: Path):
+    allowlist = tmp_path / "allowlist.toml"
+    allowlist.write_bytes(b'[floors]\n"\xff.py" = 60\n')
+
+    with pytest.raises(CoverageCheckError, match="invalid allowlist"):
+        check_coverage.load_allowlist(path=allowlist)
+
+
 def test_format_failure__truncates_percent():
     violation = Violation(
         path="a.py", percent=89.995, required=90, reason="below minimum", missing_lines=[]
@@ -198,6 +206,14 @@ def test_render_allowlist__rounds_down_to_5():
     rendered = check_coverage.render_allowlist(report=report)
 
     assert tomllib.loads(rendered) == {"floors": {"a.py": 65, "c.py": 0}}
+
+
+def test_render_allowlist__keeps_non_bmp_names_valid():
+    report = {"src/caf\u00e9_\U0001f600.py": _file(percent=50.0)}
+
+    rendered = check_coverage.render_allowlist(report=report)
+
+    assert tomllib.loads(rendered) == {"floors": {"src/caf\u00e9_\U0001f600.py": 50}}
 
 
 def test_main__passes(tmp_path: Path):

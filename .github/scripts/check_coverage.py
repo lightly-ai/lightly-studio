@@ -86,7 +86,7 @@ def load_allowlist(path: Path) -> dict[str, int]:
         raise CoverageCheckError(f"allowlist not found: {path}")
     try:
         content = tomllib.loads(path.read_text(encoding="utf-8"))
-    except tomllib.TOMLDecodeError as error:
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         raise CoverageCheckError(f"invalid allowlist {path}: {error}") from error
     floors = content.get("floors")
     if not isinstance(floors, dict):
@@ -163,7 +163,8 @@ def render_allowlist(report: Mapping[str, FileCoverage]) -> str:
         if _is_at_target(coverage=coverage):
             continue
         floor = int(coverage.percent // FLOOR_STEP * FLOOR_STEP)
-        lines.append(f"{json.dumps(name)} = {floor}")
+        # json.dumps escapes a character outside the BMP as a surrogate pair, which TOML rejects.
+        lines.append(f"{json.dumps(name, ensure_ascii=False)} = {floor}")
     return "\n".join(lines) + "\n"
 
 
