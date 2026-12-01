@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 
 import pytest
 from pytest_mock import MockerFixture
@@ -16,13 +17,12 @@ from lightly_studio.core.annotation.classification import ClassificationAnnotati
 from lightly_studio.core.annotation.object_detection import ObjectDetectionAnnotation
 from lightly_studio.core.annotation.polygon import PolygonAnnotation
 from lightly_studio.core.annotation.segmentation_mask import SegmentationMaskAnnotation
-from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.database import db_manager
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
 from lightly_studio.models.annotation_label import AnnotationLabelView
 from lightly_studio.models.collection import CollectionCreate, SampleType
 from lightly_studio.models.evaluation_run import EvaluationRunCreate, EvaluationTaskType
-from lightly_studio.resolvers import collection_resolver, evaluation_run_resolver, image_resolver
+from lightly_studio.resolvers import collection_resolver, evaluation_run_resolver
 from lightly_studio.transport import active_transport
 from tests.helpers_resolvers import (
     create_annotation,
@@ -30,6 +30,7 @@ from tests.helpers_resolvers import (
     create_collection,
     create_image,
     create_tag,
+    to_image_sample,
 )
 
 
@@ -43,7 +44,7 @@ class TestImageSample:
             width=640,
             height=480,
         )
-        sample = ImageSample(inner=image_table)
+        sample = to_image_sample(session=db_session, image=image_table)
 
         # Test "get".
         assert sample.file_name == "sample1.png"
@@ -55,28 +56,34 @@ class TestImageSample:
         assert sample.created_at == image_table.created_at
         assert sample.updated_at == image_table.updated_at
 
-    def test_basic_fields_set(self, mocker: MockerFixture, persistent_session: Session) -> None:
+    @pytest.mark.parametrize(
+        ("field", "value"),
+        [
+            ("file_name", "sample1.png"),
+            ("file_path_abs", "/new/path/sample1.png"),
+            ("width", 1000),
+            ("height", 500),
+            ("created_at", datetime(2026, 1, 2, tzinfo=timezone.utc)),
+            ("updated_at", datetime(2026, 1, 3, tzinfo=timezone.utc)),
+        ],
+    )
+    def test_basic_fields_set(
+        self, mocker: MockerFixture, persistent_session: Session, field: str, value: object
+    ) -> None:
         collection = create_collection(session=persistent_session)
         image_table = create_image(
             session=persistent_session,
             collection_id=collection.collection_id,
         )
-        sample = ImageSample(inner=image_table)
+        sample = to_image_sample(session=persistent_session, image=image_table)
         spy_update_fields = mocker.spy(active_transport.get_transport().samples, "update_fields")
 
-        sample.file_name = "sample1.png"
-        sample.width = 1000
+        setattr(sample, field, value)
 
-        assert spy_update_fields.call_count == 2
-        assert (sample.file_name, sample.width) == ("sample1.png", 1000)
-        assert image_table not in persistent_session.dirty
-        persistent_session.expire_all()
-        new_image_table = image_resolver.get_by_id(
-            session=persistent_session, sample_id=sample.sample_id
+        spy_update_fields.assert_called_once_with(
+            sample_type=SampleType.IMAGE, sample_fields=[(sample.sample_id, {field: value})]
         )
-        assert new_image_table is not None
-        assert new_image_table.file_name == "sample1.png"
-        assert new_image_table.width == 1000
+        assert getattr(sample, field) == value
 
     def test_basic_fields_set__in_batch(
         self, mocker: MockerFixture, persistent_session: Session
@@ -86,7 +93,7 @@ class TestImageSample:
             session=persistent_session,
             collection_id=collection.collection_id,
         )
-        sample = ImageSample(inner=image_table)
+        sample = to_image_sample(session=persistent_session, image=image_table)
         spy_update_fields = mocker.spy(active_transport.get_transport().samples, "update_fields")
 
         with sample_writes.batch(transport=active_transport.get_transport()):
@@ -108,7 +115,7 @@ class TestImageSample:
             session=session,
             collection_id=collection.collection_id,
         )
-        sample = ImageSample(inner=image_table)
+        sample = to_image_sample(session=session, image=image_table)
 
         # Test adding a tag.
         assert sample.tags == set()
@@ -127,7 +134,7 @@ class TestImageSample:
             session=session,
             collection_id=collection.collection_id,
         )
-        sample = ImageSample(inner=image_table)
+        sample = to_image_sample(session=session, image=image_table)
 
         # Add some tags first
         sample.add_tag("tag1")
@@ -159,7 +166,7 @@ class TestImageSample:
             session=session,
             collection_id=collection.collection_id,
         )
-        sample = ImageSample(inner=image_table)
+        sample = to_image_sample(session=session, image=image_table)
 
         # Test empty tags
         assert sample.tags == set()
@@ -177,7 +184,7 @@ class TestImageSample:
             session=session,
             collection_id=collection.collection_id,
         )
-        sample = ImageSample(inner=image_table)
+        sample = to_image_sample(session=session, image=image_table)
 
         # Test setting tags from empty to multiple
         sample.tags = {"tag1", "tag2", "tag3"}
@@ -199,7 +206,7 @@ class TestImageSample:
             session=session,
             collection_id=collection.collection_id,
         )
-        sample = ImageSample(inner=image_table)
+        sample = to_image_sample(session=session, image=image_table)
 
         # Test getting from empty metadata
         assert sample.metadata["nonexistent"] is None
@@ -232,7 +239,7 @@ class TestImageSample:
             session=session,
             collection_id=collection.collection_id,
         )
-        sample = ImageSample(inner=image_table)
+        sample = to_image_sample(session=session, image=image_table)
 
         # Initial metadata
         sample.metadata["key1"] = "val1"
@@ -262,8 +269,8 @@ class TestImageSample:
             collection_id=collection.collection_id,
             file_path_abs="/path/to/sample2.png",
         )
-        sample1 = ImageSample(inner=image_table1)
-        sample2 = ImageSample(inner=image_table2)
+        sample1 = to_image_sample(session=session, image=image_table1)
+        sample2 = to_image_sample(session=session, image=image_table2)
 
         # Set the initial value to a string
         sample1.metadata["key"] = "string_value"
@@ -284,7 +291,7 @@ class TestImageSample:
             session=session,
             collection_id=collection.collection_id,
         )
-        sample = ImageSample(inner=image_table)
+        sample = to_image_sample(session=session, image=image_table)
 
         sample.add_caption(text="caption3")
         assert sample.captions == ["caption3"]
@@ -300,7 +307,7 @@ class TestImageSample:
             session=session,
             collection_id=collection.collection_id,
         )
-        sample = ImageSample(inner=image_table)
+        sample = to_image_sample(session=session, image=image_table)
 
         sample.add_captions(captions=["bright", "day", "city"])
         assert sample.captions == ["bright", "day", "city"]
@@ -313,7 +320,7 @@ class TestImageSample:
             session=session,
             collection_id=collection.collection_id,
         )
-        sample = ImageSample(inner=image_table)
+        sample = to_image_sample(session=session, image=image_table)
 
         sample.captions = ["caption1", "caption2"]
         assert sorted(sample.captions) == ["caption1", "caption2"]
@@ -335,7 +342,7 @@ class TestImageSample:
             root_collection_id=collection.collection_id,
             label_name="zebra",
         )
-        image = ImageSample(inner=image_table)
+        image = to_image_sample(session=persistent_session, image=image_table)
         create_annotation(
             session=persistent_session,
             collection_id=collection.collection_id,
@@ -368,7 +375,7 @@ class TestImageSample:
             root_collection_id=collection.collection_id,
             label_name="cat",
         )
-        image = ImageSample(inner=image_table)
+        image = to_image_sample(session=persistent_session, image=image_table)
         create_annotation(
             session=persistent_session,
             collection_id=collection.collection_id,
@@ -410,7 +417,7 @@ class TestImageSample:
             root_collection_id=collection.collection_id,
             label_name="cat",
         )
-        image = ImageSample(inner=image_table)
+        image = to_image_sample(session=persistent_session, image=image_table)
         create_annotation(
             session=persistent_session,
             collection_id=collection.collection_id,
@@ -440,7 +447,7 @@ class TestImageSample:
             root_collection_id=collection.collection_id,
             label_name="cat",
         )
-        image = ImageSample(inner=image_table)
+        image = to_image_sample(session=persistent_session, image=image_table)
         create_annotation(
             session=persistent_session,
             collection_id=collection.collection_id,
@@ -484,7 +491,7 @@ class TestImageSample:
             session=session,
             collection_id=collection.collection_id,
         )
-        image = ImageSample(inner=image_table)
+        image = to_image_sample(session=session, image=image_table)
 
         # Add classification annotation.
         annotation_create = CreateClassification(
@@ -508,7 +515,7 @@ class TestImageSample:
             session=session,
             collection_id=collection.collection_id,
         )
-        image = ImageSample(inner=image_table)
+        image = to_image_sample(session=session, image=image_table)
 
         # Add object detection annotation.
         annotation_create = CreateObjectDetection(
@@ -540,7 +547,7 @@ class TestImageSample:
             session=session,
             collection_id=collection.collection_id,
         )
-        image = ImageSample(inner=image_table)
+        image = to_image_sample(session=session, image=image_table)
 
         # Add segmentation mask annotation.
         annotation_create = CreateSegmentationMask(
@@ -570,8 +577,9 @@ class TestImageSample:
     def test_object_detection_annotation__set_box(self) -> None:
         session = db_manager.persistent_session()
         collection = create_collection(session=session)
-        image = ImageSample(
-            inner=create_image(session=session, collection_id=collection.collection_id)
+        image = to_image_sample(
+            session=session,
+            image=create_image(session=session, collection_id=collection.collection_id),
         )
         image.add_annotation(CreateObjectDetection(class_name="cat", x=1, y=2, width=3, height=4))
         (annotation,) = image.annotations
@@ -585,8 +593,9 @@ class TestImageSample:
     def test_segmentation_mask_annotation__set_segmentation_mask(self) -> None:
         session = db_manager.persistent_session()
         collection = create_collection(session=session)
-        image = ImageSample(
-            inner=create_image(session=session, collection_id=collection.collection_id)
+        image = to_image_sample(
+            session=session,
+            image=create_image(session=session, collection_id=collection.collection_id),
         )
         image.add_annotation(
             CreateSegmentationMask(
@@ -604,8 +613,9 @@ class TestImageSample:
     def test_add_annotation_polygon(self) -> None:
         session = db_manager.persistent_session()
         collection = create_collection(session=session)
-        image = ImageSample(
-            inner=create_image(session=session, collection_id=collection.collection_id)
+        image = to_image_sample(
+            session=session,
+            image=create_image(session=session, collection_id=collection.collection_id),
         )
 
         image.add_annotation(
@@ -632,8 +642,9 @@ class TestImageSample:
     def test_polygon_annotation__box_is_read_only(self) -> None:
         session = db_manager.persistent_session()
         collection = create_collection(session=session)
-        image = ImageSample(
-            inner=create_image(session=session, collection_id=collection.collection_id)
+        image = to_image_sample(
+            session=session,
+            image=create_image(session=session, collection_id=collection.collection_id),
         )
         image.add_annotation(CreatePolygon(class_name="cat", polygons=[[(0, 0), (4, 0), (4, 4)]]))
         (annotation,) = image.annotations
@@ -647,8 +658,9 @@ class TestImageSample:
     def test_polygon_annotation__set_polygons(self) -> None:
         session = db_manager.persistent_session()
         collection = create_collection(session=session)
-        image = ImageSample(
-            inner=create_image(session=session, collection_id=collection.collection_id)
+        image = to_image_sample(
+            session=session,
+            image=create_image(session=session, collection_id=collection.collection_id),
         )
         image.add_annotation(CreatePolygon(class_name="cat", polygons=[[(0, 0), (4, 0), (4, 4)]]))
         (annotation,) = image.annotations
@@ -663,8 +675,9 @@ class TestImageSample:
     def test_polygon_annotation__set_invalid_polygons(self) -> None:
         session = db_manager.persistent_session()
         collection = create_collection(session=session)
-        image = ImageSample(
-            inner=create_image(session=session, collection_id=collection.collection_id)
+        image = to_image_sample(
+            session=session,
+            image=create_image(session=session, collection_id=collection.collection_id),
         )
         image.add_annotation(CreatePolygon(class_name="cat", polygons=[[(0, 0), (4, 0), (4, 4)]]))
         (annotation,) = image.annotations
@@ -684,7 +697,7 @@ class TestImageSample:
             session=session,
             collection_id=collection.collection_id,
         )
-        image = ImageSample(inner=image_table)
+        image = to_image_sample(session=session, image=image_table)
 
         # Add multiple annotations.
         annotations_create: list[CreateAnnotation] = [
@@ -721,7 +734,7 @@ class TestImageSample:
             session=session,
             collection_id=collection.collection_id,
         )
-        image = ImageSample(inner=image_table)
+        image = to_image_sample(session=session, image=image_table)
 
         # Add annotations with and without an explicit annotation source.
         image.add_annotation(CreateClassification(class_name="cat", confidence=0.75))
@@ -749,7 +762,7 @@ class TestImageSample:
             session=session,
             collection_id=collection.collection_id,
         )
-        image = ImageSample(inner=image_table)
+        image = to_image_sample(session=session, image=image_table)
 
         # Reusing the same source name appends to the same source.
         image.add_annotations(
@@ -770,7 +783,7 @@ class TestImageSample:
         session = db_manager.persistent_session()
         collection = create_collection(session=session)
         image_table = create_image(session=session, collection_id=collection.collection_id)
-        image = ImageSample(inner=image_table)
+        image = to_image_sample(session=session, image=image_table)
         label = AnnotationLabelView(
             dataset_id=collection.dataset_id,
             annotation_label_name="cat",
@@ -809,7 +822,7 @@ class TestImageSample:
             session=session,
             collection_id=collection.collection_id,
         )
-        image = ImageSample(inner=image_table)
+        image = to_image_sample(session=session, image=image_table)
 
         # Add an annotation.
         annotation_create = CreateClassification(
@@ -837,7 +850,7 @@ class TestImageSample:
             session=session,
             collection_id=collection.collection_id,
         )
-        image = ImageSample(inner=image_table)
+        image = to_image_sample(session=session, image=image_table)
         gt_collection = collection_resolver.create(
             session=session,
             collection=CollectionCreate(
@@ -880,7 +893,7 @@ class TestImageSample:
             session=session,
             collection_id=collection.collection_id,
         )
-        image = ImageSample(inner=image_table)
+        image = to_image_sample(session=session, image=image_table)
         image.add_annotation(
             CreateClassification(class_name="cat"),
             annotation_source="gt",

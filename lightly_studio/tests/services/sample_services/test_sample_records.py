@@ -241,6 +241,19 @@ def test_to_records__no_rows(db_session: Session) -> None:
     assert records == []
 
 
+def test_to_image_records(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    tag = create_tag(session=db_session, collection_id=collection_id)
+    image = create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.png")
+    tag_resolver.add_tag_to_sample(session=db_session, tag_id=tag.tag_id, sample=image.sample)
+
+    records = sample_records.to_image_records(
+        session=db_session, rows=[image], include=[SampleInclude.TAGS]
+    )
+
+    assert [(record.file_path_abs, record.tags) for record in records] == [("/a.png", [tag.name])]
+
+
 def _count_statements(session: Session, rows: list[VideoFrameTable]) -> int:
     statements: list[str] = []
     engine = session.get_bind()

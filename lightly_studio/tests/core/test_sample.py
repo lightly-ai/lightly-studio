@@ -12,7 +12,6 @@ from lightly_studio.core import sample, sample_writes
 from lightly_studio.core.annotation import CreateClassification
 from lightly_studio.core.annotation.annotation import Annotation
 from lightly_studio.core.annotation.classification import ClassificationAnnotation
-from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.sample import Sample
 from lightly_studio.database import db_manager
 from lightly_studio.metadata.gps_coordinate import GPSCoordinate
@@ -22,7 +21,7 @@ from lightly_studio.models.caption import CaptionView
 from lightly_studio.models.sample_query import MetadataRecord, SampleRecord
 from lightly_studio.transport import active_transport
 from tests.core.annotation import helpers
-from tests.helpers_resolvers import create_collection, create_image
+from tests.helpers_resolvers import create_collection, create_image, to_image_sample
 
 SAMPLE_ID = UUID("00000000-0000-0000-0000-000000000003")
 COLLECTION_ID = UUID("00000000-0000-0000-0000-000000000004")
@@ -79,7 +78,7 @@ class TestSample:
     def test_tags__read_in_batch(self, persistent_session: Session) -> None:
         collection = create_collection(session=persistent_session)
         image = create_image(session=persistent_session, collection_id=collection.collection_id)
-        image_sample = ImageSample(inner=image)
+        image_sample = to_image_sample(session=persistent_session, image=image)
 
         with sample_writes.batch(transport=active_transport.get_transport()):
             image_sample.add_tag("cat")
@@ -129,20 +128,20 @@ class TestSample:
     def test_tags__set_after_add_tag_in_batch(self, persistent_session: Session) -> None:
         collection = create_collection(session=persistent_session)
         image = create_image(session=persistent_session, collection_id=collection.collection_id)
-        image_sample = ImageSample(inner=image)
+        image_sample = to_image_sample(session=persistent_session, image=image)
         assert image_sample.tags == set()
 
         with sample_writes.batch(transport=active_transport.get_transport()):
             image_sample.add_tag("cat")
             image_sample.tags = ["cat"]
 
-        assert ImageSample(inner=image).tags == {"cat"}
+        assert to_image_sample(session=persistent_session, image=image).tags == {"cat"}
         assert image_sample.tags == {"cat"}
 
     def test_tags__set_empty_after_remove_tag_in_batch(self, persistent_session: Session) -> None:
         collection = create_collection(session=persistent_session)
         image = create_image(session=persistent_session, collection_id=collection.collection_id)
-        image_sample = ImageSample(inner=image)
+        image_sample = to_image_sample(session=persistent_session, image=image)
         image_sample.add_tag("cat")
         assert image_sample.tags == {"cat"}
 
@@ -150,7 +149,7 @@ class TestSample:
             image_sample.remove_tag("cat")
             image_sample.tags = []
 
-        assert ImageSample(inner=image).tags == set()
+        assert to_image_sample(session=persistent_session, image=image).tags == set()
         assert image_sample.tags == set()
 
     def test_add_tag__write_fails(self, mocker: MockerFixture) -> None:
@@ -165,7 +164,7 @@ class TestSample:
     def test_add_tag__batch_fails(self, persistent_session: Session) -> None:
         collection = create_collection(session=persistent_session)
         image = create_image(session=persistent_session, collection_id=collection.collection_id)
-        image_sample = ImageSample(inner=image)
+        image_sample = to_image_sample(session=persistent_session, image=image)
         assert image_sample.tags == set()
 
         def add_tag_and_fail() -> None:
@@ -197,7 +196,7 @@ class TestSample:
     def test_captions__read_in_batch(self, persistent_session: Session) -> None:
         collection = create_collection(session=persistent_session)
         image = create_image(session=persistent_session, collection_id=collection.collection_id)
-        image_sample = ImageSample(inner=image)
+        image_sample = to_image_sample(session=persistent_session, image=image)
 
         with sample_writes.batch(transport=active_transport.get_transport()):
             image_sample.add_caption("a cat")
@@ -289,7 +288,7 @@ class TestSample:
     def test_sample_table(self, persistent_session: Session) -> None:
         collection = create_collection(session=persistent_session)
         image = create_image(session=persistent_session, collection_id=collection.collection_id)
-        image_sample = ImageSample(inner=image)
+        image_sample = to_image_sample(session=persistent_session, image=image)
 
         with pytest.warns(DeprecationWarning, match="sample_table is deprecated"):
             sample_table = image_sample.sample_table
@@ -362,7 +361,7 @@ class TestSampleMetadata:
     def test_getitem__read_in_batch(self, persistent_session: Session) -> None:
         collection = create_collection(session=persistent_session)
         image = create_image(session=persistent_session, collection_id=collection.collection_id)
-        image_sample = ImageSample(inner=image)
+        image_sample = to_image_sample(session=persistent_session, image=image)
 
         with sample_writes.batch(transport=active_transport.get_transport()):
             image_sample.metadata["weather"] = "sunny"
@@ -373,7 +372,7 @@ class TestSampleMetadata:
     def test_update__batch_fails(self, persistent_session: Session) -> None:
         collection = create_collection(session=persistent_session)
         image = create_image(session=persistent_session, collection_id=collection.collection_id)
-        image_sample = ImageSample(inner=image)
+        image_sample = to_image_sample(session=persistent_session, image=image)
         assert image_sample.metadata["weather"] is None
 
         def set_metadata_and_fail() -> None:

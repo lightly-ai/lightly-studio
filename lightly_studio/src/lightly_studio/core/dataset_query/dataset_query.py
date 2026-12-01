@@ -22,11 +22,16 @@ from lightly_studio.models.collection import (
     CollectionWithoutChildrenView,
     SampleType,
 )
-from lightly_studio.models.sample_query import SampleQueryRequest
+from lightly_studio.models.sample_query import (
+    DEFAULT_PAGE_SIZE,
+    SampleQueryRequest,
+)
+from lightly_studio.resolvers.sample_resolver.get_rows_by_ids import SampleRow
 from lightly_studio.sampling.sample import SampleIdSnapshot, Sampling
-from lightly_studio.services.sample_services import dataset_query_service
+from lightly_studio.services.sample_services import dataset_query_service, sample_records
 from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
 from lightly_studio.transport import active_transport
+from lightly_studio.utils import batching
 
 _SliceType = slice  # to avoid shadowing built-in slice in type annotations
 
@@ -331,14 +336,26 @@ class DatasetQuery(Generic[T]):
             )
             yield from cast(Iterator[T], samples)
             return
-        tables = dataset_query_service.get_samples(
-            session=self.session,
+        if self.dataset.sample_type == SampleType.IMAGE:
+            yield from cast(Iterator[T], self._iter_sql_images())
+            return
+        for row in self._sql_rows():
+            yield self._sample_class(row)  # type: ignore[arg-type]
+
+    def iter_sample_ids(self) -> Iterator[UUID]:
+        """Iterate over the IDs of the query results, without the data of the samples."""
+        request = self._transport_request()
+        if request is None:
+            for row in self._sql_rows():
+                yield row.sample_id
+            return
+        samples = transport_query.iter_samples(
             collection_id=self.dataset.collection_id,
-            sample_type=self.dataset.sample_type,
-            query=self._sql_query(),
+            request=request.model_copy(update={"include": []}),
+            limit=self.slice_limit,
         )
-        for table in tables:
-            yield self._sample_class(table)  # type: ignore[arg-type]
+        for sample in samples:
+            yield sample.sample_id
 
     def _transport_request(self) -> SampleQueryRequest | None:
         """Get the request for the transport, or None to use SQL."""
@@ -349,6 +366,26 @@ class DatasetQuery(Generic[T]):
             filters_sample_ids=self._sample_ids_subquery is not None,
             offset=self._offset,
         )
+
+    def _sql_rows(self) -> Sequence[SampleRow]:
+        return dataset_query_service.get_samples(
+            session=self.session,
+            collection_id=self.dataset.collection_id,
+            sample_type=self.dataset.sample_type,
+            query=self._sql_query(),
+        )
+
+    def _iter_sql_images(self) -> Iterator[ImageSample]:
+        images = dataset_query_service.get_images(
+            session=self.session, collection_id=self.dataset.collection_id, query=self._sql_query()
+        )
+        # Load the included data of a page of samples at once, not for each sample.
+        for page in batching.batched(items=images, batch_size=DEFAULT_PAGE_SIZE):
+            records = sample_records.to_image_records(
+                session=self.session, rows=page, include=transport_query.ITER_INCLUDE
+            )
+            for record in records:
+                yield ImageSample(record=record)
 
     def _build_request(self, order_by: Sequence[OrderByExpression]) -> SampleQueryRequest | None:
         # The transport cannot use the session of the query.
@@ -398,7 +435,7 @@ class DatasetQuery(Generic[T]):
         active_transport.get_transport().tags.add_to_samples(
             collection_id=self.dataset.collection_id,
             tag_name=tag_name,
-            sample_ids=[sample.sample_id for sample in self],
+            sample_ids=list(self.iter_sample_ids()),
         )
 
     def split(self, tag_sizes: Mapping[str, int], seed: int | None = None) -> dict[str, int]:
@@ -419,7 +456,7 @@ class DatasetQuery(Generic[T]):
             raise ValueError("Splitting is only supported for image and video datasets.")
         return active_transport.get_transport().tags.split_samples(
             collection_id=self.dataset.collection_id,
-            sample_ids=[sample.sample_id for sample in self],
+            sample_ids=list(self.iter_sample_ids()),
             tag_sizes=tag_sizes,
             seed=seed,
         )
@@ -439,7 +476,5 @@ class DatasetQuery(Generic[T]):
             return Sampling(
                 dataset_id=self.dataset.collection_id, samples=request, limit=self.slice_limit
             )
-        snapshot = SampleIdSnapshot(
-            session=self.session, sample_ids=[sample.sample_id for sample in self]
-        )
+        snapshot = SampleIdSnapshot(session=self.session, sample_ids=list(self.iter_sample_ids()))
         return Sampling(dataset_id=self.dataset.collection_id, samples=snapshot, limit=None)

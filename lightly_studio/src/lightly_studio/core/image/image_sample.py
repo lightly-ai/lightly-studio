@@ -1,12 +1,10 @@
 """Definition of ImageSample class, representing a dataset image sample."""
 
-from sqlmodel import col
+from datetime import datetime
 
-from lightly_studio.core import sample
-from lightly_studio.core.db_field import DBField
 from lightly_studio.core.sample import Sample
 from lightly_studio.models.collection import SampleType
-from lightly_studio.models.image import ImageTable
+from lightly_studio.models.sample_query import ImageSampleRecord
 
 
 class ImageSample(Sample):
@@ -19,47 +17,72 @@ class ImageSample(Sample):
     print(f"Sample width: {sample.width}")
     print(f"Sample height: {sample.height}")
     ```
+
+    The fields are a local copy. A read of a field sees a new value at once, also in a
+    `with dataset.batch():` block. In remote mode, setting a field is not supported yet.
     """
 
     sample_type = SampleType.IMAGE
+    _record: ImageSampleRecord
 
-    file_name = DBField(col(ImageTable.file_name))
-    """Image file name"""
-    _width = DBField(col(ImageTable.width))
-    """Image width (px)"""
-    _height = DBField(col(ImageTable.height))
-    """Image height (px)"""
-    file_path_abs = DBField(col(ImageTable.file_path_abs))
-    """Absolute path to image"""
-
-    created_at = DBField(col(ImageTable.created_at))
-    """Creation timestamp"""
-    updated_at = DBField(col(ImageTable.updated_at))
-    """Timestamp of the latest update"""
-
-    def __init__(self, inner: ImageTable) -> None:
+    def __init__(self, record: ImageSampleRecord) -> None:
         """Initialize the Sample.
 
         Args:
-            inner: The ImageTable SQLAlchemy model instance.
+            record: The sample data. Data that the record does not include is loaded on demand.
         """
-        self.inner = inner
-        super().__init__(record=sample.record_from_sample_table(sample_table=inner.sample))
+        super().__init__(record=record)
+
+    @property
+    def file_name(self) -> str:
+        """Image file name."""
+        return self._record.file_name
+
+    @file_name.setter
+    def file_name(self, value: str) -> None:
+        self._set_field(name="file_name", value=value)
+
+    @property
+    def file_path_abs(self) -> str:
+        """Absolute path to image."""
+        return self._record.file_path_abs
+
+    @file_path_abs.setter
+    def file_path_abs(self, value: str) -> None:
+        self._set_field(name="file_path_abs", value=value)
 
     @property
     def width(self) -> int:
         """Image width in pixels."""
-        return self._width
+        return self._record.width
 
     @width.setter
     def width(self, value: int) -> None:
-        self._width = value
+        self._set_field(name="width", value=value)
 
     @property
     def height(self) -> int:
         """Image height in pixels."""
-        return self._height
+        return self._record.height
 
     @height.setter
     def height(self, value: int) -> None:
-        self._height = value
+        self._set_field(name="height", value=value)
+
+    @property
+    def created_at(self) -> datetime:
+        """Creation timestamp."""
+        return self._record.created_at
+
+    @created_at.setter
+    def created_at(self, value: datetime) -> None:
+        self._set_field(name="created_at", value=value)
+
+    @property
+    def updated_at(self) -> datetime:
+        """Timestamp of the latest update."""
+        return self._record.updated_at
+
+    @updated_at.setter
+    def updated_at(self, value: datetime) -> None:
+        self._set_field(name="updated_at", value=value)

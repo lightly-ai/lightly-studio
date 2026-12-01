@@ -39,7 +39,7 @@ class TransportImageDatasetEvaluate(ImageDatasetEvaluate):
             session=session,
             collection_id=collection_id,
             # A generator, so the dataset scan runs only when the SQL path reads sample_ids.
-            sample_ids=(sample.sample_id for sample in query),
+            sample_ids=query.iter_sample_ids(),
         )
         self._query = query
 
