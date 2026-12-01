@@ -1216,31 +1216,43 @@ def test_metrics__run_from_another_dataset_raises(
 def test_sample_metrics(
     patch_collection: None,  # noqa: ARG001
 ) -> None:
-    """Returns the metric values of each sample of the run."""
+    """Returns the metric values of each sample of the run, ordered by sample ID and metric name."""
     dataset = ImageDataset.create(name="test_dataset")
     session = db_manager.persistent_session()
     label = create_annotation_label(session=session, root_collection_id=dataset.collection_id)
-    image = create_image(session=session, collection_id=dataset.collection_id)
-    _create_gt_and_pred_collections(session=session, collection_id=dataset.collection_id)
-    for source_name in ("gt", "pred"):
-        create_annotation(
+    images = [
+        create_image(
             session=session,
             collection_id=dataset.collection_id,
-            sample_id=image.sample_id,
-            annotation_label_id=label.annotation_label_id,
-            annotation_data=CAT_GT_BOX,
-            annotation_collection_name=source_name,
+            file_path_abs=f"/path/to/{name}.png",
         )
+        for name in ("image_a", "image_b")
+    ]
+    _create_gt_and_pred_collections(session=session, collection_id=dataset.collection_id)
+    for image in images:
+        for source_name in ("gt", "pred"):
+            create_annotation(
+                session=session,
+                collection_id=dataset.collection_id,
+                sample_id=image.sample_id,
+                annotation_label_id=label.annotation_label_id,
+                annotation_data=CAT_GT_BOX,
+                annotation_collection_name=source_name,
+            )
     result = dataset.evaluate().object_detection(
         name="run-1", gt_annotation_source="gt", pred_annotation_source="pred"
     )
 
     sample_metrics = dataset.evaluate().sample_metrics(run_id=result.evaluation_run_id)
 
-    assert sorted(sample_metrics, key=lambda metric: metric.metric_name) == [
-        EvaluationSampleMetricView(sample_id=image.sample_id, metric_name="fn", value=0.0),
-        EvaluationSampleMetricView(sample_id=image.sample_id, metric_name="fp", value=0.0),
-        EvaluationSampleMetricView(sample_id=image.sample_id, metric_name="tp", value=1.0),
+    first_id, second_id = sorted(image.sample_id for image in images)
+    assert sample_metrics == [
+        EvaluationSampleMetricView(sample_id=first_id, metric_name="fn", value=0.0),
+        EvaluationSampleMetricView(sample_id=first_id, metric_name="fp", value=0.0),
+        EvaluationSampleMetricView(sample_id=first_id, metric_name="tp", value=1.0),
+        EvaluationSampleMetricView(sample_id=second_id, metric_name="fn", value=0.0),
+        EvaluationSampleMetricView(sample_id=second_id, metric_name="fp", value=0.0),
+        EvaluationSampleMetricView(sample_id=second_id, metric_name="tp", value=1.0),
     ]
 
 

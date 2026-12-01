@@ -289,7 +289,7 @@ class TestLocalComputeTransport:
             collection_id=collection_id, run_id=run_id
         )
 
-        assert sorted((metric.metric_name, metric.value) for metric in sample_metrics) == [
+        assert [(metric.metric_name, metric.value) for metric in sample_metrics] == [
             ("fn", 0.0),
             ("fp", 0.0),
             ("tp", 1.0),
