@@ -11,11 +11,14 @@ from lightly_studio import api_compatibility
 from lightly_studio.api.routes.api import version
 from lightly_studio.api.routes.api.status import HTTP_STATUS_OK
 
+API_VERSION = 7
+MIN_CLIENT_VERSION = "1.2.0"
+
 
 @pytest.fixture(autouse=True)
 def _patch_api_compatibility(mocker: MockerFixture) -> None:
-    mocker.patch.object(api_compatibility, "API_VERSION", 7)
-    mocker.patch.object(api_compatibility, "MIN_CLIENT_VERSION", "1.2.0")
+    mocker.patch.object(api_compatibility, "API_VERSION", API_VERSION)
+    mocker.patch.object(api_compatibility, "MIN_CLIENT_VERSION", MIN_CLIENT_VERSION)
 
 
 def test_get_version(test_client: TestClient, mocker: MockerFixture, tmp_path: Path) -> None:
@@ -32,8 +35,8 @@ def test_get_version(test_client: TestClient, mocker: MockerFixture, tmp_path: P
         "version": "1.2.3",
         "git_sha": "abc1234",
         "is_tagged_commit": True,
-        "api_version": 7,
-        "min_client_version": "1.2.0",
+        "api_version": API_VERSION,
+        "min_client_version": MIN_CLIENT_VERSION,
     }
 
 
@@ -49,6 +52,6 @@ def test_get_version_falls_back_to_not_available(
         "version": "version not available",
         "git_sha": "version not available",
         "is_tagged_commit": False,
-        "api_version": 7,
-        "min_client_version": "1.2.0",
+        "api_version": API_VERSION,
+        "min_client_version": MIN_CLIENT_VERSION,
     }
