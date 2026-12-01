@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.status import HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.database.db_manager import SessionDep
@@ -25,7 +27,11 @@ def v1_read_tag_by_name(session: SessionDep, collection_id: UUID, name: str) -> 
     return tag
 
 
-@tags_router.post("/collections/{collection_id}/tags:add", status_code=HTTP_STATUS_NO_CONTENT)
+@tags_router.post(
+    "/collections/{collection_id}/tags:add",
+    status_code=HTTP_STATUS_NO_CONTENT,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
+)
 def v1_add_tag_to_samples(session: SessionDep, collection_id: UUID, body: TagSamplesBody) -> None:
     """Add a tag to samples. Create the tag if it does not exist."""
     collections.get_collection(session=session, collection_id=collection_id)
@@ -37,7 +43,11 @@ def v1_add_tag_to_samples(session: SessionDep, collection_id: UUID, body: TagSam
     )
 
 
-@tags_router.post("/collections/{collection_id}/tags:remove", status_code=HTTP_STATUS_NO_CONTENT)
+@tags_router.post(
+    "/collections/{collection_id}/tags:remove",
+    status_code=HTTP_STATUS_NO_CONTENT,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
+)
 def v1_remove_tag_from_samples(
     session: SessionDep, collection_id: UUID, body: TagSamplesBody
 ) -> None:

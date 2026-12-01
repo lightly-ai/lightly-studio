@@ -2,6 +2,7 @@ import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import { useAnnotationLabels, useCreateAnnotation, useDeleteAnnotation } from '$lib/hooks';
 import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
 import { addAnnotationCreateToUndoStack } from '$lib/services/addAnnotationCreateToUndoStack';
+import { buildAnnotationShapeInput } from '$lib/services/buildAnnotationShapeInput';
 import { get, writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 
@@ -34,9 +35,7 @@ export const useCopyAnnotationToSource = (getParams: () => Params) => {
                 annotation_type: annotation.annotation_type,
                 annotation_collection_name: sourceName,
                 parent_sample_id: annotation.parent_sample_id,
-                ...annotation.object_detection_details,
-                ...annotation.segmentation_details,
-                polygons: annotation.polygon_details?.polygons
+                ...buildAnnotationShapeInput(annotation)
             });
             addAnnotationCreateToUndoStack({
                 annotation: created,

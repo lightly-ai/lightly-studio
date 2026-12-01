@@ -7,8 +7,7 @@ from uuid import UUID
 import pytest
 
 from lightly_studio.core.image.image_dataset import ImageDataset
-from lightly_studio.core.image.image_sample import ImageSample
-from tests.helpers_resolvers import create_image
+from tests.helpers_resolvers import create_image, to_image_sample
 
 
 @pytest.mark.usefixtures("patch_collection")
@@ -20,7 +19,10 @@ def test_update_metadata() -> None:
     img2 = create_image(
         session=dataset.session, collection_id=dataset.collection_id, file_path_abs="img2.jpg"
     )
-    samples = [ImageSample(img1), ImageSample(img2)]
+    samples = [
+        to_image_sample(session=dataset.session, image=img1),
+        to_image_sample(session=dataset.session, image=img2),
+    ]
 
     samples[0].metadata["key1"] = "value_to_overwrite"
     sample_metadata: list[tuple[UUID, Mapping[str, Any]]] = [

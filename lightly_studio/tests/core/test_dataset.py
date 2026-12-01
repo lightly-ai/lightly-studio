@@ -1,15 +1,20 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from uuid import UUID
 
 import pytest
 from pytest_mock import MockerFixture
 
 from lightly_studio import ImageDataset
+from lightly_studio.core import sample_writes
+from lightly_studio.core.annotation import CreateClassification
 from lightly_studio.core.annotation.object_detection import ObjectDetectionAnnotation
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
 from lightly_studio.core.dataset_query.order_by import OrderByField
+from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.video.video_dataset import VideoDataset
+from lightly_studio.core.video.video_sample import VideoSample
 from lightly_studio.database import db_manager
 from lightly_studio.embed.embedder_registry import EmbedderRegistry, NoEmbedderReason
 from lightly_studio.models.collection import (
@@ -31,6 +36,7 @@ from tests.helpers_resolvers import (
     create_samples_with_embeddings,
     create_tag,
 )
+from tests.resolvers.video.helpers import VideoStub, create_video
 
 
 class TestDataset:
@@ -238,6 +244,39 @@ class TestDataset:
         assert out_sample2.sample_id == image2.sample_id
         assert out_sample2.file_name == "image2.jpg"
 
+    def test_get_sample__video(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        dataset = VideoDataset.create(name="test_dataset")
+        video = create_video(
+            session=dataset.session,
+            collection_id=dataset.collection_id,
+            video=VideoStub(path="/path/to/video1.mp4", fps=25.0),
+        )
+
+        sample = dataset.get_sample(sample_id=video.sample_id)
+
+        assert isinstance(sample, VideoSample)
+        assert sample.sample_id == video.sample_id
+        assert sample.file_name == "video1.mp4"
+        assert sample.fps == 25.0
+
+    def test_get_sample__other_sample_type(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        dataset = VideoDataset.create(name="test_dataset")
+        image_collection = create_collection(session=dataset.session)
+        image = create_image(
+            session=dataset.session,
+            collection_id=image_collection.collection_id,
+            file_path_abs="/path/to/image1.jpg",
+        )
+
+        with pytest.raises(IndexError, match="No sample found"):
+            dataset.get_sample(sample_id=image.sample_id)
+
     def test_update_sample(
         self,
         patch_collection: None,  # noqa: ARG002
@@ -269,6 +308,37 @@ class TestDataset:
         # Assert that an error is raised when trying to get a non-existent sample by file_path
         with pytest.raises(IndexError, match=f"No sample found for sample_id: {sample_id_mod}"):
             _ = dataset.get_sample(sample_id=sample_id_mod)
+
+    @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+    def test_get_sample__transport(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        connect_transport: Callable[[], None],
+    ) -> None:
+        session = db_manager.persistent_session()
+        collection_id = ImageDataset.create(name="my_dataset").collection_id
+        image = create_image(
+            session=session, collection_id=collection_id, file_path_abs="/a.png", width=200
+        )
+        connect_transport()
+        dataset = ImageDataset.load(name="my_dataset")
+
+        sample = dataset.get_sample(sample_id=image.sample_id)
+
+        assert (sample.sample_id, sample.file_name, sample.width) == (image.sample_id, "a.png", 200)
+
+    @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+    def test_get_sample__transport_not_found(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        connect_transport: Callable[[], None],
+    ) -> None:
+        ImageDataset.create(name="my_dataset")
+        connect_transport()
+        dataset = ImageDataset.load(name="my_dataset")
+
+        with pytest.raises(IndexError, match="No sample found"):
+            dataset.get_sample(sample_id=UUID(int=1))
 
     def test_query(
         self,
@@ -477,6 +547,130 @@ class TestDataset:
         assert enriched_samples[0].metadata[metadata_name] == 1.0
         assert enriched_samples[2].metadata[metadata_name] == 1.0
 
+    def test_batch(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        mocker: MockerFixture,
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        create_images(
+            db_session=dataset.session,
+            collection_id=dataset.collection_id,
+            images=[ImageStub(path="img0.jpg"), ImageStub(path="img1.jpg")],
+        )
+        tag_transport = active_transport.get_transport().tags
+        add_to_samples = mocker.spy(tag_transport, "add_to_samples")
+
+        with dataset.batch():
+            for sample in dataset:
+                sample.add_tag("reviewed")
+                sample.metadata["score"] = 0.5
+                sample.add_caption("a caption")
+            assert all(sample.tags == set() for sample in dataset)
+
+        add_to_samples.assert_called_once()
+        for sample in dataset:
+            assert sample.tags == {"reviewed"}
+            assert sample.metadata["score"] == 0.5
+            assert sample.captions == ["a caption"]
+
+    def test_batch__annotations(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        mocker: MockerFixture,
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        create_images(
+            db_session=dataset.session,
+            collection_id=dataset.collection_id,
+            images=[ImageStub(path="img0.jpg"), ImageStub(path="img1.jpg")],
+        )
+        for sample in dataset:
+            sample.add_annotation(CreateClassification(class_name="old"))
+        annotation_transport = active_transport.get_transport().annotations
+        create = mocker.spy(annotation_transport, "create")
+        delete = mocker.spy(annotation_transport, "delete")
+
+        with dataset.batch():
+            for sample in dataset:
+                (old_annotation,) = sample.annotations
+                sample.delete_annotation(old_annotation)
+                sample.add_annotation(CreateClassification(class_name="new"))
+
+        create.assert_called_once()
+        delete.assert_called_once()
+        for sample in dataset:
+            assert [annotation.class_name for annotation in sample.annotations] == ["new"]
+
+    def test_batch__tags_setter_after_add_tag(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        sample = _create_sample(dataset=dataset)
+
+        with dataset.batch():
+            sample.add_tag("a")
+            sample.tags = ["b"]
+
+        assert sample.tags == {"b"}
+
+    def test_batch__tags_setter_after_remove_tag(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        sample = _create_sample(dataset=dataset)
+        sample.add_tag("b")
+
+        with dataset.batch():
+            sample.remove_tag("b")
+            sample.tags = ["b"]
+
+        assert sample.tags == {"b"}
+
+    def test_batch__captions_setter_twice(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        sample = _create_sample(dataset=dataset)
+        sample.add_caption("old")
+
+        with dataset.batch():
+            sample.captions = ["a"]
+            sample.captions = ["b"]
+
+        assert sample.captions == ["b"]
+
+    def test_batch__captions_setter_after_add_caption(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        sample = _create_sample(dataset=dataset)
+
+        with dataset.batch():
+            sample.add_caption("x")
+            sample.captions = ["y"]
+
+        assert sample.captions == ["y"]
+
+    def test_batch__resets_single_write_count(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+
+        for _ in range(49):
+            sample_writes.count_single_write()
+        with dataset.batch():
+            pass
+        sample_writes.count_single_write()
+
+        assert not any("dataset.batch()" in record.message for record in caplog.records)
+
 
 def test_generate_embeddings(
     patch_collection: None,  # noqa: ARG001
@@ -558,3 +752,12 @@ def test_generate_embeddings__rerun_embeds_missing_samples(
 
     assert len(image1.sample.embeddings) == 1
     assert len(image2.sample.embeddings) == 1
+
+
+def _create_sample(dataset: ImageDataset) -> ImageSample:
+    create_images(
+        db_session=dataset.session,
+        collection_id=dataset.collection_id,
+        images=[ImageStub(path="img0.jpg")],
+    )
+    return next(iter(dataset))

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
-from lightly_studio.core.annotation import Annotation
-from lightly_studio.models.annotation.annotation_base import AnnotationType
-from lightly_studio.models.annotation.polygon import PolygonAnnotationTable, Polygons
+import dataclasses
+
+from lightly_studio.core.annotation.annotation import Annotation
+from lightly_studio.models.annotation import polygon
+from lightly_studio.models.annotation.annotation_base import AnnotationType, AnnotationView
+from lightly_studio.models.annotation.polygon import Polygons
 from lightly_studio.transport import active_transport
 
 
@@ -23,45 +26,47 @@ class PolygonAnnotation(Annotation):
     recomputes it.
     """
 
-    def __init__(self, inner: PolygonAnnotationTable) -> None:
+    def __init__(self, view: AnnotationView) -> None:
         """Initialize the Annotation.
 
         Args:
-            inner: The PolygonAnnotationTable SQLAlchemy model instance.
+            view: The annotation data with the polygon details.
         """
-        if inner.annotation_base.annotation_type != AnnotationType.POLYGON:
+        if view.annotation_type != AnnotationType.POLYGON or view.polygon_details is None:
             raise ValueError("Expected annotation type: polygon")
 
-        super().__init__(inner.annotation_base)
-        self.inner = inner
+        super().__init__(view=view)
+        self._details = view.polygon_details
 
     @property
     def x(self) -> int:
         """X coordinate (px) of the polygon bounding box."""
-        return self.inner.x
+        return self._details.x
 
     @property
     def y(self) -> int:
         """Y coordinate (px) of the polygon bounding box."""
-        return self.inner.y
+        return self._details.y
 
     @property
     def width(self) -> int:
         """Width (px) of the polygon bounding box."""
-        return self.inner.width
+        return self._details.width
 
     @property
     def height(self) -> int:
         """Height (px) of the polygon bounding box."""
-        return self.inner.height
+        return self._details.height
 
     @property
     def polygons(self) -> Polygons:
         """Parts of the polygon, each a list of (x, y) vertices in pixels."""
-        return [[(x, y) for x, y in part] for part in self.inner.polygons]
+        return [[(x, y) for x, y in part] for part in self._details.polygons]
 
     @polygons.setter
     def polygons(self, value: Polygons) -> None:
         active_transport.get_transport().annotations.update_polygons(
-            annotation_id=self.annotation_base.sample_id, polygons=value
+            annotation_id=self.annotation_id, polygons=value
         )
+        validated = polygon.validate_polygons(polygons=value)
+        self._details = self._details.model_copy(update=dataclasses.asdict(validated))

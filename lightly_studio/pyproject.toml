@@ -73,6 +73,7 @@ dependencies = [
     "posthog>=6.9,<7.0",
     "lightly-studio-serve>=0.2.0,<1.0.0",
     "httpx>=0.27.2",
+    "packaging>=24.0",
     # MCAP recordings: the core reader plus the message decoder for the
     # schema encoding we read (CDR/ros2msg).
     "mcap>=1.6.0,<2.0",
@@ -208,6 +209,10 @@ follow_imports = "skip"
 # detailed assertion errors outside of the test file, for example when using a helper
 # function from `tests/helpers.py`.
 python_files = "tests/*.py tests/**/*.py"
+
+[tool.coverage.report]
+# Imports for type checking only do not run.
+exclude_also = ["if TYPE_CHECKING:"]
 
 [build-system]
 requires = ["hatchling"]

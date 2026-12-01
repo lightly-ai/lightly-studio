@@ -3,7 +3,7 @@
 Provides ``connect`` to establish a database connection to a remote
 LightlyStudio enterprise instance. The function exchanges an API key or JWT
 token for the database engine URL, applies any server-provided cloud storage
-credentials, and delegates to ``db_manager.connect``.
+credentials, and delegates to ``db_manager.connect_without_migrations``.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from lightly_studio.dataset.env import (
     LIGHTLY_STUDIO_TOKEN,
 )
 from lightly_studio.transport import active_transport
+from lightly_studio.transport.remote import server_compatibility
 from lightly_studio.transport.remote.http_transport import HttpTransport
 
 logger = logging.getLogger(__name__)
@@ -56,7 +57,8 @@ def connect(
     Exchanges a JWT token or an API key for the connection configuration via
     the enterprise API, applies any server-provided cloud storage credentials
     to the local environment, then sets up the global database connection using
-    ``db_manager.connect``.
+    ``db_manager.connect_without_migrations``. The server owns the database schema, so
+    the client applies no migrations and requires the same schema revision.
 
     Parameters can be passed explicitly or read from environment variables
     ``LIGHTLY_STUDIO_API_URL``, ``LIGHTLY_STUDIO_TOKEN``, or
@@ -77,7 +79,9 @@ def connect(
             are missing/provided together.
         ConnectionError: If the enterprise instance is unreachable.
         PermissionError: If authentication or authorization fails.
-        RuntimeError: If the server is not configured for remote connections.
+        RuntimeError: If the server is not configured for remote connections, or if the
+            schema revision of the server differs from the one of this client, or if the
+            server and this client are not compatible.
     """
     api_url = api_url or LIGHTLY_STUDIO_API_URL
     if token is None:
@@ -122,7 +126,7 @@ def connect(
         for key in config.cloud_credentials:
             logger.info(f"  {key}: configured")
 
-    db_manager.connect(db_url=config.engine_url)
+    db_manager.connect_without_migrations(db_url=config.engine_url)
 
     _track_connection(
         config=config, auth_method=auth_method, event=tracking.ENTERPRISE_CONNECTION_ESTABLISHED
@@ -135,6 +139,11 @@ def _connect_http(api_url: str, credential: str | None) -> None:
     """Send all data access to the v1 REST API of the server. Open no database connection."""
     headers = {} if credential is None else {"Authorization": f"Bearer {credential}"}
     client = httpx.Client(base_url=api_url, headers=headers)
+    try:
+        server_compatibility.check_server_compatibility(client=client)
+    except (OSError, RuntimeError, httpx.HTTPError):
+        client.close()
+        raise
     active_transport.set_transport(transport=HttpTransport(client=client))
     logger.info(f"Connected to LightlyStudio at {api_url} over HTTP.")
 

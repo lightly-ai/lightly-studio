@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from pathlib import Path
-from uuid import UUID
 
 from labelformat.formats import (
     YouTubeVISInstanceSegmentationTrackInput,
@@ -22,7 +21,6 @@ from lightly_studio.dataset import fsspec_lister
 from lightly_studio.export.video_dataset_export import VideoDatasetExport
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
-from lightly_studio.resolvers import video_resolver
 from lightly_studio.transport import active_transport
 from lightly_studio.type_definitions import PathLike
 
@@ -92,24 +90,6 @@ class VideoDataset(BaseSampleDataset[VideoSample]):
         if frame_collection is None:
             raise RuntimeError("Expected `frame_collection` to be set.")
         return VideoFrameDataset(collection=frame_collection)
-
-    def get_sample(self, sample_id: UUID) -> VideoSample:
-        """Get a single sample from the dataset by its ID.
-
-        Args:
-            sample_id: The UUID of the sample to retrieve.
-
-        Returns:
-            A single VideoSample object.
-
-        Raises:
-            IndexError: If no sample is found with the given sample_id.
-        """
-        sample = video_resolver.get_by_id(self.session, sample_id=sample_id)
-
-        if sample is None:
-            raise IndexError(f"No sample found for sample_id: {sample_id}")
-        return VideoSample(inner=sample)
 
     def add_videos_from_path(  # noqa: PLR0913
         self,

@@ -1431,3 +1431,57 @@ def _metadata_column_data_type(engine: Engine, column_name: str) -> str:
         ).scalar_one()
     assert isinstance(data_type, str)
     return data_type
+
+
+def test_ensure_database_at_head(engine: Engine) -> None:
+    _write_oss_revision(engine=engine, revision=db_migrations.get_head_revision())
+
+    db_migrations.ensure_database_at_head(engine=engine)
+
+
+def test_ensure_database_at_head__other_revision(mocker: MockerFixture, engine: Engine) -> None:
+    mocker.patch.object(db_migrations, "get_head_revision", return_value="5d1c7e9a3b42")
+    _write_oss_revision(engine=engine, revision="8b4f2d6e1a07")
+
+    with pytest.raises(
+        RuntimeError,
+        match=r"^Schema mismatch: the database has schema revision 8b4f2d6e1a07, "
+        r"this client has 5d1c7e9a3b42\. "
+        r"Install the lightly-studio version that matches the server\.$",
+    ):
+        db_migrations.ensure_database_at_head(engine=engine)
+
+
+def test_ensure_database_at_head__no_version_table(engine: Engine) -> None:
+    with pytest.raises(RuntimeError, match=r"^The database has no LightlyStudio schema\."):
+        db_migrations.ensure_database_at_head(engine=engine)
+
+
+@pytest.mark.usefixtures("_postgres_engine")
+def test_postgres_ensure_database_at_head__ignores_extension_version_table(
+    postgres_url: str | None,
+) -> None:
+    """The version table of an extension in its own schema does not change the result."""
+    if postgres_url is None:
+        pytest.skip("Requires --postgres")
+    engine = create_engine(db_url.ensure_psycopg3_driver(engine_url=postgres_url))
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("CREATE SCHEMA ext"))
+            connection.execute(
+                text("CREATE TABLE ext.alembic_version (version_num varchar(32) PRIMARY KEY)")
+            )
+            connection.execute(text("INSERT INTO ext.alembic_version VALUES ('ext0001')"))
+
+        db_migrations.ensure_database_at_head(engine=engine)
+    finally:
+        _drop_extension_schema(engine=engine)
+        engine.dispose()
+
+
+def _write_oss_revision(engine: Engine, revision: str) -> None:
+    with engine.begin() as connection:
+        connection.execute(text("CREATE TABLE alembic_version (version_num varchar(32))"))
+        connection.execute(
+            text("INSERT INTO alembic_version VALUES (:revision)"), {"revision": revision}
+        )

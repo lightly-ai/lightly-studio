@@ -12,11 +12,12 @@ from sqlmodel import SQLModel
 #   before the collection is deleted); deep_copy intentionally leaves it alone since a job
 #   is a transient download token, not data worth duplicating.
 # - embedding_plot is deleted with its dataset; copies rebuild plots with their new sample IDs.
-_HANDLED_TABLES_COUNT = 40
+_HANDLED_TABLES_COUNT = 41
 
 # Tables not relevant for collection operations:
 # - setting (application-level, not collection-specific)
-_EXCLUDED_TABLES_COUNT = 1
+# - user_account (application-level, not collection-specific)
+_EXCLUDED_TABLES_COUNT = 2
 
 _TOTAL_TABLES_COUNT = _HANDLED_TABLES_COUNT + _EXCLUDED_TABLES_COUNT
 

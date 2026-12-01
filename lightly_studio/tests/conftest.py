@@ -19,6 +19,8 @@ from lightly_studio.analytics import tracking
 from lightly_studio.api import features
 from lightly_studio.api.app import app
 from lightly_studio.api.routes.api import analytics
+from lightly_studio.core import sample_writes
+from lightly_studio.core.dataset_query.query_expr_conversion import UnsupportedQueryError
 from lightly_studio.database import db_manager
 from lightly_studio.database.db_manager import DatabaseBackend, DatabaseEngine
 from lightly_studio.dataset import env
@@ -87,6 +89,12 @@ def _disable_analytics(mocker: MockerFixture) -> None:
     mocker.patch.object(tracking, "LIGHTLY_STUDIO_ANALYTICS_ENABLED", False)
     mocker.patch.object(analytics, "LIGHTLY_STUDIO_ANALYTICS_ENABLED", False)
     mocker.patch.object(tracking, "_tracker", None)
+
+
+@pytest.fixture(autouse=True)
+def _reset_single_write_count() -> None:
+    """Start each test with no counted sample writes, because the count is module state."""
+    sample_writes.reset_single_write_count()
 
 
 @pytest.fixture(scope="session")
@@ -169,9 +177,14 @@ def _db_engine(
 
 @pytest.fixture
 def db_session(
+    request: pytest.FixtureRequest,
     _db_engine: DatabaseEngine,
 ) -> Generator[Session, None, None]:
     """Create a test database manager session."""
+    # The app reads through the persistent session, and DuckDB blocks a second open session.
+    if "both_transports" in request.fixturenames:
+        yield request.getfixturevalue("persistent_session")
+        return
     with _db_engine.session() as session:
         yield session
 
@@ -567,10 +580,30 @@ def connect_transport(
             mocker.patch.object(env, "LIGHTLY_STUDIO_TRANSPORT_QUERIES", True)
             return
         session = db_manager.persistent_session()
-        app.dependency_overrides[db_manager._session_dependency] = lambda: session
+        # The app opens its sessions here, because remote mode blocks `db_manager.session`.
+        mocker.patch.object(db_manager, "session", return_value=contextlib.nullcontext(session))
         active_transport.set_transport(transport=HttpTransport(client=TestClient(app)))
 
     yield connect
+    active_transport.set_transport(transport=None)
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture(params=["local", "remote"])
+def both_transports(
+    request: pytest.FixtureRequest, persistent_session: Session
+) -> Generator[None, None, None]:
+    """Run the test in the default local configuration and with `HttpTransport`.
+
+    Use it with `pytest.mark.usefixtures`. Remote mode runs the Studio app in process with
+    `TestClient`. A test with the `remote_unsupported` mark is a strict xfail in remote mode.
+    """
+    if request.param == "remote":
+        _xfail_remote_unsupported(request=request)
+        # Only the app gets the session, so a client access to the local database still fails.
+        app.dependency_overrides[db_manager._session_dependency] = lambda: persistent_session
+        active_transport.set_transport(transport=HttpTransport(client=TestClient(app)))
+    yield
     active_transport.set_transport(transport=None)
     app.dependency_overrides.clear()
 
@@ -603,6 +636,17 @@ def patch_collection(
 
     # Create test-specific lightly_studio_active_features.
     mocker.patch.object(features, "lightly_studio_active_features", [])
+
+
+def _xfail_remote_unsupported(request: pytest.FixtureRequest) -> None:
+    marker = request.node.get_closest_marker("remote_unsupported")
+    if marker is None:
+        return
+    reason = marker.kwargs.get("reason") or marker.args[0]
+    xfail = pytest.mark.xfail(
+        reason=reason, raises=(NotImplementedError, UnsupportedQueryError), strict=True
+    )
+    request.applymarker(xfail)
 
 
 def _truncate_tables(session: Session, backend: DatabaseBackend) -> None:

@@ -34,16 +34,15 @@ from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.image import add_annotations, add_images
 from lightly_studio.core.image.add_images import BrokenImageCollector
 from lightly_studio.core.image.image_sample import ImageSample
+from lightly_studio.core.image.transport_image_dataset_evaluate import TransportImageDatasetEvaluate
+from lightly_studio.core.image.transport_image_dataset_export import TransportImageDatasetExport
 from lightly_studio.dataset import fsspec_lister
 from lightly_studio.embed import embed_samples
 from lightly_studio.evaluation.image_dataset_evaluate import ImageDatasetEvaluate
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
-from lightly_studio.resolvers import (
-    collection_resolver,
-    image_resolver,
-)
+from lightly_studio.resolvers import collection_resolver
 from lightly_studio.services import annotation_source_service
 from lightly_studio.transport import active_transport
 from lightly_studio.type_definitions import PathLike
@@ -109,29 +108,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         """
         if query is None:
             query = self.query()
-        return ImageDatasetExport(
-            session=self.session,
-            dataset_id=self.dataset_id,
-            samples=query,
-        )
-
-    def get_sample(self, sample_id: UUID) -> ImageSample:
-        """Get a single sample from the dataset by its ID.
-
-        Args:
-            sample_id: The UUID of the sample to retrieve.
-
-        Returns:
-            A single ImageSample object.
-
-        Raises:
-            IndexError: If no sample is found with the given sample_id.
-        """
-        sample = image_resolver.get_by_id(self.session, sample_id=sample_id)
-
-        if sample is None:
-            raise IndexError(f"No sample found for sample_id: {sample_id}")
-        return ImageSample(inner=sample)
+        return TransportImageDatasetExport(dataset_id=self.dataset_id, query=query)
 
     def add_images_from_path(
         self,
@@ -792,11 +769,8 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         """
         if query is None:
             query = self.query()
-        return ImageDatasetEvaluate(
-            session=self.session,
-            collection_id=self.collection_id,
-            # A generator, so the dataset scan runs only when a write method reads sample_ids.
-            sample_ids=(sample.sample_id for sample in query),
+        return TransportImageDatasetEvaluate(
+            session=self.session, collection_id=self.collection_id, query=query
         )
 
 

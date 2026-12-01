@@ -7,39 +7,50 @@ or repeat samples if samples change between the requests.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+import copy
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, and_, or_
+from sqlalchemy import ColumnElement, and_, or_, orm
 from sqlmodel import Session, col, select
 from sqlmodel.sql.expression import SelectOfScalar
 
 from lightly_studio.core.dataset_query import query_translation, sort_translation
+from lightly_studio.core.dataset_query.match_expression import MatchExpression
 from lightly_studio.core.dataset_query.order_by import OrderByExpression
 from lightly_studio.errors import QueryExprError
+from lightly_studio.models.annotation.annotation_base import AnnotationView
+from lightly_studio.models.caption import CaptionView
 from lightly_studio.models.image import ImageTable
 from lightly_studio.models.query_expr import (
     ClassificationMatchExpr,
     FieldRef,
     ObjectDetectionMatchExpr,
     PolygonMatchExpr,
+    QueryExpr,
     SegmentationMaskMatchExpr,
 )
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.sample_query import (
     EvaluationMetricSortKey,
     ImageSampleRecord,
+    MetadataRecord,
     SampleInclude,
     SamplePage,
     SampleQueryRequest,
     SortKey,
 )
 from lightly_studio.models.sort_direction import SortDirection
-from lightly_studio.resolvers import tag_resolver
+from lightly_studio.resolvers import (
+    annotation_resolver,
+    caption_resolver,
+    metadata_resolver,
+    tag_resolver,
+)
 from lightly_studio.services.sample_services import sample_query_cursor
 
 # Only annotation match expressions correlate their table with the image.
@@ -50,7 +61,8 @@ _ANNOTATION_SCOPES: dict[type[BaseModel], str] = {
     PolygonMatchExpr: "polygon",
 }
 _SORT_FIELDS = {"file_name", "file_path_abs", "created_at", "width", "height"}
-_SUPPORTED_INCLUDES = {SampleInclude.TAGS}
+_DEFAULT_SORT_KEY = SortKey(field=FieldRef(table="image", name="created_at"))
+_IncludeLoader = Callable[[Session, Sequence[UUID]], Mapping[UUID, object]]
 
 
 @dataclass(frozen=True)
@@ -68,10 +80,9 @@ def query_samples(session: Session, collection_id: UUID, request: SampleQueryReq
     """Get one page of the image samples of a collection that match a request.
 
     Raises:
-        ValueError: If the cursor is not valid or an include value is not supported.
+        ValueError: If the cursor is not valid.
         QueryExprError: If the filter or the sort uses an unknown field.
     """
-    _check_includes(includes=request.include)
     hash_ = sample_query_cursor.query_hash(collection_id=collection_id, request=request)
     query = _filtered_query(collection_id=collection_id, request=request)
     if any(_needs_offset_paging(key=key) for key in request.sort):
@@ -83,9 +94,57 @@ def query_samples(session: Session, collection_id: UUID, request: SampleQueryReq
             session=session, query=query, request=request, query_hash=hash_
         )
     sample_ids = [image.sample_id for image in page]
-    tags = _tag_names(session=session, sample_ids=sample_ids, include=request.include)
-    records = [_to_record(image=image, collection_id=collection_id, tags=tags) for image in page]
+    included = get_included_fields(session=session, sample_ids=sample_ids, include=request.include)
+    records = [
+        ImageSampleRecord(
+            **image.model_dump(), collection_id=collection_id, **included[image.sample_id]
+        )
+        for image in page
+    ]
     return SamplePage(samples=records, next_cursor=next_cursor)
+
+
+def get_sample_ids(
+    session: Session, collection_id: UUID, request: SampleQueryRequest, limit: int | None
+) -> list[UUID]:
+    """Get the IDs of the image samples of a collection that match a request, in sort order.
+
+    The IDs start after `request.offset` samples. `limit` sets the maximum number of IDs, and
+    None gets all. The `cursor` and the `limit` of the request are not used.
+
+    Raises:
+        QueryExprError: If the filter or the sort uses an unknown field.
+    """
+    query = _sorted_query(collection_id=collection_id, request=request)
+    sample_ids = query.with_only_columns(col(SampleTable.sample_id))
+    return list(session.scalars(sample_ids.offset(request.offset).limit(limit)).all())
+
+
+def get_images(
+    session: Session, collection_id: UUID, request: SampleQueryRequest, limit: int | None
+) -> list[ImageTable]:
+    """Get the image samples of a collection that match a request, with their samples loaded.
+
+    The sort, the offset and `limit` work as in `get_sample_ids`.
+
+    Raises:
+        QueryExprError: If the filter or the sort uses an unknown field.
+    """
+    query = _sorted_query(collection_id=collection_id, request=request)
+    query = query.options(orm.contains_eager(ImageTable.sample))
+    return list(session.exec(query.offset(request.offset).limit(limit)).all())
+
+
+def get_included_fields(
+    session: Session, sample_ids: Sequence[UUID], include: Sequence[SampleInclude]
+) -> dict[UUID, dict[str, Any]]:
+    """Get the record fields of the included data, for each sample ID."""
+    fields: dict[UUID, dict[str, Any]] = {sample_id: {} for sample_id in sample_ids}
+    for item in set(include):
+        values = _INCLUDE_LOADERS[item](session, sample_ids)
+        for sample_id in sample_ids:
+            fields[sample_id][item.value] = values[sample_id]
+    return fields
 
 
 def _keyset_page(
@@ -131,6 +190,16 @@ def _offset_page(
     return page, next_cursor
 
 
+def to_image_match_expression(query_expr: QueryExpr) -> MatchExpression:
+    """Translate a query expression on image samples to a match expression.
+
+    Raises:
+        QueryExprError: If the expression uses a field that is not valid for images.
+    """
+    _check_filter_fields(value=query_expr, table="image")
+    return query_translation.to_match_expression(expr=query_expr.match_expr)
+
+
 def _filtered_query(collection_id: UUID, request: SampleQueryRequest) -> SelectOfScalar[ImageTable]:
     query = (
         select(ImageTable)
@@ -139,15 +208,15 @@ def _filtered_query(collection_id: UUID, request: SampleQueryRequest) -> SelectO
     )
     if request.query_expr is None:
         return query
-    _check_filter_fields(value=request.query_expr, table="image")
-    match = query_translation.to_match_expression(expr=request.query_expr.match_expr)
+    match = to_image_match_expression(query_expr=request.query_expr)
     return query.where(match.get())
 
 
-def _check_includes(includes: Sequence[SampleInclude]) -> None:
-    for include in includes:
-        if include not in _SUPPORTED_INCLUDES:
-            raise ValueError(f"The include value '{include.value}' is not supported yet.")
+def _sorted_query(collection_id: UUID, request: SampleQueryRequest) -> SelectOfScalar[ImageTable]:
+    query = _filtered_query(collection_id=collection_id, request=request)
+    for key in request.sort or [_DEFAULT_SORT_KEY]:
+        query = _to_order_by(key=key).apply(query=query)
+    return query.order_by(col(SampleTable.sample_id))
 
 
 def _check_filter_fields(value: object, table: str) -> None:
@@ -166,7 +235,7 @@ def _check_filter_fields(value: object, table: str) -> None:
 
 
 def _sort_columns(sort: Sequence[SortKey | EvaluationMetricSortKey]) -> list[_SortColumn]:
-    keys = sort or [SortKey(field=FieldRef(table="image", name="created_at"))]
+    keys = sort or [_DEFAULT_SORT_KEY]
     columns = []
     for key in keys:
         field = _keyset_sort_field(key=key)
@@ -220,19 +289,43 @@ def _after(sort_columns: Sequence[_SortColumn], values: Sequence[Any]) -> Column
     return or_(*clauses)
 
 
-def _tag_names(
-    session: Session, sample_ids: Sequence[UUID], include: Sequence[SampleInclude]
-) -> dict[UUID, list[str]] | None:
-    if SampleInclude.TAGS not in include:
-        return None
-    return tag_resolver.get_names_by_sample_ids(session=session, sample_ids=sample_ids)
+def _tag_names(session: Session, sample_ids: Sequence[UUID]) -> dict[UUID, list[str]]:
+    names = tag_resolver.get_names_by_sample_ids(session=session, sample_ids=sample_ids)
+    return {sample_id: names.get(sample_id, []) for sample_id in sample_ids}
 
 
-def _to_record(
-    image: ImageTable, collection_id: UUID, tags: dict[UUID, list[str]] | None
-) -> ImageSampleRecord:
-    sample_tags = None if tags is None else tags.get(image.sample_id, [])
-    return ImageSampleRecord(**image.model_dump(), collection_id=collection_id, tags=sample_tags)
+def _metadata(session: Session, sample_ids: Sequence[UUID]) -> dict[UUID, MetadataRecord]:
+    rows = metadata_resolver.get_by_sample_ids(session=session, sample_ids=sample_ids)
+    # Copy the values, so that a change to the record does not change the cached row.
+    metadata_by_sample_id = {
+        row.sample_id: MetadataRecord(
+            data=copy.deepcopy(row.data), metadata_schema=copy.deepcopy(row.metadata_schema)
+        )
+        for row in rows
+    }
+    return {
+        sample_id: metadata_by_sample_id.get(sample_id, MetadataRecord())
+        for sample_id in sample_ids
+    }
+
+
+def _captions(session: Session, sample_ids: Sequence[UUID]) -> dict[UUID, list[CaptionView]]:
+    captions: dict[UUID, list[CaptionView]] = {sample_id: [] for sample_id in sample_ids}
+    for caption in caption_resolver.get_by_parent_sample_ids(
+        session=session, parent_sample_ids=sample_ids
+    ):
+        captions[caption.parent_sample_id].append(CaptionView.model_validate(caption))
+    return captions
+
+
+def _annotations(session: Session, sample_ids: Sequence[UUID]) -> dict[UUID, list[AnnotationView]]:
+    annotations: dict[UUID, list[AnnotationView]] = {sample_id: [] for sample_id in sample_ids}
+    for annotation in annotation_resolver.get_all_by_parent_sample_ids(
+        session=session, parent_sample_ids=sample_ids, load_view_relationships=True
+    ):
+        view = AnnotationView.from_annotation_table(annotation=annotation)
+        annotations[annotation.parent_sample_id].append(view)
+    return annotations
 
 
 def _parse_int(value: Any) -> int:
@@ -251,6 +344,13 @@ def _parse_uuid(value: Any) -> UUID:
     return UUID(_parse_str(value=value))
 
 
+# The include value is the record field name. Each loader gets the data of a whole page at once.
+_INCLUDE_LOADERS: dict[SampleInclude, _IncludeLoader] = {
+    SampleInclude.TAGS: _tag_names,
+    SampleInclude.METADATA: _metadata,
+    SampleInclude.CAPTIONS: _captions,
+    SampleInclude.ANNOTATIONS: _annotations,
+}
 _CURSOR_PARSERS: dict[str, Callable[[Any], Any]] = {
     "file_name": _parse_str,
     "file_path_abs": _parse_str,
