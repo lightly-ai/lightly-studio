@@ -45,18 +45,19 @@
 
 ## PR Overview
 
-Three stacked PRs on Linear STU-220. Every branch uses Linear's prefix `michal-stu-220-`.
+Four stacked PRs on Linear STU-220. Every branch uses Linear's prefix `michal-stu-220-`.
 
 | PR | Branch | Base | Title | Content |
 | -- | -- | -- | -- | -- |
-| 1 | `michal-stu-220-coverage-design-and-plan` | `main` | `docs: add the design and plan for backend coverage in Unit Test CI` | This spec and plan only |
-| 2 | `michal-stu-220-backend-coverage-in-unit-ci` | PR 1 branch | `ci: fail Unit Test CI on backend files below 90% coverage` | Tasks 1 and 2 |
-| 3 | `michal-stu-220-remove-backend-guardrails` | PR 2 branch | `ci: remove the backend guardrails from Fast Track` | Task 3 |
+| 1 [#3714](https://github.com/lightly-ai/lightly-studio/pull/3714) | `michal-stu-220-coverage-design-and-plan` | `main` | `docs: add the design and plan for backend coverage in Unit Test CI` | This spec and plan only |
+| 2a [#3712](https://github.com/lightly-ai/lightly-studio/pull/3712) | `michal-stu-220-coverage-check-script` | PR 1 branch | `ci: add a per-file coverage check script` | Task 1 |
+| 2b [#3713](https://github.com/lightly-ai/lightly-studio/pull/3713) | `michal-stu-220-backend-coverage-in-unit-ci` | PR 2a branch | `ci: fail Unit Test CI on backend files below 90% coverage` | Task 2 |
+| 3 [#3715](https://github.com/lightly-ai/lightly-studio/pull/3715) | `michal-stu-220-remove-backend-guardrails` | PR 2b branch | `ci: remove the backend guardrails from Fast Track` | Task 3 |
 
 - **PR 1:** before Task 1, create the branch from `main`, commit `.experimental/superpowers/specs/2026-11-23-stu-220-backend-coverage-in-unit-ci-design.md` and this plan (`docs: add the design and plan for backend coverage in Unit Test CI`), and open the PR.
-- **PR 2:** the script alone would be unused code; with its wiring the PR is one complete change. Before pushing, run `cd fast_track && GUARDRAILS=diff-size make run-guardrails BASE_REF=origin/michal-stu-220-coverage-design-and-plan`. If it is well over 200 lines, split Task 1 into its own PR on a `michal-stu-220-` branch.
-- **PR 3:** diff-size check with `BASE_REF=origin/michal-stu-220-backend-coverage-in-unit-ci`. It must merge after PR 2: the guardrails workflow calls `lightly_studio`'s `test-coverage` until then.
-- No PR needs a changelog entry; all changes are CI-internal. Use the same reviewer for all three.
+- **PR 2a and 2b:** Tasks 1 and 2 together were 316 non-test lines (Fast Track limit: 215), so Task 1 has its own PR. PR 2a is about 240 lines, still above the limit, because the script is one unit. Check each with `cd fast_track && GUARDRAILS=diff-size make run-guardrails BASE_REF=origin/<parent branch>`.
+- **PR 3:** diff-size check with `BASE_REF=origin/michal-stu-220-backend-coverage-in-unit-ci` (36 lines). It must merge after PR 2b: the guardrails workflow calls `lightly_studio`'s `test-coverage` until then. Merge it soon after PR 2b: in between, Fast Track can fail a PR that changes a file under `scripts/`, because PR 2b omits `scripts/` from coverage and the guardrail does not.
+- No PR needs a changelog entry; all changes are CI-internal. Use the same reviewer for all four.
 
 ---
 
@@ -197,7 +198,7 @@ git add lightly_studio/pyproject.toml lightly_studio/Makefile lightly_studio/cov
 git commit -m "ci: fail Unit Test CI on backend files below 90% coverage"
 ```
 
-This commit completes PR 2. After the PR opens, confirm in the "Backend (3.11, Postgres)" log that the check ran and passed. The 3.15 Postgres entry first runs in the merge queue; if a file measures below its floor there, lower the floor (spec Risks).
+This commit completes PR 2b. After the PR opens, confirm in the "Backend (3.11, Postgres)" log that the check ran and passed. The 3.15 Postgres entry first runs in the merge queue; if a file measures below its floor there, lower the floor (spec Risks).
 
 ---
 
@@ -213,7 +214,7 @@ This commit completes PR 2. After the PR opens, confirm in the "Backend (3.11, P
 - Modify: `lightly_studio/Makefile` (delete `test-coverage`), `lightly_studio/.gitignore:25` (comment names `make test-postgres-coverage`)
 
 **Interfaces:**
-- Consumes: Task 2 (this task is PR 3, stacked on PR 2's branch).
+- Consumes: Task 2 (this task is PR 3, stacked on PR 2b's branch).
 - Produces: nothing new.
 
 - [ ] **Step 1: Remove the TypeScript guardrails** — delete the directory and registry entries; fix the `full-suite-coverage.ts` comment. `registry.test.ts` needs no change.
