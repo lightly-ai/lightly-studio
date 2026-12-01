@@ -31,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: `sample.sample_table` and `sample.get_object_session()`. Use the properties and methods of the sample, for example `sample.tags` and `sample.annotations`.
 
 ### Removed
-- BREAKING: Python SDK: `ImageSample(inner=...)`, `VideoSample(inner=...)`, `VideoFrameSample(inner=...)`, `McapSample(inner=...)` and `sample.inner` of these samples. Get samples from a dataset query or with `dataset.get_sample()`, and MCAP samples from a group sample, for example `group_sample["lidar"]`. Then read their fields, for example `sample.width`.
+- BREAKING: Python SDK: `ImageSample(inner=...)`, `VideoSample(inner=...)`, `VideoFrameSample(inner=...)`, `McapSample(inner=...)`, `GroupSample(inner=...)` and `sample.inner` of these samples. Get samples from a dataset query or with `dataset.get_sample()`, and MCAP samples from a group sample, for example `group_sample["lidar"]`. Then read their fields, for example `sample.width`.
 - BREAKING: Python SDK: The annotations of `sample.annotations` no longer have `annotation_base`, `inner` and `get_object_session()`. Use `annotation.annotation_id` to get the annotation ID, and `annotation.start_time_s` and `annotation.end_time_s` to get the time range of a video annotation.
 
 ### Fixed

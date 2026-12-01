@@ -35,6 +35,17 @@ class SampleTransport(Protocol):
             ValueError: If the sample type has no records.
         """
 
+    def get_group_component(self, group_sample_id: UUID, key: str) -> SampleRecord | None:
+        """Get the record of a component of a group sample, without included data.
+
+        Returns:
+            The record of the component sample. None if the group has no sample for the key.
+
+        Raises:
+            KeyError: If the key is not in the group schema.
+            ValueError: If the component sample has no record of the component type.
+        """
+
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
         """Get one page of the image samples of a collection that match a request.
 

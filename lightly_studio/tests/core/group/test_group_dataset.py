@@ -1,4 +1,5 @@
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 from PIL import Image as PILImage
@@ -41,6 +42,29 @@ class TestGroupDataset:
         assert len(component_cols) == 2
         assert component_cols["img"].sample_type == SampleType.IMAGE
         assert component_cols["vid"].sample_type == SampleType.VIDEO
+
+    def test_get_sample(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        group_ds = GroupDataset.create(components=[("img", SampleType.IMAGE)])
+        group_sample = group_ds.add_group_sample(components={})
+
+        loaded_sample = group_ds.get_sample(sample_id=group_sample.sample_id)
+
+        assert isinstance(loaded_sample, GroupSample)
+        assert loaded_sample.sample_id == group_sample.sample_id
+        assert loaded_sample.collection_id == group_ds.collection_id
+
+    def test_get_sample__unknown_id(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        group_ds = GroupDataset.create(components=[("img", SampleType.IMAGE)])
+        unknown_id = UUID("00000000-0000-0000-0000-000000000001")
+
+        with pytest.raises(IndexError, match="No sample found"):
+            group_ds.get_sample(sample_id=unknown_id)
 
     def test_load(
         self,
@@ -210,3 +234,18 @@ class TestGroupDataset:
         # Get a slice of samples. We can't order groups yet, so we just check the length.
         sliced_samples = list(group_ds[1:3])
         assert len(sliced_samples) == 2
+
+    def test_iter__tags_and_metadata(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        group_ds = GroupDataset.create(components=[("img", SampleType.IMAGE)])
+        group_sample = group_ds.add_group_sample(components={})
+        group_sample.add_tag(name="reviewed")
+        group_sample.metadata["weather"] = "rain"
+
+        samples = list(group_ds)
+
+        assert len(samples) == 1
+        assert samples[0].tags == {"reviewed"}
+        assert samples[0].metadata["weather"] == "rain"
