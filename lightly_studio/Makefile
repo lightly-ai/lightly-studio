@@ -1,4 +1,5 @@
 SCHEMA_CACHE_FILE := .schema-cache
+CHECK_COVERAGE := uv run --no-project python ../.github/scripts/check_coverage.py
 
 # Postgres E2E test configuration
 POSTGRES_CONTAINER_NAME := lightly-studio-postgres
@@ -6,7 +7,6 @@ POSTGRES_PORT := 5433
 POSTGRES_USER := lightly
 POSTGRES_PASSWORD := lightly
 POSTGRES_DB := lightly_studio
-CHECK_COVERAGE := uv run --no-project python ../.github/scripts/check_coverage.py
 POSTGRES_IMAGE := pgvector/pgvector:0.8.1-pg18-bookworm
 POSTGRES_SHM_SIZE ?= 2g
 POSTGRES_URL ?= postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@localhost:$(POSTGRES_PORT)/$(POSTGRES_DB)
