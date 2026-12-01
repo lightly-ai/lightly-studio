@@ -229,7 +229,7 @@ Expected: pass; the list shows `frontend/complexity`, `diff-size`, `frontend/cov
 - [ ] **Step 4: Trim root `fasttrack-check`.** Remove `backend_tests_passed`, `backend_serve_tests_passed`, both backend `test-coverage` calls and the `BACKEND_*` vars. Replace `build-lightly_studio_view` (the full build was there for the backend suite's `dist`) with the steps the `test-frontend` CI job uses:
   1. `$(MAKE) -C lightly_studio export-schema export-version`
   2. `$(MAKE) -C lightly_studio_view install`
-  3. `npm --prefix lightly_studio_view run prebuild` (generates the language and API client sources)
+  3. `$(MAKE) -C lightly_studio_view prebuild` (generates the language and API client sources). Add this target to `lightly_studio_view/Makefile` with the same nvm wrapper as `test-coverage`, so it works when Node is installed only through nvm.
 
   If any of these fails, set `frontend_tests_passed=false` and skip `lightly_studio_view` `test-coverage`, the way a failed build skipped the backend suite before. Keep `BASE_REF` and the exit logic for the frontend suite and guardrails. Update the target's comment to say frontend coverage.
 

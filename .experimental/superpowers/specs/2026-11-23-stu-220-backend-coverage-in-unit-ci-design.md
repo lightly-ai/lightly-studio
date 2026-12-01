@@ -90,7 +90,7 @@ Remove the backend guardrails (`fast_track/src/guardrails/backend/`), their test
 
 * **Coverage slows the Postgres suite by about 25%.** Measured locally on Python 3.11: 158s without coverage, 198s with line coverage. Branch coverage measured the same. The pull request job gets about that much slower; the rest of the job (setup, install) is unchanged.
 * **A test that silently stops running on DuckDB goes unnoticed**, for example one wrongly marked `postgres_only`. If this becomes a real concern, a direct check fits better than coverage, such as failing when the number of skipped DuckDB tests goes up.
-* Python 3.15 may measure slightly differently from 3.11. The first merge-queue run shows it; if needed, lower a floor.
+* Python 3.15 may measure slightly differently from 3.11. The first merge-queue run shows it; if needed, lower a floor. A file at 90% or more on 3.11 but below 90% on 3.15 cannot be fixed with the allowlist: 3.11 rejects the entry, and 3.15 fails without it. Only code that runs on one Python version causes this. Exclude such code with `# pragma: no cover`, or add tests that cover it on both versions.
 * Local Postgres runs on macOS failed with testcontainers' Ryuk and passed with `TESTCONTAINERS_RYUK_DISABLED=true`. CI is not affected.
 
 ## Left to the builder
