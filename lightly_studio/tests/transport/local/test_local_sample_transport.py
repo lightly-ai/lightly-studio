@@ -67,3 +67,16 @@ class TestLocalSampleTransport:
         ids_by_stem = transport.get_video_ids_by_stems(collection_id=collection_id)
 
         assert ids_by_stem == {"clip": video.sample_id}
+
+    def test_update_fields(self) -> None:
+        session = db_manager.persistent_session()
+        collection_id = create_collection(session=session).collection_id
+        image = create_image(session=session, collection_id=collection_id, width=10)
+        transport: SampleTransport = LocalSampleTransport()
+
+        transport.update_fields(
+            sample_type=SampleType.IMAGE, sample_fields=[(image.sample_id, {"width": 20})]
+        )
+
+        session.expire_all()
+        assert image.width == 20

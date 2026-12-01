@@ -227,13 +227,13 @@ class Dataset(Generic[T], ABC):
                 sample.metadata["score"] = 0.5
         ```
 
-        The block collects the writes of tags, metadata, captions and annotations of all
-        samples. If an exception leaves the outermost block, the collected writes are not sent,
-        but the samples from a remote query can still show them. A nested block joins the outer
-        block. Reads in the block can return the data from before the block. Other writes, for
-        example `dataset.update_metadata` or `annotation.x = 10`, are sent at once, before the
-        collected writes. The bulk calls are not atomic: if one call fails, the calls before it
-        stay stored.
+        The block collects the writes of tags, metadata, captions, annotations and fields, for
+        example `sample.width = 640`, of all samples. If an exception leaves the outermost
+        block, the collected writes are not sent, but the samples can still show them. A nested
+        block joins the outer block. Reads in the block can return the data from before the
+        block. Other writes, for example `dataset.update_metadata` or `annotation.x = 10`, are
+        sent at once, before the collected writes. The bulk calls are not atomic: if one call
+        fails, the calls before it stay stored.
         """
         sample_writes.reset_single_write_count()
         with sample_writes.batch(transport=active_transport.get_transport()):

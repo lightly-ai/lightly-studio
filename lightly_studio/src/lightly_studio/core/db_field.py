@@ -2,34 +2,42 @@
 
 from __future__ import annotations
 
-from typing import Any, Generic, Protocol, TypeVar
+from typing import Any, ClassVar, Generic, Protocol, TypeVar, cast
+from uuid import UUID
 
-from sqlalchemy.orm import Mapped
-from sqlmodel import Session
+from sqlalchemy.orm import InstrumentedAttribute, Mapped
+from sqlalchemy.orm.attributes import set_committed_value
+
+from lightly_studio.core import sample
+from lightly_studio.models.collection import SampleType
 
 T = TypeVar("T")
 
 
 class _DBFieldOwner(Protocol):
     inner: Any
+    sample_type: ClassVar[SampleType]
 
-    def get_object_session(self) -> Session: ...
+    @property
+    def sample_id(self) -> UUID: ...
 
 
 class DBField(Generic[T]):
     """Descriptor for a database-backed field.
 
-    Provides interface to a SQLAlchemy model field. Setting the field
-    immediately commits to the database. The owner class must implement
-    the inner attribute and the get_object_session() method.
+    Provides interface to a SQLAlchemy model field. Setting the field writes it through the
+    transport. The owner class must implement the inner attribute, the sample_id property
+    and the sample_type class attribute.
     """
 
-    __slots__ = ("_sqla_descriptor",)
-    """Store the SQLAlchemy descriptor for accessing the field."""
+    __slots__ = ("_field_name", "_sqla_descriptor")
+    """Store the SQLAlchemy descriptor for accessing the field, and the field name."""
 
     def __init__(self, sqla_descriptor: Mapped[T]) -> None:
         """Initialize the DBField with a SQLAlchemy descriptor."""
         self._sqla_descriptor = sqla_descriptor
+        # `col()` types the table attribute as `Mapped`, but it is an `InstrumentedAttribute`.
+        self._field_name = cast(InstrumentedAttribute[T], sqla_descriptor).key
 
     def __get__(self, obj: _DBFieldOwner | None, owner: type | None = None) -> T:
         """Get the value of the field from the database."""
@@ -40,8 +48,16 @@ class DBField(Generic[T]):
         return value
 
     def __set__(self, obj: _DBFieldOwner, value: T) -> None:
-        """Set the value of the field in the database. Commits the session."""
-        session = obj.get_object_session()
-        # Delegate to SQLAlchemy's descriptor.
-        self._sqla_descriptor.__set__(obj.inner, value)
-        session.commit()
+        """Set the value of the field through the transport.
+
+        Outside a `with dataset.batch():` block, the value is sent at once. In the block, it
+        is sent when the block ends. The local copy of the field gets the value at once.
+        """
+        with sample.open_write_batch() as write_batch:
+            write_batch.update_fields(
+                sample_type=obj.sample_type,
+                sample_id=obj.sample_id,
+                fields={self._field_name: value},
+            )
+        # The row is up to date, so it must not write the value again.
+        set_committed_value(obj.inner, self._field_name, value)

@@ -4,6 +4,7 @@ from sqlmodel import col
 
 from lightly_studio.core.db_field import DBField
 from lightly_studio.core.sample import Sample
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.video import VideoTable
 
 
@@ -20,6 +21,8 @@ class VideoSample(Sample):
     print(f"Sample FPS: {sample.fps}")
     ```
     """
+
+    sample_type = SampleType.VIDEO
 
     file_name = DBField(col(VideoTable.file_name))
     """Video file name"""

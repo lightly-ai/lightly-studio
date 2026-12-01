@@ -24,6 +24,8 @@ class GroupSample(Sample):
     ```
     """
 
+    sample_type = SampleType.GROUP
+
     def __init__(self, inner: GroupTable) -> None:
         """Initialize the Sample.
 

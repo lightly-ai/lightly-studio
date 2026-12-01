@@ -5,6 +5,7 @@ from sqlmodel import col
 from lightly_studio.core.db_field import DBField
 from lightly_studio.core.sample import Sample
 from lightly_studio.core.video.video_sample import VideoSample
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.video import VideoFrameTable
 
 
@@ -22,6 +23,8 @@ class VideoFrameSample(Sample):
     print(f"Parent video file path: {sample.parent_video.file_path_abs}")
     ```
     """
+
+    sample_type = SampleType.VIDEO_FRAME
 
     frame_number = DBField(col(VideoFrameTable.frame_number))
     """Frame number within the parent video"""

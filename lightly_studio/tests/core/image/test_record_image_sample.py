@@ -7,6 +7,7 @@ import pytest
 from pytest_mock import MockerFixture, MockType
 
 from lightly_studio.core.image.record_image_sample import RecordImageSample
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample_query import ImageSampleRecord
 from lightly_studio.transport import active_transport
 
@@ -117,14 +118,33 @@ class TestRecordImageSample:
         assert sample.annotations == []
         transport.annotations.get_by_sample_ids.assert_called_once_with(sample_ids=[SAMPLE_ID])
 
+    def test_set_field(self, mocker: MockerFixture) -> None:
+        transport = mocker.MagicMock()
+        mocker.patch.object(active_transport._active, "transport", transport)
+        sample = RecordImageSample(record=_record(tags=[]))
+
+        sample.width = 10
+
+        assert sample.width == 10
+        transport.samples.update_fields.assert_called_once_with(
+            sample_type=SampleType.IMAGE, sample_fields=[(SAMPLE_ID, {"width": 10})]
+        )
+
+    def test_set_field__not_supported(self, mocker: MockerFixture) -> None:
+        transport = mocker.MagicMock()
+        transport.samples.update_fields.side_effect = NotImplementedError
+        mocker.patch.object(active_transport._active, "transport", transport)
+        sample = RecordImageSample(record=_record(tags=[]))
+
+        with pytest.raises(NotImplementedError):
+            sample.width = 10
+        assert sample.width == WIDTH
+
     def test_not_supported(self) -> None:
         sample = RecordImageSample(record=_record(tags=[]))
 
         with pytest.raises(NotImplementedError):
             _ = sample.metadata
-        with pytest.raises(NotImplementedError):
-            sample.width = 10
-        assert sample.width == WIDTH
 
 
 def _record(tags: list[str] | None) -> ImageSampleRecord:

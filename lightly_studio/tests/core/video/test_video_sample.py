@@ -5,6 +5,7 @@ from lightly_studio.core.annotation import ClassificationAnnotation, CreateClass
 from lightly_studio.core.video.video_sample import VideoSample
 from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
+from lightly_studio.resolvers import video_resolver
 from tests.helpers_resolvers import create_collection
 from tests.resolvers.video.helpers import VideoStub, create_video
 
@@ -51,3 +52,23 @@ def test_add_annotation_classification() -> None:
     assert annotation.class_name == "cat"
     assert annotation.confidence == pytest.approx(0.75)
     assert annotation.annotation_source == "model-v1"
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_set_field() -> None:
+    session = db_manager.persistent_session()
+    collection = create_collection(session=session, sample_type=SampleType.VIDEO)
+    video_table = create_video(
+        session=session,
+        collection_id=collection.collection_id,
+        video=VideoStub(path="/path/to/sample.mp4", fps=30.0),
+    )
+    video = VideoSample(inner=video_table)
+
+    video.fps = 25.0
+
+    assert video.fps == 25.0
+    session.expire_all()
+    video_in_db = video_resolver.get_by_id(session=session, sample_id=video.sample_id)
+    assert video_in_db is not None
+    assert video_in_db.fps == 25.0

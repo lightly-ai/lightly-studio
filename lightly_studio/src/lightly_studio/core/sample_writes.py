@@ -16,6 +16,7 @@ from uuid import UUID
 if TYPE_CHECKING:
     from lightly_studio.core.annotation.annotation_create import CreateAnnotation
     from lightly_studio.models.caption import CaptionCreate
+    from lightly_studio.models.collection import SampleType
     from lightly_studio.transport.studio_transport import StudioTransport
 
 logger = logging.getLogger(__name__)
@@ -26,7 +27,8 @@ SINGLE_WRITES_BEFORE_WARNING = 50
 class WriteBatch:
     """Collects writes and sends them as bulk calls.
 
-    For each tag and sample, the last add or remove wins. The metadata of a sample is merged.
+    For each tag and sample, the last add or remove wins. The metadata and the fields of a
+    sample are merged.
     Annotations of one collection and annotation source are added with one call.
     """
 
@@ -35,6 +37,7 @@ class WriteBatch:
         # Tag and caption writes are grouped by sample ID, so that a setter can discard them fast.
         self._tags: defaultdict[UUID, dict[tuple[UUID, str], bool]] = defaultdict(dict)
         self._metadata: dict[UUID, dict[str, Any]] = {}
+        self._fields: defaultdict[SampleType, dict[UUID, dict[str, Any]]] = defaultdict(dict)
         self._captions: defaultdict[UUID, dict[UUID, list[CaptionCreate]]] = defaultdict(dict)
         # Dicts with None values keep the order and drop duplicate IDs.
         self._caption_ids_to_delete: dict[UUID, None] = {}
@@ -54,6 +57,12 @@ class WriteBatch:
     def update_metadata(self, sample_id: UUID, metadata: Mapping[str, Any]) -> None:
         """Merge new metadata into the metadata of a sample."""
         self._metadata.setdefault(sample_id, {}).update(metadata)
+
+    def update_fields(
+        self, sample_type: SampleType, sample_id: UUID, fields: Mapping[str, Any]
+    ) -> None:
+        """Merge new field values into the fields of a sample, for example its width."""
+        self._fields[sample_type].setdefault(sample_id, {}).update(fields)
 
     def add_captions(self, collection_id: UUID, captions: Sequence[CaptionCreate]) -> None:
         """Add captions to samples of a collection."""
@@ -104,6 +113,11 @@ class WriteBatch:
         if self._annotation_ids_to_delete:
             transport.annotations.delete(annotation_ids=list(self._annotation_ids_to_delete))
         self._send_annotations(transport=transport)
+        # The HTTP transport cannot set fields yet, so the other writes go first.
+        for sample_type, sample_fields in self._fields.items():
+            transport.samples.update_fields(
+                sample_type=sample_type, sample_fields=list(sample_fields.items())
+            )
 
     def _send_tags(self, transport: StudioTransport) -> None:
         sample_ids_by_change: defaultdict[tuple[UUID, str, bool], list[UUID]] = defaultdict(list)

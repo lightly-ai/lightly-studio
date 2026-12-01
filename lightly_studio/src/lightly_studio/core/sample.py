@@ -5,7 +5,7 @@ from __future__ import annotations
 from abc import ABC
 from collections.abc import Iterable, Mapping
 from contextlib import AbstractContextManager
-from typing import Any, cast
+from typing import Any, ClassVar, cast
 from uuid import UUID
 
 from sqlalchemy.orm import object_session
@@ -16,6 +16,7 @@ from lightly_studio.core.annotation import CreateAnnotation
 from lightly_studio.core.sample_writes import WriteBatch
 from lightly_studio.models.annotation.annotation_base import AnnotationType, AnnotationView
 from lightly_studio.models.caption import CaptionCreate
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.transport import active_transport
 
@@ -57,6 +58,9 @@ class Sample(ABC):
     sample.remove_tag("tag_1")
     ```
     """
+
+    sample_type: ClassVar[SampleType]
+    """The type of the sample."""
 
     _sample_table: SampleTable
 
@@ -106,7 +110,7 @@ class Sample(ABC):
         Args:
             name: The name of the tag to add.
         """
-        with _write_batch() as write_batch:
+        with open_write_batch() as write_batch:
             write_batch.add_tag(
                 collection_id=self.collection_id, tag_name=name, sample_id=self.sample_id
             )
@@ -120,7 +124,7 @@ class Sample(ABC):
         Args:
             name: The name of the tag to remove.
         """
-        with _write_batch() as write_batch:
+        with open_write_batch() as write_batch:
             write_batch.remove_tag(
                 collection_id=self.collection_id, tag_name=name, sample_id=self.sample_id
             )
@@ -147,7 +151,7 @@ class Sample(ABC):
         Args:
             tags: Iterable of tag names to associate with this sample.
         """
-        with _write_batch() as write_batch:
+        with open_write_batch() as write_batch:
             # The diff below replaces the collected tag writes of this sample.
             write_batch.discard_tags(sample_id=self.sample_id)
             # Get current tag names
@@ -208,7 +212,7 @@ class Sample(ABC):
         if not caption_creates:
             return
 
-        with _write_batch() as write_batch:
+        with open_write_batch() as write_batch:
             write_batch.add_captions(collection_id=self.collection_id, captions=caption_creates)
 
     @property
@@ -231,7 +235,7 @@ class Sample(ABC):
         existing_captions = active_transport.get_transport().captions.get(
             parent_sample_ids=[self.sample_id]
         )
-        with _write_batch() as write_batch:
+        with open_write_batch() as write_batch:
             write_batch.discard_captions(sample_id=self.sample_id)
             write_batch.delete_captions(
                 caption_ids=[caption.sample_id for caption in existing_captions]
@@ -279,7 +283,7 @@ class Sample(ABC):
                 Reusing the same source name appends to that source. If `None`, a
                 default source is used.
         """
-        with _write_batch() as write_batch:
+        with open_write_batch() as write_batch:
             write_batch.add_annotations(
                 collection_id=self.collection_id,
                 sample_id=self.sample_id,
@@ -296,7 +300,7 @@ class Sample(ABC):
         Args:
             annotation: The annotation to delete.
         """
-        with _write_batch() as write_batch:
+        with open_write_batch() as write_batch:
             write_batch.delete_annotations(annotation_ids=[annotation.annotation_id])
 
 
@@ -334,7 +338,7 @@ class SampleMetadata:
             key: The metadata key.
             value: The metadata value.
         """
-        with _write_batch() as write_batch:
+        with open_write_batch() as write_batch:
             write_batch.update_metadata(sample_id=self._sample.sample_id, metadata={key: value})
 
     def update(
@@ -362,11 +366,15 @@ class SampleMetadata:
         if not new_metadata:
             return
 
-        with _write_batch() as write_batch:
+        with open_write_batch() as write_batch:
             write_batch.update_metadata(sample_id=self._sample.sample_id, metadata=new_metadata)
 
 
-def _write_batch() -> AbstractContextManager[WriteBatch]:
+def open_write_batch() -> AbstractContextManager[WriteBatch]:
+    """Join the active write batch, or start one that sends the writes when the block ends.
+
+    In remote mode, a write outside a `with dataset.batch():` block is counted.
+    """
     if active_transport.is_remote():
         sample_writes.count_single_write()
     return sample_writes.batch(transport=active_transport.get_transport())

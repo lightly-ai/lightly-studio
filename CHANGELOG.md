@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: Add polygon annotations from COCO and YOLO with `annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION`.
 - Start an instance segmentation evaluation in the GUI and set its minimum overlap (IoU) and class matching.
 - The GUI shows the outline and fill of polygon annotations instead of their bounding boxes.
-- Python SDK: Change the tags, metadata, captions and annotations of many samples with few requests in a `with dataset.batch():` block. This makes loops over samples faster.
+- Python SDK: Change the tags, metadata, captions, annotations and fields of many samples with few requests in a `with dataset.batch():` block. This makes loops over samples faster.
 - Python SDK: Log a warning when a loop sends many single sample writes to a remote server. The warning suggests a `with dataset.batch():` block.
 
 ### Changed

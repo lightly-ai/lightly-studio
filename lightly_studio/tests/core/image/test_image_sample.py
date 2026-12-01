@@ -4,6 +4,7 @@ import pytest
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.core import sample_writes
 from lightly_studio.core.annotation import (
     CreateAnnotation,
     CreateClassification,
@@ -54,27 +55,50 @@ class TestImageSample:
         assert sample.created_at == image_table.created_at
         assert sample.updated_at == image_table.updated_at
 
-    def test_basic_fields_set(self, mocker: MockerFixture, db_session: Session) -> None:
-        collection = create_collection(session=db_session)
+    def test_basic_fields_set(self, mocker: MockerFixture, persistent_session: Session) -> None:
+        collection = create_collection(session=persistent_session)
         image_table = create_image(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
         )
         sample = ImageSample(inner=image_table)
+        spy_update_fields = mocker.spy(active_transport.get_transport().samples, "update_fields")
 
-        # Spy on commit.
-        spy_commit = mocker.spy(db_session, "commit")
-
-        # Test "set".
         sample.file_name = "sample1.png"
-        assert spy_commit.call_count == 1
         sample.width = 1000
-        assert spy_commit.call_count == 2
 
-        new_image_table = image_resolver.get_by_id(session=db_session, sample_id=sample.sample_id)
+        assert spy_update_fields.call_count == 2
+        assert (sample.file_name, sample.width) == ("sample1.png", 1000)
+        assert image_table not in persistent_session.dirty
+        persistent_session.expire_all()
+        new_image_table = image_resolver.get_by_id(
+            session=persistent_session, sample_id=sample.sample_id
+        )
         assert new_image_table is not None
         assert new_image_table.file_name == "sample1.png"
         assert new_image_table.width == 1000
+
+    def test_basic_fields_set__in_batch(
+        self, mocker: MockerFixture, persistent_session: Session
+    ) -> None:
+        collection = create_collection(session=persistent_session)
+        image_table = create_image(
+            session=persistent_session,
+            collection_id=collection.collection_id,
+        )
+        sample = ImageSample(inner=image_table)
+        spy_update_fields = mocker.spy(active_transport.get_transport().samples, "update_fields")
+
+        with sample_writes.batch(transport=active_transport.get_transport()):
+            sample.width = 1000
+            sample.height = 500
+            assert spy_update_fields.call_count == 0
+            assert sample.width == 1000
+
+        spy_update_fields.assert_called_once_with(
+            sample_type=SampleType.IMAGE,
+            sample_fields=[(sample.sample_id, {"width": 1000, "height": 500})],
+        )
 
     @pytest.mark.usefixtures("patch_collection")
     def test_add_tag(self) -> None:

@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import Protocol
+from collections.abc import Mapping, Sequence
+from typing import Any, Protocol
 from uuid import UUID
 
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleView
 from lightly_studio.models.sample_query import SamplePage, SampleQueryRequest
 
 
 # TODO(Iunir, 11/2026): Return a model without DB tables. `SampleView.tags` holds `TagTable`.
 class SampleTransport(Protocol):
-    """Gets and queries samples."""
+    """Gets, queries and changes samples."""
 
     def get_by_ids(self, sample_ids: Sequence[UUID]) -> list[SampleView]:
         """Get samples by ID. Samples that do not exist are not in the result."""
@@ -39,4 +40,18 @@ class SampleTransport(Protocol):
 
         Raises:
             ValueError: If two videos of the collection have the same stem.
+        """
+
+    def update_fields(
+        self, sample_type: SampleType, sample_fields: Sequence[tuple[UUID, Mapping[str, Any]]]
+    ) -> None:
+        """Set fields of samples of one sample type, for example the width of images.
+
+        Args:
+            sample_type: The type of the samples.
+            sample_fields: Pairs of a sample ID and the new field values, for example
+                `{"width": 640}`.
+
+        Raises:
+            ValueError: If samples of the type have no fields to set.
         """
