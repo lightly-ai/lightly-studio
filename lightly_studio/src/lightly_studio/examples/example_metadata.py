@@ -28,6 +28,12 @@ env = Env()
 env.read_env()
 dataset_path = env.path("EXAMPLES_DATASET_PATH")
 
+# Thresholds of the metadata filters
+MIN_TEMPERATURE = 25
+MIN_CONFIDENCE = 0.9
+MIN_PRIORITY = 7
+MIN_CUSTOM_GPS_LAT = 40.8
+
 
 def load_existing_dataset() -> tuple[ls.ImageDataset, list[ImageSample]]:
     """Load an existing dataset using DatasetLoader.
@@ -118,9 +124,11 @@ def demonstrate_bulk_metadata_filters(dataset: ls.ImageDataset) -> None:
     print("=" * 50)
 
     # Filter by temperature
-    print("\n1. Filter by temperature > 25:")
-    images = dataset.query().match(ImageSampleField.metadata["temperature"] > 25).to_list()  # noqa: PLR2004
-    print(f"   Found {len(images)} samples with temperature > 25")
+    print(f"\n1. Filter by temperature > {MIN_TEMPERATURE}:")
+    images = (
+        dataset.query().match(ImageSampleField.metadata["temperature"] > MIN_TEMPERATURE).to_list()
+    )
+    print(f"   Found {len(images)} samples with temperature > {MIN_TEMPERATURE}")
     for image in images[:3]:  # Show first 3
         print(f" {image.file_name}: {image.metadata['temperature']}")
 
@@ -140,9 +148,11 @@ def demonstrate_bulk_metadata_filters(dataset: ls.ImageDataset) -> None:
         print(f" {image.file_name}: lat={gps.lat:.4f}, lon={gps.lon:.4f}")
 
     # Filter by confidence
-    print("\n4. Filter by high confidence (> 0.9):")
-    images = dataset.query().match(ImageSampleField.metadata["confidence"] > 0.9).to_list()  # noqa: PLR2004
-    print(f"   Found {len(images)} samples with confidence > 0.9")
+    print(f"\n4. Filter by high confidence (> {MIN_CONFIDENCE}):")
+    images = (
+        dataset.query().match(ImageSampleField.metadata["confidence"] > MIN_CONFIDENCE).to_list()
+    )
+    print(f"   Found {len(images)} samples with confidence > {MIN_CONFIDENCE}")
     for image in images[:3]:  # Show first 3
         print(f"   📸 {image.file_name}: confidence={image.metadata['confidence']:.3f}")
 
@@ -164,16 +174,20 @@ def demonstrate_individual_metadata_filters(dataset: ls.ImageDataset) -> None:
         print(f" {image.file_name}: {image.metadata['special_metadata']}")
 
     # Filter by priority
-    print("\n2. Filter by high priority (> 7):")
-    images = dataset.query().match(ImageSampleField.metadata["priority"] > 7).to_list()  # noqa: PLR2004
-    print(f"   Found {len(images)} samples with priority > 7")
+    print(f"\n2. Filter by high priority (> {MIN_PRIORITY}):")
+    images = dataset.query().match(ImageSampleField.metadata["priority"] > MIN_PRIORITY).to_list()
+    print(f"   Found {len(images)} samples with priority > {MIN_PRIORITY}")
     for image in images:
         print(f" {image.file_name}: priority={image.metadata['priority']}")
 
     # Filter by custom GPS
     print("\n3. Filter by custom GPS coordinates:")
-    images = dataset.query().match(ImageSampleField.metadata["custom_gps.lat"] > 40.8).to_list()  # noqa: PLR2004
-    print(f"   Found {len(images)} samples with custom GPS lat > 40.8")
+    images = (
+        dataset.query()
+        .match(ImageSampleField.metadata["custom_gps.lat"] > MIN_CUSTOM_GPS_LAT)
+        .to_list()
+    )
+    print(f"   Found {len(images)} samples with custom GPS lat > {MIN_CUSTOM_GPS_LAT}")
     for image in images:
         gps = image.metadata["custom_gps"]
         print(f" {image.file_name}: lat={gps.lat:.4f}, lon={gps.lon:.4f}")
@@ -190,9 +204,9 @@ def demonstrate_combined_filters(dataset: ls.ImageDataset) -> None:
         dataset.query()
         .match(
             AND(
-                ImageSampleField.metadata["confidence"] > 0.8,  # noqa: PLR2004
+                ImageSampleField.metadata["confidence"] > MIN_CONFIDENCE,
                 ImageSampleField.metadata["is_processed"] == True,  # noqa: E712
-                ImageSampleField.metadata["temperature"] > 25,  # noqa: PLR2004
+                ImageSampleField.metadata["temperature"] > MIN_TEMPERATURE,
             )
         )
         .to_list()
@@ -211,7 +225,7 @@ def demonstrate_combined_filters(dataset: ls.ImageDataset) -> None:
         .match(
             AND(
                 ImageSampleField.metadata["gps_coordinates.lat"] > 0,  # Northern hemisphere
-                ImageSampleField.metadata["confidence"] > 0.85,  # noqa: PLR2004
+                ImageSampleField.metadata["confidence"] > MIN_CONFIDENCE,
                 ImageSampleField.metadata["location"] == "city",
             )
         )
