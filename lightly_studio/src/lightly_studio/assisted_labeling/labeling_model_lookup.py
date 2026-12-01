@@ -73,7 +73,9 @@ def get_runner_snapshot(
         try:
             runners.append(remote_runner_cache.get_cache().get(config=config))
         except RemoteLabelingModelError as error:
-            logger.warning("Labeling model %r is not available: %s", config.model_id, error)
+            logger.warning(
+                "Labeling model %r on %s is not available: %s", config.model_id, config.url, error
+            )
             has_unavailable_saved_models = True
     return RunnerSnapshot(
         runners=runners,
@@ -92,7 +94,8 @@ def get_runner(
 
     Raises:
         NotFoundError: If no labeling model has the ID.
-        ProviderUnavailableError: If the server of the model cannot be connected.
+        ProviderUnavailableError: If the server of the model cannot be connected. API
+            callers see the message, so the URL and the reason go to the log.
     """
     model = labeling_model_registry.get_registry().get(model_id=model_id)
     if model is not None:
@@ -103,7 +106,13 @@ def get_runner(
         try:
             return remote_runner_cache.get_cache().get(config=config)
         except RemoteLabelingModelError as error:
-            raise ProviderUnavailableError(str(error)) from error
+            logger.warning(
+                "Labeling model %r on %s is not available: %s", model_id, config.url, error
+            )
+            raise ProviderUnavailableError(
+                f"The server of the labeling model {model_id!r} is not available. "
+                "The log of LightlyStudio gives the reason."
+            ) from error
     raise NotFoundError(f"No labeling model with ID {model_id!r} is registered.")
 
 

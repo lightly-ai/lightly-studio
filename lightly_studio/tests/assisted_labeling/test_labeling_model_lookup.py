@@ -166,7 +166,7 @@ def test_get_runner_snapshot__skips_unavailable_server(
     assert snapshot.runners == []
     # The GUI asks again, so the model appears when the cache retries the server.
     assert snapshot.has_loading_models
-    assert "Labeling model 'remote' is not available" in caplog.text
+    assert f"Labeling model 'remote' on {URL} is not available" in caplog.text
 
 
 def test_get_runner__registered_model_wins(
@@ -194,12 +194,22 @@ def test_get_runner__saved_server(mocker: MockerFixture) -> None:
 
 
 @pytest.mark.usefixtures("registry")
-def test_get_runner__unavailable_server(mocker: MockerFixture) -> None:
+def test_get_runner__unavailable_server(
+    mocker: MockerFixture, caplog: pytest.LogCaptureFixture
+) -> None:
     _serve(mocker=mocker, model_id="other")
     saved = [RemoteLabelingModelConfig(dataset_id=DATASET_ID, model_id="remote", url=URL)]
 
-    with pytest.raises(ProviderUnavailableError, match="serves the model 'other'"):
+    with pytest.raises(ProviderUnavailableError) as error_info:
         labeling_model_lookup.get_runner(model_id="remote", saved_models=saved)
+
+    # API callers see the message, so the URL and the reason are only in the log.
+    assert str(error_info.value) == (
+        "The server of the labeling model 'remote' is not available. "
+        "The log of LightlyStudio gives the reason."
+    )
+    assert f"Labeling model 'remote' on {URL} is not available" in caplog.text
+    assert "serves the model 'other'" in caplog.text
 
 
 @pytest.mark.usefixtures("registry")
