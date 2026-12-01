@@ -72,7 +72,7 @@ def load_report(path: Path) -> dict[str, FileCoverage]:
             )
             for name, entry in files.items()
         }
-    except (ValueError, KeyError, TypeError) as error:
+    except (ValueError, KeyError, TypeError, AttributeError) as error:
         raise CoverageCheckError(f"invalid coverage report {path}: {error!r}") from error
 
 
@@ -92,7 +92,8 @@ def load_allowlist(path: Path) -> dict[str, int]:
         is_integer = isinstance(floor, int) and not isinstance(floor, bool)
         if not is_integer or not 0 <= floor < TARGET_PERCENT:
             raise CoverageCheckError(
-                f"floor of {name} must be an integer from 0 to {TARGET_PERCENT - 1}, got {floor!r}"
+                f"invalid floor of {name} in {path}: must be an integer from 0 to "
+                f"{TARGET_PERCENT - 1}, got {floor!r}"
             )
     return dict(floors)
 
@@ -232,3 +233,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="Do not fail for an allowlisted file that reached the target.",
     )
     return parser.parse_args(argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

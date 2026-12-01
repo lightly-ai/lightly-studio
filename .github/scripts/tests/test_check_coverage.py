@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
@@ -219,6 +221,37 @@ def test_main__write_allowlist_round_trips(tmp_path: Path):
     assert check_coverage.main(["--report", str(report), "--write-allowlist", str(out)]) == 0
     assert check_coverage.main(["--report", str(report), "--allowlist", str(out)]) == 0
     assert tomllib.loads(out.read_text()) == {"floors": {"a.py": 65}}
+
+
+@pytest.mark.parametrize("files", ["[]", "null", '{"a.py": 5}'])
+def test_load_report__malformed_files(tmp_path: Path, files: str):
+    path = tmp_path / "coverage.json"
+    path.write_text(f'{{"files": {files}}}')
+
+    with pytest.raises(CoverageCheckError, match="invalid coverage report"):
+        check_coverage.load_report(path=path)
+
+
+def test_script__exits_with_error_code(tmp_path: Path):
+    script = Path(check_coverage.__file__)
+    allowlist = _allowlist(tmp_path, "")
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(script),
+            "--report",
+            str(tmp_path / "nope.json"),
+            "--allowlist",
+            str(allowlist),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 1
+    assert "coverage report not found" in result.stderr
 
 
 def _file(percent: float, num_statements: int = 10) -> FileCoverage:
