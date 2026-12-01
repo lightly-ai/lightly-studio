@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any
+from uuid import UUID
 
 import pytest
 import sqlmodel
@@ -23,7 +24,10 @@ from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.sample_query import SampleQueryRequest, SortKey
 from lightly_studio.resolvers import tag_resolver
 from lightly_studio.services.sample_services import sample_records
+from lightly_studio.transport.local.local_annotation_transport import LocalAnnotationTransport
 from tests.helpers_resolvers import (
+    create_annotation,
+    create_annotation_label,
     create_collection,
     create_image,
     create_image_with_metadata,
@@ -200,6 +204,49 @@ class TestDatasetQuery:
 
         assert [sample.width for sample in samples] == [20, 30, 40, 50, 60]
 
+    def test_iter__loads_annotations_of_a_page_with_one_request(
+        self, persistent_session: Session, mocker: MockerFixture
+    ) -> None:
+        mocker.patch.object(dataset_query, "DEFAULT_PAGE_SIZE", 2)
+        collection = create_collection(session=persistent_session)
+        image_ids = _create_images_with_annotations(
+            session=persistent_session,
+            collection_id=collection.collection_id,
+            annotation_counts=[2, 0, 1],
+        )
+        spy_get_annotations = mocker.spy(LocalAnnotationTransport, "get_by_sample_ids")
+
+        samples = list(DatasetQuery(dataset=collection, session=persistent_session))
+        annotation_counts = {sample.sample_id: len(sample.annotations) for sample in samples}
+
+        assert annotation_counts == {image_ids[0]: 2, image_ids[1]: 0, image_ids[2]: 1}
+        requested_sample_ids = [
+            call.kwargs["sample_ids"] for call in spy_get_annotations.call_args_list
+        ]
+        assert requested_sample_ids == [
+            [samples[0].sample_id, samples[1].sample_id],
+            [samples[2].sample_id],
+        ]
+
+    def test_iter__annotations_not_read(
+        self, persistent_session: Session, mocker: MockerFixture
+    ) -> None:
+        collection = create_collection(session=persistent_session)
+        _create_images_with_annotations(
+            session=persistent_session,
+            collection_id=collection.collection_id,
+            annotation_counts=[1],
+        )
+        spy_get_annotations = mocker.spy(LocalAnnotationTransport, "get_by_sample_ids")
+
+        file_names = [
+            sample.file_name
+            for sample in DatasetQuery(dataset=collection, session=persistent_session)
+        ]
+
+        assert len(file_names) == 1
+        spy_get_annotations.assert_not_called()
+
     def test_iter_sample_ids(self, db_session: Session, mocker: MockerFixture) -> None:
         dataset = create_collection(session=db_session)
         image = create_image(session=db_session, collection_id=dataset.collection_id)
@@ -258,6 +305,27 @@ class TestDatasetQuery:
         query.order_by(OrderByField(ImageSampleField.width))
 
         assert query.build_evaluation_request() == SampleQueryRequest()
+
+
+def _create_images_with_annotations(
+    session: Session, collection_id: UUID, annotation_counts: list[int]
+) -> list[UUID]:
+    """Create one image for each count, with that number of annotations."""
+    label = create_annotation_label(session=session, root_collection_id=collection_id)
+    image_ids = []
+    for index, annotation_count in enumerate(annotation_counts):
+        image = create_image(
+            session=session, collection_id=collection_id, file_path_abs=f"/image_{index}.png"
+        )
+        for _ in range(annotation_count):
+            create_annotation(
+                session=session,
+                collection_id=collection_id,
+                sample_id=image.sample_id,
+                annotation_label_id=label.annotation_label_id,
+            )
+        image_ids.append(image.sample_id)
+    return image_ids
 
 
 def _count_iter_statements(session: Session, image_count: int) -> int:

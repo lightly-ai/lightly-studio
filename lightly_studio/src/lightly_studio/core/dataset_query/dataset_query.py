@@ -15,6 +15,7 @@ from lightly_studio.core.dataset_query import transport_query
 from lightly_studio.core.dataset_query.match_expression import MatchExpression
 from lightly_studio.core.dataset_query.order_by import OrderByExpression
 from lightly_studio.core.image.image_sample import ImageSample
+from lightly_studio.core.page_annotations import PageAnnotations
 from lightly_studio.core.sample import Sample
 from lightly_studio.database import db_manager
 from lightly_studio.models.collection import (
@@ -384,8 +385,9 @@ class DatasetQuery(Generic[T]):
             records = sample_records.to_image_records(
                 session=self.session, rows=page, include=transport_query.ITER_INCLUDE
             )
+            page_annotations = PageAnnotations(sample_ids=[record.sample_id for record in records])
             for record in records:
-                yield ImageSample(record=record)
+                yield ImageSample(record=record, page_annotations=page_annotations)
 
     def _build_request(self, order_by: Sequence[OrderByExpression]) -> SampleQueryRequest | None:
         # The transport cannot use the session of the query.

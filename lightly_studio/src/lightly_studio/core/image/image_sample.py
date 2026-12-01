@@ -2,6 +2,7 @@
 
 from datetime import datetime
 
+from lightly_studio.core.page_annotations import PageAnnotations
 from lightly_studio.core.sample import Sample
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample_query import ImageSampleRecord
@@ -25,13 +26,17 @@ class ImageSample(Sample):
     sample_type = SampleType.IMAGE
     _record: ImageSampleRecord
 
-    def __init__(self, record: ImageSampleRecord) -> None:
+    def __init__(
+        self, record: ImageSampleRecord, page_annotations: PageAnnotations | None = None
+    ) -> None:
         """Initialize the Sample.
 
         Args:
             record: The sample data. Data that the record does not include is loaded on demand.
+            page_annotations: The annotations of the page of samples that this sample is in.
+                None loads the annotations of this sample only.
         """
-        super().__init__(record=record)
+        super().__init__(record=record, page_annotations=page_annotations)
 
     @property
     def file_name(self) -> str:
