@@ -20,6 +20,11 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8011)
     args = parser.parse_args()
 
+    if not DATASETS_ROOT.is_dir():
+        raise SystemExit(
+            f"{DATASETS_ROOT} does not exist. Run `make download-example-dataset` "
+            "in the repository root."
+        )
     db_manager.connect(db_file=args.db, cleanup_existing=True)
     if args.dataset == "coco":
         _seed_coco_boxes()
