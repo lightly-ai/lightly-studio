@@ -47,7 +47,7 @@ class TestDataset:
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
 
-        with pytest.warns(DeprecationWarning, match="Dataset.session is deprecated") as record:
+        with pytest.warns(DeprecationWarning, match="dataset.session is deprecated") as record:
             session = dataset.session
 
         assert session is db_manager.persistent_session()
@@ -62,7 +62,7 @@ class TestDataset:
         mocker.patch.object(db_manager._client_mode, "remote", True)
 
         with (
-            pytest.warns(DeprecationWarning, match="Dataset.session"),
+            pytest.warns(DeprecationWarning, match="dataset.session"),
             pytest.raises(NotImplementedError),
         ):
             _ = dataset.session

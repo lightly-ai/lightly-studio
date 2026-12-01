@@ -47,7 +47,7 @@ class Dataset(Generic[T], ABC):
     def session(self) -> Session:
         """Deprecated: the database session of the Python API. Not supported in remote mode."""
         warnings.warn(
-            "Dataset.session is deprecated and will be removed in a future version. "
+            "dataset.session is deprecated and will be removed in a future version. "
             "Use the methods of the dataset, for example `dataset.query()`.",
             DeprecationWarning,
             stacklevel=2,
