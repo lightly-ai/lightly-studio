@@ -63,12 +63,14 @@ jobs:
             # Backend static checks also cover Python files outside src and tests.
             backend:
               - '.github/actions/runner-info/**'
+              - '.github/scripts/check_coverage.py'
               - '.github/workflows/unit_test.yml'
               - 'Makefile'
               - 'lightly_studio/**/*.py'
               - 'lightly_studio/Makefile'
               - 'lightly_studio/USAGE.md'
               - 'lightly_studio/alembic.ini'
+              - 'lightly_studio/coverage_allowlist.toml'
               - 'lightly_studio/dataset_examples/**'
               - 'lightly_studio/e2e-tests/**'
               - 'lightly_studio/pyproject.toml'
@@ -103,6 +105,7 @@ jobs:
               - 'lightly_studio_serve/CHANGELOG.md'
             # The embedding server package. Shares the lockfile, not the dependencies.
             lightly_studio_serve:
+              - '.github/scripts/check_coverage.py'
               - '.github/workflows/unit_test.yml'
               - 'Makefile'
               - 'lightly_studio/ruff.toml'
@@ -227,7 +230,10 @@ jobs:
           UV_PYTHON: ${{ matrix.python }}
           # Lists the slowest tests and saves the time of every test.
           PYTEST_ADDOPTS: --durations=30 --junitxml=pytest-report.xml
-        run: make ${{ matrix.database == 'Postgres' && 'test-postgres' || 'test' }}
+          # One allowlist serves both Python versions, so only 3.11 asks for entries at 90% to be
+          # removed.
+          COVERAGE_CHECK_ARGS: ${{ matrix.python != '3.11' && '--allow-entries-at-target' || '' }}
+        run: make ${{ matrix.database == 'Postgres' && 'test-postgres-coverage' || 'test' }}
 
       - name: Upload test timings
         if: always()
@@ -468,7 +474,10 @@ jobs:
       - name: Tests
         env:
           UV_PYTHON: ${{ matrix.python }}
-        run: make test
+          # One allowlist serves both Python versions, so only 3.11 asks for entries at 90% to be
+          # removed.
+          COVERAGE_CHECK_ARGS: ${{ matrix.python != '3.11' && '--allow-entries-at-target' || '' }}
+        run: make test-coverage
 
   # The single required status check: always runs, so gated jobs can be skipped
   # without stranding the merge queue. Require this in the branch ruleset.

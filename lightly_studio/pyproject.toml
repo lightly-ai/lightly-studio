@@ -210,6 +210,11 @@ follow_imports = "skip"
 # function from `tests/helpers.py`.
 python_files = "tests/*.py tests/**/*.py"
 
+[tool.coverage.run]
+# Generated or not shipped as library code. `examples/` has no `__init__.py`, so it is never
+# measured; listing it makes that explicit.
+omit = ["*/migrations/*", "*/vendor/*", "*/scripts/*", "*/examples/*"]
+
 [tool.coverage.report]
 # Imports for type checking only do not run.
 exclude_also = ["if TYPE_CHECKING:"]
