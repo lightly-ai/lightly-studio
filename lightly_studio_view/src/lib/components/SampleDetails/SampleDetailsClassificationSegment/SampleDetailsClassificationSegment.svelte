@@ -3,7 +3,11 @@
     import { useCanCreateAnnotationClass } from '$lib/hooks';
     import { CopyAnnotationToSource } from '$lib/components/CopyAnnotationToSource';
     // TODO (Mihnea, 06/2026): Refactor this component, as it is way past the 100-line guideline.
-    import { AnnotationType, type AnnotationView } from '$lib/api/lightly_studio_local';
+    import {
+        AnnotationType,
+        type AnnotationCreateInput,
+        type AnnotationView
+    } from '$lib/api/lightly_studio_local';
     import { Button, SampleDetailsAnnotationSourceGroup, Segment } from '$lib/components';
     import LabelNotFound from '$lib/components/LabelNotFound/LabelNotFound.svelte';
     import SelectList from '$lib/components/SelectList/SelectList.svelte';
@@ -33,6 +37,7 @@
     import { getCreateLabelErrorMessage, useCreateLabel } from '$lib/hooks';
     import { useDeleteAnnotation } from '$lib/hooks/useDeleteAnnotation/useDeleteAnnotation';
     import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+    import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
     import { useUpdateAnnotationsMutation } from '$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
@@ -63,6 +68,12 @@
     const { createAnnotation } = useCreateAnnotation({ getCollectionId: () => collectionId });
     const { deleteAnnotation } = useDeleteAnnotation({ getCollectionId: () => collectionId });
     const { createLabel } = useCreateLabel({ getCollectionId: () => collectionId });
+    // The undo stack sends request options in place of the collection ID.
+    const deleteAnnotationWithOptions = (
+        annotationId: string,
+        annotationType: string,
+        options: EditRequestOptions
+    ) => deleteAnnotation(annotationId, annotationType, undefined, options);
     const { updateAnnotations } = useUpdateAnnotationsMutation({
         getCollectionId: () => collectionId
     });
@@ -132,6 +143,7 @@
                 sources: annotationSources,
                 addReversibleAction,
                 createAnnotation,
+                deleteAnnotation: deleteAnnotationWithOptions,
                 refetch
             });
             toast.success('Classification deleted successfully');
@@ -160,12 +172,13 @@
                 });
             }
 
-            const newAnnotation = await createAnnotation({
+            const input: AnnotationCreateInput = {
                 parent_sample_id: sampleId,
                 annotation_type: AnnotationType.CLASSIFICATION,
                 annotation_label_id: label.annotation_label_id!,
                 annotation_collection_name: annotationLabelContext.annotationSource ?? undefined
-            });
+            };
+            const newAnnotation = await createAnnotation(input);
 
             if (annotations.length === 0) {
                 refetchRootCollection();
@@ -174,8 +187,9 @@
             addAnnotationCreateToUndoStack({
                 annotation: newAnnotation,
                 addReversibleAction,
-                deleteAnnotation,
-                refetch
+                deleteAnnotation: deleteAnnotationWithOptions,
+                refetch,
+                redoWith: { createAnnotation, input }
             });
 
             refetch();
@@ -214,9 +228,11 @@
                         }
                     }
                 ],
+                nextLabelName: labelName,
                 collectionId,
                 addReversibleAction,
-                updateAnnotations,
+                updateAnnotations: (inputs, options) =>
+                    updateAnnotations(inputs, undefined, options),
                 refresh: refetch
             });
             refetch();

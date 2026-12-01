@@ -3,10 +3,13 @@ export interface AnnotationIdMap {
     resolve(annotationId: string): string;
     /** Records that the annotation with `previousId` now has `currentId`. */
     replace(previousId: string, currentId: string): void;
+    /** Forgets every replacement. */
+    reset(): void;
 }
 
 /**
- * Keeps undo entries valid after an undo of a delete re-creates an annotation with a new ID.
+ * Keeps history entries valid when an undo or a redo re-creates an annotation with a new ID:
+ * the undo of a delete, the redo of a create, and both directions of a move.
  */
 export function createAnnotationIdMap(): AnnotationIdMap {
     const currentIds = new Map<string, string>();
@@ -24,7 +27,14 @@ export function createAnnotationIdMap(): AnnotationIdMap {
     return {
         resolve,
         replace(previousId, currentId) {
+            if (previousId === currentId) return;
             currentIds.set(previousId, currentId);
+        },
+        reset() {
+            currentIds.clear();
         }
     };
 }
+
+/** The one map shared by every undo and redo entry. */
+export const annotationIds: AnnotationIdMap = createAnnotationIdMap();

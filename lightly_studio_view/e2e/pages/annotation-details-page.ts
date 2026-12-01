@@ -125,6 +125,10 @@ export class AnnotationDetailsPage {
         return this.page.getByTestId('annotation-metadata-label');
     }
 
+    getLabelSelect() {
+        return this.page.getByTestId('select-list-trigger');
+    }
+
     getSvgAnnotationLabel() {
         return this.page.getByTestId('svg-annotation-text');
     }
@@ -301,5 +305,27 @@ export class AnnotationDetailsPage {
 
         await responsePromise;
         await this.page.waitForLoadState('networkidle');
+    }
+
+    async redoLastAction() {
+        const responsePromise = this.page.waitForResponse(
+            (response) =>
+                response.request().method() === 'PUT' &&
+                response.url().includes('/annotations') &&
+                response.status() === 200
+        );
+
+        await this.page.getByTestId('breadcrumb-redo-button').click();
+
+        await responsePromise;
+        await this.page.waitForLoadState('networkidle');
+    }
+
+    getUndoButton() {
+        return this.page.getByTestId('breadcrumb-undo-button');
+    }
+
+    getRedoButton() {
+        return this.page.getByTestId('breadcrumb-redo-button');
     }
 }

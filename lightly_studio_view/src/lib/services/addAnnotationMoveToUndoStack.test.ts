@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { annotationIds } from './annotationIdMap';
 import type { AnnotationCreateInput } from '$lib/api/lightly_studio_local';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
 import {
     ANNOTATION_MOVE_GROUP_ID,
     addAnnotationMoveToUndoStack
@@ -17,6 +18,10 @@ const original: AnnotationCreateInput = {
     height: 4
 };
 
+const copyInput: AnnotationCreateInput = { ...original, annotation_collection_name: 'target' };
+
+beforeEach(() => annotationIds.reset());
+
 const setup = (
     restore: AnnotationCreateInput | null,
     ids: { copyId?: string; originalId?: string; restoredId?: string } = {}
@@ -28,6 +33,7 @@ const setup = (
     addAnnotationMoveToUndoStack({
         copy: { sample_id: ids.copyId ?? 'copy', annotation_type: 'object_detection' },
         original: restore,
+        copyInput,
         originalId: ids.originalId ?? 'original',
         addReversibleAction: (action) => actions.push(action),
         createAnnotation,
@@ -44,8 +50,12 @@ describe('addAnnotationMoveToUndoStack', () => {
 
         await action.execute();
 
-        expect(createAnnotation).toHaveBeenCalledExactlyOnceWith(original);
-        expect(deleteAnnotation).toHaveBeenCalledExactlyOnceWith('copy', 'object_detection');
+        expect(createAnnotation).toHaveBeenCalledExactlyOnceWith(original, HISTORY_REQUEST);
+        expect(deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
+            'copy',
+            'object_detection',
+            HISTORY_REQUEST
+        );
         expect(createAnnotation.mock.invocationCallOrder[0]).toBeLessThan(
             deleteAnnotation.mock.invocationCallOrder[0]
         );
@@ -58,7 +68,11 @@ describe('addAnnotationMoveToUndoStack', () => {
         await action.execute();
 
         expect(createAnnotation).not.toHaveBeenCalled();
-        expect(deleteAnnotation).toHaveBeenCalledExactlyOnceWith('copy', 'object_detection');
+        expect(deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
+            'copy',
+            'object_detection',
+            HISTORY_REQUEST
+        );
     });
 
     it('keeps the copy when the original cannot be re-created', async () => {
@@ -89,7 +103,79 @@ describe('addAnnotationMoveToUndoStack', () => {
         await toC.action.execute();
         await toB.action.execute();
 
-        expect(toC.deleteAnnotation).toHaveBeenCalledExactlyOnceWith('c', 'object_detection');
-        expect(toB.deleteAnnotation).toHaveBeenCalledExactlyOnceWith('b-again', 'object_detection');
+        expect(toC.deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
+            'c',
+            'object_detection',
+            HISTORY_REQUEST
+        );
+        expect(toB.deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
+            'b-again',
+            'object_detection',
+            HISTORY_REQUEST
+        );
+    });
+
+    it('describes the action as move annotation', () => {
+        expect(setup(original).action.description).toBe('Move annotation');
+    });
+
+    it('undo then redo then undo follows the new IDs', async () => {
+        const { action, createAnnotation, deleteAnnotation } = setup(original);
+        const events: string[] = [];
+        createAnnotation
+            .mockImplementationOnce(async (input) => {
+                events.push(`create ${input.annotation_collection_name}`);
+                return { sample_id: 'original-2' };
+            })
+            .mockImplementationOnce(async (input) => {
+                events.push(`create ${input.annotation_collection_name}`);
+                return { sample_id: 'copy-2' };
+            })
+            .mockImplementationOnce(async (input) => {
+                events.push(`create ${input.annotation_collection_name}`);
+                return { sample_id: 'original-3' };
+            });
+        deleteAnnotation.mockImplementation(async (id: string) => {
+            events.push(`delete ${id}`);
+        });
+
+        await action.execute();
+        await action.redo!();
+        await action.execute();
+
+        expect(events).toEqual([
+            'create predictions',
+            'delete copy',
+            'create target',
+            'delete original-2',
+            'create predictions',
+            'delete copy-2'
+        ]);
+        expect(annotationIds.resolve('original')).toBe('original-3');
+    });
+
+    it('a failed delete retried does not create twice, for undo and redo', async () => {
+        const { action, createAnnotation, deleteAnnotation } = setup(original);
+        deleteAnnotation.mockRejectedValueOnce(new Error('offline'));
+        await expect(action.execute()).rejects.toThrow('offline');
+        await action.execute();
+        expect(createAnnotation).toHaveBeenCalledOnce();
+
+        createAnnotation.mockClear();
+        deleteAnnotation.mockRejectedValueOnce(new Error('offline'));
+        await expect(action.redo!()).rejects.toThrow('offline');
+        await action.redo!();
+        expect(createAnnotation).toHaveBeenCalledExactlyOnceWith(copyInput, HISTORY_REQUEST);
+    });
+
+    it('without original, redo only re-creates the copy', async () => {
+        const { action, createAnnotation, deleteAnnotation } = setup(null);
+
+        await action.execute();
+        deleteAnnotation.mockClear();
+        await action.redo!();
+
+        expect(createAnnotation).toHaveBeenCalledExactlyOnceWith(copyInput, HISTORY_REQUEST);
+        expect(deleteAnnotation).not.toHaveBeenCalled();
     });
 });

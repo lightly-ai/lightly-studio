@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { annotationIds } from '$lib/services/annotationIdMap';
 import { useMoveAnnotationByCopy } from './useMoveAnnotationByCopy.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -47,6 +48,7 @@ const box: AnnotationView = {
 describe('useMoveAnnotationByCopy', () => {
     beforeEach(() => {
         vi.resetAllMocks();
+        annotationIds.reset();
         mocks.labels = [{ annotation_label_name: 'car', annotation_label_id: 'class' }];
         mocks.sources = [{ collection_id: 'predictions', name: 'predictions' }];
         mocks.undoActions = [];
@@ -128,7 +130,8 @@ describe('useMoveAnnotationByCopy', () => {
                 annotation_type: 'polygon',
                 annotation_collection_name: 'predictions',
                 polygons
-            })
+            }),
+            HISTORY_REQUEST
         );
     });
 
@@ -165,7 +168,8 @@ describe('useMoveAnnotationByCopy', () => {
                 annotation_collection_name: 'predictions',
                 cuboid_3d: cuboid.cuboid_3d_details,
                 object_track_id: 'track'
-            })
+            }),
+            HISTORY_REQUEST
         );
     });
 
@@ -225,9 +229,15 @@ describe('useMoveAnnotationByCopy', () => {
         await mocks.undoActions[0].execute();
 
         expect(mocks.create).toHaveBeenCalledExactlyOnceWith(
-            expect.objectContaining({ annotation_collection_name: 'predictions', ...bounds })
+            expect.objectContaining({ annotation_collection_name: 'predictions', ...bounds }),
+            HISTORY_REQUEST
         );
-        expect(mocks.remove).toHaveBeenCalledExactlyOnceWith('copy', 'object_detection');
+        expect(mocks.remove).toHaveBeenCalledExactlyOnceWith(
+            'copy',
+            'object_detection',
+            undefined,
+            HISTORY_REQUEST
+        );
         expect(refetch).toHaveBeenCalled();
     });
 
@@ -240,7 +250,12 @@ describe('useMoveAnnotationByCopy', () => {
         await mocks.undoActions[0].execute();
 
         expect(mocks.create).not.toHaveBeenCalled();
-        expect(mocks.remove).toHaveBeenLastCalledWith('copy', 'object_detection');
+        expect(mocks.remove).toHaveBeenLastCalledWith(
+            'copy',
+            'object_detection',
+            undefined,
+            HISTORY_REQUEST
+        );
     });
 
     it('adds no undo when the copy fails', async () => {

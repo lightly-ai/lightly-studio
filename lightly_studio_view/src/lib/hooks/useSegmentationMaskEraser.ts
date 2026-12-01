@@ -8,6 +8,7 @@ import type { BoundingBox } from '$lib/types';
 import { toast } from 'svelte-sonner';
 import { useGlobalStorage } from './useGlobalStorage';
 import { addAnnotationUpdateToUndoStack } from '$lib/services/addAnnotationUpdateToUndoStack';
+import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
 
 export function useSegmentationMaskEraser({
     collectionId,
@@ -27,7 +28,7 @@ export function useSegmentationMaskEraser({
     const finishErase = async (
         workingMask: Uint8Array | null,
         selectedAnnotation: AnnotationView | null,
-        update?: (input: AnnotationUpdateInput) => Promise<void>,
+        update?: (input: AnnotationUpdateInput, options?: EditRequestOptions) => Promise<void>,
         remove?: () => Promise<void>
     ) => {
         annotationLabelContext.isDrawing = false;

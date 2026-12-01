@@ -95,10 +95,12 @@ export const useMoveAnnotationByCopy = (getCollectionId: () => string) => {
         addAnnotationMoveToUndoStack({
             copy,
             original: isOriginalDeleted ? originalInput : null,
+            copyInput,
             originalId: annotation.sample_id,
             addReversibleAction,
             createAnnotation,
-            deleteAnnotation,
+            deleteAnnotation: (annotationId, annotationType, options) =>
+                deleteAnnotation(annotationId, annotationType, undefined, options),
             refetch
         });
         return copy.sample_id;

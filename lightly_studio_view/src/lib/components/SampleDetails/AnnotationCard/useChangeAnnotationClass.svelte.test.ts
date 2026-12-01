@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
 import { useChangeAnnotationClass } from './useChangeAnnotationClass.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -78,9 +78,11 @@ describe('useChangeAnnotationClass', () => {
 
         await mocks.undoActions[mocks.undoActions.length - 1].execute();
 
-        expect(mocks.updateAnnotations).toHaveBeenCalledExactlyOnceWith([
-            { annotation_id: 'box', collection_id: 'images', label_name: 'truck' }
-        ]);
+        expect(mocks.updateAnnotations).toHaveBeenCalledExactlyOnceWith(
+            [{ annotation_id: 'box', collection_id: 'images', label_name: 'truck' }],
+            undefined,
+            HISTORY_REQUEST
+        );
     });
 
     it('ignores a pick of the class the annotation has', async () => {

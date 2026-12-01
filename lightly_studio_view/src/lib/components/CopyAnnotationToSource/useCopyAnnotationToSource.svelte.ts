@@ -1,4 +1,4 @@
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationCreateInput, AnnotationView } from '$lib/api/lightly_studio_local';
 import { useAnnotationLabels, useCreateAnnotation, useDeleteAnnotation } from '$lib/hooks';
 import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
 import { addAnnotationCreateToUndoStack } from '$lib/services/addAnnotationCreateToUndoStack';
@@ -30,18 +30,21 @@ export const useCopyAnnotationToSource = (getParams: () => Params) => {
         }
         pending.set(true);
         try {
-            const created = await createAnnotation({
+            const input: AnnotationCreateInput = {
                 annotation_label_id: label.annotation_label_id,
                 annotation_type: annotation.annotation_type,
                 annotation_collection_name: sourceName,
                 parent_sample_id: annotation.parent_sample_id,
                 ...buildAnnotationShapeInput(annotation)
-            });
+            };
+            const created = await createAnnotation(input);
             addAnnotationCreateToUndoStack({
                 annotation: created,
                 addReversibleAction,
-                deleteAnnotation: (id, type) => deleteAnnotation(id, type, collectionId),
+                deleteAnnotation: (id, type, options) =>
+                    deleteAnnotation(id, type, collectionId, options),
                 refetch: onCopied,
+                redoWith: { createAnnotation, input },
                 description: 'Duplicate annotation to another annotation source'
             });
             onCopied();
