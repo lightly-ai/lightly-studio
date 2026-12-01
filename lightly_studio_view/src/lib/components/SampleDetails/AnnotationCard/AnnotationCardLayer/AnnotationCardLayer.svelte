@@ -32,7 +32,8 @@
 
     const CARD_TYPES: string[] = [
         AnnotationType.OBJECT_DETECTION,
-        AnnotationType.SEGMENTATION_MASK
+        AnnotationType.SEGMENTATION_MASK,
+        AnnotationType.POLYGON
     ];
     const selectedAnnotation = $derived(
         $isEditingMode && !context.isOnAnnotationDetailsView

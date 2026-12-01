@@ -6,6 +6,7 @@ export type SlicStatus = 'idle' | 'computing' | 'ready' | 'error';
 export type AssistedLabelingStatus = 'smart-select' | 'find-instances' | 'label-with-model';
 export type ToolbarStatus =
     | 'bounding-box'
+    | 'polygon'
     | 'brush'
     | 'eraser'
     | 'drag'

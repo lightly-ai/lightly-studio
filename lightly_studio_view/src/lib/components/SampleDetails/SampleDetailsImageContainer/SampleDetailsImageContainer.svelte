@@ -11,6 +11,9 @@
     import SampleSegmentationMaskRect from '../SampleSegmentationMaskRect/SampleSegmentationMaskRect.svelte';
     import SampleObjectDetectionRect from '../SampleObjectDetectionRect/SampleObjectDetectionRect.svelte';
     import SampleSlicRect from '../SampleSlicRect/SampleSlicRect.svelte';
+    import SamplePolygonRect from '../SamplePolygonRect/SamplePolygonRect.svelte';
+    import { PolygonEditLayer } from '../PolygonEditLayer';
+    import { isPolygonAnnotation } from '$lib/services/types';
     import { select } from 'd3-selection';
     import { countVisibleSources, getLabelColor, resolveEffectiveColorBySource } from '$lib/utils';
     import { useSettings, useStickyClassName } from '$lib/hooks';
@@ -246,6 +249,21 @@
 
         return true;
     });
+    // The selected polygon shows vertex handles while the selection tool is active.
+    const editedPolygon = $derived.by(() => {
+        if (!isResizable || sampleDetailsToolbarContext.status !== 'cursor') return undefined;
+        const selected = actualAnnotationsToShow.find(
+            (annotation) => annotation.sample_id === selectedAnnotationId
+        );
+        return selected && isPolygonAnnotation(selected) ? selected : undefined;
+    });
+    const isPolygonToolActive = $derived(
+        !annotationLabelContext.isOnAnnotationDetailsView &&
+            (sampleDetailsToolbarContext.status === 'polygon' ||
+                (sampleDetailsToolbarContext.status === 'drag' &&
+                    sampleDetailsToolbarContext.panFrom === 'polygon'))
+    );
+
     const shouldShowSegmentationToolInToolbar = $derived.by(() => {
         if (annotationLabelContext.isOnAnnotationDetailsView) {
             return isSegmentationType(sample.annotations[0]?.annotation_type);
@@ -258,11 +276,12 @@
 <ZoomableContainer
     width={sample.width}
     height={sample.height}
-    panEnabled={isPanEnabled({
-        isDrawing: annotationLabelContext.isDrawing,
-        isErasing: annotationLabelContext.isErasing,
-        blocksPan: assistedLabeling.blocksPan
-    })}
+    panEnabled={sampleDetailsToolbarContext.status === 'drag' ||
+        isPanEnabled({
+            isDrawing: annotationLabelContext.isDrawing,
+            isErasing: annotationLabelContext.isErasing,
+            blocksPan: assistedLabeling.blocksPan
+        })}
     cursor="grab"
     boundingBox={annotationDetailsBoundingBox}
     autoFocusEnabled={annotationLabelContext.isOnAnnotationDetailsView}
@@ -324,8 +343,9 @@
             {#each actualAnnotationsToShow as annotation (annotation.sample_id)}
                 <!-- The SampleSegmentationMaskRect or SampleEraserRect component will render the preview while drawing a segmentation mask-->
                 <g
-                    class:hidden={annotationLabelContext.isDrawing &&
-                        annotation.sample_id === annotationLabelContext.annotationId}
+                    class:hidden={(annotationLabelContext.isDrawing &&
+                        annotation.sample_id === annotationLabelContext.annotationId) ||
+                        annotation.sample_id === editedPolygon?.sample_id}
                 >
                     <SampleDetailsAnnotation
                         {annotation}
@@ -344,7 +364,7 @@
                     />
                 </g>
             {/each}
-            {#if mousePosition && $isEditingMode && (sampleDetailsToolbarContext.status === 'brush' || sampleDetailsToolbarContext.status === 'bounding-box' || sampleDetailsToolbarContext.status === 'slic') && !annotationLabelContext.isDrawing && !isHoveringBoundingBox}
+            {#if mousePosition && $isEditingMode && (sampleDetailsToolbarContext.status === 'brush' || sampleDetailsToolbarContext.status === 'bounding-box' || sampleDetailsToolbarContext.status === 'polygon' || sampleDetailsToolbarContext.status === 'slic') && !annotationLabelContext.isDrawing && !isHoveringBoundingBox}
                 <!-- Horizontal crosshair line -->
                 <line
                     x1="0"
@@ -371,8 +391,34 @@
                 />
             {/if}
         </g>
+        {#if editedPolygon}
+            {#key editedPolygon.sample_id}
+                <PolygonEditLayer
+                    annotation={editedPolygon}
+                    {collectionId}
+                    image={sample}
+                    {scale}
+                    color={getLabelColor(
+                        $customLabelColorsStore,
+                        editedPolygon.annotation_label.annotation_label_name
+                    )}
+                    {refetch}
+                />
+            {/key}
+        {/if}
         {#if $isEditingMode}
-            {#if sampleDetailsToolbarContext.status === 'brush' && isSegmentationType(annotationTypeInCurrentView) && isEraser}
+            {#if isPolygonToolActive}
+                <SamplePolygonRect
+                    bind:interactionRect
+                    {sample}
+                    {sampleId}
+                    {collectionId}
+                    {drawerStrokeColor}
+                    {scale}
+                    isPanning={sampleDetailsToolbarContext.status === 'drag'}
+                    {refetch}
+                />
+            {:else if sampleDetailsToolbarContext.status === 'brush' && isSegmentationType(annotationTypeInCurrentView) && isEraser}
                 <SampleEraserRect
                     bind:interactionRect
                     {collectionId}

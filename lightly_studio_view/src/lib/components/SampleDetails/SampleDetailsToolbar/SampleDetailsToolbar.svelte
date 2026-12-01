@@ -17,6 +17,7 @@
     import Layers3 from '@lucide/svelte/icons/layers-3';
     import ScanEye from '@lucide/svelte/icons/scan-eye';
     import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
+    import Pentagon from '@lucide/svelte/icons/pentagon';
     import { VectorSquareIcon } from '$lib/components/VectorSquareIcon';
     import { useAssistedLabelingStatus } from '$lib/hooks/useAssistedLabelingStatus';
     import { isAssistedLabelingView, useLabelingModels } from '$lib/hooks';
@@ -88,6 +89,7 @@
     );
     const CREATE_TOOLS: ToolbarStatus[] = [
         'bounding-box',
+        'polygon',
         'brush',
         'slic',
         'smart-select',
@@ -117,6 +119,17 @@
             icon: VectorSquareIcon,
             shortcut: $settingsStore.key_toolbar_bounding_box,
             action: 'draw',
+            visible: !annotationLabelContext.isOnAnnotationDetailsView,
+            disabledReason: createToolDisabledReason
+        },
+        {
+            id: 'polygon',
+            label: 'Polygon tool',
+            icon: Pentagon,
+            // TODO(Michal, 12/2026): Add a settings column for the shortcut (STU-240).
+            shortcut: 'p',
+            action: 'draw',
+            hint: 'Click or drag to add vertices. Shift adds a part to the selected polygon.',
             visible: !annotationLabelContext.isOnAnnotationDetailsView,
             disabledReason: createToolDisabledReason
         },
@@ -231,6 +244,9 @@
             setBrushMode('brush');
         } else if (status === 'bounding-box' || status === 'brush' || status === 'slic') {
             applyDrawingTool(status);
+        } else if (status === 'polygon') {
+            setLastCreatedAnnotationId(null);
+            setAnnotationType(AnnotationType.POLYGON);
         } else if (status === 'drag') {
             setAnnotationType(null);
         } else if (isAssistedLabelingStatus(status)) {
@@ -290,6 +306,10 @@
                 break;
             case 'bounding-box':
                 activateBoundingBox();
+                break;
+            case 'polygon':
+                // A selected polygon stays selected, so Shift + draw can add a part to it.
+                if (!annotationLabelContext.isOnAnnotationDetailsView) setStatus('polygon');
                 break;
             case 'brush':
                 activateBrush();
