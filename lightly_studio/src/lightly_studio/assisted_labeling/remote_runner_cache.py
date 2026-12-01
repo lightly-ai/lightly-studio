@@ -97,7 +97,28 @@ class RemoteRunnerCache:
         with self._lock:
             self._config_to_failure.pop(config, None)
             self._config_to_runner[config] = runner
+            replaced_runners = self._pop_replaced_runners(config=config)
+        # Closing a client is network I/O, so it happens outside the lock
+        for replaced_runner in replaced_runners:
+            replaced_runner.close()
         return runner
+
+    def _pop_replaced_runners(
+        self, config: RemoteLabelingModelConfig
+    ) -> list[RemoteLabelingModelRunner]:
+        """Take out the runners that ``config`` replaces, and return them. Hold the lock.
+
+        A dataset saves one configuration for each model ID. A cached runner with the same
+        dataset and model ID as ``config``, but another URL or key, is out of date.
+        """
+        replaced_configs = [
+            cached_config
+            for cached_config in self._config_to_runner
+            if cached_config != config
+            and cached_config.dataset_id == config.dataset_id
+            and cached_config.model_id == config.model_id
+        ]
+        return [self._config_to_runner.pop(replaced) for replaced in replaced_configs]
 
 
 _cache = RemoteRunnerCache()
@@ -121,7 +142,8 @@ def from_labeling_model(labeling_model: LabelingModelTable) -> RemoteLabelingMod
 def build_runner(config: RemoteLabelingModelConfig) -> RemoteLabelingModelRunner:
     """Connect to the labeling server that the configuration names.
 
-    The runner keeps its client open for the lifetime of the process.
+    The runner keeps its client open. The cache closes it when a new configuration of the
+    same model replaces it.
 
     Raises:
         RemoteLabelingModelError: If the server cannot be connected, or serves another

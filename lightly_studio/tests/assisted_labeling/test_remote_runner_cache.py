@@ -58,6 +58,44 @@ class TestRemoteRunnerCache:
         assert first is not second
         assert build_client.call_count == 2
 
+    def test_get__changed_config_closes_replaced_runner(self, mocker: MockerFixture) -> None:
+        _serve(mocker=mocker, model_id="m")
+        cache = RemoteRunnerCache()
+        replaced = cache.get(
+            config=RemoteLabelingModelConfig(dataset_id=DATASET_ID, model_id="m", url=URL)
+        )
+        close = mocker.spy(replaced, "close")
+
+        cache.get(
+            config=RemoteLabelingModelConfig(
+                dataset_id=DATASET_ID, model_id="m", url="https://other.test"
+            )
+        )
+
+        close.assert_called_once_with()
+
+    def test_get__other_dataset_or_model_keeps_runner_open(self, mocker: MockerFixture) -> None:
+        _serve(mocker=mocker, model_id="m")
+        cache = RemoteRunnerCache()
+        kept = cache.get(
+            config=RemoteLabelingModelConfig(dataset_id=DATASET_ID, model_id="m", url=URL)
+        )
+        close = mocker.spy(kept, "close")
+
+        cache.get(
+            config=RemoteLabelingModelConfig(
+                dataset_id=UUID(int=4), model_id="m", url="https://other.test"
+            )
+        )
+        _serve(mocker=mocker, model_id="n")
+        cache.get(
+            config=RemoteLabelingModelConfig(
+                dataset_id=DATASET_ID, model_id="n", url="https://other.test"
+            )
+        )
+
+        close.assert_not_called()
+
     def test_get__failure_is_remembered_then_retried(self, mocker: MockerFixture) -> None:
         build_client = _serve(mocker=mocker, model_id="other")
         monotonic = mocker.patch.object(time, "monotonic", return_value=100.0)
