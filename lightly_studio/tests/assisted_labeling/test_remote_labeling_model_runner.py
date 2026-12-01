@@ -141,7 +141,10 @@ class TestRemoteLabelingModelRunner:
             follow_redirects=True,
         )
 
-        with pytest.raises(RemoteLabelingModelError, match="is refused"):
+        with pytest.raises(
+            RemoteLabelingModelError,
+            match="is refused: The client of the labeling server must not follow redirects",
+        ):
             RemoteLabelingModelRunner.connect(client=client)
 
     def test_connect__other_major_version(self) -> None:

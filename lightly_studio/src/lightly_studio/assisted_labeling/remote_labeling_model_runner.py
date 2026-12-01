@@ -34,6 +34,9 @@ _PREDICT_TIMEOUT = httpx.Timeout(timeout=120.0, connect=_CONNECT_SECONDS)
 
 _MAX_DETAIL_LENGTH = 200
 
+# The name of the server in the messages of the URL policy.
+_SERVER_KIND = "labeling server"
+
 # The error and its message for each status that the protocol gives a meaning. API callers
 # see the message, so it holds no text of the server.
 _STATUS_ERRORS: dict[int, tuple[type[Exception], str]] = {
@@ -123,8 +126,8 @@ class RemoteLabelingModelRunner:
                 "Give the token as api_key."
             )
         try:
-            url_policy.check_url(url=str(base_url), api_key=api_key)
-            url_policy.check_no_redirects(client=client)
+            url_policy.check_url(url=str(base_url), api_key=api_key, server_kind=_SERVER_KIND)
+            url_policy.check_no_redirects(client=client, server_kind=_SERVER_KIND)
         except ValueError as error:
             raise RemoteLabelingModelError(
                 f"The labeling server URL {str(base_url)!r} is refused: {error}"
