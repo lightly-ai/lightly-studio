@@ -79,12 +79,20 @@ class RemoteLabelingModelRunner:
                 server that wants none.
 
         Raises:
-            RemoteLabelingModelError: If the URL policy refuses the address, the client
-                follows redirects, the server gives no answer, rejects the token, or
-                answers a description that the protocol does not allow.
+            RemoteLabelingModelError: If the URL holds a user name or a password, the URL
+                policy refuses the address, the client follows redirects, the server gives
+                no answer, rejects the token, or answers a description that the protocol
+                does not allow.
         """
         # Every request goes to this address, also if the caller changes the client later.
         base_url = client.base_url
+        # httpx sends the user and the password of the URL as Basic auth, in place of the
+        # bearer token. The message does not repeat the URL, because it holds the password.
+        if base_url.userinfo:
+            raise RemoteLabelingModelError(
+                "The labeling server URL must not hold a user name or a password. "
+                "Give the token as api_key."
+            )
         try:
             url_policy.check_url(url=str(base_url), api_key=api_key)
             url_policy.check_no_redirects(client=client)

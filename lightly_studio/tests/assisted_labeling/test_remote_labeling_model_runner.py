@@ -66,6 +66,23 @@ class TestRemoteLabelingModelRunner:
         with pytest.raises(RemoteLabelingModelError, match="rejects the API key"):
             RemoteLabelingModelRunner.connect(client=client)
 
+    def test_connect__url_with_user_info(self) -> None:
+        requests: list[httpx.Request] = []
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            requests.append(request)
+            return httpx.Response(200)
+
+        client = httpx.Client(
+            base_url="https://user:secret@labeling.test", transport=httpx.MockTransport(answer)
+        )
+
+        with pytest.raises(RemoteLabelingModelError, match="must not hold a user name") as error_info:
+            RemoteLabelingModelRunner.connect(client=client, api_key="token")
+
+        assert "secret" not in str(error_info.value)
+        assert requests == []
+
     def test_connect__not_a_labeling_server(self, caplog: pytest.LogCaptureFixture) -> None:
         client = httpx.Client(
             base_url=URL,
