@@ -90,11 +90,8 @@ def test_connect__http_client_incompatible_server(mocker: MockerFixture) -> None
     mocker.patch.object(env, "LIGHTLY_STUDIO_HTTP_CLIENT", True)
     mocker.patch.object(active_transport._active, "transport", None)
     mock_client = mocker.patch.object(httpx, "Client")
-    mocker.patch.object(
-        server_compatibility,
-        "check_server_compatibility",
-        side_effect=RuntimeError("Upgrade the server."),
-    )
+    check_error = RuntimeError("Upgrade the server.")
+    mocker.patch.object(server_compatibility, "check_server_compatibility", side_effect=check_error)
 
     with pytest.raises(RuntimeError, match=r"Upgrade the server\."):
         enterprise.connect(api_url="http://10.0.0.5:8100", api_key="ls_key")

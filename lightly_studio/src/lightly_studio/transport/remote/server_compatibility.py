@@ -53,9 +53,8 @@ def _get_server_version(client: httpx.Client) -> _ServerVersion:
         return _ServerVersion.model_validate_json(response.content)
     except ValidationError:
         raise RuntimeError(
-            f"The server at {client.base_url} does not report a valid API version. "
-            "The server is too old for this client, or it is not a LightlyStudio server. "
-            "Verify the URL or upgrade the server."
+            f"The server at {client.base_url} does not report a valid API version. It is too "
+            "old for this client or not a LightlyStudio server. Verify the URL or upgrade it."
         ) from None
 
 
@@ -72,7 +71,6 @@ def _check_server_api_version(api_version: int) -> None:
     min_api_version = api_compatibility.MIN_SERVER_API_VERSION
     if api_version < min_api_version:
         raise RuntimeError(
-            "The LightlyStudio server is too old for this client. "
-            f"The client needs API version >= {min_api_version}, "
-            f"the server has API version {api_version}. Upgrade the server."
+            f"The LightlyStudio server is too old. This client needs API version >= "
+            f"{min_api_version}, the server has API version {api_version}. Upgrade the server."
         )
