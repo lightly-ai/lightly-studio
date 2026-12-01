@@ -48,8 +48,10 @@ class TestRemoteLabelingModelRunner:
     def test_connect__wrong_api_key(self) -> None:
         client = _client(model=StubLabelingModel(model_id="m"), api_key="secret")
 
-        with pytest.raises(RemoteLabelingModelError, match="rejects the API key"):
+        with pytest.raises(RemoteLabelingModelError) as error_info:
             RemoteLabelingModelRunner.connect(client=client, api_key="wrong")
+
+        assert str(error_info.value) == "The labeling server rejects the API key."
 
     def test_connect__client_auth_not_sent(self) -> None:
         client = _client(model=StubLabelingModel(model_id="m"), api_key="secret")
@@ -118,14 +120,17 @@ class TestRemoteLabelingModelRunner:
         ):
             RemoteLabelingModelRunner.connect(client=client)
 
-    def test_connect__no_answer(self) -> None:
+    def test_connect__no_answer(self, caplog: pytest.LogCaptureFixture) -> None:
         def refuse(request: httpx.Request) -> httpx.Response:
             raise httpx.ConnectError("refused", request=request)
 
         client = httpx.Client(base_url=URL, transport=httpx.MockTransport(refuse))
 
-        with pytest.raises(RemoteLabelingModelError, match="gives no answer: ConnectError"):
+        with pytest.raises(RemoteLabelingModelError) as error_info:
             RemoteLabelingModelRunner.connect(client=client)
+
+        assert str(error_info.value) == "The labeling server gives no answer: ConnectError."
+        assert f"The labeling server at {URL}/v1/labeling/describe gives no answer" in caplog.text
 
     def test_connect__client_follows_redirects(self) -> None:
         client = TestClient(
@@ -238,8 +243,10 @@ class TestRemoteLabelingModelRunner:
             client=_client(model=_LoadingModel(model_id="m"))
         )
 
-        with pytest.raises(ProviderUnavailableError, match=r"is not ready\. Try again later\."):
+        with pytest.raises(ProviderUnavailableError) as error_info:
             runner.predict(image=_image(), threshold=0.5)
+
+        assert str(error_info.value) == "The labeling server is not ready. Try again later."
 
     def test_predict__client_changed_after_connect(self) -> None:
         requests: list[httpx.Request] = []

@@ -212,8 +212,9 @@ def _describe(
 def _send(client: httpx.Client, request: httpx.Request) -> httpx.Response:
     """Send one request, and turn a failure into an error of the provider interface.
 
-    The messages hold no text of the server, because API callers see them. The log gets
-    that text.
+    The messages hold no text of the server and not its URL, because API callers see them.
+    The log gets both. The URL in the log is the one of the request, which ``_url`` builds
+    from the address that ``connect`` checked.
 
     Raises:
         ProviderUnavailableError: If the server gives no answer, rejects the token, or
@@ -225,32 +226,23 @@ def _send(client: httpx.Client, request: httpx.Request) -> httpx.Response:
         # image and the token to an address that the URL policy did not check.
         response = client.send(request, auth=None, follow_redirects=False)
     except httpx.HTTPError as error:
+        logger.warning("The labeling server at %s gives no answer: %r", request.url, error)
         raise ProviderUnavailableError(
-            f"The labeling server at {client.base_url} gives no answer: {type(error).__name__}."
+            f"The labeling server gives no answer: {type(error).__name__}."
         ) from error
+    if response.status_code < status.HTTP_STATUS_BAD_REQUEST:
+        return response
+    logger.warning(
+        "The labeling server at %s answered %s: %s",
+        request.url,
+        response.status_code,
+        _detail(response=response),
+    )
     if response.status_code in (status.HTTP_STATUS_UNAUTHORIZED, status.HTTP_STATUS_FORBIDDEN):
-        raise ProviderUnavailableError(
-            f"The labeling server at {client.base_url} rejects the API key."
-        )
+        raise ProviderUnavailableError("The labeling server rejects the API key.")
     if response.status_code == status.HTTP_STATUS_SERVICE_UNAVAILABLE:
-        logger.warning(
-            "The labeling server at %s is not ready: %s",
-            client.base_url,
-            _detail(response=response),
-        )
-        raise ProviderUnavailableError(
-            f"The labeling server at {client.base_url} is not ready. Try again later."
-        )
-    if response.status_code >= status.HTTP_STATUS_BAD_REQUEST:
-        logger.warning(
-            "The labeling server answered %s: %s",
-            response.status_code,
-            _detail(response=response),
-        )
-        raise ProviderError(
-            f"The labeling server answered {response.status_code}. See the server log."
-        )
-    return response
+        raise ProviderUnavailableError("The labeling server is not ready. Try again later.")
+    raise ProviderError(f"The labeling server answered {response.status_code}. See the server log.")
 
 
 def _read_json(response: httpx.Response) -> object:
