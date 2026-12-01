@@ -137,7 +137,8 @@ function collectRowRanges({
     const discOffsets = getDiscOffsets(toWholePixels(size));
     const rangesByRow = new Map<number, PixelRange[]>();
 
-    for (const anchor of getStrokeAnchors(from, to)) {
+    const [start, end] = toCanonicalOrder(from, to);
+    for (const anchor of getStrokeAnchors(start, end)) {
         for (const offset of discOffsets) {
             const y = anchor.y + offset.y;
             const xStart = Math.max(0, anchor.x + offset.xStart);
@@ -149,6 +150,13 @@ function collectRowRanges({
         }
     }
     return rangesByRow;
+}
+
+// The line breaks ties between two pixels differently in each direction. A fixed order of the
+// ends makes a stroke paint the same pixels no matter which way the user drags.
+function toCanonicalOrder(first: BrushPoint, second: BrushPoint): [BrushPoint, BrushPoint] {
+    const isFirstBefore = first.y < second.y || (first.y === second.y && first.x <= second.x);
+    return isFirstBefore ? [first, second] : [second, first];
 }
 
 function addRange(rangesByRow: Map<number, PixelRange[]>, y: number, range: PixelRange) {

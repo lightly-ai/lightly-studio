@@ -142,6 +142,26 @@ describe('getStrokeSpans', () => {
         ).toEqual([]);
     });
 
+    it('paints the same pixels when the stroke goes in the reverse direction', () => {
+        expect(
+            getStrokeSpans({
+                from: { x: 6, y: 5 },
+                to: { x: 4, y: 4 },
+                size: 2,
+                width: 20,
+                height: 20
+            })
+        ).toEqual(
+            getStrokeSpans({
+                from: { x: 4, y: 4 },
+                to: { x: 6, y: 5 },
+                size: 2,
+                width: 20,
+                height: 20
+            })
+        );
+    });
+
     it('keeps two spans in a row when the discs do not meet', () => {
         expect(
             getStrokeSpans({
