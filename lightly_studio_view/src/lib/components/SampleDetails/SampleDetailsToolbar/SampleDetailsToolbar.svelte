@@ -40,9 +40,11 @@
     });
 
     const {
+        collectionId,
         showSegmentationTool = true,
         isPending = false
     }: {
+        collectionId: string;
         showSegmentationTool?: boolean;
         isPending?: boolean;
     } = $props();
@@ -74,7 +76,7 @@
         })
     );
     const labelingModels = useLabelingModels(() => ({
-        collectionId: page.params.collection_id!,
+        collectionId,
         enabled: isOnAssistedLabelingView
     }));
     const showAssistedLabelingTools = $derived(
