@@ -44,7 +44,8 @@ export const useCopyAnnotationToSource = (getParams: () => Params) => {
                 deleteAnnotation: (id, type, options) =>
                     deleteAnnotation(id, type, collectionId, options),
                 refetch: onCopied,
-                redoWith: { createAnnotation, input }
+                redoWith: { createAnnotation, input },
+                description: 'Duplicate annotation to another annotation source'
             });
             onCopied();
             return true;

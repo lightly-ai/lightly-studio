@@ -17,7 +17,7 @@ from lightly_studio.models.export_format import ExportFormat
 from lightly_studio.models.export_task import ExportTask
 from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.resolvers import collection_resolver
-from lightly_studio.services.sample_services import sample_query_service
+from lightly_studio.services.sample_services import sample_query_service, sample_records
 
 _IMAGE_EXPORTS: dict[ExportFormat, Callable[[ImageDatasetExport, Path, UUID | None], None]] = {
     # Captions are not annotations, so the annotation collection does not apply.
@@ -78,10 +78,11 @@ def export_images(
     images = sample_query_service.get_images(
         session=session, collection_id=collection_id, request=request, limit=limit
     )
+    records = sample_records.to_image_records(session=session, rows=images, include=[])
     exporter = ImageDatasetExport(
         session=session,
         dataset_id=collection.dataset_id,
-        samples=[image_sample.ImageSample(inner=image) for image in images],
+        samples=[image_sample.ImageSample(record=record) for record in records],
     )
     export_samples(exporter, task.output_path, task.annotation_collection_id)
 

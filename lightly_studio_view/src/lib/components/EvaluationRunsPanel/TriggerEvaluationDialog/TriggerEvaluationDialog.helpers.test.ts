@@ -3,6 +3,7 @@ import {
     buildEvaluationRunBody,
     canSubmitEvaluation,
     defaultEvaluationRunName,
+    hasMatchingSettings,
     sourceMatchesTask
 } from './TriggerEvaluationDialog.helpers';
 
@@ -26,6 +27,15 @@ describe('buildEvaluationRunBody', () => {
             pred_annotation_source: 'pred',
             collection_id: 'collection-1',
             name: 'object_detection 2026-06-24 10:15:33',
+            config: { iou_threshold: 0.7, classwise: false }
+        });
+    });
+
+    it('includes the matching settings for instance_segmentation runs', () => {
+        const body = buildEvaluationRunBody({ ...base, taskType: 'instance_segmentation' });
+
+        expect(body).toMatchObject({
+            task_type: 'instance_segmentation',
             config: { iou_threshold: 0.7, classwise: false }
         });
     });
@@ -76,6 +86,15 @@ describe('defaultEvaluationRunName', () => {
     });
 });
 
+describe('hasMatchingSettings', () => {
+    it('is true only for tasks that match predictions to ground truth by IoU', () => {
+        expect(hasMatchingSettings('object_detection')).toBe(true);
+        expect(hasMatchingSettings('instance_segmentation')).toBe(true);
+        expect(hasMatchingSettings('classification')).toBe(false);
+        expect(hasMatchingSettings('semantic_segmentation')).toBe(false);
+    });
+});
+
 describe('canSubmitEvaluation', () => {
     it('allows submit when both sources differ and not submitting', () => {
         expect(
@@ -101,6 +120,7 @@ describe('sourceMatchesTask', () => {
         expect(sourceMatchesTask(['object_detection'], 'object_detection')).toBe(true);
         expect(sourceMatchesTask(['classification'], 'classification')).toBe(true);
         expect(sourceMatchesTask(['segmentation_mask'], 'semantic_segmentation')).toBe(true);
+        expect(sourceMatchesTask(['segmentation_mask'], 'instance_segmentation')).toBe(true);
     });
 
     it('rejects empty, mismatched, or mixed-type sources', () => {

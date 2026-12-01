@@ -24,26 +24,26 @@ from tests.helpers_resolvers import (
 
 
 def test_to_csv_classifications__exports_long_form_rows(
-    db_session: Session, tmp_path: Path
+    persistent_session: Session, tmp_path: Path
 ) -> None:
-    collection = create_collection(session=db_session)
+    collection = create_collection(session=persistent_session)
     images = create_images(
-        db_session=db_session,
+        db_session=persistent_session,
         collection_id=collection.collection_id,
         images=[ImageStub(path='/data/"quoted",image.jpg')],
     )
     cat = create_annotation_label(
-        session=db_session,
+        session=persistent_session,
         root_collection_id=collection.collection_id,
         label_name='cat, "tabby"',
     )
     indoor = create_annotation_label(
-        session=db_session,
+        session=persistent_session,
         root_collection_id=collection.collection_id,
         label_name="indoor",
     )
     create_annotations(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection.collection_id,
         annotations=[
             AnnotationDetails(
@@ -72,7 +72,7 @@ def test_to_csv_classifications__exports_long_form_rows(
     )
 
     output_csv = tmp_path / "classifications.csv"
-    _exporter(session=db_session, collection=collection).to_csv_classifications(output_csv)
+    _exporter(session=persistent_session, collection=collection).to_csv_classifications(output_csv)
 
     rows = sorted(_read_rows(output_csv), key=lambda row: row["class_name"])
     assert rows == [
@@ -98,11 +98,11 @@ def test_to_csv_classifications__exports_long_form_rows(
 
 
 def test_to_csv_classifications__filters_query_and_annotation_source(
-    db_session: Session, tmp_path: Path
+    persistent_session: Session, tmp_path: Path
 ) -> None:
-    collection = create_collection(session=db_session)
+    collection = create_collection(session=persistent_session)
     images = create_images(
-        db_session=db_session,
+        db_session=persistent_session,
         collection_id=collection.collection_id,
         images=[
             ImageStub(path="/data/small.jpg", height=100),
@@ -110,12 +110,12 @@ def test_to_csv_classifications__filters_query_and_annotation_source(
         ],
     )
     cat = create_annotation_label(
-        session=db_session,
+        session=persistent_session,
         root_collection_id=collection.collection_id,
         label_name="cat",
     )
     model_annotations = create_annotations(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection.collection_id,
         annotations=[
             AnnotationDetails(
@@ -128,7 +128,7 @@ def test_to_csv_classifications__filters_query_and_annotation_source(
         collection_name="model",
     )
     create_annotations(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection.collection_id,
         annotations=[
             AnnotationDetails(
@@ -141,19 +141,19 @@ def test_to_csv_classifications__filters_query_and_annotation_source(
     )
     model_collection_id = model_annotations[0].annotation_collection_id
     all_sources_csv = tmp_path / "all_sources.csv"
-    _exporter(session=db_session, collection=collection).to_csv_classifications(all_sources_csv)
+    _exporter(session=persistent_session, collection=collection).to_csv_classifications(
+        all_sources_csv
+    )
     assert {row["annotation_source"] for row in _read_rows(all_sources_csv)} == {
         "ground_truth",
         "model",
     }
 
-    query = DatasetQuery(dataset=collection, session=db_session).match(
-        ImageSampleField.height < 500
-    )
+    query = DatasetQuery(dataset=collection).match(ImageSampleField.height < 500)
 
     output_csv = tmp_path / "filtered.csv"
     ImageDatasetExport(
-        session=db_session,
+        session=persistent_session,
         dataset_id=collection.dataset_id,
         samples=query,
     ).to_csv_classifications(
@@ -173,17 +173,17 @@ def test_to_csv_classifications__filters_query_and_annotation_source(
 
 @pytest.mark.parametrize("as_string", [False, True])
 def test_to_csv_classifications__writes_header_for_empty_export(
-    db_session: Session, tmp_path: Path, as_string: bool
+    persistent_session: Session, tmp_path: Path, as_string: bool
 ) -> None:
-    collection = create_collection(session=db_session)
+    collection = create_collection(session=persistent_session)
     create_images(
-        db_session=db_session,
+        db_session=persistent_session,
         collection_id=collection.collection_id,
         images=[ImageStub(path="/data/image.jpg")],
     )
     output_csv = tmp_path / "empty.csv"
 
-    _exporter(session=db_session, collection=collection).to_csv_classifications(
+    _exporter(session=persistent_session, collection=collection).to_csv_classifications(
         output_csv=str(output_csv) if as_string else output_csv
     )
 
@@ -193,12 +193,12 @@ def test_to_csv_classifications__writes_header_for_empty_export(
 
 
 def test_to_csv_classifications__uses_default_output_path(
-    db_session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    persistent_session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    collection = create_collection(session=db_session)
+    collection = create_collection(session=persistent_session)
     monkeypatch.chdir(tmp_path)
 
-    _exporter(session=db_session, collection=collection).to_csv_classifications()
+    _exporter(session=persistent_session, collection=collection).to_csv_classifications()
 
     assert (tmp_path / "classification_export.csv").exists()
 
@@ -207,7 +207,7 @@ def _exporter(session: Session, collection: CollectionTable) -> ImageDatasetExpo
     return ImageDatasetExport(
         session=session,
         dataset_id=collection.dataset_id,
-        samples=DatasetQuery(dataset=collection, session=session),
+        samples=DatasetQuery(dataset=collection),
     )
 
 

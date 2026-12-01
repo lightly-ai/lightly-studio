@@ -20,7 +20,8 @@ export const addAnnotationCreateToUndoStack = ({
     refetch,
     onUndo,
     onDelete,
-    redoWith
+    redoWith,
+    description = 'Create annotation'
 }: {
     annotation: AnnotationView;
     addReversibleAction: (action: ReversibleAction) => void;
@@ -43,6 +44,8 @@ export const addAnnotationCreateToUndoStack = ({
         ) => Promise<CreateAnnotationResponse>;
         input: AnnotationCreateInput;
     };
+    /** The name of the action that the undo reverts. */
+    description?: string;
 }) => {
     const execute = async () => {
         await deleteAnnotation(
@@ -59,7 +62,7 @@ export const addAnnotationCreateToUndoStack = ({
 
     addReversibleAction({
         id: `annotation-create-${annotation.sample_id}-${Date.now()}`,
-        description: `create annotation`,
+        description,
         execute,
         ...(redo && { redo }),
         timestamp: new Date(),

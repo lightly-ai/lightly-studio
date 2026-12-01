@@ -1,8 +1,8 @@
 <script lang="ts">
     import { Button } from '$lib/components';
     import { Tooltip } from '$lib/components/ui/tooltip';
-    import { useOperatorsDialog, useSettings } from '$lib/hooks';
     import { useEditModeControls } from '$lib/components/EditModeControls';
+    import { useOperatorsDialog, useSettings } from '$lib/hooks';
     import { useSettingsDialog } from '$lib/hooks/useSettingsDialog/useSettingsDialog';
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
@@ -25,8 +25,16 @@
     const { openSettingsDialog } = useSettingsDialog();
     const { settingsStore } = useSettings();
     const { user } = useAuth();
-    const { isEditingMode, reversibleActions, redoableActions, isBusy, setEditMode, undo, redo } =
-        useEditModeControls(() => collectionId);
+    const {
+        isEditingMode,
+        reversibleActions,
+        redoableActions,
+        isBusy,
+        runningStep,
+        setEditMode,
+        undo,
+        redo
+    } = useEditModeControls(() => collectionId);
 
     const canEdit = $derived(hasMinimumRole(user?.role, 'labeler'));
     const isEditor = $derived(hasMinimumRole(user?.role, 'editor'));
@@ -73,6 +81,7 @@
                     variant="ghost"
                     ariaLabel="Undo"
                     disabledReason={undoDisabledReason}
+                    isPending={$runningStep === 'undo'}
                     buttonProps={{
                         onclick: () => undo('click'),
                         disabled: $isBusy,
@@ -87,6 +96,7 @@
                     variant="ghost"
                     ariaLabel="Redo"
                     disabledReason={redoDisabledReason}
+                    isPending={$runningStep === 'redo'}
                     buttonProps={{
                         onclick: () => redo('click'),
                         disabled: $isBusy,

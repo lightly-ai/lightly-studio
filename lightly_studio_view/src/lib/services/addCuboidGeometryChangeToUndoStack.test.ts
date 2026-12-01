@@ -43,7 +43,7 @@ describe('addCuboidGeometryChangeToUndoStack', () => {
         const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
         await action.execute();
 
-        expect(action.description).toBe('cuboid geometry change');
+        expect(action.description).toBe('Edit cuboid');
         expect(action.groupId).toBe(CUBOID_GEOMETRY_CHANGE_GROUP_ID);
         expect(restoreGeometry).toHaveBeenCalledWith('cuboid-1', previousCuboid, HISTORY_REQUEST);
     });

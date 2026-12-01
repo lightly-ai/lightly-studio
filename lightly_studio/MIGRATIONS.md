@@ -17,6 +17,8 @@ The `alembic_version` table stores the current revision id, not the product vers
 
 `cleanup_existing=True` on Postgres drops all tables (including `alembic_version`), then runs `upgrade head` on the empty database.
 
+`db_manager.connect_without_migrations()` is for a client that connects to the database of a server, for example `ls.connect()`. It does not create the database and applies no revisions. It raises an error if `alembic_version` is missing or is not at the head of the installed package.
+
 ## Extension migrations
 
 A package that extends lightly_studio passes its own migrations: `run_migrations(..., extension_migrations=ExtensionMigrations(...))`. The extension has its own Alembic directory (`env.py` and `versions/`), a linear history, and a version table in its own schema. `alembic_version` holds only the revisions of this package.

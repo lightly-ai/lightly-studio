@@ -4,19 +4,17 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Iterator, Mapping, Sequence
-from typing import Generic, Self, cast
+from typing import TYPE_CHECKING, Generic, Self, cast
 from uuid import UUID
 
-from sqlmodel import Session
-from sqlmodel.sql.expression import SelectOfScalar
 from typing_extensions import TypeVar  # default= needs Python 3.13.
 
 from lightly_studio.core.dataset_query import transport_query
 from lightly_studio.core.dataset_query.match_expression import MatchExpression
 from lightly_studio.core.dataset_query.order_by import OrderByExpression
 from lightly_studio.core.image.image_sample import ImageSample
+from lightly_studio.core.page_annotations import PageAnnotations
 from lightly_studio.core.sample import Sample
-from lightly_studio.database import db_manager
 from lightly_studio.models.collection import (
     CollectionTable,
     CollectionWithoutChildrenView,
@@ -24,9 +22,11 @@ from lightly_studio.models.collection import (
 )
 from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.sampling.sample import SampleIdSnapshot, Sampling
-from lightly_studio.services.sample_services import dataset_query_service
 from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
 from lightly_studio.transport import active_transport
+
+if TYPE_CHECKING:
+    from sqlmodel.sql.expression import SelectOfScalar
 
 _SliceType = slice  # to avoid shadowing built-in slice in type annotations
 
@@ -138,21 +138,26 @@ class DatasetQuery(Generic[T]):
     def __init__(
         self,
         dataset: CollectionTable | CollectionWithoutChildrenView,
-        session: Session | None = None,
+        session: object | None = None,
         sample_class: type[T] | None = None,
     ) -> None:
-        """Initialize with dataset and database session.
+        """Initialize with dataset.
 
         Args:
             dataset: The dataset to query.
-            session: Database session for executing queries. None uses the persistent session
-                when a query needs SQL.
+            session: Deprecated, it has no effect. The query gets the samples through the
+                active transport.
             sample_class: The class of type `T`.
         """
+        if session is not None:
+            warnings.warn(
+                "The session argument of DatasetQuery is deprecated and has no effect.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
         # TODO(lukas 12/2025): it would be great to assert that sample_class is the same as
         # self.dataset.sample_type.
         self.dataset = dataset
-        self._session = session
         self.match_expression: MatchExpression | None = None
         self.order_by_expressions: list[OrderByExpression] | None = None
         self._slice: _SliceType | None = None
@@ -165,11 +170,6 @@ class DatasetQuery(Generic[T]):
             self._sample_class = sample_class
 
     @property
-    def session(self) -> Session:
-        """The database session of the SQL path."""
-        return db_manager.persistent_session() if self._session is None else self._session
-
-    @property
     def slice_limit(self) -> int | None:
         """The maximum number of samples of the slice. None means no limit."""
         if self._slice is None or self._slice.stop is None:
@@ -180,8 +180,7 @@ class DatasetQuery(Generic[T]):
     def build_export_request(self) -> SampleQueryRequest | None:
         """Build the request of an export through the transport.
 
-        None means that the export uses SQL, because the transport cannot send the query or
-        cannot use the session of the query.
+        None means that the export uses SQL, because the transport cannot send the query.
 
         Raises:
             UnsupportedQueryError: If the transport is remote and cannot send the query.
@@ -331,14 +330,25 @@ class DatasetQuery(Generic[T]):
             )
             yield from cast(Iterator[T], samples)
             return
-        tables = dataset_query_service.get_samples(
-            session=self.session,
+        yield from self._iter_sql_samples()
+
+    def iter_sample_ids(self) -> Iterator[UUID]:
+        """Iterate over the IDs of the query results, without the data of the samples."""
+        request = self._transport_request()
+        if request is None:
+            yield from active_transport.get_transport().samples.get_sql_sample_ids(
+                collection_id=self.dataset.collection_id,
+                sample_type=self.dataset.sample_type,
+                query=self._sql_query(),
+            )
+            return
+        samples = transport_query.iter_samples(
             collection_id=self.dataset.collection_id,
-            sample_type=self.dataset.sample_type,
-            query=self._sql_query(),
+            request=request.model_copy(update={"include": []}),
+            limit=self.slice_limit,
         )
-        for table in tables:
-            yield self._sample_class(table)  # type: ignore[arg-type]
+        for sample in samples:
+            yield sample.sample_id
 
     def _transport_request(self) -> SampleQueryRequest | None:
         """Get the request for the transport, or None to use SQL."""
@@ -350,10 +360,19 @@ class DatasetQuery(Generic[T]):
             offset=self._offset,
         )
 
+    def _iter_sql_samples(self) -> Iterator[T]:
+        pages = active_transport.get_transport().samples.iter_sql_records(
+            collection_id=self.dataset.collection_id,
+            sample_type=self.dataset.sample_type,
+            query=self._sql_query(),
+            include=transport_query.ITER_INCLUDE,
+        )
+        for records in pages:
+            page_annotations = PageAnnotations(sample_ids=[record.sample_id for record in records])
+            for record in records:
+                yield self._sample_class(record=record, page_annotations=page_annotations)
+
     def _build_request(self, order_by: Sequence[OrderByExpression]) -> SampleQueryRequest | None:
-        # The transport cannot use the session of the query.
-        if self._session is not None:
-            return None
         return transport_query.build_export_request(
             sample_type=self.dataset.sample_type,
             match_expression=self.match_expression,
@@ -398,7 +417,7 @@ class DatasetQuery(Generic[T]):
         active_transport.get_transport().tags.add_to_samples(
             collection_id=self.dataset.collection_id,
             tag_name=tag_name,
-            sample_ids=[sample.sample_id for sample in self],
+            sample_ids=list(self.iter_sample_ids()),
         )
 
     def split(self, tag_sizes: Mapping[str, int], seed: int | None = None) -> dict[str, int]:
@@ -419,7 +438,7 @@ class DatasetQuery(Generic[T]):
             raise ValueError("Splitting is only supported for image and video datasets.")
         return active_transport.get_transport().tags.split_samples(
             collection_id=self.dataset.collection_id,
-            sample_ids=[sample.sample_id for sample in self],
+            sample_ids=list(self.iter_sample_ids()),
             tag_sizes=tag_sizes,
             seed=seed,
         )
@@ -439,7 +458,5 @@ class DatasetQuery(Generic[T]):
             return Sampling(
                 dataset_id=self.dataset.collection_id, samples=request, limit=self.slice_limit
             )
-        snapshot = SampleIdSnapshot(
-            session=self.session, sample_ids=[sample.sample_id for sample in self]
-        )
+        snapshot = SampleIdSnapshot(sample_ids=list(self.iter_sample_ids()))
         return Sampling(dataset_id=self.dataset.collection_id, samples=snapshot, limit=None)

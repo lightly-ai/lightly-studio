@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from uuid import UUID
 
 import pytest
 from pytest_mock import MockerFixture
+from sqlmodel import Session
 
 from lightly_studio import ImageDataset
 from lightly_studio.core import sample_writes
@@ -13,6 +15,7 @@ from lightly_studio.core.dataset_query.image_sample_field import ImageSampleFiel
 from lightly_studio.core.dataset_query.order_by import OrderByField
 from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.video.video_dataset import VideoDataset
+from lightly_studio.core.video.video_sample import VideoSample
 from lightly_studio.database import db_manager
 from lightly_studio.embed.embedder_registry import EmbedderRegistry, NoEmbedderReason
 from lightly_studio.models.collection import (
@@ -34,6 +37,7 @@ from tests.helpers_resolvers import (
     create_samples_with_embeddings,
     create_tag,
 )
+from tests.resolvers.video.helpers import VideoStub, create_video
 
 
 class TestDataset:
@@ -88,18 +92,15 @@ class TestDataset:
         dataset = VideoDataset.create(name="test_dataset")
         assert dataset._inner.sample_type == SampleType.VIDEO
 
-    def test_load(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
-        # Create two datasets
-        dataset1 = ImageDataset.create(name="dataset1")
-        ImageDataset.create(name="dataset2")
+    @pytest.mark.usefixtures("both_transports")
+    def test_load(self, db_session: Session) -> None:
+        collection1 = create_collection(session=db_session, collection_name="dataset1")
+        create_collection(session=db_session, collection_name="dataset2")
 
         # Load an existing dataset
         loaded_dataset1 = ImageDataset.load(name="dataset1")
         assert loaded_dataset1.name == "dataset1"
-        assert loaded_dataset1.collection_id == dataset1.collection_id
+        assert loaded_dataset1.collection_id == collection1.collection_id
 
         # Load non-existent dataset
         with pytest.raises(ValueError, match="Dataset with name 'non_existent' not found"):
@@ -125,17 +126,13 @@ class TestDataset:
         )
         get_engine.assert_not_called()
 
-    def test_load__default_name(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
-        # Create two datasets, one with default name
-        dataset1 = ImageDataset.create()
-        ImageDataset.create(name="dataset2")
+    @pytest.mark.usefixtures("both_transports")
+    def test_load__default_name(self, db_session: Session) -> None:
+        collection1 = create_collection(session=db_session, collection_name="default_dataset")
+        create_collection(session=db_session, collection_name="dataset2")
 
-        # Load the dataset with the default name
         loaded_dataset1 = ImageDataset.load()
-        assert loaded_dataset1.collection_id == dataset1.collection_id
+        assert loaded_dataset1.collection_id == collection1.collection_id
 
     def test_load_or_create(
         self,
@@ -182,20 +179,16 @@ class TestDataset:
         ):
             VideoDataset.load_or_create(name="mismatch_test")
 
-    def test_iterable(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
-        # Create a dataset and add samples to it
-        dataset = ImageDataset.create(name="test_dataset")
+    @pytest.mark.usefixtures("both_transports")
+    def test_iterable(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session, collection_name="test_dataset")
         images = [
             ImageStub(path="/path/to/image0.jpg", width=640, height=480),
             ImageStub(path="/path/to/image1.jpg", width=640, height=480),
             ImageStub(path="/path/to/image2.jpg", width=1024, height=768),
         ]
-        create_images(
-            db_session=dataset.session, collection_id=dataset.collection_id, images=images
-        )
+        create_images(db_session=db_session, collection_id=collection.collection_id, images=images)
+        dataset = ImageDataset.load(name="test_dataset")
 
         # Collect samples using the iterator interface
         collected_samples = sorted(iter(dataset), key=lambda sample: sample.file_path_abs)
@@ -211,28 +204,26 @@ class TestDataset:
         assert collected_samples[2].height == 768
         assert collected_samples[2].width == 1024
 
-    def test_get_sample(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
-        # Create a dataset and add samples to it
-        dataset = ImageDataset.create(name="test_dataset")
+    @pytest.mark.usefixtures("both_transports")
+    def test_get_sample(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session, collection_name="test_dataset")
 
         image1 = create_image(
-            session=dataset.session,
-            collection_id=dataset.collection_id,
+            session=db_session,
+            collection_id=collection.collection_id,
             file_path_abs="/path/to/image1.jpg",
             width=640,
             height=480,
         )
         image2 = create_image(
-            session=dataset.session,
-            collection_id=dataset.collection_id,
+            session=db_session,
+            collection_id=collection.collection_id,
             file_path_abs="/path/to/image2.jpg",
             width=640,
             height=480,
         )
 
+        dataset = ImageDataset.load(name="test_dataset")
         out_sample1 = dataset.get_sample(sample_id=image1.sample_id)
         assert out_sample1.sample_id == image1.sample_id
         assert out_sample1.file_name == "image1.jpg"
@@ -240,6 +231,39 @@ class TestDataset:
         out_sample2 = dataset.get_sample(sample_id=image2.sample_id)
         assert out_sample2.sample_id == image2.sample_id
         assert out_sample2.file_name == "image2.jpg"
+
+    def test_get_sample__video(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        dataset = VideoDataset.create(name="test_dataset")
+        video = create_video(
+            session=dataset.session,
+            collection_id=dataset.collection_id,
+            video=VideoStub(path="/path/to/video1.mp4", fps=25.0),
+        )
+
+        sample = dataset.get_sample(sample_id=video.sample_id)
+
+        assert isinstance(sample, VideoSample)
+        assert sample.sample_id == video.sample_id
+        assert sample.file_name == "video1.mp4"
+        assert sample.fps == 25.0
+
+    def test_get_sample__other_sample_type(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        dataset = VideoDataset.create(name="test_dataset")
+        image_collection = create_collection(session=dataset.session)
+        image = create_image(
+            session=dataset.session,
+            collection_id=image_collection.collection_id,
+            file_path_abs="/path/to/image1.jpg",
+        )
+
+        with pytest.raises(IndexError, match="No sample found"):
+            dataset.get_sample(sample_id=image.sample_id)
 
     def test_update_sample(
         self,
@@ -261,77 +285,103 @@ class TestDataset:
         sample_to_update.file_path_abs = "/new/path/to/image1_renamed.jpg"
         assert sample_to_update.file_path_abs == "/new/path/to/image1_renamed.jpg"
 
-    def test_get_sample__empty(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
-        # Create a dataset and one sample
-        dataset = ImageDataset.create(name="test_dataset")
+    @pytest.mark.usefixtures("both_transports")
+    def test_get_sample__empty(self, db_session: Session) -> None:
+        create_collection(session=db_session, collection_name="test_dataset")
+        dataset = ImageDataset.load(name="test_dataset")
         sample_id_mod = UUID(int=123)
 
         # Assert that an error is raised when trying to get a non-existent sample by file_path
         with pytest.raises(IndexError, match=f"No sample found for sample_id: {sample_id_mod}"):
             _ = dataset.get_sample(sample_id=sample_id_mod)
 
-    def test_query(
+    @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+    def test_get_sample__transport(
         self,
         patch_collection: None,  # noqa: ARG002
+        connect_transport: Callable[[], None],
     ) -> None:
-        dataset = ImageDataset.create(name="test_dataset")
+        session = db_manager.persistent_session()
+        collection_id = ImageDataset.create(name="my_dataset").collection_id
+        image = create_image(
+            session=session, collection_id=collection_id, file_path_abs="/a.png", width=200
+        )
+        connect_transport()
+        dataset = ImageDataset.load(name="my_dataset")
+
+        sample = dataset.get_sample(sample_id=image.sample_id)
+
+        assert (sample.sample_id, sample.file_name, sample.width) == (image.sample_id, "a.png", 200)
+
+    @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+    def test_get_sample__transport_not_found(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        connect_transport: Callable[[], None],
+    ) -> None:
+        ImageDataset.create(name="my_dataset")
+        connect_transport()
+        dataset = ImageDataset.load(name="my_dataset")
+
+        with pytest.raises(IndexError, match="No sample found"):
+            dataset.get_sample(sample_id=UUID(int=1))
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_query(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session, collection_name="test_dataset")
         image1 = create_image(
-            session=dataset.session,
-            collection_id=dataset.collection_id,
+            session=db_session,
+            collection_id=collection.collection_id,
             file_path_abs="/path/to/image1.jpg",
         )
         create_image(
-            session=dataset.session,
-            collection_id=dataset.collection_id,
+            session=db_session,
+            collection_id=collection.collection_id,
             file_path_abs="/path/to/image2.jpg",
         )
+        dataset = ImageDataset.load(name="test_dataset")
         samples = dataset.query().match(ImageSampleField.file_name == "image1.jpg").to_list()
         assert len(samples) == 1
         assert samples[0].sample_id == image1.sample_id
 
-    def test_match(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
-        dataset = ImageDataset.create(name="test_dataset")
+    @pytest.mark.usefixtures("both_transports")
+    def test_match(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session, collection_name="test_dataset")
         image1 = create_image(
-            session=dataset.session,
-            collection_id=dataset.collection_id,
+            session=db_session,
+            collection_id=collection.collection_id,
             file_path_abs="/path/to/image1.jpg",
         )
         create_image(
-            session=dataset.session,
-            collection_id=dataset.collection_id,
+            session=db_session,
+            collection_id=collection.collection_id,
             file_path_abs="/path/to/image2.jpg",
         )
+        dataset = ImageDataset.load(name="test_dataset")
         samples = dataset.match(ImageSampleField.file_name == "image1.jpg").to_list()
         assert len(samples) == 1
         assert samples[0].sample_id == image1.sample_id
 
-    def test_slice(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
-        dataset = ImageDataset.create(name="test_dataset")
+    @pytest.mark.usefixtures("both_transports")
+    def test_slice(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session, collection_name="test_dataset")
         create_image(
-            session=dataset.session,
-            collection_id=dataset.collection_id,
+            session=db_session,
+            collection_id=collection.collection_id,
             file_path_abs="/path/to/zebra.jpg",
         )
         create_image(
-            session=dataset.session,
-            collection_id=dataset.collection_id,
+            session=db_session,
+            collection_id=collection.collection_id,
             file_path_abs="/path/to/alpha.jpg",
         )
         create_image(
-            session=dataset.session,
-            collection_id=dataset.collection_id,
+            session=db_session,
+            collection_id=collection.collection_id,
             file_path_abs="/path/to/beta.jpg",
         )
 
+        dataset = ImageDataset.load(name="test_dataset")
         result_samples = dataset.slice(offset=0, limit=2).to_list()
         assert len(result_samples) == 2
         # Should be the first two samples: zebra.jpg, alpha.jpg
@@ -345,26 +395,25 @@ class TestDataset:
         assert result_samples[0].file_name == "alpha.jpg"
         assert result_samples[1].file_name == "beta.jpg"
 
-    def test_order_by(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
-        dataset = ImageDataset.create(name="test_dataset")
+    @pytest.mark.usefixtures("both_transports")
+    def test_order_by(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session, collection_name="test_dataset")
         create_image(
-            session=dataset.session,
-            collection_id=dataset.collection_id,
+            session=db_session,
+            collection_id=collection.collection_id,
             file_path_abs="/path/to/zebra.jpg",
         )
         create_image(
-            session=dataset.session,
-            collection_id=dataset.collection_id,
+            session=db_session,
+            collection_id=collection.collection_id,
             file_path_abs="/path/to/alpha.jpg",
         )
         create_image(
-            session=dataset.session,
-            collection_id=dataset.collection_id,
+            session=db_session,
+            collection_id=collection.collection_id,
             file_path_abs="/path/to/beta.jpg",
         )
+        dataset = ImageDataset.load(name="test_dataset")
         result_samples = dataset.order_by(OrderByField(ImageSampleField.file_name).desc()).to_list()
 
         assert len(result_samples) == 3
@@ -373,28 +422,28 @@ class TestDataset:
         assert result_samples[1].file_name == "beta.jpg"
         assert result_samples[2].file_name == "alpha.jpg"
 
-    def test_annotations(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
-        dataset = ImageDataset.create(name="test_dataset")
+    @pytest.mark.usefixtures("both_transports")
+    @pytest.mark.remote_unsupported(reason="The transport cannot get the annotations of a sample.")
+    def test_annotations(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session, collection_name="test_dataset")
         image = create_image(
-            session=dataset.session,
-            collection_id=dataset.collection_id,
+            session=db_session,
+            collection_id=collection.collection_id,
             file_path_abs="/path/to/zebra.jpg",
         )
         zebra_label = create_annotation_label(
-            session=dataset.session,
-            root_collection_id=dataset.collection_id,
+            session=db_session,
+            root_collection_id=collection.collection_id,
             label_name="zebra",
         )
         create_annotation(
-            session=dataset.session,
-            collection_id=dataset.collection_id,
+            session=db_session,
+            collection_id=collection.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=zebra_label.annotation_label_id,
         )
 
+        dataset = ImageDataset.load(name="test_dataset")
         samples = list(dataset)
         assert len(samples) == 1
         annotations = samples[0].annotations

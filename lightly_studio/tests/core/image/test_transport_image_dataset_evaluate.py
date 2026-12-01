@@ -108,17 +108,9 @@ class TestTransportImageDatasetEvaluate:
             ("instance_segmentation", InstanceSegmentationEvaluationConfig()),
         ],
     )
-    @pytest.mark.parametrize(
-        "make_query",
-        [
-            lambda dataset: dataset.query().filter_by_sample_ids(select(SampleTable.sample_id)),
-            lambda dataset: DatasetQuery(dataset=dataset._inner, session=dataset.session),
-        ],
-    )
-    def test_evaluate__unsupported_query_or_query_with_session(
+    def test_evaluate__unsupported_query(
         self,
         mocker: MockerFixture,
-        make_query: Callable[[ImageDataset], DatasetQuery],
         method_name: str,
         default_config: EvaluationConfig,
     ) -> None:
@@ -126,7 +118,9 @@ class TestTransportImageDatasetEvaluate:
         evaluate_locally = mocker.patch.object(ImageDatasetEvaluate, method_name)
         transport_evaluate = mocker.spy(LocalComputeTransport, "evaluate")
         evaluate = TransportImageDatasetEvaluate(
-            session=dataset.session, collection_id=dataset.collection_id, query=make_query(dataset)
+            session=dataset.session,
+            collection_id=dataset.collection_id,
+            query=dataset.query().filter_by_sample_ids(select(SampleTable.sample_id)),
         )
 
         result = getattr(evaluate, method_name)(

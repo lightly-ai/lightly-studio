@@ -116,7 +116,7 @@ describe('addAnnotationMoveToUndoStack', () => {
     });
 
     it('describes the action as move annotation', () => {
-        expect(setup(original).action.description).toBe('move annotation');
+        expect(setup(original).action.description).toBe('Move annotation');
     });
 
     it('undo then redo then undo follows the new IDs', async () => {

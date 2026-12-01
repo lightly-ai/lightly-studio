@@ -11,6 +11,7 @@ from lightly_studio.core.sample_writes import WriteBatch
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
 from lightly_studio.models.annotation_label import AnnotationLabelView
 from lightly_studio.models.caption import CaptionCreate
+from lightly_studio.models.collection import SampleType
 
 COLLECTION_ID = UUID("00000000-0000-0000-0000-000000000001")
 OTHER_COLLECTION_ID = UUID("00000000-0000-0000-0000-000000000002")
@@ -88,6 +89,29 @@ class TestWriteBatch:
         transport.metadata.update.assert_called_once_with(
             sample_metadata=[(SAMPLE_ID_1, {"a": 1, "b": 4}), (SAMPLE_ID_2, {"a": 3})]
         )
+
+    def test_send__fields(self, mocker: MockerFixture) -> None:
+        transport = mocker.MagicMock()
+        write_batch = WriteBatch()
+        write_batch.update_fields(
+            sample_type=SampleType.IMAGE, sample_id=SAMPLE_ID_1, fields={"width": 1, "height": 2}
+        )
+        write_batch.update_fields(
+            sample_type=SampleType.VIDEO, sample_id=SAMPLE_ID_2, fields={"fps": 30.0}
+        )
+        write_batch.update_fields(
+            sample_type=SampleType.IMAGE, sample_id=SAMPLE_ID_1, fields={"height": 3}
+        )
+
+        write_batch.send(transport=transport)
+
+        assert transport.samples.update_fields.call_args_list == [
+            mocker.call(
+                sample_type=SampleType.IMAGE,
+                sample_fields=[(SAMPLE_ID_1, {"width": 1, "height": 3})],
+            ),
+            mocker.call(sample_type=SampleType.VIDEO, sample_fields=[(SAMPLE_ID_2, {"fps": 30.0})]),
+        ]
 
     def test_send__captions(self, mocker: MockerFixture) -> None:
         transport = mocker.MagicMock()
@@ -267,6 +291,13 @@ def test_batch__exception(mocker: MockerFixture) -> None:
     transport.tags.add_to_samples.assert_called_once_with(
         collection_id=COLLECTION_ID, tag_name="cat", sample_ids=[SAMPLE_ID_2]
     )
+
+
+def test_is_batch_active(mocker: MockerFixture) -> None:
+    assert not sample_writes.is_batch_active()
+    with sample_writes.batch(transport=mocker.MagicMock()):
+        assert sample_writes.is_batch_active()
+    assert not sample_writes.is_batch_active()
 
 
 @pytest.mark.parametrize(

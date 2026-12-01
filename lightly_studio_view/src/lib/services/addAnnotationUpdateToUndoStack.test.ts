@@ -103,7 +103,7 @@ describe('addAnnotationUpdateToUndoStack', () => {
     it('uses descriptions without an undo prefix', () => {
         const { action } = setup();
 
-        expect(action.description).toBe('bounding box change');
+        expect(action.description).toBe('Edit annotation');
     });
 
     it('redo applies the new box', async () => {

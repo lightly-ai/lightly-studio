@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
 import { useEditModeControls } from './useEditModeControls';
 
-vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
+vi.mock('svelte-sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 
 const mocks = vi.hoisted(() => ({
     undo: vi.fn(),
@@ -74,6 +74,33 @@ describe('useEditModeControls', () => {
         });
     });
 
+    it('names the undone action after an undo', async () => {
+        const { undo } = useEditModeControls(() => 'collection-1');
+
+        await undo('click');
+
+        expect(mocks.undo).toHaveBeenCalledOnce();
+        expect(toast).toHaveBeenCalledWith('Undone: Action undoable');
+    });
+
+    it('names the redone action after a redo', async () => {
+        const { redo } = useEditModeControls(() => 'collection-1');
+
+        await redo('click');
+
+        expect(toast).toHaveBeenCalledWith('Redone: Action redoable');
+    });
+
+    it('undo does nothing when there is no action to undo', async () => {
+        reversibleActions.set([]);
+        const { undo } = useEditModeControls(() => 'collection-1');
+
+        await undo('click');
+
+        expect(mocks.undo).not.toHaveBeenCalled();
+        expect(toast).not.toHaveBeenCalled();
+    });
+
     it('redo does nothing when there is no undone action', async () => {
         redoableActions.set([]);
         const { redo } = useEditModeControls(() => 'collection-1');
@@ -102,6 +129,7 @@ describe('useEditModeControls', () => {
         await undo('click');
 
         expect(toast.error).toHaveBeenCalledWith('Failed to undo. Please try again.');
+        expect(toast).not.toHaveBeenCalled();
         expect(mocks.trackEvent).not.toHaveBeenCalled();
     });
 

@@ -313,15 +313,17 @@ def test_query_samples__unknown_sort_field__raises(db_session: Session) -> None:
 
 @pytest.mark.parametrize("direction", [SortDirection.asc, SortDirection.desc])
 def test_query_samples__metadata_sort__pages_in_order_of_sql_path(
-    db_session: Session, direction: SortDirection
+    persistent_session: Session, direction: SortDirection
 ) -> None:
-    collection = create_collection(session=db_session)
+    collection = create_collection(session=persistent_session)
     images = [
-        create_image(session=db_session, collection_id=collection.collection_id, file_path_abs=p)
+        create_image(
+            session=persistent_session, collection_id=collection.collection_id, file_path_abs=p
+        )
         for p in ["/a.png", "/b.png", "/c.png", "/d.png", "/e.png"]
     ]
     metadata_resolver.bulk_update_metadata(
-        session=db_session,
+        session=persistent_session,
         sample_metadata=[
             (images[0].sample_id, {"score": 3}),
             (images[1].sample_id, {"score": 10}),
@@ -330,13 +332,13 @@ def test_query_samples__metadata_sort__pages_in_order_of_sql_path(
         ],
     )
     order_by = OrderByMetadataField(field_name="score")
-    sql_query = DatasetQuery(dataset=collection, session=db_session).order_by(
+    sql_query = DatasetQuery(dataset=collection).order_by(
         order_by.asc() if direction == SortDirection.asc else order_by.desc()
     )
     request = SampleQueryRequest(sort=[SortKey(field=SCORE, direction=direction)], limit=2)
 
     sample_ids = _all_sample_ids(
-        session=db_session, collection_id=collection.collection_id, request=request
+        session=persistent_session, collection_id=collection.collection_id, request=request
     )
 
     assert sample_ids == [sample.sample_id for sample in sql_query]

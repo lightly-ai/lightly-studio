@@ -37,6 +37,7 @@ export function useEditModeControls(getCollectionId: () => string) {
         stepName: HistoryStep,
         step: () => Promise<void>,
         eventName: 'edit_undo' | 'edit_redo',
+        successMessage: string,
         errorMessage: string,
         triggeredBy: EditModeTrigger
     ) => {
@@ -45,6 +46,8 @@ export function useEditModeControls(getCollectionId: () => string) {
         runningStep.set(stepName);
         try {
             await step();
+            // Some steps change nothing visible, so name the action.
+            toast(successMessage);
             trackEvent(eventName, { collection_id: collectionId, triggered_by: triggeredBy });
         } catch {
             toast.error(errorMessage);
@@ -54,22 +57,26 @@ export function useEditModeControls(getCollectionId: () => string) {
     };
 
     const undo = async (triggeredBy: EditModeTrigger) => {
-        if (get(reversibleActions).length === 0 || get(isBusy)) return;
+        const latestAction = get(reversibleActions)[0];
+        if (!latestAction || get(isBusy)) return;
         await runHistoryStep(
             'undo',
             undoLatestAction,
             'edit_undo',
+            `Undone: ${latestAction.description}`,
             'Failed to undo. Please try again.',
             triggeredBy
         );
     };
 
     const redo = async (triggeredBy: EditModeTrigger) => {
-        if (get(redoableActions).length === 0 || get(isBusy)) return;
+        const latestAction = get(redoableActions)[0];
+        if (!latestAction || get(isBusy)) return;
         await runHistoryStep(
             'redo',
             redoLatestAction,
             'edit_redo',
+            `Redone: ${latestAction.description}`,
             'Failed to redo. Please try again.',
             triggeredBy
         );

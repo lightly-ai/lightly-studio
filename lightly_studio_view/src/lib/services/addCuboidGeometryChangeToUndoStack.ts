@@ -38,7 +38,7 @@ export const addCuboidGeometryChangeToUndoStack = ({
 
     addReversibleAction({
         id: `cuboid-geometry-change-${annotationId}-${Date.now()}`,
-        description: 'cuboid geometry change',
+        description: 'Edit cuboid',
         execute: () => applyGeometry(previousCuboid),
         redo: () => applyGeometry(nextCuboid),
         timestamp: new Date(),

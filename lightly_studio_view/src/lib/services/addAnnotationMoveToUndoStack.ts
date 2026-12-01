@@ -85,7 +85,7 @@ export const addAnnotationMoveToUndoStack = ({
 
     addReversibleAction({
         id: `annotation-move-${copy.sample_id}-${Date.now()}`,
-        description: 'move annotation',
+        description: 'Move annotation',
         execute,
         redo,
         timestamp: new Date(),

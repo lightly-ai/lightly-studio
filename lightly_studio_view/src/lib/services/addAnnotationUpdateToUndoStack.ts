@@ -61,7 +61,7 @@ export const addAnnotationUpdateToUndoStack = ({
 
     addReversibleAction({
         id: `bbox-change-${annotation.sample_id}-${Date.now()}`,
-        description: 'bounding box change',
+        description: 'Edit annotation',
         execute,
         redo,
         timestamp: new Date(),

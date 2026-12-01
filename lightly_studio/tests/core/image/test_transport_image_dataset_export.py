@@ -7,11 +7,10 @@ from uuid import UUID, uuid4
 
 import pytest
 from pytest_mock import MockerFixture
-from sqlmodel import Session, select
+from sqlmodel import select
 
 from lightly_studio.analytics import tracking
 from lightly_studio.core.dataset_query import ImageSampleField, OrderByField
-from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.image.image_dataset import ImageDataset
 from lightly_studio.core.image.transport_image_dataset_export import TransportImageDatasetExport
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
@@ -27,7 +26,7 @@ from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.transport import active_transport
 from lightly_studio.transport.local.local_export_transport import LocalExportTransport
-from tests.helpers_resolvers import create_collection, create_image
+from tests.helpers_resolvers import create_image
 
 
 @pytest.mark.usefixtures("patch_collection")
@@ -247,19 +246,3 @@ class TestTransportImageDatasetExport:
         assert coco == json.loads((tmp_path / "sql.json").read_text())
         assert [image["file_name"] for image in coco["images"]] == ["/a.png"]
         transport_export.assert_called_once()
-
-    def test_export__query_with_session(
-        self, mocker: MockerFixture, tmp_path: Path, db_session: Session
-    ) -> None:
-        collection = create_collection(session=db_session)
-        query = DatasetQuery(dataset=collection, session=db_session)
-        query.match(ImageSampleField.width > 10)
-        export_locally = mocker.patch.object(ImageDatasetExport, "to_coco_object_detections")
-        transport = mocker.patch.object(active_transport, "get_transport").return_value
-
-        TransportImageDatasetExport(
-            dataset_id=collection.dataset_id, query=query
-        ).to_coco_object_detections(output_json=tmp_path / "coco.json")
-
-        export_locally.assert_called_once_with(mocker.ANY, tmp_path / "coco.json", None)
-        transport.export.export.assert_not_called()

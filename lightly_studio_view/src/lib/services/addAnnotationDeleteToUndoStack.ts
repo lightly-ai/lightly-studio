@@ -72,7 +72,7 @@ export const addAnnotationDeleteToUndoStack = ({
 
     addReversibleAction({
         id: `annotation-delete-${annotation.sample_id}-${Date.now()}`,
-        description: `delete annotation`,
+        description: 'Delete annotation',
         execute,
         redo,
         timestamp: new Date(),

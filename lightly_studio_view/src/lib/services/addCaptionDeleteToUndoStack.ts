@@ -47,7 +47,7 @@ export const addCaptionDeleteToUndoStack = ({
 
     addReversibleAction({
         id: `caption-delete-${parentSampleId}-${Date.now()}`,
-        description: 'delete caption',
+        description: 'Delete caption',
         execute,
         redo,
         timestamp: new Date(),
