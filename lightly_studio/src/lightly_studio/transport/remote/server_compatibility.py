@@ -6,7 +6,7 @@ from importlib import metadata
 
 import httpx
 from packaging.version import Version
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ValidationError, field_validator
 
 from lightly_studio import api_compatibility
 
@@ -17,11 +17,20 @@ class _ServerVersion(BaseModel):
     api_version: int
     min_client_version: str
 
+    @field_validator("min_client_version")
+    @classmethod
+    def _check_is_version(cls, value: str) -> str:
+        # Raises `InvalidVersion`, a `ValueError`, that pydantic converts to a `ValidationError`.
+        Version(value)
+        return value
+
 
 def check_server_compatibility(client: httpx.Client) -> None:
     """Check that the server accepts this client and that this client can use the server.
 
     Raises:
+        ConnectionError: If the server is unreachable.
+        PermissionError: If the server rejects the credentials.
         RuntimeError: If the client or the server is too old.
     """
     server_version = _get_server_version(client=client)
@@ -30,27 +39,32 @@ def check_server_compatibility(client: httpx.Client) -> None:
 
 
 def _get_server_version(client: httpx.Client) -> _ServerVersion:
-    response = client.get(_VERSION_PATH)
+    try:
+        response = client.get(_VERSION_PATH)
+    except httpx.TransportError as error:
+        raise ConnectionError(
+            f"Could not reach LightlyStudio at {client.base_url}. "
+            "Verify the URL and that the server is running."
+        ) from error
+    if response.status_code in (httpx.codes.UNAUTHORIZED, httpx.codes.FORBIDDEN):
+        raise PermissionError("Authentication failed. The server rejects the credentials.")
     response.raise_for_status()
     try:
-        return _ServerVersion.model_validate(response.json())
+        return _ServerVersion.model_validate_json(response.content)
     except ValidationError:
-        # A server older than this check does not report the versions.
         raise RuntimeError(
-            "The LightlyStudio server is too old for this client. "
-            "The server does not report its API version. Upgrade the server."
+            f"The server at {client.base_url} does not report a valid API version. "
+            "The server is too old for this client, or it is not a LightlyStudio server. "
+            "Verify the URL or upgrade the server."
         ) from None
 
 
 def _check_client_version(min_client_version: str) -> None:
     client_version = metadata.version("lightly-studio")
-    # A development or pre-release build counts as its release.
-    client_release = Version(Version(client_version).base_version)
-    if client_release < Version(min_client_version):
+    if Version(client_version) < Version(min_client_version):
         raise RuntimeError(
-            f"The LightlyStudio server needs lightly-studio >= {min_client_version}. "
-            f"This client has version {client_version}. "
-            f"Upgrade lightly-studio to >= {min_client_version}."
+            f"This client has lightly-studio {client_version}, the server needs a newer "
+            f"client. Upgrade lightly-studio to >= {min_client_version}."
         )
 
 

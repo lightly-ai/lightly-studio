@@ -89,7 +89,7 @@ def test_connect__http_client(
 def test_connect__http_client_incompatible_server(mocker: MockerFixture) -> None:
     mocker.patch.object(env, "LIGHTLY_STUDIO_HTTP_CLIENT", True)
     mocker.patch.object(active_transport._active, "transport", None)
-    mocker.patch.object(httpx, "Client")
+    mock_client = mocker.patch.object(httpx, "Client")
     mocker.patch.object(
         server_compatibility,
         "check_server_compatibility",
@@ -100,6 +100,7 @@ def test_connect__http_client_incompatible_server(mocker: MockerFixture) -> None
         enterprise.connect(api_url="http://10.0.0.5:8100", api_key="ls_key")
 
     assert active_transport._active.transport is None
+    mock_client.return_value.close.assert_called_once_with()
 
 
 def test_connect__success_api_key(mocker: MockerFixture, patch_db_connect: MockType) -> None:

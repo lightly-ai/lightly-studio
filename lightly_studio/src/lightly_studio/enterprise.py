@@ -139,7 +139,11 @@ def _connect_http(api_url: str, credential: str | None) -> None:
     """Send all data access to the v1 REST API of the server. Open no database connection."""
     headers = {} if credential is None else {"Authorization": f"Bearer {credential}"}
     client = httpx.Client(base_url=api_url, headers=headers)
-    server_compatibility.check_server_compatibility(client=client)
+    try:
+        server_compatibility.check_server_compatibility(client=client)
+    except (OSError, RuntimeError, httpx.HTTPError):
+        client.close()
+        raise
     active_transport.set_transport(transport=HttpTransport(client=client))
     logger.info(f"Connected to LightlyStudio at {api_url} over HTTP.")
 
