@@ -83,10 +83,7 @@ def _get_groups(session: Session, collection_id: UUID, query: SqlSampleQuery) ->
 def _get_video_frames(
     session: Session, collection_id: UUID, query: SqlSampleQuery
 ) -> list[VideoFrameTable]:
-    # Load the parent video in the same query, so parent_video needs no query per frame.
-    statement = _select(table=VideoFrameTable, collection_id=collection_id).options(
-        orm.joinedload(VideoFrameTable.video)
-    )
+    statement = _select(table=VideoFrameTable, collection_id=collection_id)
     if not query.order_by:
         statement = statement.join(VideoFrameTable.video).order_by(
             col(VideoTable.file_path_abs), col(VideoFrameTable.frame_number)

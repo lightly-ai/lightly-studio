@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample_query import SampleInclude, SampleQueryRequest
 from lightly_studio.transport.remote.http_sample_transport import HttpSampleTransport
 from lightly_studio.transport.sample_transport import SampleTransport
@@ -18,6 +19,18 @@ class TestHttpSampleTransport:
 
         with pytest.raises(NotImplementedError):
             transport.get_by_ids(sample_ids=[])
+
+    def test_get_records(self, test_client: TestClient) -> None:
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        with pytest.raises(NotImplementedError, match="Getting sample records over HTTP"):
+            transport.get_records(sample_type=SampleType.IMAGE, sample_ids=[uuid4()], include=[])
+
+    def test_get_group_component(self, test_client: TestClient) -> None:
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        with pytest.raises(NotImplementedError, match="Getting group components over HTTP"):
+            transport.get_group_component(group_sample_id=uuid4(), key="img")
 
     def test_query(self, test_client: TestClient, db_session: Session) -> None:
         collection_id = create_collection(session=db_session).collection_id
@@ -54,3 +67,11 @@ class TestHttpSampleTransport:
 
         with pytest.raises(NotImplementedError):
             transport.get_video_ids_by_stems(collection_id=uuid4())
+
+    def test_update_fields(self, test_client: TestClient) -> None:
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        with pytest.raises(NotImplementedError, match="Setting sample fields over HTTP"):
+            transport.update_fields(
+                sample_type=SampleType.IMAGE, sample_fields=[(uuid4(), {"width": 20})]
+            )

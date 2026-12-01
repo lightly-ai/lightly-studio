@@ -2,14 +2,26 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 from uuid import UUID
 
 from lightly_studio.database import db_manager
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleView
-from lightly_studio.models.sample_query import SamplePage, SampleQueryRequest
-from lightly_studio.resolvers import image_resolver, sample_resolver, video_resolver
-from lightly_studio.services.sample_services import sample_query_service
+from lightly_studio.models.sample_query import (
+    SampleInclude,
+    SamplePage,
+    SampleQueryRequest,
+    SampleRecord,
+)
+from lightly_studio.resolvers import (
+    group_resolver,
+    image_resolver,
+    sample_resolver,
+    video_resolver,
+)
+from lightly_studio.services.sample_services import sample_query_service, sample_records
 
 
 class LocalSampleTransport:
@@ -21,6 +33,34 @@ class LocalSampleTransport:
             session=db_manager.persistent_session(), sample_ids=list(sample_ids)
         )
         return [SampleView.model_validate(sample) for sample in samples]
+
+    def get_records(
+        self, sample_type: SampleType, sample_ids: Sequence[UUID], include: Sequence[SampleInclude]
+    ) -> list[SampleRecord]:
+        """Get the records of samples of one type by ID, with the included data."""
+        return sample_records.get_records(
+            session=db_manager.persistent_session(),
+            sample_type=sample_type,
+            sample_ids=sample_ids,
+            include=include,
+        )
+
+    def get_group_component(self, group_sample_id: UUID, key: str) -> SampleRecord | None:
+        """Get the record of a component of a group sample, without included data."""
+        session = db_manager.persistent_session()
+        component_id, component_type = group_resolver.get_group_component_with_type(
+            session=session, sample_id=group_sample_id, key=key
+        )
+        if component_id is None:
+            return None
+        records = sample_records.get_records(
+            session=session, sample_type=component_type, sample_ids=[component_id], include=[]
+        )
+        if not records:
+            raise ValueError(
+                f"Sample with id '{component_id}' of type '{component_type.value}' does not exist."
+            )
+        return records[0]
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
         """Get one page of the image samples of a collection that match a request."""
@@ -42,4 +82,14 @@ class LocalSampleTransport:
         """Get the sample IDs of all videos of a collection by file name stem."""
         return video_resolver.get_sample_ids_by_stems(
             session=db_manager.persistent_session(), collection_id=collection_id
+        )
+
+    def update_fields(
+        self, sample_type: SampleType, sample_fields: Sequence[tuple[UUID, Mapping[str, Any]]]
+    ) -> None:
+        """Set fields of samples of one sample type."""
+        sample_resolver.update_fields(
+            session=db_manager.persistent_session(),
+            sample_type=sample_type,
+            sample_fields=sample_fields,
         )
