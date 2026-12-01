@@ -162,7 +162,7 @@ describe('getStrokeSpans', () => {
         );
     });
 
-    it('keeps two spans in a row when the discs do not meet', () => {
+    it('paints a diagonal band one span per row for a size 2 diagonal line', () => {
         expect(
             getStrokeSpans({
                 from: { x: 2, y: 2 },
