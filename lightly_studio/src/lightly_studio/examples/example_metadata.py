@@ -19,13 +19,11 @@ from environs import Env
 from sqlmodel import Session
 
 import lightly_studio as ls
+from lightly_studio.core.dataset_query import AND, ImageSampleField
 from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.database import db_manager
 from lightly_studio.metadata.gps_coordinate import GPSCoordinate
-from lightly_studio.resolvers import image_resolver, metadata_resolver
-from lightly_studio.resolvers.image_filter import ImageFilter
-from lightly_studio.resolvers.metadata_resolver.metadata_filter import Metadata
-from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
+from lightly_studio.resolvers import metadata_resolver
 
 # Environment variables
 env = Env()
@@ -118,173 +116,113 @@ def add_individual_metadata(samples: list[ImageSample]) -> None:
 
 def demonstrate_bulk_metadata_filters(dataset: ls.ImageDataset) -> None:
     """Demonstrate filtering with bulk-added metadata."""
-    # TODO(Michal, 09/2025): Update with native metadata filtering instead of accessing
     print("\n Bulk Metadata Filters:")
     print("=" * 50)
 
     # Filter by temperature
     print("\n1. Filter by temperature > 25:")
-    filter_temp = ImageFilter(
-        sample_filter=SampleFilter(metadata_filters=[Metadata("temperature") > 25])  # noqa PLR2004
-    )
-    images = image_resolver.get_all_by_collection_id(
-        session=dataset.session,
-        collection_id=dataset.collection_id,
-        filters=filter_temp,
-    ).samples
+    images = dataset.query().match(ImageSampleField.metadata["temperature"] > 25).to_list()  # noqa: PLR2004
     print(f"   Found {len(images)} samples with temperature > 25")
     for image in images[:3]:  # Show first 3
-        print(f" {image.file_name}: {image.sample['temperature']}")
+        print(f" {image.file_name}: {image.metadata['temperature']}")
 
     # Filter by location
     print("\n2. Filter by location == 'city':")
-    filter_location = ImageFilter(
-        sample_filter=SampleFilter(metadata_filters=[Metadata("location") == "city"])
-    )
-    images = image_resolver.get_all_by_collection_id(
-        session=dataset.session,
-        collection_id=dataset.collection_id,
-        filters=filter_location,
-    ).samples
+    images = dataset.query().match(ImageSampleField.metadata["location"] == "city").to_list()
     print(f"   Found {len(images)} samples from cities")
     for image in images[:3]:  # Show first 3
-        print(f" {image.file_name}: {image.sample['location']}")
+        print(f" {image.file_name}: {image.metadata['location']}")
 
     # Filter by GPS coordinates
     print("\n3. Filter by latitude > 0° (Northern hemisphere):")
-    filter_lat = ImageFilter(
-        sample_filter=SampleFilter(metadata_filters=[Metadata("gps_coordinates.lat") > 0])
-    )
-    images = image_resolver.get_all_by_collection_id(
-        session=dataset.session,
-        collection_id=dataset.collection_id,
-        filters=filter_lat,
-    ).samples
+    images = dataset.query().match(ImageSampleField.metadata["gps_coordinates.lat"] > 0).to_list()
     print(f"   Found {len(images)} samples in Northern hemisphere")
     for image in images[:3]:  # Show first 3
-        gps = image.sample["gps_coordinates"]
+        gps = image.metadata["gps_coordinates"]
         print(f" {image.file_name}: lat={gps.lat:.4f}, lon={gps.lon:.4f}")
 
     # Filter by confidence
     print("\n4. Filter by high confidence (> 0.9):")
-    filter_confidence = ImageFilter(
-        sample_filter=SampleFilter(
-            metadata_filters=[Metadata("confidence") > 0.9]  # noqa PLR2004
-        )
-    )
-    images = image_resolver.get_all_by_collection_id(
-        session=dataset.session,
-        collection_id=dataset.collection_id,
-        filters=filter_confidence,
-    ).samples
+    images = dataset.query().match(ImageSampleField.metadata["confidence"] > 0.9).to_list()  # noqa: PLR2004
     print(f"   Found {len(images)} samples with confidence > 0.9")
     for image in images[:3]:  # Show first 3
-        print(f"   📸 {image.file_name}: confidence={image.sample['confidence']:.3f}")
+        print(f"   📸 {image.file_name}: confidence={image.metadata['confidence']:.3f}")
 
 
 def demonstrate_individual_metadata_filters(dataset: ls.ImageDataset) -> None:
     """Demonstrate filtering with individually-added metadata."""
-    # TODO(Michal, 09/2025): Update with native metadata filtering instead of accessing
     print("\n Individual Metadata Filters:")
     print("=" * 50)
 
     # Filter by special metadata
     print("\n1. Filter by special metadata (individually added):")
-    filter_special = ImageFilter(
-        sample_filter=SampleFilter(
-            metadata_filters=[Metadata("special_metadata") == "sample_1_special"]
-        )
+    images = (
+        dataset.query()
+        .match(ImageSampleField.metadata["special_metadata"] == "sample_1_special")
+        .to_list()
     )
-    images = image_resolver.get_all_by_collection_id(
-        session=dataset.session,
-        collection_id=dataset.collection_id,
-        filters=filter_special,
-    ).samples
     print(f"   Found {len(images)} samples with special metadata")
     for image in images:
-        print(f" {image.file_name}: {image.sample['special_metadata']}")
+        print(f" {image.file_name}: {image.metadata['special_metadata']}")
 
     # Filter by priority
     print("\n2. Filter by high priority (> 7):")
-    filter_priority = ImageFilter(
-        sample_filter=SampleFilter(metadata_filters=[Metadata("priority") > 7])  # noqa PLR2004
-    )
-    images = image_resolver.get_all_by_collection_id(
-        session=dataset.session,
-        collection_id=dataset.collection_id,
-        filters=filter_priority,
-    ).samples
+    images = dataset.query().match(ImageSampleField.metadata["priority"] > 7).to_list()  # noqa: PLR2004
     print(f"   Found {len(images)} samples with priority > 7")
     for image in images:
-        print(f" {image.file_name}: priority={image.sample['priority']}")
+        print(f" {image.file_name}: priority={image.metadata['priority']}")
 
     # Filter by custom GPS
     print("\n3. Filter by custom GPS coordinates:")
-    filter_custom_gps = ImageFilter(
-        sample_filter=SampleFilter(
-            metadata_filters=[Metadata("custom_gps.lat") > 40.8]  # noqa PLR2004
-        )
-    )
-    images = image_resolver.get_all_by_collection_id(
-        session=dataset.session,
-        collection_id=dataset.collection_id,
-        filters=filter_custom_gps,
-    ).samples
+    images = dataset.query().match(ImageSampleField.metadata["custom_gps.lat"] > 40.8).to_list()  # noqa: PLR2004
     print(f"   Found {len(images)} samples with custom GPS lat > 40.8")
     for image in images:
-        gps = image.sample["custom_gps"]
+        gps = image.metadata["custom_gps"]
         print(f" {image.file_name}: lat={gps.lat:.4f}, lon={gps.lon:.4f}")
 
 
 def demonstrate_combined_filters(dataset: ls.ImageDataset) -> None:
     """Demonstrate combining multiple filters."""
-    # TODO(Michal, 09/2025): Update with native metadata filtering instead of accessing
     print("\n Combined Filters:")
     print("=" * 50)
 
     # Multiple conditions
     print("\n1. Find high-confidence, processed, warm images:")
-    filter_combined = ImageFilter(
-        sample_filter=SampleFilter(
-            metadata_filters=[
-                Metadata("confidence") > 0.8,  # noqa PLR2004
-                Metadata("is_processed") == True,  # noqa E712
-                Metadata("temperature") > 25,  # noqa PLR2004
-            ]
+    images = (
+        dataset.query()
+        .match(
+            AND(
+                ImageSampleField.metadata["confidence"] > 0.8,  # noqa: PLR2004
+                ImageSampleField.metadata["is_processed"] == True,  # noqa: E712
+                ImageSampleField.metadata["temperature"] > 25,  # noqa: PLR2004
+            )
         )
+        .to_list()
     )
-    images = image_resolver.get_all_by_collection_id(
-        session=dataset.session,
-        collection_id=dataset.collection_id,
-        filters=filter_combined,
-    ).samples
     print(f"   Found {len(images)} samples matching all criteria")
     for image in images[:3]:
         print(
-            f" {image.file_name}: conf={image.sample['confidence']:.2f}, "
-            f"temp={image.sample['temperature']}, processed={image.sample['is_processed']}"
+            f" {image.file_name}: conf={image.metadata['confidence']:.2f}, "
+            f"temp={image.metadata['temperature']}, processed={image.metadata['is_processed']}"
         )
 
     # Complex GPS + other filters
     print("\n2. Find northern hemisphere, high-confidence images:")
-    filter_gps_combined = ImageFilter(
-        sample_filter=SampleFilter(
-            metadata_filters=[
-                Metadata("gps_coordinates.lat") > 0,  # Northern hemisphere
-                Metadata("confidence") > 0.85,  # noqa PLR2004
-                Metadata("location") == "city",
-            ]
+    images = (
+        dataset.query()
+        .match(
+            AND(
+                ImageSampleField.metadata["gps_coordinates.lat"] > 0,  # Northern hemisphere
+                ImageSampleField.metadata["confidence"] > 0.85,  # noqa: PLR2004
+                ImageSampleField.metadata["location"] == "city",
+            )
         )
+        .to_list()
     )
-    images = image_resolver.get_all_by_collection_id(
-        session=dataset.session,
-        collection_id=dataset.collection_id,
-        filters=filter_gps_combined,
-    ).samples
     print(f"   Found {len(images)} samples in northern hemisphere cities with high confidence")
     for image in images[:3]:
-        gps = image.sample["gps_coordinates"]
-        print(f" {image.file_name}: lat={gps.lat:.4f}, conf={image.sample['confidence']:.2f}")
+        gps = image.metadata["gps_coordinates"]
+        print(f" {image.file_name}: lat={gps.lat:.4f}, conf={image.metadata['confidence']:.2f}")
 
 
 def demonstrate_dictionary_like_access(samples: list[ImageSample]) -> None:
