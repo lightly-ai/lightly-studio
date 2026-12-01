@@ -126,9 +126,11 @@ describe('BreadcrumbHeaderActions', () => {
         const undoButton = screen.getByTestId('breadcrumb-undo-button');
 
         await fireEvent.click(undoButton);
-        expect(undoButton).toBeDisabled();
-
-        finishUndo();
+        try {
+            expect(undoButton).toBeDisabled();
+        } finally {
+            finishUndo();
+        }
         await vi.waitFor(() => expect(undoButton).not.toBeDisabled());
     });
 
