@@ -28,12 +28,18 @@ class HttpTransport:
             client: The HTTP client. Its base URL is the Studio backend, and it sends the
                 authorization header.
         """
+        self._client = client
         self.annotations = HttpAnnotationTransport(client=client)
         self.collections = HttpCollectionTransport(client=client)
         self.samples = HttpSampleTransport(client=client)
         self.tags = HttpTagTransport(client=client)
         self.ingestion = HttpIngestionTransport(client=client)
         self.export = HttpExportTransport(client=client)
+
+    @property
+    def api_url(self) -> str:
+        """The URL of the Studio backend."""
+        return str(self._client.base_url)
 
     @property
     def metadata(self) -> MetadataTransport:
