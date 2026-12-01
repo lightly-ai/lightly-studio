@@ -1,5 +1,9 @@
 import type { AnnotationUpdateInput } from '$lib/api/lightly_studio_local';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import {
+    HISTORY_REQUEST,
+    type EditRequestOptions,
+    type ReversibleAction
+} from '$lib/hooks/useReversibleActions';
 import { annotationIds } from '$lib/services/annotationIdMap';
 
 export const ANNOTATION_LABEL_CHANGE_GROUP_ID = 'annotation-label-change';
@@ -24,7 +28,10 @@ export const addAnnotationLabelChangeToUndoStack = ({
     nextLabelName: string;
     collectionId: string;
     addReversibleAction: (action: ReversibleAction) => void;
-    updateAnnotations: (inputs: AnnotationUpdateInput[]) => Promise<void>;
+    updateAnnotations: (
+        inputs: AnnotationUpdateInput[],
+        options: EditRequestOptions
+    ) => Promise<void>;
     refresh: () => void;
 }) => {
     const previousLabels = annotations.map((annotation) => ({
@@ -38,7 +45,8 @@ export const addAnnotationLabelChangeToUndoStack = ({
                 annotation_id: annotationIds.resolve(annotationId),
                 label_name: labelName,
                 collection_id: collectionId
-            }))
+            })),
+            HISTORY_REQUEST
         );
         refresh();
     };
@@ -49,7 +57,8 @@ export const addAnnotationLabelChangeToUndoStack = ({
                 annotation_id: annotationIds.resolve(annotationId),
                 label_name: nextLabelName,
                 collection_id: collectionId
-            }))
+            })),
+            HISTORY_REQUEST
         );
         refresh();
     };

@@ -211,7 +211,8 @@
             nextLabelName: item.value,
             collectionId: collection_id,
             addReversibleAction,
-            updateAnnotations: updateAnnotationsRaw,
+            updateAnnotations: (inputs, options) =>
+                updateAnnotationsRaw(inputs, undefined, options),
             refresh
         });
         toast.success('Annotations updated successfully');

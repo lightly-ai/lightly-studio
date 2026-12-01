@@ -6,7 +6,7 @@ import type {
     AnnotationView,
     CreateAnnotationResponse
 } from '$lib/api/lightly_studio_local';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
 
 describe('addAnnotationCreateToUndoStack', () => {
     beforeEach(() => annotationIds.reset());
@@ -57,7 +57,11 @@ describe('addAnnotationCreateToUndoStack', () => {
         const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
         await action.execute();
 
-        expect(deleteAnnotation).toHaveBeenCalledWith('annotation-123', 'object_detection');
+        expect(deleteAnnotation).toHaveBeenCalledWith(
+            'annotation-123',
+            'object_detection',
+            HISTORY_REQUEST
+        );
         expect(refetch).toHaveBeenCalled();
     });
 
@@ -119,14 +123,26 @@ describe('addAnnotationCreateToUndoStack', () => {
             const { action, createAnnotation, deleteAnnotation } = setup();
 
             await action.execute();
-            expect(deleteAnnotation).toHaveBeenLastCalledWith('annotation-123', 'object_detection');
+            expect(deleteAnnotation).toHaveBeenLastCalledWith(
+                'annotation-123',
+                'object_detection',
+                HISTORY_REQUEST
+            );
             await action.redo!();
             expect(createAnnotation).toHaveBeenCalledTimes(1);
             await action.execute();
-            expect(deleteAnnotation).toHaveBeenLastCalledWith('r1', 'object_detection');
+            expect(deleteAnnotation).toHaveBeenLastCalledWith(
+                'r1',
+                'object_detection',
+                HISTORY_REQUEST
+            );
             await action.redo!();
             await action.execute();
-            expect(deleteAnnotation).toHaveBeenLastCalledWith('r2', 'object_detection');
+            expect(deleteAnnotation).toHaveBeenLastCalledWith(
+                'r2',
+                'object_detection',
+                HISTORY_REQUEST
+            );
         });
 
         it('has no redo without redoWith', () => {
@@ -147,7 +163,7 @@ describe('addAnnotationCreateToUndoStack', () => {
 
             await action.redo!();
 
-            expect(createAnnotation).toHaveBeenCalledWith(input);
+            expect(createAnnotation).toHaveBeenCalledWith(input, HISTORY_REQUEST);
         });
     });
 });

@@ -65,7 +65,8 @@ export const useChangeAnnotationClass = (getParams: () => Params) => {
                 nextLabelName: className,
                 collectionId,
                 addReversibleAction,
-                updateAnnotations,
+                updateAnnotations: (inputs, options) =>
+                    updateAnnotations(inputs, undefined, options),
                 refresh: refetch
             });
             pickClass(collectionId, className);

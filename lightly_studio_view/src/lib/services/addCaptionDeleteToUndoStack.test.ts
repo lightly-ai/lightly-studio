@@ -4,7 +4,7 @@ import {
     CAPTION_DELETE_GROUP_ID
 } from './addCaptionDeleteToUndoStack';
 import type { CreateCaptionResponse } from '$lib/api/lightly_studio_local';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
 
 describe('addCaptionDeleteToUndoStack', () => {
     it('should add a reversible action to the undo stack', () => {
@@ -47,10 +47,13 @@ describe('addCaptionDeleteToUndoStack', () => {
         const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
         await action.execute();
 
-        expect(createCaption).toHaveBeenCalledWith({
-            parent_sample_id: 'sample-123',
-            text: 'A caption about a dog'
-        });
+        expect(createCaption).toHaveBeenCalledWith(
+            {
+                parent_sample_id: 'sample-123',
+                text: 'A caption about a dog'
+            },
+            HISTORY_REQUEST
+        );
         expect(refetch).toHaveBeenCalled();
     });
 
@@ -72,10 +75,13 @@ describe('addCaptionDeleteToUndoStack', () => {
         const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
         await action.execute();
 
-        expect(createCaption).toHaveBeenCalledWith({
-            parent_sample_id: 'sample-123',
-            text: ''
-        });
+        expect(createCaption).toHaveBeenCalledWith(
+            {
+                parent_sample_id: 'sample-123',
+                text: ''
+            },
+            HISTORY_REQUEST
+        );
         expect(refetch).toHaveBeenCalled();
     });
 
@@ -97,7 +103,7 @@ describe('addCaptionDeleteToUndoStack', () => {
         await action.execute();
         await action.redo!();
 
-        expect(deleteCaption).toHaveBeenCalledExactlyOnceWith('new-1');
+        expect(deleteCaption).toHaveBeenCalledExactlyOnceWith('new-1', HISTORY_REQUEST);
         expect(refetch).toHaveBeenCalledTimes(2);
     });
 
@@ -124,7 +130,10 @@ describe('addCaptionDeleteToUndoStack', () => {
         await action.redo!();
 
         expect(createCaption).toHaveBeenCalledTimes(2);
-        expect(deleteCaption.mock.calls).toEqual([['new-1'], ['new-2']]);
+        expect(deleteCaption.mock.calls).toEqual([
+            ['new-1', HISTORY_REQUEST],
+            ['new-2', HISTORY_REQUEST]
+        ]);
     });
 
     it('does not fail the undo when the refresh after the create fails', async () => {

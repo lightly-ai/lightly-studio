@@ -8,7 +8,7 @@ import type {
     CreateAnnotationResponse
 } from '$lib/api/lightly_studio_local';
 import { addAnnotationLabelChangeToUndoStack } from './addAnnotationLabelChangeToUndoStack';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
 
 describe('addAnnotationDeleteToUndoStack', () => {
     const mockAnnotation: AnnotationView = {
@@ -93,17 +93,20 @@ describe('addAnnotationDeleteToUndoStack', () => {
         const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
         await action.execute();
 
-        expect(createAnnotation).toHaveBeenCalledWith({
-            parent_sample_id: 'sample-456',
-            annotation_type: 'object_detection',
-            annotation_label_id: 'label-id-car',
-            annotation_collection_name: 'my-model-predictions',
-            x: 10,
-            y: 20,
-            width: 100,
-            height: 50,
-            segmentation_mask: undefined
-        });
+        expect(createAnnotation).toHaveBeenCalledWith(
+            {
+                parent_sample_id: 'sample-456',
+                annotation_type: 'object_detection',
+                annotation_label_id: 'label-id-car',
+                annotation_collection_name: 'my-model-predictions',
+                x: 10,
+                y: 20,
+                width: 100,
+                height: 50,
+                segmentation_mask: undefined
+            },
+            HISTORY_REQUEST
+        );
         expect(refetch).toHaveBeenCalled();
     });
 
@@ -218,11 +221,19 @@ describe('addAnnotationDeleteToUndoStack', () => {
             await action.execute();
             expect(createAnnotation).toHaveBeenCalledTimes(1);
             await action.redo!();
-            expect(deleteAnnotation).toHaveBeenLastCalledWith('r1', 'object_detection');
+            expect(deleteAnnotation).toHaveBeenLastCalledWith(
+                'r1',
+                'object_detection',
+                HISTORY_REQUEST
+            );
             await action.execute();
             expect(createAnnotation).toHaveBeenCalledTimes(2);
             await action.redo!();
-            expect(deleteAnnotation).toHaveBeenLastCalledWith('r2', 'object_detection');
+            expect(deleteAnnotation).toHaveBeenLastCalledWith(
+                'r2',
+                'object_detection',
+                HISTORY_REQUEST
+            );
         });
 
         it('a later entry for the same annotation reads the new ID', async () => {
@@ -242,9 +253,10 @@ describe('addAnnotationDeleteToUndoStack', () => {
             await deleteAction.execute();
             await labelChange.execute();
 
-            expect(updateAnnotations).toHaveBeenCalledWith([
-                expect.objectContaining({ annotation_id: 'r1' })
-            ]);
+            expect(updateAnnotations).toHaveBeenCalledWith(
+                [expect.objectContaining({ annotation_id: 'r1' })],
+                HISTORY_REQUEST
+            );
         });
     });
 });

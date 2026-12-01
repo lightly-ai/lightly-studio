@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import { HISTORY_REQUEST } from '$lib/hooks/useReversibleActions';
 import { useCopyAnnotationToSource } from './useCopyAnnotationToSource.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -58,7 +59,12 @@ it.each(['classification', 'object_detection', 'segmentation_mask'] as const)(
         });
         current.collectionId = 'another-collection';
         await mocks.undo.mock.lastCall![0].execute();
-        expect(mocks.remove).toHaveBeenLastCalledWith('copy', annotation_type, 'images');
+        expect(mocks.remove).toHaveBeenLastCalledWith(
+            'copy',
+            annotation_type,
+            'images',
+            HISTORY_REQUEST
+        );
     }
 );
 
@@ -108,6 +114,10 @@ it('adds a redo that copies the annotation again', async () => {
     await mocks.undo.mock.lastCall![0].redo();
 
     expect(mocks.create).toHaveBeenCalledWith(
-        expect.objectContaining({ annotation_label_id: 'class', annotation_type: 'classification' })
+        expect.objectContaining({
+            annotation_label_id: 'class',
+            annotation_type: 'classification'
+        }),
+        HISTORY_REQUEST
     );
 });

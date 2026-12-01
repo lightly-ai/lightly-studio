@@ -190,7 +190,12 @@
                                                 nextLabelName: item.value,
                                                 collectionId,
                                                 addReversibleAction,
-                                                updateAnnotations: updateAnnotationsRaw,
+                                                updateAnnotations: (inputs, options) =>
+                                                    updateAnnotationsRaw(
+                                                        inputs,
+                                                        undefined,
+                                                        options
+                                                    ),
                                                 refresh: refetch
                                             });
                                             await updateAnnotation({

@@ -6,7 +6,7 @@ import type {
     Cuboid3dCreate
 } from '$lib/api/lightly_studio_local';
 import type { CuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import type { EditRequestOptions, ReversibleAction } from '$lib/hooks/useReversibleActions';
 import { addCuboidGeometryChangeToUndoStack } from '$lib/services/addCuboidGeometryChangeToUndoStack';
 import type { AnnotationIdMap } from '$lib/services/annotationIdMap';
 
@@ -73,7 +73,8 @@ export function useUpdateCuboidAnnotation({
     async function saveCuboid(
         collectionId: string | undefined,
         annotationId: string,
-        cuboid: Cuboid3dCreate
+        cuboid: Cuboid3dCreate,
+        options: EditRequestOptions = {}
     ): Promise<boolean> {
         if (!collectionId) return false;
         const input: AnnotationUpdateInput = {
@@ -82,7 +83,7 @@ export function useUpdateCuboidAnnotation({
             cuboid_3d: cuboid
         };
         try {
-            await updateAnnotations([input], collectionId);
+            await updateAnnotations([input], collectionId, options);
         } catch {
             toast.error('Failed to update annotation. Please try again.');
             // Refetch so the viewport reverts to the last persisted geometry.
@@ -116,11 +117,12 @@ export function useUpdateCuboidAnnotation({
     function restoreGeometry(
         collectionId: string | undefined,
         annotationId: string,
-        cuboid: Cuboid3dCreate
+        cuboid: Cuboid3dCreate,
+        options: EditRequestOptions
     ): Promise<boolean> {
         const currentId = annotationIds.resolve(annotationId);
         onRestore(currentId);
-        return enqueueSave(currentId, () => saveCuboid(collectionId, currentId, cuboid));
+        return enqueueSave(currentId, () => saveCuboid(collectionId, currentId, cuboid, options));
     }
 
     async function saveTransform(transform: CuboidTransform): Promise<boolean> {
@@ -136,8 +138,8 @@ export function useUpdateCuboidAnnotation({
                 previousCuboid,
                 nextCuboid,
                 addReversibleAction,
-                restoreGeometry: (annotationId, cuboid) =>
-                    restoreGeometry(collectionId, annotationId, cuboid)
+                restoreGeometry: (annotationId, cuboid, options) =>
+                    restoreGeometry(collectionId, annotationId, cuboid, options)
             });
         }
         return saved;

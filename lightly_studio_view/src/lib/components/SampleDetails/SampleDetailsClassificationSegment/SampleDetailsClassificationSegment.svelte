@@ -37,6 +37,7 @@
     import { getCreateLabelErrorMessage, useCreateLabel } from '$lib/hooks';
     import { useDeleteAnnotation } from '$lib/hooks/useDeleteAnnotation/useDeleteAnnotation';
     import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+    import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
     import { useUpdateAnnotationsMutation } from '$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
@@ -67,6 +68,12 @@
     const { createAnnotation } = useCreateAnnotation({ getCollectionId: () => collectionId });
     const { deleteAnnotation } = useDeleteAnnotation({ getCollectionId: () => collectionId });
     const { createLabel } = useCreateLabel({ getCollectionId: () => collectionId });
+    // The undo stack sends request options in place of the collection ID.
+    const deleteAnnotationWithOptions = (
+        annotationId: string,
+        annotationType: string,
+        options: EditRequestOptions
+    ) => deleteAnnotation(annotationId, annotationType, undefined, options);
     const { updateAnnotations } = useUpdateAnnotationsMutation({
         getCollectionId: () => collectionId
     });
@@ -135,7 +142,7 @@
                 sources: annotationSources,
                 addReversibleAction,
                 createAnnotation,
-                deleteAnnotation,
+                deleteAnnotation: deleteAnnotationWithOptions,
                 refetch
             });
 
@@ -181,7 +188,7 @@
             addAnnotationCreateToUndoStack({
                 annotation: newAnnotation,
                 addReversibleAction,
-                deleteAnnotation,
+                deleteAnnotation: deleteAnnotationWithOptions,
                 refetch,
                 redoWith: { createAnnotation, input }
             });
@@ -217,7 +224,7 @@
             nextLabelName: labelName,
             collectionId,
             addReversibleAction,
-            updateAnnotations,
+            updateAnnotations: (inputs, options) => updateAnnotations(inputs, undefined, options),
             refresh: refetch
         });
 

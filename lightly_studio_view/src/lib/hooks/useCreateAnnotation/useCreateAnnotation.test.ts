@@ -124,6 +124,16 @@ describe('useCreateAnnotation', () => {
         expect(invalidateRedo).toHaveBeenCalledOnce();
     });
 
+    it('keeps the redo history after a create that an undo or a redo sends', async () => {
+        mockMutateAsync.mockResolvedValue(created);
+
+        const { createAnnotation } = useCreateAnnotation({ getCollectionId: () => 'col-1' });
+        await createAnnotation({} as AnnotationCreateInput, { fromHistory: true });
+
+        expect(invalidateRedo).not.toHaveBeenCalled();
+        expect(mockMutateAsync).toHaveBeenCalledOnce();
+    });
+
     it('keeps the redo history when the create fails', async () => {
         mockMutateAsync.mockRejectedValue(new Error('boom'));
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'svelte-sonner';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import { HISTORY_REQUEST } from '$lib/hooks/useReversibleActions';
 import { useDeleteAnnotationWithUndo } from './useDeleteAnnotationWithUndo.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -51,9 +52,15 @@ describe('useDeleteAnnotationWithUndo', () => {
         const { deleteWithUndo } = useDeleteAnnotationWithUndo(() => 'col-1');
 
         await deleteWithUndo(annotation, vi.fn());
+        mocks.deleteAnnotation.mockClear();
+        const { deleteAnnotation } = mocks.addDeleteToUndoStack.mock.calls[0][0];
+        await deleteAnnotation('a1', 'object_detection', HISTORY_REQUEST);
 
-        expect(mocks.addDeleteToUndoStack).toHaveBeenCalledWith(
-            expect.objectContaining({ deleteAnnotation: mocks.deleteAnnotation })
+        expect(mocks.deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
+            'a1',
+            'object_detection',
+            undefined,
+            HISTORY_REQUEST
         );
     });
 

@@ -1,6 +1,6 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { addAnnotationLabelChangeToUndoStack } from './addAnnotationLabelChangeToUndoStack';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
 import { annotationIds } from './annotationIdMap';
 
 describe('addAnnotationLabelChangeToUndoStack', () => {
@@ -75,10 +75,21 @@ describe('addAnnotationLabelChangeToUndoStack', () => {
         const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
         await action.execute();
 
-        expect(updateAnnotations).toHaveBeenCalledWith([
-            { annotation_id: 'annotation-1', label_name: 'car', collection_id: 'collection-123' },
-            { annotation_id: 'annotation-2', label_name: 'truck', collection_id: 'collection-123' }
-        ]);
+        expect(updateAnnotations).toHaveBeenCalledWith(
+            [
+                {
+                    annotation_id: 'annotation-1',
+                    label_name: 'car',
+                    collection_id: 'collection-123'
+                },
+                {
+                    annotation_id: 'annotation-2',
+                    label_name: 'truck',
+                    collection_id: 'collection-123'
+                }
+            ],
+            HISTORY_REQUEST
+        );
         expect(refresh).toHaveBeenCalled();
     });
 
@@ -103,10 +114,21 @@ describe('addAnnotationLabelChangeToUndoStack', () => {
 
         await action.redo!();
 
-        expect(updateAnnotations).toHaveBeenCalledWith([
-            { annotation_id: 'annotation-1', label_name: 'bus', collection_id: 'collection-123' },
-            { annotation_id: 'annotation-2', label_name: 'bus', collection_id: 'collection-123' }
-        ]);
+        expect(updateAnnotations).toHaveBeenCalledWith(
+            [
+                {
+                    annotation_id: 'annotation-1',
+                    label_name: 'bus',
+                    collection_id: 'collection-123'
+                },
+                {
+                    annotation_id: 'annotation-2',
+                    label_name: 'bus',
+                    collection_id: 'collection-123'
+                }
+            ],
+            HISTORY_REQUEST
+        );
         expect(refresh).toHaveBeenCalled();
     });
 

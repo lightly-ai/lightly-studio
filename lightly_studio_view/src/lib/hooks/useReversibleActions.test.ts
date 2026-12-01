@@ -327,7 +327,7 @@ describe('useReversibleActions', () => {
             expect(get(storage.reversibleActions)).toEqual([actionA]);
         });
 
-        it('invalidateRedo is ignored while an undo runs', async () => {
+        it('an invalidation while an undo runs clears the redo stack', async () => {
             const actionA = createAction('A');
             const actionB = createAction('B');
             actionA.execute.mockImplementation(() => storage.invalidateRedo());
@@ -337,10 +337,11 @@ describe('useReversibleActions', () => {
 
             await storage.undo();
 
-            expect(get(storage.redoableActions)).toEqual([actionA, actionB]);
+            expect(get(storage.reversibleActions)).toEqual([]);
+            expect(get(storage.redoableActions)).toEqual([]);
         });
 
-        it('invalidateRedo is ignored while a redo runs', async () => {
+        it('an invalidation while a redo runs clears the redo stack', async () => {
             const actionA = createAction('A');
             const actionB = createAction('B');
             const actionC = createAction('C');
@@ -354,7 +355,42 @@ describe('useReversibleActions', () => {
 
             await storage.redo();
 
-            expect(get(storage.redoableActions)).toEqual([actionB, actionC]);
+            expect(get(storage.reversibleActions)).toEqual([actionA]);
+            expect(get(storage.redoableActions)).toEqual([]);
+        });
+
+        it('an invalidation while an undo runs does not change the redo stack before the undo is complete', async () => {
+            const actionA = createAction('A');
+            const actionB = createAction('B');
+            storage.addReversibleAction(actionA);
+            storage.addReversibleAction(actionB);
+            await storage.undo();
+            let redoableDuringUndo: ReversibleAction[] = [];
+            actionA.execute.mockImplementation(() => {
+                storage.invalidateRedo();
+                redoableDuringUndo = get(storage.redoableActions);
+            });
+
+            await storage.undo();
+
+            expect(redoableDuringUndo).toEqual([actionB]);
+            expect(get(storage.redoableActions)).toEqual([]);
+        });
+
+        it('an invalidation during one step does not affect the next step', async () => {
+            const actionA = createAction('A');
+            const actionB = createAction('B');
+            actionB.execute.mockImplementation(() => storage.invalidateRedo());
+            storage.addReversibleAction(actionA);
+            storage.addReversibleAction(actionB);
+            await storage.undo();
+            storage.addReversibleAction(actionB);
+            actionB.execute.mockImplementation(() => undefined);
+
+            await storage.undo();
+            await storage.undo();
+
+            expect(get(storage.redoableActions)).toEqual([actionA, actionB]);
         });
 
         it('an edit added during an undo leaves nothing to redo', async () => {

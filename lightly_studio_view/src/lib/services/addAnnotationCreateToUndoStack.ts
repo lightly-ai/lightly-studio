@@ -3,7 +3,12 @@ import type {
     AnnotationView,
     CreateAnnotationResponse
 } from '$lib/api/lightly_studio_local';
-import type { ReversibleAction, ReversibleActionCallback } from '$lib/hooks/useReversibleActions';
+import {
+    HISTORY_REQUEST,
+    type EditRequestOptions,
+    type ReversibleAction,
+    type ReversibleActionCallback
+} from '$lib/hooks/useReversibleActions';
 import { annotationIds } from '$lib/services/annotationIdMap';
 
 export const ANNOTATION_CREATE_GROUP_ID = 'annotation-create';
@@ -19,7 +24,11 @@ export const addAnnotationCreateToUndoStack = ({
 }: {
     annotation: AnnotationView;
     addReversibleAction: (action: ReversibleAction) => void;
-    deleteAnnotation: (annotationId: string, annotationType: string) => Promise<void>;
+    deleteAnnotation: (
+        annotationId: string,
+        annotationType: string,
+        options: EditRequestOptions
+    ) => Promise<void>;
     refetch: () => void;
     onUndo?: ReversibleActionCallback;
     /** Called after deletion succeeds, before refetch. Use to clean up UI state
@@ -28,14 +37,18 @@ export const addAnnotationCreateToUndoStack = ({
     /** Makes the entry redoable: redo sends `input` again, the exact input the create sent.
      *  Without it, the entry is undo-only. */
     redoWith?: {
-        createAnnotation: (input: AnnotationCreateInput) => Promise<CreateAnnotationResponse>;
+        createAnnotation: (
+            input: AnnotationCreateInput,
+            options: EditRequestOptions
+        ) => Promise<CreateAnnotationResponse>;
         input: AnnotationCreateInput;
     };
 }) => {
     const execute = async () => {
         await deleteAnnotation(
             annotationIds.resolve(annotation.sample_id),
-            annotation.annotation_type
+            annotation.annotation_type,
+            HISTORY_REQUEST
         );
         await onUndo?.();
         await onDelete?.();
@@ -65,7 +78,7 @@ const buildRedo = ({
 }): (() => Promise<void>) | undefined => {
     if (!redoWith) return undefined;
     return async () => {
-        const created = await redoWith.createAnnotation(redoWith.input);
+        const created = await redoWith.createAnnotation(redoWith.input, HISTORY_REQUEST);
         // Later entries for this annotation must use the new ID.
         annotationIds.replace(annotationIds.resolve(annotation.sample_id), created.sample_id);
         refetch();

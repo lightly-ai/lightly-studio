@@ -5,7 +5,11 @@ import type {
     AnnotationView,
     CreateAnnotationResponse
 } from '$lib/api/lightly_studio_local';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import {
+    HISTORY_REQUEST,
+    type EditRequestOptions,
+    type ReversibleAction
+} from '$lib/hooks/useReversibleActions';
 import { annotationIds } from '$lib/services/annotationIdMap';
 import { buildAnnotationRestoreInput } from '$lib/services/buildAnnotationRestoreInput';
 
@@ -26,8 +30,15 @@ export const addAnnotationDeleteToUndoStack = ({
     // source instead of falling back to the default one. See buildAnnotationRestoreInput.
     sources: AnnotationCollectionView[];
     addReversibleAction: (action: ReversibleAction) => void;
-    createAnnotation: (input: AnnotationCreateInput) => Promise<CreateAnnotationResponse>;
-    deleteAnnotation: (annotationId: string, annotationType: string) => Promise<void>;
+    createAnnotation: (
+        input: AnnotationCreateInput,
+        options: EditRequestOptions
+    ) => Promise<CreateAnnotationResponse>;
+    deleteAnnotation: (
+        annotationId: string,
+        annotationType: string,
+        options: EditRequestOptions
+    ) => Promise<void>;
     /** The undo and redo wait for a returned promise, so they are complete when the view is current. */
     refetch: () => unknown;
 }) => {
@@ -42,7 +53,7 @@ export const addAnnotationDeleteToUndoStack = ({
     );
 
     const execute = async () => {
-        const restored = await createAnnotation(annotationInput);
+        const restored = await createAnnotation(annotationInput, HISTORY_REQUEST);
         // Later entries for this annotation must use the new ID.
         annotationIds.replace(annotationIds.resolve(annotation.sample_id), restored.sample_id);
         // The annotation exists again, so a failed refresh must not keep the undo in the history.
@@ -52,7 +63,8 @@ export const addAnnotationDeleteToUndoStack = ({
     const redo = async () => {
         await deleteAnnotation(
             annotationIds.resolve(annotation.sample_id),
-            annotation.annotation_type
+            annotation.annotation_type,
+            HISTORY_REQUEST
         );
         // The annotation is gone, so a failed refresh must not keep the redo in the history.
         await Promise.allSettled([refetch()]);

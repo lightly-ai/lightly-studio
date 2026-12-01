@@ -15,6 +15,7 @@
     import { useCreateAnnotation } from '$lib/hooks/useCreateAnnotation/useCreateAnnotation';
     import { useDeleteAnnotation } from '$lib/hooks/useDeleteAnnotation/useDeleteAnnotation';
     import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+    import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
     import { useSegmentationMaskPreview } from '$lib/hooks/useSegmentationMaskPreview';
     import { usePendingOperations } from '$lib/hooks/usePendingOperations/usePendingOperations';
     import { useSegmentationMaskEraser } from '$lib/hooks/useSegmentationMaskEraser';
@@ -150,8 +151,8 @@
         resetPreviewState();
     });
 
-    const updateAnnotation = async (input: AnnotationUpdateInput) => {
-        await annotationApi.updateAnnotation(input);
+    const updateAnnotation = async (input: AnnotationUpdateInput, options?: EditRequestOptions) => {
+        await annotationApi.updateAnnotation(input, options);
         refetch();
     };
 
@@ -186,7 +187,8 @@
                 sources: annotationSources,
                 addReversibleAction,
                 createAnnotation,
-                deleteAnnotation,
+                deleteAnnotation: (annotationId, annotationType, options) =>
+                    deleteAnnotation(annotationId, annotationType, undefined, options),
                 refetch
             });
 

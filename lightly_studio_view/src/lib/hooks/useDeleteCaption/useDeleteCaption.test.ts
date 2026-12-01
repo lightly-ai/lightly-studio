@@ -25,6 +25,16 @@ describe('useDeleteCaption', () => {
         expect(invalidateRedo).toHaveBeenCalledOnce();
     });
 
+    it('keeps the redo history after a delete that an undo or a redo sends', async () => {
+        mutateAsync.mockResolvedValue(undefined);
+        const { deleteCaption } = useDeleteCaption();
+
+        await deleteCaption('caption-1', { fromHistory: true });
+
+        expect(mutateAsync).toHaveBeenCalledOnce();
+        expect(invalidateRedo).not.toHaveBeenCalled();
+    });
+
     it('keeps the redo history when the request fails', async () => {
         mutateAsync.mockRejectedValue(new Error('boom'));
         const { deleteCaption } = useDeleteCaption();

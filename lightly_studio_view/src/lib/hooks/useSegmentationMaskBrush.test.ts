@@ -6,7 +6,7 @@ import type { AnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotati
 import { useSegmentationMaskBrush } from './useSegmentationMaskBrush';
 import { useGlobalStorage } from './useGlobalStorage';
 import { resetPickedClassesForTests, useStickyClass } from './useStickyClass/useStickyClass';
-import { useReversibleActions } from './useReversibleActions';
+import { HISTORY_REQUEST, useReversibleActions } from './useReversibleActions';
 import {
     computeBoundingBoxFromMask,
     encodeBinaryMaskToRLE
@@ -719,7 +719,11 @@ describe('useSegmentationMaskBrush', () => {
 
         await undo();
 
-        expect(deleteAnnotation).toHaveBeenCalledWith('new-annotation-id', 'segmentation_mask');
+        expect(deleteAnnotation).toHaveBeenCalledWith(
+            'new-annotation-id',
+            'segmentation_mask',
+            HISTORY_REQUEST
+        );
         expect(get(reversibleActions)).toHaveLength(0);
         expect(annotationLabelContext.annotationId).toBeNull();
     });
@@ -756,9 +760,11 @@ describe('useSegmentationMaskBrush', () => {
 
         await undo();
 
-        expect(updateAnnotations).toHaveBeenCalledWith([
-            expect.objectContaining({ annotation_id: 'other' })
-        ]);
+        expect(updateAnnotations).toHaveBeenCalledWith(
+            [expect.objectContaining({ annotation_id: 'other' })],
+            'c1',
+            HISTORY_REQUEST
+        );
         expect(refetch).toHaveBeenCalled();
         const lastRefetchOrder = refetch.mock.invocationCallOrder.at(-1)!;
         expect(lastRefetchOrder).toBeGreaterThan(updateAnnotations.mock.invocationCallOrder[0]);

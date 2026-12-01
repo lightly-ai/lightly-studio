@@ -45,4 +45,21 @@ describe('useAnnotation', () => {
         await expect(updateAnnotationOrThrow(input)).rejects.toThrow('boom');
         expect(onUpdate).toHaveBeenCalledTimes(1);
     });
+
+    it('passes the request options of an undo or a redo to the update', async () => {
+        const { updateAnnotation, updateAnnotationOrThrow } = useAnnotation(() => ({
+            collectionId: 'images',
+            annotationId: 'annotation'
+        }));
+        const input = { annotation_id: 'annotation', collection_id: 'images' };
+        const options = { fromHistory: true };
+
+        await updateAnnotation(input, options);
+        await updateAnnotationOrThrow(input, options);
+
+        expect(updateAnnotations.mock.calls.slice(-2)).toEqual([
+            [[input], undefined, options],
+            [[input], undefined, options]
+        ]);
+    });
 });

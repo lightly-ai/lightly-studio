@@ -2,7 +2,11 @@ import type {
     AnnotationCreateInput,
     CreateAnnotationResponse
 } from '$lib/api/lightly_studio_local';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import {
+    HISTORY_REQUEST,
+    type EditRequestOptions,
+    type ReversibleAction
+} from '$lib/hooks/useReversibleActions';
 import { annotationIds } from '$lib/services/annotationIdMap';
 
 export const ANNOTATION_MOVE_GROUP_ID = 'annotation-move';
@@ -31,8 +35,15 @@ export const addAnnotationMoveToUndoStack = ({
     /** The ID of the original, which the undo of an earlier move of it still holds. */
     originalId: string;
     addReversibleAction: (action: ReversibleAction) => void;
-    createAnnotation: (input: AnnotationCreateInput) => Promise<CreateAnnotationResponse>;
-    deleteAnnotation: (annotationId: string, annotationType: string) => Promise<void>;
+    createAnnotation: (
+        input: AnnotationCreateInput,
+        options: EditRequestOptions
+    ) => Promise<CreateAnnotationResponse>;
+    deleteAnnotation: (
+        annotationId: string,
+        annotationType: string,
+        options: EditRequestOptions
+    ) => Promise<void>;
     refetch: () => void;
 }) => {
     // A failed delete leaves the action on the stack, and a retry of the same step must not create
@@ -42,23 +53,31 @@ export const addAnnotationMoveToUndoStack = ({
 
     const execute = async () => {
         if (original && !isUndoCreated) {
-            const recreated = await createAnnotation(original);
+            const recreated = await createAnnotation(original, HISTORY_REQUEST);
             isUndoCreated = true;
             annotationIds.replace(annotationIds.resolve(originalId), recreated.sample_id);
         }
-        await deleteAnnotation(annotationIds.resolve(copy.sample_id), copy.annotation_type);
+        await deleteAnnotation(
+            annotationIds.resolve(copy.sample_id),
+            copy.annotation_type,
+            HISTORY_REQUEST
+        );
         isUndoCreated = false;
         refetch();
     };
 
     const redo = async () => {
         if (!isRedoCreated) {
-            const recreated = await createAnnotation(copyInput);
+            const recreated = await createAnnotation(copyInput, HISTORY_REQUEST);
             isRedoCreated = true;
             annotationIds.replace(annotationIds.resolve(copy.sample_id), recreated.sample_id);
         }
         if (original) {
-            await deleteAnnotation(annotationIds.resolve(originalId), original.annotation_type);
+            await deleteAnnotation(
+                annotationIds.resolve(originalId),
+                original.annotation_type,
+                HISTORY_REQUEST
+            );
         }
         isRedoCreated = false;
         refetch();

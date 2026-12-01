@@ -46,7 +46,8 @@ export const useDeleteAnnotationWithUndo = (getCollectionId: () => string) => {
             sources: undoSources,
             addReversibleAction,
             createAnnotation,
-            deleteAnnotation,
+            deleteAnnotation: (annotationId, annotationType, options) =>
+                deleteAnnotation(annotationId, annotationType, undefined, options),
             refetch
         });
         toast.success('Annotation deleted successfully');

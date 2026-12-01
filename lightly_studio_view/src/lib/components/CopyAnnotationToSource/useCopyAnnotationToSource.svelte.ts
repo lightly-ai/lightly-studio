@@ -41,7 +41,8 @@ export const useCopyAnnotationToSource = (getParams: () => Params) => {
             addAnnotationCreateToUndoStack({
                 annotation: created,
                 addReversibleAction,
-                deleteAnnotation: (id, type) => deleteAnnotation(id, type, collectionId),
+                deleteAnnotation: (id, type, options) =>
+                    deleteAnnotation(id, type, collectionId, options),
                 refetch: onCopied,
                 redoWith: { createAnnotation, input }
             });

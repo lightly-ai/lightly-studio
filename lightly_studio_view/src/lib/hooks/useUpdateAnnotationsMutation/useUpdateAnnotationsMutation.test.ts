@@ -68,6 +68,23 @@ describe('useUpdateAnnotationsMutation', () => {
         expect(invalidateRedo).toHaveBeenCalledOnce();
     });
 
+    it('keeps the redo history after an update that an undo or a redo sends', async () => {
+        const mutateAsync = vi.fn().mockResolvedValue(undefined);
+        vi.mocked(createMutation).mockReturnValue({
+            mutateAsync
+        } as unknown as ReturnType<typeof createMutation>);
+
+        const { updateAnnotations } = useUpdateAnnotationsMutation({
+            getCollectionId: () => 'col-1'
+        });
+        await updateAnnotations([{ annotation_id: 'ann-1', collection_id: 'col-1' }], undefined, {
+            fromHistory: true
+        });
+
+        expect(invalidateRedo).not.toHaveBeenCalled();
+        expect(mutateAsync).toHaveBeenCalledOnce();
+    });
+
     it('keeps the redo history when the update fails', async () => {
         vi.mocked(createMutation).mockReturnValue({
             mutateAsync: vi.fn().mockRejectedValue(new Error('boom'))

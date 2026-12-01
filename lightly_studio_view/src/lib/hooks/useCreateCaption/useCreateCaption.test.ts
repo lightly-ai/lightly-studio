@@ -25,6 +25,16 @@ describe('useCreateCaption', () => {
         expect(invalidateRedo).toHaveBeenCalledOnce();
     });
 
+    it('keeps the redo history after a create that an undo or a redo sends', async () => {
+        createCaptionRequest.mockResolvedValue({ data: { sample_id: 'caption-1' } });
+        const { createCaption } = useCreateCaption();
+
+        await createCaption({ parent_sample_id: 'parent', text: 'text' }, { fromHistory: true });
+
+        expect(createCaptionRequest).toHaveBeenCalledOnce();
+        expect(invalidateRedo).not.toHaveBeenCalled();
+    });
+
     it('keeps the redo history when the request fails', async () => {
         createCaptionRequest.mockRejectedValue(new Error('boom'));
         const { createCaption } = useCreateCaption();

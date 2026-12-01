@@ -6,7 +6,7 @@ import {
     readAnnotationLabelsOptions
 } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
 import { createAnnotationIdMap } from '$lib/services/annotationIdMap';
 import { useUpdateCuboidClass } from './useUpdateCuboidClass.svelte';
 
@@ -65,7 +65,8 @@ describe('useUpdateCuboidClass', () => {
                     label_name: 'car'
                 }
             ],
-            'collection-1'
+            'collection-1',
+            {}
         );
         expect(onUpdated).not.toHaveBeenCalled();
         finishSave();
@@ -130,7 +131,8 @@ describe('useUpdateCuboidClass', () => {
                     label_name: 'pedestrian'
                 }
             ],
-            'collection-2'
+            'collection-2',
+            {}
         );
         expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
     });
@@ -213,7 +215,8 @@ describe('useUpdateCuboidClass', () => {
                         label_name: 'truck'
                     }
                 ],
-                'collection-1'
+                'collection-1',
+                HISTORY_REQUEST
             );
             await vi.waitFor(() => expect(onUpdated).toHaveBeenCalledOnce());
         });
@@ -228,7 +231,8 @@ describe('useUpdateCuboidClass', () => {
 
             expect(updateAnnotations).toHaveBeenCalledWith(
                 [expect.objectContaining({ annotation_id: 'restored-1', label_name: 'truck' })],
-                'collection-1'
+                'collection-1',
+                HISTORY_REQUEST
             );
         });
 
@@ -261,7 +265,8 @@ describe('useUpdateCuboidClass', () => {
 
             expect(updateAnnotations).toHaveBeenCalledWith(
                 [expect.objectContaining({ annotation_id: 'annotation-1', label_name: 'car' })],
-                'collection-1'
+                'collection-1',
+                HISTORY_REQUEST
             );
         });
 
@@ -275,7 +280,8 @@ describe('useUpdateCuboidClass', () => {
 
             expect(updateAnnotations).toHaveBeenCalledWith(
                 [expect.objectContaining({ collection_id: 'collection-1' })],
-                'collection-1'
+                'collection-1',
+                HISTORY_REQUEST
             );
         });
     });

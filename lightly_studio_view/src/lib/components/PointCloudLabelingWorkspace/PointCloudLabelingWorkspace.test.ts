@@ -417,7 +417,8 @@ describe('PointCloudLabelingWorkspace', () => {
                     cuboid_3d: expect.objectContaining({ px: 2, py: 3, pz: 4 })
                 })
             ],
-            'group-collection-1'
+            'group-collection-1',
+            {}
         );
     });
 

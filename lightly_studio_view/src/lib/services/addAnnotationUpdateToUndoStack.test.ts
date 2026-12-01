@@ -1,10 +1,13 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
 import { addAnnotationUpdateToUndoStack } from './addAnnotationUpdateToUndoStack';
 import { annotationIds } from './annotationIdMap';
 import { get } from 'svelte/store';
-import { useReversibleActions } from '$lib/hooks/useReversibleActions';
+import {
+    HISTORY_REQUEST,
+    useReversibleActions,
+    type ReversibleAction
+} from '$lib/hooks/useReversibleActions';
 
 vi.mock('$lib/components/SampleAnnotation/utils', () => ({
     getBoundingBox: vi.fn(() => ({ x: 1, y: 2, width: 3, height: 4 }))
@@ -48,12 +51,15 @@ describe('addAnnotationUpdateToUndoStack', () => {
         const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
         await action.execute();
 
-        expect(updateAnnotation).toHaveBeenCalledWith({
-            annotation_id: 'annotation-id',
-            collection_id: 'collection-id',
-            bounding_box: { x: 1, y: 2, width: 3, height: 4 },
-            segmentation_mask: [1, 0, 2]
-        });
+        expect(updateAnnotation).toHaveBeenCalledWith(
+            {
+                annotation_id: 'annotation-id',
+                collection_id: 'collection-id',
+                bounding_box: { x: 1, y: 2, width: 3, height: 4 },
+                segmentation_mask: [1, 0, 2]
+            },
+            HISTORY_REQUEST
+        );
     });
 
     it('runs optional onUndo callback after restoring annotation', async () => {
@@ -105,12 +111,15 @@ describe('addAnnotationUpdateToUndoStack', () => {
 
         await action.redo!();
 
-        expect(updateAnnotation).toHaveBeenCalledWith({
-            annotation_id: 'annotation-id',
-            collection_id: 'collection-id',
-            bounding_box: nextBoundingBox,
-            segmentation_mask: [5, 5]
-        });
+        expect(updateAnnotation).toHaveBeenCalledWith(
+            {
+                annotation_id: 'annotation-id',
+                collection_id: 'collection-id',
+                bounding_box: nextBoundingBox,
+                segmentation_mask: [5, 5]
+            },
+            HISTORY_REQUEST
+        );
     });
 
     it('undo and redo use the current annotation ID', async () => {

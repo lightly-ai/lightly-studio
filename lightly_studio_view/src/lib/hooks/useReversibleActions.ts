@@ -13,6 +13,15 @@ export interface ReversibleAction {
     groupId: string;
 }
 
+/** Options of an edit request that a mutation hook sends. */
+export interface EditRequestOptions {
+    /** True for a request that an undo or a redo sends. It does not invalidate the redo stack. */
+    fromHistory?: boolean;
+}
+
+/** The options of each request in an undo or a redo callback. */
+export const HISTORY_REQUEST: EditRequestOptions = { fromHistory: true };
+
 const MAX_ENTRIES = 50;
 
 const undoStack = writable<ReversibleAction[]>([]);
@@ -20,9 +29,13 @@ const redoStack = writable<ReversibleAction[]>([]);
 const reversibleActions = readonly(undoStack);
 const redoableActions = readonly(redoStack);
 
-// The callbacks call the annotation mutation hooks, which call invalidateRedo().
-// Those calls must not clear the redo stack.
+// True while an undo or a redo callback runs. The callbacks send their requests with
+// HISTORY_REQUEST, so each invalidateRedo() call in this time comes from an independent edit.
 let isApplyingHistory = false;
+
+// An independent edit that succeeds while a callback runs invalidates the redo stack. The step
+// applies the invalidation when the callback is complete, because the step changes the stacks.
+let isRedoInvalidatedDuringStep = false;
 
 // Counts the edits. A change while a callback runs means an independent edit was added meanwhile.
 // The callbacks never add edits themselves.
@@ -30,6 +43,7 @@ let addedActionCount = 0;
 
 async function applyHistory(callback: ReversibleActionCallback) {
     isApplyingHistory = true;
+    isRedoInvalidatedDuringStep = false;
     try {
         await callback();
     } finally {
@@ -51,9 +65,8 @@ async function undo() {
     // A clear while the callback ran removed the entry.
     if (!get(undoStack).includes(action)) return;
     undoStack.update((actions) => actions.filter((entry) => entry !== action));
-    if (addedActionCount !== countBefore) {
-        // The edit added meanwhile invalidates every undone entry, and its own invalidation
-        // was suppressed.
+    if (addedActionCount !== countBefore || isRedoInvalidatedDuringStep) {
+        // An edit made meanwhile invalidates every undone entry.
         redoStack.set([]);
         return;
     }
@@ -70,13 +83,17 @@ async function redo() {
     // A clear while the callback ran removed the entry.
     if (!get(redoStack).includes(action)) return;
     redoStack.update((actions) => actions.filter((entry) => entry !== action));
-    if (addedActionCount === countBefore) {
+    const isActionAdded = addedActionCount !== countBefore;
+    if (isActionAdded) {
+        // The edits added meanwhile are newer than the redone entry, so they are undone first.
+        undoStack.update((actions) => insertBelowNewEntries(actions, undoStackBefore, action));
+    } else {
         undoStack.update((actions) => [action, ...actions].slice(0, MAX_ENTRIES));
-        return;
     }
-    // The edits added meanwhile are newer than the redone entry, so they are undone first.
-    undoStack.update((actions) => insertBelowNewEntries(actions, undoStackBefore, action));
-    redoStack.set([]);
+    // An edit made meanwhile invalidates the entries that are still undone.
+    if (isActionAdded || isRedoInvalidatedDuringStep) {
+        redoStack.set([]);
+    }
 }
 
 function insertBelowNewEntries(
@@ -92,8 +109,12 @@ function insertBelowNewEntries(
     );
 }
 
+/** Call it after a successful edit request that an undo or a redo did not send. */
 function invalidateRedo() {
-    if (isApplyingHistory) return;
+    if (isApplyingHistory) {
+        isRedoInvalidatedDuringStep = true;
+        return;
+    }
     redoStack.set([]);
 }
 

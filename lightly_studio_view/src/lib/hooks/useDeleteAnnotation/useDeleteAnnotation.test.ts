@@ -91,6 +91,16 @@ describe('useDeleteAnnotation', () => {
         expect(invalidateRedo).toHaveBeenCalledOnce();
     });
 
+    it('keeps the redo history after a delete that an undo or a redo sends', async () => {
+        const { deleteAnnotation } = useDeleteAnnotation({ getCollectionId: () => 'col-1' });
+        await deleteAnnotation('ann-1', 'classification', undefined, { fromHistory: true });
+
+        expect(invalidateRedo).not.toHaveBeenCalled();
+        expect(mockMutateAsync).toHaveBeenCalledWith({
+            path: { collection_id: 'col-1', annotation_id: 'ann-1' }
+        });
+    });
+
     it('keeps the redo history when the delete fails', async () => {
         mockMutateAsync.mockRejectedValue(new Error('boom'));
 

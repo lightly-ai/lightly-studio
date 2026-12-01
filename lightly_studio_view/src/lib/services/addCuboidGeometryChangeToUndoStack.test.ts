@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cuboid3dCreate } from '$lib/api/lightly_studio_local';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
 import {
     addCuboidGeometryChangeToUndoStack,
     CUBOID_GEOMETRY_CHANGE_GROUP_ID
@@ -45,7 +45,7 @@ describe('addCuboidGeometryChangeToUndoStack', () => {
 
         expect(action.description).toBe('cuboid geometry change');
         expect(action.groupId).toBe(CUBOID_GEOMETRY_CHANGE_GROUP_ID);
-        expect(restoreGeometry).toHaveBeenCalledWith('cuboid-1', previousCuboid);
+        expect(restoreGeometry).toHaveBeenCalledWith('cuboid-1', previousCuboid, HISTORY_REQUEST);
     });
 
     it('rejects the undo when the restore fails, so the undo stays in the history', async () => {
@@ -84,7 +84,7 @@ describe('addCuboidGeometryChangeToUndoStack', () => {
 
         await action.redo!();
 
-        expect(restoreGeometry).toHaveBeenCalledWith('cuboid-1', nextCuboid);
+        expect(restoreGeometry).toHaveBeenCalledWith('cuboid-1', nextCuboid, HISTORY_REQUEST);
     });
 
     it('rejects the redo when applying fails, so the redo stays in the history', async () => {

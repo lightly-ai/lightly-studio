@@ -238,7 +238,8 @@
         addAnnotationCreateToUndoStack({
             annotation: newAnnotation,
             addReversibleAction,
-            deleteAnnotation,
+            deleteAnnotation: (annotationId, annotationType, options) =>
+                deleteAnnotation(annotationId, annotationType, undefined, options),
             refetch,
             redoWith: { createAnnotation, input }
         });

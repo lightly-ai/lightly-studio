@@ -5,7 +5,7 @@ import { useImageAnnotationCountsQueryKey } from '$lib/hooks/useImageAnnotationC
 import { usePostHog } from '$lib/hooks';
 import { useInvalidateAnnotationGridQueries } from '$lib/hooks/useInvalidateAnnotationGridQueries';
 import { useInvalidateEvaluationRunsQueries } from '$lib/hooks/useEvaluationRuns/useEvaluationRuns';
-import { useReversibleActions } from '$lib/hooks/useReversibleActions';
+import { useReversibleActions, type EditRequestOptions } from '$lib/hooks/useReversibleActions';
 
 export const useUpdateAnnotationsMutation = ({
     getCollectionId
@@ -31,7 +31,8 @@ export const useUpdateAnnotationsMutation = ({
 
     const updateAnnotations = async (
         inputs: AnnotationUpdateInput[],
-        collectionId: string = getCollectionId()
+        collectionId: string = getCollectionId(),
+        options: EditRequestOptions = {}
     ) => {
         await mutation.mutateAsync({
             path: {
@@ -39,7 +40,7 @@ export const useUpdateAnnotationsMutation = ({
             },
             body: inputs
         });
-        invalidateRedo();
+        if (!options.fromHistory) invalidateRedo();
         refetch(collectionId);
         const labelInputs = inputs.filter((input) => input.label_name != null);
         if (inputs.length === 1) {

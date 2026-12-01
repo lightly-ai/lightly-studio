@@ -1,6 +1,11 @@
 import { type AnnotationUpdateInput, type AnnotationView } from '$lib/api/lightly_studio_local';
 import { getBoundingBox } from '$lib/components/SampleAnnotation/utils';
-import type { ReversibleAction, ReversibleActionCallback } from '$lib/hooks/useReversibleActions';
+import {
+    HISTORY_REQUEST,
+    type EditRequestOptions,
+    type ReversibleAction,
+    type ReversibleActionCallback
+} from '$lib/hooks/useReversibleActions';
 import { annotationIds } from '$lib/services/annotationIdMap';
 import type { BoundingBox } from '$lib/types';
 
@@ -17,7 +22,7 @@ export const addAnnotationUpdateToUndoStack = ({
     annotation: AnnotationView;
     collection_id: string;
     addReversibleAction: (action: ReversibleAction) => void;
-    updateAnnotation: (input: AnnotationUpdateInput) => Promise<void>;
+    updateAnnotation: (input: AnnotationUpdateInput, options: EditRequestOptions) => Promise<void>;
     onUndo?: ReversibleActionCallback;
     /** The state after the change. Without it, the action cannot be redone. */
     next?: {
@@ -35,18 +40,21 @@ export const addAnnotationUpdateToUndoStack = ({
             segmentation_mask: annotation?.segmentation_details?.segmentation_mask
         };
 
-        await updateAnnotation(revertAnnotation);
+        await updateAnnotation(revertAnnotation, HISTORY_REQUEST);
         await onUndo?.();
     };
 
     const redo = next
         ? async () => {
-              await updateAnnotation({
-                  annotation_id: annotationIds.resolve(annotation.sample_id),
-                  collection_id: collection_id,
-                  bounding_box: next.boundingBox,
-                  segmentation_mask: next.segmentationMask
-              });
+              await updateAnnotation(
+                  {
+                      annotation_id: annotationIds.resolve(annotation.sample_id),
+                      collection_id: collection_id,
+                      bounding_box: next.boundingBox,
+                      segmentation_mask: next.segmentationMask
+                  },
+                  HISTORY_REQUEST
+              );
               await onUndo?.();
           }
         : undefined;

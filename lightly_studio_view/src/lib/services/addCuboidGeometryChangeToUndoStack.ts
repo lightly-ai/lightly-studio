@@ -1,5 +1,9 @@
 import type { Cuboid3dCreate } from '$lib/api/lightly_studio_local';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import {
+    HISTORY_REQUEST,
+    type EditRequestOptions,
+    type ReversibleAction
+} from '$lib/hooks/useReversibleActions';
 import { annotationIds } from '$lib/services/annotationIdMap';
 
 export const CUBOID_GEOMETRY_CHANGE_GROUP_ID = 'cuboid-geometry-change';
@@ -17,11 +21,15 @@ export const addCuboidGeometryChangeToUndoStack = ({
     /** The geometry and interpolation flag after the change. */
     nextCuboid: Cuboid3dCreate;
     addReversibleAction: (action: ReversibleAction) => void;
-    restoreGeometry: (annotationId: string, cuboid: Cuboid3dCreate) => Promise<boolean>;
+    restoreGeometry: (
+        annotationId: string,
+        cuboid: Cuboid3dCreate,
+        options: EditRequestOptions
+    ) => Promise<boolean>;
 }) => {
     const applyGeometry = async (cuboid: Cuboid3dCreate) => {
         const currentId = annotationIds.resolve(annotationId);
-        const applied = await restoreGeometry(currentId, cuboid);
+        const applied = await restoreGeometry(currentId, cuboid, HISTORY_REQUEST);
         // A rejected action stays in its history, so the user can try again.
         if (!applied) {
             throw new Error(`Failed to restore the geometry of annotation ${currentId}.`);

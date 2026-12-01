@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { annotationIds } from './annotationIdMap';
 import type { AnnotationCreateInput } from '$lib/api/lightly_studio_local';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
 import {
     ANNOTATION_MOVE_GROUP_ID,
     addAnnotationMoveToUndoStack
@@ -50,8 +50,12 @@ describe('addAnnotationMoveToUndoStack', () => {
 
         await action.execute();
 
-        expect(createAnnotation).toHaveBeenCalledExactlyOnceWith(original);
-        expect(deleteAnnotation).toHaveBeenCalledExactlyOnceWith('copy', 'object_detection');
+        expect(createAnnotation).toHaveBeenCalledExactlyOnceWith(original, HISTORY_REQUEST);
+        expect(deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
+            'copy',
+            'object_detection',
+            HISTORY_REQUEST
+        );
         expect(createAnnotation.mock.invocationCallOrder[0]).toBeLessThan(
             deleteAnnotation.mock.invocationCallOrder[0]
         );
@@ -64,7 +68,11 @@ describe('addAnnotationMoveToUndoStack', () => {
         await action.execute();
 
         expect(createAnnotation).not.toHaveBeenCalled();
-        expect(deleteAnnotation).toHaveBeenCalledExactlyOnceWith('copy', 'object_detection');
+        expect(deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
+            'copy',
+            'object_detection',
+            HISTORY_REQUEST
+        );
     });
 
     it('keeps the copy when the original cannot be re-created', async () => {
@@ -95,8 +103,16 @@ describe('addAnnotationMoveToUndoStack', () => {
         await toC.action.execute();
         await toB.action.execute();
 
-        expect(toC.deleteAnnotation).toHaveBeenCalledExactlyOnceWith('c', 'object_detection');
-        expect(toB.deleteAnnotation).toHaveBeenCalledExactlyOnceWith('b-again', 'object_detection');
+        expect(toC.deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
+            'c',
+            'object_detection',
+            HISTORY_REQUEST
+        );
+        expect(toB.deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
+            'b-again',
+            'object_detection',
+            HISTORY_REQUEST
+        );
     });
 
     it('describes the action as move annotation', () => {
@@ -149,7 +165,7 @@ describe('addAnnotationMoveToUndoStack', () => {
         deleteAnnotation.mockRejectedValueOnce(new Error('offline'));
         await expect(action.redo!()).rejects.toThrow('offline');
         await action.redo!();
-        expect(createAnnotation).toHaveBeenCalledExactlyOnceWith(copyInput);
+        expect(createAnnotation).toHaveBeenCalledExactlyOnceWith(copyInput, HISTORY_REQUEST);
     });
 
     it('without original, redo only re-creates the copy', async () => {
@@ -159,7 +175,7 @@ describe('addAnnotationMoveToUndoStack', () => {
         deleteAnnotation.mockClear();
         await action.redo!();
 
-        expect(createAnnotation).toHaveBeenCalledExactlyOnceWith(copyInput);
+        expect(createAnnotation).toHaveBeenCalledExactlyOnceWith(copyInput, HISTORY_REQUEST);
         expect(deleteAnnotation).not.toHaveBeenCalled();
     });
 });
