@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import warnings
 from abc import ABC, abstractmethod
 from collections.abc import Iterator, Mapping
 from typing import Any, Generic, Self, TypeVar
@@ -44,7 +45,13 @@ class Dataset(Generic[T], ABC):
 
     @property
     def session(self) -> Session:
-        """The persistent database session. Remote mode has no database session."""
+        """Deprecated: the database session of the Python API. Not supported in remote mode."""
+        warnings.warn(
+            "Dataset.session is deprecated and will be removed in a future version. "
+            "Use the methods of the dataset, for example `dataset.query()`.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         return db_manager.persistent_session()
 
     @staticmethod

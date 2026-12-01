@@ -36,6 +36,7 @@ from lightly_studio.core.image.add_images import BrokenImageCollector
 from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.image.transport_image_dataset_evaluate import TransportImageDatasetEvaluate
 from lightly_studio.core.image.transport_image_dataset_export import TransportImageDatasetExport
+from lightly_studio.database import db_manager
 from lightly_studio.dataset import fsspec_lister
 from lightly_studio.embed import embed_samples
 from lightly_studio.evaluation.image_dataset_evaluate import ImageDatasetEvaluate
@@ -179,7 +180,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         )
         _log_missing_images(annotation_source=annotation_source, missing_paths=missing)
         _generate_embeddings_annotations(
-            session=self.session,
+            session=db_manager.persistent_session(),
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
@@ -253,7 +254,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             )
         _log_missing_images(annotation_source=annotation_source, missing_paths=missing)
         _generate_embeddings_annotations(
-            session=self.session,
+            session=db_manager.persistent_session(),
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
@@ -311,14 +312,14 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
                 source, or if it has child collections other than captions.
         """
         source = collection_resolver.get_annotation_source_by_name(
-            session=self.session,
+            session=db_manager.persistent_session(),
             dataset_collection_id=self.collection_id,
             name=annotation_source,
         )
         if source is None:
             raise ValueError(f"The dataset has no annotation source '{annotation_source}'.")
         return annotation_source_service.delete_annotation_source(
-            session=self.session,
+            session=db_manager.persistent_session(),
             dataset_collection_id=self.collection_id,
             annotation_source_id=source.collection_id,
         )
@@ -371,7 +372,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             embed=embed,
         )
         _generate_embeddings_annotations(
-            session=self.session,
+            session=db_manager.persistent_session(),
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
@@ -480,7 +481,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             embed=embed,
         )
         _generate_embeddings_annotations(
-            session=self.session,
+            session=db_manager.persistent_session(),
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
@@ -565,7 +566,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             tag_depth=tag_depth,
         )
         _generate_embeddings_annotations(
-            session=self.session,
+            session=db_manager.persistent_session(),
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
@@ -698,7 +699,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             embed=embed,
         )
         _generate_embeddings_annotations(
-            session=self.session,
+            session=db_manager.persistent_session(),
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
@@ -738,7 +739,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             raise FileNotFoundError(f"COCO caption json file not found: '{annotations_json}'")
 
         created_sample_ids = add_images.load_into_dataset_from_coco_captions(
-            session=self.session,
+            session=db_manager.persistent_session(),
             ingestion=active_transport.get_transport().ingestion,
             root_collection_id=self.collection_id,
             annotations_json=annotations_json,
@@ -770,7 +771,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         if query is None:
             query = self.query()
         return TransportImageDatasetEvaluate(
-            session=self.session, collection_id=self.collection_id, query=query
+            session=db_manager.persistent_session(), collection_id=self.collection_id, query=query
         )
 
 

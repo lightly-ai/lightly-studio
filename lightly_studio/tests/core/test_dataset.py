@@ -41,6 +41,32 @@ from tests.resolvers.video.helpers import VideoStub, create_video
 
 
 class TestDataset:
+    def test_session(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+
+        with pytest.warns(DeprecationWarning, match="Dataset.session is deprecated") as record:
+            session = dataset.session
+
+        assert session is db_manager.persistent_session()
+        assert record[0].filename == __file__
+
+    def test_session__remote(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        mocker: MockerFixture,
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        mocker.patch.object(db_manager._client_mode, "remote", True)
+
+        with (
+            pytest.warns(DeprecationWarning, match="Dataset.session"),
+            pytest.raises(NotImplementedError),
+        ):
+            _ = dataset.session
+
     def test_create(
         self,
         patch_collection: None,  # noqa: ARG002
