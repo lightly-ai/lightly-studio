@@ -11,6 +11,7 @@ from lightly_studio.models.collection import SampleType
 from lightly_studio.models.evaluation_confusion_matrix import ConfusionMatrix
 from lightly_studio.models.evaluation_metrics import EvaluationMetrics
 from lightly_studio.models.evaluation_run import EvaluationRunView
+from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricView
 from lightly_studio.models.evaluation_task import EvaluationResult, EvaluationTask
 from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.resolvers import collection_resolver, tag_resolver
@@ -131,6 +132,12 @@ class LocalComputeTransport:
     def get_evaluation_metrics(self, collection_id: UUID, run_id: UUID) -> EvaluationMetrics:
         """Get the aggregate metrics of an evaluation run of the dataset of a collection."""
         return _evaluation_of_dataset(collection_id=collection_id).metrics(run_id=run_id)
+
+    def get_evaluation_sample_metrics(
+        self, collection_id: UUID, run_id: UUID
+    ) -> list[EvaluationSampleMetricView]:
+        """Get the per-sample metrics of an evaluation run of the dataset of a collection."""
+        return _evaluation_of_dataset(collection_id=collection_id).sample_metrics(run_id=run_id)
 
 
 def _evaluation_of_dataset(collection_id: UUID) -> ImageDatasetEvaluate:

@@ -7,6 +7,7 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session, select
 
 from lightly_studio.core.image.image_dataset import ImageDataset
+from lightly_studio.database import db_manager
 from lightly_studio.evaluation import average_precision
 from lightly_studio.evaluation.image_dataset_evaluate import (
     ClassificationEvaluationConfig,
@@ -22,6 +23,7 @@ from lightly_studio.models.evaluation_confusion_matrix import (
     NO_PREDICTION_COL_LABEL,
 )
 from lightly_studio.models.evaluation_run import EvaluationRunCreate, EvaluationTaskType
+from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricView
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.resolvers import (
     annotation_label_resolver,
@@ -1209,6 +1211,91 @@ def test_metrics__run_from_another_dataset_raises(
 
     with pytest.raises(ValueError, match="not found in this dataset"):
         dataset.evaluate().metrics(run_id=run.id)
+
+
+def test_sample_metrics(
+    patch_collection: None,  # noqa: ARG001
+) -> None:
+    """Returns the metric values of each sample of the run, ordered by sample ID and metric name."""
+    dataset = ImageDataset.create(name="test_dataset")
+    session = db_manager.persistent_session()
+    label = create_annotation_label(session=session, root_collection_id=dataset.collection_id)
+    images = [
+        create_image(
+            session=session,
+            collection_id=dataset.collection_id,
+            file_path_abs=f"/path/to/{name}.png",
+        )
+        for name in ("image_a", "image_b")
+    ]
+    _create_gt_and_pred_collections(session=session, collection_id=dataset.collection_id)
+    for image in images:
+        for source_name in ("gt", "pred"):
+            create_annotation(
+                session=session,
+                collection_id=dataset.collection_id,
+                sample_id=image.sample_id,
+                annotation_label_id=label.annotation_label_id,
+                annotation_data=CAT_GT_BOX,
+                annotation_collection_name=source_name,
+            )
+    result = dataset.evaluate().object_detection(
+        name="run-1", gt_annotation_source="gt", pred_annotation_source="pred"
+    )
+
+    sample_metrics = dataset.evaluate().sample_metrics(run_id=result.evaluation_run_id)
+
+    first_id, second_id = sorted(image.sample_id for image in images)
+    assert sample_metrics == [
+        EvaluationSampleMetricView(sample_id=first_id, metric_name="fn", value=0.0),
+        EvaluationSampleMetricView(sample_id=first_id, metric_name="fp", value=0.0),
+        EvaluationSampleMetricView(sample_id=first_id, metric_name="tp", value=1.0),
+        EvaluationSampleMetricView(sample_id=second_id, metric_name="fn", value=0.0),
+        EvaluationSampleMetricView(sample_id=second_id, metric_name="fp", value=0.0),
+        EvaluationSampleMetricView(sample_id=second_id, metric_name="tp", value=1.0),
+    ]
+
+
+def test_sample_metrics__run_not_found_raises(
+    patch_collection: None,  # noqa: ARG001
+) -> None:
+    """Raises ValueError when the run does not exist."""
+    dataset = ImageDataset.create(name="test_dataset")
+
+    with pytest.raises(ValueError, match="not found"):
+        dataset.evaluate().sample_metrics(run_id=uuid4())
+
+
+def test_sample_metrics__run_from_another_dataset_raises(
+    patch_collection: None,  # noqa: ARG001
+) -> None:
+    """Rejects a run that belongs to a different dataset."""
+    session = db_manager.persistent_session()
+    other_dataset = ImageDataset.create(name="other_dataset")
+    gt_collection = create_collection(
+        session=session,
+        parent_collection_id=other_dataset.collection_id,
+        sample_type=SampleType.ANNOTATION,
+    )
+    pred_collection = create_collection(
+        session=session,
+        parent_collection_id=other_dataset.collection_id,
+        sample_type=SampleType.ANNOTATION,
+    )
+    run = evaluation_run_resolver.create(
+        session=session,
+        evaluation_run_input=EvaluationRunCreate(
+            name="run-1",
+            gt_annotation_collection_id=gt_collection.collection_id,
+            pred_annotation_collection_id=pred_collection.collection_id,
+            dataset_id=other_dataset.dataset_id,
+            task_type=EvaluationTaskType.OBJECT_DETECTION,
+        ),
+    )
+    dataset = ImageDataset.create(name="test_dataset")
+
+    with pytest.raises(ValueError, match="not found in this dataset"):
+        dataset.evaluate().sample_metrics(run_id=run.id)
 
 
 def _create_gt_and_pred_collections(session: Session, collection_id: UUID) -> None:
