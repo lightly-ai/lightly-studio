@@ -16,14 +16,12 @@ from typing import Any
 from uuid import UUID
 
 from environs import Env
-from sqlmodel import Session
 
 import lightly_studio as ls
 from lightly_studio.core.dataset_query import AND, ImageSampleField
 from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.database import db_manager
 from lightly_studio.metadata.gps_coordinate import GPSCoordinate
-from lightly_studio.resolvers import metadata_resolver
 
 # Environment variables
 env = Env()
@@ -49,7 +47,7 @@ def load_existing_dataset() -> tuple[ls.ImageDataset, list[ImageSample]]:
     return dataset, samples
 
 
-def add_bulk_metadata(session: Session, sample_ids: list[UUID]) -> None:
+def add_bulk_metadata(dataset: ls.ImageDataset, sample_ids: list[UUID]) -> None:
     """Add metadata to all samples using bulk operations."""
     print("\n Adding bulk metadata to all samples...")
 
@@ -89,7 +87,7 @@ def add_bulk_metadata(session: Session, sample_ids: list[UUID]) -> None:
 
     # Bulk insert metadata
     start_time = time.time()
-    metadata_resolver.bulk_update_metadata(session, sample_metadata)
+    dataset.update_metadata(sample_metadata=sample_metadata)
     elapsed_time = time.time() - start_time
 
     print(f"✅ Added metadata to {len(sample_ids)} samples in {elapsed_time:.2f}s")
@@ -292,7 +290,7 @@ def main() -> None:
         dataset, samples = load_existing_dataset()
 
         # Add bulk metadata
-        add_bulk_metadata(db_manager.persistent_session(), [s.sample_id for s in samples])
+        add_bulk_metadata(dataset=dataset, sample_ids=[s.sample_id for s in samples])
 
         # Add individual metadata
         add_individual_metadata(samples)
