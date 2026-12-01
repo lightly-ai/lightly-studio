@@ -170,7 +170,8 @@ class RemoteLabelingModelRunner:
             method="POST",
             url=_url(base_url=self._base_url, path=labeling_protocol.LABELING_PREDICT_PATH),
             files={labeling_protocol.IMAGE_FIELD_NAME: (image.file_name, image_bytes)},
-            data={labeling_protocol.THRESHOLD_FIELD_NAME: repr(threshold)},
+            # `float` first: NumPy 2 writes `np.float64(0.5)` for a NumPy float.
+            data={labeling_protocol.THRESHOLD_FIELD_NAME: str(float(threshold))},
             timeout=_PREDICT_TIMEOUT,
         )
         _set_authorization(request=request, api_key=self._api_key)

@@ -202,6 +202,14 @@ class TestRemoteLabelingModelRunner:
         np.testing.assert_array_equal(first.mask, mask)
         assert second == PredictedAnnotation(class_name="car", box=(1.0, 0.0, 2.0, 1.0), score=0.6)
 
+    def test_predict__numpy_threshold(self) -> None:
+        model = StubLabelingModel(model_id="m")
+        runner = RemoteLabelingModelRunner.connect(client=_client(model=model))
+
+        runner.predict(image=_image(), threshold=np.float64(0.25))
+
+        assert model.thresholds == [0.25]
+
     def test_predict__image_over_request_limit(self) -> None:
         model = StubLabelingModel(model_id="m")
         client = _client(model=model, limits=ServerLimits(max_request_bytes=100))
