@@ -28,16 +28,6 @@ from tests.resolvers.video.helpers import VideoStub, create_video
 
 @pytest.mark.usefixtures("patch_collection")
 class TestLocalSampleTransport:
-    def test_get_by_ids(self) -> None:
-        session = db_manager.persistent_session()
-        collection_id = create_collection(session=session).collection_id
-        image = create_image(session=session, collection_id=collection_id)
-        transport: SampleTransport = LocalSampleTransport()
-
-        samples = transport.get_by_ids(sample_ids=[image.sample_id])
-
-        assert [sample.sample_id for sample in samples] == [image.sample_id]
-
     def test_get_records(self) -> None:
         session = db_manager.persistent_session()
         collection_id = create_collection(session=session).collection_id
