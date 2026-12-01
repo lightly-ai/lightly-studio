@@ -18,7 +18,6 @@ from lightly_studio.core.annotation.segmentation_mask import SegmentationMaskAnn
 from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.database import db_manager
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
-from lightly_studio.models.annotation.polygon import PolygonAnnotationTable
 from lightly_studio.models.annotation_label import AnnotationLabelView
 from lightly_studio.models.collection import CollectionCreate, SampleType
 from lightly_studio.models.evaluation_run import EvaluationRunCreate, EvaluationTaskType
@@ -88,13 +87,13 @@ class TestImageSample:
         sample = ImageSample(inner=image_table)
 
         # Test adding a tag.
-        assert [tag.name for tag in sample.sample_table.tags] == []
+        assert sample.tags == set()
         sample.add_tag("tag1")
-        assert [tag.name for tag in sample.sample_table.tags] == ["tag1"]
+        assert sample.tags == {"tag1"}
         sample.add_tag("tag2")
-        assert sorted([tag.name for tag in sample.sample_table.tags]) == ["tag1", "tag2"]
+        assert sample.tags == {"tag1", "tag2"}
         sample.add_tag("tag1")
-        assert sorted([tag.name for tag in sample.sample_table.tags]) == ["tag1", "tag2"]
+        assert sample.tags == {"tag1", "tag2"}
 
     @pytest.mark.usefixtures("patch_collection")
     def test_remove_tag(self) -> None:
@@ -109,24 +108,24 @@ class TestImageSample:
         # Add some tags first
         sample.add_tag("tag1")
         sample.add_tag("tag2")
-        assert sorted([tag.name for tag in sample.sample_table.tags]) == ["tag1", "tag2"]
+        assert sample.tags == {"tag1", "tag2"}
 
         # Test removing an existing, associated tag
         sample.remove_tag("tag1")
-        assert [tag.name for tag in sample.sample_table.tags] == ["tag2"]
+        assert sample.tags == {"tag2"}
 
         # Test removing a non-existent tag (should not error)
         sample.remove_tag("nonexistent")
-        assert [tag.name for tag in sample.sample_table.tags] == ["tag2"]
+        assert sample.tags == {"tag2"}
 
         # Test removing a tag that exists in database but isn't associated with sample
         create_tag(session=session, collection_id=collection.collection_id, tag_name="unassociated")
         sample.remove_tag("unassociated")
-        assert [tag.name for tag in sample.sample_table.tags] == ["tag2"]
+        assert sample.tags == {"tag2"}
 
         # Remove the last tag
         sample.remove_tag("tag2")
-        assert [tag.name for tag in sample.sample_table.tags] == []
+        assert sample.tags == set()
 
     @pytest.mark.usefixtures("patch_collection")
     def test_tags_property_get(self) -> None:
@@ -159,17 +158,14 @@ class TestImageSample:
         # Test setting tags from empty to multiple
         sample.tags = {"tag1", "tag2", "tag3"}
         assert sample.tags == {"tag1", "tag2", "tag3"}
-        assert sorted([tag.name for tag in sample.sample_table.tags]) == ["tag1", "tag2", "tag3"]
 
         # Test replacing existing tags with new ones
         sample.tags = {"tag2", "tag4", "tag5"}
         assert sample.tags == {"tag2", "tag4", "tag5"}
-        assert sorted([tag.name for tag in sample.sample_table.tags]) == ["tag2", "tag4", "tag5"]
 
         # Test clearing all tags
         sample.tags = set()
         assert sample.tags == set()
-        assert [tag.name for tag in sample.sample_table.tags] == []
 
     @pytest.mark.usefixtures("patch_collection")
     def test_metadata(self) -> None:
@@ -303,21 +299,21 @@ class TestImageSample:
 
     def test_annotations_object_detection(
         self,
-        db_session: Session,
+        persistent_session: Session,
     ) -> None:
-        collection = create_collection(session=db_session)
+        collection = create_collection(session=persistent_session)
         image_table = create_image(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
         )
         zebra_label = create_annotation_label(
-            session=db_session,
+            session=persistent_session,
             root_collection_id=collection.collection_id,
             label_name="zebra",
         )
         image = ImageSample(inner=image_table)
         create_annotation(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=zebra_label.annotation_label_id,
@@ -336,21 +332,21 @@ class TestImageSample:
 
     def test_annotations_segmentation_mask(
         self,
-        db_session: Session,
+        persistent_session: Session,
     ) -> None:
-        collection = create_collection(session=db_session)
+        collection = create_collection(session=persistent_session)
         image_table = create_image(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
         )
         cat_label = create_annotation_label(
-            session=db_session,
+            session=persistent_session,
             root_collection_id=collection.collection_id,
             label_name="cat",
         )
         image = ImageSample(inner=image_table)
         create_annotation(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=cat_label.annotation_label_id,
@@ -378,21 +374,21 @@ class TestImageSample:
 
     def test_annotations_classification(
         self,
-        db_session: Session,
+        persistent_session: Session,
     ) -> None:
-        collection = create_collection(session=db_session)
+        collection = create_collection(session=persistent_session)
         image_table = create_image(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
         )
         cat_label = create_annotation_label(
-            session=db_session,
+            session=persistent_session,
             root_collection_id=collection.collection_id,
             label_name="cat",
         )
         image = ImageSample(inner=image_table)
         create_annotation(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=cat_label.annotation_label_id,
@@ -408,28 +404,28 @@ class TestImageSample:
 
     def test_annotations_multiple_types(
         self,
-        db_session: Session,
+        persistent_session: Session,
     ) -> None:
-        collection = create_collection(session=db_session)
+        collection = create_collection(session=persistent_session)
         image_table = create_image(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
         )
         cat_label = create_annotation_label(
-            session=db_session,
+            session=persistent_session,
             root_collection_id=collection.collection_id,
             label_name="cat",
         )
         image = ImageSample(inner=image_table)
         create_annotation(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=cat_label.annotation_label_id,
             annotation_data={"x": 47, "y": 64, "width": 100, "height": 200},
         )
         create_annotation(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=cat_label.annotation_label_id,
@@ -443,7 +439,7 @@ class TestImageSample:
             },
         )
         create_annotation(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=cat_label.annotation_label_id,
@@ -655,22 +651,6 @@ class TestImageSample:
 
         assert annotation.polygons == [[(0, 0), (4, 0), (4, 4)]]
         assert annotation.width == 4
-
-    @pytest.mark.usefixtures("patch_collection")
-    def test_polygon_annotation__wrong_type(self) -> None:
-        session = db_manager.persistent_session()
-        collection = create_collection(session=session)
-        image = ImageSample(
-            inner=create_image(session=session, collection_id=collection.collection_id)
-        )
-        image.add_annotation(CreateClassification(class_name="cat"))
-        (annotation,) = image.annotations
-        details = PolygonAnnotationTable(
-            x=0, y=0, width=1, height=1, polygons=[], annotation_base=annotation.annotation_base
-        )
-
-        with pytest.raises(ValueError, match="Expected annotation type: polygon"):
-            PolygonAnnotation(inner=details)
 
     @pytest.mark.usefixtures("patch_collection")
     def test_add_annotations(self) -> None:

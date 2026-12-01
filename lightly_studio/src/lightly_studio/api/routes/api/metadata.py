@@ -9,6 +9,8 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Path
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND
 from lightly_studio.database.db_manager import SessionDep
@@ -168,6 +170,7 @@ class ComputeTypicalityRequest(BaseModel):
     "/metadata/typicality",
     status_code=204,
     response_model=None,
+    dependencies=[Depends(authorization.require(action=Action.METADATA_WRITE))],
 )
 def compute_typicality_metadata(
     session: SessionDep,
@@ -212,6 +215,7 @@ class ComputeSimilarityRequest(BaseModel):
 @metadata_router.post(
     "/metadata/similarity/{query_tag_id}",
     response_model=str,
+    dependencies=[Depends(authorization.require(action=Action.METADATA_WRITE))],
 )
 def compute_similarity_metadata(
     session: SessionDep,

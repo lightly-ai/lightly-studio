@@ -11,6 +11,8 @@ from fastapi.params import Body
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.models.collection import CollectionTable
@@ -52,6 +54,7 @@ class BulkRelabelAnnotationsResult(BaseModel):
 @bulk_relabel_annotations_router.post(
     "/annotations/bulk_relabel",
     response_model=BulkRelabelAnnotationsResult,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
 )
 def bulk_relabel_annotations(
     collection_id: Annotated[
@@ -76,6 +79,7 @@ def bulk_relabel_annotations(
 @bulk_relabel_annotations_router.post(
     "/annotations/bulk_relabel_by_filter",
     response_model=BulkRelabelAnnotationsResult,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
 )
 def bulk_relabel_annotations_by_filter(
     collection: Annotated[

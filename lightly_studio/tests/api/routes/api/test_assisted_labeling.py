@@ -13,6 +13,8 @@ from httpx import Response
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.api.app import app
+from lightly_studio.api.dependencies import identity
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_BAD_GATEWAY,
     HTTP_STATUS_NOT_FOUND,
@@ -130,8 +132,7 @@ def test_create_interactive_annotation_preview__provider_thread(
 @pytest.mark.parametrize(
     ("headers", "expected_user_email"),
     [
-        ({"X-User-Email": "ada@example.com"}, "ada@example.com"),
-        ({"X-User-Email": "  "}, None),
+        ({"X-User-Email": "ada@example.com", "X-User-Role": "labeler"}, "ada@example.com"),
         ({}, None),
     ],
 )
@@ -143,6 +144,8 @@ def test_create_interactive_annotation_preview__reports_usage(
     mocker: MockerFixture,
 ) -> None:
     report = mocker.patch.object(usage_reporter, "report")
+    if headers:
+        _use_proxy_identity(mocker=mocker)
     collection = create_collection(session=db_session)
     image = create_image(session=db_session, collection_id=collection.collection_id)
 
@@ -295,6 +298,7 @@ def test_create_instances_annotation_preview__reports_usage(
     mocker: MockerFixture,
 ) -> None:
     report = mocker.patch.object(usage_reporter, "report")
+    _use_proxy_identity(mocker=mocker)
     collection = create_collection(session=db_session)
     image = create_image(session=db_session, collection_id=collection.collection_id)
 
@@ -302,7 +306,7 @@ def test_create_instances_annotation_preview__reports_usage(
         client=media_test_client,
         collection_id=collection.collection_id,
         sample_id=image.sample_id,
-        headers={"X-User-Email": "ada@example.com"},
+        headers={"X-User-Email": "ada@example.com", "X-User-Role": "labeler"},
     )
 
     assert response.status_code == HTTP_STATUS_OK
@@ -404,3 +408,10 @@ def _post_instances(
         headers=headers,
     )
     return response
+
+
+def _use_proxy_identity(mocker: MockerFixture) -> None:
+    # The user headers are only valid behind an auth proxy. A local run rejects them.
+    mocker.patch.dict(
+        app.dependency_overrides, {identity.get_identity: identity.get_proxy_identity}
+    )

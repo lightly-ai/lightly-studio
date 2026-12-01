@@ -48,7 +48,9 @@ class LocalAnnotationTransport:
     def get_by_sample_ids(self, sample_ids: Sequence[UUID]) -> list[AnnotationView]:
         """Get the annotations of samples."""
         annotations = annotation_resolver.get_all_by_parent_sample_ids(
-            session=db_manager.persistent_session(), parent_sample_ids=sample_ids
+            session=db_manager.persistent_session(),
+            parent_sample_ids=sample_ids,
+            load_view_relationships=True,
         )
         return [
             AnnotationView.from_annotation_table(annotation=annotation)

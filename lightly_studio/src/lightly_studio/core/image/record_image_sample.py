@@ -13,22 +13,21 @@ from lightly_studio.core.sample import SampleMetadata
 from lightly_studio.models.image import ImageTable
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.sample_query import ImageSampleRecord
-from lightly_studio.transport.tag_transport import TagTransport
 
 
 class RecordImageSample(ImageSample):
     """Image sample from a query through the transport.
 
-    It reads the image fields and the tags of the query result. `add_tag` and `remove_tag`
-    call the transport. Other data and all other writes raise `NotImplementedError`.
+    It reads the image fields and the tags of the query result, and the annotations through
+    the transport. `add_tag` and `remove_tag` write the tags. Other data and all other writes
+    raise `NotImplementedError`.
     """
 
-    def __init__(self, record: ImageSampleRecord, tag_transport: TagTransport) -> None:
+    def __init__(self, record: ImageSampleRecord) -> None:
         """Create the sample from a query result.
 
         Args:
             record: The sample data. It must include the tags.
-            tag_transport: The transport that adds and removes tags.
         """
         if record.tags is None:
             raise ValueError("The sample record must include the tags.")
@@ -36,7 +35,6 @@ class RecordImageSample(ImageSample):
         self.inner = ImageTable(**record.model_dump(exclude={"collection_id", "tags"}))
         self._record = record
         self._tags = set(record.tags)
-        self._tag_transport = tag_transport
 
     @property
     def sample_table(self) -> SampleTable:
@@ -77,17 +75,21 @@ class RecordImageSample(ImageSample):
         _raise_not_supported()
 
     def add_tag(self, name: str) -> None:
-        """Add a tag to this sample. Create the tag if it does not exist."""
-        self._tag_transport.add_to_samples(
-            collection_id=self.collection_id, tag_name=name, sample_ids=[self.sample_id]
-        )
+        """Add a tag to this sample. Create the tag if it does not exist.
+
+        In remote mode, each call outside a `with dataset.batch():` block sends one
+        request. In a loop, use the block or a bulk method.
+        """
+        super().add_tag(name=name)
         self._tags.add(name)
 
     def remove_tag(self, name: str) -> None:
-        """Remove a tag from this sample."""
-        self._tag_transport.remove_from_samples(
-            collection_id=self.collection_id, tag_name=name, sample_ids=[self.sample_id]
-        )
+        """Remove a tag from this sample.
+
+        In remote mode, each call outside a `with dataset.batch():` block sends one
+        request. In a loop, use the block or a bulk method.
+        """
+        super().remove_tag(name=name)
         self._tags.discard(name)
 
 

@@ -6,6 +6,7 @@ import type {
     CreateAnnotationResponse
 } from '$lib/api/lightly_studio_local';
 import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { buildAnnotationShapeInput } from './buildAnnotationShapeInput';
 
 export const ANNOTATION_DELETE_GROUP_ID = 'annotation-delete';
 
@@ -18,16 +19,6 @@ const getSourceName = (
 ): string | undefined =>
     sources.find((source) => source.collection_id === annotation.annotation_collection_id)?.name;
 
-const getRectangle = ({ object_detection_details, segmentation_details }: AnnotationView) => {
-    const rectangle = object_detection_details ?? segmentation_details;
-    return {
-        x: rectangle?.x,
-        y: rectangle?.y,
-        width: rectangle?.width,
-        height: rectangle?.height
-    };
-};
-
 const buildRestoreInput = (
     annotation: AnnotationView,
     annotationLabelId: string,
@@ -37,10 +28,7 @@ const buildRestoreInput = (
     annotation_type: annotation.annotation_type,
     annotation_label_id: annotationLabelId,
     annotation_collection_name: getSourceName(annotation, sources),
-    ...getRectangle(annotation),
-    segmentation_mask: annotation.segmentation_details?.segmentation_mask,
-    polygons: annotation.polygon_details?.polygons,
-    cuboid_3d: annotation.cuboid_3d_details,
+    ...buildAnnotationShapeInput(annotation),
     object_track_id: annotation.object_track_id
 });
 

@@ -85,6 +85,7 @@ jobs:
           version: "0.13.6"
           python-version: "3.11"
           enable-cache: true
+          cache-dependency-glob: uv.lock
           save-cache: false
 
       - name: Install backend dependencies
