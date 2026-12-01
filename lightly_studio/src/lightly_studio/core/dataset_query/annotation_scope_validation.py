@@ -38,6 +38,8 @@ def validate(match_expression: MatchExpression) -> None:
         validate(match_expression=match_expression.term)
     elif isinstance(match_expression, VideoFrameQuery):
         validate(match_expression=match_expression.criterion)
+    # TODO(Michal, 12/2026): Reject a field of another annotation type inside an annotation
+    # query, for example PolygonQuery(ObjectDetectionField.width > 20).
     elif _is_annotation_criterion(match_expression=match_expression):
         raise ValueError(
             "An annotation field requires its annotation query, "
