@@ -11,15 +11,31 @@ import httpx
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleView
 from lightly_studio.models.sample_query import (
+    GroupSampleRecord,
+    ImageSampleRecord,
+    McapSampleRecord,
+    SampleBatchGetRequest,
     SampleInclude,
     SamplePage,
     SampleQueryRequest,
     SampleRecord,
+    VideoFrameSampleRecord,
+    VideoSampleRecord,
 )
+from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 from lightly_studio.transport.remote import http_requests
 
 if TYPE_CHECKING:
     from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
+
+# The request has the sample type, so the response has records of one known class.
+_RECORD_CLASSES: dict[SampleType, type[SampleRecord]] = {
+    SampleType.IMAGE: ImageSampleRecord,
+    SampleType.VIDEO: VideoSampleRecord,
+    SampleType.VIDEO_FRAME: VideoFrameSampleRecord,
+    SampleType.GROUP: GroupSampleRecord,
+    SampleType.MCAP: McapSampleRecord,
+}
 
 
 class HttpSampleTransport:
@@ -36,8 +52,24 @@ class HttpSampleTransport:
     def get_records(
         self, sample_type: SampleType, sample_ids: Sequence[UUID], include: Sequence[SampleInclude]
     ) -> list[SampleRecord]:
-        """Get the records of samples by ID. Not supported over HTTP yet."""
-        raise NotImplementedError("Getting sample records over HTTP is not supported yet.")
+        """Get the records of samples of one type by ID, with the included data.
+
+        Sends one request for each `MAX_SAMPLE_IDS_PER_REQUEST` IDs.
+        """
+        record_class = _RECORD_CLASSES.get(sample_type)
+        if record_class is None:
+            raise ValueError(f"Samples of type '{sample_type.value}' have no records.")
+        records: list[SampleRecord] = []
+        for start in range(0, len(sample_ids), MAX_SAMPLE_IDS_PER_REQUEST):
+            batch = sample_ids[start : start + MAX_SAMPLE_IDS_PER_REQUEST]
+            request = SampleBatchGetRequest.model_validate(
+                {"sample_type": sample_type, "sample_ids": batch, "include": include}
+            )
+            body = http_requests.post(
+                client=self._client, path="/samples:batchGet", body=request.model_dump(mode="json")
+            )
+            records.extend(record_class.model_validate(sample) for sample in body["samples"])
+        return records
 
     def get_group_component(self, group_sample_id: UUID, key: str) -> SampleRecord | None:
         """Get the record of a group component. Not supported over HTTP yet."""

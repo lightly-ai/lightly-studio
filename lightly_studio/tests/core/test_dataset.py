@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from uuid import UUID
 
 import pytest
@@ -307,6 +308,37 @@ class TestDataset:
         # Assert that an error is raised when trying to get a non-existent sample by file_path
         with pytest.raises(IndexError, match=f"No sample found for sample_id: {sample_id_mod}"):
             _ = dataset.get_sample(sample_id=sample_id_mod)
+
+    @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+    def test_get_sample__transport(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        connect_transport: Callable[[], None],
+    ) -> None:
+        session = db_manager.persistent_session()
+        collection_id = ImageDataset.create(name="my_dataset").collection_id
+        image = create_image(
+            session=session, collection_id=collection_id, file_path_abs="/a.png", width=200
+        )
+        connect_transport()
+        dataset = ImageDataset.load(name="my_dataset")
+
+        sample = dataset.get_sample(sample_id=image.sample_id)
+
+        assert (sample.sample_id, sample.file_name, sample.width) == (image.sample_id, "a.png", 200)
+
+    @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+    def test_get_sample__transport_not_found(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        connect_transport: Callable[[], None],
+    ) -> None:
+        ImageDataset.create(name="my_dataset")
+        connect_transport()
+        dataset = ImageDataset.load(name="my_dataset")
+
+        with pytest.raises(IndexError, match="No sample found"):
+            dataset.get_sample(sample_id=UUID(int=1))
 
     def test_query(
         self,
