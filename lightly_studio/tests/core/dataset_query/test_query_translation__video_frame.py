@@ -13,6 +13,7 @@ from lightly_studio.core.dataset_query.video_frame_query import VideoFrameQuery
 from lightly_studio.core.dataset_query.video_frame_sample_field import VideoFrameSampleField
 from lightly_studio.core.dataset_query.video_sample_field import VideoSampleField
 from lightly_studio.core.video.video_dataset import VideoDataset
+from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.query_expr import (
     DatetimeExpr,
@@ -141,7 +142,7 @@ def test_to_match_expression__video_frame_tags_in_database() -> None:
     dataset = VideoDataset.create(name="ds")
     for path, fps in (("/data/a.mp4", 3.0), ("/data/b.mp4", 2.0)):
         create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path=path, duration_s=1.0, fps=fps),
         )
@@ -167,7 +168,7 @@ def test_to_match_expression__parent_video_tags_in_database() -> None:
     dataset = VideoDataset.create(name="ds")
     for path in ("/data/a.mp4", "/data/b.mp4"):
         create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path=path, duration_s=1.0, fps=2.0),
         )

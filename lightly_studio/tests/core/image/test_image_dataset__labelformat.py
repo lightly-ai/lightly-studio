@@ -17,6 +17,7 @@ from sqlmodel import select
 
 from lightly_studio import ImageDataset
 from lightly_studio.core.image import add_images
+from lightly_studio.database import db_manager
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.models.annotation_label import AnnotationLabelTable
 from lightly_studio.models.image import ImageTable
@@ -49,7 +50,7 @@ class TestDataset:
         assert dataset.name == dataset_name
 
         # Assert
-        session = dataset.session
+        session = db_manager.persistent_session()
 
         # Check labels
         labels = session.exec(select(AnnotationLabelTable)).all()
@@ -222,7 +223,12 @@ class TestDataset:
         # Check that an embedding was not created
         samples = dataset.query().to_list()
         assert len(samples) == 1
-        assert count_sample_embeddings(session=dataset.session, sample_id=samples[0].sample_id) == 0
+        assert (
+            count_sample_embeddings(
+                session=db_manager.persistent_session(), sample_id=samples[0].sample_id
+            )
+            == 0
+        )
 
 
 def _get_input(

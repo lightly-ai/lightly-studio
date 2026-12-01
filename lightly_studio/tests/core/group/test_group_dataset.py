@@ -35,7 +35,7 @@ class TestGroupDataset:
         assert group_ds.sample_type() == SampleType.GROUP
         assert group_ds.sample_class() == GroupSample
 
-        session = group_ds.session
+        session = db_manager.persistent_session()
         component_cols = collection_resolver.get_group_components(
             session=session, parent_collection_id=group_ds.collection_id
         )

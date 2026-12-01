@@ -12,6 +12,7 @@ from pathlib import Path
 
 from lightly_studio.core.dataset_query import ImageSampleField
 from lightly_studio.core.image.image_dataset import ImageDataset
+from lightly_studio.database import db_manager
 from lightly_studio.export import image_dataset_export
 from tests.helpers_resolvers import ImageStub, create_images
 
@@ -28,7 +29,7 @@ class TestImageDatasetExport:
         """
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
-            db_session=dataset.session,
+            db_session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             images=[
                 ImageStub(path="/abs/dir/image0.jpg", width=100, height=100),
@@ -54,7 +55,7 @@ def test_image_sample_to_image__coco_uses_absolute_path(
     """COCO exports reference the absolute image path."""
     dataset = ImageDataset.create(name="test_dataset")
     create_images(
-        db_session=dataset.session,
+        db_session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         images=[ImageStub(path="/abs/dir/image0.jpg", width=100, height=200)],
     )
@@ -76,7 +77,7 @@ def test_image_sample_to_image__yolo_pascal_use_relative_name(
     """YOLO and Pascal VOC exports reference the relative file name."""
     dataset = ImageDataset.create(name="test_dataset")
     create_images(
-        db_session=dataset.session,
+        db_session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         images=[ImageStub(path="/abs/dir/image0.jpg", width=100, height=200)],
     )

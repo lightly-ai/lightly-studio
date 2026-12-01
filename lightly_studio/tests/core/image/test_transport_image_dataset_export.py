@@ -13,6 +13,7 @@ from lightly_studio.analytics import tracking
 from lightly_studio.core.dataset_query import ImageSampleField, OrderByField
 from lightly_studio.core.image.image_dataset import ImageDataset
 from lightly_studio.core.image.transport_image_dataset_export import TransportImageDatasetExport
+from lightly_studio.database import db_manager
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
 from lightly_studio.models.export_format import ExportFormat
 from lightly_studio.models.export_task import ExportTask
@@ -221,20 +222,20 @@ class TestTransportImageDatasetExport:
     def test_export__ordered_and_sliced_query(self, mocker: MockerFixture, tmp_path: Path) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_image(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             file_path_abs="/a.png",
             width=20,
         )
         create_image(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             file_path_abs="/b.png",
             width=10,
         )
         query = dataset.query().order_by(OrderByField(ImageSampleField.width))[1:]
         ImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, samples=query
+            session=db_manager.persistent_session(), dataset_id=dataset.dataset_id, samples=query
         ).to_coco_object_detections(output_json=tmp_path / "sql.json")
         transport_export = mocker.spy(LocalExportTransport, "export")
 

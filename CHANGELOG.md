@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: Log a warning when a loop sends many single sample writes to a remote server. The warning suggests a `with dataset.batch():` block.
 - Python SDK: Get the sample IDs of a query without the sample data with `query.iter_sample_ids()`.
 - After each undo or redo, a message in the corner names the action that was undone or redone.
+- Python SDK: Get the metric values of each sample of an evaluation run with `dataset.evaluate().sample_metrics(run_id=...)`.
 
 ### Changed
 - Segmentation evaluation reports an error for annotation sources with polygons.
@@ -32,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: `DatasetQuery.filter_by_sample_ids`. It will be removed in a future version.
 - Python SDK: The `session` argument of `DatasetQuery`. It has no effect. Use `dataset.query()` to create a query.
 - Python SDK: `sample.sample_table` and `sample.get_object_session()`. Use the properties and methods of the sample, for example `sample.tags` and `sample.annotations`.
+- Python SDK: `dataset.session`. Use the methods of the dataset, for example `dataset.query()`.
 
 ### Removed
 - BREAKING: Python SDK: `ImageSample(inner=...)`, `VideoSample(inner=...)`, `VideoFrameSample(inner=...)`, `McapSample(inner=...)`, `GroupSample(inner=...)` and `sample.inner` of these samples. Get samples from a dataset query or with `dataset.get_sample()`, and MCAP samples from a group sample, for example `group_sample["lidar"]`. Then read their fields, for example `sample.width`.

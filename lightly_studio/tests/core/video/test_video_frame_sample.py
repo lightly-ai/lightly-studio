@@ -6,6 +6,7 @@ import pytest
 
 from lightly_studio.core.video.video_dataset import VideoDataset
 from lightly_studio.core.video.video_sample import VideoSample
+from lightly_studio.database import db_manager
 from lightly_studio.resolvers import video_frame_resolver, video_resolver
 from tests.resolvers.video.helpers import VideoStub, create_video_with_frames
 
@@ -17,7 +18,7 @@ class TestVideoFrameSample:
     ) -> None:
         dataset = VideoDataset.create(name="test_dataset")
         result = create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path="/data/a.mp4", width=640, height=480, duration_s=1.0, fps=3.0),
         )
@@ -35,7 +36,7 @@ class TestVideoFrameSample:
     ) -> None:
         dataset = VideoDataset.create(name="test_dataset")
         result = create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path="/data/a.mp4", width=640, height=480, duration_s=1.0, fps=3.0),
         )
@@ -54,7 +55,7 @@ class TestVideoFrameSample:
     ) -> None:
         dataset = VideoDataset.create(name="test_dataset")
         result = create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path="/data/a.mp4", width=640, height=480, duration_s=1.0, fps=3.0),
         )
@@ -66,8 +67,10 @@ class TestVideoFrameSample:
 
         assert parent.width == 800
         assert other_parent.width == 640
-        dataset.session.expire_all()
-        video_in_db = video_resolver.get_by_id(session=dataset.session, sample_id=parent.sample_id)
+        db_manager.persistent_session().expire_all()
+        video_in_db = video_resolver.get_by_id(
+            session=db_manager.persistent_session(), sample_id=parent.sample_id
+        )
         assert video_in_db is not None
         assert video_in_db.width == 800
 
@@ -77,7 +80,7 @@ class TestVideoFrameSample:
     ) -> None:
         dataset = VideoDataset.create(name="test_dataset")
         create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path="/data/a.mp4", width=640, height=480, duration_s=1.0, fps=2.0),
         )
@@ -88,8 +91,10 @@ class TestVideoFrameSample:
 
         assert parent.width == 800
         assert second_frame.parent_video.width == 640
-        dataset.session.expire_all()
-        video_in_db = video_resolver.get_by_id(session=dataset.session, sample_id=parent.sample_id)
+        db_manager.persistent_session().expire_all()
+        video_in_db = video_resolver.get_by_id(
+            session=db_manager.persistent_session(), sample_id=parent.sample_id
+        )
         assert video_in_db is not None
         assert video_in_db.width == 800
 
@@ -110,7 +115,7 @@ class TestVideoFrameSample:
     ) -> None:
         dataset = VideoDataset.create(name="test_dataset")
         result = create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path="/data/a.mp4", duration_s=1.0, fps=3.0),
         )
@@ -119,8 +124,8 @@ class TestVideoFrameSample:
         setattr(frame, field, value)
 
         assert getattr(frame, field) == value
-        dataset.session.expire_all()
+        db_manager.persistent_session().expire_all()
         frame_in_db = video_frame_resolver.get_by_id(
-            session=dataset.session, sample_id=frame.sample_id
+            session=db_manager.persistent_session(), sample_id=frame.sample_id
         )
         assert getattr(frame_in_db, field) == value

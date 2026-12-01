@@ -20,6 +20,7 @@ from lightly_studio.core.file_outcome_report import (
 from lightly_studio.core.mcap import add_labels, add_mcaps, annotation_mcap
 from lightly_studio.core.mcap.errors import McapAccessError
 from lightly_studio.core.mcap.sequence import McapSequence
+from lightly_studio.database import db_manager
 from lightly_studio.dataset import fsspec_lister
 from lightly_studio.resolvers import mcap_group_sequence_resolver
 from lightly_studio.transport import active_transport
@@ -137,7 +138,7 @@ def add_labels_from_folder(  # noqa: PLR0913
     gets labels from at most one file per call.
     """
     by_uri, by_file_name = recording_index(
-        session=dataset.group_dataset.session, dataset_id=dataset.dataset_id
+        session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
     )
     context = _LabelingContext(
         dataset=dataset,
@@ -199,7 +200,7 @@ def _add_labels_from_file(context: _LabelingContext, annotation_uri: str) -> Non
         )
         raise AlreadyPresentInputFileError()
     sequence = McapSequence(
-        session=context.dataset.group_dataset.session,
+        session=db_manager.persistent_session(),
         sample_id=sequence_ref.sample_id,
         recording_id=sequence_ref.recording_id,
     )
