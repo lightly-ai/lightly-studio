@@ -80,6 +80,37 @@ def test_register_remote_labeling_model__wrong_api_key(mocker: MockerFixture) ->
     track.assert_not_called()
 
 
+@pytest.mark.usefixtures("patch_collection")
+def test_register_remote_labeling_model__model_id_at_limit(mocker: MockerFixture) -> None:
+    dataset = ImageDataset.create(name="test_dataset")
+    _serve(mocker=mocker, model=StubLabelingModel(model_id="m" * 200), api_key=None)
+
+    ls.register_remote_labeling_model(dataset=dataset, url=URL)
+
+    (saved,) = labeling_model_resolver.get_all_by_dataset_id(
+        session=dataset.session, dataset_id=dataset.dataset_id
+    )
+    assert saved.model_id == "m" * 200
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_register_remote_labeling_model__model_id_too_long(mocker: MockerFixture) -> None:
+    dataset = ImageDataset.create(name="test_dataset")
+    _serve(mocker=mocker, model=StubLabelingModel(model_id="m" * 201), api_key=None)
+    track = mocker.patch.object(tracking, "track")
+
+    with pytest.raises(RemoteLabelingModelError, match="201 characters"):
+        ls.register_remote_labeling_model(dataset=dataset, url=URL)
+
+    assert (
+        labeling_model_resolver.get_all_by_dataset_id(
+            session=dataset.session, dataset_id=dataset.dataset_id
+        )
+        == []
+    )
+    track.assert_not_called()
+
+
 def _serve(mocker: MockerFixture, model: LabelingModel, api_key: str | None) -> None:
     """Serve ``model`` to every client that ``connection.build_client`` opens."""
     mocker.patch.object(
