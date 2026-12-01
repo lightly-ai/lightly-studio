@@ -12,6 +12,7 @@ from lightly_studio.assisted_labeling import labeling_model_registry
 from lightly_studio.assisted_labeling.labeling_model_registry import LabelingModelRegistry
 from lightly_studio.assisted_labeling.remote_labeling_model_runner import RemoteLabelingModelError
 from lightly_studio.core.image.image_dataset import ImageDataset
+from lightly_studio.database import db_manager
 from lightly_studio.embed.remote import connection
 from lightly_studio.resolvers import labeling_model_resolver
 from tests.assisted_labeling.helpers import StubLabelingModel
@@ -38,7 +39,7 @@ def test_register_remote_labeling_model(mocker: MockerFixture) -> None:
     ls.register_remote_labeling_model(dataset=dataset, url=URL, api_key="secret")
 
     (saved,) = labeling_model_resolver.get_all_by_dataset_id(
-        session=dataset.session, dataset_id=dataset.dataset_id
+        session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
     )
     assert (saved.model_id, saved.url, saved.api_key) == ("car-detector", URL, "secret")
     track.assert_called_once_with(
@@ -55,7 +56,7 @@ def test_register_remote_labeling_model__again_updates(mocker: MockerFixture) ->
     ls.register_remote_labeling_model(dataset=dataset, url="https://other.test")
 
     saved = labeling_model_resolver.get_all_by_dataset_id(
-        session=dataset.session, dataset_id=dataset.dataset_id
+        session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
     )
     assert [(model.model_id, model.url) for model in saved] == [
         ("car-detector", "https://other.test")
@@ -73,7 +74,7 @@ def test_register_remote_labeling_model__wrong_api_key(mocker: MockerFixture) ->
 
     assert (
         labeling_model_resolver.get_all_by_dataset_id(
-            session=dataset.session, dataset_id=dataset.dataset_id
+            session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
         )
         == []
     )
@@ -88,7 +89,7 @@ def test_register_remote_labeling_model__model_id_at_limit(mocker: MockerFixture
     ls.register_remote_labeling_model(dataset=dataset, url=URL)
 
     (saved,) = labeling_model_resolver.get_all_by_dataset_id(
-        session=dataset.session, dataset_id=dataset.dataset_id
+        session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
     )
     assert saved.model_id == "m" * 200
 
@@ -104,7 +105,7 @@ def test_register_remote_labeling_model__model_id_too_long(mocker: MockerFixture
 
     assert (
         labeling_model_resolver.get_all_by_dataset_id(
-            session=dataset.session, dataset_id=dataset.dataset_id
+            session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
         )
         == []
     )

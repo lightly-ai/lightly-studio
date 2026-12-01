@@ -10,6 +10,7 @@ from lightly_studio.analytics import tracking
 from lightly_studio.assisted_labeling import labeling_model_registry, remote_runner_cache
 from lightly_studio.assisted_labeling.remote_labeling_model_runner import RemoteLabelingModelError
 from lightly_studio.core.dataset import Dataset
+from lightly_studio.database import db_manager
 from lightly_studio.models.assisted_labeling import MAX_MODEL_ID_LENGTH
 from lightly_studio.models.labeling_model import LabelingModelCreate
 from lightly_studio.resolvers import labeling_model_resolver
@@ -67,7 +68,7 @@ def register_remote_labeling_model(
             f"The maximum is {MAX_MODEL_ID_LENGTH}."
         )
     labeling_model_resolver.set_remote(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         labeling_model=LabelingModelCreate(
             dataset_id=dataset.dataset_id, model_id=model_id, url=url, api_key=api_key
         ),
