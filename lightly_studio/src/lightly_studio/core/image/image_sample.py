@@ -2,6 +2,7 @@
 
 from sqlmodel import col
 
+from lightly_studio.core import sample
 from lightly_studio.core.db_field import DBField
 from lightly_studio.core.sample import Sample
 from lightly_studio.models.collection import SampleType
@@ -43,7 +44,7 @@ class ImageSample(Sample):
             inner: The ImageTable SQLAlchemy model instance.
         """
         self.inner = inner
-        super().__init__(sample_table=inner.sample)
+        super().__init__(record=sample.record_from_sample_table(sample_table=inner.sample))
 
     @property
     def width(self) -> int:
