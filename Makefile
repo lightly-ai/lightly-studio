@@ -44,7 +44,7 @@ fasttrack-check:
 	@frontend_tests_passed=true; \
 	if ! $(MAKE) -C lightly_studio export-schema export-version \
 		|| ! $(MAKE) -C lightly_studio_view install \
-		|| ! npm --prefix lightly_studio_view run prebuild; then frontend_tests_passed=false; fi; \
+		|| ! $(MAKE) -C lightly_studio_view prebuild; then frontend_tests_passed=false; fi; \
 	if [ "$$frontend_tests_passed" = true ] && ! $(MAKE) -C lightly_studio_view test-coverage; then frontend_tests_passed=false; fi; \
 	FRONTEND_COVERAGE_JSON="$(CURDIR)/lightly_studio_view/coverage/coverage-final.json" \
 	FRONTEND_TESTS_PASSED=$$frontend_tests_passed \
