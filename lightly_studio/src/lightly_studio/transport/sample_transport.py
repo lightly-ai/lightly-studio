@@ -8,7 +8,12 @@ from uuid import UUID
 
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleView
-from lightly_studio.models.sample_query import SamplePage, SampleQueryRequest
+from lightly_studio.models.sample_query import (
+    SampleInclude,
+    SamplePage,
+    SampleQueryRequest,
+    SampleRecord,
+)
 
 
 # TODO(Iunir, 11/2026): Return a model without DB tables. `SampleView.tags` holds `TagTable`.
@@ -17,6 +22,18 @@ class SampleTransport(Protocol):
 
     def get_by_ids(self, sample_ids: Sequence[UUID]) -> list[SampleView]:
         """Get samples by ID. Samples that do not exist are not in the result."""
+
+    def get_records(
+        self, sample_type: SampleType, sample_ids: Sequence[UUID], include: Sequence[SampleInclude]
+    ) -> list[SampleRecord]:
+        """Get the records of samples of one type by ID, with the included data.
+
+        The records are in the order of `sample_ids`. IDs without a sample of the type are not
+        in the result. An ID that is in `sample_ids` two times gives two records.
+
+        Raises:
+            ValueError: If the sample type has no records.
+        """
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
         """Get one page of the image samples of a collection that match a request.

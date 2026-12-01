@@ -9,9 +9,14 @@ from uuid import UUID
 from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleView
-from lightly_studio.models.sample_query import SamplePage, SampleQueryRequest
+from lightly_studio.models.sample_query import (
+    SampleInclude,
+    SamplePage,
+    SampleQueryRequest,
+    SampleRecord,
+)
 from lightly_studio.resolvers import image_resolver, sample_resolver, video_resolver
-from lightly_studio.services.sample_services import sample_query_service
+from lightly_studio.services.sample_services import sample_query_service, sample_records
 
 
 class LocalSampleTransport:
@@ -23,6 +28,17 @@ class LocalSampleTransport:
             session=db_manager.persistent_session(), sample_ids=list(sample_ids)
         )
         return [SampleView.model_validate(sample) for sample in samples]
+
+    def get_records(
+        self, sample_type: SampleType, sample_ids: Sequence[UUID], include: Sequence[SampleInclude]
+    ) -> list[SampleRecord]:
+        """Get the records of samples of one type by ID, with the included data."""
+        return sample_records.get_records(
+            session=db_manager.persistent_session(),
+            sample_type=sample_type,
+            sample_ids=sample_ids,
+            include=include,
+        )
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
         """Get one page of the image samples of a collection that match a request."""

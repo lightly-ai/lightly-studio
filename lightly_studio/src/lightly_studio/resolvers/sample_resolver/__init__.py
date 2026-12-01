@@ -11,6 +11,7 @@ from lightly_studio.resolvers.sample_resolver.filter_new_paths import filter_new
 from lightly_studio.resolvers.sample_resolver.get_by_id import get_by_id
 from lightly_studio.resolvers.sample_resolver.get_filtered_samples import get_filtered_samples
 from lightly_studio.resolvers.sample_resolver.get_many_by_id import get_many_by_id
+from lightly_studio.resolvers.sample_resolver.get_rows_by_ids import get_rows_by_ids
 from lightly_studio.resolvers.sample_resolver.update_fields import update_fields
 
 __all__ = [
@@ -23,5 +24,6 @@ __all__ = [
     "get_by_id",
     "get_filtered_samples",
     "get_many_by_id",
+    "get_rows_by_ids",
     "update_fields",
 ]

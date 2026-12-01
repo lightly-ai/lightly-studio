@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+import uuid
+
 import pytest
 
 from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
-from lightly_studio.models.sample_query import SampleQueryRequest
+from lightly_studio.models.sample_query import ImageSampleRecord, SampleInclude, SampleQueryRequest
+from lightly_studio.resolvers import tag_resolver
 from lightly_studio.transport.local.local_sample_transport import LocalSampleTransport
 from lightly_studio.transport.sample_transport import SampleTransport
-from tests.helpers_resolvers import create_collection, create_image
+from tests.helpers_resolvers import create_collection, create_image, create_tag
 from tests.resolvers.video.helpers import VideoStub, create_video
 
 
@@ -22,6 +25,27 @@ class TestLocalSampleTransport:
         samples = transport.get_by_ids(sample_ids=[image.sample_id])
 
         assert [sample.sample_id for sample in samples] == [image.sample_id]
+
+    def test_get_records(self) -> None:
+        session = db_manager.persistent_session()
+        collection_id = create_collection(session=session).collection_id
+        image = create_image(session=session, collection_id=collection_id, file_path_abs="/a.png")
+        tag = create_tag(session=session, collection_id=collection_id, tag_name="good")
+        tag_resolver.add_sample_ids_to_tag_id(
+            session=session, tag_id=tag.tag_id, sample_ids=[image.sample_id]
+        )
+        transport: SampleTransport = LocalSampleTransport()
+
+        records = transport.get_records(
+            sample_type=SampleType.IMAGE,
+            sample_ids=[uuid.uuid4(), image.sample_id],
+            include=[SampleInclude.TAGS],
+        )
+
+        assert len(records) == 1
+        assert isinstance(records[0], ImageSampleRecord)
+        assert records[0].file_path_abs == "/a.png"
+        assert records[0].tags == ["good"]
 
     def test_query(self) -> None:
         session = db_manager.persistent_session()

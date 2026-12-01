@@ -10,7 +10,12 @@ import httpx
 
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleView
-from lightly_studio.models.sample_query import SamplePage, SampleQueryRequest
+from lightly_studio.models.sample_query import (
+    SampleInclude,
+    SamplePage,
+    SampleQueryRequest,
+    SampleRecord,
+)
 from lightly_studio.transport.remote import http_requests
 
 
@@ -24,6 +29,12 @@ class HttpSampleTransport:
     def get_by_ids(self, sample_ids: Sequence[UUID]) -> list[SampleView]:
         """Get samples by ID. Not supported over HTTP yet."""
         raise NotImplementedError("Getting samples by ID over HTTP is not supported yet.")
+
+    def get_records(
+        self, sample_type: SampleType, sample_ids: Sequence[UUID], include: Sequence[SampleInclude]
+    ) -> list[SampleRecord]:
+        """Get the records of samples by ID. Not supported over HTTP yet."""
+        raise NotImplementedError("Getting sample records over HTTP is not supported yet.")
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
         """Get one page of the image samples of a collection that match a request."""

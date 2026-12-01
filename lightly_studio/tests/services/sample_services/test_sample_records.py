@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import uuid
+
 from sqlalchemy import event
 from sqlmodel import Session
 
@@ -30,6 +32,33 @@ from tests.helpers_resolvers import (
     create_tag,
 )
 from tests.resolvers.video.helpers import VideoStub, create_video, create_video_with_frames
+
+
+def test_get_records(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    video_a, video_b = (
+        create_video_with_frames(
+            session=db_session,
+            collection_id=collection_id,
+            video=VideoStub(path=path, duration_s=1.0, fps=1.0),
+        )
+        for path in ["/a.mp4", "/b.mp4"]
+    )
+    frame_ids = [video_b.frame_sample_ids[0], uuid.uuid4(), video_a.frame_sample_ids[0]]
+
+    records = sample_records.get_records(
+        session=db_session, sample_type=SampleType.VIDEO_FRAME, sample_ids=frame_ids, include=[]
+    )
+
+    assert [record.sample_id for record in records] == [frame_ids[0], frame_ids[2]]
+    video_paths = [
+        record.video.file_path_abs
+        for record in records
+        if isinstance(record, VideoFrameSampleRecord)
+    ]
+    assert video_paths == ["/b.mp4", "/a.mp4"]
 
 
 def test_to_records__image(db_session: Session) -> None:
