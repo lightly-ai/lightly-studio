@@ -23,7 +23,7 @@ from lightly_studio.models.collection import (
     CollectionWithoutChildrenView,
     SampleType,
 )
-from lightly_studio.resolvers import image_resolver, tag_resolver
+from lightly_studio.resolvers import image_resolver, metadata_resolver, tag_resolver
 from lightly_studio.transport import active_transport
 from lightly_studio.transport.local.local_ingestion_transport import LocalIngestionTransport
 from tests.helpers_resolvers import (
@@ -451,6 +451,18 @@ class TestDataset:
         assert annotations[0].class_name == "zebra"
         assert annotations[0].confidence is None
         assert isinstance(annotations[0], ObjectDetectionAnnotation)
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_update_metadata(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session, collection_name="test_dataset")
+        image = create_image(session=db_session, collection_id=collection.collection_id)
+        dataset = ImageDataset.load(name="test_dataset")
+
+        dataset.update_metadata(sample_metadata=[(image.sample_id, {"weather": "sunny"})])
+
+        row = metadata_resolver.get_by_sample_id(session=db_session, sample_id=image.sample_id)
+        assert row is not None
+        assert row.data == {"weather": "sunny"}
 
     def test_compute_typicality_metadata(
         self,
