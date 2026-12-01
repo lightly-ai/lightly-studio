@@ -22,6 +22,7 @@ from lightly_studio.core.annotation.segmentation_mask import SegmentationMaskAnn
 from lightly_studio.core.annotation_file_task import AnnotationFileTask
 from lightly_studio.core.file_outcome_report import AllInputFilesFailedError
 from lightly_studio.core.image import add_images
+from lightly_studio.database import db_manager
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.annotation.polygon import Polygons
 from lightly_studio.models.collection import SampleType
@@ -86,7 +87,8 @@ class TestDataset:
         assert len(samples) == 2
         assert {s.file_name for s in samples} == {"image1.jpg", "image2.jpg"}
         assert all(
-            count_sample_embeddings(session=dataset.session, sample_id=s.sample_id) == 1
+            count_sample_embeddings(session=db_manager.persistent_session(), sample_id=s.sample_id)
+            == 1
             for s in samples
         )  # Embeddings should be generated
 
@@ -612,7 +614,10 @@ class TestDataset:
         # Check that an embedding was not created
         samples = list(dataset)
         assert all(
-            count_sample_embeddings(session=dataset.session, sample_id=sample.sample_id) == 0
+            count_sample_embeddings(
+                session=db_manager.persistent_session(), sample_id=sample.sample_id
+            )
+            == 0
             for sample in samples
         )
 
@@ -758,13 +763,13 @@ class TestDataset:
 
         samples = list(dataset)
         cov_id = collection_resolver.get_or_create_child_collection(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_type=SampleType.ANNOTATION,
         )
         covered = set(
             annotation_collection_coverage_resolver.list_by_collection_id(
-                session=dataset.session, annotation_collection_id=cov_id
+                session=db_manager.persistent_session(), annotation_collection_id=cov_id
             )
         )
         assert covered == {s.sample_id for s in samples}

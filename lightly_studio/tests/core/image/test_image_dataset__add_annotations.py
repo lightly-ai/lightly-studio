@@ -14,6 +14,7 @@ from PIL import Image
 from lightly_studio import ImageDataset
 from lightly_studio.core.annotation.polygon import PolygonAnnotation
 from lightly_studio.core.annotation_file_task import AnnotationFileTask
+from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
@@ -81,7 +82,7 @@ class TestDataset:
         )
 
         result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="ground_truth",
             parent_collection_id=dataset.collection_id,
         )
@@ -93,14 +94,14 @@ class TestDataset:
         assert all(a.annotation_source == "ground_truth" for a in sample_annotations)
 
         cov_id = collection_resolver.get_or_create_child_collection(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_type=SampleType.ANNOTATION,
             name="ground_truth",
         )
         covered = set(
             annotation_collection_coverage_resolver.list_by_collection_id(
-                session=dataset.session, annotation_collection_id=cov_id
+                session=db_manager.persistent_session(), annotation_collection_id=cov_id
             )
         )
         assert covered == {s.sample_id for s in dataset}
@@ -124,7 +125,7 @@ class TestDataset:
         )
 
         result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="gt",
             parent_collection_id=dataset.collection_id,
         )
@@ -147,12 +148,12 @@ class TestDataset:
         )
 
         gt_result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="gt",
             parent_collection_id=dataset.collection_id,
         )
         model_result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="model_A",
             parent_collection_id=dataset.collection_id,
         )
@@ -184,7 +185,7 @@ class TestDataset:
         )
 
         result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="gt",
             parent_collection_id=dataset.collection_id,
         )
@@ -210,7 +211,9 @@ class TestDataset:
 
         assert (
             collection_resolver.get_by_name(
-                session=dataset.session, name="gt", parent_collection_id=dataset.collection_id
+                session=db_manager.persistent_session(),
+                name="gt",
+                parent_collection_id=dataset.collection_id,
             )
             is None
         )
@@ -266,7 +269,7 @@ class TestDataset:
         )
 
         result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="model_A",
             parent_collection_id=dataset.collection_id,
         )
@@ -336,7 +339,7 @@ class TestDataset:
 
         # The readable image is still annotated despite the broken one.
         result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="model_A",
             parent_collection_id=dataset.collection_id,
         )
@@ -364,21 +367,21 @@ class TestDataset:
         )
 
         result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="ground_truth",
             parent_collection_id=dataset.collection_id,
         )
         assert len(result.annotations) == 3
 
         cov_id = collection_resolver.get_or_create_child_collection(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_type=SampleType.ANNOTATION,
             name="ground_truth",
         )
         covered = set(
             annotation_collection_coverage_resolver.list_by_collection_id(
-                session=dataset.session, annotation_collection_id=cov_id
+                session=db_manager.persistent_session(), annotation_collection_id=cov_id
             )
         )
         assert covered == {s.sample_id for s in dataset}
@@ -417,7 +420,7 @@ class TestDataset:
         )
 
         result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="gt",
             parent_collection_id=dataset.collection_id,
         )
@@ -456,7 +459,7 @@ class TestDataset:
 
         # The readable image is still annotated despite the broken one.
         result = annotation_resolver.get_all_by_collection_name(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_name="gt",
             parent_collection_id=dataset.collection_id,
         )

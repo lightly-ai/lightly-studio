@@ -20,6 +20,7 @@ from pytest_mock import MockerFixture
 
 import lightly_studio
 from lightly_studio import ImageDataset
+from lightly_studio.database import db_manager
 from lightly_studio.embed import embed_samples, embedder_registry, public_api
 from lightly_studio.embed.embedder_registry import EmbedderRegistry
 from lightly_studio.embed.remote import connection
@@ -100,7 +101,7 @@ def test_register_default_embedder__embeds_added_images(tmp_path: Path) -> None:
     dataset.add_images_from_path(path=images_path)
 
     default_model = collection_embedding_model_resolver.get_default_model_by_collection_id(
-        session=dataset.session, collection_id=dataset.collection_id
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
     )
     assert default_model is not None
     assert default_model.name == "fixed_model"
@@ -108,10 +109,15 @@ def test_register_default_embedder__embeds_added_images(tmp_path: Path) -> None:
     samples = dataset.query().to_list()
     assert len(samples) == 2
     for sample in samples:
-        assert count_sample_embeddings(session=dataset.session, sample_id=sample.sample_id) == 1
+        assert (
+            count_sample_embeddings(
+                session=db_manager.persistent_session(), sample_id=sample.sample_id
+            )
+            == 1
+        )
         # The embedding is linked to the registered embedder's model.
         embeddings = sample_embedding_resolver.get_by_sample_ids(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             sample_ids=[sample.sample_id],
             embedding_model_id=default_model.embedding_model_id,
         )
@@ -131,10 +137,12 @@ def test_register_remote_embedder(tmp_path: Path, mocker: MockerFixture) -> None
     )
 
     text_embedding = embed_samples.embed_text_for_collection(
-        session=dataset.session, collection_id=dataset.collection_id, text="a cat"
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id, text="a cat"
     )
     image_embedding = embed_samples.embed_image_for_collection(
-        session=dataset.session, collection_id=dataset.collection_id, image_bytes=_png_bytes()
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        image_bytes=_png_bytes(),
     )
     assert text_embedding == [2.0] * _EMBEDDING_DIMENSION
     assert image_embedding == [2.0] * _EMBEDDING_DIMENSION
@@ -194,7 +202,7 @@ def _png_bytes() -> bytes:
 
 def _assert_no_remote_embedder(dataset: ImageDataset) -> None:
     (embedding_model,) = embedding_model_resolver.get_all_by_dataset_id(
-        session=dataset.session, dataset_id=dataset.dataset_id
+        session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
     )
     assert embedding_model.remote_embedder_url is None
     assert embedding_model.api_key is None

@@ -45,7 +45,9 @@ class TestTransportImageDatasetEvaluate:
         query = dataset.match(ImageSampleField.width > 10)
         transport = mocker.patch.object(active_transport, "get_transport").return_value
         evaluate = TransportImageDatasetEvaluate(
-            session=dataset.session, collection_id=dataset.collection_id, query=query
+            session=db_manager.persistent_session(),
+            collection_id=dataset.collection_id,
+            query=query,
         )
 
         result = evaluate.object_detection(
@@ -118,7 +120,7 @@ class TestTransportImageDatasetEvaluate:
         evaluate_locally = mocker.patch.object(ImageDatasetEvaluate, method_name)
         transport_evaluate = mocker.spy(LocalComputeTransport, "evaluate")
         evaluate = TransportImageDatasetEvaluate(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             query=dataset.query().filter_by_sample_ids(select(SampleTable.sample_id)),
         )
@@ -167,7 +169,9 @@ class TestTransportImageDatasetEvaluate:
         dataset = ImageDataset.create(name="test_dataset")
         transport = mocker.patch.object(active_transport, "get_transport").return_value
         evaluate = TransportImageDatasetEvaluate(
-            session=dataset.session, collection_id=dataset.collection_id, query=dataset.query()
+            session=db_manager.persistent_session(),
+            collection_id=dataset.collection_id,
+            query=dataset.query(),
         )
 
         result = read(evaluate)

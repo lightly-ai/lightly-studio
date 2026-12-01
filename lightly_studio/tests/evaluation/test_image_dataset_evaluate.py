@@ -52,14 +52,18 @@ def test_object_detection_evaluation(
     """Creates an evaluation run for object detection and persists sample metrics."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         root_collection_id=dataset.collection_id,
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     # This GT box overlaps the first prediction and should count as one TP.
     gt_tp = create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -67,7 +71,7 @@ def test_object_detection_evaluation(
     )
     # This GT box has no matching prediction and should count as one FN.
     gt_fn = create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -76,7 +80,7 @@ def test_object_detection_evaluation(
     )
     # This prediction overlaps the first GT box and should count as one TP.
     pred_tp = create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -84,7 +88,7 @@ def test_object_detection_evaluation(
     )
     # This prediction has no matching GT box and should count as one FP.
     pred_fp = create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -103,7 +107,7 @@ def test_object_detection_evaluation(
     assert result.pred_annotation_count == 2
 
     evaluation_runs = evaluation_run_resolver.get_all_by_dataset_id(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         dataset_id=dataset.dataset_id,
     )
     assert len(evaluation_runs) == 1
@@ -116,7 +120,7 @@ def test_object_detection_evaluation(
     }
 
     sample_metrics = evaluation_sample_metric_resolver.get_all_by_evaluation_run_id(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         evaluation_run_id=evaluation_runs[0].id,
     )
     assert {(metric.sample_id, metric.metric_name): metric.value for metric in sample_metrics} == {
@@ -126,7 +130,7 @@ def test_object_detection_evaluation(
     }
 
     annotation_metrics = evaluation_annotation_metric_resolver.get_all_by_evaluation_run_id(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         evaluation_run_id=evaluation_runs[0].id,
     )
     assert len(annotation_metrics) == 3
@@ -152,12 +156,16 @@ def test_object_detection_evaluation__raises_on_wrong_annotation_type(
     """Raises ValueError when a collection contains non-object-detection annotations."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
-        session=dataset.session, root_collection_id=dataset.collection_id
+        session=db_manager.persistent_session(), root_collection_id=dataset.collection_id
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -179,34 +187,36 @@ def test_object_detection_evaluation__filters_to_samples_covered_by_both_collect
     """Creates metrics only for samples covered by both GT and prediction collections."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         root_collection_id=dataset.collection_id,
     )
     image_covered_by_both = create_image(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         file_path_abs="/path/to/covered_by_both.png",
     )
     create_image(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         file_path_abs="/path/to/covered_only_by_gt.png",
     )
     create_image(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         file_path_abs="/path/to/uncovered.png",
     )
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image_covered_by_both.sample_id,
         annotation_label_id=label.annotation_label_id,
         annotation_collection_name="gt",
     )
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image_covered_by_both.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -223,12 +233,12 @@ def test_object_detection_evaluation__filters_to_samples_covered_by_both_collect
     assert result.pred_annotation_count == 1
 
     evaluation_runs = evaluation_run_resolver.get_all_by_dataset_id(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         dataset_id=dataset.dataset_id,
     )
     assert len(evaluation_runs) == 1
     sample_metrics = evaluation_sample_metric_resolver.get_all_by_evaluation_run_id(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         evaluation_run_id=evaluation_runs[0].id,
     )
     assert len(sample_metrics) == 3
@@ -241,17 +251,25 @@ def test_object_detection_evaluation__stores_average_precision_when_enabled(
     """Stores one average precision row per class and COCO IoU threshold."""
     dataset = ImageDataset.create(name="test_dataset")
     cat = create_annotation_label(
-        session=dataset.session, root_collection_id=dataset.collection_id, label_name="cat"
+        session=db_manager.persistent_session(),
+        root_collection_id=dataset.collection_id,
+        label_name="cat",
     )
     dog = create_annotation_label(
-        session=dataset.session, root_collection_id=dataset.collection_id, label_name="dog"
+        session=db_manager.persistent_session(),
+        root_collection_id=dataset.collection_id,
+        label_name="dog",
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     # The cat prediction matches its ground truth exactly, so its AP is 1.0 at every threshold.
     for source_name in ("gt", "pred"):
         create_annotation(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=cat.annotation_label_id,
@@ -259,7 +277,7 @@ def test_object_detection_evaluation__stores_average_precision_when_enabled(
         )
     # The dog ground truth has no prediction, so its AP is 0.0 at every threshold.
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=dog.annotation_label_id,
@@ -276,7 +294,7 @@ def test_object_detection_evaluation__stores_average_precision_when_enabled(
 
     run_id = dataset.evaluate().list_runs()[0].id
     class_metrics = evaluation_class_metric_resolver.get_all_by_evaluation_run_id(
-        session=dataset.session, evaluation_run_id=run_id
+        session=db_manager.persistent_session(), evaluation_run_id=run_id
     )
     # The run's IoU threshold is 0.5, so only the other thresholds have an override.
     assert {
@@ -298,13 +316,17 @@ def test_object_detection_evaluation__average_precision_of_run_without_class_mat
     """Records the class matching of average precision when the run matches across classes."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
-        session=dataset.session, root_collection_id=dataset.collection_id
+        session=db_manager.persistent_session(), root_collection_id=dataset.collection_id
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     for source_name in ("gt", "pred"):
         create_annotation(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=label.annotation_label_id,
@@ -320,7 +342,7 @@ def test_object_detection_evaluation__average_precision_of_run_without_class_mat
 
     run_id = dataset.evaluate().list_runs()[0].id
     class_metrics = evaluation_class_metric_resolver.get_all_by_evaluation_run_id(
-        session=dataset.session, evaluation_run_id=run_id
+        session=db_manager.persistent_session(), evaluation_run_id=run_id
     )
     assert len(class_metrics) == len(average_precision.COCO_IOU_THRESHOLDS)
     assert all(m.config_override["classwise"] is True for m in class_metrics)
@@ -332,13 +354,17 @@ def test_object_detection_evaluation__no_average_precision_by_default(
     """Stores no average precision unless it is enabled in the config."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
-        session=dataset.session, root_collection_id=dataset.collection_id
+        session=db_manager.persistent_session(), root_collection_id=dataset.collection_id
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     for source_name in ("gt", "pred"):
         create_annotation(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=label.annotation_label_id,
@@ -352,7 +378,7 @@ def test_object_detection_evaluation__no_average_precision_by_default(
     run_id = dataset.evaluate().list_runs()[0].id
     assert (
         evaluation_class_metric_resolver.get_all_by_evaluation_run_id(
-            session=dataset.session, evaluation_run_id=run_id
+            session=db_manager.persistent_session(), evaluation_run_id=run_id
         )
         == []
     )
@@ -383,7 +409,7 @@ def test_classification_evaluation(
     """Persists per-sample disagreement metric for matching and mismatching labels."""
     dataset = ImageDataset.create(name="test_dataset")
     gt_label = create_annotation_label(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         root_collection_id=dataset.collection_id,
         label_name=gt_label_name,
     )
@@ -391,15 +417,19 @@ def test_classification_evaluation(
         gt_label
         if pred_label_name == gt_label_name
         else create_annotation_label(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             root_collection_id=dataset.collection_id,
             label_name=pred_label_name,
         )
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     gt_annotation = create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=gt_label.annotation_label_id,
@@ -407,7 +437,7 @@ def test_classification_evaluation(
         annotation_collection_name="gt",
     )
     pred_annotation = create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=pred_label.annotation_label_id,
@@ -427,7 +457,7 @@ def test_classification_evaluation(
     assert result.pred_annotation_count == 1
 
     evaluation_runs = evaluation_run_resolver.get_all_by_dataset_id(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         dataset_id=dataset.dataset_id,
     )
     assert len(evaluation_runs) == 1
@@ -436,7 +466,7 @@ def test_classification_evaluation(
     assert evaluation_runs[0].config_json == {}
 
     sample_metrics = evaluation_sample_metric_resolver.get_all_by_evaluation_run_id(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         evaluation_run_id=evaluation_runs[0].id,
     )
     assert {(metric.sample_id, metric.metric_name): metric.value for metric in sample_metrics} == {
@@ -444,7 +474,7 @@ def test_classification_evaluation(
     }
 
     annotation_metrics = evaluation_annotation_metric_resolver.get_all_by_evaluation_run_id(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         evaluation_run_id=evaluation_runs[0].id,
     )
     assert len(annotation_metrics) == 1
@@ -461,19 +491,23 @@ def test_classification_evaluation__persists_confusion_matrix_pairings(
     """Persists one GT/pred pairing per sample for confusion matrix aggregation."""
     dataset = ImageDataset.create(name="test_dataset")
     gt_label = create_annotation_label(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         root_collection_id=dataset.collection_id,
         label_name="cat",
     )
     pred_label = create_annotation_label(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         root_collection_id=dataset.collection_id,
         label_name="dog",
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     gt_annotation = create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=gt_label.annotation_label_id,
@@ -481,7 +515,7 @@ def test_classification_evaluation__persists_confusion_matrix_pairings(
         annotation_collection_name="gt",
     )
     pred_annotation = create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=pred_label.annotation_label_id,
@@ -497,11 +531,11 @@ def test_classification_evaluation__persists_confusion_matrix_pairings(
     )
 
     evaluation_runs = evaluation_run_resolver.get_all_by_dataset_id(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         dataset_id=dataset.dataset_id,
     )
     annotation_metrics = evaluation_annotation_metric_resolver.get_all_by_evaluation_run_id(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         evaluation_run_id=evaluation_runs[0].id,
     )
 
@@ -524,15 +558,19 @@ def test_classification_evaluation__raises_on_multiple_annotations(
     """Raises ValueError when a sample has more than one annotation in one collection."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
-        session=dataset.session, root_collection_id=dataset.collection_id
+        session=db_manager.persistent_session(), root_collection_id=dataset.collection_id
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     # The other collection has exactly one annotation. Confidence only matters
     # for predictions, so only set it on the pred side.
     other_collection_name = "pred" if collection_name == "gt" else "gt"
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -543,7 +581,7 @@ def test_classification_evaluation__raises_on_multiple_annotations(
     # The target collection has two annotations on the same sample.
     for _ in range(2):
         create_annotation(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=label.annotation_label_id,
@@ -566,12 +604,16 @@ def test_classification_evaluation__raises_on_wrong_annotation_type(
     """Raises ValueError when a collection contains non-classification annotations."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
-        session=dataset.session, root_collection_id=dataset.collection_id
+        session=db_manager.persistent_session(), root_collection_id=dataset.collection_id
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -593,17 +635,19 @@ def test_segmentation_evaluation(
     """Creates an evaluation run for semantic segmentation and persists per-image metrics."""
     dataset = ImageDataset.create(name="test_dataset")
     dog_label = create_annotation_label(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         root_collection_id=dataset.collection_id,
         label_name="dog",
     )
     image = create_image(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         width=4,
         height=3,
     )
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     mask_data = {
         "x": 0,
         "y": 0,
@@ -613,7 +657,7 @@ def test_segmentation_evaluation(
     }
     for collection_name in ("gt", "pred"):
         create_annotation(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=dog_label.annotation_label_id,
@@ -632,7 +676,7 @@ def test_segmentation_evaluation(
     assert result.pred_annotation_count == 1
 
     evaluation_runs = evaluation_run_resolver.get_all_by_dataset_id(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         dataset_id=dataset.dataset_id,
     )
     assert len(evaluation_runs) == 1
@@ -640,7 +684,7 @@ def test_segmentation_evaluation(
     assert evaluation_runs[0].task_type == EvaluationTaskType.SEMANTIC_SEGMENTATION
 
     sample_metrics = evaluation_sample_metric_resolver.get_all_by_evaluation_run_id(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         evaluation_run_id=evaluation_runs[0].id,
     )
     assert len(sample_metrics) == 1
@@ -656,12 +700,16 @@ def test_segmentation_evaluation__raises_on_wrong_annotation_type(
     """Raises ValueError when a collection contains non-segmentation annotations."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
-        session=dataset.session, root_collection_id=dataset.collection_id
+        session=db_manager.persistent_session(), root_collection_id=dataset.collection_id
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -683,14 +731,18 @@ def test_list_runs(
     """Returns a view per run, with resolved source names and the run configuration."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         root_collection_id=dataset.collection_id,
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     for source_name in ("gt", "pred"):
         create_annotation(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=label.annotation_label_id,
@@ -732,19 +784,23 @@ def test_confusion_matrix(
     """Returns the confusion matrix for a run from its persisted annotation pairings."""
     dataset = ImageDataset.create(name="test_dataset")
     gt_label = create_annotation_label(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         root_collection_id=dataset.collection_id,
         label_name="cat",
     )
     pred_label = create_annotation_label(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         root_collection_id=dataset.collection_id,
         label_name="dog",
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=gt_label.annotation_label_id,
@@ -752,7 +808,7 @@ def test_confusion_matrix(
         annotation_collection_name="gt",
     )
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=pred_label.annotation_label_id,
@@ -789,17 +845,17 @@ def test_confusion_matrix__unsupported_task_type_raises(
     """Raises NotImplementedError for a task type without a confusion matrix."""
     dataset = ImageDataset.create(name="test_dataset")
     gt_collection = create_collection(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         parent_collection_id=dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     pred_collection = create_collection(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         parent_collection_id=dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     run = evaluation_run_resolver.create(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         evaluation_run_input=EvaluationRunCreate(
             name="seg-run",
             gt_annotation_collection_id=gt_collection.collection_id,
@@ -819,17 +875,17 @@ def test_confusion_matrix__run_from_another_dataset_raises(
     """Rejects a run that belongs to a different dataset."""
     other_dataset = ImageDataset.create(name="other_dataset")
     gt_collection = create_collection(
-        session=other_dataset.session,
+        session=db_manager.persistent_session(),
         parent_collection_id=other_dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     pred_collection = create_collection(
-        session=other_dataset.session,
+        session=db_manager.persistent_session(),
         parent_collection_id=other_dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     run = evaluation_run_resolver.create(
-        session=other_dataset.session,
+        session=db_manager.persistent_session(),
         evaluation_run_input=EvaluationRunCreate(
             name="run-1",
             gt_annotation_collection_id=gt_collection.collection_id,
@@ -851,13 +907,17 @@ def test_readback_does_not_materialize_sample_ids(
     """Reading back runs leaves the sample IDs unmaterialized; a write materializes them."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
-        session=dataset.session, root_collection_id=dataset.collection_id
+        session=db_manager.persistent_session(), root_collection_id=dataset.collection_id
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     for source_name in ("gt", "pred"):
         create_annotation(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=label.annotation_label_id,
@@ -883,22 +943,24 @@ def test_write_method_does_not_shrink_cached_sample_ids(
     """A write method restricts to covered samples without mutating the cached set."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
-        session=dataset.session, root_collection_id=dataset.collection_id
+        session=db_manager.persistent_session(), root_collection_id=dataset.collection_id
     )
     covered_image = create_image(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         file_path_abs="/path/to/covered.png",
     )
     uncovered_image = create_image(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         file_path_abs="/path/to/uncovered.png",
     )
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     for source_name in ("gt", "pred"):
         create_annotation(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_id=covered_image.sample_id,
             annotation_label_id=label.annotation_label_id,
@@ -919,15 +981,19 @@ def test_metrics(
     """Derives aggregate metrics for a run from its persisted annotation pairings."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         root_collection_id=dataset.collection_id,
         label_name="cat",
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     for source_name in ("gt", "pred"):
         create_annotation(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=label.annotation_label_id,
@@ -957,22 +1023,26 @@ def test_metrics__object_detection(
     """Derives aggregate metrics for an object-detection run; accuracy is undefined."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         root_collection_id=dataset.collection_id,
         label_name="cat",
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     # One TP: an overlapping gt box and prediction.
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
         annotation_collection_name="gt",
     )
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -980,7 +1050,7 @@ def test_metrics__object_detection(
     )
     # One FN: a gt box with no matching prediction.
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -989,7 +1059,7 @@ def test_metrics__object_detection(
     )
     # One FP: a prediction with no matching gt box.
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -1055,11 +1125,11 @@ def test_metrics__object_detection_average_precision_after_label_rename(
     dataset = ImageDataset.create(name="test_dataset")
     run_id = _create_run_with_average_precision(dataset=dataset)
     cat = annotation_label_resolver.get_by_label_name(
-        session=dataset.session, dataset_id=dataset.dataset_id, label_name="cat"
+        session=db_manager.persistent_session(), dataset_id=dataset.dataset_id, label_name="cat"
     )
     assert cat is not None
     annotation_label_resolver.update(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         label_id=cat.annotation_label_id,
         label_data=AnnotationLabelCreate(
             dataset_id=dataset.dataset_id, annotation_label_name="kitten"
@@ -1081,10 +1151,12 @@ def test_metrics__object_detection_average_precision_skips_unknown_labels(
     dataset = ImageDataset.create(name="test_dataset")
     run_id = _create_run_with_average_precision(dataset=dataset)
     fox_id = create_annotation_label(
-        session=dataset.session, root_collection_id=dataset.collection_id, label_name="fox"
+        session=db_manager.persistent_session(),
+        root_collection_id=dataset.collection_id,
+        label_name="fox",
     ).annotation_label_id
     evaluation_class_metric_resolver.create_many(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         records=[
             EvaluationClassMetricCreate(
                 evaluation_run_id=run_id,
@@ -1118,13 +1190,17 @@ def test_metrics__object_detection_without_average_precision(
     """Leaves the average precision fields unset if the run did not compute them."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
-        session=dataset.session, root_collection_id=dataset.collection_id
+        session=db_manager.persistent_session(), root_collection_id=dataset.collection_id
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     for source_name in ("gt", "pred"):
         create_annotation(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=label.annotation_label_id,
@@ -1158,17 +1234,17 @@ def test_metrics__unsupported_task_type_raises(
     """Raises NotImplementedError for a task type without confusion-derived metrics."""
     dataset = ImageDataset.create(name="test_dataset")
     gt_collection = create_collection(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         parent_collection_id=dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     pred_collection = create_collection(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         parent_collection_id=dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     run = evaluation_run_resolver.create(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         evaluation_run_input=EvaluationRunCreate(
             name="seg-run",
             gt_annotation_collection_id=gt_collection.collection_id,
@@ -1188,17 +1264,17 @@ def test_metrics__run_from_another_dataset_raises(
     """Rejects a run that belongs to a different dataset."""
     other_dataset = ImageDataset.create(name="other_dataset")
     gt_collection = create_collection(
-        session=other_dataset.session,
+        session=db_manager.persistent_session(),
         parent_collection_id=other_dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     pred_collection = create_collection(
-        session=other_dataset.session,
+        session=db_manager.persistent_session(),
         parent_collection_id=other_dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     run = evaluation_run_resolver.create(
-        session=other_dataset.session,
+        session=db_manager.persistent_session(),
         evaluation_run_input=EvaluationRunCreate(
             name="run-1",
             gt_annotation_collection_id=gt_collection.collection_id,
@@ -1321,16 +1397,18 @@ def test_instance_segmentation_evaluation(
     """Creates an instance-segmentation run and persists sample and match metrics."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         root_collection_id=dataset.collection_id,
     )
     image = create_image(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         width=4,
         height=4,
     )
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     # The mask over the top two rows; the matching GT and prediction give one TP.
     top_rows = {"x": 0, "y": 0, "width": 4, "height": 2, "segmentation_mask": [0, 8, 8]}
     # The GT mask over the bottom row has no matching prediction and gives one FN.
@@ -1339,7 +1417,7 @@ def test_instance_segmentation_evaluation(
     third_row = {"x": 0, "y": 2, "width": 4, "height": 1, "segmentation_mask": [8, 4, 4]}
 
     gt_tp = create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -1348,7 +1426,7 @@ def test_instance_segmentation_evaluation(
         annotation_collection_name="gt",
     )
     gt_fn = create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -1357,7 +1435,7 @@ def test_instance_segmentation_evaluation(
         annotation_collection_name="gt",
     )
     pred_tp = create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -1366,7 +1444,7 @@ def test_instance_segmentation_evaluation(
         annotation_collection_name="pred",
     )
     pred_fp = create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -1386,7 +1464,7 @@ def test_instance_segmentation_evaluation(
     assert result.pred_annotation_count == 2
 
     evaluation_runs = evaluation_run_resolver.get_all_by_dataset_id(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         dataset_id=dataset.dataset_id,
     )
     assert len(evaluation_runs) == 1
@@ -1395,7 +1473,7 @@ def test_instance_segmentation_evaluation(
     assert evaluation_runs[0].config_json == {"iou_threshold": 0.5, "classwise": True}
 
     sample_metrics = evaluation_sample_metric_resolver.get_all_by_evaluation_run_id(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         evaluation_run_id=evaluation_runs[0].id,
     )
     assert {(metric.sample_id, metric.metric_name): metric.value for metric in sample_metrics} == {
@@ -1405,7 +1483,7 @@ def test_instance_segmentation_evaluation(
     }
 
     annotation_metrics = evaluation_annotation_metric_resolver.get_all_by_evaluation_run_id(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         evaluation_run_id=evaluation_runs[0].id,
     )
     assert len(annotation_metrics) == 3
@@ -1429,12 +1507,16 @@ def test_instance_segmentation_evaluation__raises_on_wrong_annotation_type(
     """Raises ValueError when a collection contains non-segmentation annotations."""
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
-        session=dataset.session, root_collection_id=dataset.collection_id
+        session=db_manager.persistent_session(), root_collection_id=dataset.collection_id
     )
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -1458,15 +1540,21 @@ def _create_run_with_average_precision(dataset: ImageDataset) -> UUID:
     """
     labels = {
         name: create_annotation_label(
-            session=dataset.session, root_collection_id=dataset.collection_id, label_name=name
+            session=db_manager.persistent_session(),
+            root_collection_id=dataset.collection_id,
+            label_name=name,
         )
         for name in ("bird", "cat", "dog")
     }
-    image = create_image(session=dataset.session, collection_id=dataset.collection_id)
-    _create_gt_and_pred_collections(session=dataset.session, collection_id=dataset.collection_id)
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    _create_gt_and_pred_collections(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
     for source_name, box in (("gt", CAT_GT_BOX), ("pred", CAT_PRED_BOX)):
         create_annotation(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=labels["cat"].annotation_label_id,
@@ -1474,7 +1562,7 @@ def _create_run_with_average_precision(dataset: ImageDataset) -> UUID:
             annotation_collection_name=source_name,
         )
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=labels["dog"].annotation_label_id,
@@ -1482,7 +1570,7 @@ def _create_run_with_average_precision(dataset: ImageDataset) -> UUID:
         annotation_collection_name="gt",
     )
     create_annotation(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=labels["bird"].annotation_label_id,
