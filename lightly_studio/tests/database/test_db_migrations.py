@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from importlib import metadata
 from pathlib import Path
 from uuid import uuid4
 
@@ -1442,13 +1441,12 @@ def test_ensure_database_at_head(engine: Engine) -> None:
 
 def test_ensure_database_at_head__other_revision(mocker: MockerFixture, engine: Engine) -> None:
     mocker.patch.object(db_migrations, "get_head_revision", return_value="5d1c7e9a3b42")
-    mocker.patch.object(metadata, "version", return_value="1.5.0")
     _write_oss_revision(engine=engine, revision="8b4f2d6e1a07")
 
     with pytest.raises(
         RuntimeError,
         match=r"^Schema mismatch: the database has schema revision 8b4f2d6e1a07, "
-        r"this client \(lightly-studio 1\.5\.0\) has 5d1c7e9a3b42\. "
+        r"this client has 5d1c7e9a3b42\. "
         r"Install the lightly-studio version that matches the server\.$",
     ):
         db_migrations.ensure_database_at_head(engine=engine)
@@ -1459,6 +1457,7 @@ def test_ensure_database_at_head__no_version_table(engine: Engine) -> None:
         db_migrations.ensure_database_at_head(engine=engine)
 
 
+@pytest.mark.usefixtures("_postgres_engine")
 def test_postgres_ensure_database_at_head__ignores_extension_version_table(
     postgres_url: str | None,
 ) -> None:

@@ -336,11 +336,14 @@ def connect_without_migrations(db_url: str) -> None:
         db_url: Full PostgreSQL database URL.
 
     Raises:
+        ValueError: If db_url is not a PostgreSQL URL.
         RuntimeError: If the schema of the database is not at the head revision of this
             package.
         NotImplementedError: If the Python client uses a remote transport.
     """
     _check_local()
+    if _detect_backend_from_url(engine_url=db_url) != DatabaseBackend.POSTGRESQL:
+        raise ValueError("Only a PostgreSQL database URL is supported.")
     engine = DatabaseEngine(engine_url=db_url, schema_setup=SchemaSetup.CHECK_HEAD)
     set_engine(engine=engine)
 
@@ -410,7 +413,12 @@ def _set_up_postgres_schema(
     schema_setup: SchemaSetup,
 ) -> None:
     if schema_setup == SchemaSetup.CHECK_HEAD:
-        db_migrations.ensure_database_at_head(engine=engine)
+        try:
+            db_migrations.ensure_database_at_head(engine=engine)
+        except Exception:
+            # The pool keeps the connection of the failed check open.
+            engine.dispose()
+            raise
         return
     _initialize_postgres_schema(
         engine=engine,

@@ -12,7 +12,6 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from importlib import metadata
 from pathlib import Path
 from typing import NamedTuple
 
@@ -122,10 +121,9 @@ def ensure_database_at_head(engine: Engine) -> None:
         )
     head_revision = get_head_revision()
     if database_revision != head_revision:
-        client_version = metadata.version("lightly-studio")
         raise RuntimeError(
             f"Schema mismatch: the database has schema revision {database_revision}, "
-            f"this client (lightly-studio {client_version}) has {head_revision}. "
+            f"this client has {head_revision}. "
             "Install the lightly-studio version that matches the server."
         )
 
