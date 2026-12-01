@@ -232,12 +232,16 @@ class TestRemoteLabelingModelRunner:
         assert model.thresholds == [0.25]
 
     def test_predict__image_over_request_limit(self) -> None:
+        # The limit is the size of the image file. The request is larger, because it also
+        # holds the multipart headers and the threshold.
+        image = _image()
+        image_size = len(image.read_bytes())
         model = StubLabelingModel(model_id="m")
-        client = _client(model=model, limits=ServerLimits(max_request_bytes=100))
+        client = _client(model=model, limits=ServerLimits(max_request_bytes=image_size))
         runner = RemoteLabelingModelRunner.connect(client=client)
 
-        with pytest.raises(ProviderNotCalledError, match=r"one request .* \(100 bytes\)"):
-            runner.predict(image=_image(), threshold=0.5)
+        with pytest.raises(ProviderNotCalledError, match=rf"one request .* \({image_size} bytes\)"):
+            runner.predict(image=image, threshold=0.5)
 
         assert model.images == []
 
