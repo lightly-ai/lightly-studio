@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import json
+import time
+from collections.abc import Sequence
 
 import httpx
 import pytest
+from pytest_mock import MockerFixture, MockType
 
 from lightly_studio.transport.remote import http_requests
 
@@ -73,6 +76,50 @@ def test_post__server_error__raises() -> None:
         http_requests.post(client=_client(status_code=500, body={}), path="/x", body={})
 
 
+def test_post__connect_error__retries(mock_sleep: MockType) -> None:
+    sent: list[httpx.Request] = []
+    client = _replay_client(
+        outcomes=[httpx.ConnectError("refused"), httpx.Response(status_code=200, json={"a": 1})],
+        sent=sent,
+    )
+
+    assert http_requests.post(client=client, path="/x", body={}) == {"a": 1}
+    assert len(sent) == 2
+    mock_sleep.assert_called_once_with(1.0)
+
+
+def test_post__busy__gives_up(mock_sleep: MockType) -> None:
+    sent: list[httpx.Request] = []
+    outcomes = [httpx.Response(status_code=429) for _ in range(3)]
+    client = _replay_client(outcomes=outcomes, sent=sent)
+
+    with pytest.raises(httpx.HTTPStatusError):
+        http_requests.post(client=client, path="/x", body={})
+    assert len(sent) == 3
+    assert mock_sleep.call_count == 2
+
+
+@pytest.mark.parametrize(
+    ("failure", "error"),
+    [
+        (httpx.Response(status_code=503), httpx.HTTPStatusError),
+        (httpx.ReadTimeout("slow"), httpx.ReadTimeout),
+    ],
+)
+def test_post__maybe_processed__no_retry(
+    mock_sleep: MockType,
+    failure: httpx.Response | httpx.TransportError,
+    error: type[httpx.HTTPError],
+) -> None:
+    sent: list[httpx.Request] = []
+    client = _replay_client(outcomes=[failure], sent=sent)
+
+    with pytest.raises(error):
+        http_requests.post(client=client, path="/x", body={})
+    assert len(sent) == 1
+    mock_sleep.assert_not_called()
+
+
 def test_stream() -> None:
     sent: list[httpx.Request] = []
     client = _client(status_code=200, body=b"a,b", sent=sent)
@@ -92,6 +139,68 @@ def test_stream__rejected__raises() -> None:
         http_requests.stream(client=client, path="/x"),
     ):
         pass
+
+
+@pytest.mark.parametrize(
+    ("failure", "wait_seconds"),
+    [
+        (httpx.Response(status_code=503, headers={"Retry-After": "2"}), 2.0),
+        (httpx.ConnectError("refused"), 1.0),
+    ],
+)
+def test_stream__retries(
+    mock_sleep: MockType, failure: httpx.Response | httpx.TransportError, wait_seconds: float
+) -> None:
+    sent: list[httpx.Request] = []
+    outcomes = [failure, httpx.Response(status_code=200, content=b"a")]
+    client = _replay_client(outcomes=outcomes, sent=sent)
+
+    with http_requests.stream(client=client, path="/exports/1") as response:
+        assert response.read() == b"a"
+    assert len(sent) == 2
+    mock_sleep.assert_called_once_with(wait_seconds)
+
+
+@pytest.mark.parametrize(
+    ("retry_after", "wait_seconds"),
+    [
+        (None, 1.0),
+        ("2", 2.0),
+        ("0", 1.0),
+        ("3600", 30.0),
+        ("soon", 1.0),
+        ("Fri, 01 Jan 2100 00:00:00 GMT", 1.0),
+        ("9" * 400, 1.0),
+    ],
+)
+def test_retry_wait_seconds(retry_after: str | None, wait_seconds: float) -> None:
+    headers = {} if retry_after is None else {"Retry-After": retry_after}
+    response = httpx.Response(status_code=503, headers=headers)
+
+    assert http_requests._retry_wait_seconds(response=response) == wait_seconds
+
+
+@pytest.fixture
+def mock_sleep(mocker: MockerFixture) -> MockType:
+    return mocker.patch.object(time, "sleep")
+
+
+def _replay_client(
+    outcomes: Sequence[httpx.Response | httpx.TransportError],
+    sent: list[httpx.Request] | None = None,
+) -> httpx.Client:
+    """Get a client that gives the outcomes in sequence, one for each request."""
+    remaining = iter(outcomes)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if sent is not None:
+            sent.append(request)
+        outcome = next(remaining)
+        if isinstance(outcome, httpx.TransportError):
+            raise outcome
+        return outcome
+
+    return httpx.Client(transport=httpx.MockTransport(handler), base_url="http://studio")
 
 
 def _client(
