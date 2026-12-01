@@ -46,6 +46,9 @@ class _EnterpriseConnectResponse(BaseModel):
 _ENTERPRISE_CONNECT_ENDPOINT = "/auth/api/v1/enterprise-connect"
 _API_KEY_LOGIN_ENDPOINT = "/auth/api/v1/api-key-login"
 
+# A query over a large dataset can take longer than the httpx default of 5 seconds.
+_HTTP_CLIENT_TIMEOUT = httpx.Timeout(timeout=60.0, connect=10.0)
+
 
 def connect(
     api_url: str | None = None,
@@ -138,7 +141,7 @@ def connect(
 def _connect_http(api_url: str, credential: str | None) -> None:
     """Send all data access to the v1 REST API of the server. Open no database connection."""
     headers = {} if credential is None else {"Authorization": f"Bearer {credential}"}
-    client = httpx.Client(base_url=api_url, headers=headers)
+    client = httpx.Client(base_url=api_url, headers=headers, timeout=_HTTP_CLIENT_TIMEOUT)
     try:
         server_compatibility.check_server_compatibility(client=client)
     except (OSError, RuntimeError, httpx.HTTPError):
