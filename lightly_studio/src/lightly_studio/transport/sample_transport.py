@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any, Protocol
 from uuid import UUID
 
 from lightly_studio.models.collection import SampleType
-from lightly_studio.models.sample import SampleView
 from lightly_studio.models.sample_query import (
     SampleInclude,
     SamplePage,
@@ -19,12 +18,8 @@ if TYPE_CHECKING:
     from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
 
 
-# TODO(Iunir, 11/2026): Return a model without DB tables. `SampleView.tags` holds `TagTable`.
 class SampleTransport(Protocol):
     """Gets, queries and changes samples."""
-
-    def get_by_ids(self, sample_ids: Sequence[UUID]) -> list[SampleView]:
-        """Get samples by ID. Samples that do not exist are not in the result."""
 
     def get_records(
         self, sample_type: SampleType, sample_ids: Sequence[UUID], include: Sequence[SampleInclude]

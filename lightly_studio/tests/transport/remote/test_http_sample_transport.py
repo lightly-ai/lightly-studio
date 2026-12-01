@@ -23,12 +23,6 @@ from tests.resolvers.video.helpers import VideoStub, create_video
 
 
 class TestHttpSampleTransport:
-    def test_get_by_ids(self, test_client: TestClient) -> None:
-        transport: SampleTransport = HttpSampleTransport(client=test_client)
-
-        with pytest.raises(NotImplementedError):
-            transport.get_by_ids(sample_ids=[])
-
     def test_get_records(self, test_client: TestClient, db_session: Session) -> None:
         collection_id = create_collection(session=db_session).collection_id
         image = create_image(

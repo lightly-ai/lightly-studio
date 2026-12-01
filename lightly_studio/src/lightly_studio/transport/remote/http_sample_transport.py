@@ -9,7 +9,6 @@ from uuid import UUID
 import httpx
 
 from lightly_studio.models.collection import SampleType
-from lightly_studio.models.sample import SampleView
 from lightly_studio.models.sample_query import (
     GroupSampleRecord,
     ImageSampleRecord,
@@ -44,10 +43,6 @@ class HttpSampleTransport:
     def __init__(self, client: httpx.Client) -> None:
         """Create the transport with an HTTP client for the Studio backend."""
         self._client = client
-
-    def get_by_ids(self, sample_ids: Sequence[UUID]) -> list[SampleView]:
-        """Get samples by ID. Not supported over HTTP yet."""
-        raise NotImplementedError("Getting samples by ID over HTTP is not supported yet.")
 
     def get_records(
         self, sample_type: SampleType, sample_ids: Sequence[UUID], include: Sequence[SampleInclude]

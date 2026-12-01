@@ -8,7 +8,6 @@ from uuid import UUID
 
 from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
-from lightly_studio.models.sample import SampleView
 from lightly_studio.models.sample_query import (
     DEFAULT_PAGE_SIZE,
     SampleInclude,
@@ -33,13 +32,6 @@ from lightly_studio.utils import batching
 
 class LocalSampleTransport:
     """Implements `SampleTransport` with the persistent database session."""
-
-    def get_by_ids(self, sample_ids: Sequence[UUID]) -> list[SampleView]:
-        """Get samples by ID. Samples that do not exist are not in the result."""
-        samples = sample_resolver.get_many_by_id(
-            session=db_manager.persistent_session(), sample_ids=list(sample_ids)
-        )
-        return [SampleView.model_validate(sample) for sample in samples]
 
     def get_records(
         self, sample_type: SampleType, sample_ids: Sequence[UUID], include: Sequence[SampleInclude]
