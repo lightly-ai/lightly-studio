@@ -79,7 +79,9 @@ class TestRemoteLabelingModelRunner:
             base_url="https://user:secret@labeling.test", transport=httpx.MockTransport(answer)
         )
 
-        with pytest.raises(RemoteLabelingModelError, match="must not hold a user name") as error_info:
+        with pytest.raises(
+            RemoteLabelingModelError, match="must not hold a user name"
+        ) as error_info:
             RemoteLabelingModelRunner.connect(client=client, api_key="token")
 
         assert "secret" not in str(error_info.value)
@@ -247,6 +249,34 @@ class TestRemoteLabelingModelRunner:
             runner.predict(image=_image(), threshold=0.5)
 
         assert str(error_info.value) == "The labeling server is not ready. Try again later."
+
+    @pytest.mark.parametrize(
+        ("status_code", "error_type", "message"),
+        [
+            (307, ProviderError, "The labeling server answered 307. See the server log."),
+            (
+                413,
+                ProviderNotCalledError,
+                "The request is larger than the labeling server accepts.",
+            ),
+            (422, ProviderNotCalledError, "The labeling server cannot decode the image."),
+            (429, ProviderUnavailableError, "The labeling server is busy. Try again later."),
+        ],
+    )
+    def test_predict__status_not_ok(
+        self, status_code: int, error_type: type[Exception], message: str
+    ) -> None:
+        # The body is a valid answer for the model, so only the status can fail the call.
+        answer = httpx.Response(status_code, json={"model_id": "m", "predictions": []})
+        runner = RemoteLabelingModelRunner.connect(
+            client=_mock_client(model_id="m", predict_answer=answer)
+        )
+
+        with pytest.raises(error_type) as error_info:
+            runner.predict(image=_image(), threshold=0.5)
+
+        assert type(error_info.value) is error_type
+        assert str(error_info.value) == message
 
     def test_predict__client_changed_after_connect(self) -> None:
         requests: list[httpx.Request] = []

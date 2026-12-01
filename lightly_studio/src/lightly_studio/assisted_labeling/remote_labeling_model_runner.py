@@ -34,6 +34,35 @@ _PREDICT_TIMEOUT = httpx.Timeout(timeout=120.0, connect=_CONNECT_SECONDS)
 
 _MAX_DETAIL_LENGTH = 200
 
+# The error and its message for each status that the protocol gives a meaning. API callers
+# see the message, so it holds no text of the server.
+_STATUS_ERRORS: dict[int, tuple[type[Exception], str]] = {
+    status.HTTP_STATUS_UNAUTHORIZED: (
+        ProviderUnavailableError,
+        "The labeling server rejects the API key.",
+    ),
+    status.HTTP_STATUS_FORBIDDEN: (
+        ProviderUnavailableError,
+        "The labeling server rejects the API key.",
+    ),
+    protocol.STATUS_PAYLOAD_TOO_LARGE: (
+        ProviderNotCalledError,
+        "The request is larger than the labeling server accepts.",
+    ),
+    labeling_protocol.STATUS_UNUSABLE_INPUT: (
+        ProviderNotCalledError,
+        "The labeling server cannot decode the image.",
+    ),
+    status.HTTP_STATUS_TOO_MANY_REQUESTS: (
+        ProviderUnavailableError,
+        "The labeling server is busy. Try again later.",
+    ),
+    status.HTTP_STATUS_SERVICE_UNAVAILABLE: (
+        ProviderUnavailableError,
+        "The labeling server is not ready. Try again later.",
+    ),
+}
+
 _WireModelT = TypeVar("_WireModelT", bound=BaseModel)
 
 logger = logging.getLogger(__name__)
@@ -127,8 +156,9 @@ class RemoteLabelingModelRunner:
         Raises:
             NotFoundError: If the image file cannot be read.
             ProviderUnavailableError: If the server gives no answer, rejects the token,
-                or still loads its model.
-            ProviderNotCalledError: If the request is larger than the server accepts.
+                is busy, or still loads its model.
+            ProviderNotCalledError: If the request is larger than the server accepts, or
+                the server cannot decode the image.
             ProviderError: If the server fails, or answers a body that the protocol does
                 not allow.
         """
@@ -217,9 +247,12 @@ def _send(client: httpx.Client, request: httpx.Request) -> httpx.Response:
     from the address that ``connect`` checked.
 
     Raises:
-        ProviderUnavailableError: If the server gives no answer, rejects the token, or
-            still loads its model.
-        ProviderError: If the server answers another error status.
+        ProviderUnavailableError: If the server gives no answer, rejects the token, is busy,
+            or still loads its model.
+        ProviderNotCalledError: If the request is larger than the server accepts, or the
+            server cannot decode the image.
+        ProviderError: If the server answers any other status than 200, for example a
+            redirect.
     """
     try:
         # The `auth` and the redirects of a lent client do not apply. A redirect can carry the
@@ -230,7 +263,7 @@ def _send(client: httpx.Client, request: httpx.Request) -> httpx.Response:
         raise ProviderUnavailableError(
             f"The labeling server gives no answer: {type(error).__name__}."
         ) from error
-    if response.status_code < status.HTTP_STATUS_BAD_REQUEST:
+    if response.status_code == status.HTTP_STATUS_OK:
         return response
     logger.warning(
         "The labeling server at %s answered %s: %s",
@@ -238,11 +271,14 @@ def _send(client: httpx.Client, request: httpx.Request) -> httpx.Response:
         response.status_code,
         _detail(response=response),
     )
-    if response.status_code in (status.HTTP_STATUS_UNAUTHORIZED, status.HTTP_STATUS_FORBIDDEN):
-        raise ProviderUnavailableError("The labeling server rejects the API key.")
-    if response.status_code == status.HTTP_STATUS_SERVICE_UNAVAILABLE:
-        raise ProviderUnavailableError("The labeling server is not ready. Try again later.")
-    raise ProviderError(f"The labeling server answered {response.status_code}. See the server log.")
+    error_type, message = _STATUS_ERRORS.get(
+        response.status_code,
+        (
+            ProviderError,
+            f"The labeling server answered {response.status_code}. See the server log.",
+        ),
+    )
+    raise error_type(message)
 
 
 def _read_json(response: httpx.Response) -> object:
