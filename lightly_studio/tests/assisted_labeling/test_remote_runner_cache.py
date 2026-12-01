@@ -149,18 +149,25 @@ def test_build_runner__other_model_closes_runner(mocker: MockerFixture) -> None:
     _serve(mocker=mocker, model_id="other")
     close = mocker.spy(RemoteLabelingModelRunner, "close")
 
-    with pytest.raises(RemoteLabelingModelError, match="serves the model 'other'"):
+    with pytest.raises(RemoteLabelingModelError) as error_info:
         remote_runner_cache.build_runner(
             config=RemoteLabelingModelConfig(dataset_id=DATASET_ID, model_id="m", url=URL)
         )
 
+    assert str(error_info.value) == (
+        "The labeling server serves the model 'other'. The dataset saved 'm'. "
+        "Register the server again."
+    )
     close.assert_called_once()
 
 
-@pytest.mark.parametrize("url", ["https://labeling.test:bad", "http://[::1"])
+@pytest.mark.parametrize("url", ["https://user:secret@labeling.test:bad", "http://[::1"])
 def test_connect__url_does_not_parse(url: str) -> None:
-    with pytest.raises(RemoteLabelingModelError, match="does not parse"):
+    with pytest.raises(RemoteLabelingModelError, match="does not parse") as error_info:
         remote_runner_cache.connect(url=url, api_key=None)
+
+    # The URL can hold a password.
+    assert url not in str(error_info.value)
 
 
 def test_connect__url_is_refused() -> None:

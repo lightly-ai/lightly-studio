@@ -131,7 +131,7 @@ def build_runner(config: RemoteLabelingModelConfig) -> RemoteLabelingModelRunner
     if runner.model_id != config.model_id:
         runner.close()
         raise RemoteLabelingModelError(
-            f"The labeling server at {config.url!r} serves the model {runner.model_id!r}. "
+            f"The labeling server serves the model {runner.model_id!r}. "
             f"The dataset saved {config.model_id!r}. Register the server again."
         )
     return runner
@@ -142,13 +142,14 @@ def connect(url: str, api_key: str | None) -> RemoteLabelingModelRunner:
 
     Raises:
         RemoteLabelingModelError: If the URL does not parse, or the server cannot be
-            connected.
+            connected. The message does not repeat the URL, because it can hold a password.
     """
     try:
         client = connection.build_client(url=url)
     except httpx.InvalidURL as error:
+        # The httpx message names only the part that does not parse, such as the port.
         raise RemoteLabelingModelError(
-            f"The labeling server URL {url!r} does not parse."
+            f"The labeling server URL does not parse: {error}"
         ) from error
     try:
         return RemoteLabelingModelRunner.connect(client=client, api_key=api_key)
