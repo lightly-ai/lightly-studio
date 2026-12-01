@@ -18,6 +18,8 @@ from lightly_studio.models.collection import CollectionTable
 from lightly_studio.models.sample import SampleTable
 from tests.helpers_resolvers import create_collection, create_image_with_metadata
 
+pytestmark = pytest.mark.usefixtures("both_transports")
+
 
 class TestMetadataField:
     @pytest.mark.parametrize("threshold", [2, 2.0])

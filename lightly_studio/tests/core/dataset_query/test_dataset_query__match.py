@@ -11,6 +11,8 @@ from lightly_studio.core.dataset_query.image_sample_field import ImageSampleFiel
 from lightly_studio.resolvers import tag_resolver
 from tests.helpers_resolvers import create_collection, create_image, create_tag
 
+pytestmark = pytest.mark.usefixtures("both_transports")
+
 
 class TestDatasetQueryMatch:
     def test_match__width_less_than(self, persistent_session: Session) -> None:

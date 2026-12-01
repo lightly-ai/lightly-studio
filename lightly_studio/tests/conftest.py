@@ -597,8 +597,11 @@ def both_transports(
 
     Use it with `pytest.mark.usefixtures`. Remote mode runs the Studio app in process with
     `TestClient`. A test with the `remote_unsupported` mark is a strict xfail in remote mode.
+    A test with the `local_only` mark is skipped in remote mode.
     """
     if request.param == "remote":
+        if request.node.get_closest_marker("local_only"):
+            pytest.skip("The test checks the local transport.")
         _xfail_remote_unsupported(request=request)
         # Only the app gets the session, so a client access to the local database still fails.
         app.dependency_overrides[db_manager._session_dependency] = lambda: persistent_session

@@ -20,6 +20,8 @@ from lightly_studio.resolvers import (
 )
 from tests.helpers_resolvers import create_collection, create_image
 
+pytestmark = pytest.mark.usefixtures("both_transports")
+
 
 class TestDatasetQueryOrderBy:
     def test_order_by__ascending_by_file_name(self, persistent_session: Session) -> None:

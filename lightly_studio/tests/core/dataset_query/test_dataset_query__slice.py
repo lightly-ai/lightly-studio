@@ -8,6 +8,8 @@ from lightly_studio.core.dataset_query.image_sample_field import ImageSampleFiel
 from lightly_studio.core.dataset_query.order_by import OrderByField
 from tests.helpers_resolvers import create_collection, create_image
 
+pytestmark = pytest.mark.usefixtures("both_transports")
+
 
 class TestDatasetQuerySlice:
     def test_slice__basic_parameters(self, persistent_session: Session) -> None:
