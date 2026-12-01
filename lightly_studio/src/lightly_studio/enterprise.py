@@ -25,6 +25,7 @@ from lightly_studio.dataset.env import (
     LIGHTLY_STUDIO_TOKEN,
 )
 from lightly_studio.transport import active_transport
+from lightly_studio.transport.remote import server_compatibility
 from lightly_studio.transport.remote.http_transport import HttpTransport
 
 logger = logging.getLogger(__name__)
@@ -79,7 +80,8 @@ def connect(
         ConnectionError: If the enterprise instance is unreachable.
         PermissionError: If authentication or authorization fails.
         RuntimeError: If the server is not configured for remote connections, or if the
-            schema revision of the server differs from the one of this client.
+            schema revision of the server differs from the one of this client, or if the
+            server and this client are not compatible.
     """
     api_url = api_url or LIGHTLY_STUDIO_API_URL
     if token is None:
@@ -137,6 +139,7 @@ def _connect_http(api_url: str, credential: str | None) -> None:
     """Send all data access to the v1 REST API of the server. Open no database connection."""
     headers = {} if credential is None else {"Authorization": f"Bearer {credential}"}
     client = httpx.Client(base_url=api_url, headers=headers)
+    server_compatibility.check_server_compatibility(client=client)
     active_transport.set_transport(transport=HttpTransport(client=client))
     logger.info(f"Connected to LightlyStudio at {api_url} over HTTP.")
 

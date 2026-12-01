@@ -20,6 +20,7 @@ from lightly_studio.analytics import tracking
 from lightly_studio.database import db_manager
 from lightly_studio.dataset import env
 from lightly_studio.transport import active_transport
+from lightly_studio.transport.remote import server_compatibility
 from lightly_studio.transport.remote.http_transport import HttpTransport
 from tests import helpers_tls
 
@@ -69,6 +70,7 @@ def test_connect__http_client(
     mocker.patch.object(active_transport._active, "transport", None)
     mocker.patch.object(db_manager._client_mode, "remote", False)
     mock_client = mocker.patch.object(httpx, "Client")
+    mock_check = mocker.patch.object(server_compatibility, "check_server_compatibility")
     mock_post = mocker.patch.object(requests, "post")
     mock_get = mocker.patch.object(requests, "get")
 
@@ -78,9 +80,26 @@ def test_connect__http_client(
     mock_client.assert_called_once_with(
         base_url="http://10.0.0.5:8100", headers={"Authorization": f"Bearer {bearer}"}
     )
+    mock_check.assert_called_once_with(client=mock_client.return_value)
     mock_post.assert_not_called()
     mock_get.assert_not_called()
     patch_db_connect.assert_not_called()
+
+
+def test_connect__http_client_incompatible_server(mocker: MockerFixture) -> None:
+    mocker.patch.object(env, "LIGHTLY_STUDIO_HTTP_CLIENT", True)
+    mocker.patch.object(active_transport._active, "transport", None)
+    mocker.patch.object(httpx, "Client")
+    mocker.patch.object(
+        server_compatibility,
+        "check_server_compatibility",
+        side_effect=RuntimeError("Upgrade the server."),
+    )
+
+    with pytest.raises(RuntimeError, match=r"Upgrade the server\."):
+        enterprise.connect(api_url="http://10.0.0.5:8100", api_key="ls_key")
+
+    assert active_transport._active.transport is None
 
 
 def test_connect__success_api_key(mocker: MockerFixture, patch_db_connect: MockType) -> None:
