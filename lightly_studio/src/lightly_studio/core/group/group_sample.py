@@ -15,12 +15,13 @@ from lightly_studio.core.sample import Sample
 from lightly_studio.core.video.video_sample import VideoSample
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.group import GroupTable
-from lightly_studio.resolvers import group_resolver, mcap_resolver
+from lightly_studio.resolvers import group_resolver
 from lightly_studio.services.sample_services import sample_records
 
 _COMPONENT_SAMPLE_CLASSES: dict[SampleType, type[Sample]] = {
     SampleType.IMAGE: ImageSample,
     SampleType.VIDEO: VideoSample,
+    SampleType.MCAP: McapSample,
 }
 
 
@@ -78,11 +79,6 @@ def _get_session(row: GroupTable) -> Session:
 def _create_specific_sample_class(
     session: Session, sample_id: UUID, sample_type: SampleType
 ) -> Sample:
-    if sample_type == SampleType.MCAP:
-        mcap_table = mcap_resolver.get_by_id(session=session, sample_id=sample_id)
-        if mcap_table is None:
-            raise ValueError(f"Mcap sample with id '{sample_id}' does not exist.")
-        return McapSample(inner=mcap_table)
     if sample_type == SampleType.GROUP:
         group_table = group_resolver.get_by_id(session=session, sample_id=sample_id)
         if group_table is None:
