@@ -48,7 +48,8 @@ def _get_server_version(client: httpx.Client) -> _ServerVersion:
         ) from error
     if response.status_code in (httpx.codes.UNAUTHORIZED, httpx.codes.FORBIDDEN):
         raise PermissionError("Authentication failed. The server rejects the credentials.")
-    response.raise_for_status()
+    if response.status_code != httpx.codes.NOT_FOUND:
+        response.raise_for_status()
     try:
         return _ServerVersion.model_validate_json(response.content)
     except ValidationError:

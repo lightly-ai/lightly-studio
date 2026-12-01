@@ -38,16 +38,17 @@ def test_check_server_compatibility__too_old(
 
 
 @pytest.mark.parametrize(
-    "body",
+    ("body", "status_code"),
     [
-        {"version": "1.4.0", "git_sha": "abc1234", "is_tagged_commit": True},
-        {"api_version": 3, "min_client_version": "not a version"},
-        b"<!doctype html><html></html>",
+        ({"version": "1.4.0", "git_sha": "abc1234", "is_tagged_commit": True}, httpx.codes.OK),
+        ({"api_version": 3, "min_client_version": "not a version"}, httpx.codes.OK),
+        (b"<!doctype html><html></html>", httpx.codes.OK),
+        ({"detail": "Not Found"}, httpx.codes.NOT_FOUND),
     ],
 )
-def test_check_server_compatibility__invalid_server_version(body: object) -> None:
+def test_check_server_compatibility__invalid_server_version(body: object, status_code: int) -> None:
     with (
-        _client(body=body) as client,
+        _client(body=body, status_code=status_code) as client,
         pytest.raises(RuntimeError, match=r"does not report a valid API version"),
     ):
         server_compatibility.check_server_compatibility(client=client)

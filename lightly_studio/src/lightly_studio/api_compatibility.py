@@ -8,10 +8,7 @@ URL, for example `/api/v2`. It does not follow the package version.
 """
 
 MIN_CLIENT_VERSION = "1.5.0"
-"""Lowest version of the `lightly-studio` package that the server accepts as an HTTP client.
-
-Set it only to a released version.
-"""
+"""Lowest `lightly-studio` release that the server accepts as an HTTP client."""
 
 MIN_SERVER_API_VERSION = 1
 """Lowest `API_VERSION` of a server that this client can use."""
