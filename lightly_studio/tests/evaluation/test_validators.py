@@ -70,7 +70,6 @@ def test_validate_annotation_types__raises_on_type_mismatch() -> None:
 def test__validate_annotation_collection__raises_when_collection_not_found(
     patch_collection: None,  # noqa: ARG001
 ) -> None:
-    ImageDataset.create(name="test_dataset")
     missing_id = uuid.uuid4()
     with pytest.raises(ValueError, match=str(missing_id)):
         validators._validate_annotation_collection(

@@ -88,7 +88,7 @@ def dataset(local_dataset: ImageDataset, server_url: str) -> ImageDataset:
 
 
 @pytest.fixture
-def client(local_dataset: ImageDataset) -> Iterator[TestClient]:  # noqa: ARG001
+def client() -> Iterator[TestClient]:
     """A client whose requests use the persistent session.
 
     The test database shares one connection, so a second session cannot open a transaction
