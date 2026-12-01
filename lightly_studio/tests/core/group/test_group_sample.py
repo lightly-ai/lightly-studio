@@ -1,6 +1,9 @@
+import uuid
+
 import pytest
 from sqlmodel import Session
 
+from lightly_studio.core.group import group_sample
 from lightly_studio.core.group.group_sample import GroupSample
 from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.video.video_sample import VideoSample
@@ -68,3 +71,17 @@ class TestGroupSample:
         # Accessing a non-existing component should raise KeyError
         with pytest.raises(KeyError):
             group["non_existing"]
+
+
+def test_create_specific_sample_class__unknown_id(db_session: Session) -> None:
+    with pytest.raises(ValueError, match="does not exist"):
+        group_sample._create_specific_sample_class(
+            session=db_session, sample_id=uuid.uuid4(), sample_type=SampleType.IMAGE
+        )
+
+
+def test_create_specific_sample_class__unsupported_type(db_session: Session) -> None:
+    with pytest.raises(NotImplementedError, match="not supported yet"):
+        group_sample._create_specific_sample_class(
+            session=db_session, sample_id=uuid.uuid4(), sample_type=SampleType.VIDEO_FRAME
+        )

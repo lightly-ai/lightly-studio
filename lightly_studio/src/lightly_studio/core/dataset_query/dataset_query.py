@@ -337,11 +337,11 @@ class DatasetQuery(Generic[T]):
             )
             yield from cast(Iterator[T], samples)
             return
-        if self.dataset.sample_type == SampleType.IMAGE:
-            yield from cast(Iterator[T], self._iter_sql_images())
+        if self.dataset.sample_type == SampleType.GROUP:
+            for row in self._sql_rows():
+                yield self._sample_class(row)  # type: ignore[arg-type]
             return
-        for row in self._sql_rows():
-            yield self._sample_class(row)  # type: ignore[arg-type]
+        yield from self._iter_sql_samples()
 
     def iter_sample_ids(self) -> Iterator[UUID]:
         """Iterate over the IDs of the query results, without the data of the samples."""
@@ -376,18 +376,15 @@ class DatasetQuery(Generic[T]):
             query=self._sql_query(),
         )
 
-    def _iter_sql_images(self) -> Iterator[ImageSample]:
-        images = dataset_query_service.get_images(
-            session=self.session, collection_id=self.dataset.collection_id, query=self._sql_query()
-        )
+    def _iter_sql_samples(self) -> Iterator[T]:
         # Load the included data of a page of samples at once, not for each sample.
-        for page in batching.batched(items=images, batch_size=DEFAULT_PAGE_SIZE):
-            records = sample_records.to_image_records(
+        for page in batching.batched(items=self._sql_rows(), batch_size=DEFAULT_PAGE_SIZE):
+            records = sample_records.to_records(
                 session=self.session, rows=page, include=transport_query.ITER_INCLUDE
             )
             page_annotations = PageAnnotations(sample_ids=[record.sample_id for record in records])
             for record in records:
-                yield ImageSample(record=record, page_annotations=page_annotations)
+                yield self._sample_class(record=record, page_annotations=page_annotations)
 
     def _build_request(self, order_by: Sequence[OrderByExpression]) -> SampleQueryRequest | None:
         # The transport cannot use the session of the query.

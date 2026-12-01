@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import uuid
 from pathlib import Path
+
+import pytest
 
 from lightly_studio.core.video.video_dataset import VideoDataset
 from lightly_studio.core.video.video_frame_dataset import VideoFrameDataset
@@ -47,6 +50,15 @@ class TestVideoFrameDataset:
 
         assert isinstance(frame, VideoFrameSample)
         assert frame.sample_id == sample_id
+
+    def test_get_sample__unknown_id(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        dataset = VideoDataset.create(name="test_dataset")
+
+        with pytest.raises(IndexError, match="No sample found"):
+            dataset.frames().get_sample(uuid.uuid4())
 
     def test_frames_empty_without_videos(
         self,

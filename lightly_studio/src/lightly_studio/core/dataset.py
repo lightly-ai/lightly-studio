@@ -61,9 +61,24 @@ class Dataset(Generic[T], ABC):
         """Iterate over samples in the dataset."""
         return self.query().__iter__()
 
-    @abstractmethod
     def get_sample(self, sample_id: UUID) -> T:
-        """Get a single sample from the dataset by its ID."""
+        """Get a single sample from the dataset by its ID.
+
+        Args:
+            sample_id: The UUID of the sample to retrieve.
+
+        Returns:
+            A single sample object.
+
+        Raises:
+            IndexError: If no sample is found with the given sample_id.
+        """
+        records = active_transport.get_transport().samples.get_records(
+            sample_type=self.sample_type(), sample_ids=[sample_id], include=[]
+        )
+        if not records:
+            raise IndexError(f"No sample found for sample_id: {sample_id}")
+        return self.sample_class()(record=records[0])
 
     @property
     def collection_id(self) -> UUID:

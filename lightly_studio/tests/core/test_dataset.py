@@ -13,6 +13,7 @@ from lightly_studio.core.dataset_query.image_sample_field import ImageSampleFiel
 from lightly_studio.core.dataset_query.order_by import OrderByField
 from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.video.video_dataset import VideoDataset
+from lightly_studio.core.video.video_sample import VideoSample
 from lightly_studio.database import db_manager
 from lightly_studio.embed.embedder_registry import EmbedderRegistry, NoEmbedderReason
 from lightly_studio.models.collection import (
@@ -34,6 +35,7 @@ from tests.helpers_resolvers import (
     create_samples_with_embeddings,
     create_tag,
 )
+from tests.resolvers.video.helpers import VideoStub, create_video
 
 
 class TestDataset:
@@ -240,6 +242,39 @@ class TestDataset:
         out_sample2 = dataset.get_sample(sample_id=image2.sample_id)
         assert out_sample2.sample_id == image2.sample_id
         assert out_sample2.file_name == "image2.jpg"
+
+    def test_get_sample__video(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        dataset = VideoDataset.create(name="test_dataset")
+        video = create_video(
+            session=dataset.session,
+            collection_id=dataset.collection_id,
+            video=VideoStub(path="/path/to/video1.mp4", fps=25.0),
+        )
+
+        sample = dataset.get_sample(sample_id=video.sample_id)
+
+        assert isinstance(sample, VideoSample)
+        assert sample.sample_id == video.sample_id
+        assert sample.file_name == "video1.mp4"
+        assert sample.fps == 25.0
+
+    def test_get_sample__other_sample_type(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        dataset = VideoDataset.create(name="test_dataset")
+        image_collection = create_collection(session=dataset.session)
+        image = create_image(
+            session=dataset.session,
+            collection_id=image_collection.collection_id,
+            file_path_abs="/path/to/image1.jpg",
+        )
+
+        with pytest.raises(IndexError, match="No sample found"):
+            dataset.get_sample(sample_id=image.sample_id)
 
     def test_update_sample(
         self,
