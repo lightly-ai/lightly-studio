@@ -1,4 +1,5 @@
 SCHEMA_CACHE_FILE := .schema-cache
+CHECK_COVERAGE := uv run --no-project python ../.github/scripts/check_coverage.py
 
 # Postgres E2E test configuration
 POSTGRES_CONTAINER_NAME := lightly-studio-postgres
@@ -440,6 +441,15 @@ test-coverage: mock-webapp-dist
 test-postgres: mock-webapp-dist
 	@echo "Running tests against Postgres..."
 	uv run pytest --postgres -n 3
+
+# Per-file coverage check run in CI on Postgres. `make test-postgres` stays fast for local use.
+.PHONY: test-postgres-coverage
+test-postgres-coverage: mock-webapp-dist
+	@echo "Running tests against Postgres with coverage..."
+	uv run pytest --postgres -n 3 --cov=src/lightly_studio \
+	  --cov-report=json:coverage.json \
+	  --cov-report=term-missing:skip-covered
+	$(CHECK_COVERAGE) --report coverage.json --allowlist coverage_allowlist.toml $(COVERAGE_CHECK_ARGS)
 
 # The app does not start without dist_lightly_studio_view_app/index.html. The tests and Alembic
 # need only this mock.
