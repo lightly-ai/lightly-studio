@@ -101,7 +101,7 @@ def _read_video_frame(
         NotFoundError: If the frame cannot be read from the video.
     """
     try:
-        image = frame_decoding.decode_frame(
+        image = frame_decoding.decode_frame_uncached(
             video_path=video_path,
             frame_number=frame_number,
             frame_timestamp_pts=frame_timestamp_pts,
