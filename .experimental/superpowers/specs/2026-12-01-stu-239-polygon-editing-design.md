@@ -7,7 +7,8 @@ polygons and to draw new ones.
 
 ## Scope
 
-Draw and edit polygons in the detail view of images and video frames.
+Draw and edit polygons in the detail view of images and video frames. The annotation details page
+stays read-only for polygons *(my call)*.
 
 Out of scope: editing in grids, AI-assisted polygons, holes, polygon–mask conversion. The backend
 already accepts the full `polygons` list on update; its only change is the shortcut setting.
@@ -33,6 +34,8 @@ source.
 - Switching to the Polygon tool keeps a selected polygon, as the superpixel brush keeps a mask.
 - While Shift is held, before the first click too: the cursor is "+", the selected polygon stays
   highlighted while the others fade, and the new part is drawn in the polygon's class color.
+- If the polygon is deleted while its part is drawn, for example by undo, closing drops the part
+  with an error *(my call)*.
 
 ## Select
 
@@ -40,7 +43,7 @@ From coarse to fine. Esc goes up one level before it closes the annotation card 
 
 1. **Annotation:** click a polygon. It shows vertex handles, and its fill turns off as for boxes.
    The fill area still takes clicks and drags.
-2. **Part:** click one of its parts again. The other parts get their fill back. A click on the
+2. **Part:** click one of its parts again. The other parts get a faint fill (15 %). A click on the
    selected part selects the whole polygon again. A polygon with one part has no part level.
 3. **Vertex:** click a vertex.
 
@@ -48,7 +51,7 @@ A part is a selection level, not a modifier key, so the highlight shows what wil
 deleted. It also makes deleting a part fast: removing a 40-vertex part vertex by vertex is too slow.
 
 A selected polygon has the annotation card, as boxes and masks have: class, delete, and close. The
-card hides while a drag runs.
+card hides while a drag runs. The class label stays on the polygon while it is selected.
 
 **Selection tool and Polygon tool alike:** a polygon just drawn stays selected with its handles,
 as a new box does, so it can be edited without switching tools. With the Polygon tool, a click on
@@ -65,7 +68,10 @@ Shift, every click goes to drawing.
   - a vertex, or its part if the part is a triangle;
   - a part, or the annotation if it is the last part;
   - the annotation, as today.
-- Each finished drag or delete saves the full polygon and adds one undo step.
+- Each finished drag or delete saves the full polygon and adds one undo step, which redo can apply
+  again. Creating a polygon and adding a part are one undo step each, too.
+- After an edit *(my call)*: an inserted vertex is selected. Deleting a vertex selects its part,
+  and deleting a part selects the whole polygon.
 
 **Image bounds** *(my call)*: what the user drags stays inside the image, as for boxes.
 
@@ -88,9 +94,14 @@ SVG view, with its own coordinates and zoom, and a large bundle.
 - **Draw tool:** a new toolbar status `'polygon'`.
 - **Shortcut:** a new settings column and migration, as for the superpixel brush.
 - **Names:** "polygon" and "part" in the GUI (glossary).
+- **Analytics:** drawing fires `annotation_draw_started` with `tool: 'polygon'`, as for boxes.
+  Each saved edit fires a new `polygon_edited` event. Create and delete keep their events. Adding
+  a part fires only `polygon_edited`.
 
 ## Prototype and next steps
 
-STU-239 is a throwaway spike on its own branch, without tests or migration. It settled the
-interaction above, including the trace distance, handle sizes and fill behavior; change them only
-with a reason. STU-240 builds this doc properly. Left to the builder: code names and the PR split.
+STU-239 is a throwaway spike on branch `michal-stu-239-polygon-editing-prototype`, without tests,
+redo or migration. It settled the interaction above, including the trace distance, handle sizes
+and fill behavior; change them only with a reason. Its code structure is not a reference: a
+review found state, save-order and keyboard bugs in it. STU-240 builds this doc properly, in five
+stacked PRs: shortcut setting, geometry and saving, editing, drawing, adding a part.
