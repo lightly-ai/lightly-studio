@@ -53,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After sampling in the GUI, a message says how many samples were left out because they have no embedding.
 - Python SDK: `ls.connect()` no longer changes the database schema of the server. If the database schema of the installed lightly-studio does not match the server, it stops with an error that tells you to install the matching version.
 - The frame details view of a rotated video, such as a portrait phone video, shows the frame and its annotations at the correct size.
+- Annotations on frames of a rotated video show in the correct place in all frame, video and annotation views, and in exports. Annotations that you drew on such frames with an earlier version can show at the wrong scale, so check them.
 - Python SDK: A query with an annotation field outside its annotation query, for example `dataset.match(PolygonField.width > 20)`, raises an error. Before, it matched every sample. Wrap the field in its query, for example `PolygonQuery(PolygonField.width > 20)`.
 - The mask brush and eraser paint exact pixels with hard edges, and no longer leave blurry or partly erased pixels in the mask.
 
