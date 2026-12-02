@@ -82,7 +82,7 @@ def test_load_provider_image__unknown_size(db_session: Session) -> None:
 def test_load_provider_image__unknown_sample(db_session: Session) -> None:
     collection = create_collection(session=db_session)
 
-    with pytest.raises(NotFoundError, match="not found in collection"):
+    with pytest.raises(NotFoundError, match="has no image or video frame"):
         assisted_labeling_service.load_provider_image(
             session=db_session, collection_id=collection.collection_id, sample_id=uuid.uuid4()
         )
@@ -93,7 +93,7 @@ def test_load_provider_image__other_collection(db_session: Session) -> None:
     other_collection = create_collection(session=db_session, collection_name="second")
     image = create_image(session=db_session, collection_id=other_collection.collection_id)
 
-    with pytest.raises(NotFoundError, match="not found in collection"):
+    with pytest.raises(NotFoundError, match="has no image or video frame"):
         assisted_labeling_service.load_provider_image(
             session=db_session, collection_id=collection.collection_id, sample_id=image.sample_id
         )
@@ -165,6 +165,20 @@ def test_load_provider_image__unknown_video_size(db_session: Session, tmp_path: 
         )
 
 
+def test_load_provider_image__video_frame_other_collection(
+    db_session: Session, tmp_path: Path
+) -> None:
+    collection = create_collection(session=db_session, collection_name="images")
+    _, frame_id = _create_video_frame(
+        session=db_session, video_path=tmp_path / "clip.mp4", width=64, height=32, rotation_deg=0
+    )
+
+    with pytest.raises(NotFoundError, match="has no image or video frame"):
+        assisted_labeling_service.load_provider_image(
+            session=db_session, collection_id=collection.collection_id, sample_id=frame_id
+        )
+
+
 def test_load_provider_image__video(db_session: Session, tmp_path: Path) -> None:
     collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
     video = create_video(
@@ -173,7 +187,7 @@ def test_load_provider_image__video(db_session: Session, tmp_path: Path) -> None
         video=VideoStub(path=tmp_path / "clip.mp4"),
     )
 
-    with pytest.raises(NotFoundError, match="is not an image or a video frame"):
+    with pytest.raises(NotFoundError, match="has no image or video frame"):
         assisted_labeling_service.load_provider_image(
             session=db_session, collection_id=collection.collection_id, sample_id=video.sample_id
         )

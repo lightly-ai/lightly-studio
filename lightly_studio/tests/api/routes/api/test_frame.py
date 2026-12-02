@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import uuid
 from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
-from lightly_studio.api.routes.api.status import HTTP_STATUS_OK
+from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND, HTTP_STATUS_OK
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.video import VideoFrameCreate
 from lightly_studio.resolvers import collection_resolver, video_frame_resolver
@@ -176,6 +177,16 @@ def test_get_by_id(
     assert UUID(result["sample_id"]) == frame_sample_id
     assert result["video"] is not None
     assert result["video"]["file_path_abs"] == "/path/to/video1.mp4"
+
+
+def test_get_by_id__unknown_frame(test_client: TestClient, db_session: Session) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+
+    response = test_client.get(
+        f"/api/collections/{collection.collection_id}/frame/{uuid.uuid4()}",
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
 
 
 @pytest.mark.parametrize(("rotation_deg", "expected_size"), [(0, (64, 32)), (90, (32, 64))])

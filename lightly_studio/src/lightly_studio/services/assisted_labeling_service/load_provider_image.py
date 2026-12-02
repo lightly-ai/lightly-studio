@@ -14,8 +14,9 @@ from sqlmodel import Session
 from lightly_studio.assisted_labeling.provider import ProviderImage
 from lightly_studio.core.video import frame_decoding
 from lightly_studio.errors import NotFoundError, UnknownImageSizeError
-from lightly_studio.models.collection import SampleType
-from lightly_studio.resolvers import image_resolver, sample_resolver, video_frame_resolver
+from lightly_studio.models.image import ImageTable
+from lightly_studio.models.video import VideoFrameTable
+from lightly_studio.resolvers import image_resolver, video_frame_resolver
 
 FRAME_JPEG_QUALITY = 95
 
@@ -29,23 +30,18 @@ def load_provider_image(session: Session, collection_id: UUID, sample_id: UUID) 
         NotFoundError: If the collection has no image or video frame with the sample ID.
         UnknownImageSizeError: If the image or the video has no known size.
     """
-    sample = sample_resolver.get_by_id(session=session, sample_id=sample_id)
-    if sample is None or sample.collection_id != collection_id:
-        raise NotFoundError(f"Sample {sample_id} not found in collection {collection_id}.")
-    sample_type = sample.collection.sample_type
-    if sample_type == SampleType.IMAGE:
-        return _load_image(session=session, sample_id=sample_id)
-    if sample_type == SampleType.VIDEO_FRAME:
-        return _load_video_frame(session=session, sample_id=sample_id)
-    raise NotFoundError(f"Sample {sample_id} is not an image or a video frame.")
-
-
-def _load_image(session: Session, sample_id: UUID) -> ProviderImage:
     image = image_resolver.get_by_id(session=session, sample_id=sample_id)
-    if image is None:
-        raise NotFoundError(f"Image {sample_id} not found.")
+    if image is not None and image.sample.collection_id == collection_id:
+        return _load_image(image=image)
+    frame = video_frame_resolver.get_by_id(session=session, sample_id=sample_id)
+    if frame is not None and frame.sample.collection_id == collection_id:
+        return _load_video_frame(frame=frame)
+    raise NotFoundError(f"Collection {collection_id} has no image or video frame {sample_id}.")
+
+
+def _load_image(image: ImageTable) -> ProviderImage:
     if image.width <= 0 or image.height <= 0:
-        raise UnknownImageSizeError(f"Image {sample_id} has no known size.")
+        raise UnknownImageSizeError(f"Image {image.sample_id} has no known size.")
     return ProviderImage(
         sample_id=image.sample_id,
         width=image.width,
@@ -55,8 +51,7 @@ def _load_image(session: Session, sample_id: UUID) -> ProviderImage:
     )
 
 
-def _load_video_frame(session: Session, sample_id: UUID) -> ProviderImage:
-    frame = video_frame_resolver.get_by_id(session=session, sample_id=sample_id)
+def _load_video_frame(frame: VideoFrameTable) -> ProviderImage:
     video = frame.video
     if video.width <= 0 or video.height <= 0:
         raise UnknownImageSizeError(f"Video {video.sample_id} has no known size.")
@@ -112,5 +107,5 @@ def _read_video_frame(
             f"Frame {frame_number} of the video '{video_path}' could not be read."
         ) from exc
     buffer = io.BytesIO()
-    image.save(buffer, format="JPEG", quality=FRAME_JPEG_QUALITY)
+    image.save(fp=buffer, format="JPEG", quality=FRAME_JPEG_QUALITY)
     return buffer.getvalue()

@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from lightly_studio.api.routes.api.validators import Paginated
 from lightly_studio.core.video import frame_decoding
 from lightly_studio.database.db_manager import SessionDep
+from lightly_studio.errors import NotFoundError
 from lightly_studio.models.annotation.annotation_base import AnnotationView
 from lightly_studio.models.caption import CaptionView
 from lightly_studio.models.metadata import SampleMetadataView
@@ -147,9 +148,13 @@ def get_frame_by_id(
 
     Returns:
         A frame corresponding to the given sample ID.
+
+    Raises:
+        NotFoundError: If no video frame has the sample ID.
     """
     result = video_frame_resolver.get_by_id(session=session, sample_id=sample_id)
-
+    if result is None:
+        raise NotFoundError(f"Video frame {sample_id} not found.")
     return _build_video_frame_view(result)
 
 

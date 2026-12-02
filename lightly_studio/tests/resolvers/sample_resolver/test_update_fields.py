@@ -81,6 +81,7 @@ def test_update_fields__video_frame(db_session: Session) -> None:
 
     db_session.expire_all()
     frame = video_frame_resolver.get_by_id(session=db_session, sample_id=frame_id)
+    assert frame is not None
     assert frame.rotation_deg == 90
 
 

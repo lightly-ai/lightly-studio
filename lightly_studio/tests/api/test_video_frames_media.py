@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from pathlib import Path
 
 import cv2
@@ -10,6 +11,7 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session
 
 import lightly_studio.utils.executor as executor_module
+from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND
 from lightly_studio.models.collection import SampleType
 from tests.helpers_resolvers import create_collection
 from tests.resolvers.video.helpers import VideoStub, create_video_file, create_video_with_frames
@@ -136,6 +138,29 @@ def test_stream_frame_high_requires_bounds(
     )
 
     assert response.status_code == 400
+
+
+def test_stream_frame__unknown_frame(media_test_client: TestClient) -> None:
+    response = media_test_client.get(f"/frames/media/{uuid.uuid4()}")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_stream_frame__missing_video_file(
+    media_test_client: TestClient,
+    db_session: Session,
+    tmp_path: Path,
+) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    video_with_frames = create_video_with_frames(
+        session=db_session,
+        collection_id=collection.collection_id,
+        video=VideoStub(path=str(tmp_path / "missing.mp4"), duration_s=1.0, fps=1.0),
+    )
+
+    response = media_test_client.get(f"/frames/media/{video_with_frames.frame_sample_ids[0]}")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
 
 
 def test_get_media_executor_creates_singleton() -> None:
