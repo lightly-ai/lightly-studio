@@ -9,12 +9,13 @@ on:
 permissions: {}
 
 jobs:
-  report:
+  report-unit-tests:
+    name: Report daily unit test results to Slack
     if: github.event.workflow_run.event == 'schedule'
     runs-on: ubuntu-latest
     environment: slack
     steps:
-      - name: Post the result to Slack
+      - name: "Post unit test results to #dev-ci"
         uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d # v4.0.0
         with:
           method: chat.postMessage
