@@ -18,8 +18,6 @@ from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import image_resolver, sample_resolver, video_frame_resolver
 
 FRAME_JPEG_QUALITY = 95
-# A frame with one of these rotations is shown with the width and the height of the video swapped
-_QUARTER_TURN_ROTATIONS_DEG = (90, 270)
 
 
 def load_provider_image(session: Session, collection_id: UUID, sample_id: UUID) -> ProviderImage:
@@ -62,11 +60,13 @@ def _load_video_frame(session: Session, sample_id: UUID) -> ProviderImage:
     video = frame.video
     if video.width <= 0 or video.height <= 0:
         raise UnknownImageSizeError(f"Video {video.sample_id} has no known size.")
-    is_quarter_turn = frame.rotation_deg in _QUARTER_TURN_ROTATIONS_DEG
+    width, height = frame_decoding.get_display_size(
+        width=video.width, height=video.height, rotation_deg=frame.rotation_deg
+    )
     return ProviderImage(
         sample_id=frame.sample_id,
-        width=video.height if is_quarter_turn else video.width,
-        height=video.width if is_quarter_turn else video.height,
+        width=width,
+        height=height,
         file_name=f"{PurePath(video.file_name).stem}_{frame.frame_number}.jpg",
         # Plain values, because the session closes before the provider reads the frame
         read_bytes=functools.partial(

@@ -16,6 +16,23 @@ from PIL import Image
 # Containers are thread-local because seeking and decoding mutate their state.
 _thread_local = threading.local()
 _CONTAINER_CACHE_SIZE = 4
+_QUARTER_TURN_ROTATIONS_DEG = (90, 270)
+
+
+def get_display_size(width: int, height: int, rotation_deg: int) -> tuple[int, int]:
+    """Returns the size of a frame in display orientation.
+
+    Args:
+        width: Width of the encoded frame in pixels.
+        height: Height of the encoded frame in pixels.
+        rotation_deg: Rotation of the encoded frame: 0, 90, 180, or 270.
+
+    Returns:
+        The width and the height in pixels. A rotation of 90 or 270 swaps them.
+    """
+    if rotation_deg in _QUARTER_TURN_ROTATIONS_DEG:
+        return height, width
+    return width, height
 
 
 def decode_frame(

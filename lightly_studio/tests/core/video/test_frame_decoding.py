@@ -47,6 +47,17 @@ def variable_rate_video(tmp_path: Path) -> Path:
 
 
 @pytest.mark.parametrize(
+    ("rotation_deg", "expected_size"),
+    [(0, (64, 32)), (90, (32, 64)), (180, (64, 32)), (270, (32, 64))],
+)
+def test_get_display_size(rotation_deg: int, expected_size: tuple[int, int]) -> None:
+    assert (
+        frame_decoding.get_display_size(width=64, height=32, rotation_deg=rotation_deg)
+        == expected_size
+    )
+
+
+@pytest.mark.parametrize(
     ("frame_number", "pts", "expected_gray"),
     [
         (2, 220, 80),

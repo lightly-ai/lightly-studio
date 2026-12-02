@@ -2,13 +2,16 @@ from __future__ import annotations
 
 from uuid import UUID
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
 from lightly_studio.api.routes.api.status import HTTP_STATUS_OK
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.video import VideoFrameCreate
+from lightly_studio.resolvers import collection_resolver, video_frame_resolver
 from tests.helpers_resolvers import create_annotation, create_annotation_label, create_collection
-from tests.resolvers.video.helpers import VideoStub, create_video_with_frames
+from tests.resolvers.video.helpers import VideoStub, create_video, create_video_with_frames
 
 
 def test_get_all_frames(
@@ -173,6 +176,48 @@ def test_get_by_id(
     assert UUID(result["sample_id"]) == frame_sample_id
     assert result["video"] is not None
     assert result["video"]["file_path_abs"] == "/path/to/video1.mp4"
+
+
+@pytest.mark.parametrize(("rotation_deg", "expected_size"), [(0, (64, 32)), (90, (32, 64))])
+def test_get_by_id__display_size(
+    test_client: TestClient,
+    db_session: Session,
+    rotation_deg: int,
+    expected_size: tuple[int, int],
+) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    video = create_video(
+        session=db_session,
+        collection_id=collection.collection_id,
+        video=VideoStub(width=64, height=32),
+    )
+    frames_collection_id = collection_resolver.get_or_create_child_collection(
+        session=db_session,
+        collection_id=collection.collection_id,
+        sample_type=SampleType.VIDEO_FRAME,
+    )
+    frame_sample_id = video_frame_resolver.create_many(
+        session=db_session,
+        collection_id=frames_collection_id,
+        samples=[
+            VideoFrameCreate(
+                frame_number=0,
+                frame_timestamp_pts=0,
+                frame_timestamp_s=0.0,
+                parent_sample_id=video.sample_id,
+                rotation_deg=rotation_deg,
+            )
+        ],
+    )[0]
+
+    response = test_client.get(
+        f"/api/collections/{frames_collection_id}/frame/{frame_sample_id}",
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    result = response.json()
+    assert (result["width"], result["height"]) == expected_size
+    assert (result["video"]["width"], result["video"]["height"]) == (64, 32)
 
 
 def test_get_video_frames_count_annotation_views_without_annotations_filter(
