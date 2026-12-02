@@ -48,32 +48,20 @@ export function isButtonArmed(button: Element | null): boolean {
     return style !== null && style.includes('color-mix');
 }
 
-// Resolve the library's rectangle and lasso buttons by their (stable, English) title text,
-// falling back to DOM order if the wording ever changes.
-export function findToolButtons(container: HTMLElement | null | undefined): {
+interface ToolButtons {
     rectangleButton: HTMLButtonElement | null;
     lassoButton: HTMLButtonElement | null;
-} {
+}
+
+// Resolve the library's rectangle and lasso buttons by their (stable, English) title text,
+// falling back to DOM order if the wording ever changes.
+export function findToolButtons(container: HTMLElement | null | undefined): ToolButtons {
     const buttons = Array.from(
         container?.querySelectorAll<HTMLButtonElement>('.embedding-view button') ?? []
     );
-    let rectangleButton: HTMLButtonElement | null = null;
-    let lassoButton: HTMLButtonElement | null = null;
-    for (const button of buttons) {
-        const title = button.getAttribute('title') ?? '';
-        if (title.startsWith('Toggle rectangle selection')) rectangleButton = button;
-        else if (title.startsWith('Toggle lasso selection')) lassoButton = button;
-    }
-    // A partial rename would otherwise leave one tool dead, so fill each missing side from
-    // DOM order separately, skipping whichever button the title match already claimed.
-    if ((rectangleButton === null || lassoButton === null) && buttons.length >= 2) {
-        const unclaimed = buttons.filter(
-            (button) => button !== rectangleButton && button !== lassoButton
-        );
-        if (rectangleButton === null) rectangleButton = unclaimed.shift() ?? null;
-        if (lassoButton === null) lassoButton = unclaimed.shift() ?? null;
-    }
-    return { rectangleButton, lassoButton };
+    const matched = matchToolButtonsByTitle(buttons);
+    if (buttons.length < 2) return matched;
+    return fillToolButtonsFromDomOrder(matched, buttons);
 }
 
 // Which hidden library button (if any) must be clicked to bring the library's selection
@@ -164,5 +152,31 @@ export function createSelectionToolController(
             // ignore every reconcile.
             awaitingLibrary = false;
         }
+    };
+}
+
+function matchToolButtonsByTitle(buttons: HTMLButtonElement[]): ToolButtons {
+    let rectangleButton: HTMLButtonElement | null = null;
+    let lassoButton: HTMLButtonElement | null = null;
+    for (const button of buttons) {
+        const title = button.getAttribute('title') ?? '';
+        if (title.startsWith('Toggle rectangle selection')) rectangleButton = button;
+        else if (title.startsWith('Toggle lasso selection')) lassoButton = button;
+    }
+    return { rectangleButton, lassoButton };
+}
+
+// A partial rename would otherwise leave one tool dead, so fill each missing side from
+// DOM order separately, skipping whichever button the title match already claimed.
+function fillToolButtonsFromDomOrder(
+    { rectangleButton, lassoButton }: ToolButtons,
+    buttons: HTMLButtonElement[]
+): ToolButtons {
+    const unclaimed = buttons.filter(
+        (button) => button !== rectangleButton && button !== lassoButton
+    );
+    return {
+        rectangleButton: rectangleButton ?? unclaimed.shift() ?? null,
+        lassoButton: lassoButton ?? unclaimed.shift() ?? null
     };
 }
