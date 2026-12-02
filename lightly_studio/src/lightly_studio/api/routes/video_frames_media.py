@@ -15,12 +15,13 @@ import av
 import fsspec
 from av.container import InputContainer
 from av.video.frame import VideoFrame
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 from PIL import Image
 from pydantic import BaseModel
 
 from lightly_studio.database import db_manager
+from lightly_studio.errors import NotFoundError
 from lightly_studio.models.settings import GridViewThumbnailQualityType
 from lightly_studio.resolvers import video_frame_resolver
 from lightly_studio.utils import executor
@@ -177,6 +178,8 @@ async def stream_frame(
     # the session inline and close it before frame extraction.
     with db_manager.session() as sess:
         video_frame = video_frame_resolver.get_by_id(session=sess, sample_id=sample_id)
+        if video_frame is None:
+            raise NotFoundError(f"Video frame {sample_id} not found.")
         video_path = video_frame.video.file_path_abs
         frame_number = video_frame.frame_number
         frame_timestamp_pts = video_frame.frame_timestamp_pts
@@ -186,7 +189,7 @@ async def stream_frame(
         and transform_query.max_width is None
         and transform_query.max_height is None
     ):
-        raise HTTPException(400, "max_width or max_height is required when quality=high")
+        raise ValueError("max_width or max_height is required when quality=high")
     transform = FrameTransformOptions(
         quality=transform_query.quality,
         max_width=transform_query.max_width,
@@ -204,8 +207,8 @@ async def stream_frame(
             rotation_deg,
             transform,
         )
-    except (ValueError, av.FFmpegError) as exc:
-        raise HTTPException(400, str(exc)) from exc
+    except av.FFmpegError as exc:
+        raise ValueError(str(exc)) from exc
 
     return Response(
         content=buffer,

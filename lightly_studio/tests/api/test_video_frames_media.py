@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import uuid
 from collections.abc import Iterator
 from fractions import Fraction
 from pathlib import Path
@@ -21,6 +22,7 @@ from sqlmodel import Session
 
 import lightly_studio.api.routes.video_frames_media as video_frames_media_module
 import lightly_studio.utils.executor as executor_module
+from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND
 from lightly_studio.api.routes.video_frames_media import FrameTransformOptions
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.settings import GridViewThumbnailQualityType
@@ -149,6 +151,14 @@ def test_stream_frame_high_requires_bounds(
     )
 
     assert response.status_code == 400
+    assert response.json()["error"] == "max_width or max_height is required when quality=high"
+
+
+def test_stream_frame__unknown_id(media_test_client: TestClient) -> None:
+    response = media_test_client.get(f"/frames/media/{uuid.uuid4()}")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert "not found" in response.json()["error"]
 
 
 @pytest.fixture(autouse=True)

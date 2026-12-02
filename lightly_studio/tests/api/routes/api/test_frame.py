@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
-from lightly_studio.api.routes.api.status import HTTP_STATUS_OK
+from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND, HTTP_STATUS_OK
 from lightly_studio.models.collection import SampleType
 from tests.helpers_resolvers import create_annotation, create_annotation_label, create_collection
 from tests.resolvers.video.helpers import VideoStub, create_video_with_frames
@@ -173,6 +173,15 @@ def test_get_by_id(
     assert UUID(result["sample_id"]) == frame_sample_id
     assert result["video"] is not None
     assert result["video"]["file_path_abs"] == "/path/to/video1.mp4"
+
+
+def test_get_by_id__unknown_id(test_client: TestClient, db_session: Session) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+
+    response = test_client.get(f"/api/collections/{collection.collection_id}/frame/{uuid4()}")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert "not found" in response.json()["error"]
 
 
 def test_get_video_frames_count_annotation_views_without_annotations_filter(
