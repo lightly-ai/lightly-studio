@@ -233,6 +233,15 @@ export function useSlicInteraction(getProps: () => SampleSlicRectProps) {
     const onpointerleave = () => {
         if (!isStrokeActive) clearPreview();
     };
+    const isSelectedAnnotationLocked = () =>
+        !!(
+            selectedAnnotation &&
+            annotationLabelContext.isAnnotationLocked?.(selectedAnnotation.sample_id)
+        );
+    const isStrokeBlocked = (event: PointerEvent) => {
+        const isNonPrimaryButton = event.button !== undefined && event.button !== 0;
+        return isNonPrimaryButton || isPersisting || isSelectedAnnotationLocked();
+    };
     const onpointerdown = (event: PointerEvent) => {
         const point = getImageCoordsFromMouse(
             event,
@@ -241,14 +250,7 @@ export function useSlicInteraction(getProps: () => SampleSlicRectProps) {
             sample.height
         );
         if (!point) return;
-        const blocked =
-            (event.button !== undefined && event.button !== 0) ||
-            isPersisting ||
-            !!(
-                selectedAnnotation &&
-                annotationLabelContext.isAnnotationLocked?.(selectedAnnotation.sample_id)
-            );
-        const selection = stroke.begin(point, blocked);
+        const selection = stroke.begin(point, isStrokeBlocked(event));
         if (!selection) {
             releasePointerCapture(event);
             return;
