@@ -2,28 +2,15 @@
 
 from __future__ import annotations
 
-import io
-from collections.abc import Iterator
-from fractions import Fraction
 from pathlib import Path
-from typing import cast
 
-import av
 import cv2
-import fsspec
 import numpy as np
-import pytest
-from av.video.stream import VideoStream
 from fastapi.testclient import TestClient
-from PIL import Image
-from pytest_mock import MockerFixture
 from sqlmodel import Session
 
-import lightly_studio.api.routes.video_frames_media as video_frames_media_module
 import lightly_studio.utils.executor as executor_module
-from lightly_studio.api.routes.video_frames_media import FrameTransformOptions
 from lightly_studio.models.collection import SampleType
-from lightly_studio.models.settings import GridViewThumbnailQualityType
 from tests.helpers_resolvers import create_collection
 from tests.resolvers.video.helpers import VideoStub, create_video_file, create_video_with_frames
 
@@ -149,94 +136,6 @@ def test_stream_frame_high_requires_bounds(
     )
 
     assert response.status_code == 400
-
-
-@pytest.fixture(autouse=True)
-def clear_container_cache() -> Iterator[None]:
-    yield
-    cache = getattr(video_frames_media_module._thread_local, "container_cache", {})
-    for _, resources in cache.values():
-        resources.close()
-    cache.clear()
-
-
-@pytest.fixture
-def variable_rate_video(tmp_path: Path) -> Path:
-    path = tmp_path / "variable.mkv"
-    with av.open(str(path), mode="w") as container:
-        stream = cast(VideoStream, container.add_stream("ffv1", rate=25))
-        stream.width, stream.height = 32, 16
-        stream.pix_fmt = "bgr0"
-        stream.time_base = Fraction(1, 1000)
-        stream.codec_context.time_base = Fraction(1, 1000)
-        for index, pts in enumerate([100, 140, 220, 260, 400]):
-            pixels = np.full((16, 32, 3), index * 40, dtype=np.uint8)
-            pixels[:8, :16] = (255, 0, 0)
-            frame = av.VideoFrame.from_ndarray(pixels, format="rgb24")
-            frame.pts, frame.time_base = pts, Fraction(1, 1000)
-            for packet in stream.encode(frame):
-                container.mux(packet)
-        for packet in stream.encode():
-            container.mux(packet)
-    return path
-
-
-@pytest.mark.parametrize("pts", [220, -1, 221])
-@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
-def test_process_video_frame_exact_frame(
-    variable_rate_video: Path, pts: int, rotation: int
-) -> None:
-    buffer, _ = video_frames_media_module._process_video_frame(
-        video_path=str(variable_rate_video),
-        frame_number=2,
-        frame_timestamp_pts=pts,
-        rotation_deg=rotation,
-        transform=FrameTransformOptions(GridViewThumbnailQualityType.RAW, None, None),
-    )
-    expected = np.full((16, 32, 3), 80, dtype=np.uint8)
-    expected[:8, :16] = (255, 0, 0)
-    np.testing.assert_array_equal(
-        np.asarray(Image.open(io.BytesIO(buffer))), np.rot90(expected, k=rotation // 90)
-    )
-
-
-@pytest.mark.parametrize("reset", [False, True])
-def test_get_cached_container_closes_files(
-    variable_rate_video: Path,
-    mocker: MockerFixture,
-    reset: bool,
-) -> None:
-    fs = fsspec.filesystem("memory")
-    mocker.patch.object(fsspec.core, "url_to_fs", return_value=(fs, "video"))
-    files = [io.BytesIO(variable_rate_video.read_bytes()) for _ in range(5)]
-    open_file = mocker.patch.object(fs, "open", side_effect=files)
-    first = video_frames_media_module._get_cached_container("gs://first")
-    assert video_frames_media_module._get_cached_container("gs://first") is first
-    open_file.assert_called_once_with(
-        path="video",
-        mode="rb",
-        block_size=256 * 2**10,
-        cache_type="blockcache",
-        cache_options={"maxblocks": 4},
-    )
-    if reset:
-        video_frames_media_module._get_cached_container(video_path="gs://first", reset=True)
-    else:
-        for index in range(4):
-            video_frames_media_module._get_cached_container(str(index))
-    assert files[0].closed
-    with pytest.raises((AssertionError, ValueError), match=r"not open|closed"):
-        next(first.decode(video=0))
-
-
-def test_get_cached_container_failed_open_closes_file(mocker: MockerFixture) -> None:
-    fs = fsspec.filesystem("memory")
-    file = io.BytesIO(b"not a video")
-    mocker.patch.object(fsspec.core, "url_to_fs", return_value=(fs, "broken"))
-    mocker.patch.object(fs, "open", return_value=file)
-    with pytest.raises(av.FFmpegError):
-        video_frames_media_module._get_cached_container("broken")
-    assert file.closed
 
 
 def test_get_media_executor_creates_singleton() -> None:

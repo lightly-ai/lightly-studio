@@ -4,22 +4,17 @@ from __future__ import annotations
 
 import asyncio
 import io
-import threading
-from collections import OrderedDict
-from contextlib import ExitStack
 from dataclasses import dataclass
-from typing import Annotated, cast
+from typing import Annotated
 from uuid import UUID
 
 import av
-import fsspec
-from av.container import InputContainer
-from av.video.frame import VideoFrame
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from PIL import Image
 from pydantic import BaseModel
 
+from lightly_studio.core.video import frame_decoding
 from lightly_studio.database import db_manager
 from lightly_studio.models.settings import GridViewThumbnailQualityType
 from lightly_studio.resolvers import video_frame_resolver
@@ -28,10 +23,6 @@ from lightly_studio.utils import executor
 frames_router = APIRouter(prefix="/frames/media", tags=["frames streaming"])
 
 JPEG_QUALITY = 75
-
-# Containers are thread-local because seeking and decoding mutate their state.
-_thread_local = threading.local()
-_CONTAINER_CACHE_SIZE = 4
 
 
 @dataclass(frozen=True)
@@ -51,70 +42,6 @@ class FrameTransformQuery(BaseModel):
     max_height: int | None = Query(default=None, ge=1, le=4096)
 
 
-def _get_cached_container(video_path: str, reset: bool = False) -> InputContainer:
-    """Reuse a thread-local container; own both the decoder and its underlying file."""
-    if not hasattr(_thread_local, "container_cache"):
-        _thread_local.container_cache = OrderedDict()
-    cache: OrderedDict[str, tuple[InputContainer, ExitStack]] = _thread_local.container_cache
-    if video_path in cache:
-        container, resources = cache.pop(video_path)
-        if not reset:
-            cache[video_path] = (container, resources)
-            return container
-        resources.close()
-
-    fs, fs_path = fsspec.core.url_to_fs(url=video_path)
-    with ExitStack() as resources:
-        if fsspec.utils.get_protocol(video_path) in {"s3", "gs", "gcs"}:
-            # Previews need sparse reads, not large sequential prefetches.
-            file = resources.enter_context(
-                fs.open(
-                    path=fs_path,
-                    mode="rb",
-                    block_size=256 * 2**10,
-                    cache_type="blockcache",
-                    cache_options={"maxblocks": 4},
-                )
-            )
-        else:
-            file = resources.enter_context(fs.open(path=fs_path, mode="rb"))
-        container = cast(InputContainer, resources.enter_context(av.open(file=file, mode="r")))
-        if not container.streams.video:
-            raise ValueError(f"No video stream in {video_path}")
-        cache[video_path] = (container, resources.pop_all())
-    while len(cache) > _CONTAINER_CACHE_SIZE:
-        _, (_, old_resources) = cache.popitem(last=False)
-        old_resources.close()
-    return container
-
-
-def _decode_video_frame(
-    video_path: str,
-    frame_number: int,
-    frame_timestamp_pts: int,
-) -> VideoFrame:
-    """Seek by stored PTS, falling back to the original ordinal if no match exists."""
-    if frame_timestamp_pts != -1:
-        container = _get_cached_container(video_path=video_path)
-        stream = container.streams.video[0]
-        try:
-            container.seek(frame_timestamp_pts, stream=stream, backward=True, any_frame=False)
-            for frame in container.decode(stream):
-                if frame.pts == frame_timestamp_pts:
-                    return frame
-                if frame.pts is not None and frame.pts > frame_timestamp_pts:
-                    break
-        except av.FFmpegError:
-            # Some containers cannot seek; reopening also resets decoder state.
-            pass
-
-    container = _get_cached_container(video_path=video_path, reset=True)
-    for index, frame in enumerate(container.decode(video=0)):
-        if index == frame_number:
-            return frame
-    raise ValueError(f"No frame at index {frame_number}")
-
-
 def _process_video_frame(
     video_path: str,
     frame_number: int,
@@ -123,14 +50,12 @@ def _process_video_frame(
     transform: FrameTransformOptions,
 ) -> tuple[bytes, str]:
     """Decode, counter-rotate, resize and encode a frame in the media worker pool."""
-    frame = _decode_video_frame(
+    image = frame_decoding.decode_frame(
         video_path=video_path,
         frame_number=frame_number,
         frame_timestamp_pts=frame_timestamp_pts,
+        rotation_deg=rotation_deg,
     )
-    image = Image.fromarray(frame.to_ndarray(format="rgb24"))
-    if rotation_deg:
-        image = image.rotate(angle=rotation_deg, expand=True)
     buffer = io.BytesIO()
     if transform.quality == GridViewThumbnailQualityType.HIGH:
         image = _resize_frame(
