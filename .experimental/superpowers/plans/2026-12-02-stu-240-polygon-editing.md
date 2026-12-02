@@ -445,10 +445,10 @@ Expected: FAIL, modules not found.
   export const doesTraceClose: (trace: PolygonPoint[], vertices: PolygonPoint[], scale: number) => boolean;
 
   // usePolygonDraft.ts — module level, survives remounts
-  export interface PolygonDraft { vertices: PolygonPoint[]; addPartTo: string | null }
+  export interface PolygonDraft { sampleId: string; vertices: PolygonPoint[]; addPartTo: string | null }
   export function usePolygonDraft(): {
       draft: Readable<PolygonDraft | null>;
-      start(point: PolygonPoint, addPartTo: string | null): void;
+      start(point: PolygonPoint, sampleId: string, addPartTo: string | null): void;
       addVertex(point: PolygonPoint): void;
       removeLastVertex(): void;   // removing the only vertex cancels
       cancel(): void;
@@ -456,7 +456,7 @@ Expected: FAIL, modules not found.
       take(): PolygonDraft | null;
   }
   ```
-- [ ] **Step 1: Write the failing tests** — screen distance is image distance × `scale`: `shouldAddTracePoint([0,0],[24,0],0.5)` → true, `([0,0],[23,0],0.5)` → false; `isOnFirstVertex` at 8 and 9 screen px; `doesTraceClose` false for a trace that never left the radius; `removeLastVertex` on one vertex leaves `draft === null`; `take` clears.
+- [ ] **Step 1: Write the failing tests** — screen distance is image distance × `scale`: `shouldAddTracePoint([0,0],[24,0],0.5)` → true, `([0,0],[23,0],0.5)` → false; `isOnFirstVertex` at 8 and 9 screen px; `doesTraceClose` false for a trace that never left the radius; `removeLastVertex` on one vertex leaves `draft === null`; `take` clears; `start` stores the `sampleId`.
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Commit** — `feat: add the polygon draft store and draft geometry`
 
@@ -472,12 +472,12 @@ Expected: FAIL, modules not found.
 - Consumes: Task 4.1, `usePendingBoxClass().requestClass(bbox)`, `useStickyClassName`, `createLabelIdLookup`, `useCreateAnnotation`, `addAnnotationCreateToUndoStack` (with `redoWith`), `isAnnotationSourceBlocked`, `SampleAnnotationRect` (interaction rect), `getPartsBox`, `clampPoint`.
 - Produces: `PolygonDrawLayer` props `{ sample: { width; height; annotations }; sampleId; collectionId; scale; drawerStrokeColor; refetch; interactionRect (bindable); onCreatePendingChange?: (change: PendingChange) => void }`.
   Behaviour:
-  - `d3-drag` on the interaction rect. Start: no draft → `start(clampPoint(p))`, `setAnnotationId(null)`, `cancelPendingBoxClass()`, fire `annotation_draw_started` (tool `'polygon'`). Draft and `isOnFirstVertex && canClosePolygon` → close. Else `addVertex`. Drag: `addVertex` when `shouldAddTracePoint`. End: close if `doesTraceClose`.
+  - `d3-drag` on the interaction rect. Start: no draft → `start(clampPoint(p), sampleId, null)`, `setAnnotationId(null)`, `cancelPendingBoxClass()`, fire `annotation_draw_started` (tool `'polygon'`). Draft and `isOnFirstVertex && canClosePolygon` → close. Else `addVertex`. Drag: `addVertex` when `shouldAddTracePoint`. End: close if `doesTraceClose`.
   - `context.isDrawing` is `true` while the layer is mounted and a draft exists; set `false` on destroy. (The navigation arrows then block, the card hides, other annotations fade. During a Space pan the layer is unmounted, so pan works.)
   - Keys, window capture phase, only while a draft exists: Enter → close if `canClosePolygon`; Backspace → `removeLastVertex`; Esc → `cancel`. Each `preventDefault()` + `stopPropagation()`.
   - Close: `take()`; class = sticky class, else `requestClass(getPartsBox([vertices]))`; `null` → drop. Create `{ parent_sample_id, annotation_type: AnnotationType.POLYGON, annotation_label_id, annotation_collection_name: annotationSource ?? undefined, polygons: [vertices] }`. Keep the pending shape until the refetch has the annotation; then select it (`setAnnotationId`, `setLastCreatedAnnotationId`) unless a newer draft started. Error: the box's toast text and `getCreateLabelErrorMessage`.
   - Preview: closed edges in `drawerStrokeColor`, width 2, non-scaling; edge to the mouse, snapped to the first vertex when a click would close; vertex dots `r = DRAFT_VERTEX_RADIUS_PX / scale`; first vertex white when a click would close, else filled. Cursor: `pointer` when a click would close, else `crosshair`.
-  - `$effect` on `sampleId` → `cancel()`.
+  - `$effect` on `sampleId`: `cancel()` only if `$draft` exists and `$draft.sampleId !== sampleId`. The effect also runs on mount, so a plain `cancel()` would drop the draft after every Space pan. The ID check also drops a draft left on another frame when the user navigated during a pan (the arrows work then, because the unmounted layer sets `isDrawing` to `false`).
 
 - [ ] **Step 1: Write the failing tests** (fire pointer events on the interaction rect; mock create hooks):
   - `three clicks and Enter create one polygon with the sticky class` — `createAnnotation` input `polygons: [[p1, p2, p3]]`, `annotation_type: 'polygon'`.
@@ -489,6 +489,8 @@ Expected: FAIL, modules not found.
   - `fires annotation_draw_started once per polygon`
   - `the first vertex turns white when a click would close`
   - `a vertex placed outside the image is clamped`
+  - `remounting with the same sample keeps the draft` — unmount, mount again with the same `sampleId`: vertices unchanged.
+  - `mounting with another sample cancels the draft` — unmount, mount with a different `sampleId`: `draft === null`.
 - [ ] **Step 2–4: Run failing, implement, run passing** (including the moved `createLabelIdLookup` and `usePendingShapes` tests), then `make static-checks`.
 - [ ] **Step 5: Commit** — `feat: add the polygon draw layer`
 
