@@ -118,12 +118,18 @@ export const coco80Classes: ConfusionMatrix = (() => {
     return matrix(coco80RealLabels, counts);
 })();
 
-// Index `n` is the sentinel row and column for unmatched annotations.
-function coco80Count(i: number, j: number, n: number, rng: () => number): number {
-    if (i === n && j === n) return 0;
-    if (i === j) return 10 + Math.floor(rng() * 300);
-    if (i === n || j === n) return sparseCount(rng, 0.6, 25);
-    if (Math.abs(i - j) <= 2) return sparseCount(rng, 0.5, 40);
+function coco80Count(
+    rowIndex: number,
+    colIndex: number,
+    sentinelIndex: number,
+    rng: () => number
+): number {
+    const isSentinelRow = rowIndex === sentinelIndex;
+    const isSentinelCol = colIndex === sentinelIndex;
+    if (isSentinelRow && isSentinelCol) return 0;
+    if (rowIndex === colIndex) return 10 + Math.floor(rng() * 300);
+    if (isSentinelRow || isSentinelCol) return sparseCount(rng, 0.6, 25);
+    if (Math.abs(rowIndex - colIndex) <= 2) return sparseCount(rng, 0.5, 40);
     return sparseCount(rng, 0.04, 8);
 }
 
