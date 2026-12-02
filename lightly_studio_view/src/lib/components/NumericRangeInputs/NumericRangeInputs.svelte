@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Input } from '$lib/components/ui/input';
     import { untrack } from 'svelte';
+    import NumericRangeEndpoint from './NumericRangeEndpoint.svelte';
 
     interface Props {
         label: string;
@@ -64,39 +64,22 @@
         pending = range;
         onValueCommit(range);
     };
-
-    const handleKeyDown = (event: KeyboardEvent, index: number) => {
-        if (event.isComposing) return;
-        if (event.key !== 'Enter' && event.key !== 'Escape') return;
-        event.preventDefault();
-        event.stopPropagation();
-        if (event.key === 'Escape') reset();
-        else commit(index);
-    };
 </script>
 
 <div class="grid grid-cols-2 gap-x-2 gap-y-1">
     {#each ['Min', 'Max'] as endpoint, index}
-        <div class="min-w-0 flex-1">
-            <label for="{id}-{index}" class="text-xs text-diffuse-foreground">{endpoint}</label>
-            <div class="flex items-center gap-1">
-                <Input
-                    id="{id}-{index}"
-                    type="text"
-                    inputmode={integer ? 'numeric' : 'decimal'}
-                    aria-label="{label} {index === 0 ? 'minimum' : 'maximum'}"
-                    aria-invalid={!!errors[index]}
-                    aria-describedby={errors[index] ? `${id}-${index}-error` : undefined}
-                    class="h-8 px-2"
-                    wrapperClass="min-w-0 flex-1"
-                    bind:value={drafts[index]}
-                    oninput={() => (dirty[index] = true)}
-                    onblur={() => commit(index)}
-                    onkeydown={(event) => handleKeyDown(event, index)}
-                />
-                {#if unit}<span class="text-xs text-diffuse-foreground">{unit}</span>{/if}
-            </div>
-        </div>
+        <NumericRangeEndpoint
+            id="{id}-{index}"
+            {label}
+            {endpoint}
+            {integer}
+            {unit}
+            bind:draft={drafts[index]}
+            bind:dirty={dirty[index]}
+            invalid={!!errors[index]}
+            onCommit={() => commit(index)}
+            onCancel={() => reset()}
+        />
     {/each}
     {#each errors as error, index}
         {#if error}

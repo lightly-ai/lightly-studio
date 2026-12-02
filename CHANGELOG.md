@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: Get the sample IDs of a query without the sample data with `query.iter_sample_ids()`.
 - After each undo or redo, a message in the corner names the action that was undone or redone.
 - Python SDK: Get the metric values of each sample of an evaluation run with `dataset.evaluate().sample_metrics(run_id=...)`.
+- Type the mask brush size in pixels, from 1 px up to 500 px.
 - Label video frames with the "Smart select", "Find all instances", and "Auto-label" tools in the frame details view, as you do on images.
 
 ### Changed
@@ -42,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - BREAKING: Python SDK: The annotations of `sample.annotations` no longer have `annotation_base`, `inner` and `get_object_session()`. Use `annotation.annotation_id` to get the annotation ID, and `annotation.start_time_s` and `annotation.end_time_s` to get the time range of a video annotation.
 
 ### Fixed
+- Numeric metadata filters display up to three decimal places. Focus a minimum or maximum field to see and edit its exact value.
 - Numeric filters accept rounded limits outside the data range. Press Enter or leave the field to use the exact dataset boundary.
 - The API reference sidebar shows full method names. In narrow windows, the documentation menu indents pages under their group headings.
 - Segmentation masks exported to COCO and YouTube-VIS are no longer marked as crowd annotations. COCO evaluation tools now use them instead of ignoring them. Crowd annotations from imported COCO files are also exported as non-crowd.
@@ -52,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: `ls.connect()` no longer changes the database schema of the server. If the database schema of the installed lightly-studio does not match the server, it stops with an error that tells you to install the matching version.
 - The frame details view of a rotated video, such as a portrait phone video, shows the frame and its annotations at the correct size.
 - Python SDK: A query with an annotation field outside its annotation query, for example `dataset.match(PolygonField.width > 20)`, raises an error. Before, it matched every sample. Wrap the field in its query, for example `PolygonQuery(PolygonField.width > 20)`.
+- The mask brush and eraser paint exact pixels with hard edges, and no longer leave blurry or partly erased pixels in the mask.
 
 ### Security
 - The GUI server no longer has an endpoint that sets cloud storage credentials without authentication.
