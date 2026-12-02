@@ -33,24 +33,19 @@ MIN_TEMPERATURE = 25
 MIN_CONFIDENCE = 0.9
 MIN_PRIORITY = 7
 MIN_CUSTOM_GPS_LAT = 40.8
+INDIVIDUAL_SAMPLE_COUNT = 5
 
 
-def load_existing_dataset() -> tuple[ls.ImageDataset, list[ImageSample]]:
-    """Load an existing dataset using DatasetLoader.
-
-    Returns:
-        Tuple of (dataset, samples).
-    """
+def load_existing_dataset() -> tuple[ls.ImageDataset, list[UUID]]:
+    """Load the image dataset and return its sample IDs for the bulk update."""
     print(" Loading existing dataset...")
 
     dataset = ls.ImageDataset.create()
     dataset.add_images_from_path(path=dataset_path)
 
-    # Get all samples from the dataset
-    samples = dataset.query().to_list()
-
-    print(f"✅ Loaded dataset with {len(samples)} samples")
-    return dataset, samples
+    sample_ids = list(dataset.query().iter_sample_ids())
+    print(f"✅ Loaded dataset with {len(sample_ids)} samples")
+    return dataset, sample_ids
 
 
 def add_bulk_metadata(dataset: ls.ImageDataset, sample_ids: list[UUID]) -> None:
@@ -103,8 +98,7 @@ def add_individual_metadata(samples: list[ImageSample]) -> None:
     """Add metadata to individual samples."""
     print("\n Adding individual metadata to specific samples...")
 
-    # Add metadata to first 5 samples individually
-    for i, sample in enumerate(samples[:5]):
+    for i, sample in enumerate(samples):
         print(f" Adding metadata to sample {sample.file_name} {sample.sample_id}...")
         # Add some specific metadata
         sample.metadata["special_metadata"] = f"sample_{i + 1}_special"
@@ -115,7 +109,7 @@ def add_individual_metadata(samples: list[ImageSample]) -> None:
             lon=-74.0060 + i * 0.1,
         )
 
-    print(f"✅ Added individual metadata to {min(5, len(samples))} samples")
+    print(f"✅ Added individual metadata to {len(samples)} samples")
 
 
 def demonstrate_bulk_metadata_filters(dataset: ls.ImageDataset) -> None:
@@ -301,13 +295,14 @@ def main() -> None:
         db_manager.connect(cleanup_existing=True)
 
         # Load existing dataset
-        dataset, samples = load_existing_dataset()
+        dataset, sample_ids = load_existing_dataset()
 
         # Add bulk metadata
-        add_bulk_metadata(dataset=dataset, sample_ids=[s.sample_id for s in samples])
+        add_bulk_metadata(dataset=dataset, sample_ids=sample_ids)
 
         # Add individual metadata
-        add_individual_metadata(samples)
+        samples = dataset.query()[:INDIVIDUAL_SAMPLE_COUNT].to_list()
+        add_individual_metadata(samples=samples)
 
         # Demonstrate different types of filtering
         demonstrate_bulk_metadata_filters(dataset)
