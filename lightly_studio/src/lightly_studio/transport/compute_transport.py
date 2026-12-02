@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Protocol
 from uuid import UUID
 
 from lightly_studio.models.evaluation_confusion_matrix import ConfusionMatrix
 from lightly_studio.models.evaluation_metrics import EvaluationMetrics
 from lightly_studio.models.evaluation_run import EvaluationRunView
+from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricView
 from lightly_studio.models.evaluation_task import EvaluationResult, EvaluationTask
 from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.sampling.sampling_config import SamplingConfig
@@ -69,6 +71,17 @@ class ComputeTransport(Protocol):
             limit: The maximum number of samples to sample from. None uses all.
         """
 
+    def sampling_by_ids(self, config: SamplingConfig, sample_ids: Sequence[UUID]) -> None:
+        """Sample from samples by ID and tag the result with the tag of `config`.
+
+        Only the local transport supports it. It is for the samples of a query that `sampling`
+        cannot send, for example a query of video frames.
+
+        Args:
+            config: The sampling config. It also sets the collection.
+            sample_ids: The samples to sample from.
+        """
+
     def evaluate(
         self,
         collection_id: UUID,
@@ -114,4 +127,13 @@ class ComputeTransport(Protocol):
         Raises:
             ValueError: If the collection does not exist, or the run does not exist in its dataset.
             NotImplementedError: If the task type of the run has no confusion matrix.
+        """
+
+    def get_evaluation_sample_metrics(
+        self, collection_id: UUID, run_id: UUID
+    ) -> list[EvaluationSampleMetricView]:
+        """Get the per-sample metrics of an evaluation run of the dataset of a collection.
+
+        Raises:
+            ValueError: If the collection does not exist, or the run does not exist in its dataset.
         """

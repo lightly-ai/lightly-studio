@@ -80,7 +80,7 @@ def query_samples(session: Session, collection_id: UUID, request: SampleQueryReq
             session=session, query=query, request=request, query_hash=hash_
         )
     sample_ids = [image.sample_id for image in page]
-    included = _included_fields(session=session, sample_ids=sample_ids, include=request.include)
+    included = get_included_fields(session=session, sample_ids=sample_ids, include=request.include)
     records = [
         ImageSampleRecord(
             **image.model_dump(), collection_id=collection_id, **included[image.sample_id]
@@ -119,6 +119,18 @@ def get_images(
     query = _sorted_query(collection_id=collection_id, request=request)
     query = query.options(orm.contains_eager(ImageTable.sample))
     return list(session.exec(query.offset(request.offset).limit(limit)).all())
+
+
+def get_included_fields(
+    session: Session, sample_ids: Sequence[UUID], include: Sequence[SampleInclude]
+) -> dict[UUID, dict[str, Any]]:
+    """Get the record fields of the included data, for each sample ID."""
+    fields: dict[UUID, dict[str, Any]] = {sample_id: {} for sample_id in sample_ids}
+    for item in set(include):
+        values = _INCLUDE_LOADERS[item](session, sample_ids)
+        for sample_id in sample_ids:
+            fields[sample_id][item.value] = values[sample_id]
+    return fields
 
 
 def _keyset_page(
@@ -261,18 +273,6 @@ def _after(sort_columns: Sequence[_SortColumn], values: Sequence[Any]) -> Column
         beyond = sort_column.column > value if sort_column.ascending else sort_column.column < value
         clauses.append(and_(*equal, beyond))
     return or_(*clauses)
-
-
-def _included_fields(
-    session: Session, sample_ids: Sequence[UUID], include: Sequence[SampleInclude]
-) -> dict[UUID, dict[str, Any]]:
-    """Get the record fields of the included data, for each sample ID."""
-    fields: dict[UUID, dict[str, Any]] = {sample_id: {} for sample_id in sample_ids}
-    for item in set(include):
-        values = _INCLUDE_LOADERS[item](session, sample_ids)
-        for sample_id in sample_ids:
-            fields[sample_id][item.value] = values[sample_id]
-    return fields
 
 
 def _tag_names(session: Session, sample_ids: Sequence[UUID]) -> dict[UUID, list[str]]:

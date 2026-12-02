@@ -5,8 +5,10 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, Depends, Path
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.annotation.object_track import (
@@ -36,6 +38,7 @@ def get_tracks(
 @tracks_router.patch(
     "/tracks/{track_id}",
     response_model=TrackWithClassNameView,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
 )
 def update_parent_track(
     session: SessionDep,

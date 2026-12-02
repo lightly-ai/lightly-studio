@@ -14,7 +14,7 @@ from lightly_studio.models.annotation.annotation_base import (
 )
 from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.resolvers import collection_resolver, image_resolver, tag_resolver
-from lightly_studio.sampling import sample as sampling_file
+from lightly_studio.sampling import sampling_via_db
 from lightly_studio.sampling.mundig import Mundig
 from lightly_studio.sampling.sample import Sampling
 from lightly_studio.sampling.sampling_config import (
@@ -33,23 +33,23 @@ from tests.sampling import helpers_sampling
 
 class TestSampling:
     def test_diverse__embedding_model_name_unspecified(
-        self, db_session: Session, mocker: MockerFixture
+        self, persistent_session: Session, mocker: MockerFixture
     ) -> None:
         collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
-            session=db_session, n_samples=20, embedding_model_names=["embedding_model_1"]
+            session=persistent_session, n_samples=20, embedding_model_names=["embedding_model_1"]
         )
-        collection_table = collection_resolver.get_by_id(db_session, collection_id)
+        collection_table = collection_resolver.get_by_id(persistent_session, collection_id)
         assert collection_table is not None
-        query = DatasetQuery(collection_table, db_session)
-        spy_sampling_via_db = mocker.spy(sampling_file, "sampling_via_database")
+        query = DatasetQuery(dataset=collection_table)
+        spy_sampling_via_db = mocker.spy(sampling_via_db, "sampling_via_database")
 
         query.sampling().diverse(n_samples_to_select=3, sampling_result_tag_name="diverse_sampling")
 
         expected_sample_ids = [
-            sample.sample_id for sample in DatasetQuery(collection_table, db_session)
+            sample.sample_id for sample in DatasetQuery(dataset=collection_table)
         ]
         spy_sampling_via_db.assert_called_once_with(
-            session=db_session,
+            session=persistent_session,
             config=SamplingConfig(
                 collection_id=collection_id,
                 n_samples_to_select=3,
@@ -66,31 +66,31 @@ class TestSampling:
     ) -> None:
         dataset = VideoDataset.create(name="video_dataset")
         create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path="/data/a.mp4", duration_s=1.0, fps=3.0),
         )
         create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path="/data/b.mp4", duration_s=1.0, fps=2.0),
         )
         frames = dataset.frames()
         embedding_model = helpers_resolvers.create_embedding_model(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=frames.collection_id,
             embedding_model_name="embedding_model_1",
             set_as_default=True,
         )
         for i, frame in enumerate(frames):
             helpers_resolvers.create_sample_embedding(
-                session=dataset.session,
+                session=db_manager.persistent_session(),
                 sample_id=frame.sample_id,
                 embedding_model_id=embedding_model.embedding_model_id,
                 embedding=[i, i],
             )
 
-        spy_sampling_via_db = mocker.spy(sampling_file, "sampling_via_database")
+        spy_sampling_via_db = mocker.spy(sampling_via_db, "sampling_via_database")
 
         frames.query().sampling().diverse(
             n_samples_to_select=2,
@@ -99,7 +99,7 @@ class TestSampling:
 
         expected_sample_ids = [frame.sample_id for frame in frames]
         spy_sampling_via_db.assert_called_once_with(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             config=SamplingConfig(
                 collection_id=frames.collection_id,
                 n_samples_to_select=2,
@@ -116,26 +116,26 @@ class TestSampling:
     ) -> None:
         dataset = VideoDataset.create(name="video_dataset_sequences")
         create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path="/data/a.mp4", duration_s=1.0, fps=4.0),
         )
         frames = dataset.frames()
         embedding_model = helpers_resolvers.create_embedding_model(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=frames.collection_id,
             embedding_model_name="embedding_model_1",
             set_as_default=True,
         )
         for i, frame in enumerate(frames):
             helpers_resolvers.create_sample_embedding(
-                session=dataset.session,
+                session=db_manager.persistent_session(),
                 sample_id=frame.sample_id,
                 embedding_model_id=embedding_model.embedding_model_id,
                 embedding=[i, i],
             )
 
-        spy_sampling_via_db = mocker.spy(sampling_file, "sampling_via_database")
+        spy_sampling_via_db = mocker.spy(sampling_via_db, "sampling_via_database")
 
         frames.query().sampling().diverse(
             n_samples_to_select=4,
@@ -145,7 +145,7 @@ class TestSampling:
 
         expected_sample_ids = [frame.sample_id for frame in frames]
         spy_sampling_via_db.assert_called_once_with(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             config=SamplingConfig(
                 collection_id=frames.collection_id,
                 n_samples_to_select=4,
@@ -157,15 +157,15 @@ class TestSampling:
         )
 
     def test_diverse__embedding_model_name_specified(
-        self, db_session: Session, mocker: MockerFixture
+        self, persistent_session: Session, mocker: MockerFixture
     ) -> None:
         collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
-            session=db_session, n_samples=20, embedding_model_names=["embedding_model_1"]
+            session=persistent_session, n_samples=20, embedding_model_names=["embedding_model_1"]
         )
-        collection_table = collection_resolver.get_by_id(db_session, collection_id)
+        collection_table = collection_resolver.get_by_id(persistent_session, collection_id)
         assert collection_table is not None
-        query = DatasetQuery(collection_table, db_session)
-        spy_sampling_via_db = mocker.spy(sampling_file, "sampling_via_database")
+        query = DatasetQuery(dataset=collection_table)
+        spy_sampling_via_db = mocker.spy(sampling_via_db, "sampling_via_database")
 
         query.sampling().diverse(
             n_samples_to_select=3,
@@ -174,10 +174,10 @@ class TestSampling:
         )
 
         expected_sample_ids = [
-            sample.sample_id for sample in DatasetQuery(collection_table, db_session)
+            sample.sample_id for sample in DatasetQuery(dataset=collection_table)
         ]
         spy_sampling_via_db.assert_called_once_with(
-            session=db_session,
+            session=persistent_session,
             config=SamplingConfig(
                 collection_id=collection_id,
                 n_samples_to_select=3,
@@ -187,13 +187,13 @@ class TestSampling:
             input_sample_ids=expected_sample_ids,
         )
 
-    def test_diverse__preselected_tag_name(self, db_session: Session) -> None:
+    def test_diverse__preselected_tag_name(self, persistent_session: Session) -> None:
         collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
-            session=db_session, n_samples=10, embedding_model_names=["embedding_model_1"]
+            session=persistent_session, n_samples=10, embedding_model_names=["embedding_model_1"]
         )
-        collection_table = collection_resolver.get_by_id(db_session, collection_id)
+        collection_table = collection_resolver.get_by_id(persistent_session, collection_id)
         assert collection_table is not None
-        query = DatasetQuery(collection_table, db_session)
+        query = DatasetQuery(dataset=collection_table)
 
         query.sampling().diverse(
             n_samples_to_select=2,
@@ -211,7 +211,7 @@ class TestSampling:
 
         tags = {
             tag_name: tag_resolver.get_by_name(
-                session=db_session,
+                session=persistent_session,
                 tag_name=tag_name,
                 collection_id=collection_id,
             )
@@ -220,7 +220,7 @@ class TestSampling:
         assert all(tag is not None for tag in tags.values())
         batches = {
             tag_name: tag_resolver.get_sample_ids_by_tag_id(
-                session=db_session,
+                session=persistent_session,
                 tag_id=tag.tag_id,
             )
             for tag_name, tag in tags.items()
@@ -232,27 +232,27 @@ class TestSampling:
         assert set(batches["first_batch"]) < set(batches["second_batch"])
         assert set(batches["second_batch"]) == set(batches["single_batch"])
 
-    def test_annotation_balancing(self, db_session: Session, mocker: MockerFixture) -> None:
+    def test_annotation_balancing(self, persistent_session: Session, mocker: MockerFixture) -> None:
         collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
-            session=db_session, n_samples=5, embedding_model_names=["embedding_model_1"]
+            session=persistent_session, n_samples=5, embedding_model_names=["embedding_model_1"]
         )
-        collection_table = collection_resolver.get_by_id(db_session, collection_id)
+        collection_table = collection_resolver.get_by_id(persistent_session, collection_id)
         assert collection_table is not None
 
         dummy_label = helpers_resolvers.create_annotation_label(
-            session=db_session, root_collection_id=collection_id, label_name="test-label"
+            session=persistent_session, root_collection_id=collection_id, label_name="test-label"
         )
 
         all_samples = image_resolver.get_all_by_collection_id(
-            session=db_session, pagination=None, collection_id=collection_id
+            session=persistent_session, pagination=None, collection_id=collection_id
         ).samples
 
         sample_id = all_samples[0].sample_id
 
-        query = DatasetQuery(collection_table, db_session)
+        query = DatasetQuery(dataset=collection_table)
 
         helpers_resolvers.create_annotations(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection_id,
             annotations=[
                 AnnotationDetails(
@@ -263,7 +263,7 @@ class TestSampling:
             ],
         )
 
-        spy_sampling_via_db = mocker.spy(sampling_file, "sampling_via_database")
+        spy_sampling_via_db = mocker.spy(sampling_via_db, "sampling_via_database")
 
         query.sampling().annotation_balancing(
             n_samples_to_select=5,
@@ -274,7 +274,7 @@ class TestSampling:
         expected_sample_ids = [sample.sample_id for sample in all_samples]
 
         spy_sampling_via_db.assert_called_once_with(
-            session=db_session,
+            session=persistent_session,
             config=SamplingConfig(
                 collection_id=collection_id,
                 n_samples_to_select=5,
@@ -284,19 +284,19 @@ class TestSampling:
             input_sample_ids=expected_sample_ids,
         )
 
-    def test_metadata_balancing(self, db_session: Session, mocker: MockerFixture) -> None:
+    def test_metadata_balancing(self, persistent_session: Session, mocker: MockerFixture) -> None:
         collection_id = helpers_sampling.fill_db_with_samples_and_metadata(
-            session=db_session,
+            session=persistent_session,
             metadata=["sunny", "sunny", "rainy"],
             metadata_key="weather",
         )
-        collection_table = collection_resolver.get_by_id(db_session, collection_id)
+        collection_table = collection_resolver.get_by_id(persistent_session, collection_id)
         assert collection_table is not None
         all_samples = image_resolver.get_all_by_collection_id(
-            session=db_session, pagination=None, collection_id=collection_id
+            session=persistent_session, pagination=None, collection_id=collection_id
         ).samples
-        query = DatasetQuery(collection_table, db_session)
-        spy_sampling_via_db = mocker.spy(sampling_file, "sampling_via_database")
+        query = DatasetQuery(dataset=collection_table)
+        spy_sampling_via_db = mocker.spy(sampling_via_db, "sampling_via_database")
 
         query.sampling().metadata_balancing(
             n_samples_to_select=2,
@@ -306,7 +306,7 @@ class TestSampling:
         )
 
         spy_sampling_via_db.assert_called_once_with(
-            session=db_session,
+            session=persistent_session,
             config=SamplingConfig(
                 collection_id=collection_id,
                 n_samples_to_select=2,
@@ -318,14 +318,14 @@ class TestSampling:
             input_sample_ids=[sample.sample_id for sample in all_samples],
         )
 
-    def test_metadata_weighting(self, db_session: Session, mocker: MockerFixture) -> None:
+    def test_metadata_weighting(self, persistent_session: Session, mocker: MockerFixture) -> None:
         collection_id = helpers_sampling.fill_db_with_samples_and_metadata(
-            session=db_session, metadata=[16.0, 50.0, 35.0], metadata_key="speed"
+            session=persistent_session, metadata=[16.0, 50.0, 35.0], metadata_key="speed"
         )
-        collection_table = collection_resolver.get_by_id(db_session, collection_id)
+        collection_table = collection_resolver.get_by_id(persistent_session, collection_id)
         assert collection_table is not None
-        query = DatasetQuery(collection_table, db_session)
-        spy_sampling_via_db = mocker.spy(sampling_file, "sampling_via_database")
+        query = DatasetQuery(dataset=collection_table)
+        spy_sampling_via_db = mocker.spy(sampling_via_db, "sampling_via_database")
         spy_mundig_add_weighting = mocker.spy(Mundig, "add_weighting")
 
         query.sampling().metadata_weighting(
@@ -335,10 +335,10 @@ class TestSampling:
         )
 
         expected_sample_ids = [
-            sample.sample_id for sample in DatasetQuery(collection_table, db_session)
+            sample.sample_id for sample in DatasetQuery(dataset=collection_table)
         ]
         spy_sampling_via_db.assert_called_once_with(
-            session=db_session,
+            session=persistent_session,
             config=SamplingConfig(
                 collection_id=collection_id,
                 n_samples_to_select=2,
@@ -351,13 +351,13 @@ class TestSampling:
             self=mocker.ANY, weights=[16.0, 50.0, 35.0], strength=1.0
         )
 
-    def test_metadata_weighting__non_numeric_raises(self, db_session: Session) -> None:
+    def test_metadata_weighting__non_numeric_raises(self, persistent_session: Session) -> None:
         collection_id = helpers_sampling.fill_db_with_samples_and_metadata(
-            session=db_session, metadata=["fast", "slow", "medium"], metadata_key="speed"
+            session=persistent_session, metadata=["fast", "slow", "medium"], metadata_key="speed"
         )
-        collection_table = collection_resolver.get_by_id(db_session, collection_id)
+        collection_table = collection_resolver.get_by_id(persistent_session, collection_id)
         assert collection_table is not None
-        query = DatasetQuery(collection_table, db_session)
+        query = DatasetQuery(dataset=collection_table)
 
         with pytest.raises(ValueError, match="is not a number"):
             query.sampling().metadata_weighting(
@@ -373,12 +373,12 @@ class TestSampling:
     ) -> None:
         dataset = VideoDataset.create(name="video_dataset")
         create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path="/data/a.mp4", duration_s=1.0, fps=3.0),
         )
         create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path="/data/b.mp4", duration_s=1.0, fps=2.0),
         )
@@ -387,7 +387,7 @@ class TestSampling:
         for frame in frames:
             frame.metadata["score"] = float(frame.frame_number)
 
-        spy_sampling_via_db = mocker.spy(sampling_file, "sampling_via_database")
+        spy_sampling_via_db = mocker.spy(sampling_via_db, "sampling_via_database")
         spy_mundig_add_weighting = mocker.spy(Mundig, "add_weighting")
 
         query.sampling().metadata_weighting(
@@ -398,7 +398,7 @@ class TestSampling:
 
         expected_sample_ids = [frame.sample_id for frame in frames]
         spy_sampling_via_db.assert_called_once_with(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             config=SamplingConfig(
                 collection_id=frames.collection_id,
                 n_samples_to_select=2,
@@ -411,20 +411,20 @@ class TestSampling:
             self=mocker.ANY, weights=[0.0, 1.0, 2.0, 0.0, 1.0], strength=1.0
         )
 
-    def test_multi_strategies(self, db_session: Session, mocker: MockerFixture) -> None:
+    def test_multi_strategies(self, persistent_session: Session, mocker: MockerFixture) -> None:
         collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
-            session=db_session, n_samples=5, embedding_model_names=["model_1", "model_2"]
+            session=persistent_session, n_samples=5, embedding_model_names=["model_1", "model_2"]
         )
         helpers_sampling.fill_db_metadata(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection_id,
             metadata=[15.0, 47.0, 35.0, 18.0, 29.5],
             metadata_key="speed",
         )
-        collection_table = collection_resolver.get_by_id(db_session, collection_id)
+        collection_table = collection_resolver.get_by_id(persistent_session, collection_id)
         assert collection_table is not None
-        query = DatasetQuery(collection_table, db_session)
-        spy_sampling_via_db = mocker.spy(sampling_file, "sampling_via_database")
+        query = DatasetQuery(dataset=collection_table)
+        spy_sampling_via_db = mocker.spy(sampling_via_db, "sampling_via_database")
 
         query.sampling().multi_strategies(
             n_samples_to_select=3,
@@ -437,10 +437,10 @@ class TestSampling:
         )
 
         expected_sample_ids = [
-            sample.sample_id for sample in DatasetQuery(collection_table, db_session)
+            sample.sample_id for sample in DatasetQuery(dataset=collection_table)
         ]
         spy_sampling_via_db.assert_called_once_with(
-            session=db_session,
+            session=persistent_session,
             config=SamplingConfig(
                 collection_id=collection_id,
                 n_samples_to_select=3,
@@ -454,14 +454,14 @@ class TestSampling:
             input_sample_ids=expected_sample_ids,
         )
 
-    def test_subpart_diversity(self, db_session: Session, mocker: MockerFixture) -> None:
+    def test_subpart_diversity(self, persistent_session: Session, mocker: MockerFixture) -> None:
         collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
-            session=db_session, n_samples=5, embedding_model_names=["crop_model"]
+            session=persistent_session, n_samples=5, embedding_model_names=["crop_model"]
         )
-        collection_table = collection_resolver.get_by_id(db_session, collection_id)
+        collection_table = collection_resolver.get_by_id(persistent_session, collection_id)
         assert collection_table is not None
-        query = DatasetQuery(collection_table, db_session)
-        spy_sampling_via_db = mocker.spy(sampling_file, "sampling_via_database")
+        query = DatasetQuery(dataset=collection_table)
+        spy_sampling_via_db = mocker.spy(sampling_via_db, "sampling_via_database")
 
         query.sampling().subpart_diversity(
             n_samples_to_select=3,
@@ -469,10 +469,10 @@ class TestSampling:
         )
 
         expected_sample_ids = [
-            sample.sample_id for sample in DatasetQuery(collection_table, db_session)
+            sample.sample_id for sample in DatasetQuery(dataset=collection_table)
         ]
         spy_sampling_via_db.assert_called_once_with(
-            session=db_session,
+            session=persistent_session,
             config=SamplingConfig(
                 collection_id=collection_id,
                 n_samples_to_select=3,
@@ -483,23 +483,23 @@ class TestSampling:
         )
 
     def test_subpart_diversity__annotation_source(
-        self, db_session: Session, mocker: MockerFixture
+        self, persistent_session: Session, mocker: MockerFixture
     ) -> None:
         collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
-            session=db_session, n_samples=5, embedding_model_names=["crop_model"]
+            session=persistent_session, n_samples=5, embedding_model_names=["crop_model"]
         )
-        collection_table = collection_resolver.get_by_id(db_session, collection_id)
+        collection_table = collection_resolver.get_by_id(persistent_session, collection_id)
         assert collection_table is not None
         label = helpers_resolvers.create_annotation_label(
-            session=db_session,
+            session=persistent_session,
             root_collection_id=collection_id,
             label_name="obj",
         )
         all_samples = image_resolver.get_all_by_collection_id(
-            session=db_session, pagination=None, collection_id=collection_id
+            session=persistent_session, pagination=None, collection_id=collection_id
         ).samples
         annotations = helpers_resolvers.create_annotations(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection_id,
             annotations=[
                 AnnotationDetails(
@@ -511,8 +511,8 @@ class TestSampling:
             collection_name="my_source",
         )
         annotation_source_id = annotations[0].annotation_collection_id
-        query = DatasetQuery(collection_table, db_session)
-        mock_sampling_via_db = mocker.patch.object(sampling_file, "sampling_via_database")
+        query = DatasetQuery(dataset=collection_table)
+        mock_sampling_via_db = mocker.patch.object(sampling_via_db, "sampling_via_database")
 
         query.sampling().subpart_diversity(
             n_samples_to_select=3,
@@ -521,10 +521,10 @@ class TestSampling:
         )
 
         expected_sample_ids = [
-            sample.sample_id for sample in DatasetQuery(collection_table, db_session)
+            sample.sample_id for sample in DatasetQuery(dataset=collection_table)
         ]
         mock_sampling_via_db.assert_called_once_with(
-            session=db_session,
+            session=persistent_session,
             config=SamplingConfig(
                 collection_id=collection_id,
                 n_samples_to_select=3,
@@ -534,13 +534,15 @@ class TestSampling:
             input_sample_ids=expected_sample_ids,
         )
 
-    def test_subpart_diversity__annotation_source_not_found(self, db_session: Session) -> None:
+    def test_subpart_diversity__annotation_source_not_found(
+        self, persistent_session: Session
+    ) -> None:
         collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
-            session=db_session, n_samples=5, embedding_model_names=["crop_model"]
+            session=persistent_session, n_samples=5, embedding_model_names=["crop_model"]
         )
-        collection_table = collection_resolver.get_by_id(db_session, collection_id)
+        collection_table = collection_resolver.get_by_id(persistent_session, collection_id)
         assert collection_table is not None
-        query = DatasetQuery(collection_table, db_session)
+        query = DatasetQuery(dataset=collection_table)
 
         with pytest.raises(ValueError, match="'nonexistent'"):
             query.sampling().subpart_diversity(

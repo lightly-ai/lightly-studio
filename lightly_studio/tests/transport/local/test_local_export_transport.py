@@ -19,8 +19,8 @@ from lightly_studio.models.query_expr import (
     QueryExpr,
 )
 from lightly_studio.models.sample_query import SampleQueryRequest, SortKey
+from lightly_studio.services import image_export_service
 from lightly_studio.transport.export_transport import ExportTransport
-from lightly_studio.transport.local import local_export_transport
 from lightly_studio.transport.local.local_export_transport import LocalExportTransport
 from tests.helpers_resolvers import create_caption, create_collection, create_image
 
@@ -134,7 +134,7 @@ class TestLocalExportTransport:
         annotation_collection_id = uuid4()
         export_samples = mocker.MagicMock()
         mocker.patch.dict(
-            local_export_transport._IMAGE_EXPORTS,
+            image_export_service._IMAGE_EXPORTS,
             {ExportFormat.OBJECT_DETECTION_COCO: export_samples},
         )
 

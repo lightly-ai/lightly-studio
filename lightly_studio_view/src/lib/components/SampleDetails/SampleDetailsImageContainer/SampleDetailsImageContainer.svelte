@@ -273,6 +273,7 @@
     {#snippet toolbarContent()}
         {#if $isEditingMode}
             <SampleDetailsToolbar
+                {collectionId}
                 showSegmentationTool={shouldShowSegmentationToolInToolbar}
                 isPending={$isPending}
             />

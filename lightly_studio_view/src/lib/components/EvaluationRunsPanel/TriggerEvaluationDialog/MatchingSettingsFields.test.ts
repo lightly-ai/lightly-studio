@@ -1,17 +1,17 @@
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import ObjectDetectionConfigFields from './ObjectDetectionConfigFieldsTestWrapper.svelte';
+import MatchingSettingsFields from './MatchingSettingsFieldsTestWrapper.svelte';
 
-describe('ObjectDetectionConfigFields', () => {
+describe('MatchingSettingsFields', () => {
     it('renders the IoU threshold value formatted to two decimals', () => {
-        render(ObjectDetectionConfigFields, { props: { iouThreshold: 0.5 } });
+        render(MatchingSettingsFields, { props: { iouThreshold: 0.5 } });
 
         expect(screen.getByTestId('iou-threshold-value')).toHaveTextContent('0.50');
     });
 
     it('explains overlap matching with concise guidance', () => {
-        render(ObjectDetectionConfigFields);
+        render(MatchingSettingsFields);
         expect(screen.getByText('← Less overlap')).toBeInTheDocument();
         expect(screen.getByText('More overlap →')).toBeInTheDocument();
         expect(
@@ -27,7 +27,7 @@ describe('ObjectDetectionConfigFields', () => {
     });
 
     it('exposes the IoU slider bounds and step', () => {
-        render(ObjectDetectionConfigFields, { props: { iouThreshold: 0.45 } });
+        render(MatchingSettingsFields, { props: { iouThreshold: 0.45 } });
 
         const thumb = screen.getByRole('slider');
         expect(thumb).toHaveAttribute('aria-valuemin', '0');
@@ -37,7 +37,7 @@ describe('ObjectDetectionConfigFields', () => {
 
     it('steps the IoU threshold by 0.05 with the arrow keys', async () => {
         const user = userEvent.setup();
-        render(ObjectDetectionConfigFields, { props: { iouThreshold: 0.5 } });
+        render(MatchingSettingsFields, { props: { iouThreshold: 0.5 } });
 
         const thumb = screen.getByRole('slider');
         thumb.focus();
@@ -53,14 +53,14 @@ describe('ObjectDetectionConfigFields', () => {
     });
 
     it('renders the class-wise switch reflecting the checked state', () => {
-        render(ObjectDetectionConfigFields, { props: { classwise: true } });
+        render(MatchingSettingsFields, { props: { classwise: true } });
 
         expect(screen.getByTestId('classwise-switch')).toBeChecked();
     });
 
     it('toggles class-wise matching when the switch is clicked', async () => {
         const user = userEvent.setup();
-        render(ObjectDetectionConfigFields, { props: { classwise: true } });
+        render(MatchingSettingsFields, { props: { classwise: true } });
 
         await user.click(screen.getByTestId('classwise-switch'));
 

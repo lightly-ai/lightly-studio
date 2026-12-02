@@ -36,16 +36,14 @@ from lightly_studio.core.image.add_images import BrokenImageCollector
 from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.image.transport_image_dataset_evaluate import TransportImageDatasetEvaluate
 from lightly_studio.core.image.transport_image_dataset_export import TransportImageDatasetExport
+from lightly_studio.database import db_manager
 from lightly_studio.dataset import fsspec_lister
 from lightly_studio.embed import embed_samples
 from lightly_studio.evaluation.image_dataset_evaluate import ImageDatasetEvaluate
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
-from lightly_studio.resolvers import (
-    collection_resolver,
-    image_resolver,
-)
+from lightly_studio.resolvers import collection_resolver
 from lightly_studio.services import annotation_source_service
 from lightly_studio.transport import active_transport
 from lightly_studio.type_definitions import PathLike
@@ -111,27 +109,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         """
         if query is None:
             query = self.query()
-        return TransportImageDatasetExport(
-            session=self.session, dataset_id=self.dataset_id, query=query
-        )
-
-    def get_sample(self, sample_id: UUID) -> ImageSample:
-        """Get a single sample from the dataset by its ID.
-
-        Args:
-            sample_id: The UUID of the sample to retrieve.
-
-        Returns:
-            A single ImageSample object.
-
-        Raises:
-            IndexError: If no sample is found with the given sample_id.
-        """
-        sample = image_resolver.get_by_id(self.session, sample_id=sample_id)
-
-        if sample is None:
-            raise IndexError(f"No sample found for sample_id: {sample_id}")
-        return ImageSample(inner=sample)
+        return TransportImageDatasetExport(dataset_id=self.dataset_id, query=query)
 
     def add_images_from_path(
         self,
@@ -202,7 +180,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         )
         _log_missing_images(annotation_source=annotation_source, missing_paths=missing)
         _generate_embeddings_annotations(
-            session=self.session,
+            session=db_manager.persistent_session(),
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
@@ -276,7 +254,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             )
         _log_missing_images(annotation_source=annotation_source, missing_paths=missing)
         _generate_embeddings_annotations(
-            session=self.session,
+            session=db_manager.persistent_session(),
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
@@ -334,14 +312,14 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
                 source, or if it has child collections other than captions.
         """
         source = collection_resolver.get_annotation_source_by_name(
-            session=self.session,
+            session=db_manager.persistent_session(),
             dataset_collection_id=self.collection_id,
             name=annotation_source,
         )
         if source is None:
             raise ValueError(f"The dataset has no annotation source '{annotation_source}'.")
         return annotation_source_service.delete_annotation_source(
-            session=self.session,
+            session=db_manager.persistent_session(),
             dataset_collection_id=self.collection_id,
             annotation_source_id=source.collection_id,
         )
@@ -394,7 +372,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             embed=embed,
         )
         _generate_embeddings_annotations(
-            session=self.session,
+            session=db_manager.persistent_session(),
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
@@ -503,7 +481,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             embed=embed,
         )
         _generate_embeddings_annotations(
-            session=self.session,
+            session=db_manager.persistent_session(),
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
@@ -588,7 +566,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             tag_depth=tag_depth,
         )
         _generate_embeddings_annotations(
-            session=self.session,
+            session=db_manager.persistent_session(),
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
@@ -721,7 +699,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             embed=embed,
         )
         _generate_embeddings_annotations(
-            session=self.session,
+            session=db_manager.persistent_session(),
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
@@ -761,7 +739,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             raise FileNotFoundError(f"COCO caption json file not found: '{annotations_json}'")
 
         created_sample_ids = add_images.load_into_dataset_from_coco_captions(
-            session=self.session,
+            session=db_manager.persistent_session(),
             ingestion=active_transport.get_transport().ingestion,
             root_collection_id=self.collection_id,
             annotations_json=annotations_json,
@@ -793,7 +771,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         if query is None:
             query = self.query()
         return TransportImageDatasetEvaluate(
-            session=self.session, collection_id=self.collection_id, query=query
+            session=db_manager.persistent_session(), collection_id=self.collection_id, query=query
         )
 
 

@@ -7,6 +7,7 @@ import {
     useGlobalStorage
 } from '$lib/hooks';
 import { addAnnotationMoveToUndoStack } from '$lib/services/addAnnotationMoveToUndoStack';
+import { buildAnnotationShapeInput } from '$lib/services/buildAnnotationShapeInput';
 import { toast } from 'svelte-sonner';
 
 /**
@@ -45,16 +46,18 @@ export const useMoveAnnotationByCopy = (getCollectionId: () => string) => {
             annotation_type: annotation.annotation_type,
             annotation_collection_name: sourceName,
             parent_sample_id: annotation.parent_sample_id,
-            ...annotation.object_detection_details,
-            ...annotation.segmentation_details,
-            polygons: annotation.polygon_details?.polygons
+            ...buildAnnotationShapeInput(annotation)
         };
         isMoving = true;
         try {
             return await copyThenDelete({
                 annotation,
                 copyInput,
-                originalInput: { ...copyInput, annotation_collection_name: originalSource.name },
+                originalInput: {
+                    ...copyInput,
+                    annotation_collection_name: originalSource.name,
+                    object_track_id: annotation.object_track_id
+                },
                 refetch
             });
         } finally {
@@ -92,10 +95,12 @@ export const useMoveAnnotationByCopy = (getCollectionId: () => string) => {
         addAnnotationMoveToUndoStack({
             copy,
             original: isOriginalDeleted ? originalInput : null,
+            copyInput,
             originalId: annotation.sample_id,
             addReversibleAction,
             createAnnotation,
-            deleteAnnotation,
+            deleteAnnotation: (annotationId, annotationType, options) =>
+                deleteAnnotation(annotationId, annotationType, undefined, options),
             refetch
         });
         return copy.sample_id;

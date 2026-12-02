@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum
-from typing import Any, Self
+from typing import Any, Literal, Self, TypeAlias
 from uuid import UUID
 
 import pydantic
@@ -12,8 +12,10 @@ from pydantic import BaseModel
 
 from lightly_studio.models.annotation.annotation_base import AnnotationView
 from lightly_studio.models.caption import CaptionView
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.query_expr import FieldRef, QueryExpr
 from lightly_studio.models.sort_direction import SortDirection
+from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 
 DEFAULT_PAGE_SIZE = 256
 MAX_PAGE_SIZE = 1000
@@ -98,18 +100,14 @@ class MetadataRecord(BaseModel):
     metadata_schema: dict[str, str] = {}
 
 
-class ImageSampleRecord(BaseModel):
-    """The fields of an image sample, without a database session.
+class SampleRecord(BaseModel):
+    """The fields of a sample, without a database session.
 
     Attributes:
         sample_id: The ID of the sample.
         collection_id: The ID of the collection of the sample.
         created_at: The creation time of the sample.
         updated_at: The time of the last change of the sample.
-        file_name: The file name of the image.
-        file_path_abs: The absolute path of the image file.
-        width: The image width in pixels.
-        height: The image height in pixels.
         tags: The sorted tag names. None if the query did not include tags.
         metadata: The metadata. None if the query did not include metadata.
         captions: The captions. None if the query did not include captions.
@@ -120,14 +118,85 @@ class ImageSampleRecord(BaseModel):
     collection_id: UUID
     created_at: datetime
     updated_at: datetime
-    file_name: str
-    file_path_abs: str
-    width: int
-    height: int
     tags: list[str] | None = None
     metadata: MetadataRecord | None = None
     captions: list[CaptionView] | None = None
     annotations: list[AnnotationView] | None = None
+
+
+class ImageSampleRecord(SampleRecord):
+    """The fields of an image sample, without a database session.
+
+    Attributes:
+        file_name: The file name of the image.
+        file_path_abs: The absolute path of the image file.
+        width: The image width in pixels.
+        height: The image height in pixels.
+    """
+
+    file_name: str
+    file_path_abs: str
+    width: int
+    height: int
+
+
+class VideoSampleRecord(SampleRecord):
+    """The fields of a video sample, without a database session.
+
+    Attributes:
+        file_name: The file name of the video.
+        file_path_abs: The absolute path of the video file.
+        width: The video width in pixels.
+        height: The video height in pixels.
+        duration_s: The video duration in seconds. None if it is not known.
+        fps: The frames per second of the video.
+    """
+
+    file_name: str
+    file_path_abs: str
+    width: int
+    height: int
+    duration_s: float | None = None
+    fps: float
+
+
+class VideoFrameSampleRecord(SampleRecord):
+    """The fields of a video frame sample, without a database session.
+
+    Attributes:
+        frame_number: The frame number in the parent video.
+        frame_timestamp_s: The presentation timestamp of the frame in seconds.
+        frame_timestamp_pts: The presentation timestamp in the time base of the video.
+        rotation_deg: The rotation of the encoded frame in degrees: 0, 90, 180 or 270.
+        video: The parent video, without included data.
+    """
+
+    frame_number: int
+    frame_timestamp_s: float
+    frame_timestamp_pts: int
+    rotation_deg: int
+    video: VideoSampleRecord
+
+
+class GroupSampleRecord(SampleRecord):
+    """The fields of a group sample, without a database session."""
+
+
+class McapSampleRecord(SampleRecord):
+    """The fields of an MCAP sample, without a database session.
+
+    Attributes:
+        channel_id: The MCAP channel ID, unique in the source file.
+        log_time_ns: The MCAP log time in nanoseconds.
+        capture_timestamp_ns: The capture time of the sensor in nanoseconds.
+        keyframe_log_time_ns: The log time of the keyframe to seek to before decoding. None if
+            the channel has no keyframes.
+    """
+
+    channel_id: int
+    log_time_ns: int
+    capture_timestamp_ns: int
+    keyframe_log_time_ns: int | None = None
 
 
 class SamplePage(BaseModel):
@@ -140,3 +209,44 @@ class SamplePage(BaseModel):
 
     samples: list[ImageSampleRecord]
     next_cursor: str | None = None
+
+
+AnySampleRecord: TypeAlias = (
+    ImageSampleRecord
+    | VideoSampleRecord
+    | VideoFrameSampleRecord
+    | GroupSampleRecord
+    | McapSampleRecord
+)
+"""The record of a sample of any sample type that has records."""
+
+RecordSampleType: TypeAlias = Literal[
+    SampleType.IMAGE, SampleType.VIDEO, SampleType.VIDEO_FRAME, SampleType.GROUP, SampleType.MCAP
+]
+"""A sample type that has records."""
+
+
+class SampleBatchGetRequest(BaseModel):
+    """The samples of one sample type to get by ID.
+
+    Attributes:
+        sample_type: The type of the samples. Only the sample types that have records are valid.
+        sample_ids: The IDs of the samples.
+        include: The related data to return with each sample.
+    """
+
+    sample_type: RecordSampleType
+    sample_ids: list[UUID] = pydantic.Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
+    include: list[SampleInclude] = []
+
+
+class SampleBatchGetResponse(BaseModel):
+    """The samples of a batch get by ID.
+
+    Attributes:
+        samples: The samples in the order of `sample_ids`. An ID that is two times in
+            `sample_ids` gives two samples. IDs without a sample of the type are not in the
+            result.
+    """
+
+    samples: list[AnySampleRecord]

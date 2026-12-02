@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from uuid import UUID
 
 from lightly_studio.database import db_manager
@@ -11,6 +11,7 @@ from lightly_studio.models.collection import SampleType
 from lightly_studio.models.evaluation_confusion_matrix import ConfusionMatrix
 from lightly_studio.models.evaluation_metrics import EvaluationMetrics
 from lightly_studio.models.evaluation_run import EvaluationRunView
+from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricView
 from lightly_studio.models.evaluation_task import EvaluationResult, EvaluationTask
 from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.resolvers import collection_resolver, tag_resolver
@@ -77,6 +78,14 @@ class LocalComputeTransport:
             session=session, config=config, input_sample_ids=input_sample_ids
         )
 
+    def sampling_by_ids(self, config: SamplingConfig, sample_ids: Sequence[UUID]) -> None:
+        """Sample from samples by ID and tag the result with the tag of `config`."""
+        sampling_via_db.sampling_via_database(
+            session=db_manager.persistent_session(),
+            config=config,
+            input_sample_ids=list(sample_ids),
+        )
+
     def evaluate(
         self,
         collection_id: UUID,
@@ -123,6 +132,12 @@ class LocalComputeTransport:
     def get_evaluation_metrics(self, collection_id: UUID, run_id: UUID) -> EvaluationMetrics:
         """Get the aggregate metrics of an evaluation run of the dataset of a collection."""
         return _evaluation_of_dataset(collection_id=collection_id).metrics(run_id=run_id)
+
+    def get_evaluation_sample_metrics(
+        self, collection_id: UUID, run_id: UUID
+    ) -> list[EvaluationSampleMetricView]:
+        """Get the per-sample metrics of an evaluation run of the dataset of a collection."""
+        return _evaluation_of_dataset(collection_id=collection_id).sample_metrics(run_id=run_id)
 
 
 def _evaluation_of_dataset(collection_id: UUID) -> ImageDatasetEvaluate:

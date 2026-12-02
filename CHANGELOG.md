@@ -8,25 +8,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Redo undone annotation edits with the new Redo button or with Cmd/Ctrl+Shift+Z or Ctrl+Y. Brush and eraser strokes can still only be undone.
 - Switch cameras in the enlarged camera view of the point cloud workspace with `[` / `]` (configurable in Settings → Shortcuts), also during playback, and press 1–9 to open a camera. The open camera is kept in the URL.
 - Press `Q` and `C` to choose the select and create cuboid tools in the point cloud workspace (configurable in Settings → Shortcuts). In edit mode, press Delete or Backspace to delete the selected cuboid. Settings → Shortcuts now lists all point cloud shortcuts.
 - Show or hide the panels of the 3D workspace with toggles in its header. Dock the orthographic views and the camera strip below or to the right of the 3D scene with the dock button in their panel header.
 - Lock or unlock all annotations of a sample at once in edit mode, from the Annotations panel header or from the header of each annotation source.
 - Python SDK: Add polygon annotations from COCO and YOLO with `annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION`.
+- Start an instance segmentation evaluation in the GUI and set its minimum overlap (IoU) and class matching.
+- The GUI shows the outline and fill of polygon annotations instead of their bounding boxes.
+- Python SDK: Change the tags, metadata, captions, annotations and fields of many samples with few requests in a `with dataset.batch():` block. This makes loops over samples faster.
+- Python SDK: Log a warning when a loop sends many single sample writes to a remote server. The warning suggests a `with dataset.batch():` block.
+- Python SDK: Get the sample IDs of a query without the sample data with `query.iter_sample_ids()`.
+- After each undo or redo, a message in the corner names the action that was undone or redone.
+- Python SDK: Get the metric values of each sample of an evaluation run with `dataset.evaluate().sample_metrics(run_id=...)`.
 
 ### Changed
 - Segmentation evaluation reports an error for annotation sources with polygons.
-- BREAKING: Python SDK: COCO instance segmentation loads polygons as polygon annotations with their vertices, not as segmentation masks with only a box. Query them with `PolygonQuery` instead of `SegmentationMaskQuery`; the GUI shows them as boxes for now.
+- BREAKING: Python SDK: A sample keeps the tags, metadata, captions and fields, such as `width`, that it read. To see changes from other sample objects or bulk methods, run a new query.
+- BREAKING: Python SDK: COCO instance segmentation loads polygons as polygon annotations with their vertices, not as segmentation masks with only a box. Query them with `PolygonQuery` instead of `SegmentationMaskQuery`.
+- BREAKING: Python SDK: `VideoFrameDataset.get_sample()` raises `IndexError` for an unknown sample ID, as the other datasets do. Catch `IndexError` instead of `NoResultFound`.
 
 ### Deprecated
 - Python SDK: `annotation_type` in the COCO methods. Use `annotation_task` instead.
 - Python SDK: `DatasetQuery.filter_by_sample_ids`. It will be removed in a future version.
+- Python SDK: The `session` argument of `DatasetQuery`. It has no effect. Use `dataset.query()` to create a query.
+- Python SDK: `sample.sample_table` and `sample.get_object_session()`. Use the properties and methods of the sample, for example `sample.tags` and `sample.annotations`.
+- Python SDK: `dataset.session`. Use the methods of the dataset, for example `dataset.query()`.
 
 ### Removed
+- BREAKING: Python SDK: `ImageSample(inner=...)`, `VideoSample(inner=...)`, `VideoFrameSample(inner=...)`, `McapSample(inner=...)`, `GroupSample(inner=...)` and `sample.inner` of these samples. Get samples from a dataset query or with `dataset.get_sample()`, and MCAP samples from a group sample, for example `group_sample["lidar"]`. Then read their fields, for example `sample.width`.
+- BREAKING: Python SDK: `DatasetQuery.session`. Use the methods of the query and of its samples to read and change the data.
+- BREAKING: Python SDK: The annotations of `sample.annotations` no longer have `annotation_base`, `inner` and `get_object_session()`. Use `annotation.annotation_id` to get the annotation ID, and `annotation.start_time_s` and `annotation.end_time_s` to get the time range of a video annotation.
 
 ### Fixed
 - Segmentation masks exported to COCO and YouTube-VIS are no longer marked as crowd annotations. COCO evaluation tools now use them instead of ignoring them. Crowd annotations from imported COCO files are also exported as non-crowd.
 - COCO import reads RLE segmentation masks that are not marked as crowd annotations.
+- Diversity, deduplication and similarity sampling no longer tag the wrong images when some images have no embedding. Those images are left out, and a warning gives their count.
+- Typicality and similarity sampling in the GUI no longer fail with "is not a number" when some images have no embedding. Those images are left out.
+- After sampling in the GUI, a message says how many samples were left out because they have no embedding.
+- Python SDK: `ls.connect()` no longer changes the database schema of the server. If the database schema of the installed lightly-studio does not match the server, it stops with an error that tells you to install the matching version.
 - Python SDK: A query with an annotation field outside its annotation query, for example `dataset.match(PolygonField.width > 20)`, raises an error. Before, it matched every sample. Wrap the field in its query, for example `PolygonQuery(PolygonField.width > 20)`.
 
 ### Security

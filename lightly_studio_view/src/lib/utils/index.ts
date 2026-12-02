@@ -14,6 +14,7 @@ export * from './shadcn';
 export * from './isInputElement';
 export * from './isTextInputTarget';
 export * from './isOverlayTarget';
+export * from './getHistoryShortcut';
 export * from './keyPress';
 export * from './shouldShowBoundingBoxForAnnotation';
 export * from './navigation';
@@ -50,3 +51,4 @@ export {
 } from './colorConvert';
 export { trackAnnotationClassEvent, trackClassCreatedInPicker } from './trackAnnotationClassEvent';
 export { dimensionRanges, withFilterOverrides } from './gridFilter';
+export * from './normalizePolygonWinding';

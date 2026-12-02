@@ -19,6 +19,7 @@ import type { SuperpixelMaskEditor, SuperpixelStrokePreview } from '@lightly-ai/
 import { createSlicMaskEditor } from './createSlicMaskEditor';
 import { createSlicStroke } from './createSlicStroke';
 import { page } from '$app/state';
+import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
 import type { PendingChange } from '../pendingChange';
 
 interface SampleSlicRectProps {
@@ -87,7 +88,8 @@ export function useSlicInteraction(getProps: () => SampleSlicRectProps) {
             sample,
             annotations: sample.annotations,
             refetch,
-            deleteAnnotation,
+            deleteAnnotation: (annotationId, annotationType, options) =>
+                deleteAnnotation(annotationId, annotationType, undefined, options),
             requestLabel,
             onAnnotationCreated: () => {
                 if (sample.annotations.length === 0) refetchRootCollection();
@@ -162,8 +164,8 @@ export function useSlicInteraction(getProps: () => SampleSlicRectProps) {
                     selectedAnnotation,
                     // Wait for the class list, so an existing class does not count as missing.
                     labels.data ?? labels.refetch().then((result) => result.data),
-                    async (input: AnnotationUpdateInput) => {
-                        await annotationApi.updateAnnotation(input);
+                    async (input: AnnotationUpdateInput, options?: EditRequestOptions) => {
+                        await annotationApi.updateAnnotation(input, options);
                     },
                     annotationLabelContext.lockedAnnotationIds
                 );

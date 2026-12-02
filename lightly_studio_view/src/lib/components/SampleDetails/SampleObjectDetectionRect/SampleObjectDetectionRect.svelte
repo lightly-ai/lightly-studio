@@ -8,7 +8,7 @@
     import { toast } from 'svelte-sonner';
     import { select } from 'd3-selection';
     import { onDestroy } from 'svelte';
-    import type { AnnotationView } from '$lib/api/lightly_studio_local';
+    import type { AnnotationCreateInput, AnnotationView } from '$lib/api/lightly_studio_local';
     import { useCollectionWithChildren } from '$lib/hooks/useCollection/useCollection';
     import { page } from '$app/state';
     import { addAnnotationCreateToUndoStack } from '$lib/services/addAnnotationCreateToUndoStack';
@@ -173,6 +173,8 @@
 
     // `pendingToken` is the drawn box that stays on screen until the annotation is loaded.
     const createObjectDetectionAnnotation = async (bbox: BoundingBox, pendingToken: number) => {
+        // The view may move to another sample while the class is picked or looked up.
+        const parentSampleId = sampleId;
         const className = await getNewBoxClass(bbox);
         if (!className) {
             pendingBbox.clear(pendingToken);
@@ -180,17 +182,19 @@
         }
         const pendingOperation = startCreateBoundingBoxPending();
         try {
-            const newAnnotation = await createAnnotation({
-                parent_sample_id: sampleId,
+            const annotationLabelId = await getLabelId(className);
+            const input: AnnotationCreateInput = {
+                parent_sample_id: parentSampleId,
                 annotation_type: 'object_detection',
                 x: Math.round(bbox.x),
                 y: Math.round(bbox.y),
                 width: Math.round(bbox.width),
                 height: Math.round(bbox.height),
-                annotation_label_id: await getLabelId(className),
+                annotation_label_id: annotationLabelId,
                 annotation_collection_name: annotationLabelContext.annotationSource ?? undefined
-            });
-            onBoxCreated(newAnnotation, pendingToken);
+            };
+            const newAnnotation = await createAnnotation(input);
+            onBoxCreated(newAnnotation, input, pendingToken);
             toast.success('Annotation created successfully');
         } catch (error) {
             pendingBbox.clear(pendingToken);
@@ -224,14 +228,20 @@
         getDatasetId: () => datasetId
     });
 
-    const onBoxCreated = (newAnnotation: AnnotationView, pendingToken: number) => {
+    const onBoxCreated = (
+        newAnnotation: AnnotationView,
+        input: AnnotationCreateInput,
+        pendingToken: number
+    ) => {
         if (sample.annotations.length == 0) refetchRootCollection();
         pendingBbox.created(pendingToken, newAnnotation.sample_id);
         addAnnotationCreateToUndoStack({
             annotation: newAnnotation,
             addReversibleAction,
-            deleteAnnotation,
-            refetch
+            deleteAnnotation: (annotationId, annotationType, options) =>
+                deleteAnnotation(annotationId, annotationType, undefined, options),
+            refetch,
+            redoWith: { createAnnotation, input }
         });
         refetch();
         // A box drawn since then keeps the focus: selecting this one would pull it away.

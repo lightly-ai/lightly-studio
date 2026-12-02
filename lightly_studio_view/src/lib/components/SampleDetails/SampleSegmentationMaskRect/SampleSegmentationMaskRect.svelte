@@ -20,6 +20,7 @@
     } from '$lib/hooks';
     import { page } from '$app/state';
     import { usePostHog } from '$lib/hooks';
+    import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
     import type { PendingChange } from '../pendingChange';
     import SampleAnnotationRect from '../SampleAnnotationRect/SampleAnnotationRect.svelte';
     import SelectClassDialog from '$lib/components/SelectClassDialog/SelectClassDialog.svelte';
@@ -103,7 +104,8 @@
             sample,
             annotations: sample.annotations,
             refetch,
-            deleteAnnotation,
+            deleteAnnotation: (annotationId, annotationType, options) =>
+                deleteAnnotation(annotationId, annotationType, undefined, options),
             requestLabel,
             onAnnotationCreated: () => {
                 // Only refresh root collection if there were no annotations before
@@ -200,8 +202,8 @@
         resetPreviewState();
     });
 
-    const updateAnnotation = async (input: AnnotationUpdateInput) => {
-        await annotationApi.updateAnnotation(input);
+    const updateAnnotation = async (input: AnnotationUpdateInput, options?: EditRequestOptions) => {
+        await annotationApi.updateAnnotation(input, options);
         refetch();
     };
 

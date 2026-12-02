@@ -7,12 +7,13 @@ from uuid import UUID, uuid4
 
 import pytest
 from pytest_mock import MockerFixture
-from sqlmodel import Session, select
+from sqlmodel import select
 
+from lightly_studio.analytics import tracking
 from lightly_studio.core.dataset_query import ImageSampleField, OrderByField
-from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.image.image_dataset import ImageDataset
 from lightly_studio.core.image.transport_image_dataset_export import TransportImageDatasetExport
+from lightly_studio.database import db_manager
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
 from lightly_studio.models.export_format import ExportFormat
 from lightly_studio.models.export_task import ExportTask
@@ -26,7 +27,7 @@ from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.transport import active_transport
 from lightly_studio.transport.local.local_export_transport import LocalExportTransport
-from tests.helpers_resolvers import create_collection, create_image
+from tests.helpers_resolvers import create_image
 
 
 @pytest.mark.usefixtures("patch_collection")
@@ -94,9 +95,8 @@ class TestTransportImageDatasetExport:
         dataset = ImageDataset.create(name="test_dataset")
         query = dataset.match(ImageSampleField.width > 10)
         transport = mocker.patch.object(active_transport, "get_transport").return_value
-        export = TransportImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, query=query
-        )
+        track = mocker.patch.object(tracking, "track")
+        export = TransportImageDatasetExport(dataset_id=dataset.dataset_id, query=query)
 
         export_samples(export, tmp_path / "export", annotation_collection_id)
 
@@ -118,6 +118,11 @@ class TestTransportImageDatasetExport:
                 annotation_collection_id=annotation_collection_id,
             ),
         )
+        track.assert_called_once_with(
+            event="export_triggered",
+            properties={"source": "sdk", "export_format": export_format.value, "remote": True},
+        )
+        assert export.samples is query
 
     @pytest.mark.parametrize(
         ("export_samples", "output_path"),
@@ -138,9 +143,7 @@ class TestTransportImageDatasetExport:
         transport = mocker.patch.object(active_transport, "get_transport").return_value
 
         export_samples(
-            TransportImageDatasetExport(
-                session=dataset.session, dataset_id=dataset.dataset_id, query=dataset.query()
-            )
+            TransportImageDatasetExport(dataset_id=dataset.dataset_id, query=dataset.query())
         )
 
         assert transport.export.export.call_args.kwargs["task"].output_path == output_path
@@ -188,13 +191,11 @@ class TestTransportImageDatasetExport:
         transport_export = mocker.spy(LocalExportTransport, "export")
 
         export_samples(
-            TransportImageDatasetExport(
-                session=dataset.session, dataset_id=dataset.dataset_id, query=query
-            ),
+            TransportImageDatasetExport(dataset_id=dataset.dataset_id, query=query),
             tmp_path / "export",
         )
 
-        export_locally.assert_called_once_with(tmp_path / "export", None)
+        export_locally.assert_called_once_with(mocker.ANY, tmp_path / "export", None)
         transport_export.assert_not_called()
 
     @pytest.mark.filterwarnings("ignore:filter_by_sample_ids is deprecated:DeprecationWarning")
@@ -205,55 +206,44 @@ class TestTransportImageDatasetExport:
         query = dataset.query().filter_by_sample_ids(select(SampleTable.sample_id))
         export_locally = mocker.patch.object(ImageDatasetExport, "to_coco_captions")
         transport_export = mocker.spy(LocalExportTransport, "export")
+        track = mocker.patch.object(tracking, "track")
 
-        TransportImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, query=query
-        ).to_coco_captions(output_json=tmp_path / "captions.json")
+        TransportImageDatasetExport(dataset_id=dataset.dataset_id, query=query).to_coco_captions(
+            output_json=tmp_path / "captions.json"
+        )
 
         export_locally.assert_called_once_with(output_json=tmp_path / "captions.json")
         transport_export.assert_not_called()
+        track.assert_called_once_with(
+            event="export_triggered",
+            properties={"source": "sdk", "export_format": "caption_coco", "remote": False},
+        )
 
     def test_export__ordered_and_sliced_query(self, mocker: MockerFixture, tmp_path: Path) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_image(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             file_path_abs="/a.png",
             width=20,
         )
         create_image(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             file_path_abs="/b.png",
             width=10,
         )
         query = dataset.query().order_by(OrderByField(ImageSampleField.width))[1:]
         ImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, samples=query
+            session=db_manager.persistent_session(), dataset_id=dataset.dataset_id, samples=query
         ).to_coco_object_detections(output_json=tmp_path / "sql.json")
         transport_export = mocker.spy(LocalExportTransport, "export")
 
         TransportImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, query=query
+            dataset_id=dataset.dataset_id, query=query
         ).to_coco_object_detections(output_json=tmp_path / "coco.json")
 
         coco = json.loads((tmp_path / "coco.json").read_text())
         assert coco == json.loads((tmp_path / "sql.json").read_text())
         assert [image["file_name"] for image in coco["images"]] == ["/a.png"]
         transport_export.assert_called_once()
-
-    def test_export__query_with_session(
-        self, mocker: MockerFixture, tmp_path: Path, db_session: Session
-    ) -> None:
-        collection = create_collection(session=db_session)
-        query = DatasetQuery(dataset=collection, session=db_session)
-        query.match(ImageSampleField.width > 10)
-        export_locally = mocker.patch.object(ImageDatasetExport, "to_coco_object_detections")
-        transport = mocker.patch.object(active_transport, "get_transport").return_value
-
-        TransportImageDatasetExport(
-            session=db_session, dataset_id=collection.dataset_id, query=query
-        ).to_coco_object_detections(output_json=tmp_path / "coco.json")
-
-        export_locally.assert_called_once_with(tmp_path / "coco.json", None)
-        transport.export.export.assert_not_called()

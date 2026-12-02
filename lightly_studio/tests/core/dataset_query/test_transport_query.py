@@ -18,7 +18,6 @@ from lightly_studio.core.dataset_query.order_by import (
 )
 from lightly_studio.core.dataset_query.query_expr_conversion import UnsupportedQueryError
 from lightly_studio.core.dataset_query.video_frame_sample_field import VideoFrameSampleField
-from lightly_studio.core.image.record_image_sample import RecordImageSample
 from lightly_studio.database import db_manager
 from lightly_studio.dataset import env
 from lightly_studio.models.collection import SampleType
@@ -36,9 +35,12 @@ from lightly_studio.models.sample_query import (
 from lightly_studio.models.sort_direction import SortDirection
 from lightly_studio.resolvers import metadata_resolver
 from lightly_studio.transport import active_transport
+from lightly_studio.transport.local.local_annotation_transport import LocalAnnotationTransport
 from lightly_studio.transport.local.local_compute_transport import LocalComputeTransport
 from tests.helpers_resolvers import (
     ImageStub,
+    create_annotation,
+    create_annotation_label,
     create_collection,
     create_embedding_model,
     create_image,
@@ -195,17 +197,55 @@ def test_dataset_query__through_transport(mocker: MockerFixture) -> None:
         create_image(
             session=session, collection_id=collection.collection_id, file_path_abs=path, width=width
         )
-    query = DatasetQuery(dataset=collection, session=session)
+    query = DatasetQuery(dataset=collection)
     query.match(AND(ImageSampleField.width > 15)).order_by(
         OrderByField(ImageSampleField.width).desc()
     )[1:3]
 
+    spy_iter_samples = mocker.spy(transport_query, "iter_samples")
+
     samples = query.to_list()
     query.add_tag("picked")
 
-    assert all(isinstance(sample, RecordImageSample) for sample in samples)
+    requests = [call.kwargs["request"] for call in spy_iter_samples.call_args_list]
+    assert [request.include for request in requests] == [list(transport_query.ITER_INCLUDE), []]
     assert [sample.file_name for sample in samples] == ["c.png", "b.png"]
     assert [sample.tags for sample in query] == [{"picked"}, {"picked"}]
+
+
+@pytest.mark.usefixtures("patch_collection", "_transport_queries")
+def test_dataset_query__annotations_of_a_page_through_transport(mocker: MockerFixture) -> None:
+    mocker.patch.object(transport_query, "DEFAULT_PAGE_SIZE", 2)
+    session = db_manager.persistent_session()
+    collection = create_collection(session=session)
+    label = create_annotation_label(session=session, root_collection_id=collection.collection_id)
+    images = [
+        create_image(session=session, collection_id=collection.collection_id, file_path_abs=path)
+        for path in ["/a.png", "/b.png", "/c.png"]
+    ]
+    create_annotation(
+        session=session,
+        collection_id=collection.collection_id,
+        sample_id=images[1].sample_id,
+        annotation_label_id=label.annotation_label_id,
+    )
+    spy_get_annotations = mocker.spy(LocalAnnotationTransport, "get_by_sample_ids")
+
+    samples = list(DatasetQuery(dataset=collection))
+    annotation_counts = {sample.sample_id: len(sample.annotations) for sample in samples}
+
+    assert annotation_counts == {
+        images[0].sample_id: 0,
+        images[1].sample_id: 1,
+        images[2].sample_id: 0,
+    }
+    requested_sample_ids = [
+        call.kwargs["sample_ids"] for call in spy_get_annotations.call_args_list
+    ]
+    assert requested_sample_ids == [
+        [samples[0].sample_id, samples[1].sample_id],
+        [samples[2].sample_id],
+    ]
 
 
 @pytest.mark.usefixtures("patch_collection")
@@ -228,15 +268,16 @@ def test_dataset_query__metadata_sort_through_transport(
             (images[2].sample_id, {"score": 3}),
         ],
     )
-    query = DatasetQuery(dataset=collection, session=session).order_by(
+    query = DatasetQuery(dataset=collection).order_by(
         OrderByMetadataField(field_name="score").desc()
     )
     sql_file_names = [sample.file_name for sample in query]
     connect_transport()
+    spy_iter_samples = mocker.spy(transport_query, "iter_samples")
 
     samples = query.to_list()
 
-    assert all(isinstance(sample, RecordImageSample) for sample in samples)
+    spy_iter_samples.assert_called_once()
     assert [sample.file_name for sample in samples] == sql_file_names
 
 
@@ -259,7 +300,7 @@ def test_dataset_query__sampling_through_transport(mocker: MockerFixture) -> Non
             (ImageStub(path="a.png", width=50), [0.0, 1.0]),
         ],
     )
-    query = DatasetQuery(dataset=collection, session=session)
+    query = DatasetQuery(dataset=collection)
     query.order_by(OrderByField(ImageSampleField.width).desc())[1:4]
     mocker.patch.object(env, "LIGHTLY_STUDIO_TRANSPORT_QUERIES", False)
     query.sampling().diverse(n_samples_to_select=2, sampling_result_tag_name="sql")
@@ -269,7 +310,7 @@ def test_dataset_query__sampling_through_transport(mocker: MockerFixture) -> Non
     query.sampling().diverse(n_samples_to_select=2, sampling_result_tag_name="transport")
 
     def tagged_file_names(tag_name: str) -> set[str]:
-        tagged = DatasetQuery(dataset=collection, session=session)
+        tagged = DatasetQuery(dataset=collection)
         tagged.match(ImageSampleField.tags.contains(tag_name))
         return {sample.file_name for sample in tagged}
 

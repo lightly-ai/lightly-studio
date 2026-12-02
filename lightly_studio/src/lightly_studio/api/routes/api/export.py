@@ -9,7 +9,7 @@ import tempfile
 from collections.abc import Generator
 from datetime import datetime, timezone
 from pathlib import Path as PathlibPath
-from typing import Annotated
+from typing import Annotated, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Path
@@ -17,6 +17,8 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, StringConstraints
 from sqlmodel import Field, Session
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api import collection as collection_api
 from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.mcap import annotation_mcap
@@ -30,6 +32,7 @@ from lightly_studio.export import (
 )
 from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.models.export_format import ExportFormat
+from lightly_studio.models.sample_query import VideoSampleRecord
 from lightly_studio.resolvers import (
     collection_resolver,
     export_job_resolver,
@@ -40,7 +43,7 @@ from lightly_studio.resolvers.mcap_group_sequence_resolver.mcap_sequence_filter 
     McapSequenceFilter,
 )
 from lightly_studio.resolvers.video_resolver.video_filter import VideoFilter
-from lightly_studio.services.sample_services import dataset_query_service
+from lightly_studio.services.sample_services import dataset_query_service, sample_records
 from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
 
 export_router = APIRouter(prefix="/collections/{collection_id}", tags=["export"])
@@ -353,7 +356,10 @@ def export_collection_scene_update_prepare(
     return ExportKeyResponse(export_key=export.export_key)
 
 
-@export_router.post("/export/scene-update/write")
+@export_router.post(
+    "/export/scene-update/write",
+    dependencies=[Depends(authorization.require(action=Action.EXPORT_WRITE))],
+)
 def export_collection_scene_update_write(
     collection: Annotated[
         CollectionTable,
@@ -597,7 +603,8 @@ def _image_samples(
     images = dataset_query_service.get_images(
         session=session, collection_id=collection_id, query=SqlSampleQuery(sample_ids=sample_ids)
     )
-    return [ImageSample(inner=image) for image in images]
+    records = sample_records.to_image_records(session=session, rows=images, include=[])
+    return [ImageSample(record=record) for record in records]
 
 
 def _video_samples(
@@ -609,7 +616,8 @@ def _video_samples(
     videos = dataset_query_service.get_videos(
         session=session, collection_id=collection_id, query=SqlSampleQuery(sample_ids=sample_ids)
     )
-    return [VideoSample(inner=video) for video in videos]
+    records = sample_records.to_records(session=session, rows=videos, include=[])
+    return [VideoSample(record=cast(VideoSampleRecord, record)) for record in records]
 
 
 def _stream_file_and_cleanup(

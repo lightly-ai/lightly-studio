@@ -27,7 +27,11 @@
     const { addReversibleAction } = useGlobalStorage();
     const { showAnnotationTextLabelsStore, showBoundingBoxesForSegmentationStore } = useSettings();
 
-    const { annotation: annotationResp, updateAnnotation } = useAnnotation(() => ({
+    const {
+        annotation: annotationResp,
+        updateAnnotation,
+        updateAnnotationOrThrow
+    } = useAnnotation(() => ({
         collectionId,
         annotationId
     }));
@@ -52,7 +56,8 @@
                         annotation,
                         collection_id: collectionId,
                         addReversibleAction,
-                        updateAnnotation
+                        updateAnnotation: updateAnnotationOrThrow,
+                        next: { boundingBox: bbox }
                     });
             } catch (error) {
                 console.error('Failed to update annotation:', (error as Error).message);

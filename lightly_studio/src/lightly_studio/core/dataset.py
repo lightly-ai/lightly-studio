@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
+import warnings
 from abc import ABC, abstractmethod
 from collections.abc import Iterator, Mapping
 from typing import Any, Generic, Self, TypeVar
@@ -10,6 +12,7 @@ from uuid import UUID
 
 from sqlmodel import Session
 
+from lightly_studio.core import sample_writes
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.dataset_query.match_expression import MatchExpression
 from lightly_studio.core.dataset_query.order_by import OrderByExpression
@@ -42,7 +45,13 @@ class Dataset(Generic[T], ABC):
 
     @property
     def session(self) -> Session:
-        """The persistent database session. Remote mode has no database session."""
+        """Deprecated: the database session of the Python API. Not supported in remote mode."""
+        warnings.warn(
+            "dataset.session is deprecated and will be removed in a future version. "
+            "Use the methods of the dataset, for example `dataset.query()`.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         return db_manager.persistent_session()
 
     @staticmethod
@@ -59,9 +68,24 @@ class Dataset(Generic[T], ABC):
         """Iterate over samples in the dataset."""
         return self.query().__iter__()
 
-    @abstractmethod
     def get_sample(self, sample_id: UUID) -> T:
-        """Get a single sample from the dataset by its ID."""
+        """Get a single sample from the dataset by its ID.
+
+        Args:
+            sample_id: The UUID of the sample to retrieve.
+
+        Returns:
+            A single sample object.
+
+        Raises:
+            IndexError: If no sample is found with the given sample_id.
+        """
+        records = active_transport.get_transport().samples.get_records(
+            sample_type=self.sample_type(), sample_ids=[sample_id], include=[]
+        )
+        if not records:
+            raise IndexError(f"No sample found for sample_id: {sample_id}")
+        return self.sample_class()(record=records[0])
 
     @property
     def collection_id(self) -> UUID:
@@ -84,7 +108,7 @@ class Dataset(Generic[T], ABC):
         Returns:
             A DatasetQuery instance for querying samples in this dataset.
         """
-        return DatasetQuery(dataset=self._inner, session=None, sample_class=self.sample_class())
+        return DatasetQuery(dataset=self._inner, sample_class=self.sample_class())
 
     def match(self, match_expression: MatchExpression) -> DatasetQuery[T]:
         """Create a query on the dataset and store a field condition for filtering.
@@ -212,6 +236,30 @@ class Dataset(Generic[T], ABC):
             ```
         """
         active_transport.get_transport().metadata.update(sample_metadata=sample_metadata)
+
+    @contextlib.contextmanager
+    def batch(self) -> Iterator[None]:
+        """Collect the sample writes in a `with` block and send them as bulk calls at the end.
+
+        Use it to change many samples with few requests:
+        ```python
+        with dataset.batch():
+            for sample in dataset:
+                sample.add_tag("reviewed")
+                sample.metadata["score"] = 0.5
+        ```
+
+        The block collects the writes of tags, metadata, captions, annotations and fields, for
+        example `sample.width = 640`, of all samples. If an exception leaves the outermost
+        block, the collected writes are not sent, but the samples can still show them. A nested
+        block joins the outer block. Reads in the block can return the data from before the
+        block. Other writes, for example `dataset.update_metadata` or `annotation.x = 10`, are
+        sent at once, before the collected writes. The bulk calls are not atomic: if one call
+        fails, the calls before it stay stored.
+        """
+        sample_writes.reset_single_write_count()
+        with sample_writes.batch(transport=active_transport.get_transport()):
+            yield
 
 
 class BaseSampleDataset(Dataset[T], ABC):

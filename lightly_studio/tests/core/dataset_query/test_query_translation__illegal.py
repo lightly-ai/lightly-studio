@@ -31,7 +31,7 @@ from tests.helpers_resolvers import (
 
 
 def test_to_match_expression__image_field_inside_classification_matcher(
-    db_session: Session,
+    persistent_session: Session,
 ) -> None:
     """image.width inside ClassificationMatchExpr is nonsensical.
 
@@ -41,24 +41,29 @@ def test_to_match_expression__image_field_inside_classification_matcher(
     evaluates on the image row rather than the annotation — silently producing
     wrong results.
     """
-    dataset = create_collection(session=db_session)
+    dataset = create_collection(session=persistent_session)
     cid = dataset.collection_id
     wide_image = create_image(
-        session=db_session, collection_id=cid, file_path_abs="/path/to/wide.jpg", width=800
+        session=persistent_session, collection_id=cid, file_path_abs="/path/to/wide.jpg", width=800
     )
     narrow_image = create_image(
-        session=db_session, collection_id=cid, file_path_abs="/path/to/narrow.jpg", width=200
+        session=persistent_session,
+        collection_id=cid,
+        file_path_abs="/path/to/narrow.jpg",
+        width=200,
     )
-    label = create_annotation_label(session=db_session, root_collection_id=cid, label_name="cat")
+    label = create_annotation_label(
+        session=persistent_session, root_collection_id=cid, label_name="cat"
+    )
     create_annotation(
-        session=db_session,
+        session=persistent_session,
         collection_id=cid,
         sample_id=wide_image.sample_id,
         annotation_label_id=label.annotation_label_id,
         annotation_type=AnnotationType.CLASSIFICATION,
     )
     create_annotation(
-        session=db_session,
+        session=persistent_session,
         collection_id=cid,
         sample_id=narrow_image.sample_id,
         annotation_label_id=label.annotation_label_id,
@@ -73,7 +78,7 @@ def test_to_match_expression__image_field_inside_classification_matcher(
         )
     )
     match = query_translation.to_match_expression(expr)
-    results = DatasetQuery(dataset=dataset, session=db_session).match(match).to_list()
+    results = DatasetQuery(dataset=dataset).match(match).to_list()
 
     # Wrong: both samples have the same classification annotation shape, but
     # only the wide image matches because image.width is resolved from the

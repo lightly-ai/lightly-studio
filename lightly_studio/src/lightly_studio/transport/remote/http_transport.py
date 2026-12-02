@@ -6,10 +6,10 @@ import httpx
 
 from lightly_studio.transport.caption_transport import CaptionTransport
 from lightly_studio.transport.compute_transport import ComputeTransport
-from lightly_studio.transport.export_transport import ExportTransport
 from lightly_studio.transport.metadata_transport import MetadataTransport
 from lightly_studio.transport.remote.http_annotation_transport import HttpAnnotationTransport
 from lightly_studio.transport.remote.http_collection_transport import HttpCollectionTransport
+from lightly_studio.transport.remote.http_export_transport import HttpExportTransport
 from lightly_studio.transport.remote.http_ingestion_transport import HttpIngestionTransport
 from lightly_studio.transport.remote.http_sample_transport import HttpSampleTransport
 from lightly_studio.transport.remote.http_tag_transport import HttpTagTransport
@@ -28,11 +28,18 @@ class HttpTransport:
             client: The HTTP client. Its base URL is the Studio backend, and it sends the
                 authorization header.
         """
+        self._client = client
         self.annotations = HttpAnnotationTransport(client=client)
         self.collections = HttpCollectionTransport(client=client)
         self.samples = HttpSampleTransport(client=client)
         self.tags = HttpTagTransport(client=client)
         self.ingestion = HttpIngestionTransport(client=client)
+        self.export = HttpExportTransport(client=client)
+
+    @property
+    def api_url(self) -> str:
+        """The URL of the Studio backend."""
+        return str(self._client.base_url)
 
     @property
     def metadata(self) -> MetadataTransport:
@@ -48,8 +55,3 @@ class HttpTransport:
     def compute(self) -> ComputeTransport:
         """The transport for compute."""
         raise AttributeError("The HTTP compute transport does not exist yet.")
-
-    @property
-    def export(self) -> ExportTransport:
-        """The transport for export."""
-        raise AttributeError("The HTTP export transport does not exist yet.")

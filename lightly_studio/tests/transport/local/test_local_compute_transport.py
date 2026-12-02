@@ -118,6 +118,44 @@ class TestLocalComputeTransport:
                 limit=None,
             )
 
+    def test_sampling_by_ids(self) -> None:
+        session = db_manager.persistent_session()
+        collection_id = create_collection(session=session).collection_id
+        embedding_model = create_embedding_model(
+            session=session, collection_id=collection_id, set_as_default=True
+        )
+        images = create_samples_with_embeddings(
+            session=session,
+            collection_id=collection_id,
+            embedding_model_id=embedding_model.embedding_model_id,
+            images_and_embeddings=[
+                (ImageStub(path="a.jpg"), [1.0, 0.0]),
+                (ImageStub(path="b.jpg"), [0.0, 1.0]),
+            ],
+        )
+        transport: ComputeTransport = LocalComputeTransport()
+
+        transport.sampling_by_ids(
+            config=SamplingConfig(
+                collection_id=collection_id,
+                n_samples_to_select=1,
+                sampling_result_tag_name="selected",
+                strategies=[EmbeddingDiversityStrategy()],
+            ),
+            sample_ids=[images[1].sample_id],
+        )
+
+        tag = tag_resolver.get_by_name(
+            session=session, tag_name="selected", collection_id=collection_id
+        )
+        assert tag is not None
+        selected_ids = image_resolver.get_sample_ids(
+            session=session,
+            collection_id=collection_id,
+            filters=ImageFilter(sample_filter=SampleFilter(tag_ids=[tag.tag_id])),
+        )
+        assert selected_ids == {images[1].sample_id}
+
     def test_sampling__unknown_collection(self) -> None:
         collection_id = uuid4()
         transport: ComputeTransport = LocalComputeTransport()
@@ -243,11 +281,26 @@ class TestLocalComputeTransport:
         assert metrics.precision == 1.0
         assert metrics.recall == 1.0
 
+    def test_get_evaluation_sample_metrics(self) -> None:
+        collection_id, run_id = _create_evaluation_run(image_widths=(10,), label_name="dog")
+        transport: ComputeTransport = LocalComputeTransport()
+
+        sample_metrics = transport.get_evaluation_sample_metrics(
+            collection_id=collection_id, run_id=run_id
+        )
+
+        assert [(metric.metric_name, metric.value) for metric in sample_metrics] == [
+            ("fn", 0.0),
+            ("fp", 0.0),
+            ("tp", 1.0),
+        ]
+
     @pytest.mark.parametrize(
         "read_run",
         [
             LocalComputeTransport.get_evaluation_confusion_matrix,
             LocalComputeTransport.get_evaluation_metrics,
+            LocalComputeTransport.get_evaluation_sample_metrics,
         ],
     )
     def test_get_evaluation__run_of_other_dataset(self, read_run: Callable[..., object]) -> None:

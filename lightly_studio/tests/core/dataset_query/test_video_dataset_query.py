@@ -8,6 +8,7 @@ from lightly_studio.core.dataset_query import AND, NOT, OrderByField
 from lightly_studio.core.dataset_query.match_expression import MatchExpression
 from lightly_studio.core.dataset_query.video_sample_field import VideoSampleField
 from lightly_studio.core.video.video_dataset import VideoDataset
+from lightly_studio.database import db_manager
 from tests.resolvers.video.helpers import VideoStub, create_video, create_video_file
 
 
@@ -84,7 +85,7 @@ class TestVideoDatasetQuery:
         dataset = VideoDataset.create(name="test_dataset")
         videos = [
             create_video(
-                session=dataset.session,
+                session=db_manager.persistent_session(),
                 collection_id=dataset.collection_id,
                 video=VideoStub(path=f"/data/{name}", fps=fps),
             )
