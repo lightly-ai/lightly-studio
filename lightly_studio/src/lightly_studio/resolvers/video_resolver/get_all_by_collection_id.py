@@ -111,7 +111,9 @@ def convert_video_table_to_view(
     """
     first_frame_view = None
     if first_frame:
-        first_frame_view = build_frame_view(first_frame)
+        first_frame_view = build_frame_view(
+            vf=first_frame, video_width=video.width, video_height=video.height
+        )
 
     return VideoView(
         width=video.width,

@@ -143,6 +143,10 @@ class FrameView(SQLModel):
     frame_number: int
     frame_timestamp_s: float
     sample_id: UUID
+    width: int
+    """Width of the frame in display orientation, in pixels."""
+    height: int
+    """Height of the frame in display orientation, in pixels."""
     sample: SampleView
 
 

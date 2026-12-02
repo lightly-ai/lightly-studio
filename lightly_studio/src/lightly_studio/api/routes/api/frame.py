@@ -228,11 +228,22 @@ def _build_video_frame_view(vf: VideoFrameTable) -> VideoFrameView:
     )
 
 
-def build_frame_view(vf: VideoFrameTable) -> FrameView:
-    """Create a FrameView."""
+def build_frame_view(vf: VideoFrameTable, video_width: int, video_height: int) -> FrameView:
+    """Create a FrameView.
+
+    Args:
+        vf: The video frame.
+        video_width: Encoded width of the parent video, in pixels.
+        video_height: Encoded height of the parent video, in pixels.
+    """
+    width, height = frame_decoding.get_display_size(
+        width=video_width, height=video_height, rotation_deg=vf.rotation_deg
+    )
     return FrameView(
         frame_number=vf.frame_number,
         frame_timestamp_s=vf.frame_timestamp_s,
         sample_id=vf.sample_id,
+        width=width,
+        height=height,
         sample=_build_sample_view(vf.sample),
     )
