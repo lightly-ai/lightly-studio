@@ -6,6 +6,7 @@
 from lightly_studio.errors import QueryExprError
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.query_expr import (
+    ANNOTATION_TABLES,
     AndExpr,
     ClassificationMatchExpr,
     FieldRef,
@@ -23,9 +24,6 @@ from lightly_studio.models.query_expr import (
 )
 
 _FRAME_TABLES = frozenset({"video_frame", "parent_video"})
-_ANNOTATION_TABLES = frozenset(
-    {"classification", "object_detection", "segmentation_mask", "polygon"}
-)
 
 
 def validate(expr: MatchExpr, scope: str | None) -> None:
@@ -60,7 +58,7 @@ def _validate_node(expr: MatchExpr, scope: str | None) -> None:
             PolygonMatchExpr,
         ),
     ):
-        table = expr.type.removesuffix("_match_expr")
+        table = ANNOTATION_TABLES[type(expr)]
         child_scope = "frame:" + table if scope == "frame" else table
         if expr.subexpr is not None:
             validate(expr=expr.subexpr, scope=child_scope)
@@ -76,10 +74,12 @@ def _validate_field_scope(field: object, scope: str | None) -> None:
         if isinstance(field, FieldRef) and not _is_frame_field(field=field):
             raise QueryExprError("Frame filters accept only video_frame and parent_video fields.")
         return
-    if isinstance(field, FieldRef) and field.table in {"event", *_FRAME_TABLES}:
+    if not isinstance(field, FieldRef):
+        return
+    if field.table in {"event", *_FRAME_TABLES}:
         raise QueryExprError("Video fields require their event or frame query.")
     # Outside its annotation query, an annotation field matches the annotations of all samples.
-    if isinstance(field, FieldRef) and field.table in _ANNOTATION_TABLES and field.table != scope:
+    if field.table in ANNOTATION_TABLES.values() and field.table != scope:
         raise QueryExprError(f"The field {field.table}.{field.name} requires its annotation query.")
 
 

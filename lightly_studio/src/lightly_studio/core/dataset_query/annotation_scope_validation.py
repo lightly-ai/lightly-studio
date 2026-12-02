@@ -19,6 +19,7 @@ from lightly_studio.core.dataset_query.field_expression import (
     OrdinalFieldExpression,
 )
 from lightly_studio.core.dataset_query.match_expression import MatchExpression
+from lightly_studio.core.dataset_query.sample_evaluation_query import SampleEvaluationQuery
 from lightly_studio.core.dataset_query.video_frame_query import VideoFrameQuery
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 
@@ -38,6 +39,9 @@ def validate(match_expression: MatchExpression) -> None:
         validate(match_expression=match_expression.term)
     elif isinstance(match_expression, VideoFrameQuery):
         validate(match_expression=match_expression.criterion)
+    elif isinstance(match_expression, SampleEvaluationQuery):
+        for criterion in match_expression.criteria:
+            validate(match_expression=criterion)
     # TODO(Michal, 12/2026): Reject a field of another annotation type inside an annotation
     # query, for example PolygonQuery(ObjectDetectionField.width > 20).
     elif _is_annotation_criterion(match_expression=match_expression):

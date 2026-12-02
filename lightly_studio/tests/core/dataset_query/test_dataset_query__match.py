@@ -15,6 +15,7 @@ from lightly_studio.core.dataset_query.object_detection_query import (
     ObjectDetectionQuery,
 )
 from lightly_studio.core.dataset_query.polygon_query import PolygonField, PolygonQuery
+from lightly_studio.core.dataset_query.sample_evaluation_query import SampleEvaluationQuery
 from lightly_studio.core.dataset_query.segmentation_mask_query import SegmentationMaskField
 from lightly_studio.core.dataset_query.video_event_query import VideoEventField, VideoEventQuery
 from lightly_studio.core.dataset_query.video_frame_query import VideoFrameQuery
@@ -239,6 +240,7 @@ class TestDatasetQueryMatch:
             OR(ImageSampleField.width > 20, PolygonField.width > 20),
             NOT(PolygonField.width > 20),
             VideoFrameQuery(ObjectDetectionField.width > 20),
+            SampleEvaluationQuery("run", ObjectDetectionField.width > 20),
         ],
     )
     def test_match__annotation_field_outside_annotation_query(
