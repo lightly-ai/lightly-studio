@@ -428,15 +428,6 @@ test: mock-webapp-dist
 	@echo "Running tests..."
 	PYTHONPATH=$(PWD) uv run pytest -n auto
 
-# Full-suite line coverage for the Fast Track coverage guardrail, which reads
-# coverage.json rather than running tests itself.
-.PHONY: test-coverage
-test-coverage: mock-webapp-dist
-	@echo "Running tests with coverage..."
-	uv run pytest -n auto --cov=src/lightly_studio \
-	  --cov-report=json:coverage.json \
-	  --cov-report=term-missing:skip-covered
-
 .PHONY: test-postgres
 test-postgres: mock-webapp-dist
 	@echo "Running tests against Postgres..."
