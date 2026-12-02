@@ -46,16 +46,28 @@ def variable_rate_video(tmp_path: Path) -> Path:
     return path
 
 
-@pytest.mark.parametrize("pts", [220, -1, 221])
+@pytest.mark.parametrize(
+    ("frame_number", "pts", "expected_gray"),
+    [
+        (2, 220, 80),
+        # The timestamp of frame 1 wins over the frame number
+        (2, 140, 40),
+        (2, -1, 80),
+        # No frame has this timestamp, so the frame number selects the frame
+        (2, 221, 80),
+    ],
+)
 @pytest.mark.parametrize("rotation", [0, 90, 180, 270])
-def test_decode_frame(variable_rate_video: Path, pts: int, rotation: int) -> None:
+def test_decode_frame(
+    variable_rate_video: Path, frame_number: int, pts: int, expected_gray: int, rotation: int
+) -> None:
     image = frame_decoding.decode_frame(
         video_path=str(variable_rate_video),
-        frame_number=2,
+        frame_number=frame_number,
         frame_timestamp_pts=pts,
         rotation_deg=rotation,
     )
-    expected = np.full((16, 32, 3), 80, dtype=np.uint8)
+    expected = np.full((16, 32, 3), expected_gray, dtype=np.uint8)
     expected[:8, :16] = (255, 0, 0)
     np.testing.assert_array_equal(np.asarray(image), np.rot90(expected, k=rotation // 90))
 
