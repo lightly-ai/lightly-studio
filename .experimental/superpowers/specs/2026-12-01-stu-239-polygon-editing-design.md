@@ -24,6 +24,9 @@ already accepts the full `polygons` list on update; the only backend change is t
   edge snaps to it, and the cursor becomes a pointer.
 - Closing creates the annotation. Its class comes as for boxes: the sticky class, or else a class
   picked at the polygon.
+- The new polygon stays selected with its edit handles, as a new box does, so it can be edited
+  without switching tools. With the Polygon tool, a click on the selected polygon edits it and a
+  click elsewhere starts a new one. While drawing or holding Shift, every click goes to drawing.
 - Shift + draw on a selected polygon adds a part to it, with the polygon's class and source.
   Switching to the Polygon tool keeps a selected polygon, as the superpixel brush keeps a mask.
   While Shift is held, before the first click too, the cursor is "+", the selected polygon stays

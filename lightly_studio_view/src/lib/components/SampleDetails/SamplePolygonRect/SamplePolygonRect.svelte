@@ -45,6 +45,8 @@
         isPanning: boolean;
         refetch: () => void;
         interactionRect?: SVGRectElement | null;
+        // Whether the tool needs every click: while it draws, or while Shift adds a part.
+        isTakingAllClicks?: boolean;
     }
 
     let {
@@ -55,7 +57,8 @@
         scale,
         isPanning,
         refetch,
-        interactionRect = $bindable<SVGRectElement>()
+        interactionRect = $bindable<SVGRectElement>(),
+        isTakingAllClicks = $bindable(false)
     }: Props = $props();
 
     const MIN_VERTICES = 3;
@@ -130,6 +133,9 @@
         Math.hypot(ax - bx, ay - by) * scale;
 
     const canClose = $derived(draft.length >= MIN_VERTICES);
+    $effect(() => {
+        isTakingAllClicks = draft.length > 0 || isShiftHeld;
+    });
     const cancelDraft = () => {
         draft = [];
         setIsDrawing(false);

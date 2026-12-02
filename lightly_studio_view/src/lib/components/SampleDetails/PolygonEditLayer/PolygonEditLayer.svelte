@@ -20,9 +20,19 @@
         scale: number;
         color: string;
         refetch: () => void;
+        // The handles let clicks through, for example to the Polygon tool while it draws.
+        isInert?: boolean;
     }
 
-    const { annotation, collectionId, image, scale, color, refetch }: Props = $props();
+    const {
+        annotation,
+        collectionId,
+        image,
+        scale,
+        color,
+        refetch,
+        isInert = false
+    }: Props = $props();
 
     const VERTEX_RADIUS_PX = 5;
     const UNSELECTED_PART_FILL_OPACITY = 0.15;
@@ -125,7 +135,7 @@
 
 <svelte:window onkeydowncapture={onKeyDown} />
 
-<g data-testid="polygon-edit-layer">
+<g data-testid="polygon-edit-layer" class:inert={isInert}>
     {#each polygons as part, partIndex (partIndex)}
         {@const isSelectedPart = selection.part === partIndex}
         <!-- While a part is selected, the other parts keep their fill to stand apart from it. -->
@@ -199,3 +209,10 @@
         {/each}
     {/each}
 </g>
+
+<style>
+    /* Overrides the pointer-events attributes of the handles. */
+    .inert * {
+        pointer-events: none;
+    }
+</style>

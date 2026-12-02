@@ -86,6 +86,7 @@
     let isHoveringBoundingBox = $state(false);
     let interactionRect: SVGRectElement | null = $state(null);
     let annotationLayer: SVGGElement | null = $state(null);
+    let isPolygonToolTakingAllClicks = $state(false);
     const { isPending, handlePendingChange } = usePendingState();
 
     let sampleId = $derived(sample.sampleId);
@@ -249,9 +250,10 @@
 
         return true;
     });
-    // The selected polygon shows vertex handles while the selection tool is active.
+    // The selected polygon shows vertex handles while the selection or the Polygon tool is active.
     const editedPolygon = $derived.by(() => {
-        if (!isResizable || sampleDetailsToolbarContext.status !== 'cursor') return undefined;
+        const isEditTool = sampleDetailsToolbarContext.status === 'cursor' || isPolygonToolActive;
+        if (!isResizable || !isEditTool) return undefined;
         const selected = actualAnnotationsToShow.find(
             (annotation) => annotation.sample_id === selectedAnnotationId
         );
@@ -262,6 +264,11 @@
             (sampleDetailsToolbarContext.status === 'polygon' ||
                 (sampleDetailsToolbarContext.status === 'drag' &&
                     sampleDetailsToolbarContext.panFrom === 'polygon'))
+    );
+
+    const isPolygonEditLayerInert = $derived(
+        sampleDetailsToolbarContext.status === 'drag' ||
+            (isPolygonToolActive && isPolygonToolTakingAllClicks)
     );
 
     const shouldShowSegmentationToolInToolbar = $derived.by(() => {
@@ -391,21 +398,6 @@
                 />
             {/if}
         </g>
-        {#if editedPolygon}
-            {#key editedPolygon.sample_id}
-                <PolygonEditLayer
-                    annotation={editedPolygon}
-                    {collectionId}
-                    image={sample}
-                    {scale}
-                    color={getLabelColor(
-                        $customLabelColorsStore,
-                        editedPolygon.annotation_label.annotation_label_name
-                    )}
-                    {refetch}
-                />
-            {/key}
-        {/if}
         {#if $isEditingMode}
             {#if isPolygonToolActive}
                 <SamplePolygonRect
@@ -417,6 +409,7 @@
                     {scale}
                     isPanning={sampleDetailsToolbarContext.status === 'drag'}
                     {refetch}
+                    bind:isTakingAllClicks={isPolygonToolTakingAllClicks}
                 />
             {:else if sampleDetailsToolbarContext.status === 'brush' && isSegmentationType(annotationTypeInCurrentView) && isEraser}
                 <SampleEraserRect
@@ -475,6 +468,23 @@
                     {assistedLabeling}
                 />
             {/if}
+        {/if}
+        <!-- Above the drawing tools, so the Polygon tool can edit the polygon it just drew. -->
+        {#if editedPolygon}
+            {#key editedPolygon.sample_id}
+                <PolygonEditLayer
+                    annotation={editedPolygon}
+                    {collectionId}
+                    image={sample}
+                    {scale}
+                    color={getLabelColor(
+                        $customLabelColorsStore,
+                        editedPolygon.annotation_label.annotation_label_name
+                    )}
+                    {refetch}
+                    isInert={isPolygonEditLayerInert}
+                />
+            {/key}
         {/if}
     {/snippet}
 </ZoomableContainer>
