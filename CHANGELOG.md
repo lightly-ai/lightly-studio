@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - BREAKING: Python SDK: The annotations of `sample.annotations` no longer have `annotation_base`, `inner` and `get_object_session()`. Use `annotation.annotation_id` to get the annotation ID, and `annotation.start_time_s` and `annotation.end_time_s` to get the time range of a video annotation.
 
 ### Fixed
+- Numeric filters accept rounded limits outside the data range. Press Enter or leave the field to use the exact dataset boundary.
 - The API reference sidebar shows full method names. In narrow windows, the documentation menu indents pages under their group headings.
 - Segmentation masks exported to COCO and YouTube-VIS are no longer marked as crowd annotations. COCO evaluation tools now use them instead of ignoring them. Crowd annotations from imported COCO files are also exported as non-crowd.
 - COCO import reads RLE segmentation masks that are not marked as crowd annotations.
