@@ -56,6 +56,28 @@ describe('NumericRangeInputs', () => {
     );
 
     const confidenceBounds = { min: 0.2927807569503784, max: 0.9956751465797424 };
+    it('rounds displayed bounds and keeps full precision when editing', async () => {
+        const { min, onValueCommit } = setup({
+            integer: false,
+            bound: confidenceBounds,
+            value: confidenceBounds
+        });
+        const max = input('maximum');
+        expect(min).toHaveValue('0.293');
+        expect(max).toHaveValue('0.996');
+
+        await fireEvent.focus(min);
+        expect(min).toHaveValue(String(confidenceBounds.min));
+        await fireEvent.blur(min);
+        expect(min).toHaveValue('0.293');
+        expect(onValueCommit).not.toHaveBeenCalled();
+
+        await fireEvent.focus(max);
+        await edit(max, '0.87654321');
+        expect(max).toHaveValue('0.877');
+        expect(onValueCommit).toHaveBeenCalledExactlyOnceWith([confidenceBounds.min, 0.87654321]);
+    });
+
     it('clamps rounded inputs to the exact data boundaries on Enter or blur', async () => {
         const { min, onValueCommit } = setup({
             integer: false,
@@ -63,19 +85,21 @@ describe('NumericRangeInputs', () => {
             value: { min: 0.4, max: 0.8 }
         });
         const max = input('maximum');
+        await fireEvent.focus(max);
         await fireEvent.input(max, { target: { value: '1.0' } });
         expect(max).toHaveValue('1.0');
         expect(onValueCommit).not.toHaveBeenCalled();
         await fireEvent.keyDown(max, { key: 'Enter' });
         expect(onValueCommit).toHaveBeenCalledExactlyOnceWith([0.4, confidenceBounds.max]);
         expect(max).toHaveValue(String(confidenceBounds.max));
+        await fireEvent.blur(max);
 
         await edit(min, '0');
         expect(onValueCommit).toHaveBeenLastCalledWith([
             confidenceBounds.min,
             confidenceBounds.max
         ]);
-        expect(min).toHaveValue(String(confidenceBounds.min));
+        expect(min).toHaveValue('0.293');
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
@@ -86,6 +110,7 @@ describe('NumericRangeInputs', () => {
             value: confidenceBounds
         });
         const max = input('maximum');
+        await fireEvent.focus(max);
         await edit(max, '1.0', 'Enter');
         expect(max).toHaveValue(String(confidenceBounds.max));
         expect(max).toHaveAttribute('aria-invalid', 'false');
