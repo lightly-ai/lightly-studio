@@ -51,6 +51,42 @@ def test_start_training_run(db_session: Session, tmp_path: Path) -> None:
     assert runs[0].name == run.name
 
 
+def test_start_training_run__without_val_tag(db_session: Session, tmp_path: Path) -> None:
+    dataset = helpers.create_training_dataset(session=db_session)
+    script_path = helpers.write_script(tmp_path=tmp_path, content=helpers.FAKE_RUNNER_SCRIPT)
+
+    run = start_training_run.start_training_run(
+        session=db_session,
+        collection=dataset.collection,
+        run_create=TrainingRunCreate(
+            train_tag_id=dataset.train_tag_id,
+            val_tag_id=None,
+            gt_annotation_collection_id=dataset.gt_annotation_collection_id,
+            steps=2,
+        ),
+        registry=TrainingRunRegistry(),
+        runs_dir=tmp_path / "runs",
+        runner_command=[sys.executable, str(script_path)],
+        session_factory=helpers.session_factory_for(session=db_session),
+    )
+    helpers.wait_until_done(run=run)
+
+    assert run.status == TrainingRunStatus.COMPLETED, run.error
+    assert run.val_sample_ids == []
+    assert json.loads(run.files.val_annotations_file.read_text())["images"] == []
+    predictions = annotation_resolver.get_all_by_collection_name(
+        session=db_session,
+        collection_name=run.name,
+        parent_collection_id=dataset.collection.collection_id,
+    ).annotations
+    assert len(predictions) == 3
+    assert run.evaluation_run_id is None
+    runs = evaluation_run_resolver.get_all_by_dataset_id(
+        session=db_session, dataset_id=dataset.collection.dataset_id
+    )
+    assert runs == []
+
+
 def test_start_training_run__starts_from_previous_model(
     db_session: Session, tmp_path: Path
 ) -> None:

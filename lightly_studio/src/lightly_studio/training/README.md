@@ -7,11 +7,15 @@ This guide tells you how to train an object detection model from the GUI with
 
 In the GUI, "Menu > Train model" does these steps:
 
-1. It trains PicoDet-S (`picodet-s-coco`) on the images of a train tag. It validates on the images
-   of a val tag.
+1. It trains PicoDet-S (`picodet-s-coco`) on the images of a train tag. If you select a val tag,
+   it validates on the images of the val tag.
 2. It predicts boxes on all images of the collection. It keeps the boxes with a score of 0.5 or more.
 3. It adds the predictions as a new annotation source with the name `lightly_train_<timestamp>`.
-4. It evaluates the predictions on the val tag. The evaluation run has the same name.
+4. If you selected a val tag, it evaluates the predictions on the val tag. The evaluation run has
+   the same name.
+
+The val tag is optional. Without a val tag, there is no validation and no evaluation run. Use this
+to train an autolabeling model on all your labeled images.
 
 The menu item shows only for image collections, only for users with the editor role or higher, and
 only when training is on (see step 1 below).
@@ -80,17 +84,18 @@ the annotation source `ground_truth`. It tags 60 % of the images `train` and 20 
 1. Open the collection, then "Menu > Train model".
 2. Select these values:
    - Train tag: `train`
-   - Val tag: `val`
+   - Val tag: `val`. To train without validation, keep "None (no validation)". To clear a
+     selected tag, click it again.
    - Ground truth annotation source: `ground_truth`
    - Steps: 100 is the default. Use a small number, for example 20, for a quick test.
 3. Click "Start training".
 
 The run card shows the stage: Training, Predicting on all images, Adding predictions, Evaluating
-on the val tag, and then Completed. "Cancel" stops the training process. Only one run can be
+on the val tag (only with a val tag), and then Completed. "Cancel" stops the training process. Only one run can be
 active at a time.
 
-When the run is completed, the predictions are in the new annotation source, and the evaluation
-results are in the evaluation run with the same name.
+When the run is completed, the predictions are in the new annotation source. With a val tag, the
+evaluation results are in the evaluation run with the same name.
 
 ## Continue training
 
@@ -110,8 +115,9 @@ lightly_train_<timestamp>" or "Started from COCO weights".
 You can train on each image collection that has:
 
 - An object detection annotation source with the ground truth.
-- Two different tags that are not empty, one for training and one for validation. "Split dataset"
-  can make these tags.
+- A tag for training that is not empty.
+- Optional: a different tag for validation that is not empty. "Split dataset" can make the train
+  and val tags.
 
 ## Run files
 
@@ -121,14 +127,14 @@ working directory. To change it, set `LIGHTLY_STUDIO_TRAINING_RUNS_DIR`.
 | File | Contents |
 | --- | --- |
 | `config.json` | The config that the training process reads |
-| `train.json`, `val.json` | The ground truth of the train and val images, in COCO format |
+| `train.json`, `val.json` | The ground truth of the train and val images, in COCO format. Without a val tag, `val.json` has no images. |
 | `predict_images.json` | The images to predict on |
 | `stage.txt` | The current stage: `training` or `predicting` |
 | `process.log` | The output of the training process |
 | `start_model.pt` | Only if the classes changed: the start model without the class head |
 | `predictions.json` | The predictions |
 | `lightly_train/train.log` | The LightlyTrain log with the training progress |
-| `lightly_train/exported_models/` | The trained model: `exported_best.pt`, or `exported_last.pt` if there is no best model |
+| `lightly_train/exported_models/` | The trained model: `exported_best.pt`, or `exported_last.pt` if there is no best model. Without a val tag, there is only `exported_last.pt`. |
 
 ## Device and settings
 

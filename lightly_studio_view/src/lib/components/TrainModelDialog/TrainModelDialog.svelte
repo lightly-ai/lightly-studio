@@ -44,7 +44,8 @@
                 <Dialog.Title class="text-foreground">Train a model</Dialog.Title>
                 <Dialog.Description class="text-foreground">
                     Train an object detection model with LightlyTrain. Its predictions for all
-                    images go into a new annotation source, and are evaluated on the val tag.
+                    images go into a new annotation source. If you select a val tag, the predictions
+                    are evaluated on it.
                 </Dialog.Description>
             </Dialog.Header>
             <div class="grid gap-4 py-2">

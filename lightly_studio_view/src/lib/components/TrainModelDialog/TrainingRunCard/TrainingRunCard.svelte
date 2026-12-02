@@ -23,7 +23,9 @@
         </span>
     </div>
     <p class="text-xs text-muted-foreground">
-        {run.model_name} · {run.train_sample_count} train · {run.val_sample_count} val images
+        {run.model_name} · {run.train_sample_count} train · {run.val_sample_count > 0
+            ? `${run.val_sample_count} val images`
+            : 'no validation'}
     </p>
     <p class="text-xs text-muted-foreground" data-testid="training-run-start-model">
         Started from {run.start_run_name ?? 'COCO weights'}
@@ -44,8 +46,9 @@
     {/if}
     {#if run.status === 'completed'}
         <p class="text-xs text-muted-foreground">
-            The predictions are in the annotation source "{run.name}". The evaluation run has the
-            same name.
+            The predictions are in the annotation source "{run.name}".{run.evaluation_run_id
+                ? ' The evaluation run has the same name.'
+                : ''}
         </p>
     {/if}
     {#if run.error}

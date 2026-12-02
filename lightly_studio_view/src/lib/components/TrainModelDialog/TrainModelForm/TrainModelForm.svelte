@@ -36,7 +36,8 @@
         if (!canStart) return;
         onStart({
             train_tag_id: trainTagId!,
-            val_tag_id: valTagId!,
+            // The select gives an empty string after a deselect.
+            val_tag_id: valTagId || null,
             gt_annotation_collection_id: gtSourceId!,
             steps
         });
@@ -55,11 +56,12 @@
         />
     </div>
     <div class="grid gap-2">
-        <Label class="text-foreground">Val tag</Label>
+        <Label class="text-foreground">Val tag (optional)</Label>
         <Select
             items={tagItems(trainTagId)}
             value={valTagId}
-            placeholder="Select a tag"
+            placeholder="None (no validation)"
+            allowDeselect
             onValueChange={(value) => (valTagId = value)}
             testId="val-tag-select"
         />

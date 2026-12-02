@@ -115,10 +115,15 @@ def _split_sample_ids(
 ) -> tuple[list[UUID], list[UUID]]:
     if run_create.train_tag_id == run_create.val_tag_id:
         raise ValueError("The train tag and the val tag must be different.")
-    return (
-        _tag_sample_ids(session=session, collection=collection, tag_id=run_create.train_tag_id),
-        _tag_sample_ids(session=session, collection=collection, tag_id=run_create.val_tag_id),
+    train_sample_ids = _tag_sample_ids(
+        session=session, collection=collection, tag_id=run_create.train_tag_id
     )
+    if run_create.val_tag_id is None:
+        return train_sample_ids, []
+    val_sample_ids = _tag_sample_ids(
+        session=session, collection=collection, tag_id=run_create.val_tag_id
+    )
+    return train_sample_ids, val_sample_ids
 
 
 def _tag_sample_ids(session: Session, collection: CollectionTable, tag_id: UUID) -> list[UUID]:

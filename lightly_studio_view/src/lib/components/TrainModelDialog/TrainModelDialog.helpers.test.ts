@@ -37,6 +37,12 @@ describe('canStartTraining', () => {
         expect(canStartTraining(valid)).toBe(true);
     });
 
+    it('is true without a val tag', () => {
+        expect(canStartTraining({ ...valid, valTagId: undefined })).toBe(true);
+        // The select gives an empty string after a deselect.
+        expect(canStartTraining({ ...valid, valTagId: '' })).toBe(true);
+    });
+
     it('is false for the same train and val tag', () => {
         expect(canStartTraining({ ...valid, valTagId: 'train' })).toBe(false);
     });

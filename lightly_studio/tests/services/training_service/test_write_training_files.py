@@ -59,6 +59,27 @@ def test_write_training_files(db_session: Session, tmp_path: Path) -> None:
     assert config["out_dir"] == str(files.out_dir)
 
 
+def test_write_training_files__no_val_samples(db_session: Session, tmp_path: Path) -> None:
+    dataset = helpers.create_training_dataset(session=db_session)
+    files = TrainingRunFiles(run_dir=tmp_path / "run")
+
+    write_training_files.write_training_files(
+        session=db_session,
+        collection=dataset.collection,
+        files=files,
+        train_sample_ids=[dataset.images[0].sample_id],
+        val_sample_ids=[],
+        gt_annotation_collection_id=dataset.gt_annotation_collection_id,
+        model_name="model-a",
+        steps=7,
+        start_model_file=None,
+    )
+
+    val_coco = json.loads(files.val_annotations_file.read_text())
+    assert val_coco["images"] == []
+    assert val_coco["annotations"] == []
+
+
 def test_write_training_files__no_train_annotations(db_session: Session, tmp_path: Path) -> None:
     dataset = helpers.create_training_dataset(session=db_session)
 

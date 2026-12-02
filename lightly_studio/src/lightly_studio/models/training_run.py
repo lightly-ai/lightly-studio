@@ -39,7 +39,8 @@ class TrainingRunCreate(BaseModel):
     """Input to start a training run."""
 
     train_tag_id: UUID
-    val_tag_id: UUID
+    val_tag_id: UUID | None = None
+    """The tag of the val samples. None trains without validation and without an evaluation."""
     gt_annotation_collection_id: UUID
     """The annotation source with the ground truth annotations."""
     steps: int = Field(default=DEFAULT_TRAINING_STEPS, ge=1)

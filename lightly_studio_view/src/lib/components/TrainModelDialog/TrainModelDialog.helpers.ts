@@ -28,6 +28,7 @@ export const progressPercent = (
 
 interface CanStartTrainingParams {
     trainTagId?: string;
+    /** Optional. Without a val tag, the run has no validation and no evaluation. */
     valTagId?: string;
     gtSourceId?: string;
     steps: number;
@@ -36,7 +37,6 @@ interface CanStartTrainingParams {
 
 export const canStartTraining = (params: CanStartTrainingParams): boolean =>
     !!params.trainTagId &&
-    !!params.valTagId &&
     params.trainTagId !== params.valTagId &&
     !!params.gtSourceId &&
     Number.isInteger(params.steps) &&

@@ -19,7 +19,8 @@ from lightly_studio.services.training_service.training_run_registry import Train
 def finish_training_run(session: Session, run: TrainingRun) -> None:
     """Add the predictions as an annotation source and evaluate them on the val samples.
 
-    The prediction annotation source and the evaluation run get the name of the run.
+    The prediction annotation source and the evaluation run get the name of the run. A run
+    without val samples has no evaluation.
     """
     collection = collection_resolver.get_by_id(session=session, collection_id=run.collection_id)
     if collection is None:
@@ -33,6 +34,8 @@ def finish_training_run(session: Session, run: TrainingRun) -> None:
         predictions_file=run.files.predictions_file,
         annotation_source=run.name,
     )
+    if not run.val_sample_ids:
+        return
 
     run.status = TrainingRunStatus.EVALUATING
     # Evaluate on the val samples at the start of the run, not on the current val tag.
