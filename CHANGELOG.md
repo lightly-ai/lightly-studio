@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: Get the sample IDs of a query without the sample data with `query.iter_sample_ids()`.
 - After each undo or redo, a message in the corner names the action that was undone or redone.
 - Python SDK: Get the metric values of each sample of an evaluation run with `dataset.evaluate().sample_metrics(run_id=...)`.
+- Type the mask brush size in pixels, from 1 px up to 500 px.
 
 ### Changed
 - Segmentation evaluation reports an error for annotation sources with polygons.
