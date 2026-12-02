@@ -20,7 +20,6 @@
     import { VectorSquareIcon } from '$lib/components/VectorSquareIcon';
     import { useAssistedLabelingStatus } from '$lib/hooks/useAssistedLabelingStatus';
     import { isAssistedLabelingView, useLabelingModels } from '$lib/hooks';
-    import { page } from '$app/state';
 
     import { getSlicEngine } from '@lightly-ai/slic';
 
@@ -71,8 +70,7 @@
     const assistedLabelingStatus = useAssistedLabelingStatus();
     const isOnAssistedLabelingView = $derived(
         isAssistedLabelingView({
-            isOnAnnotationDetailsView: annotationLabelContext.isOnAnnotationDetailsView,
-            routeId: page.route.id
+            isOnAnnotationDetailsView: annotationLabelContext.isOnAnnotationDetailsView
         })
     );
     const labelingModels = useLabelingModels(() => ({

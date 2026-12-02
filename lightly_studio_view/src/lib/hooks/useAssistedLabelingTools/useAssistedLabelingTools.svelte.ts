@@ -8,7 +8,6 @@ import {
 import { useAssistedLabelingStatus } from '$lib/hooks/useAssistedLabelingStatus';
 import { isAssistedLabelingView, useLabelingModels } from '$lib/hooks';
 import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-import { page } from '$app/state';
 import { useStickyClassName } from '$lib/hooks/useStickyClass/useStickyClassName.svelte';
 import { useSmartSelect } from '$lib/components/SampleDetails/SmartSelectOverlay/useSmartSelect.svelte';
 import { DEFAULT_MAX_INSTANCES } from '$lib/components/SampleDetails/FindInstancesOverlay/FindInstancesOverlay.helpers';
@@ -45,8 +44,7 @@ export const useAssistedLabelingTools = (getParams: () => UseAssistedLabelingToo
     const labelingModels = useLabelingModels(() => ({
         collectionId: getParams().collectionId,
         enabled: isAssistedLabelingView({
-            isOnAnnotationDetailsView: annotationLabelContext.isOnAnnotationDetailsView,
-            routeId: page.route.id
+            isOnAnnotationDetailsView: annotationLabelContext.isOnAnnotationDetailsView
         })
     }));
     const isEditingMode = fromStore(useGlobalStorage().isEditingMode);
