@@ -111,22 +111,25 @@ export const coco80Classes: ConfusionMatrix = (() => {
     for (let i = 0; i <= n; i++) {
         const row: number[] = [];
         for (let j = 0; j <= n; j++) {
-            if (i === n && j === n) {
-                row.push(0);
-            } else if (i === j && i < n) {
-                row.push(10 + Math.floor(rng() * 300));
-            } else if (i === n || j === n) {
-                row.push(rng() < 0.6 ? Math.floor(rng() * 25) : 0);
-            } else if (Math.abs(i - j) <= 2) {
-                row.push(rng() < 0.5 ? Math.floor(rng() * 40) : 0);
-            } else {
-                row.push(rng() < 0.04 ? Math.floor(rng() * 8) : 0);
-            }
+            row.push(coco80Count(i, j, n, rng));
         }
         counts.push(row);
     }
     return matrix(coco80RealLabels, counts);
 })();
+
+// Index `n` is the sentinel row and column for unmatched annotations.
+function coco80Count(i: number, j: number, n: number, rng: () => number): number {
+    if (i === n && j === n) return 0;
+    if (i === j) return 10 + Math.floor(rng() * 300);
+    if (i === n || j === n) return sparseCount(rng, 0.6, 25);
+    if (Math.abs(i - j) <= 2) return sparseCount(rng, 0.5, 40);
+    return sparseCount(rng, 0.04, 8);
+}
+
+function sparseCount(rng: () => number, probability: number, maxCount: number): number {
+    return rng() < probability ? Math.floor(rng() * maxCount) : 0;
+}
 
 export const empty: ConfusionMatrix = {
     row_labels: [],
