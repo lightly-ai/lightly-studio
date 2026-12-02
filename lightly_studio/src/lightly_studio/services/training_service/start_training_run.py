@@ -33,8 +33,10 @@ from lightly_studio.services.training_service.training_run_registry import (
 # The runner is started as a script, so that the training process does not import
 # lightly_studio and its database setup. The spec gives its path without importing it.
 _RUNNER_SPEC = util.find_spec("lightly_studio.training.training_runner")
-assert _RUNNER_SPEC is not None
-assert _RUNNER_SPEC.origin is not None
+if _RUNNER_SPEC is None:
+    raise RuntimeError("Expected `_RUNNER_SPEC` to be set.")
+if _RUNNER_SPEC.origin is None:
+    raise RuntimeError("Expected `_RUNNER_SPEC.origin` to be set.")
 DEFAULT_RUNNER_COMMAND = (env.LIGHTLY_STUDIO_TRAINING_PYTHON or sys.executable, _RUNNER_SPEC.origin)
 
 

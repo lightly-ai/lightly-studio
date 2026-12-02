@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum
-from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -59,10 +58,10 @@ class TrainingRunView(BaseModel):
     train_sample_count: int
     val_sample_count: int
     created_at: datetime
-    start_run_name: Optional[str] = None
+    start_run_name: str | None = None
     """The name of the run whose model this run starts from. None means the COCO weights."""
-    current_step: Optional[int] = None
-    total_steps: Optional[int] = None
-    train_loss: Optional[float] = None
-    evaluation_run_id: Optional[UUID] = None
-    error: Optional[str] = None
+    current_step: int | None = None
+    total_steps: int | None = None
+    train_loss: float | None = None
+    evaluation_run_id: UUID | None = None
+    error: str | None = None

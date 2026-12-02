@@ -24,7 +24,8 @@ def watch_training_run(run: TrainingRun, session_factory: SessionFactory) -> Non
     Runs in a separate thread. It opens its own database session, because the session
     of the request that started the run is closed.
     """
-    assert run.process is not None
+    if run.process is None:
+        raise RuntimeError("Expected `run.process` to be set.")
     return_code = run.process.wait()
     if run.cancel_requested:
         run.status = TrainingRunStatus.CANCELLED

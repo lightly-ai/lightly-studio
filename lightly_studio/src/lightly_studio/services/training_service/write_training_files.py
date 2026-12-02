@@ -9,13 +9,12 @@ from uuid import UUID
 
 from sqlmodel import Session
 
-from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
+from lightly_studio.core.image import image_sample
 from lightly_studio.dataset import remote_storage
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
 from lightly_studio.models.collection import CollectionTable
 from lightly_studio.resolvers import image_resolver
-from lightly_studio.resolvers.image_filter import ImageFilter
-from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
+from lightly_studio.services.sample_services import sample_records
 from lightly_studio.services.training_service.training_run_files import TrainingRunFiles
 
 # Only confident boxes become predictions. Boxes with a lower score are removed.
@@ -81,12 +80,13 @@ def _export_coco(
     annotation_collection_id: UUID,
     output_file: Path,
 ) -> None:
-    image_filter = ImageFilter(sample_filter=SampleFilter(sample_ids=list(sample_ids)))
-    query = DatasetQuery(dataset=collection, session=session).filter_by_sample_ids(
-        image_filter.build_sample_ids_query(collection_id=collection.collection_id)
-    )
+    # A `DatasetQuery` reads through the active transport, so build the samples from `session`.
+    images = image_resolver.get_many_by_id(session=session, sample_ids=list(sample_ids))
+    records = sample_records.to_image_records(session=session, rows=images, include=[])
     ImageDatasetExport(
-        session=session, dataset_id=collection.dataset_id, samples=query
+        session=session,
+        dataset_id=collection.dataset_id,
+        samples=[image_sample.ImageSample(record=record) for record in records],
     ).to_coco_object_detections(
         output_json=output_file, annotation_collection_id=annotation_collection_id
     )
