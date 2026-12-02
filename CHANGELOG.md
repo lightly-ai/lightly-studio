@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: Get the metric values of each sample of an evaluation run with `dataset.evaluate().sample_metrics(run_id=...)`.
 - Type the mask brush size in pixels, from 1 px up to 500 px.
 - Label video frames with the "Smart select", "Find all instances", and "Auto-label" tools in the frame details view, as you do on images.
+- Click outside the annotations on the sample details page to clear the selected annotation. In edit mode, this works with the Selection tool.
 
 ### Changed
 - Segmentation evaluation reports an error for annotation sources with polygons.

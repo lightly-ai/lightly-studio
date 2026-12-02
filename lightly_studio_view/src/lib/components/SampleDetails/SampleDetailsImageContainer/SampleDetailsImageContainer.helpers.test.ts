@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    canClearSelectionOnCanvasClick,
     getDrawerLabel,
     isPanEnabled,
     reuseUnchangedAnnotations
@@ -62,5 +63,36 @@ describe('getDrawerLabel', () => {
         expect(
             getDrawerLabel({ isAnnotationSelected: true, contextLabel: 'cat', stickyClass: 'dog' })
         ).toBe('cat');
+    });
+});
+
+describe('canClearSelectionOnCanvasClick', () => {
+    const clearParams = {
+        isEditingMode: true,
+        toolbarStatus: 'cursor' as const,
+        isOnAnnotationDetailsView: false
+    };
+
+    it('clears with the Selection tool in Edit mode, and with any tool outside Edit mode', () => {
+        expect(canClearSelectionOnCanvasClick(clearParams)).toBe(true);
+        expect(
+            canClearSelectionOnCanvasClick({
+                ...clearParams,
+                isEditingMode: false,
+                toolbarStatus: 'brush'
+            })
+        ).toBe(true);
+    });
+
+    it('keeps the selection with a drawing tool in Edit mode', () => {
+        expect(canClearSelectionOnCanvasClick({ ...clearParams, toolbarStatus: 'brush' })).toBe(
+            false
+        );
+    });
+
+    it('keeps the selection on the annotation details page', () => {
+        expect(
+            canClearSelectionOnCanvasClick({ ...clearParams, isOnAnnotationDetailsView: true })
+        ).toBe(false);
     });
 });
