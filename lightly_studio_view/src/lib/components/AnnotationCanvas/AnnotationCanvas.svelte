@@ -16,10 +16,8 @@
     // TODO(Michal, 12/2026): Move the render logic to a plain TypeScript file. This file is
     // over the size limit for components.
     import { onDestroy, onMount, untrack } from 'svelte';
-    import { useCustomLabelColors, type CustomColor } from '$lib/hooks/useCustomLabelColors';
+    import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
     import { useCustomSourceColors } from '$lib/hooks';
-    import { getColorByLabel, getColorBySource } from '$lib/utils';
-    import type { BoundingBox } from '$lib/types';
     import {
         acquireMaskRendererWorker,
         releaseMaskRendererWorker
@@ -35,34 +33,15 @@
         type RenderGeometry,
         type SourceCrop
     } from '$lib/workers/maskRendererUtils';
-    import { toPolygonInput, type PolygonAnnotation } from './AnnotationCanvas.helpers';
-
-    interface InstanceAnnotation {
-        annotation_type: 'segmentation_mask';
-        annotation_label_name: string;
-        segmentation_mask?: number[] | null;
-        object_detection_details?: BoundingBox;
-        color?: string;
-        opacity?: number;
-        // If set, color by this source instead of by class.
-        sourceName?: string;
-    }
-
-    interface ObjectDetectionAnnotation {
-        annotation_type: 'object_detection';
-        annotation_label_name: string;
-        object_detection_details: BoundingBox;
-        segmentation_mask?: undefined;
-        color?: string;
-        opacity?: number;
-        // If set, color by this source instead of by class.
-        sourceName?: string;
-    }
-
-    type AnnotationCanvasAnnotation =
-        | InstanceAnnotation
-        | ObjectDetectionAnnotation
-        | PolygonAnnotation;
+    import {
+        buildRenderPayload,
+        createColorParser,
+        type AnnotationCanvasAnnotation,
+        type BoxPayload,
+        type ColorParser,
+        type CustomColorMaps,
+        type RenderPayload
+    } from './AnnotationCanvas.helpers';
 
     interface Props {
         sampleId: string;
@@ -106,52 +85,7 @@
     // even if sampleId changes after the worker has been initialised.
     const canvasId = `${untrack(() => sampleId)}-${createCanvasInstanceSuffix()}`;
 
-    type ColorParser = (color: string) => [number, number, number, number];
-
-    const createColorParser = (): ColorParser => {
-        if (typeof document === 'undefined') {
-            return () => [0, 0, 0, 0];
-        }
-
-        const canvas = document.createElement('canvas');
-        canvas.width = 1;
-        canvas.height = 1;
-        const ctx = canvas.getContext('2d');
-
-        return (color: string) => {
-            if (!ctx) {
-                return [0, 0, 0, 0];
-            }
-
-            ctx.clearRect(0, 0, 1, 1);
-            ctx.fillStyle = color;
-            ctx.fillRect(0, 0, 1, 1);
-            const data = ctx.getImageData(0, 0, 1, 1).data;
-            return [data[0], data[1], data[2], data[3]];
-        };
-    };
-
-    let rgbaParser: ColorParser = () => [0, 0, 0, 0];
-
-    type MaskPayload = { rle: number[]; color: [number, number, number, number] };
-    type BoxPayload = {
-        x: number;
-        y: number;
-        width: number;
-        height: number;
-        color: [number, number, number, number];
-    };
-    interface RenderPayload {
-        masks: MaskPayload[];
-        boxes: BoxPayload[];
-        polygons: PolygonInput[];
-    }
-
-    type CustomLabelColorMap = Record<string, CustomColor>;
-    interface CustomColorMaps {
-        label: CustomLabelColorMap;
-        source: CustomLabelColorMap;
-    }
+    let parseColor: ColorParser = () => [0, 0, 0, 0];
 
     interface ContextOptions {
         willReadFrequently?: boolean;
@@ -169,108 +103,13 @@
         return context;
     };
 
-    const clampAlpha = (value: number): number => Math.max(0, Math.min(value, 1));
-
-    const resolveNamedColor = (
-        name: string,
-        colorAlpha: number,
-        customColors: CustomLabelColorMap,
-        getDefaultColor: typeof getColorByLabel
-    ): [number, number, number, number] => {
-        const customColor = customColors[name];
-        if (!customColor) {
-            return rgbaParser(getDefaultColor(name, colorAlpha).color);
-        }
-
-        const [r, g, b] = rgbaParser(customColor.color);
-        const alphaValue = Math.round(clampAlpha(customColor.alpha * colorAlpha) * 255);
-        return [r, g, b, alphaValue];
-    };
-
-    const resolveAnnotationColor = (
-        annotation: AnnotationCanvasAnnotation,
-        colorAlpha: number,
-        customColorMaps: CustomColorMaps
-    ): [number, number, number, number] => {
-        if (!annotation.color) {
-            if (annotation.sourceName) {
-                return resolveNamedColor(
-                    annotation.sourceName,
-                    colorAlpha,
-                    customColorMaps.source,
-                    getColorBySource
-                );
-            }
-            return resolveNamedColor(
-                annotation.annotation_label_name || 'label',
-                colorAlpha,
-                customColorMaps.label,
-                getColorByLabel
-            );
-        }
-
-        const [r, g, b] = rgbaParser(annotation.color);
-        return [r, g, b, Math.round(clampAlpha(annotation.opacity ?? colorAlpha) * 255)];
-    };
-
-    const toCloneableRLE = (mask?: ArrayLike<number> | null): number[] => {
-        if (!mask?.length) {
-            return [];
-        }
-
-        // Ensure worker postMessage receives a plain cloneable array (no reactive proxies).
-        if (Array.isArray(mask)) {
-            return mask.slice();
-        }
-
-        return Array.from(mask, (value) => Number(value) || 0);
-    };
-
-    // Collect mask RLEs and any available bounding boxes in image space.
-    const buildRenderPayload = (customColorMaps: CustomColorMaps): RenderPayload => {
-        const masks: MaskPayload[] = [];
-        const boxes: BoxPayload[] = [];
-        const polygons: PolygonInput[] = [];
-
-        for (const annotation of annotations) {
-            if (annotation.annotation_type === 'polygon') {
-                const resolveColor = (colorAlpha: number) =>
-                    resolveAnnotationColor(annotation, colorAlpha, customColorMaps);
-                polygons.push(toPolygonInput(annotation.polygons, resolveColor));
-                continue;
-            }
-
-            const rle = toCloneableRLE(annotation.segmentation_mask);
-            if (rle.length) {
-                masks.push({
-                    rle,
-                    color: resolveAnnotationColor(annotation, alpha, customColorMaps)
-                });
-            }
-
-            // We also include boxes for instance masks when bbox details are present.
-            const bbox = annotation.object_detection_details;
-            if (bbox) {
-                boxes.push({
-                    x: Math.round(bbox.x),
-                    y: Math.round(bbox.y),
-                    width: Math.round(bbox.width),
-                    height: Math.round(bbox.height),
-                    color: resolveAnnotationColor(annotation, 1, customColorMaps)
-                });
-            }
-        }
-
-        return { masks, boxes, polygons };
-    };
-
     const render = (
         customColorMaps: CustomColorMaps = {
             label: $customLabelColorsStore,
             source: $customSourceColorsStore
         }
     ) => {
-        const payload = buildRenderPayload(customColorMaps);
+        const payload = buildRenderPayload({ annotations, alpha, customColorMaps, parseColor });
         const geometry: RenderGeometry = {
             sourceWidth,
             sourceHeight,
@@ -404,7 +243,7 @@
     };
 
     onMount(() => {
-        rgbaParser = createColorParser();
+        parseColor = createColorParser();
     });
 
     onDestroy(() => {
