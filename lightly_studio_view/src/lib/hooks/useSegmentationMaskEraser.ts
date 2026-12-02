@@ -10,6 +10,13 @@ import { useGlobalStorage } from './useGlobalStorage';
 import { addAnnotationUpdateToUndoStack } from '$lib/services/addAnnotationUpdateToUndoStack';
 import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
 
+interface UpdateSegmentationMaskParams {
+    workingMask: Uint8Array;
+    bbox: BoundingBox;
+    selectedAnnotation: AnnotationView;
+    update: (input: AnnotationUpdateInput, options?: EditRequestOptions) => Promise<void>;
+}
+
 export function useSegmentationMaskEraser({
     collectionId,
     sample,
@@ -44,23 +51,36 @@ export function useSegmentationMaskEraser({
         );
 
         if (!bbox) {
-            try {
-                await remove?.();
-                refetch?.();
-            } catch (error) {
-                toast.error('Failed to delete annotation. Please try again.');
-                console.error('Error deleting annotation:', error);
-            }
+            await deleteAnnotation(remove);
             return;
         }
 
+        if (!update) return;
+
+        await updateSegmentationMask({ workingMask, bbox, selectedAnnotation, update });
+    };
+
+    const deleteAnnotation = async (remove?: () => Promise<void>) => {
+        try {
+            await remove?.();
+            refetch?.();
+        } catch (error) {
+            toast.error('Failed to delete annotation. Please try again.');
+            console.error('Error deleting annotation:', error);
+        }
+    };
+
+    const updateSegmentationMask = async ({
+        workingMask,
+        bbox,
+        selectedAnnotation,
+        update
+    }: UpdateSegmentationMaskParams) => {
         const rle = encodeBinaryMaskToRLE(workingMask);
 
         try {
-            if (!update) return;
-
             await update({
-                annotation_id: selectedAnnotation?.sample_id,
+                annotation_id: selectedAnnotation.sample_id,
                 collection_id: collectionId,
                 bounding_box: bbox,
                 segmentation_mask: rle

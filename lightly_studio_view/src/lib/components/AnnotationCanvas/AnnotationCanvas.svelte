@@ -13,6 +13,8 @@
 </script>
 
 <script lang="ts">
+    // TODO(Michal, 12/2026): Move the render logic to a plain TypeScript file. This file is
+    // over the size limit for components.
     import { onDestroy, onMount, untrack } from 'svelte';
     import { useCustomLabelColors, type CustomColor } from '$lib/hooks/useCustomLabelColors';
     import { useCustomSourceColors } from '$lib/hooks';
@@ -139,6 +141,11 @@
         height: number;
         color: [number, number, number, number];
     };
+    interface RenderPayload {
+        masks: MaskPayload[];
+        boxes: BoxPayload[];
+        polygons: PolygonInput[];
+    }
 
     type CustomLabelColorMap = Record<string, CustomColor>;
     interface CustomColorMaps {
@@ -220,9 +227,7 @@
     };
 
     // Collect mask RLEs and any available bounding boxes in image space.
-    const buildRenderPayload = (
-        customColorMaps: CustomColorMaps
-    ): { masks: MaskPayload[]; boxes: BoxPayload[]; polygons: PolygonInput[] } => {
+    const buildRenderPayload = (customColorMaps: CustomColorMaps): RenderPayload => {
         const masks: MaskPayload[] = [];
         const boxes: BoxPayload[] = [];
         const polygons: PolygonInput[] = [];
@@ -275,34 +280,45 @@
             sourceCrop: sourceCrop ? { ...sourceCrop } : undefined
         };
 
+        syncCanvasBackingSize();
+        if (!workerReady && payload.masks.length === 0) {
+            renderOnMainThread(payload, geometry);
+            return;
+        }
+        renderInWorker(payload, geometry);
+    };
+
+    const syncCanvasBackingSize = () => {
         // The HTML canvas owns its backing size only until it is transferred. After transfer,
         // resizing it throws; subsequent OffscreenCanvas sizing happens in the worker.
-        if (canvasEl && !hasOffscreen) {
-            canvasEl.width = canvasWidth;
-            canvasEl.height = canvasHeight;
+        if (!canvasEl || hasOffscreen) {
+            return;
         }
+        canvasEl.width = canvasWidth;
+        canvasEl.height = canvasHeight;
+    };
 
-        if (!workerReady && payload.masks.length === 0) {
-            if (!canvasEl) {
-                return;
-            }
-
-            const ctx = getMainThreadContext({ willReadFrequently: true });
-            if (!ctx) {
-                return;
-            }
-
-            ctx.clearRect(0, 0, canvasWidth, canvasHeight);
-            if (!payload.boxes.length && !payload.polygons.length) {
-                return;
-            }
-
-            const polygons = transformPolygons(geometry, payload.polygons);
-            drawPolygonsOnContext(ctx, polygons, getVisibleCanvasRect(geometry));
-            drawBoxesOnContext(ctx, transformBoxes(geometry, payload.boxes));
+    const renderOnMainThread = (payload: RenderPayload, geometry: RenderGeometry) => {
+        if (!canvasEl) {
             return;
         }
 
+        const ctx = getMainThreadContext({ willReadFrequently: true });
+        if (!ctx) {
+            return;
+        }
+
+        ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+        if (!payload.boxes.length && !payload.polygons.length) {
+            return;
+        }
+
+        const polygons = transformPolygons(geometry, payload.polygons);
+        drawPolygonsOnContext(ctx, polygons, getVisibleCanvasRect(geometry));
+        drawBoxesOnContext(ctx, transformBoxes(geometry, payload.boxes));
+    };
+
+    const renderInWorker = (payload: RenderPayload, geometry: RenderGeometry) => {
         if (!workerReady) {
             setupWorker();
         }
