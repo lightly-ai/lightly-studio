@@ -6,8 +6,19 @@ import pytest
 from sqlmodel import Session
 
 from lightly_studio.core.dataset_query.boolean_expression import AND, NOT, OR
+from lightly_studio.core.dataset_query.classification_query import ClassificationField
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
+from lightly_studio.core.dataset_query.match_expression import MatchExpression
+from lightly_studio.core.dataset_query.object_detection_query import (
+    ObjectDetectionField,
+    ObjectDetectionQuery,
+)
+from lightly_studio.core.dataset_query.polygon_query import PolygonField, PolygonQuery
+from lightly_studio.core.dataset_query.sample_evaluation_query import SampleEvaluationQuery
+from lightly_studio.core.dataset_query.segmentation_mask_query import SegmentationMaskField
+from lightly_studio.core.dataset_query.video_event_query import VideoEventField, VideoEventQuery
+from lightly_studio.core.dataset_query.video_frame_query import VideoFrameQuery
 from lightly_studio.resolvers import tag_resolver
 from tests.helpers_resolvers import create_collection, create_image, create_tag
 
@@ -216,6 +227,51 @@ class TestDatasetQueryMatch:
             ValueError, match="match\\(\\) can only be called once per DatasetQuery instance"
         ):
             query.match(ImageSampleField.width > 500)
+
+    @pytest.mark.parametrize(
+        "match_expression",
+        [
+            PolygonField.width > 20,
+            PolygonField.class_name == "cat",
+            PolygonField.source == "model",
+            PolygonField.confidence > 0.5,
+            ObjectDetectionField.width > 20,
+            SegmentationMaskField.width > 20,
+            ClassificationField.class_name == "cat",
+            AND(ImageSampleField.width > 20, PolygonField.width > 20),
+            OR(ImageSampleField.width > 20, PolygonField.width > 20),
+            NOT(PolygonField.width > 20),
+            VideoFrameQuery(ObjectDetectionField.width > 20),
+            SampleEvaluationQuery("run", ObjectDetectionField.width > 20),
+        ],
+    )
+    def test_match__annotation_field_outside_annotation_query(
+        self, persistent_session: Session, match_expression: MatchExpression
+    ) -> None:
+        dataset = create_collection(session=persistent_session)
+        query = DatasetQuery(dataset=dataset, session=persistent_session)
+
+        with pytest.raises(ValueError, match="requires its annotation query"):
+            query.match(match_expression)
+
+    @pytest.mark.parametrize(
+        "match_expression",
+        [
+            PolygonQuery(PolygonField.width > 20),
+            VideoEventQuery(VideoEventField.start_time_s > 1),
+            VideoEventQuery(VideoEventField.confidence > 0.5),
+            VideoFrameQuery(ObjectDetectionQuery(ObjectDetectionField.width > 20)),
+        ],
+    )
+    def test_match__annotation_field_inside_annotation_query(
+        self, persistent_session: Session, match_expression: MatchExpression
+    ) -> None:
+        dataset = create_collection(session=persistent_session)
+        query = DatasetQuery(dataset=dataset, session=persistent_session)
+
+        query.match(match_expression)
+
+        assert query.match_expression is match_expression
 
     def test_match__tags_contains(self, persistent_session: Session) -> None:
         """Test tag contains expression with three samples and two tags."""
