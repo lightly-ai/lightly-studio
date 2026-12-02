@@ -196,6 +196,31 @@ def test_video_frame_to_image__yolo_pascal_use_relative_video_name(
     assert image.height == 480
 
 
+def test_video_frame_to_image__rotated_frame_uses_display_size(
+    patch_collection: None,  # noqa: ARG001
+) -> None:
+    dataset = VideoDataset.create(name="test_video_dataset")
+    create_video_with_frames(
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        video=VideoStub(
+            path="/abs/dir/video_001.mp4",
+            width=640,
+            height=480,
+            duration_s=1.0,
+            fps=1.0,
+            rotation_deg=90,
+        ),
+    )
+    frame = next(iter(dataset.frames()))
+
+    image = video_frame_dataset_export.video_frame_to_image(
+        sample=frame, image_id=7, use_relative_filename=False
+    )
+
+    assert (image.width, image.height) == (480, 640)
+
+
 def test_video_frame_filename() -> None:
     assert (
         video_frame_dataset_export._video_frame_filename(

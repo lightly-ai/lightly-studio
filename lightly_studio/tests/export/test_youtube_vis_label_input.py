@@ -123,6 +123,29 @@ class TestLightlyStudioYouTubeVISInstanceSegmentationTrackInput:
             ),
         ]
 
+    def test_get_videos__rotated_video(self, persistent_session: Session) -> None:
+        collection = create_collection(
+            session=persistent_session,
+            collection_name="video_rotated",
+            sample_type=SampleType.VIDEO,
+        )
+        create_video_with_frames(
+            session=persistent_session,
+            collection_id=collection.collection_id,
+            video=VideoStub(
+                path="video_001.mp4", width=10, height=20, duration_s=1.0, fps=2.0, rotation_deg=90
+            ),
+        )
+        samples = DatasetQuery(dataset=collection, sample_class=VideoSample)
+        label_input = LightlyStudioYouTubeVISInstanceSegmentationTrackInput(
+            session=persistent_session,
+            samples=samples,
+        )
+
+        assert list(label_input.get_videos()) == [
+            Video(id=1, filename="video_001.mp4", width=20, height=10, number_of_frames=2)
+        ]
+
     def test_get_videos__no_videos(self, persistent_session: Session) -> None:
         collection = create_collection(
             session=persistent_session,
