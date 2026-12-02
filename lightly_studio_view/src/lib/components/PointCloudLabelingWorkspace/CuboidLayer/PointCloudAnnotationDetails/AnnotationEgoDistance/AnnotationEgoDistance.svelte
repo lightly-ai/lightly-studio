@@ -16,9 +16,9 @@
         <span data-testid="point-cloud-annotation-distance">
             {formatDistance(meters)}
             {#if isBeyondRange}
-                <span class="ml-1 rounded bg-muted px-1 text-xs text-muted-foreground"
-                    >beyond range</span
-                >
+                <span class="ml-1 rounded bg-muted px-1 text-xs text-muted-foreground">
+                    beyond range
+                </span>
             {/if}
         </span>
     </Typography>

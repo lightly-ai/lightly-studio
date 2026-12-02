@@ -41,6 +41,8 @@
 <HTML position={[...line.labelPosition]} center pointerEvents="none">
     <span
         class="whitespace-nowrap rounded bg-background/80 px-1.5 py-0.5 text-xs tabular-nums text-amber-400"
-        data-testid="ego-distance-label">{formatDistance(line.meters)}</span
+        data-testid="ego-distance-label"
     >
+        {formatDistance(line.meters)}
+    </span>
 </HTML>
