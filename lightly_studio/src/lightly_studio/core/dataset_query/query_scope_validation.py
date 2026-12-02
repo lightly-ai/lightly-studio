@@ -1,8 +1,9 @@
-"""Validate video-only expressions before translating them to SQL."""
+"""Validate the scope of video and annotation expressions before translating them to SQL."""
 
 from lightly_studio.errors import QueryExprError
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.query_expr import (
+    ANNOTATION_TABLES,
     AndExpr,
     ClassificationMatchExpr,
     FieldRef,
@@ -23,7 +24,7 @@ _FRAME_TABLES = frozenset({"video_frame", "parent_video"})
 
 
 def validate(expr: MatchExpr, scope: str | None) -> None:
-    """Check video expression placement and fields, including boolean descendants."""
+    """Check video and annotation expression placement and fields, including boolean descendants."""
     if isinstance(expr, (AndExpr, OrExpr)):
         for child in expr.children:
             validate(expr=child, scope=scope)
@@ -54,25 +55,29 @@ def _validate_node(expr: MatchExpr, scope: str | None) -> None:
             PolygonMatchExpr,
         ),
     ):
-        child_scope = (
-            "frame:" + expr.type.removesuffix("_match_expr") if scope == "frame" else "annotation"
-        )
+        table = ANNOTATION_TABLES[type(expr)]
+        child_scope = "frame:" + table if scope == "frame" else table
         if expr.subexpr is not None:
             validate(expr=expr.subexpr, scope=child_scope)
     elif scope == "frame":
         if not _is_frame_field(field=field):
             raise QueryExprError("Frame criteria require annotation queries or frame fields.")
     else:
-        _validate_video_field_scope(field=field, scope=scope)
+        _validate_field_scope(field=field, scope=scope)
 
 
-def _validate_video_field_scope(field: object, scope: str | None) -> None:
+def _validate_field_scope(field: object, scope: str | None) -> None:
     if scope == SampleType.VIDEO_FRAME.value:
         if isinstance(field, FieldRef) and not _is_frame_field(field=field):
             raise QueryExprError("Frame filters accept only video_frame and parent_video fields.")
         return
-    if isinstance(field, FieldRef) and field.table in {"event", *_FRAME_TABLES}:
+    if not isinstance(field, FieldRef):
+        return
+    if field.table in {"event", *_FRAME_TABLES}:
         raise QueryExprError("Video fields require their event or frame query.")
+    # Outside its annotation query, an annotation field matches the annotations of all samples.
+    if field.table in ANNOTATION_TABLES.values() and field.table != scope:
+        raise QueryExprError(f"The field {field.table}.{field.name} requires its annotation query.")
 
 
 def _is_frame_field(field: object) -> bool:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 from enum import Enum
 from typing import Annotated, Literal, Self, TypeAlias
@@ -320,6 +321,14 @@ PolygonMatchExpr.model_rebuild()
 AndExpr.model_rebuild()
 OrExpr.model_rebuild()
 NotExpr.model_rebuild()
+
+# Only annotation match expressions correlate their table with the sample.
+ANNOTATION_TABLES: Mapping[type[BaseModel], str] = {
+    ClassificationMatchExpr: "classification",
+    ObjectDetectionMatchExpr: "object_detection",
+    SegmentationMaskMatchExpr: "segmentation_mask",
+    PolygonMatchExpr: "polygon",
+}
 
 
 class QueryExpr(BaseModel):

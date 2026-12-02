@@ -27,6 +27,14 @@ class EvaluationSampleMetricTable(SQLModel, table=True):
     value: float
 
 
+class EvaluationSampleMetricView(BaseModel):
+    """The value of one metric of one sample in an evaluation run."""
+
+    sample_id: UUID
+    metric_name: str
+    value: float
+
+
 class EvaluationSampleMetricBoundsView(BaseModel):
     """Min/max value bounds for a single metric across all samples in a run."""
 

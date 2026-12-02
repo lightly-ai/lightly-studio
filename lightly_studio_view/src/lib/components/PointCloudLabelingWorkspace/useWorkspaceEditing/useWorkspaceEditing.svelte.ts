@@ -12,7 +12,7 @@ import { useDeleteSequenceTrack } from '../useDeleteSequenceTrack';
 import { useUpdateCuboidClass } from '../useUpdateCuboidClass';
 import { getSequenceTracksSequenceQueryKey } from '../FrameTimeline/sequenceTracksQueryKey';
 import { createCuboidTransformState } from '../CuboidLayer/cuboidTransformState';
-import { createAnnotationIdMap } from '../cuboidUndo';
+import { annotationIds } from '$lib/services/annotationIdMap';
 import { getTickDetailsSequenceQueryKey, useGlobalStorage } from '$lib/hooks';
 import type { WorkspaceTool } from '../domain';
 import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
@@ -45,8 +45,7 @@ export function useWorkspaceEditing(
             refetchType: 'none'
         });
     const { addReversibleAction } = useGlobalStorage();
-    // Undo entries of this workspace find a cuboid that an undo of its delete re-created.
-    const annotationIds = createAnnotationIdMap();
+    // Undo and redo entries find a cuboid that an undo of its delete re-created.
     // Undo bases the previous state on the persisted annotations, not on the scene snapshot,
     // which updates later in an effect.
     const getPersistedAnnotations = () => getWorkspace().tickDetails.data?.annotations ?? [];
@@ -180,7 +179,6 @@ export function useWorkspaceEditing(
     const { handleDeleteCuboid: deleteCuboidAnnotation } = useDeleteCuboidAnnotation({
         getCollectionId: () => getOptions().annotationSourceCollectionId,
         getAnnotations: getPersistedAnnotations,
-        annotationIds,
         // The undo can restore the cuboid on a tick other than the active one.
         refresh: () =>
             Promise.all([

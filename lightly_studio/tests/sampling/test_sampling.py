@@ -66,25 +66,25 @@ class TestSampling:
     ) -> None:
         dataset = VideoDataset.create(name="video_dataset")
         create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path="/data/a.mp4", duration_s=1.0, fps=3.0),
         )
         create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path="/data/b.mp4", duration_s=1.0, fps=2.0),
         )
         frames = dataset.frames()
         embedding_model = helpers_resolvers.create_embedding_model(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=frames.collection_id,
             embedding_model_name="embedding_model_1",
             set_as_default=True,
         )
         for i, frame in enumerate(frames):
             helpers_resolvers.create_sample_embedding(
-                session=dataset.session,
+                session=db_manager.persistent_session(),
                 sample_id=frame.sample_id,
                 embedding_model_id=embedding_model.embedding_model_id,
                 embedding=[i, i],
@@ -99,7 +99,7 @@ class TestSampling:
 
         expected_sample_ids = [frame.sample_id for frame in frames]
         spy_sampling_via_db.assert_called_once_with(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             config=SamplingConfig(
                 collection_id=frames.collection_id,
                 n_samples_to_select=2,
@@ -116,20 +116,20 @@ class TestSampling:
     ) -> None:
         dataset = VideoDataset.create(name="video_dataset_sequences")
         create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path="/data/a.mp4", duration_s=1.0, fps=4.0),
         )
         frames = dataset.frames()
         embedding_model = helpers_resolvers.create_embedding_model(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=frames.collection_id,
             embedding_model_name="embedding_model_1",
             set_as_default=True,
         )
         for i, frame in enumerate(frames):
             helpers_resolvers.create_sample_embedding(
-                session=dataset.session,
+                session=db_manager.persistent_session(),
                 sample_id=frame.sample_id,
                 embedding_model_id=embedding_model.embedding_model_id,
                 embedding=[i, i],
@@ -145,7 +145,7 @@ class TestSampling:
 
         expected_sample_ids = [frame.sample_id for frame in frames]
         spy_sampling_via_db.assert_called_once_with(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             config=SamplingConfig(
                 collection_id=frames.collection_id,
                 n_samples_to_select=4,
@@ -373,12 +373,12 @@ class TestSampling:
     ) -> None:
         dataset = VideoDataset.create(name="video_dataset")
         create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path="/data/a.mp4", duration_s=1.0, fps=3.0),
         )
         create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path="/data/b.mp4", duration_s=1.0, fps=2.0),
         )
@@ -398,7 +398,7 @@ class TestSampling:
 
         expected_sample_ids = [frame.sample_id for frame in frames]
         spy_sampling_via_db.assert_called_once_with(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             config=SamplingConfig(
                 collection_id=frames.collection_id,
                 n_samples_to_select=2,

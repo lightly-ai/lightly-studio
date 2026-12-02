@@ -1,3 +1,4 @@
+import { DEFAULT_BRUSH_SIZE } from './brushSize';
 import { getContext, setContext } from 'svelte';
 
 export type BrushMode = 'brush' | 'eraser';
@@ -19,6 +20,7 @@ export type SampleDetailsToolbarContext = {
     panFrom?: ToolbarStatus;
     brush: {
         mode: BrushMode;
+        // Diameter in image pixels.
         size: number;
     };
     slic: {
@@ -32,7 +34,7 @@ const CONTEXT_KEY = 'sample-details-toolbar-type';
 export function createSampleDetailsToolbarContext(
     initiaValue: SampleDetailsToolbarContext = {
         status: 'cursor',
-        brush: { mode: 'brush', size: 50 },
+        brush: { mode: 'brush', size: DEFAULT_BRUSH_SIZE },
         slic: { level: 'medium', status: 'idle' }
     }
 ): SampleDetailsToolbarContext {

@@ -10,6 +10,7 @@ import {
     type AnnotationWithPayloadView,
     type ImageAnnotationView
 } from '$lib/api/lightly_studio_local';
+import { HISTORY_REQUEST } from '$lib/hooks/useReversibleActions';
 import AnnotationsGrid from './AnnotationsGrid.svelte';
 
 const SORT_BY: AnnotationEvaluationMetricSortExpr = {
@@ -380,10 +381,14 @@ describe('AnnotationsGrid', () => {
             })
         );
         await mocks.addReversibleAction.mock.calls[0][0].execute();
-        expect(mocks.updateAnnotationsRaw).toHaveBeenCalledWith([
-            { annotation_id: 'cls-1', label_name: 'cat', collection_id: 'col-1' },
-            { annotation_id: 'not-loaded', label_name: 'dog', collection_id: 'col-1' }
-        ]);
+        expect(mocks.updateAnnotationsRaw).toHaveBeenCalledWith(
+            [
+                { annotation_id: 'cls-1', label_name: 'cat', collection_id: 'col-1' },
+                { annotation_id: 'not-loaded', label_name: 'dog', collection_id: 'col-1' }
+            ],
+            undefined,
+            HISTORY_REQUEST
+        );
     });
 
     it('keeps the selection and adds no undo when the relabel fails', async () => {

@@ -13,6 +13,7 @@ from lightly_studio import ImageDataset
 from lightly_studio.core.annotation.object_detection import ObjectDetectionAnnotation
 from lightly_studio.core.annotation.polygon import PolygonAnnotation
 from lightly_studio.core.annotation_file_task import AnnotationFileTask
+from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
@@ -71,7 +72,8 @@ class TestDataset:
         assert len(samples) == 2
         assert {s.file_name for s in samples} == {"image1.jpg", "image2.jpg"}
         assert all(
-            count_sample_embeddings(session=dataset.session, sample_id=s.sample_id) == 1
+            count_sample_embeddings(session=db_manager.persistent_session(), sample_id=s.sample_id)
+            == 1
             for s in samples
         )  # Embeddings should be generated
 
@@ -455,7 +457,12 @@ class TestDataset:
         # No embedding should be created
         samples = list(dataset)
         assert len(samples) == 1
-        assert count_sample_embeddings(session=dataset.session, sample_id=samples[0].sample_id) == 0
+        assert (
+            count_sample_embeddings(
+                session=db_manager.persistent_session(), sample_id=samples[0].sample_id
+            )
+            == 0
+        )
 
     def test_add_samples_from_yolo__records_broken_image(
         self,
@@ -609,13 +616,13 @@ class TestDataset:
         assert len(image2_sample.annotations) == 0
 
         cov_id = collection_resolver.get_or_create_child_collection(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_type=SampleType.ANNOTATION,
         )
         covered = set(
             annotation_collection_coverage_resolver.list_by_collection_id(
-                session=dataset.session, annotation_collection_id=cov_id
+                session=db_manager.persistent_session(), annotation_collection_id=cov_id
             )
         )
         assert covered == {image1_sample.sample_id, image2_sample.sample_id}

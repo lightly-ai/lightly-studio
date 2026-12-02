@@ -6,10 +6,11 @@
     import { useSettingsDialog } from '$lib/hooks/useSettingsDialog/useSettingsDialog';
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
-    import { isInputElement } from '$lib/utils';
+    import { getHistoryShortcut, isInputElement } from '$lib/utils';
     import Check from '@lucide/svelte/icons/check';
     import Pencil from '@lucide/svelte/icons/pencil';
     import Puzzle from '@lucide/svelte/icons/puzzle';
+    import Redo2 from '@lucide/svelte/icons/redo-2';
     import Settings from '@lucide/svelte/icons/settings';
     import Undo2 from '@lucide/svelte/icons/undo-2';
     import { get } from 'svelte/store';
@@ -20,13 +21,20 @@
 
     let { collectionId }: Props = $props();
 
-    const { isEditingMode, reversibleActions, isUndoing, setEditMode, undo } = useEditModeControls(
-        () => collectionId
-    );
     const { openOperatorsDialog } = useOperatorsDialog();
     const { openSettingsDialog } = useSettingsDialog();
     const { settingsStore } = useSettings();
     const { user } = useAuth();
+    const {
+        isEditingMode,
+        reversibleActions,
+        redoableActions,
+        isBusy,
+        runningStep,
+        setEditMode,
+        undo,
+        redo
+    } = useEditModeControls(() => collectionId);
 
     const canEdit = $derived(hasMinimumRole(user?.role, 'labeler'));
     const isEditor = $derived(hasMinimumRole(user?.role, 'editor'));
@@ -35,18 +43,30 @@
         if (isInputElement(event.target)) return;
         if (!canEdit) return;
 
+        const historyShortcut = getHistoryShortcut(event);
         if (event.key === get(settingsStore).key_toggle_edit_mode) {
             setEditMode(!$isEditingMode, 'keyboard_shortcut');
-        } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+        } else if (historyShortcut === 'undo') {
+            event.preventDefault();
             void undo('keyboard_shortcut');
+        } else if (historyShortcut === 'redo' && $isEditingMode) {
+            // Redo applies an edit again, so it runs only while the Redo button shows.
+            event.preventDefault();
+            void redo('keyboard_shortcut');
         }
     };
 
-    const latestActionTooltip = $derived(
+    const undoTooltip = $derived(
         $reversibleActions[0] ? `Undo: ${$reversibleActions[0].description}` : ''
     );
     const undoDisabledReason = $derived(
         $reversibleActions.length === 0 ? 'No action to undo' : undefined
+    );
+    const redoTooltip = $derived(
+        $redoableActions[0] ? `Redo: ${$redoableActions[0].description}` : ''
+    );
+    const redoDisabledReason = $derived(
+        $redoableActions.length === 0 ? 'No action to redo' : undefined
     );
 </script>
 
@@ -55,16 +75,32 @@
 <div class="flex items-center gap-1">
     {#if canEdit}
         {#if $isEditingMode}
-            <Tooltip content={latestActionTooltip} position="bottom" noTriggerRole>
+            <Tooltip content={undoTooltip} position="bottom" noTriggerRole>
                 <Button
                     icon={Undo2}
                     variant="ghost"
                     ariaLabel="Undo"
                     disabledReason={undoDisabledReason}
-                    isPending={$isUndoing}
+                    isPending={$runningStep === 'undo'}
                     buttonProps={{
                         onclick: () => undo('click'),
+                        disabled: $isBusy,
                         'data-testid': 'breadcrumb-undo-button',
+                        class: 'h-8 px-2'
+                    }}
+                />
+            </Tooltip>
+            <Tooltip content={redoTooltip} position="bottom" noTriggerRole>
+                <Button
+                    icon={Redo2}
+                    variant="ghost"
+                    ariaLabel="Redo"
+                    disabledReason={redoDisabledReason}
+                    isPending={$runningStep === 'redo'}
+                    buttonProps={{
+                        onclick: () => redo('click'),
+                        disabled: $isBusy,
+                        'data-testid': 'breadcrumb-redo-button',
                         class: 'h-8 px-2'
                     }}
                 />

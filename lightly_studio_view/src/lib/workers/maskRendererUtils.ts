@@ -95,6 +95,52 @@ const getRunEnds = (rle: ReadonlyArray<number>): number[] => {
     return runEnds;
 };
 
+const isVisibleSourceCoordinate = (
+    coordinate: number,
+    sourceSize: number,
+    viewportStart: number,
+    viewportSize: number
+): boolean =>
+    coordinate >= Math.max(0, viewportStart) &&
+    coordinate < Math.min(sourceSize, viewportStart + viewportSize);
+
+// Runs alternate between background and foreground, starting with background.
+const isMaskPixel = (runEnds: number[], pixelIndex: number): boolean => {
+    const runIndex = findRunIndex(runEnds, pixelIndex);
+    return runIndex < runEnds.length && runIndex % 2 === 1;
+};
+
+interface PaintMaskRowParams {
+    geometry: Pick<RenderGeometry, 'sourceWidth' | 'outputWidth'>;
+    transform: Pick<RenderTransform, 'scale' | 'offsetX' | 'viewport'>;
+    pixelData: Uint8ClampedArray<ArrayBuffer>;
+    runEnds: number[];
+    color: MaskInput['color'];
+    outputY: number;
+    sourceY: number;
+}
+
+const paintMaskRow = ({
+    geometry,
+    transform,
+    pixelData,
+    runEnds,
+    color,
+    outputY,
+    sourceY
+}: PaintMaskRowParams): void => {
+    const { sourceWidth, outputWidth } = geometry;
+    const { scale, offsetX, viewport } = transform;
+    for (let outputX = 0; outputX < outputWidth; outputX++) {
+        const sourceX = Math.floor((outputX + 0.5 - offsetX) / scale);
+        if (!isVisibleSourceCoordinate(sourceX, sourceWidth, viewport.x, viewport.width)) continue;
+        if (!isMaskPixel(runEnds, sourceY * sourceWidth + sourceX)) continue;
+
+        const offset = (outputY * outputWidth + outputX) * 4;
+        pixelData.set(color, offset);
+    }
+};
+
 /**
  * Renders source-sized RLE masks directly into an output-sized pixel buffer.
  * This keeps memory usage bounded by the visible canvas size.
@@ -103,11 +149,12 @@ export const renderMasks = (
     geometry: RenderGeometry,
     masks: MaskInput[]
 ): Uint8ClampedArray<ArrayBuffer> => {
-    const { sourceWidth, sourceHeight, outputWidth, outputHeight } = geometry;
+    const { sourceHeight, outputWidth, outputHeight } = geometry;
     const pixelData = new Uint8ClampedArray(
         new ArrayBuffer(outputWidth * outputHeight * Uint8ClampedArray.BYTES_PER_ELEMENT * 4)
     );
-    const { scale, offsetX, offsetY, viewport } = getRenderTransform(geometry);
+    const transform = getRenderTransform(geometry);
+    const { scale, offsetY, viewport } = transform;
 
     for (const { rle, color } of masks) {
         const runEnds = getRunEnds(rle);
@@ -115,30 +162,10 @@ export const renderMasks = (
 
         for (let outputY = 0; outputY < outputHeight; outputY++) {
             const sourceY = Math.floor((outputY + 0.5 - offsetY) / scale);
-            if (
-                sourceY < 0 ||
-                sourceY >= sourceHeight ||
-                sourceY < viewport.y ||
-                sourceY >= viewport.y + viewport.height
-            )
+            if (!isVisibleSourceCoordinate(sourceY, sourceHeight, viewport.y, viewport.height))
                 continue;
 
-            for (let outputX = 0; outputX < outputWidth; outputX++) {
-                const sourceX = Math.floor((outputX + 0.5 - offsetX) / scale);
-                if (
-                    sourceX < 0 ||
-                    sourceX >= sourceWidth ||
-                    sourceX < viewport.x ||
-                    sourceX >= viewport.x + viewport.width
-                )
-                    continue;
-
-                const runIndex = findRunIndex(runEnds, sourceY * sourceWidth + sourceX);
-                if (runIndex >= runEnds.length || runIndex % 2 === 0) continue;
-
-                const offset = (outputY * outputWidth + outputX) * 4;
-                pixelData.set(color, offset);
-            }
+            paintMaskRow({ geometry, transform, pixelData, runEnds, color, outputY, sourceY });
         }
     }
     return pixelData;

@@ -16,9 +16,9 @@ from pydantic import ValidationError
 from sqlalchemy.orm import InstrumentedAttribute
 
 from lightly_studio.core.dataset_query import (
+    query_scope_validation,
     query_translation,
     sort_translation,
-    video_query_validation,
 )
 from lightly_studio.core.dataset_query.annotation_evaluation_metric_expression import (
     AnnotationEvaluationMetricMatchExpression,
@@ -161,7 +161,7 @@ def to_query_expr(match_expression: MatchExpression, sample_type: SampleType) ->
         return None
     try:
         match_expr = _to_match_expr(expression=match_expression, scope=sample_type.value)
-        video_query_validation.validate(expr=match_expr, scope=sample_type.value)
+        query_scope_validation.validate(expr=match_expr, scope=sample_type.value)
         return QueryExpr(match_expr=match_expr)
     except (ValidationError, QueryExprError) as error:
         raise UnsupportedQueryError(f"The filter is not supported: {error}") from error

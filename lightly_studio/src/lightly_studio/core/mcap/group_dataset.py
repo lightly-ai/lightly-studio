@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from lightly_studio.core.group.group_dataset import GroupDataset
 from lightly_studio.core.mcap.component import McapComponent
+from lightly_studio.database import db_manager
 from lightly_studio.transport import active_transport
 
 
@@ -45,7 +46,7 @@ class McapGroupDataset(GroupDataset):
                 f"Component '{name}' is not in the dataset. Known components: {known_names}."
             )
         return McapComponent(
-            session=self.session,
+            session=db_manager.persistent_session(),
             collection_id=components[name].collection_id,
             name=name,
         )

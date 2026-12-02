@@ -7,6 +7,7 @@ import {
     readCollectionHierarchyQueryKey
 } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
 import { useInvalidateAnnotationQueries } from '$lib/hooks/useInvalidateAnnotationQueries';
+import { useReversibleActions } from '$lib/hooks/useReversibleActions';
 import { useQueryClient } from '@tanstack/svelte-query';
 import { readonly, writable, type Readable } from 'svelte/store';
 
@@ -57,6 +58,7 @@ const requestBulkDelete = ({
 export const useBulkDeleteAnnotations = (): UseBulkDeleteAnnotations => {
     const client = useQueryClient();
     const invalidateAnnotationQueries = useInvalidateAnnotationQueries();
+    const { invalidateRedo } = useReversibleActions();
     const isPending = writable(false);
 
     const invalidateQueries = ({ collectionId, rootCollectionId }: BulkDeleteAnnotationsInput) => {
@@ -76,6 +78,7 @@ export const useBulkDeleteAnnotations = (): UseBulkDeleteAnnotations => {
         try {
             const { data, error } = await requestBulkDelete(input);
             if (data) {
+                invalidateRedo();
                 invalidateQueries(input);
             }
             return { data, error };

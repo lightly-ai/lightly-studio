@@ -15,6 +15,7 @@ from pytest_mock import MockerFixture
 
 from lightly_studio.core.dataset_query import VideoFrameSampleField
 from lightly_studio.core.video.video_dataset import VideoDataset
+from lightly_studio.database import db_manager
 from lightly_studio.export import video_frame_dataset_export
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationCreate,
@@ -35,7 +36,7 @@ def _create_dataset_with_local_video(tmp_path: Path, *, num_frames: int = 3) -> 
     video_path = tmp_path / "test_video.mp4"
     create_video_file(video_path, width=100, height=100, num_frames=num_frames, fps=30)
     create_video_with_frames(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         video=VideoStub(
             path=str(video_path),
@@ -61,18 +62,20 @@ class TestVideoFrameDatasetExport:
         """
         dataset = VideoDataset.create(name="test_video_dataset")
         video_with_frames = create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(
                 path="/abs/dir/video_001.mp4", width=3, height=2, duration_s=2.0, fps=1.0
             ),
         )
         label = create_annotation_label(
-            session=dataset.session, root_collection_id=dataset.collection_id, label_name="dog"
+            session=db_manager.persistent_session(),
+            root_collection_id=dataset.collection_id,
+            label_name="dog",
         )
         frame_0 = video_with_frames.frame_sample_ids[0]
         annotation_resolver.create_many(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             parent_collection_id=video_with_frames.video_frames_collection_id,
             annotations=[
                 AnnotationCreate(
@@ -151,7 +154,7 @@ def test_video_frame_to_image__coco_uses_absolute_video_path(
     """COCO exports reference the absolute video path and the frame number."""
     dataset = VideoDataset.create(name="test_video_dataset")
     create_video_with_frames(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         video=VideoStub(
             path="/abs/dir/video_001.mp4", width=640, height=480, duration_s=1.0, fps=1.0
@@ -175,7 +178,7 @@ def test_video_frame_to_image__yolo_pascal_use_relative_video_name(
     """YOLO and Pascal VOC exports reference the relative video name and the frame number."""
     dataset = VideoDataset.create(name="test_video_dataset")
     create_video_with_frames(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         video=VideoStub(
             path="/abs/dir/video_001.mp4", width=640, height=480, duration_s=1.0, fps=1.0

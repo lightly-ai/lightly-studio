@@ -7,6 +7,7 @@ import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 import { toast } from 'svelte-sonner';
 import { useUpdateAnnotationsMutation } from '../useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
 import { useImageAnnotationCountsQueryKey } from '../useImageAnnotationCounts/useImageAnnotationCounts';
+import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
 
 export const useAnnotation = (
     getParams: () => {
@@ -54,9 +55,18 @@ export const useAnnotation = (
         params.onUpdate?.();
     };
 
-    const updateAnnotation = async (input: AnnotationUpdateInput) => {
+    // Undo and redo need the failure, so they use this instead of `updateAnnotation`.
+    const updateAnnotationOrThrow = async (
+        input: AnnotationUpdateInput,
+        options?: EditRequestOptions
+    ) => {
+        await updateAnnotations([input], undefined, options);
+        refetch();
+    };
+
+    const updateAnnotation = async (input: AnnotationUpdateInput, options?: EditRequestOptions) => {
         try {
-            await updateAnnotations([input]);
+            await updateAnnotations([input], undefined, options);
             refetch();
             toast.success('Annotation updated successfully');
         } catch (error: unknown) {
@@ -65,6 +75,7 @@ export const useAnnotation = (
     };
     return {
         updateAnnotation,
+        updateAnnotationOrThrow,
         annotation,
         refetch
     };

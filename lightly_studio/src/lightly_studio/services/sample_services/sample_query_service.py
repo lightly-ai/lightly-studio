@@ -26,14 +26,7 @@ from lightly_studio.errors import QueryExprError
 from lightly_studio.models.annotation.annotation_base import AnnotationView
 from lightly_studio.models.caption import CaptionView
 from lightly_studio.models.image import ImageTable
-from lightly_studio.models.query_expr import (
-    ClassificationMatchExpr,
-    FieldRef,
-    ObjectDetectionMatchExpr,
-    PolygonMatchExpr,
-    QueryExpr,
-    SegmentationMaskMatchExpr,
-)
+from lightly_studio.models.query_expr import ANNOTATION_TABLES, FieldRef, QueryExpr
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.sample_query import (
     EvaluationMetricSortKey,
@@ -53,13 +46,6 @@ from lightly_studio.resolvers import (
 )
 from lightly_studio.services.sample_services import sample_query_cursor
 
-# Only annotation match expressions correlate their table with the image.
-_ANNOTATION_SCOPES: dict[type[BaseModel], str] = {
-    ClassificationMatchExpr: "classification",
-    ObjectDetectionMatchExpr: "object_detection",
-    SegmentationMaskMatchExpr: "segmentation_mask",
-    PolygonMatchExpr: "polygon",
-}
 _SORT_FIELDS = {"file_name", "file_path_abs", "created_at", "width", "height"}
 _DEFAULT_SORT_KEY = SortKey(field=FieldRef(table="image", name="created_at"))
 _IncludeLoader = Callable[[Session, Sequence[UUID]], Mapping[UUID, object]]
@@ -226,7 +212,7 @@ def _check_filter_fields(value: object, table: str) -> None:
             raise QueryExprError(f"The field {value.table}.{value.name} is not valid here.")
         return
     if isinstance(value, BaseModel):
-        scope = _ANNOTATION_SCOPES.get(type(value), table)
+        scope = ANNOTATION_TABLES.get(type(value), table)
         for child in vars(value).values():
             _check_filter_fields(value=child, table=scope)
     elif isinstance(value, list):
