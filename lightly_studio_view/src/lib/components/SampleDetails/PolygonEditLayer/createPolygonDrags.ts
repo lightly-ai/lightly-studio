@@ -69,7 +69,7 @@ export const createPolygonDrags = (params: PolygonDragsParams) => {
         );
     };
 
-    const midpointDrag = (node: SVGElement) => {
+    const splitPointDrag = (node: SVGElement) => {
         let startPolygons: Polygons = [];
         let inserted = false;
         return attach(
@@ -144,5 +144,5 @@ export const createPolygonDrags = (params: PolygonDragsParams) => {
         );
     };
 
-    return { vertexDrag, midpointDrag, partDrag };
+    return { vertexDrag, splitPointDrag, partDrag };
 };

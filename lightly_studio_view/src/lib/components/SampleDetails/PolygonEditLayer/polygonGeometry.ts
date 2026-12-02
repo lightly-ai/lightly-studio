@@ -86,7 +86,15 @@ export const clampDelta = (points: Point[], [dx, dy]: Point, image: ImageSize): 
     ];
 };
 
-export const midpoint = ([ax, ay]: Point, [bx, by]: Point): Point => [(ax + bx) / 2, (ay + by) / 2];
+/** The point of the segment from `a` to `b` that is closest to `point`. */
+export const projectOntoSegment = ([px, py]: Point, [ax, ay]: Point, [bx, by]: Point): Point => {
+    const [dx, dy] = [bx - ax, by - ay];
+    const lengthSquared = dx * dx + dy * dy;
+    if (lengthSquared === 0) return [ax, ay];
+    const t = ((px - ax) * dx + (py - ay) * dy) / lengthSquared;
+    const clampedT = Math.min(Math.max(t, 0), 1);
+    return [ax + clampedT * dx, ay + clampedT * dy];
+};
 
 export const partToSvgPath = (part: Part): string =>
     `M${part.map(([x, y]) => `${x},${y}`).join('L')}Z`;

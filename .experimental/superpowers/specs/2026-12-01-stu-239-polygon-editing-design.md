@@ -16,10 +16,12 @@ already accepts the full `polygons` list on update; the only backend change is t
 
 **Draw** with a new "Polygon tool" (shortcut `p`):
 
-- Click to place vertices, or hold and drag to trace.
+- Click to place vertices, or hold and drag to trace: a vertex every 12 screen pixels.
 - Close with a click on the first vertex or Enter, once there are at least 3 vertices. A trace
   that leaves the first vertex and ends back on it also closes. Backspace removes the last
   vertex, Esc cancels.
+- When a click would close the polygon, the first vertex turns from filled to white, the preview
+  edge snaps to it, and the cursor becomes a pointer.
 - Closing creates the annotation. Its class comes as for boxes: the sticky class, or else a class
   picked at the polygon.
 - Shift + draw on a selected polygon adds a part to it, with the polygon's class and source.
@@ -32,9 +34,11 @@ already accepts the full `polygons` list on update; the only backend change is t
 **Select** with the selection tool, from coarse to fine. Esc goes up one level before it closes
 the annotation card or deselects.
 
-1. Click a polygon: selects the annotation and shows vertex handles and edge midpoints "+".
-2. Click again on one of its parts: selects that part. A click on the selected part selects the
-   whole polygon again.
+1. Click a polygon: selects the annotation and shows vertex handles. Its fill turns off, as for
+   boxes; the fill area still takes clicks and drags.
+2. Click again on one of its parts: selects that part, and the other parts get their fill back.
+   A click on the selected part selects the whole polygon again. A polygon with one part has no
+   part level.
 3. Click a vertex: selects that vertex.
 
 A selected polygon has the annotation card, as boxes and masks have: class, delete, and close.
@@ -42,7 +46,9 @@ The card hides while a drag runs.
 
 **Edit:**
 
-- Drag a vertex to move it; drag a "+" to insert one.
+- Drag a vertex to move it.
+- Hovering an edge shows a split point under the cursor, projected onto the edge. Drag it to
+  insert a vertex. Showing it only on hover keeps dense polygons readable.
 - Drag the fill to move the selected part, or the whole polygon if the annotation is selected.
 - Delete or Backspace removes the most specific selection:
   - a vertex, or the whole part if it is a triangle;
@@ -84,4 +90,5 @@ teaches.
 
 ## Left to the builder
 
-Trace sampling distance, handle size and colors, names, and the PR split.
+Names and the PR split. The prototype settled the trace distance, handle sizes and the fill
+behavior; adjust them only with a reason.

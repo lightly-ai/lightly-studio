@@ -60,7 +60,7 @@
 
     const MIN_VERTICES = 3;
     const CLOSE_RADIUS_PX = 8;
-    const TRACE_SPACING_PX = 8;
+    const TRACE_SPACING_PX = 12;
     const VERTEX_RADIUS_PX = 4;
 
     let draft = $state<Part>([]);
@@ -261,9 +261,12 @@
         cancelClassRequest();
     });
 
+    // A click now closes the polygon. The preview edge snaps to the first vertex.
+    const isAboutToClose = $derived(canClose && pointer !== null && isNearStart(pointer));
+    const previewPoint = $derived(isAboutToClose ? draft[0] : pointer);
     const draftPath = $derived(
         draft.length > 0
-            ? `M${[...draft, ...(pointer && !isPanning ? [pointer] : [])].map(([x, y]) => `${x},${y}`).join('L')}`
+            ? `M${[...draft, ...(previewPoint && !isPanning ? [previewPoint] : [])].map(([x, y]) => `${x},${y}`).join('L')}`
             : ''
     );
 </script>
@@ -310,8 +313,8 @@
         <circle
             cx={x}
             cy={y}
-            r={((index === 0 && canClose ? 2 : 1) * VERTEX_RADIUS_PX) / scale}
-            fill={index === 0 ? drawColor : 'white'}
+            r={VERTEX_RADIUS_PX / scale}
+            fill={index === 0 && !isAboutToClose ? drawColor : 'white'}
             stroke={drawColor}
             stroke-width="1.5"
             vector-effect="non-scaling-stroke"
@@ -321,7 +324,7 @@
 {/if}
 <SampleAnnotationRect
     bind:interactionRect
-    cursor={addPartTarget ? 'copy' : 'crosshair'}
+    cursor={isAboutToClose ? 'pointer' : addPartTarget ? 'copy' : 'crosshair'}
     pointerEvents={isPanning ? 'none' : 'all'}
     onpointermove={onPointerMove}
     {sample}

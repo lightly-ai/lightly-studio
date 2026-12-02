@@ -8,7 +8,7 @@
             height: number;
         };
         interactionRect?: SVGRectElement | undefined | null;
-        cursor: 'auto' | 'crosshair' | 'copy';
+        cursor: 'auto' | 'crosshair' | 'copy' | 'pointer';
         pointerEvents?: 'all' | 'none';
     } & SVGAttributes<SVGRectElement>;
 
