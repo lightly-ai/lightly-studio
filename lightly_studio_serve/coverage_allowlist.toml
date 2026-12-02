@@ -1,0 +1,6 @@
+# Files allowed below 90% line coverage, with the minimum each must keep.
+# Lower a floor or add a file only with a reason in the pull request.
+# Remove an entry once its file reaches 90%; CI fails until you do.
+# Regenerate: python ../.github/scripts/check_coverage.py --report coverage.json --write-allowlist coverage_allowlist.toml
+
+[floors]

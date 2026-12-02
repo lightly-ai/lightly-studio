@@ -2,7 +2,7 @@
     import { Logo } from '$lib/components';
     import { useHasEmbeddings } from '$lib/hooks/useHasEmbeddings/useHasEmbeddings';
     import { useSettings } from '$lib/hooks/useSettings';
-    import { isInputElement } from '$lib/utils';
+    import { getHistoryShortcut, isInputElement } from '$lib/utils';
     import { page } from '$app/state';
     import NavigationMenu from '../NavigationMenu/NavigationMenu.svelte';
     import { isImagesRoute, isMcapSequencesRoute, isVideosRoute } from '$lib/routes';
@@ -36,7 +36,7 @@
         getCollectionId: () => datasetId
     });
 
-    const { isEditingMode, setEditMode, undo } = useEditModeControls(
+    const { isEditingMode, setEditMode, undo, redo } = useEditModeControls(
         () => collection.collection_id
     );
 
@@ -48,10 +48,16 @@
         if (!hasMinimumRole(user?.role, 'labeler')) {
             return;
         }
+        const historyShortcut = getHistoryShortcut(event);
         if (event.key === get(settingsStore).key_toggle_edit_mode) {
             setEditMode(!$isEditingMode, 'keyboard_shortcut');
-        } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+        } else if (historyShortcut === 'undo') {
+            event.preventDefault();
             void undo('keyboard_shortcut');
+        } else if (historyShortcut === 'redo' && $isEditingMode) {
+            // Redo applies an edit again, so it runs only while the Redo button shows.
+            event.preventDefault();
+            void redo('keyboard_shortcut');
         }
     };
 
@@ -61,15 +67,18 @@
 <svelte:window onkeydown={handleKeyDown} />
 
 <header>
-    <div class="p mb-3 border-b border-border-hard bg-card px-4 py-4 pl-8 text-diffuse-foreground">
+    <div
+        class="p mb-panel border-b border-border-hard bg-card px-4 py-3 pl-8 text-diffuse-foreground"
+    >
         <div class="flex items-center justify-between">
             <div class="flex w-[320px]">
                 {#if datasetCollection.data}
                     {@const dataset = datasetCollection.data}
                     <a
                         href="/datasets/{dataset.collection_id}/{dataset.sample_type.toLowerCase()}/{dataset.collection_id}"
-                        ><Logo /></a
                     >
+                        <Logo />
+                    </a>
                 {:else}
                     <a href="/"><Logo /></a>
                 {/if}

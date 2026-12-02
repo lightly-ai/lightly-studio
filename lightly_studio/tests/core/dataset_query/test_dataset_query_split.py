@@ -32,7 +32,7 @@ def test_split__partitions_the_current_filtered_query() -> None:
     ]
 
     counts = (
-        DatasetQuery(dataset=dataset, session=db_session)
+        DatasetQuery(dataset=dataset)
         .match(ImageSampleField.width > 50)
         .split({"train": 2, "test": 1}, seed=7)
     )
@@ -68,7 +68,7 @@ def test_split__rejects_invalid_tag_sizes(tag_sizes: dict[str, int]) -> None:
     create_image(session=db_session, collection_id=dataset.collection_id)
 
     with pytest.raises(ValueError, match=r"At least|must"):
-        DatasetQuery(dataset=dataset, session=db_session).split(tag_sizes=tag_sizes)
+        DatasetQuery(dataset=dataset).split(tag_sizes=tag_sizes)
 
 
 def test_split__rejects_empty_or_too_small_query_result() -> None:
@@ -76,13 +76,11 @@ def test_split__rejects_empty_or_too_small_query_result() -> None:
     dataset = create_collection(session=db_session)
 
     with pytest.raises(ValueError, match="empty"):
-        DatasetQuery(dataset=dataset, session=db_session).split(tag_sizes={"train": 1, "test": 1})
+        DatasetQuery(dataset=dataset).split(tag_sizes={"train": 1, "test": 1})
 
     create_image(session=db_session, collection_id=dataset.collection_id)
     with pytest.raises(ValueError, match="cannot exceed"):
-        DatasetQuery(dataset=dataset, session=db_session).split(
-            tag_sizes={"train": 1, "validation": 1, "test": 1}
-        )
+        DatasetQuery(dataset=dataset).split(tag_sizes={"train": 1, "validation": 1, "test": 1})
 
 
 def test_split__rejects_existing_tag_without_creating_other_tags() -> None:
@@ -97,7 +95,7 @@ def test_split__rejects_existing_tag_without_creating_other_tags() -> None:
     )
 
     with pytest.raises(ValueError, match="already exist"):
-        DatasetQuery(dataset=dataset, session=db_session).split(tag_sizes={"train": 1, "test": 1})
+        DatasetQuery(dataset=dataset).split(tag_sizes={"train": 1, "test": 1})
 
     assert (
         tag_resolver.get_by_name(
@@ -121,9 +119,7 @@ def test_split__same_seed_assigns_the_same_samples() -> None:
     # hold identical sets even though the resolver shuffles the scope.
     tagged_sample_ids = []
     for prefix in ("first", "second"):
-        DatasetQuery(dataset=dataset, session=db_session).split(
-            {f"{prefix}-train": 1, f"{prefix}-test": 1}, seed=7
-        )
+        DatasetQuery(dataset=dataset).split({f"{prefix}-train": 1, f"{prefix}-test": 1}, seed=7)
         tag = tag_resolver.get_by_name(
             session=db_session,
             tag_name=f"{prefix}-train",
@@ -142,4 +138,4 @@ def test_split__rejects_unsupported_sample_type() -> None:
     dataset = create_collection(session=db_session, sample_type=SampleType.VIDEO_FRAME)
 
     with pytest.raises(ValueError, match="only supported for image and video"):
-        DatasetQuery(dataset=dataset, session=db_session).split(tag_sizes={"train": 1, "test": 1})
+        DatasetQuery(dataset=dataset).split(tag_sizes={"train": 1, "test": 1})

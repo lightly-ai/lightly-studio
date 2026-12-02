@@ -389,6 +389,9 @@ export async function setNetworkThrottling(page: Page, preset: NetworkPreset): P
 }
 
 // Helper function to check if element is in viewport (like IntersectionObserver).
+// Virtualized grids unmount tiles while scrolling settles. A count() check followed by evaluate()
+// races with that, and evaluate() then waits for an element that never comes back. evaluateAll()
+// reads the DOM once and returns false when the element is not mounted.
 export const isInViewport = async ({
     element,
     viewport
@@ -396,14 +399,15 @@ export const isInViewport = async ({
     element: Locator;
     viewport: Locator;
 }) => {
-    const count = await element.count();
-    if (count === 0 || (await element.isVisible()) === false) {
-        return false;
-    }
     const viewportRect = await viewport.evaluate((el: Element) => el.getBoundingClientRect());
-    return await element.evaluate((el: Element, viewportRect: DOMRect) => {
+    return await element.evaluateAll((els: Element[], viewportRect: DOMRect) => {
+        const [el] = els;
+        if (!el) return false;
         const rect = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        const isVisible = rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden';
         return (
+            isVisible &&
             rect.top >= viewportRect.top &&
             rect.left >= viewportRect.left &&
             rect.bottom <= viewportRect.bottom &&

@@ -8,7 +8,7 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.resolvers import tag_resolver
-from lightly_studio.transport.remote import http_tag_transport
+from lightly_studio.transport.remote import http_requests, http_tag_transport
 from lightly_studio.transport.remote.http_tag_transport import HttpTagTransport
 from lightly_studio.transport.tag_transport import TagTransport
 from tests.helpers_resolvers import create_collection, create_image
@@ -44,7 +44,7 @@ class TestHttpTagTransport:
             for path in ["/a.png", "/b.png", "/c.png"]
         ]
         transport: TagTransport = HttpTagTransport(client=test_client)
-        post_spy = mocker.spy(test_client, "post")
+        post_spy = mocker.spy(http_requests, "post")
 
         transport.add_to_samples(collection_id=collection_id, tag_name="cat", sample_ids=sample_ids)
         added = tag_resolver.get_names_by_sample_ids(session=db_session, sample_ids=sample_ids)
@@ -56,10 +56,11 @@ class TestHttpTagTransport:
         assert added == {sample_id: ["cat"] for sample_id in sample_ids}
         assert removed == {}
         a, b, c = (str(sample_id) for sample_id in sample_ids)
-        add_path = f"/api/v1/collections/{collection_id}/tags:add"
-        remove_path = f"/api/v1/collections/{collection_id}/tags:remove"
+        add_path = f"/collections/{collection_id}/tags:add"
+        remove_path = f"/collections/{collection_id}/tags:remove"
         assert [
-            (call.args[0], call.kwargs["json"]["sample_ids"]) for call in post_spy.call_args_list
+            (call.kwargs["path"], call.kwargs["body"]["sample_ids"])
+            for call in post_spy.call_args_list
         ] == [
             (add_path, [a, b]),
             (add_path, [c]),

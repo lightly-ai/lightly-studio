@@ -1,6 +1,7 @@
 import { extendSequenceTrackMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
 import { getTickDetailsSequenceQueryKey } from '$lib/hooks/useTickDetails/getTickDetailsOptions';
 import { createMutation, useQueryClient } from '@tanstack/svelte-query';
+import { useReversibleActions } from '$lib/hooks/useReversibleActions';
 import { toast } from 'svelte-sonner';
 import { getSequenceTracksSequenceQueryKey } from '../FrameTimeline/sequenceTracksQueryKey';
 
@@ -22,6 +23,7 @@ interface ExtendParams {
 export function useExtendSequenceTrack({ getDatasetId, getSequenceId, onExtended }: Params) {
     const mutation = createMutation(() => extendSequenceTrackMutation());
     const queryClient = useQueryClient();
+    const { invalidateRedo } = useReversibleActions();
     let isExtending = false;
 
     async function handleExtendTrack(params: ExtendParams): Promise<boolean> {
@@ -46,6 +48,7 @@ export function useExtendSequenceTrack({ getDatasetId, getSequenceId, onExtended
         } finally {
             isExtending = false;
         }
+        invalidateRedo();
         const sequence = { datasetId: getDatasetId(), sequenceId: getSequenceId() };
         // Prefetched ticks hold annotation data too, so refresh every tick of the sequence.
         void queryClient.invalidateQueries({

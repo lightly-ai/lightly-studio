@@ -10,8 +10,6 @@
     import WorkspacePanels from './WorkspacePanels/WorkspacePanels.svelte';
     import WorkspaceClassDialog from './WorkspaceClassDialog/WorkspaceClassDialog.svelte';
 
-    // This workspace is not compiled as a custom element; keep its inputs reactive as a group.
-    // svelte-ignore custom_element_props_identifier
     let options: WorkspaceOptions = $props();
     const controller = createWorkspaceController(() => options);
     providePointCloudWorkspaceLayoutContext(controller.getLayout, controller);
@@ -35,7 +33,7 @@
     <div
         class={cn(
             'flex min-h-0 min-w-0 flex-1 flex-col',
-            isFullscreen && 'mx-4 mb-4 rounded-[1vw] bg-card px-4 py-2'
+            isFullscreen && 'mx-4 mb-4 rounded-panel bg-card px-4 py-2'
         )}
     >
         <WorkspaceChrome />

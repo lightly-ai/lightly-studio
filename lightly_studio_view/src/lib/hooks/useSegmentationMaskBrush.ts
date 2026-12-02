@@ -20,6 +20,7 @@ import { addAnnotationCreateToUndoStack } from '$lib/services/addAnnotationCreat
 import { useUpdateAnnotationsMutation } from './useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
 import { applySegmentationMaskConstraints } from '$lib/utils/segmentationOverlap';
 import { restoreOverriddenSegmentationAnnotationsForUndo } from '$lib/services/restoreOverriddenSegmentationAnnotationsForUndo';
+import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
 
 type LabelList = { annotation_label_id?: string; annotation_label_name?: string }[];
 type SegmentationMaskRLE = ReturnType<typeof encodeBinaryMaskToRLE>;
@@ -33,7 +34,7 @@ interface UpdateExistingMaskParams {
     selectedAnnotation: AnnotationView;
     bbox: BoundingBox;
     rle: SegmentationMaskRLE;
-    updateAnnotation: (input: AnnotationUpdateInput) => Promise<void>;
+    updateAnnotation: (input: AnnotationUpdateInput, options?: EditRequestOptions) => Promise<void>;
     restoreOverriddenAnnotations: () => Promise<void>;
 }
 
@@ -64,7 +65,11 @@ export function useSegmentationMaskBrush({
     refetch: () => void;
     /** Must be a stable reference (not recreated on re-renders) to ensure undo closures
      *  call the live mutation rather than a disposed one. */
-    deleteAnnotation: (annotationId: string, annotationType: string) => Promise<void>;
+    deleteAnnotation: (
+        annotationId: string,
+        annotationType: string,
+        options: EditRequestOptions
+    ) => Promise<void>;
     onAnnotationCreated?: () => void;
     /** Called when no label is currently selected. Should show a class-picker and resolve with
      *  the chosen class, or null if the user cancelled. */
@@ -227,7 +232,10 @@ export function useSegmentationMaskBrush({
         selectedAnnotation: AnnotationView | null,
         // A promise while the class list is still loading.
         labels: LabelList | Promise<LabelList | undefined>,
-        updateAnnotation: (input: AnnotationUpdateInput) => Promise<void>,
+        updateAnnotation: (
+            input: AnnotationUpdateInput,
+            options?: EditRequestOptions
+        ) => Promise<void>,
         lockedAnnotationIds?: Set<string>
     ) => {
         if (!annotationLabelContext.isDrawing || !workingMask) {
@@ -266,7 +274,8 @@ export function useSegmentationMaskBrush({
                 collectionId,
                 overriddenAnnotations,
                 labels: labelList,
-                updateAnnotations,
+                updateAnnotations: (updates, options) =>
+                    updateAnnotations(updates, collectionId, options),
                 createAnnotation
             });
         };

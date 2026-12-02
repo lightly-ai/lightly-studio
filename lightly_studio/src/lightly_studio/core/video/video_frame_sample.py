@@ -1,11 +1,10 @@
 """Definition of VideoFrameSample class, representing a dataset video frame sample."""
 
-from sqlmodel import col
-
-from lightly_studio.core.db_field import DBField
+from lightly_studio.core.page_annotations import PageAnnotations
 from lightly_studio.core.sample import Sample
 from lightly_studio.core.video.video_sample import VideoSample
-from lightly_studio.models.video import VideoFrameTable
+from lightly_studio.models.collection import SampleType
+from lightly_studio.models.sample_query import VideoFrameSampleRecord
 
 
 class VideoFrameSample(Sample):
@@ -21,27 +20,67 @@ class VideoFrameSample(Sample):
     ```python
     print(f"Parent video file path: {sample.parent_video.file_path_abs}")
     ```
+
+    The fields are a local copy. A read of a field sees a new value at once, also in a
+    `with dataset.batch():` block. In remote mode, setting a field is not supported yet.
     """
 
-    frame_number = DBField(col(VideoFrameTable.frame_number))
-    """Frame number within the parent video"""
-    frame_timestamp_s = DBField(col(VideoFrameTable.frame_timestamp_s))
-    """Presentation timestamp of the frame in seconds"""
-    frame_timestamp_pts = DBField(col(VideoFrameTable.frame_timestamp_pts))
-    """Presentation timestamp of the frame in the video's time_base units"""
-    rotation_deg = DBField(col(VideoFrameTable.rotation_deg))
-    """Rotation of the encoded frame in degrees (0, 90, 180, 270)"""
+    sample_type = SampleType.VIDEO_FRAME
+    _record: VideoFrameSampleRecord
 
-    def __init__(self, inner: VideoFrameTable) -> None:
+    def __init__(
+        self, record: VideoFrameSampleRecord, page_annotations: PageAnnotations | None = None
+    ) -> None:
         """Initialize the Sample.
 
         Args:
-            inner: The VideoFrameTable SQLAlchemy model instance.
+            record: The sample data. Data that the record does not include is loaded on demand.
+            page_annotations: The annotations of the page of samples that this sample is in.
+                None loads the annotations of this sample only.
         """
-        self.inner = inner
-        super().__init__(sample_table=inner.sample)
+        super().__init__(record=record, page_annotations=page_annotations)
+
+    @property
+    def frame_number(self) -> int:
+        """Frame number within the parent video."""
+        return self._record.frame_number
+
+    @frame_number.setter
+    def frame_number(self, value: int) -> None:
+        self._set_field(name="frame_number", value=value)
+
+    @property
+    def frame_timestamp_s(self) -> float:
+        """Presentation timestamp of the frame in seconds."""
+        return self._record.frame_timestamp_s
+
+    @frame_timestamp_s.setter
+    def frame_timestamp_s(self, value: float) -> None:
+        self._set_field(name="frame_timestamp_s", value=value)
+
+    @property
+    def frame_timestamp_pts(self) -> int:
+        """Presentation timestamp of the frame in the video's time_base units."""
+        return self._record.frame_timestamp_pts
+
+    @frame_timestamp_pts.setter
+    def frame_timestamp_pts(self, value: int) -> None:
+        self._set_field(name="frame_timestamp_pts", value=value)
+
+    @property
+    def rotation_deg(self) -> int:
+        """Rotation of the encoded frame in degrees (0, 90, 180, 270)."""
+        return self._record.rotation_deg
+
+    @rotation_deg.setter
+    def rotation_deg(self, value: int) -> None:
+        self._set_field(name="rotation_deg", value=value)
 
     @property
     def parent_video(self) -> VideoSample:
-        """The parent video this frame belongs to."""
-        return VideoSample(inner=self.inner.video)
+        """The parent video this frame belongs to.
+
+        Each read returns a new sample object with its own copy of the fields. The tags, metadata
+        and captions of the parent video load on demand.
+        """
+        return VideoSample(record=self._record.video.model_copy())

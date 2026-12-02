@@ -9,6 +9,7 @@ import pytest
 
 from lightly_studio.core.annotation import CreatePolygon, CreateSegmentationMask
 from lightly_studio.core.image.image_dataset import ImageDataset
+from lightly_studio.database import db_manager
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationCreate,
@@ -27,7 +28,7 @@ class TestDatasetExport:
         """Tests exporting instance segmentation to COCO format."""
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
-            db_session=dataset.session,
+            db_session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             images=[ImageStub(path="image0.jpg", width=10, height=10)],
         )
@@ -43,7 +44,9 @@ class TestDatasetExport:
 
         output_json = tmp_path / "task_inst_seg_1.json"
         ImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, samples=dataset.query()
+            session=db_manager.persistent_session(),
+            dataset_id=dataset.dataset_id,
+            samples=dataset.query(),
         ).to_coco_instance_segmentation(output_json=output_json)
 
         # Load the generated JSON and verify its content
@@ -60,7 +63,7 @@ class TestDatasetExport:
                     "category_id": 0,
                     "segmentation": {"counts": [20, 2, 8, 2, 8, 1, 59], "size": [10, 10]},
                     "bbox": [2.0, 0.0, 3.0, 2.0],
-                    "iscrowd": 1,
+                    "iscrowd": 0,
                 },
             ],
         }
@@ -73,17 +76,19 @@ class TestDatasetExport:
         """Tests that annotations without a mask are skipped."""
         dataset = ImageDataset.create(name="test_dataset")
         images = create_images(
-            db_session=dataset.session,
+            db_session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             images=[ImageStub(path="image0.jpg", width=10, height=10)],
         )
 
         label = create_annotation_label(
-            session=dataset.session, root_collection_id=dataset.collection_id, label_name="dog"
+            session=db_manager.persistent_session(),
+            root_collection_id=dataset.collection_id,
+            label_name="dog",
         )
         # Create an annotation without a mask
         annotation_resolver.create_many(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             parent_collection_id=dataset.collection_id,
             annotations=[
                 AnnotationCreate(
@@ -101,7 +106,9 @@ class TestDatasetExport:
 
         output_json = tmp_path / "task_inst_seg_skip.json"
         ImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, samples=dataset.query()
+            session=db_manager.persistent_session(),
+            dataset_id=dataset.dataset_id,
+            samples=dataset.query(),
         ).to_coco_instance_segmentation(output_json=output_json)
 
         # Load the generated JSON and verify its content
@@ -123,7 +130,7 @@ class TestDatasetExport:
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
-            db_session=dataset.session,
+            db_session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             images=[ImageStub(path="image0.jpg", width=20, height=20)],
         )
@@ -147,14 +154,18 @@ class TestDatasetExport:
 
         output_json = tmp_path / "out.json"
         ImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, samples=dataset.query()
+            session=db_manager.persistent_session(),
+            dataset_id=dataset.dataset_id,
+            samples=dataset.query(),
         ).to_coco_instance_segmentation(output_json=output_json)
 
         with open(output_json) as f:
-            annotations = sorted(json.load(f)["annotations"], key=lambda a: a["iscrowd"])
+            annotations = sorted(
+                json.load(f)["annotations"], key=lambda a: isinstance(a["segmentation"], dict)
+            )
         assert annotations[0]["iscrowd"] == 0
         assert annotations[0]["segmentation"] == [[1, 1, 5, 1, 5, 5], [10, 10, 12, 10, 12, 12]]
-        assert annotations[1]["iscrowd"] == 1
+        assert annotations[1]["iscrowd"] == 0
         assert "counts" in annotations[1]["segmentation"]
 
     def test_to_coco_segmentation_masks__deprecated(
@@ -164,7 +175,7 @@ class TestDatasetExport:
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
-            db_session=dataset.session,
+            db_session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             images=[ImageStub(path="image0.jpg", width=20, height=20)],
         )
@@ -174,7 +185,9 @@ class TestDatasetExport:
         )
         output_json = tmp_path / "out.json"
         export = ImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, samples=dataset.query()
+            session=db_manager.persistent_session(),
+            dataset_id=dataset.dataset_id,
+            samples=dataset.query(),
         )
 
         with pytest.warns(DeprecationWarning, match="use to_coco_instance_segmentation instead"):

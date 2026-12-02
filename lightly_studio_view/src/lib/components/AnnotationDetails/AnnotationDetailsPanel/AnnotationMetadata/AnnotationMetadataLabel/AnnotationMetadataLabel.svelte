@@ -71,9 +71,11 @@
                             annotation_label: { annotation_label_name: currentValue }
                         }
                     ],
+                    nextLabelName: item.value,
                     collectionId,
                     addReversibleAction,
-                    updateAnnotations: updateAnnotationsRaw,
+                    updateAnnotations: (inputs, options) =>
+                        updateAnnotationsRaw(inputs, undefined, options),
                     refresh: refetch
                 });
 
@@ -90,7 +92,7 @@
         </SelectList>
     </div>
 {:else}
-    <span class="break-all text-sm" data-testid={`annotation-metadata-label`}>
+    <span class="break-all text-sm" data-testid="annotation-metadata-label">
         {currentValue}
         {#if trackId != null}
             <span class="font-mono text-xs opacity-80">#{trackId}</span>

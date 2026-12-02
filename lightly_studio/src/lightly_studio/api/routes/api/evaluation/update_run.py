@@ -5,8 +5,10 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, Depends, Path
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.evaluation.image_dataset_evaluate import EvaluationResult
@@ -16,7 +18,11 @@ from lightly_studio.services.evaluation_service import update_evaluation_run
 update_run_router = APIRouter()
 
 
-@update_run_router.put("/evaluation/runs/{run_id}", response_model=EvaluationResult)
+@update_run_router.put(
+    "/evaluation/runs/{run_id}",
+    response_model=EvaluationResult,
+    dependencies=[Depends(authorization.require(action=Action.EVALUATION_WRITE))],
+)
 def update_run(
     session: SessionDep,
     dataset_id: Annotated[UUID, Path(title="Dataset ID")],

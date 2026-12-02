@@ -5,8 +5,10 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, Depends, Path
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.evaluation.image_dataset_evaluate import EvaluationResult
@@ -19,6 +21,7 @@ recompute_run_router = APIRouter()
 @recompute_run_router.post(
     "/evaluation/runs/{run_id}/recompute",
     response_model=EvaluationResult,
+    dependencies=[Depends(authorization.require(action=Action.EVALUATION_WRITE))],
 )
 def recompute_evaluation_run(
     session: SessionDep,

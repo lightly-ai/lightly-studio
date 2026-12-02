@@ -5,9 +5,11 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.plugins import operator_context
@@ -72,7 +74,11 @@ def get_operator_parameters(operator_id: str) -> list[ParameterView]:
     return [_parameter_view(parameter=parameter) for parameter in operator.parameters]
 
 
-@operator_router.post("/{operator_id}/execute", response_model=OperatorResult)
+@operator_router.post(
+    "/{operator_id}/execute",
+    response_model=OperatorResult,
+    dependencies=[Depends(authorization.require(action=Action.OPERATOR_RUN))],
+)
 def execute_operator(
     operator_id: str,
     request: ExecuteOperatorRequest,

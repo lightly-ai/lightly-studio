@@ -33,36 +33,36 @@
         untrack(() => reset(acknowledged));
     });
 
-    const validate = (index: number, range: number[]): string => {
+    const applyDraft = (index: number, range: number[]) => {
         const number = drafts[index].trim() ? Number(drafts[index]) : NaN;
         const min = index === 0 ? bound.min : range[0];
         const max = index === 0 ? range[1] : bound.max;
         if (!Number.isFinite(number) || (integer && !Number.isInteger(number))) {
-            return `Enter a ${integer ? 'whole number' : 'value'} between ${min} and ${max}.`;
+            errors[index] =
+                `Enter a ${integer ? 'whole number' : 'value'} between ${min} and ${max}.`;
+            return;
         }
-        return number < min || number > max ? `Enter a value between ${min} and ${max}.` : '';
+        const clamped = Math.min(bound.max, Math.max(bound.min, number));
+        if (clamped < min || clamped > max) {
+            errors[index] = `Enter a value between ${min} and ${max}.`;
+            return;
+        }
+        errors[index] = '';
+        dirty[index] = false;
+        drafts[index] = String(clamped);
+        range[index] = clamped;
     };
 
     const commit = (index: number) => {
         if (!dirty[index]) return;
-        const range = pending ?? [value.min, value.max];
-        errors[index] = validate(index, range);
-        if (errors[index]) return;
-        const number = Number(drafts[index]);
-        dirty[index] = false;
-        if (number === range[index]) return;
-        drafts[index] = String(number);
-        pending = range.map((n, i) => (i === index ? number : n));
+        const current = pending ?? [value.min, value.max];
+        const range = [...current];
+        applyDraft(index, range);
+        if (range[index] === current[index]) return;
         const other = 1 - index;
-        if (errors[other]) {
-            errors[other] = validate(other, pending);
-            if (!errors[other]) {
-                pending[other] = Number(drafts[other]);
-                drafts[other] = String(pending[other]);
-                dirty[other] = false;
-            }
-        }
-        onValueCommit(pending);
+        if (errors[other]) applyDraft(other, range);
+        pending = range;
+        onValueCommit(range);
     };
 
     const handleKeyDown = (event: KeyboardEvent, index: number) => {

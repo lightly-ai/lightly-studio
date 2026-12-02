@@ -1,4 +1,5 @@
 import { updateParentTrackMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { useReversibleActions } from '$lib/hooks/useReversibleActions';
 import { createMutation } from '@tanstack/svelte-query';
 
 interface Params {
@@ -12,6 +13,7 @@ interface UseUpdateTrackMutationReturn {
 
 export function useUpdateTrackMutation({ getDatasetId }: Params): UseUpdateTrackMutationReturn {
     const mutation = createMutation(() => updateParentTrackMutation());
+    const { invalidateRedo } = useReversibleActions();
 
     async function updateParentTrack(trackId: string, parentTrackId: string | null): Promise<void> {
         const datasetId = getDatasetId();
@@ -19,6 +21,7 @@ export function useUpdateTrackMutation({ getDatasetId }: Params): UseUpdateTrack
             path: { dataset_id: datasetId, track_id: trackId },
             body: { parent_object_track_id: parentTrackId }
         });
+        invalidateRedo();
     }
 
     return {

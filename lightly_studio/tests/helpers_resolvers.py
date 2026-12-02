@@ -6,13 +6,14 @@ import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 from uuid import UUID
 
 import numpy as np
-from sqlmodel import Session
+from sqlmodel import Session, col, func, select
 
 from lightly_studio.core.image.image_sample import ImageSample
+from lightly_studio.core.sample import Sample
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
     AnnotationCreate,
@@ -53,8 +54,12 @@ from lightly_studio.resolvers import (
     sample_embedding_resolver,
     tag_resolver,
 )
+from lightly_studio.resolvers.sample_resolver.get_rows_by_ids import SampleRow
+from lightly_studio.services.sample_services import sample_records
 from lightly_studio.type_definitions import PathLike
 from tests.resolvers.video import helpers as video_helpers
+
+SampleT = TypeVar("SampleT", bound=Sample)
 
 
 def create_collection(
@@ -187,7 +192,18 @@ def create_image_with_metadata(  # noqa: PLR0913
     metadata_resolver.bulk_update_metadata(
         session=session, sample_metadata=[(image.sample_id, metadata)]
     )
-    return ImageSample(inner=image)
+    return to_image_sample(session=session, image=image)
+
+
+def to_image_sample(session: Session, image: ImageTable) -> ImageSample:
+    """Create the image sample of an image row, without the related data."""
+    return to_sample(session=session, row=image, sample_class=ImageSample)
+
+
+def to_sample(session: Session, row: SampleRow, sample_class: type[SampleT]) -> SampleT:
+    """Create the sample of a sample row, without the related data."""
+    records = sample_records.to_records(session=session, rows=[row], include=[])
+    return sample_class(record=records[0])
 
 
 def create_mcap(  # noqa: PLR0913
@@ -489,6 +505,16 @@ def create_sample_embedding(
             embedding=np.asarray(embedding, dtype=np.float32),
         ),
     )
+
+
+def count_sample_embeddings(session: Session, sample_id: UUID) -> int:
+    """Counts the embeddings of a sample over all embedding models."""
+    statement = (
+        select(func.count())
+        .select_from(SampleEmbeddingTable)
+        .where(col(SampleEmbeddingTable.sample_id) == sample_id)
+    )
+    return session.exec(statement).one()
 
 
 def create_samples_with_embeddings(

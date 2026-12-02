@@ -10,6 +10,7 @@ from lightly_studio_serve.embedder import Capability, Embedder
 from sqlmodel import Session
 
 from lightly_studio.core.dataset import Dataset
+from lightly_studio.database import db_manager
 from lightly_studio.embed import embedder_config, embedder_registry
 from lightly_studio.embed.embedder_config import EmbedderConfig
 from lightly_studio.embed.remote.errors import RemoteEmbedderConfigError
@@ -90,7 +91,9 @@ def register_remote_embedder(dataset: Dataset[Any], url: str, api_key: str | Non
     """
     spec = embedder_config.describe_remote(url=url, api_key=api_key)
     embedding_model = _get_embedding_model(
-        session=dataset.session, dataset_id=dataset.dataset_id, space_key=spec.space_key
+        session=db_manager.persistent_session(),
+        dataset_id=dataset.dataset_id,
+        space_key=spec.space_key,
     )
     config = EmbedderConfig(
         dataset_id=dataset.dataset_id,
@@ -101,7 +104,7 @@ def register_remote_embedder(dataset: Dataset[Any], url: str, api_key: str | Non
     )
     embedder_config.check_identity(spec=spec, config=config)
     embedding_model_resolver.set_remote_embedder(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         embedding_model_id=embedding_model.embedding_model_id,
         url=url,
         api_key=api_key,
