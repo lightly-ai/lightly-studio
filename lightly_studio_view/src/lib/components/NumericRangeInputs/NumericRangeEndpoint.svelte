@@ -1,6 +1,6 @@
 <script lang="ts">
     import { Input } from '$lib/components/ui/input';
-    import { formatFloat } from '$lib/utils/formatter';
+    import { formatFloat } from '$lib/utils';
 
     interface Props {
         id: string;
