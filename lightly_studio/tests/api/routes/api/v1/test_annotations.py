@@ -219,3 +219,9 @@ def test_v1_delete_annotations(test_client: TestClient, db_session: Session) -> 
     assert len(remaining) == 1
     assert deleted.status_code == HTTP_STATUS_NO_CONTENT
     assert annotation_resolver.get_by_ids(session=db_session, annotation_ids=[annotation_id]) == []
+
+
+def test_v1_delete_annotations__no_ids(test_client: TestClient) -> None:
+    response = test_client.post("/api/v1/annotations:delete", json={"annotation_ids": []})
+
+    assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY

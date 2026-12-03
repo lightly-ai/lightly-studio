@@ -38,4 +38,4 @@ class AnnotationCreateResponse(BaseModel):
 class AnnotationDeleteRequest(BaseModel):
     """Request body to delete annotations by ID."""
 
-    annotation_ids: list[UUID] = Field(max_length=MAX_ANNOTATIONS_PER_REQUEST)
+    annotation_ids: list[UUID] = Field(min_length=1, max_length=MAX_ANNOTATIONS_PER_REQUEST)
