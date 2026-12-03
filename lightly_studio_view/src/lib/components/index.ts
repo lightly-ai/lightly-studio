@@ -43,7 +43,6 @@ export { default as GroupComponent } from '$lib/components/GroupComponent/GroupC
 export { default as Image } from '$lib/components/Image/Image.svelte';
 export { default as VideoPreview } from '$lib/components/VideoPreview/VideoPreview.svelte';
 export { default as VideoPlayer } from '$lib/components/VideoPlayer/VideoPlayer.svelte';
-export { default as VideoControls } from '$lib/components/VideoControls/VideoControls.svelte';
 export { default as VideoEventTimeline } from '$lib/components/VideoEventTimeline/VideoEventTimeline.svelte';
 export { default as VideoSampleMetadata } from '$lib/components/VideoSampleMetadata/VideoSampleMetadata.svelte';
 export { default as GridHeader } from '$lib/components/GridHeader/GridHeader.svelte';

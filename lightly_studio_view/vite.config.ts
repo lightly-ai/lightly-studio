@@ -40,6 +40,11 @@ export default defineConfig(({ mode }) => {
                         if (id.includes('node_modules/monaco-editor')) {
                             return 'vendor-monaco';
                         }
+                        // Split Video.js into its own chunk so it stays lazy: only the
+                        // dynamically imported registerVideoPlayerElements pulls it.
+                        if (id.includes('node_modules/@videojs')) {
+                            return 'vendor-videojs';
+                        }
                         // Split d3 libraries
                         if (id.includes('node_modules/d3-')) {
                             return 'vendor-d3';

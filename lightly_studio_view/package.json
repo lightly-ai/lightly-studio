@@ -89,6 +89,7 @@
     "@threlte/core": "^8.6.0",
     "@threlte/extras": "^9.21.1",
     "@types/d3-drag": "^3.0.7",
+    "@videojs/html": "^10.7.1",
     "apache-arrow": "^21.0.0",
     "d3-color": "^3.1.0",
     "d3-drag": "^3.0.0",

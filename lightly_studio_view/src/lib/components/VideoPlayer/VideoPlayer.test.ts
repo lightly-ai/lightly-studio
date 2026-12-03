@@ -1,194 +1,122 @@
-import { describe, it, expect } from 'vitest';
-import { render } from '@testing-library/svelte';
+import { describe, it, expect, vi } from 'vitest';
+import { render, waitFor } from '@testing-library/svelte';
+import { createRawSnippet, type ComponentProps } from 'svelte';
 import VideoPlayer from './VideoPlayer.svelte';
+import { loadVideoPlayerElements } from './loadVideoPlayerElements';
+
+// jsdom cannot run the Video.js elements. Without them, the player elements stay unknown
+// elements that still render their children, such as the <video>.
+vi.mock('./loadVideoPlayerElements', () => ({
+    loadVideoPlayerElements: vi.fn(() => Promise.resolve())
+}));
+
+const jumpEvent = {
+    id: 'e1',
+    annotationCollectionId: 'coll-1',
+    label: 'Jump',
+    startTimeS: 2,
+    endTimeS: 4,
+    color: 'rgba(10, 20, 30, 0.7)',
+    contrastColor: 'rgba(245, 235, 225, 0.7)'
+};
+
+async function renderPlayer(props: Partial<ComponentProps<typeof VideoPlayer>> = {}) {
+    const result = render(VideoPlayer, { props: { src: 'test-video.mp4', ...props } });
+    const video = await waitFor(() => {
+        const element = result.container.querySelector('video');
+        if (!element) throw new Error('The video player has not loaded yet.');
+        return element;
+    });
+    return { ...result, video };
+}
+
+async function dispatchAndSettle(video: HTMLVideoElement, type: string) {
+    video.dispatchEvent(new Event(type));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+}
 
 describe('VideoPlayer', () => {
-    it('should render video element', () => {
-        const { container } = render(VideoPlayer, { props: { src: 'test-video.mp4' } });
-        const video = container.querySelector('video');
-        expect(video).toBeTruthy();
+    it('renders a muted, inline video that preloads metadata by default', async () => {
+        const { video } = await renderPlayer();
+        expect(video.muted).toBe(true);
+        expect(video.hasAttribute('playsinline')).toBe(true);
+        expect(video.getAttribute('preload')).toBe('metadata');
     });
 
-    it('should render video as muted by default', () => {
-        const { container } = render(VideoPlayer, { props: { src: 'test-video.mp4' } });
-        const video = container.querySelector('video') as HTMLVideoElement;
-        expect(video?.muted).toBe(true);
+    it('forces native controls off even when videoProps requests them', async () => {
+        const { video } = await renderPlayer({ videoProps: { controls: true } });
+        expect(video.hasAttribute('controls')).toBe(false);
     });
 
-    it('should render with preload metadata attribute by default', () => {
-        const { container } = render(VideoPlayer, { props: { src: 'test-video.mp4' } });
-        const video = container.querySelector('video');
-        expect(video?.getAttribute('preload')).toBe('metadata');
-    });
-
-    it('should not show native controls by default', () => {
-        const { container } = render(VideoPlayer, { props: { src: 'test-video.mp4' } });
-        const video = container.querySelector('video');
-        expect(video?.hasAttribute('controls')).toBe(false);
-    });
-
-    it('should force native controls off even when videoProps requests them', () => {
-        const { container } = render(VideoPlayer, {
-            props: { src: 'test-video.mp4', videoProps: { controls: true } }
+    it('applies videoProps to the video', async () => {
+        const { video } = await renderPlayer({
+            videoProps: { class: 'custom-video-class', muted: false, preload: 'auto' }
         });
-        const video = container.querySelector('video');
-        expect(video?.hasAttribute('controls')).toBe(false);
+        expect(video.className).toContain('custom-video-class');
+        expect(video.muted).toBe(false);
+        expect(video.getAttribute('preload')).toBe('auto');
     });
 
-    it('should apply custom className via videoProps', () => {
-        const { container } = render(VideoPlayer, {
-            props: { src: 'test-video.mp4', videoProps: { class: 'custom-video-class' } }
-        });
-        const video = container.querySelector('video');
-        expect(video?.className).toContain('custom-video-class');
+    it('renders the video inside the skin with the speed options', async () => {
+        const { container, video } = await renderPlayer();
+        const player = container.querySelector('video-player');
+        expect(player?.getAttribute('default-playback-rates')).toBe('0.25 0.5 0.75 1 1.25 1.5 2');
+        expect(video.parentElement?.matches('media-container.media-skin')).toBe(true);
+        expect(container.querySelector('button[aria-label="Settings"]')).toBeTruthy();
     });
 
-    it('should have playsinline attribute by default', () => {
-        const { container } = render(VideoPlayer, { props: { src: 'test-video.mp4' } });
-        const video = container.querySelector('video');
-        expect(video?.hasAttribute('playsinline')).toBe(true);
+    it('shows an error message when the video fails to load and clears it on load', async () => {
+        const { container, video } = await renderPlayer();
+
+        Object.defineProperty(video, 'error', { value: { code: 2 }, writable: true });
+        await dispatchAndSettle(video, 'error');
+        expect(container.querySelector('[role="status"]')?.textContent).toContain(
+            'Network error while loading the video.'
+        );
+
+        await dispatchAndSettle(video, 'loadeddata');
+        expect(container.querySelector('[role="status"]')).toBeFalsy();
     });
 
-    it('should display error message when video fails to load', async () => {
-        const { container } = render(VideoPlayer, { props: { src: 'test-video.mp4' } });
-        const video = container.querySelector('video') as HTMLVideoElement;
-
-        // Wait for effect to run
-        await new Promise((resolve) => setTimeout(resolve, 0));
-
-        // Mock error
-        Object.defineProperty(video, 'error', {
-            value: { code: 2 },
-            writable: true
-        });
-
-        video.dispatchEvent(new Event('error'));
-
-        // Wait for state update
-        await new Promise((resolve) => setTimeout(resolve, 0));
-
-        const errorMessage = container.querySelector('[role="status"]');
-        expect(errorMessage).toBeTruthy();
-        expect(errorMessage?.textContent).toContain('Network error while loading the video.');
+    it('shows an alert when the player elements fail to load', async () => {
+        vi.mocked(loadVideoPlayerElements).mockRejectedValueOnce(new Error('Chunk failed'));
+        const { findByRole } = render(VideoPlayer, { props: { src: 'test-video.mp4' } });
+        expect((await findByRole('alert')).textContent).toContain(
+            'Failed to load the video player.'
+        );
     });
 
-    it('should clear error message when video loads successfully', async () => {
-        const { container } = render(VideoPlayer, { props: { src: 'test-video.mp4' } });
-        const video = container.querySelector('video') as HTMLVideoElement;
-
-        // Wait for effect to run
-        await new Promise((resolve) => setTimeout(resolve, 0));
-
-        // Trigger error
-        Object.defineProperty(video, 'error', {
-            value: { code: 3 },
-            writable: true
-        });
-        video.dispatchEvent(new Event('error'));
-
-        // Wait for state update
-        await new Promise((resolve) => setTimeout(resolve, 0));
-
-        let errorMessage = container.querySelector('[role="status"]');
-        expect(errorMessage).toBeTruthy();
-
-        // Trigger loadeddata
-        video.dispatchEvent(new Event('loadeddata'));
-
-        // Wait for state update
-        await new Promise((resolve) => setTimeout(resolve, 0));
-
-        errorMessage = container.querySelector('[role="status"]');
-        expect(errorMessage).toBeFalsy();
+    it('renders the overlay over the video', async () => {
+        const overlay = createRawSnippet(() => ({
+            render: () => '<span data-testid="overlay-content"></span>'
+        }));
+        const { getByTestId } = await renderPlayer({ overlay });
+        expect(getByTestId('overlay-content').closest('media-container')).toBeTruthy();
     });
 
-    it('should support unmuted video', () => {
-        const { container } = render(VideoPlayer, {
-            props: { src: 'test-video.mp4', videoProps: { muted: false } }
-        });
-        const video = container.querySelector('video') as HTMLVideoElement;
-        expect(video?.muted).toBe(false);
-    });
-
-    it('should support different preload options', () => {
-        const { container } = render(VideoPlayer, {
-            props: { src: 'test-video.mp4', videoProps: { preload: 'auto' } }
-        });
-        const video = container.querySelector('video');
-        expect(video?.getAttribute('preload')).toBe('auto');
-    });
-
-    it('should render the custom control bar', () => {
-        const { getByRole, getByLabelText } = render(VideoPlayer, {
-            props: { src: 'test-video.mp4' }
-        });
-        expect(getByRole('slider')).toBeTruthy();
-        expect(getByLabelText('Play')).toBeTruthy();
-    });
-
-    it('should not render an event bar when no events are given', () => {
-        const { queryByTestId } = render(VideoPlayer, { props: { src: 'test-video.mp4' } });
+    it('does not render an event bar when no events are given', async () => {
+        const { queryByTestId } = await renderPlayer();
         expect(queryByTestId('video-event-timeline')).toBeFalsy();
     });
 
-    it('should render an event bar in the controls when events are given', () => {
-        const { getByTestId, getByText } = render(VideoPlayer, {
-            props: {
-                src: 'test-video.mp4',
-                durationS: 10,
-                events: [
-                    {
-                        id: 'e1',
-                        annotationCollectionId: 'coll-1',
-                        label: 'Jump',
-                        startTimeS: 2,
-                        endTimeS: 4,
-                        color: 'rgba(10, 20, 30, 0.7)',
-                        contrastColor: 'rgba(245, 235, 225, 0.7)'
-                    }
-                ]
-            }
+    it('renders an event bar below the player when events are given', async () => {
+        const { getByTestId, getByText } = await renderPlayer({
+            durationS: 10,
+            events: [jumpEvent]
         });
-
         expect(getByTestId('video-event-timeline')).toBeTruthy();
         expect(getByText('Jump')).toBeTruthy();
     });
 
-    it('shows the event bar with an add button in edit mode even without events', () => {
-        const { getByTestId } = render(VideoPlayer, {
-            props: {
-                src: 'test-video.mp4',
-                durationS: 10,
-                editableEvents: true,
-                onEventAdd: () => {}
-            }
+    it('shows the event bar with add and delete buttons in edit mode', async () => {
+        const { getByTestId } = await renderPlayer({
+            durationS: 10,
+            editableEvents: true,
+            onEventAdd: () => {},
+            onEventDelete: () => {},
+            events: [jumpEvent]
         });
-
-        expect(getByTestId('video-event-timeline')).toBeTruthy();
         expect(getByTestId('add-event-button')).toBeTruthy();
-    });
-
-    it('renders a delete affordance on events in edit mode', () => {
-        const { getByTestId } = render(VideoPlayer, {
-            props: {
-                src: 'test-video.mp4',
-                durationS: 10,
-                editableEvents: true,
-                onEventDelete: () => {},
-                events: [
-                    {
-                        id: 'e1',
-                        annotationCollectionId: 'coll-1',
-                        label: 'Jump',
-                        startTimeS: 2,
-                        endTimeS: 4,
-                        color: 'rgba(10, 20, 30, 0.7)',
-                        contrastColor: 'rgba(245, 235, 225, 0.7)'
-                    }
-                ]
-            }
-        });
-
         expect(getByTestId('delete-event-button')).toBeTruthy();
     });
 });

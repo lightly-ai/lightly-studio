@@ -229,21 +229,16 @@
     let videoFrameContainerEl: HTMLDivElement | null = $state(null);
     let videoWidth = $state(0);
     let videoHeight = $state(0);
-    let overlayTop = $state(0);
-    let overlayLeft = $state(0);
 
     let resizeObserver: ResizeObserver;
 
-    // Align the annotation overlay to the <video> box, not the full player chrome.
+    // Size the annotation overlay to the <video> box; the player places it over the video.
     $effect(() => {
         if (!videoEl || !videoFrameContainerEl) return;
 
         const updateOverlaySize = () => {
-            if (!videoEl || !videoFrameContainerEl) return;
+            if (!videoEl) return;
             const videoRect = videoEl.getBoundingClientRect();
-            const containerRect = videoFrameContainerEl.getBoundingClientRect();
-            overlayLeft = videoRect.left - containerRect.left;
-            overlayTop = videoRect.top - containerRect.top;
             videoWidth = videoRect.width;
             videoHeight = videoRect.height;
         };
@@ -303,24 +298,21 @@
                             onended,
                             onseeked
                         }}
-                    />
-
-                    {#if $currentFrame && videoWidth > 0}
-                        <div
-                            class="pointer-events-none absolute"
-                            style={`top: ${overlayTop}px; left: ${overlayLeft}px; width: ${videoWidth}px; height: ${videoHeight}px;`}
-                        >
-                            <VideoFrameAnnotationItem
-                                width={videoWidth}
-                                height={videoHeight}
-                                sample={$currentFrame}
-                                showLabel={true}
-                                sampleWidth={$currentFrame.width}
-                                sampleHeight={$currentFrame.height}
-                                {prerenderedAnnotations}
-                            />
-                        </div>
-                    {/if}
+                    >
+                        {#snippet overlay()}
+                            {#if $currentFrame && videoWidth > 0}
+                                <VideoFrameAnnotationItem
+                                    width={videoWidth}
+                                    height={videoHeight}
+                                    sample={$currentFrame}
+                                    showLabel={true}
+                                    sampleWidth={$currentFrame.width}
+                                    sampleHeight={$currentFrame.height}
+                                    {prerenderedAnnotations}
+                                />
+                            {/if}
+                        {/snippet}
+                    </VideoPlayer>
                 </div>
             </CardContent>
         </Card>

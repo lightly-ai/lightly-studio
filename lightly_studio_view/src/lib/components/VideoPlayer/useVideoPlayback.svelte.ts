@@ -1,33 +1,19 @@
 interface UseVideoPlaybackParams {
-    /** The video element being controlled. */
+    /** The video element being followed. */
     getVideoEl: () => HTMLVideoElement | null;
-    /** The region wrapper used as the fullscreen target. */
-    getRegionEl: () => HTMLDivElement | null;
     /** The media URL; playback resets when it changes. */
     getSrc: () => string;
     /** Start time for the current source; `null` waits (e.g. for a deep-link timestamp). */
     getStartTimeS: () => number | null;
-    /** Muted state to assume before the element reports its own. */
-    initialMuted?: boolean;
 }
 
 /**
- * Mirrors a `<video>` element's playback state into reactive fields and exposes
- * intent callbacks for a custom control bar. Listening via native events (rather
- * than owning state) lets the controls compose with handlers on the element.
+ * Applies the start time of a `<video>` element and mirrors its current time and duration
+ * into reactive fields, for UI outside the player such as the event timeline.
  */
-export function useVideoPlayback({
-    getVideoEl,
-    getRegionEl,
-    getSrc,
-    getStartTimeS,
-    initialMuted = true
-}: UseVideoPlaybackParams) {
+export function useVideoPlayback({ getVideoEl, getSrc, getStartTimeS }: UseVideoPlaybackParams) {
     let currentTimeS = $state(0);
     let durationS = $state(0);
-    let isPlaying = $state(false);
-    let isMuted = $state(initialMuted);
-    let isFullscreen = $state(false);
 
     // Apply the start time when the source (or start time) changes. An explicit
     // start time avoids racing a reset-to-0 against deep-link seeks.
@@ -38,7 +24,6 @@ export function useVideoPlayback({
         if (!el || !src || startTimeS === null) return;
 
         el.pause();
-        isPlaying = false;
         currentTimeS = startTimeS;
         durationS = 0;
 
@@ -64,39 +49,21 @@ export function useVideoPlayback({
         const syncDuration = () => {
             if (Number.isFinite(el.duration)) durationS = el.duration;
         };
-        const syncPlaying = () => (isPlaying = !el.paused);
-        const syncMuted = () => (isMuted = el.muted);
 
         syncTime();
         syncDuration();
-        syncPlaying();
-        syncMuted();
 
         el.addEventListener('timeupdate', syncTime);
         el.addEventListener('seeked', syncTime);
         el.addEventListener('loadedmetadata', syncDuration);
         el.addEventListener('durationchange', syncDuration);
-        el.addEventListener('play', syncPlaying);
-        el.addEventListener('pause', syncPlaying);
-        el.addEventListener('volumechange', syncMuted);
 
         return () => {
             el.removeEventListener('timeupdate', syncTime);
             el.removeEventListener('seeked', syncTime);
             el.removeEventListener('loadedmetadata', syncDuration);
             el.removeEventListener('durationchange', syncDuration);
-            el.removeEventListener('play', syncPlaying);
-            el.removeEventListener('pause', syncPlaying);
-            el.removeEventListener('volumechange', syncMuted);
         };
-    });
-
-    // Keep the fullscreen flag in sync however it's entered/left.
-    $effect(() => {
-        if (typeof document === 'undefined') return;
-        const syncFullscreen = () => (isFullscreen = document.fullscreenElement === getRegionEl());
-        document.addEventListener('fullscreenchange', syncFullscreen);
-        return () => document.removeEventListener('fullscreenchange', syncFullscreen);
     });
 
     function seekTo(timeS: number) {
@@ -106,32 +73,6 @@ export function useVideoPlayback({
         currentTimeS = timeS;
     }
 
-    function togglePlay() {
-        const el = getVideoEl();
-        if (!el) return;
-        if (el.paused) {
-            void el.play();
-        } else {
-            el.pause();
-        }
-    }
-
-    function toggleMute() {
-        const el = getVideoEl();
-        if (!el) return;
-        el.muted = !el.muted;
-    }
-
-    function toggleFullscreen() {
-        if (typeof document === 'undefined') return;
-        const regionEl = getRegionEl();
-        if (document.fullscreenElement === regionEl) {
-            void document.exitFullscreen();
-        } else {
-            void regionEl?.requestFullscreen();
-        }
-    }
-
     return {
         get currentTimeS() {
             return currentTimeS;
@@ -139,18 +80,6 @@ export function useVideoPlayback({
         get durationS() {
             return durationS;
         },
-        get isPlaying() {
-            return isPlaying;
-        },
-        get isMuted() {
-            return isMuted;
-        },
-        get isFullscreen() {
-            return isFullscreen;
-        },
-        seekTo,
-        togglePlay,
-        toggleMute,
-        toggleFullscreen
+        seekTo
     };
 }
