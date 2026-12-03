@@ -398,18 +398,19 @@ Expected: FAIL, modules not found.
   ```
   Behaviour:
   - Label: when `showLabel`, render `SampleAnnotationLabel` at the top-left of `getPartsBox(parts)` (the working copy), as `SampleAnnotation` does.
-  - Working copy: `parts = annotation.polygon_details.polygons`; edits set it at once. When the annotation's parts change and `pendingIds` doesn't hold this annotation, the working copy takes them. The effect tracks only the annotation's parts and reads `pendingIds` untracked: `pendingIds` clears when the save resolves, before the refetch, so a re-run on that change would take the pre-save parts. A failed save also takes them.
+  - Working copy: `parts = annotation.polygon_details.polygons`; edits set it at once. When the annotation's parts change and `pendingIds` doesn't hold this annotation, the working copy takes them. The effect tracks only the annotation's parts and reads `pendingIds` untracked: `pendingIds` clears when the save resolves, before the refetch, so a re-run on that change would take the pre-save parts. When `save` resolves `false`, the working copy takes the annotation's parts, the last saved state.
   - Selection: `resolvePolygonSelection($selection for this annotation, parts)`. Fill click → `clickPolygonPart`; vertex pointerdown → `clickPolygonVertex`.
   - Fills: annotation level: every part fill opacity 0 (still `pointer-events="all"`). Part level: selected part 0, others `UNSELECTED_PART_FILL_OPACITY`. Selected part/whole polygon: outline in `hsl(var(--primary))`; others `colorStroke`. All strokes `vector-effect="non-scaling-stroke"`, width 2.
   - Vertex handles: `r = VERTEX_RADIUS_PX / scale`, white fill, `colorStroke` stroke; the selected vertex filled with `colorStroke`. Shown for every part at annotation level, for the selected part at part/vertex level.
   - Each drag: `setIsMovingAnnotation(true)` on start, `false` on end (the card hides meanwhile).
-  - `isInteractive === false` → the whole layer `pointer-events="none"`.
+  - `isInteractive === false` → the whole layer `pointer-events="none"`. The same while an undo or redo runs (`runningStep !== null` from `useEditModeControls`): an edit started then would be built on the parts before the undo and overwrite it.
 
 - [ ] **Step 1: Write the failing tests** (render with the annotation label context and mocked `usePolygonSave`):
   - `shows a handle for every vertex at the annotation level`
   - `a click on a part of a two-part polygon selects the part and restores the other part's fill` (other fill `fill-opacity` `0.15`, handles only on the clicked part)
   - `keeps the edited parts while a save is pending, takes the server parts after` (rerender with old parts while `pendingIds` holds the ID → handles stay at the new position; clear `pendingIds` → handles stay; rerender with new server parts → server parts)
   - `a selection past the parts after undo falls back to the annotation level` (selection part 1, rerender with one part → handles on all vertices, no throw)
+  - `the layer ignores pointer input while an undo runs` (`runningStep` set → `pointer-events="none"`)
   - `handle radius stays 5 screen pixels` (`scale: 2` → `r="2.5"`)
   - `shows the class label at the moved box when showLabel is set`
 - [ ] **Step 2: Run to verify they fail.**
