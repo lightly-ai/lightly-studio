@@ -107,6 +107,25 @@ describe('useVideoPlayback', () => {
         expect(playback.isMuted).toBe(true);
     });
 
+    it('mirrors the playback rate on ratechange', () => {
+        const playback = renderHook();
+        expect(playback.playbackRate).toBe(1);
+
+        videoEl.playbackRate = 2;
+        flushSync(() => videoEl.dispatchEvent(new Event('ratechange')));
+        expect(playback.playbackRate).toBe(2);
+    });
+
+    it('setPlaybackRate sets the rate and keeps it for a new source', () => {
+        const playback = renderHook();
+        flushSync(() => playback.setPlaybackRate(1.5));
+
+        expect(videoEl.playbackRate).toBe(1.5);
+        // The media load algorithm resets playbackRate to defaultPlaybackRate.
+        expect(videoEl.defaultPlaybackRate).toBe(1.5);
+        expect(playback.playbackRate).toBe(1.5);
+    });
+
     it('seekTo sets the element time and mirrors it immediately', () => {
         const playback = renderHook();
         flushSync(() => playback.seekTo(7));

@@ -25,6 +25,7 @@
     import VideoEventTimeline from '../VideoEventTimeline/VideoEventTimeline.svelte';
     import { useVideoPlayback } from './useVideoPlayback.svelte';
     import type { VideoEvent } from '$lib/utils';
+    import { providePortalTarget } from '$lib/contexts/PortalTarget';
 
     interface VideoPlayerProps {
         /**
@@ -135,6 +136,9 @@
         initialMuted: defaultVideoProps.muted ?? true
     });
 
+    // A browser in full screen shows only the region, so the speed dropdown must render in it.
+    providePortalTarget(() => (playback.isFullscreen && regionEl ? regionEl : 'body'));
+
     // Prefer an explicit duration (known before metadata loads) for the scrubber
     // and the event bar, so both share the same coordinate system.
     const effectiveDurationS = $derived(durationS ?? playback.durationS);
@@ -213,10 +217,12 @@
         isPlaying={playback.isPlaying}
         isMuted={playback.isMuted}
         isFullscreen={playback.isFullscreen}
+        playbackRate={playback.playbackRate}
         onPlayPause={playback.togglePlay}
         onSeek={playback.seekTo}
         onToggleMute={playback.toggleMute}
         onToggleFullscreen={playback.toggleFullscreen}
+        onPlaybackRateChange={playback.setPlaybackRate}
     >
         {#if showEvents || editableEvents}
             <VideoEventTimeline
