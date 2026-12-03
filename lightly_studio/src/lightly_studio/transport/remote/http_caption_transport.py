@@ -25,6 +25,7 @@ class HttpCaptionTransport:
     """Implements `CaptionTransport` over HTTP.
 
     Sends one request per batch of at most `MAX_SAMPLE_IDS_PER_REQUEST` items.
+    A failed batch keeps the changes of the earlier batches.
     """
 
     def __init__(self, client: httpx.Client) -> None:
