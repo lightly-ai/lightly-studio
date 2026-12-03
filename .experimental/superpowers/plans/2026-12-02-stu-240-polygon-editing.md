@@ -46,7 +46,7 @@ PR 5 and PR 8 are over the 200-line target. Each is one feature that works only 
 - Shortcut `p`, settings column `key_toolbar_polygon`, frontend key `keyToolbarPolygon`.
 - Undo descriptions: `Edit polygon` (any edit), `Add polygon part`. Create uses the existing `Create annotation`.
 - Analytics: `annotation_draw_started` with `{ collection_id, tool: 'polygon', parent_sample_type }` once per new polygon draft (not for an added part). `polygon_edited` with `{ collection_id, edit: PolygonEditKind }` once per saved edit, after success. Create and delete keep `annotation_created` / `annotation_deleted`.
-- Save failure toast: `Failed to save the polygon. Please try again.` The polygon then shows the server's parts again (the save hook drops its entry).
+- Save failure toast: `Failed to save the polygon. Please try again.` The polygon then shows the parts of the last write that succeeded (the save hook takes back the failed write's entry, Task 2.3).
 - Saves work as box edits do (`SampleDetailsAnnotation.onBoundingBoxChanged`): each edit sends its request at once, with the parts the user sees as its undo state. No save queue, and nothing blocks edits or undo while a request runs. Overlapping requests on one annotation (an edit during a running save or undo) can race, as they can for boxes and masks today. That is accepted; fix it for all annotation types together if users hit it, not for polygons alone.
 - Editing works on the sample/frame detail view only. The annotation details page stays read-only for polygons, and so do locked annotations.
 - Load `frontend-guide`, `clean-code` before editing frontend files; `python-guide`, `backend-guide` for Part 1 backend files; `changelog` for changelog lines; `adding-analytics-events` for Tasks 2.3 and 4.2–4.3; `pull-requests` before opening each PR.
@@ -72,8 +72,8 @@ Every piece of state the plan adds, with its owner and lifetime. Checked against
 | Draft vertices, `addPartTo` | Draw layer; module store `usePolygonDraft` | First click → close, Esc, Backspace on the last vertex, draw layer unmount (tool switch, leaving edit mode, a selection from the sidebar, which sets `'cursor'`), sample change | Space pan | Container: key routing, edit layer `isInteractive`, add-part target | `temporaryBbox`, local, one drag |
 | Shift held | Draw layer; same store | Shift down, or `shiftKey` on a mouse event → Shift up, window blur, draw layer unmount | Space pan | Add-part target | — |
 | Add-part target | Derived: `draft.addPartTo`, else Shift + selected unlocked polygon | — | — | Highlight, edit layer `isInteractive`, draw layer cursor and color | — |
-| Part or vertex selection | Edit layer; module store `usePolygonSelection` (the card's Esc reads it) | Click → deselect, another annotation, edit layer unmount (`{#key}` per ID; a tool other than cursor or polygon; leaving edit mode; sample change). The layer writes back the resolved selection when parts change. | Space pan, cursor ↔ polygon tool, refetch | Edit layer, card Esc | — (boxes have `annotationId` only) |
-| Edited parts | The container's `usePolygonSave` instance; store `editedPolygons`, one `{ base, parts }` entry per annotation ID | A write (save, undo, redo) → the next write for that ID, a new server object for it (`reuseUnchangedAnnotations` keeps the object while the data is unchanged, and then the entry equals the last write), a failed write, container unmount | Deselect, reselect, Space pan, tool switch | The container only, through `applyEditedPolygons`; everyone else reads the displayed list | `SampleAnnotation.boundingBox`: local in an always-mounted component, reset by `{#key selectionBox}` when the server box changes |
+| Part or vertex selection | Edit layer; module store `usePolygonSelection` (the card's Esc reads it) | Click → deselect, another annotation, edit layer unmount (`{#key}` per ID; a tool other than cursor or polygon; leaving edit mode; sample change). The layer writes back the resolved selection when parts change. | Space pan, selection tool → Polygon tool, refetch | Edit layer, card Esc | — (boxes have `annotationId` only) |
+| Edited parts | The container's `usePolygonSave` instance; store `editedPolygons`, one `{ base, parts }` entry per annotation ID | A write (save, undo, redo) → the next write for that ID, a new server object for it (`reuseUnchangedAnnotations` keeps the object while the data is unchanged, and then the entry equals the last write), a failed write (the entry it replaced comes back), container unmount | Deselect, reselect, Space pan, tool switch | The container only, through `applyEditedPolygons`; everyone else reads the displayed list | `SampleAnnotation.boundingBox`: local in an always-mounted component, reset by `{#key selectionBox}` when the server box changes |
 | Drag preview | Edit layer, local | Drag start → end | — | Edit layer | Box `onMove`, local |
 | `isMovingAnnotation` | Edit layer, through the context | Drag start → end, edit layer unmount | — | Card | `SampleDetailsAnnotation`, reset on destroy |
 | Created polygon before the refetch | Draw layer; `usePendingShapes`, per instance | Close → the annotation is in the data, sample change, draw layer unmount | Space pan | Draw layer preview | `usePendingBbox` |
@@ -286,6 +286,7 @@ Expected: FAIL, modules not found.
 **Files:**
 - Create: `lightly_studio_view/src/lib/hooks/usePolygonSave/usePolygonSave.ts`, `lightly_studio_view/src/lib/services/editedPolygon.ts`
 - Modify: `lightly_studio_view/src/lib/hooks/index.ts` (export `usePolygonSave`, `type PolygonEditKind`)
+- Modify: `lightly_studio_view/src/lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts` (prefactor, its own commit: fire `annotation_label_updated` only when the input has a `label_name`; today each single update fires it, so each polygon edit, undo and redo would too), with its test
 - Test: `lightly_studio_view/src/lib/hooks/usePolygonSave/usePolygonSave.test.ts`, `lightly_studio_view/src/lib/services/editedPolygon.test.ts`
 
 **Interfaces:**
@@ -309,15 +310,17 @@ Expected: FAIL, modules not found.
   }
 
   // editedPolygon.ts: the parts the server data doesn't have yet (see "Polygon state")
-  export interface EditedPolygon { base: AnnotationView; parts: PolygonParts }
+  /** `displayed` is `base` with the parts and their box, built once per write, so the displayed list keeps one object per entry. */
+  export interface EditedPolygon { base: AnnotationView; parts: PolygonParts; displayed: AnnotationView }
+  export const createEditedPolygon: (base: AnnotationView, parts: PolygonParts) => EditedPolygon;
   export type EditedPolygons = Record<string, EditedPolygon>;   // by annotation ID
-  /** Replaces the parts and the box of each annotation whose entry has it as `base`. Other objects stay the same. */
+  /** Replaces each annotation whose entry has it as `base` with the entry's `displayed`. Other objects stay the same. */
   export const applyEditedPolygons: (annotations: AnnotationView[], edited: EditedPolygons) => AnnotationView[];
   ```
   The hook has one private `write(annotationId, parts, options)`, the only code that sends polygon parts:
-  1. `id = annotationIds.resolve(annotationId)`. If `getAnnotations()` has that ID, set `editedPolygons[id] = { base: <that object>, parts }`, so the displayed list shows the parts at once. An annotation that is not shown (an undo after a sample change) gets no entry.
+  1. `id = annotationIds.resolve(annotationId)`. If `getAnnotations()` has that ID, set `editedPolygons[id] = createEditedPolygon(<that object>, parts)`, so the displayed list shows the parts at once. An annotation that is not shown (an undo after a sample change) gets no entry.
   2. `updateAnnotations([{ annotation_id: id, collection_id, polygons: parts }], collectionId, options)`, then `refetch()`.
-  3. On error: drop the entry if it is still the one this write set (same object), then rethrow.
+  3. On error: if the entry is still the one this write set (same object), put back the entry it replaced, or drop it if there was none. Then rethrow. The replaced entry holds the last parts that reached the server, which the cache may not have yet.
 
   `save` = `write(annotationId, next)`, then `addPolygonUpdateToUndoStack` (description `Add polygon part` for `add_part`, else `Edit polygon`; its `write` is the hook's `write` with `HISTORY_REQUEST`), then `trackEvent('polygon_edited', { collection_id, edit })`. On error: `toast.error('Failed to save the polygon. Please try again.')`, no undo entry, no event, resolve `false`. Entries are never dropped on success: `applyEditedPolygons` ignores an entry once the server sends a new object for its ID. Must be called during component init (it uses TanStack hooks).
 
@@ -327,10 +330,11 @@ Expected: FAIL, modules not found.
   - `a failed save shows the toast, adds nothing and resolves false`.
   - `a save records the parts before the request, a failed save drops them`.
   - `a failed save does not drop the entry of a newer save`.
+  - `a failed save after a saved edit shows that edit again, not the cached parts` (save B resolves, no refetch; save C fails: the entry is B's). The same for a failed undo.
   - `undo records the previous parts and sends them with HISTORY_REQUEST` — run the undo of the added action: `editedPolygons['a'].parts` is `previous`, with the same `base`.
   - `undo targets the current ID after the annotation was re-created` (`annotationIds.replace('a', 'b')` → `annotation_id: 'b'`).
   - `a write for an annotation that is not shown records nothing`.
-  - `editedPolygon.test.ts`: `applyEditedPolygons` replaces the parts and the box of an annotation that is its entry's `base`, ignores the entry for a new object with the same ID (refetch), and keeps the other objects.
+  - `editedPolygon.test.ts`: `createEditedPolygon` sets the parts and the box that contains them; `applyEditedPolygons` returns the entry's `displayed` for an annotation that is its `base` (the same object on each call, so a refetch that changes nothing does not redraw the polygon), ignores the entry for a new object with the same ID (refetch), and keeps the other objects.
 - [ ] **Step 2: Run to verify they fail** — `npx vitest run src/lib/hooks/usePolygonSave/usePolygonSave.test.ts`
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run to verify they pass**, then `make static-checks`.
@@ -388,7 +392,8 @@ Expected: FAIL, modules not found.
       bounds: ImageBounds;
       onStart: () => void;                    // sets isMovingAnnotation
       onPreview: (parts: PolygonParts) => void;
-      onCommit: (parts: PolygonParts, edit: PolygonEditKind) => void; // only when the parts changed
+      /** `previous` is the `getParts()` result from the drag start, never the preview. Only when the parts changed. */
+      onCommit: (previous: PolygonParts, next: PolygonParts, edit: PolygonEditKind) => void;
       onEnd: () => void;                      // always, after onCommit
   }
   export const createVertexDrag: (callbacks: PolygonDragCallbacks, partIndex: number, vertexIndex: number) => DragBehavior<SVGCircleElement, unknown, unknown>;
@@ -404,6 +409,7 @@ Expected: FAIL, modules not found.
   - `split drag inserts one vertex and commits insert_vertex` (two drag events → one inserted vertex, at the last position)
   - `fill drag without movement calls onClick and commits nothing`
   - `fill drag of the annotation moves all parts and commits move_polygon`
+  - `a drag commits the parts from its start as previous` (`getParts` returns the preview after the first move: `previous` is still the start parts)
   - `onEnd runs after onCommit`
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Commit** — `feat: add the drags that edit polygon vertices and parts`
@@ -440,7 +446,7 @@ Expected: FAIL, modules not found.
   ```
   Behaviour:
   - Label: when `showLabel`, render `SampleAnnotationLabel` at the top-left of `getPartsBox(parts)`, as `SampleAnnotation` does.
-  - Parts: `parts` = the drag preview while a drag runs, else the annotation's own parts; the displayed list already has the edited ones (Task 3.4). Each edit calls `save({ annotationId: annotation.sample_id, previous: parts, next, edit })`; the save hook records it, so the layer keeps no copy of its own, and a refetch, undo or failed save needs no handling here.
+  - Parts: `parts` = the drag preview while a drag runs, else the annotation's own parts; the displayed list already has the edited ones (Task 3.4). Each edit calls `save({ annotationId: annotation.sample_id, previous, next, edit })`, where `previous` is the parts before the edit: a drag passes the ones from its start (Task 3.2), not the preview, or undo would restore the dragged shape. The save hook records it, so the layer keeps no copy of its own, and a refetch, undo or failed save needs no handling here.
   - Selection: `resolvePolygonSelection($selection for this annotation, parts)`; when it differs from the stored one, the layer `set`s it, so the card's Esc steps from what is shown. Fill click → `clickPolygonPart`; vertex pointerdown → `clickPolygonVertex`.
   - Lifetime: `clear()` of the selection store on destroy. The container mounts one layer per annotation (Task 3.4), so deselecting, selecting another polygon, leaving edit mode or changing the sample starts at the annotation level.
   - Fills: annotation level: every part fill opacity 0 (still `pointer-events="all"` while `isInteractive`). Part level: selected part 0, others `UNSELECTED_PART_FILL_OPACITY`. Selected part/whole polygon: outline in `hsl(var(--primary))`; others `colorStroke`. All strokes `vector-effect="non-scaling-stroke"`, width 2.
@@ -471,6 +477,7 @@ Expected: FAIL, modules not found.
 - Modify: `lightly_studio_view/src/lib/components/SampleDetails/SampleDetailsImageContainer/SampleDetailsImageContainer.helpers.ts` (new helper)
 - Modify: `lightly_studio_view/src/lib/components/SampleAnnotation/SampleAnnotation.svelte` (remove the read-only TODO)
 - Modify: `lightly_studio_view/src/lib/contexts/SampleDetailsToolbar.svelte.ts` (new `getActiveTool`), `lightly_studio_view/src/lib/hooks/useAssistedLabelingTools/useAssistedLabelingTools.svelte.ts` (use it)
+- Modify: `lightly_studio_view/src/lib/components/SampleDetails/SampleDetailsToolbar/SampleDetailsToolbar.svelte` (prefactor: the end of a Space pan keeps the selection), test `SampleDetailsToolbar.test.ts`
 - Modify: `CHANGELOG.md`
 - Test: `SampleDetailsImageContainer.helpers.test.ts`, `SampleDetailsImageContainer.test.ts`, `contexts/SampleDetailsToolbar.test.ts`
 
@@ -491,11 +498,12 @@ Expected: FAIL, modules not found.
       context.status === 'drag' ? context.panFrom : context.status;
   ```
   So the layer and its selection stay through a Space pan, with `isInteractive={context.status !== 'drag'}` so the pan reaches `ZoomableContainer`. The Drag button (no `panFrom`) unmounts it.
+  Prefactor, its own commit first: today the toolbar's status effect calls `setAnnotationId(null)` each time the status becomes `'cursor'`, also when a Space pan ends, so a pan deselects (boxes too). The effect remembers the status before `'drag'`. When the status returns from `'drag'` to `'cursor'` and was `'cursor'` before, it skips only `setAnnotationId(null)`; the other resets run as today. A switch to the selection tool from any other tool still deselects. (Selection tool → Drag button → selection tool now keeps the selection too.)
   Annotations: the container keeps today's `annotations` (server objects, `reuseUnchangedAnnotations`) and creates the one save hook: `const { editedPolygons, save } = usePolygonSave({ getCollectionId, getAnnotations: () => annotations, refetch })` (Task 2.3). It adds `displayedAnnotations = applyEditedPolygons(annotations, $editedPolygons)`. Everything after that reads `displayedAnnotations`: `actualAnnotationsToShow` (rendering, card layer, labels) and `getEditablePolygon`. Only the hook reads `annotations`. The layers get `save` as a prop.
   The container hides that annotation's `SampleDetailsAnnotation` (the edit layer draws it) and renders `PolygonEditLayer` inside `{#key editablePolygon.sample_id}` (one layer per annotation, so its selection never carries over) after the tool layers block, so it sits above every interaction rect (Part 4's draw rect too), with `class:invisible={$isHidden}`. Wrap it in `<g bind:this={polygonEditGroup}>`; `handleCanvasClick` returns early when the target is inside it, like it does for `annotationLayer`. Without this early return, a click on a handle or a fill would select the vertex or part, then bubble up and clear the selection. Colors from `getColorByLabel`/custom colors as `SampleAnnotation` does (extract the color derivation from `SampleAnnotation.svelte` into `getAnnotationColors(annotation, ...)` in `SampleAnnotation/utils.ts` so both use one rule).
   Changelog: `- Edit polygons in the detail view: drag vertices, parts or the whole polygon.`
 
-- [ ] **Step 1: Write the failing tests** — context: `getActiveTool` returns `panFrom` during a pan, else the status. Helper: returns the polygon for `'cursor'`; `undefined` for a box, a locked polygon, the annotation details view, and the Drag tool. Container: `a Space pan keeps the vertex selection` (status `'drag'`, `panFrom: 'cursor'`: handles render with `pointer-events="none"`, selection unchanged); `deselecting and selecting the polygon again starts at the annotation level`; `a saved move survives deselect and reselect before the refetch` (save resolves, the refetch is held back: the deselected polygon and then the edit layer show the moved vertex, and a second drag's `previous` has it); `undo before the refetch shows the previous parts` (save resolves, undo runs, the refetch returns the unchanged server object: the handles are at the previous parts, and the next drag's `previous` has them); `the card follows a moved polygon before the refetch`. With a selected polygon in edit mode, `data-testid="polygon-vertex-handle"` count equals the vertex count, `annotation_polygon` for that ID is not rendered twice, and `data-testid="annotation-card"` is shown; `a click on a vertex handle keeps the selection` — `annotationId` unchanged after a click on a `polygon-vertex-handle`, `null` after a click on the image.
+- [ ] **Step 1: Write the failing tests** — context: `getActiveTool` returns `panFrom` during a pan, else the status. Helper: returns the polygon for `'cursor'`; `undefined` for a box, a locked polygon, the annotation details view, and the Drag tool. Toolbar: `a Space pan from the selection tool keeps the selected annotation` (status `'cursor'` → `'drag'` → `'cursor'`: `annotationId` unchanged); `switching to the selection tool from another tool deselects`. Container: `a Space pan keeps the vertex selection` (status `'drag'`, `panFrom: 'cursor'`: handles render with `pointer-events="none"`, selection unchanged; then status back to `'cursor'`: still selected); `deselecting and selecting the polygon again starts at the annotation level`; `a saved move survives deselect and reselect before the refetch` (save resolves, the refetch is held back: the deselected polygon and then the edit layer show the moved vertex, and a second drag's `previous` has it); `undo before the refetch shows the previous parts` (save resolves, undo runs, the refetch returns the unchanged server object: the handles are at the previous parts, and the next drag's `previous` has them); `the card follows a moved polygon before the refetch`. With a selected polygon in edit mode, `data-testid="polygon-vertex-handle"` count equals the vertex count, `annotation_polygon` for that ID is not rendered twice, and `data-testid="annotation-card"` is shown; `a click on a vertex handle keeps the selection` — `annotationId` unchanged after a click on a `polygon-vertex-handle`, `null` after a click on the image.
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Check in the app** (`run` skill): select an imported polygon, drag a vertex, move a part, move the whole polygon, undo and redo each; repeat on a video frame.
 - [ ] **Step 6: Commit** — `feat: edit polygons in the detail view`
@@ -525,10 +533,10 @@ Expected: FAIL, modules not found.
       }
   };
   ```
-  Each layer exports `handleKeyDown(event): boolean` (true when it used the key) and adds no window listener. Capture phase, so it runs before the panel; the panel skips `defaultPrevented` keys. The card's compact view ignores Delete and Backspace, so it doesn't conflict.
+  Each layer exports `handleKeyDown(event): boolean` (true when it used the key) and adds no window listener that uses a key (Task 5.1 only reads Shift). Capture phase, so it runs before the panel; the panel skips `defaultPrevented` keys. The card's compact view ignores Delete and Backspace, so it doesn't conflict.
   Behaviour:
   - Split point: an invisible line per edge with `stroke-width = EDGE_HOVER_WIDTH_PX / scale`; on pointermove it shows a circle (`r = VERTEX_RADIUS_PX / scale`) at `projectOntoSegment`. Only on the edges of parts with handles.
-  - Edit layer `handleKeyDown`: Delete/Backspace at part or vertex level only, else `false`: `deleteVertex`/`deletePart`; `null` → `deleteWithUndo(annotation, refetch)`, as the panel deletes a box (`annotation` is the displayed one, so the delete's undo restores the parts the user saw); else `save(...)` with `delete_vertex`/`delete_part`.
+  - Edit layer `handleKeyDown`: Delete/Backspace at every level, so the layer owns Delete for the polygon it shows: at the annotation level → `deleteWithUndo(annotation, refetch)`; else `deleteVertex`/`deletePart`; `null` → `deleteWithUndo(annotation, refetch)`, as the panel deletes a box (`annotation` is the displayed one, so the delete's undo restores the parts the user saw); else `save(...)` with `delete_vertex`/`delete_part`.
   - Selection after an edit: after a vertex delete → its part if it remains and the polygon has more than one part, else the annotation level; after a part delete → annotation level; after an insert → the new vertex. When the annotation was deleted, nothing is selected.
   Changelog line becomes: `- Edit polygons in the detail view: drag vertices, parts or the whole polygon, insert a vertex on an edge, and delete vertices or parts.`
 
@@ -536,7 +544,7 @@ Expected: FAIL, modules not found.
   - `dragging the split point of an edge saves one inserted vertex and selects it`
   - `Delete on a selected vertex of a triangle part saves without that part` (`save` with `edit: 'delete_vertex'`, `next` without the part)
   - `Delete on the selected last part deletes the annotation` (`deleteWithUndo` called, `save` not)
-  - `Delete at the annotation level is left to the panel` (`handleKeyDown` returns `false`)
+  - `Delete at the annotation level deletes the annotation with the displayed parts` (`deleteWithUndo` called with the layer's `annotation`, `handleKeyDown` returns `true`)
   - container: `Delete on a selected vertex is prevented, Backspace in a text input is not`
   - panel: `Delete that the edit layer handled does not delete the annotation` (`defaultPrevented` → `deleteWithUndo` not called)
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
@@ -598,7 +606,7 @@ Expected: FAIL, modules not found.
   - Space pan: the container keeps the layer mounted and passes `isPanning` (Task 4.3). While panning, the interaction rect gets `pointerEvents="none"`, as in `SmartSelectOverlay`, so the pan reaches `ZoomableContainer`, and the preview edge to the mouse is hidden. Keys keep working.
   - `d3-drag` on the interaction rect. Start: no draft → `start(clampPoint(p), sampleId, null)`, `setAnnotationId(null)`, `cancelPendingBoxClass()`, fire `annotation_draw_started` (tool `'polygon'`). Draft and `isOnFirstVertex && canClosePolygon` → close. Else `addVertex`. Drag: `addVertex` when `shouldAddTracePoint`. End: close if `doesTraceClose`.
   - The layer sets `context.isDrawing` to `$draft !== null` (also during a pan), and `false` on destroy. While drawing, the navigation arrows block, the card hides (so its Enter and Esc keys are off) and other annotations fade. The pan still works through the `isPanEnabled` rule in Task 4.3.
-  - Exported `handleKeyDown(event): boolean`, called by the container's key handler (Task 4.3), no window listener. Only while a draft exists, also while panning: Enter → close if `canClosePolygon`; Backspace → `removeLastVertex`; Esc → `cancel`; each returns `true`. Other keys → `false`.
+  - Exported `handleKeyDown(event): boolean`, called by the container's key handler (Task 4.3), no window listener. Only while a draft exists, also while panning: Enter → close if `canClosePolygon`; Backspace → `removeLastVertex`; Esc → `cancel`; Delete → nothing; each returns `true`, so no key deletes the selected polygon or one of its vertices while a part is drawn. Other keys → `false`.
   - Close: `take()`; class = sticky class, else `requestClass(getPartsBox([vertices]))`; `null` → drop. Create `{ parent_sample_id, annotation_type: AnnotationType.POLYGON, annotation_label_id, annotation_collection_name: annotationSource ?? undefined, polygons: [vertices] }`. Keep the pending shape until the refetch has the annotation; then select it (`setAnnotationId`, `setLastCreatedAnnotationId`) unless a newer draft started or `sampleId` changed since the close (the user can navigate while the class picker or the create request is pending). Error: the box's toast text and `getCreateLabelErrorMessage`.
   - Preview: `pointer-events="none"` on the whole preview, so a mouse down on a vertex dot or an edge reaches the interaction rect (the close click on the first vertex needs it). Closed edges in `drawerStrokeColor`, width 2, non-scaling; edge to the mouse, snapped to the first vertex when a click would close; vertex dots `r = DRAFT_VERTEX_RADIUS_PX / scale`; first vertex white when a click would close, else filled. Cursor: `pointer` when a click would close, else `crosshair`.
   - Lifetime: `cancel()` on destroy and in an `$effect` on `sampleId`. Switching tools and leaving edit mode unmount the layer, so they cancel the draft without other code. Navigation is blocked while drawing, also during a pan; the `sampleId` effect is a safety net for other ways to change the sample.
@@ -611,6 +619,7 @@ Expected: FAIL, modules not found.
   - `Enter with two vertices does nothing`
   - `Backspace removes the last vertex` (`handleKeyDown` returns `true`)
   - `Esc cancels the draft`
+  - `Delete with a draft is used and changes nothing` (`handleKeyDown` returns `true`, the vertices stay)
   - `keys without a draft are not used` (`handleKeyDown` returns `false`)
   - `without a sticky class the polygon waits for a class picked at its box` — `requestClass` called with the vertices' box.
   - `fires annotation_draw_started once per polygon`
@@ -671,7 +680,7 @@ Expected: FAIL, modules not found.
   ```ts
   // usePolygonDraft additions
   isShiftHeld: Readable<boolean>;
-  setShiftHeld(value: boolean): void;  // the draw layer sets it on keydown/keyup of Shift, from `shiftKey` of each pointer move and mouse down on its rect (Shift may be held before the layer mounts), on window blur, and resets it on destroy
+  setShiftHeld(value: boolean): void;  // the draw layer sets it from `shiftKey` of window capture listeners (keydown, keyup, pointermove, pointerdown) and on window blur, and resets it on destroy. On the window, not on its rect: Shift may be held before the layer mounts (Shift+P), and the edit layer above the rect would take the events. These listeners only read the modifier and never consume an event, so the one-key-handler rule holds
 
   // polygonDraft.ts
   export const getAddPartTarget: (params: {
@@ -694,7 +703,7 @@ Expected: FAIL, modules not found.
 - [ ] **Step 1: Write the failing tests**
   - `getAddPartTarget`: Shift + selected polygon → its ID; Shift + selected box → `null`; Shift + selected locked polygon → `null`; a draft's `addPartTo` wins after Shift is released.
   - `getAnnotationHighlight`: target `'active'`, others `'disabled'`; no target and not drawing → today's rule.
-  - draw layer: `Shift + three clicks + Enter saves the polygon with one more part` (`save` with `edit: 'add_part'`, `next.length === previous.length + 1`, `createAnnotation` not called); `adding a part after a saved vertex move keeps the move while the refetch is pending` (container test, the refetch held back: `previous` has the moved vertex); `the cursor is copy while Shift is held over a selected polygon`; `Shift held before the layer mounts adds a part` (mouse down with `shiftKey: true`, no Shift keydown).
+  - draw layer: `Shift + three clicks + Enter saves the polygon with one more part` (`save` with `edit: 'add_part'`, `next.length === previous.length + 1`, `createAnnotation` not called); `adding a part after a saved vertex move keeps the move while the refetch is pending` (container test, the refetch held back: `previous` has the moved vertex); `the cursor is copy while Shift is held over a selected polygon`; `Shift held before the layer mounts adds a part` (mouse down with `shiftKey: true`, no Shift keydown). Container: `Shift held before the Polygon tool is active disables the edit layer on the first pointer move` (pointer move with `shiftKey: true` on a fill of the selected polygon: the fill has `pointer-events="none"`).
   - container: `adding a part keeps the polygon selected`; `a part whose polygon was deleted is dropped with the toast`; `the add-part target stays visible during a Space pan`.
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Check in the app**: Shift-hover fades the others before the first click, add a part, undo removes only that part, redo adds it again.
