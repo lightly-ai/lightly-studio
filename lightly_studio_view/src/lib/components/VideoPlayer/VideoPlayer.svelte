@@ -18,6 +18,7 @@
      * />
      * ```
      */
+    import type { Snippet } from 'svelte';
     import type { HTMLVideoAttributes } from 'svelte/elements';
     import { cn } from '$lib/utils/shadcn.js';
     import { MEDIA_ERROR_MESSAGES } from './errors';
@@ -82,6 +83,14 @@
 
         /** Called when the user deletes an event. */
         onEventDelete?: (event: VideoEvent) => void;
+
+        /**
+         * Content drawn over the video, for example annotations. It is inside the
+         * fullscreen element, so it stays visible in fullscreen. Its layer covers the
+         * video box and lets clicks through; interactive content must set
+         * `pointer-events-auto`.
+         */
+        overlay?: Snippet;
     }
 
     let {
@@ -95,7 +104,8 @@
         editableEvents = false,
         onEventResize,
         onEventAdd,
-        onEventDelete
+        onEventDelete,
+        overlay
     }: VideoPlayerProps = $props();
 
     const defaultVideoProps: HTMLVideoAttributes = {
@@ -204,6 +214,11 @@
             }}
             onclick={playback.togglePlay}
         ></video>
+        {#if overlay}
+            <div class="pointer-events-none absolute inset-0">
+                {@render overlay()}
+            </div>
+        {/if}
         {#if sourceLoadError}
             <div
                 role="status"
