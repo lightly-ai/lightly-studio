@@ -2,6 +2,8 @@
     import { T, useParentObject3D, useTask, useThrelte } from '@threlte/core';
     import { DoubleSide, Group, OrthographicCamera, Quaternion } from 'three';
     import { useMoveHandle } from './useMoveHandle.svelte';
+    import { useKeyboardMove } from '../OrthographicKeyboardMove/useKeyboardMove.svelte';
+    import { useCuboidLayerContext } from '../cuboidLayerContext';
 
     let {
         onTransformEnd,
@@ -18,6 +20,13 @@
         onInteractionCancel: () => onInteractionCancel?.()
     });
     const { hovered } = interaction;
+    const getLayer = useCuboidLayerContext();
+    useKeyboardMove({
+        onTransformEnd: (object, snapshot) => onTransformEnd?.(object, snapshot),
+        onTransformPreview: (object) => onTransformPreview?.(object),
+        onInteractionStart: () => onInteractionStart?.(),
+        isActive: () => getLayer().isActive()
+    });
     let handle = $state<Group>();
     let unit = $state(0.01);
 

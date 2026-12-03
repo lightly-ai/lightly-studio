@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Box3, Euler, OrthographicCamera, PerspectiveCamera, Quaternion, Vector3 } from 'three';
-import { fitCameraToBounds, fitCameraToCuboid } from './pointCloudCamera';
+import { fitCameraToBounds, fitCameraToCuboid, followCuboidWithCamera } from './pointCloudCamera';
 import { createAnnotationFixture } from '$lib/components/PointCloudLabelingWorkspace/domain/fixtures';
 
 describe('fitCameraToBounds', () => {
@@ -108,21 +108,26 @@ describe('fitCameraToBounds', () => {
     });
 });
 
+function createControls(camera: OrthographicCamera) {
+    const controls = {
+        enableDamping: true,
+        target: new Vector3(),
+        update: () => camera.lookAt(controls.target)
+    };
+    return controls;
+}
+
 describe('cuboid object views', () => {
     it.each([
         ['top', [0, 0, -1], [0, 1, 0], 4, 2],
         ['front', [-1, 0, 0], [0, 0, 1], 2, 1],
         ['side', [0, 1, 0], [0, 0, 1], 4, 1]
     ] as const)(
-        'aligns the %s camera and fits the rotated cuboid',
-        (mode, direction, up, width, height) => {
-            const rotation = new Quaternion().setFromEuler(new Euler(0.3, -0.4, 1.2));
+        'looks at the faces of a turned cuboid with the %s camera and does not roll it',
+        (mode, localDirection, up, width, height) => {
+            const rotation = new Quaternion().setFromEuler(new Euler(0, 0, 1.2));
             const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
-            const controls = {
-                enableDamping: true,
-                target: new Vector3(),
-                update: () => camera.lookAt(controls.target)
-            };
+            const controls = createControls(camera);
             const cuboid = {
                 ...createAnnotationFixture(),
                 center: [10, 20, 30] as const,
@@ -130,17 +135,70 @@ describe('cuboid object views', () => {
                 rotation: rotation.toArray()
             };
             fitCameraToCuboid(camera, controls as never, cuboid, mode, 2);
-            expect(
-                camera
-                    .getWorldDirection(new Vector3())
-                    .distanceTo(new Vector3(...direction).applyQuaternion(rotation))
-            ).toBeCloseTo(0);
-            expect(camera.up.distanceTo(new Vector3(...up).applyQuaternion(rotation))).toBeCloseTo(
-                0
-            );
-            expect(controls.target.toArray()).toEqual(cuboid.center);
+            const direction = new Vector3(...localDirection).applyQuaternion(rotation);
+            expect(camera.getWorldDirection(new Vector3()).distanceTo(direction)).toBeCloseTo(0);
+            expect(camera.up.distanceTo(new Vector3(...up))).toBeCloseTo(0);
+            expect(controls.target.toArray()).toEqual([
+                expect.closeTo(10),
+                expect.closeTo(20),
+                expect.closeTo(30)
+            ]);
             expect(camera.zoom).toBeCloseTo(1.8 / Math.max(height, width / 2, 1));
             expect(controls.enableDamping).toBe(true);
         }
     );
+
+    it.each(['top', 'front', 'side'] as const)(
+        'keeps the %s camera level for a tilted cuboid',
+        (mode) => {
+            const rotation = new Quaternion().setFromEuler(new Euler(0.1, -0.86, 2.28));
+            const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
+            const cuboid = { ...createAnnotationFixture(), rotation: rotation.toArray() };
+            fitCameraToCuboid(camera, createControls(camera) as never, cuboid, mode, 1);
+            const direction = camera.getWorldDirection(new Vector3());
+            const worldUp = mode === 'top' ? new Vector3(0, 1, 0) : new Vector3(0, 0, 1);
+            const screenRight = new Vector3().crossVectors(direction, camera.up);
+            expect(camera.up.dot(direction)).toBeCloseTo(0);
+            expect(screenRight.dot(worldUp)).toBeCloseTo(0);
+            expect(camera.up.dot(worldUp)).toBeGreaterThan(0);
+        }
+    );
+});
+
+describe('followCuboidWithCamera', () => {
+    it('moves the camera with the cuboid center', () => {
+        const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
+        camera.position.set(1, 2, 10);
+        camera.up.set(0, 1, 0);
+        const controls = createControls(camera);
+        controls.target.set(1, 2, 0);
+        const rotation = [0, 0, 0, 1] as const;
+        followCuboidWithCamera(
+            camera,
+            controls as never,
+            'top',
+            { center: [0, 0, 0], rotation },
+            { center: [3, -1, 2], rotation }
+        );
+        expect(camera.position.toArray()).toEqual([4, 1, 12]);
+        expect(controls.target.toArray()).toEqual([4, 1, 2]);
+        expect(camera.up.toArray()).toEqual([0, 1, 0]);
+        expect(controls.enableDamping).toBe(true);
+    });
+
+    it('turns the view with the cuboid without rolling the top view', () => {
+        const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
+        const cuboid = createAnnotationFixture();
+        const controls = createControls(camera);
+        fitCameraToCuboid(camera, controls as never, cuboid, 'top', 1);
+        const turned = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.6);
+        followCuboidWithCamera(camera, controls as never, 'top', cuboid, {
+            ...cuboid,
+            rotation: turned.toArray()
+        });
+        expect(camera.up.distanceTo(new Vector3(0, 1, 0))).toBeCloseTo(0);
+        expect(
+            camera.getWorldDirection(new Vector3()).distanceTo(new Vector3(0, 0, -1))
+        ).toBeCloseTo(0);
+    });
 });

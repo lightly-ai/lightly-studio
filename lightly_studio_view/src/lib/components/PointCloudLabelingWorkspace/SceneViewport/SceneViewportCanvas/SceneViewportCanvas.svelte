@@ -6,11 +6,19 @@
     import ReleaseWebGLContext from './ReleaseWebGLContext';
     import { useSceneViewportContext } from '../sceneViewportContext';
     import { getAnnotationPointClipping } from '../annotationPointClipping';
+    import type { CuboidAnnotation } from '../../domain';
     const { getProps, interaction } = useSceneViewportContext();
     const props = $derived(getProps());
     const selectedCuboid = $derived(
         props.cuboids.find((annotation) => annotation.id === props.selectedAnnotationId)
     );
+    // The annotations of a tick load after the tick changes. Until they load, the object views
+    // keep the last cuboid of the selection, so that they keep their zoom and pan.
+    let cameraCuboid = $state.raw<CuboidAnnotation>();
+    $effect.pre(() => {
+        if (!props.selectedAnnotationId) cameraCuboid = undefined;
+        else if (selectedCuboid) cameraCuboid = selectedCuboid;
+    });
     const clippingPlanes = $derived(getAnnotationPointClipping(props.cameraMode, selectedCuboid));
     // While a cuboid is drawn, the points that it takes in are highlighted in every viewport.
     const draftHighlight = $derived(
@@ -34,7 +42,7 @@
     <ReleaseWebGLContext />
     <PointCloudScene
         batch={props.batch}
-        cameraCuboid={props.cameraMode === 'perspective' ? undefined : selectedCuboid}
+        cameraCuboid={props.cameraMode === 'perspective' ? undefined : cameraCuboid}
         {clippingPlanes}
         highlightCuboid={draftHighlight ?? selectedCuboid}
         colorMode={props.colorMode}
@@ -54,6 +62,7 @@
     {/if}
     <CuboidLayer
         cameraMode={props.cameraMode}
+        isActive={() => interaction.isActive}
         cuboids={props.cuboids}
         annotationClasses={props.annotationClasses}
         transforms={props.transforms}

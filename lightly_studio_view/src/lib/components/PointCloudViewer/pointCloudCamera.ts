@@ -10,6 +10,13 @@ import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js
 import { computeCameraPlacement } from './pointCloudUtils';
 import type { CuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
 
+/** World direction from the target to the camera, and the screen up direction, of each view. */
+const ORTHOGRAPHIC_VIEWS = {
+    top: { direction: [0, 0, 1], up: [0, 1, 0] },
+    side: { direction: [1, 0, 0], up: [0, 0, 1] },
+    front: { direction: [0, -1, 0], up: [0, 0, 1] }
+} as const;
+
 export function fitCameraToBounds(
     camera: PerspectiveCamera | OrthographicCamera | undefined,
     controls: OrbitControls | undefined,
@@ -70,11 +77,7 @@ function fitOrthographicCameraToBounds(
     const projectedExtent = Math.max(projectedHeight, projectedWidth / aspect, 1);
     const depthExtent = mode === 'top' ? size.z : mode === 'side' ? size.x : size.y;
     const distance = depthExtent / 2 + projectedExtent * 2;
-    const direction = {
-        top: [0, 0, 1],
-        side: [1, 0, 0],
-        front: [0, -1, 0]
-    }[mode];
+    const { direction, up } = ORTHOGRAPHIC_VIEWS[mode];
 
     camera.left = -aspect;
     camera.right = aspect;
@@ -85,6 +88,7 @@ function fitOrthographicCameraToBounds(
         center.y + direction[1] * distance,
         center.z + direction[2] * distance
     );
+    camera.up.fromArray(up);
     camera.zoom = 1.8 / projectedExtent;
     camera.updateProjectionMatrix();
     if (!controls) {
@@ -96,7 +100,13 @@ function fitOrthographicCameraToBounds(
     controls.update();
 }
 
-/** Fits an object view in the selected cuboid's local coordinate frame. */
+/** Below this squared length, the view looks almost along the world up axis. */
+const MIN_LEVEL_UP_LENGTH_SQ = 1e-6;
+
+/**
+ * Fits an object view to look straight at the faces of the selected cuboid. The screen up stays
+ * level with the world, so that a selection does not roll the view.
+ */
 export function fitCameraToCuboid(
     camera: OrthographicCamera,
     controls: OrbitControls,
@@ -107,7 +117,6 @@ export function fitCameraToCuboid(
     const halfSize = new Vector3(...cuboid.size).multiplyScalar(0.5);
     // The heading points along local +X: front looks along -X, side along +Y.
     const localMode = mode === 'front' ? 'side' : mode === 'side' ? 'front' : 'top';
-    camera.up.set(0, mode === 'top' ? 1 : 0, mode === 'top' ? 0 : 1);
     fitCameraToBounds(
         camera,
         undefined,
@@ -116,21 +125,22 @@ export function fitCameraToCuboid(
         aspect
     );
     const rotation = new Quaternion(...cuboid.rotation);
-    camera.position.applyQuaternion(rotation).add(new Vector3(...cuboid.center));
-    camera.up.applyQuaternion(rotation);
-    const wasDamping = controls.enableDamping;
-    controls.enableDamping = false;
-    controls.target.set(...cuboid.center);
-    controls.update();
-    controls.enableDamping = wasDamping;
+    const center = new Vector3(...cuboid.center);
+    camera.position.applyQuaternion(rotation).add(center);
+    levelCameraUp(camera, center, mode, camera.up.applyQuaternion(rotation));
+    updateWithoutDamping(controls, center);
 }
 
-/** Moves an object view rigidly with its edited cuboid, keeping zoom and pan offset. */
+/**
+ * Moves an object view rigidly with its edited cuboid, keeping zoom and pan offset. The screen up
+ * stays level with the world.
+ */
 export function followCuboidWithCamera(
     camera: OrthographicCamera,
     controls: OrbitControls,
-    previous: CuboidAnnotation,
-    next: CuboidAnnotation
+    mode: 'top' | 'side' | 'front',
+    previous: Pick<CuboidAnnotation, 'center' | 'rotation'>,
+    next: Pick<CuboidAnnotation, 'center' | 'rotation'>
 ): void {
     const previousCenter = new Vector3(...previous.center);
     const nextCenter = new Vector3(...next.center);
@@ -140,10 +150,31 @@ export function followCuboidWithCamera(
     const follow = (point: Vector3) =>
         point.sub(previousCenter).applyQuaternion(delta).add(nextCenter);
     follow(camera.position);
-    follow(controls.target);
-    camera.up.applyQuaternion(delta);
+    const target = follow(controls.target.clone());
+    levelCameraUp(camera, target, mode, camera.up.applyQuaternion(delta));
+    updateWithoutDamping(controls, target);
+}
+
+/**
+ * Sets the camera up to the world up of the view, projected on the screen plane. When the view
+ * looks almost along the world up axis, the camera uses `fallbackUp`.
+ */
+function levelCameraUp(
+    camera: OrthographicCamera,
+    target: Vector3,
+    mode: 'top' | 'side' | 'front',
+    fallbackUp: Vector3
+): void {
+    const viewDirection = target.clone().sub(camera.position).normalize();
+    const levelUp = new Vector3(...ORTHOGRAPHIC_VIEWS[mode].up).projectOnPlane(viewDirection);
+    const isDegenerate = levelUp.lengthSq() < MIN_LEVEL_UP_LENGTH_SQ;
+    camera.up.copy(isDegenerate ? fallbackUp : levelUp).normalize();
+}
+
+function updateWithoutDamping(controls: OrbitControls, target: Vector3): void {
     const wasDamping = controls.enableDamping;
     controls.enableDamping = false;
+    controls.target.copy(target);
     controls.update();
     controls.enableDamping = wasDamping;
 }
