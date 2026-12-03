@@ -5,12 +5,13 @@
         type CaptionView,
         type TagTable
     } from '$lib/api/lightly_studio_local';
-    import SegmentTags from '$lib/components/SegmentTags/SegmentTags.svelte';
-    import SampleDetailsAnnotationSegment from '../SampleDetailsAnnotationSegment/SampleDetailsAnnotationSegment.svelte';
-    import SampleDetailsCaptionSegment from '../SampleDetailsCaptionsSegment/SampleDetailsCaptionSegment.svelte';
-    import SampleDetailsClassificationSegment from '../SampleDetailsClassificationSegment/SampleDetailsClassificationSegment.svelte';
-    import { type Snippet } from 'svelte';
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+    import SampleHistoryPanel from '$lib/components/SampleHistory/SampleHistoryPanel/SampleHistoryPanel.svelte';
+    import { useSampleChangeLog } from '$lib/hooks';
+    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+    import { type Snippet, untrack } from 'svelte';
+    import { shouldRefetchChangeLog, type ChangeLogTrigger } from './shouldRefetchChangeLog';
+    import SampleDetailsSidePanelDetails from './SampleDetailsSidePanelDetails/SampleDetailsSidePanelDetails.svelte';
+    import SampleDetailsSidePanelTabSwitch from './SampleDetailsSidePanelTabSwitch/SampleDetailsSidePanelTabSwitch.svelte';
 
     type Props = {
         sample: {
@@ -34,63 +35,46 @@
         metadataItem
     }: Props = $props();
 
-    const { context: annotationLabelContext } = useAnnotationLabelContext();
+    const { sampleDetailsSidePanelTab } = useGlobalStorage();
+    const { query: changeLogQuery } = useSampleChangeLog(() => ({ sampleId: sample.sample_id }));
+    const historyCount = $derived(changeLogQuery.data?.length ?? 0);
 
-    // Auto-scroll to selected annotation
+    let lastTrigger: ChangeLogTrigger | null = null;
     $effect(() => {
-        // Auto-scroll if annotations have changed
-        void sample.annotations;
-        const annotationId =
-            annotationLabelContext.annotationId ?? annotationLabelContext.lastCreatedAnnotationId;
-        if (annotationId) {
-            const element = document.querySelector(`button[data-annotation-id="${annotationId}"]`);
-            if (element) {
-                element.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'nearest',
-                    inline: 'nearest'
-                });
-            }
+        const trigger: ChangeLogTrigger = {
+            sampleId: sample.sample_id,
+            annotations: sample.annotations,
+            captions: sample.captions,
+            tab: $sampleDetailsSidePanelTab
+        };
+        if (shouldRefetchChangeLog(lastTrigger, trigger)) {
+            untrack(() => changeLogQuery.refetch());
         }
+        lastTrigger = trigger;
     });
 </script>
 
-<Card className="h-full">
-    <CardContent className="h-full flex flex-col">
-        <div
-            class="flex h-full min-h-0 flex-col space-y-4 overflow-y-auto px-1 dark:[color-scheme:dark]"
-        >
-            {#key sample.sample_id}
-                <SegmentTags
-                    tags={sample.tags ?? []}
-                    {collectionId}
-                    sampleId={sample.sample_id}
-                    onRefetch={onUpdate}
+<Card className="h-full w-full min-w-0">
+    <CardContent className="h-full flex flex-col gap-3">
+        <SampleDetailsSidePanelTabSwitch {historyCount} />
+        <div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-1 dark:[color-scheme:dark]">
+            {#if $sampleDetailsSidePanelTab === 'history'}
+                <SampleHistoryPanel
+                    entries={changeLogQuery.data ?? []}
+                    isLoading={changeLogQuery.isPending}
                 />
-            {/key}
-            <SampleDetailsAnnotationSegment
-                bind:annotationsIdsToHide
-                {collectionId}
-                {isPanModeEnabled}
-                refetch={onUpdate}
-                annotations={sample.annotations ?? []}
-                sampleId={sample.sample_id}
-            />
-            <SampleDetailsClassificationSegment
-                {collectionId}
-                refetch={onUpdate}
-                annotations={sample.annotations ?? []}
-                sampleId={sample.sample_id}
-            />
-
-            <SampleDetailsCaptionSegment
-                refetch={onUpdate}
-                captions={sample?.captions ?? []}
-                sampleId={sample.sample_id}
-            />
-            {#if metadataItem}
-                {@render metadataItem()}
             {/if}
+            <!-- Stays mounted: the annotation segment seeds the hidden annotations of each sample. -->
+            <div class:hidden={$sampleDetailsSidePanelTab === 'history'}>
+                <SampleDetailsSidePanelDetails
+                    bind:annotationsIdsToHide
+                    {sample}
+                    {onUpdate}
+                    {collectionId}
+                    {isPanModeEnabled}
+                    {metadataItem}
+                />
+            </div>
         </div>
     </CardContent>
 </Card>

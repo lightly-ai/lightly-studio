@@ -159,3 +159,4 @@ export { usePendingBoxClass } from '$lib/hooks/usePendingBoxClass/usePendingBoxC
 export { useInvalidateAnnotationSourceQueries } from '$lib/hooks/useInvalidateAnnotationSourceQueries';
 export { useLingeringValue } from '$lib/hooks/useLingeringValue/useLingeringValue.svelte';
 export type { ArrowData } from '$lib/hooks/useEmbeddings/parseEmbeddingsArrow';
+export { useSampleChangeLog } from '$lib/hooks/useSampleChangeLog/useSampleChangeLog';

@@ -42,3 +42,21 @@ export const getDrawerLabel = ({
     stickyClass
 }: GetDrawerLabelParams): string | null =>
     (isAnnotationSelected ? contextLabel : stickyClass) ?? null;
+
+/**
+ * Whether an annotation on the image is highlighted, disabled, or drawn as usual. The annotation
+ * of a hovered history row wins over the selected annotation.
+ */
+export const getAnnotationHighlight = ({
+    annotationId,
+    selectedAnnotationId,
+    focusedAnnotationId
+}: {
+    annotationId: string;
+    selectedAnnotationId: string | null | undefined;
+    focusedAnnotationId: string | null;
+}): 'active' | 'disabled' | 'auto' => {
+    const highlightedId = focusedAnnotationId ?? selectedAnnotationId;
+    if (!highlightedId) return 'auto';
+    return highlightedId === annotationId ? 'active' : 'disabled';
+};

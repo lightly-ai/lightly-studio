@@ -67,6 +67,12 @@ const isSampleDetailsSidePanelCollapsed = useSessionStorage<boolean>(
     false
 );
 
+// The selected tab of the right side panel in sample details.
+const sampleDetailsSidePanelTab = useSessionStorage<'details' | 'history'>(
+    'lightlyStudio_sampleDetailsSidePanelTab',
+    'details'
+);
+
 // Metadata stores
 const metadataBounds = useSessionStorage<MetadataBounds>('lightlyStudio_metadata_bounds', {});
 const metadataValues = useSessionStorage<MetadataValues>('lightlyStudio_metadata_values', {});
@@ -427,6 +433,7 @@ export const useGlobalStorage = () => {
         toggleSampleDetailsSidePanelCollapsed: () => {
             isSampleDetailsSidePanelCollapsed.update((collapsed) => !collapsed);
         },
+        sampleDetailsSidePanelTab,
 
         activePanel,
         setActivePanel: (panel: PanelType) => activePanel.set(panel),

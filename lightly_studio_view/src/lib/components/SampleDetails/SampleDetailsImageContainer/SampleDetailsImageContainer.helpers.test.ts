@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    getAnnotationHighlight,
     getDrawerLabel,
     isPanEnabled,
     reuseUnchangedAnnotations
@@ -62,5 +63,31 @@ describe('getDrawerLabel', () => {
         expect(
             getDrawerLabel({ isAnnotationSelected: true, contextLabel: 'cat', stickyClass: 'dog' })
         ).toBe('cat');
+    });
+});
+
+describe('getAnnotationHighlight', () => {
+    it('highlights nothing when no annotation is selected or focused', () => {
+        expect(
+            getAnnotationHighlight({
+                annotationId: 'a1',
+                selectedAnnotationId: null,
+                focusedAnnotationId: null
+            })
+        ).toBe('auto');
+    });
+
+    it('highlights the selected annotation and disables the others', () => {
+        const params = { selectedAnnotationId: 'a1', focusedAnnotationId: null };
+
+        expect(getAnnotationHighlight({ ...params, annotationId: 'a1' })).toBe('active');
+        expect(getAnnotationHighlight({ ...params, annotationId: 'a2' })).toBe('disabled');
+    });
+
+    it('lets the annotation of a hovered history row win over the selection', () => {
+        const params = { selectedAnnotationId: 'a1', focusedAnnotationId: 'a2' };
+
+        expect(getAnnotationHighlight({ ...params, annotationId: 'a2' })).toBe('active');
+        expect(getAnnotationHighlight({ ...params, annotationId: 'a1' })).toBe('disabled');
     });
 });

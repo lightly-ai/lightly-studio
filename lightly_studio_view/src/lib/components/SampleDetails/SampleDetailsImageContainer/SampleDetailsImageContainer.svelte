@@ -20,13 +20,16 @@
     import SampleDetailsToolbar from '../SampleDetailsToolbar/SampleDetailsToolbar.svelte';
     import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
     import { useSampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
+    import { useSampleHistoryContext } from '$lib/contexts/SampleHistory.svelte';
     import { getBoundingBox } from '$lib/components/SampleAnnotation/utils';
+    import SampleHistoryGhost from '$lib/components/SampleHistory/SampleHistoryGhost/SampleHistoryGhost.svelte';
     import { onDestroy, onMount } from 'svelte';
     import { usePendingState } from '../usePendingState';
     import AssistedLabelingPopUps from '$lib/components/SampleDetails/AssistedLabelingPopUps/AssistedLabelingPopUps.svelte';
     import AssistedLabelingOverlays from '$lib/components/SampleDetails/AssistedLabelingOverlays/AssistedLabelingOverlays.svelte';
     import { useAssistedLabelingTools } from '$lib/hooks/useAssistedLabelingTools';
     import {
+        getAnnotationHighlight,
         getDrawerLabel,
         isPanEnabled,
         reuseUnchangedAnnotations
@@ -189,12 +192,13 @@
         window.addEventListener('pointermove', handleGlobalPointerMove, { passive: true });
     });
 
+    const sampleHistoryContext = useSampleHistoryContext();
     function determineHighlightForAnnotation(annotationId: string) {
-        if (!selectedAnnotationId) return 'auto';
-
-        if (selectedAnnotationId === annotationId) return 'active';
-
-        return 'disabled';
+        return getAnnotationHighlight({
+            annotationId,
+            selectedAnnotationId,
+            focusedAnnotationId: sampleHistoryContext?.annotationId ?? null
+        });
     }
     const {
         context: annotationLabelContext,
@@ -371,6 +375,7 @@
                 />
             {/if}
         </g>
+        <SampleHistoryGhost />
         {#if $isEditingMode}
             {#if sampleDetailsToolbarContext.status === 'brush' && isSegmentationType(annotationTypeInCurrentView) && isEraser}
                 <SampleEraserRect

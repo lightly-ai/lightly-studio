@@ -26,6 +26,7 @@
     import SampleDetailsSelectableBox from './SampleDetailsSelectableBox/SampleDetailsSelectableBox.svelte';
     import SampleDetailsImageContainer from './SampleDetailsImageContainer/SampleDetailsImageContainer.svelte';
     import { createAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+    import { createSampleHistoryContext } from '$lib/contexts/SampleHistory.svelte';
     import {
         createSampleDetailsToolbarContext,
         isAssistedLabelingStatus,
@@ -88,6 +89,12 @@
 
     // Annotation details must use the first annotation from sample.annotations.
     // isOnAnnotationDetailsView is re-synced via $effect when the prop changes.
+    const sampleHistoryContext = createSampleHistoryContext();
+    $effect(() => {
+        sampleHistoryContext.image = sample
+            ? { url: sampleURL, width: sample.width, height: sample.height }
+            : null;
+    });
     const annotationLabelContext = createAnnotationLabelContext(
         untrack(() => ({
             isOnAnnotationDetailsView,
