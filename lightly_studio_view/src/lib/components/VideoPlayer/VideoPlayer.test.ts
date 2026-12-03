@@ -1,3 +1,4 @@
+import { createRawSnippet } from 'svelte';
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/svelte';
 import VideoPlayer from './VideoPlayer.svelte';
@@ -190,5 +191,18 @@ describe('VideoPlayer', () => {
         });
 
         expect(getByTestId('delete-event-button')).toBeTruthy();
+    });
+
+    it('renders the overlay inside the region that goes fullscreen', () => {
+        const overlay = createRawSnippet(() => ({
+            render: () => '<div data-testid="video-overlay"></div>'
+        }));
+        const { getByRole, getByTestId } = render(VideoPlayer, {
+            props: { src: 'test-video.mp4', overlay }
+        });
+
+        expect(getByRole('region', { name: 'Video player' })).toContainElement(
+            getByTestId('video-overlay')
+        );
     });
 });
