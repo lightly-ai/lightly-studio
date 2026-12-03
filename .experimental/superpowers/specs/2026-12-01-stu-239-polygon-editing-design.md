@@ -69,8 +69,10 @@ Shift, every click goes to drawing.
   - a part, or the annotation if it is the last part;
   - the annotation, as today.
 - Each finished drag or delete saves the full polygon and adds one undo step, which redo can apply
-  again. Creating a polygon and adding a part are one undo step each, too. Undo waits until the
-  saves are done *(my call)*: its button is disabled while a save runs, as it is while an undo runs.
+  again. Creating a polygon and adding a part are one undo step each, too.
+- Saves work as for boxes *(my call)*: each edit is sent at once, without a queue or a lock. An
+  edit during a running save or undo can race, as it can for boxes and masks today. If users hit
+  it, we fix it for all annotation types together.
 - After an edit *(my call)*: an inserted vertex is selected. Deleting a vertex selects its part if
   the part remains, else the whole polygon. Deleting a part selects the whole polygon. If the
   annotation was deleted, nothing is selected.
