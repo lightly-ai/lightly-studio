@@ -45,9 +45,10 @@ def get_or_create_child_collection(
     )
     if existing_child is not None:
         if existing_child.sample_type != sample_type:
+            subject = "Annotation source" if sample_type == SampleType.ANNOTATION else "Collection"
             raise ValueError(
-                f"Collection '{child_collection_name}' has sample type"
-                f" {existing_child.sample_type.value}, not {sample_type.value}."
+                f"{subject} '{child_collection_name}' cannot be used, because the name belongs to"
+                f" {existing_child.sample_type.value} samples."
             )
         return existing_child.collection_id
 
