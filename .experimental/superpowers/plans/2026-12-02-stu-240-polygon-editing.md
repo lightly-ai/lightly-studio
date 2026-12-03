@@ -4,7 +4,7 @@
 
 **Goal:** Users draw new polygons and edit existing ones (vertices, parts, whole polygon) in the detail view of images and video frames.
 
-**Architecture:** Pure, unit-tested functions do all geometry and selection transitions. One hook saves an edit: it sends the update, adds the undo/redo entry and fires `polygon_edited`, as the box edit does. The edit layer is an SVG overlay with `d3-drag` handles on the selected polygon; it works on a local copy of the parts and takes the server's parts whenever they change. The draw layer is a new toolbar status `'polygon'`; its unfinished polygon lives in a module-level store, so it survives the Space pan that unmounts the layer.
+**Architecture:** Pure, unit-tested functions do all geometry and selection transitions. One hook saves an edit: it sends the update, adds the undo/redo entry and fires `polygon_edited`, as the box edit does. The edit layer is an SVG overlay with `d3-drag` handles on the selected polygon; it works on a local copy of the parts and takes the server's parts whenever they change. The draw layer is a new toolbar status `'polygon'`. It stays mounted during a Space pan, as the AI-assisted labeling overlays do, and its unfinished polygon dies with it. The draft lives in a small module-level store only because the container and the edit layer read it.
 
 **Tech Stack:** SvelteKit, Svelte 5, TypeScript, svelte/store, d3-drag, TanStack Query, vitest; FastAPI, SQLModel, Alembic, pytest.
 
@@ -51,7 +51,7 @@ PR 5 and PR 8 are over the 200-line target. Each is one feature that works only 
 2. **Undo or redo changes the part count while a part or vertex is selected.** Expected: a selection that points past the parts falls back to the annotation level, nothing throws. Pinned in Tasks 2.1 (`resolvePolygonSelection`) and 3.3.
 3. **An imported polygon that crosses the image edge.** Expected: moving one vertex doesn't clamp the others; moving a part bigger than the image moves it freely. Pinned in Task 2.1.
 4. **Backspace or Esc while a polygon is being drawn, with a polygon selected.** Expected: removes the last vertex / cancels the draft, never deletes or deselects the selected annotation. Pinned in Task 4.2.
-5. **Space pan in the middle of a draft, then clicking the Drag tool or another tool.** Expected: Space keeps the draft; any tool switch (including the Drag button) cancels it. Pinned in Task 4.3.
+5. **Space pan in the middle of a draft, then clicking the Drag tool or another tool.** Expected: Space keeps the draft; any tool switch (including the Drag button) cancels it. The draw layer is mounted by the active tool (`status === 'drag' ? panFrom : status`, as `useAssistedLabelingTools`), so Space keeps it mounted and a tool switch unmounts it, which cancels the draft. No special pan handling elsewhere. Pinned in Tasks 4.2–4.3.
 
 ---
 
@@ -484,7 +484,8 @@ Expected: FAIL, modules not found.
   /** A trace closes when it left the first vertex's radius and ends back in it. */
   export const doesTraceClose: (trace: PolygonPoint[], vertices: PolygonPoint[], scale: number) => boolean;
 
-  // usePolygonDraft.ts — module level, survives remounts
+  // usePolygonDraft.ts — module level, so the container and the edit layer can read it.
+  // The draw layer owns its lifetime: it cancels the draft when it unmounts (Task 4.2).
   export interface PolygonDraft { sampleId: string; vertices: PolygonPoint[]; addPartTo: string | null }
   export function usePolygonDraft(): {
       draft: Readable<PolygonDraft | null>;
@@ -508,14 +509,15 @@ Expected: FAIL, modules not found.
 
 **Interfaces:**
 - Consumes: Task 4.1, `usePendingBoxClass().requestClass(bbox)`, `useStickyClassName`, `createLabelIdLookup`, `useCreateAnnotation`, `addAnnotationCreateToUndoStack` (with `redoWith`), `isAnnotationSourceBlocked`, `SampleAnnotationRect` (interaction rect), `getPartsBox`, `clampPoint`.
-- Produces: `PolygonDrawLayer` props `{ sample: { width; height; annotations }; sampleId; collectionId; scale; drawerStrokeColor; refetch; interactionRect (bindable); onCreatePendingChange?: (change: PendingChange) => void }`.
+- Produces: `PolygonDrawLayer` props `{ sample: { width; height; annotations }; sampleId; collectionId; scale; drawerStrokeColor; refetch; interactionRect (bindable); isPanning: boolean; onCreatePendingChange?: (change: PendingChange) => void }`.
   Behaviour:
+  - Space pan: the container keeps the layer mounted and passes `isPanning` (Task 4.3). While panning, the interaction rect gets `pointerEvents="none"`, as in `SmartSelectOverlay`, so the pan reaches `ZoomableContainer`, and the preview edge to the mouse is hidden. Keys keep working.
   - `d3-drag` on the interaction rect. Start: no draft → `start(clampPoint(p), sampleId, null)`, `setAnnotationId(null)`, `cancelPendingBoxClass()`, fire `annotation_draw_started` (tool `'polygon'`). Draft and `isOnFirstVertex && canClosePolygon` → close. Else `addVertex`. Drag: `addVertex` when `shouldAddTracePoint`. End: close if `doesTraceClose`.
-  - The layer doesn't set `context.isDrawing`; the container derives it from the draft (Task 4.3), so it stays `true` during a Space pan, when the layer is unmounted. (The navigation arrows then block, the card hides, other annotations fade.)
-  - Keys, window capture phase, only while a draft exists: Enter → close if `canClosePolygon`; Backspace → `removeLastVertex`; Esc → `cancel`. Each `preventDefault()` + `stopPropagation()`.
+  - The layer sets `context.isDrawing` to `$draft !== null && !isPanning`, and `false` on destroy, as the box layer sets it for its drag. While drawing, the navigation arrows block, the card hides and other annotations fade. During a pan nothing is drawn, so today's `isPanEnabled` lets the pan through.
+  - Keys, window capture phase, only while a draft exists (also while panning): Enter → close if `canClosePolygon`; Backspace → `removeLastVertex`; Esc → `cancel`. Each `preventDefault()` + `stopPropagation()`, so the panel never deletes the selected annotation on a draft's Backspace.
   - Close: `take()`; class = sticky class, else `requestClass(getPartsBox([vertices]))`; `null` → drop. Create `{ parent_sample_id, annotation_type: AnnotationType.POLYGON, annotation_label_id, annotation_collection_name: annotationSource ?? undefined, polygons: [vertices] }`. Keep the pending shape until the refetch has the annotation; then select it (`setAnnotationId`, `setLastCreatedAnnotationId`) unless a newer draft started or `sampleId` changed since the close (the user can navigate while the class picker or the create request is pending). Error: the box's toast text and `getCreateLabelErrorMessage`.
   - Preview: closed edges in `drawerStrokeColor`, width 2, non-scaling; edge to the mouse, snapped to the first vertex when a click would close; vertex dots `r = DRAFT_VERTEX_RADIUS_PX / scale`; first vertex white when a click would close, else filled. Cursor: `pointer` when a click would close, else `crosshair`.
-  - `$effect` on `sampleId`: `cancel()` only if `$draft` exists and `$draft.sampleId !== sampleId`. The effect also runs on mount, so a plain `cancel()` would drop the draft after every Space pan. Navigation is blocked while a draft exists, so the ID check is a safety net for other ways to change the sample.
+  - Lifetime: `cancel()` on destroy and in an `$effect` on `sampleId`. Switching tools and leaving edit mode unmount the layer, so they cancel the draft without other code. Navigation is blocked while drawing; the `sampleId` effect covers a frame change during a pan and other ways to change the sample.
 
 - [ ] **Step 1: Write the failing tests** (fire pointer events on the interaction rect; mock create hooks):
   - `three clicks and Enter create one polygon with the sticky class` — `createAnnotation` input `polygons: [[p1, p2, p3]]`, `annotation_type: 'polygon'`.
@@ -527,8 +529,10 @@ Expected: FAIL, modules not found.
   - `fires annotation_draw_started once per polygon`
   - `the first vertex turns white when a click would close`
   - `a vertex placed outside the image is clamped`
-  - `remounting with the same sample keeps the draft` — unmount, mount again with the same `sampleId`: vertices unchanged.
-  - `mounting with another sample cancels the draft` — unmount, mount with a different `sampleId`: `draft === null`.
+  - `unmounting cancels the draft and sets isDrawing to false`
+  - `a sample change cancels the draft` — rerender with another `sampleId`: `draft === null`.
+  - `while panning, the draft stays, pointer input is ignored and isDrawing is false` — rerender with `isPanning: true`: vertices unchanged, interaction rect `pointer-events="none"`.
+  - `Backspace while panning removes the last vertex and does not delete the selected annotation`
   - `a polygon created after the sample changed is not selected` — close without a sticky class, change `sampleId`, resolve the class and the create: `setAnnotationId` not called with the new ID.
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Commit** — `feat: add the polygon draw layer`
@@ -536,26 +540,34 @@ Expected: FAIL, modules not found.
 ### Task 4.3: Polygon tool in the toolbar and container
 
 **Files:**
-- Modify: `lightly_studio_view/src/lib/contexts/SampleDetailsToolbar.svelte.ts` (`ToolbarStatus` gets `'polygon'`)
+- Modify: `lightly_studio_view/src/lib/contexts/SampleDetailsToolbar.svelte.ts` (`ToolbarStatus` gets `'polygon'`; new `getActiveTool`)
+- Modify: `lightly_studio_view/src/lib/hooks/useAssistedLabelingTools/useAssistedLabelingTools.svelte.ts` (use `getActiveTool`)
 - Modify: `lightly_studio_view/src/lib/components/SampleDetails/SampleDetailsToolbar/SampleDetailsToolbar.svelte`
 - Modify: `SampleDetailsImageContainer.svelte`, `SampleDetailsImageContainer.helpers.ts` (`getEditablePolygon` also for `'polygon'`)
-- Modify: `SampleDetailsPanel.svelte` (`handleDeleteKeyDown` also for `'polygon'`; the reset on leaving edit mode checks `!$isEditingMode`, not the store object `!isEditingMode`, so it never ran)
+- Modify: `SampleDetailsPanel.svelte` (`handleDeleteKeyDown` also for `'polygon'`; the reset on leaving edit mode checks `!$isEditingMode`, not the store object `!isEditingMode`, so it never ran, and also ends a running pan)
 - Modify: `CHANGELOG.md`
-- Test: `SampleDetailsToolbar.test.ts`, `SampleDetailsImageContainer.helpers.test.ts`, `SampleDetailsImageContainer.test.ts`
+- Test: `contexts/SampleDetailsToolbar.test.ts`, `SampleDetailsToolbar/SampleDetailsToolbar.test.ts`, `SampleDetailsImageContainer.helpers.test.ts`, `SampleDetailsImageContainer.test.ts`, `SampleDetailsPanel.test.ts`
 
 **Interfaces:**
 - Toolbar item after the bounding box: `{ id: 'polygon', label: 'Polygon tool', icon: Pentagon /* '@lucide/svelte/icons/pentagon' */, shortcut: $settingsStore.key_toolbar_polygon, action: 'draw', visible: !isOnAnnotationDetailsView, disabledReason: createToolDisabledReason }`; `'polygon'` joins `CREATE_TOOLS`.
 - `activatePolygon()`: `setStatus('polygon')`, `setAnnotationType(AnnotationType.POLYGON)`, keep `annotationId` if the selected annotation is a polygon, else `setAnnotationId(null)`; `setLastCreatedAnnotationId(null)`.
-- Status effect, in the container: cancel the draft (`usePolygonDraft().cancel()`) whenever the status is not `'polygon'` and not (`'drag'` with `panFrom === 'polygon'`). Leaving edit mode resets the status to `'cursor'` (fixed panel reset), so it cancels the draft too. The effect must not live in the toolbar: the toolbar unmounts when edit mode ends, before it would see the reset, and the kept draft would keep `isDrawing` true and the frame arrows blocked outside edit mode.
-- Container: `$effect(() => setIsDrawing($draft !== null))`, so a Space pan keeps the arrows blocked. `isPanEnabled` gets the status and ignores `isDrawing` for `'drag'`: `isDrawing` now stays `true` during a Space pan, and it would block the pan itself. Crosshair lines also for `'polygon'`; mounts `PolygonDrawLayer` for status `'polygon'` (not on the annotation details view); the edit layer stays above it with `isInteractive = !$draft`.
+- Active tool, moved out of `useAssistedLabelingTools` so both use one rule:
+  ```ts
+  /** The tool in use: a Space pan keeps the tool it interrupts. */
+  export const getActiveTool = (context: SampleDetailsToolbarContext): ToolbarStatus | undefined =>
+      context.status === 'drag' ? context.panFrom : context.status;
+  ```
+- Container: `const isPolygonTool = $derived(getActiveTool(context) === 'polygon')`; mounts `PolygonDrawLayer` while `isPolygonTool` (not on the annotation details view), with `isPanning={context.status === 'drag'}`. No draft cancel effect, no `isDrawing` derivation, no `isPanEnabled` change: the layer handles all three (Task 4.2). Crosshair lines also for `'polygon'`; the edit layer stays above the draw layer with `isInteractive = !$draft`.
+- Panel, on leaving edit mode: `setStatus('cursor')`, and if a pan runs, `isPanModeEnabled = false`, `panFrom = undefined`. Else releasing Space after edit mode ended restores the earlier tool, and the next edit session opens with it.
 - Changelog: `- Draw polygons with the new Polygon tool (P): click to place vertices or drag to trace, Enter or a click on the first vertex to close, Backspace to remove the last vertex.` And under Fixed: `- Leaving edit mode in the detail view resets the tool to the selection tool.`
 
 - [ ] **Step 1: Write the failing tests**
   - toolbar: `P activates the Polygon tool`; `the Polygon tool keeps a selected polygon`; `the Polygon tool clears a selected box`.
-  - container: `switching to the Drag button cancels the draft`; `a Space pan keeps the draft` (status `'drag'` with `panFrom: 'polygon'` → draft unchanged).
-  - helper: `getEditablePolygon` returns the polygon for `'polygon'`; `isPanEnabled` is true for `'drag'` while drawing, false for `'polygon'` while drawing.
-  - panel: `leaving edit mode resets the tool to the cursor` (in `SampleDetailsPanel.test.ts`, for the box tool too); container: `leaving edit mode cancels the draft and isDrawing becomes false`.
-  - container: with status `'polygon'` and a selected polygon, both the draw rect and the vertex handles render; with a draft, the edit layer has `pointer-events="none"`; `isDrawing stays true during a Space pan` (status `'drag'`, `panFrom: 'polygon'`, draft exists).
+  - context: `getActiveTool` returns `panFrom` during a pan, else the status.
+  - container: `switching to the Drag button cancels the draft` (status `'drag'`, no `panFrom`); `a Space pan keeps the draw layer and the draft` (status `'drag'`, `panFrom: 'polygon'`).
+  - helper: `getEditablePolygon` returns the polygon for `'polygon'`.
+  - panel: `leaving edit mode resets the tool to the cursor` (for the box tool too); `leaving edit mode during a Space pan does not restore the tool on Space release`. Container: `leaving edit mode cancels the draft`.
+  - container: with status `'polygon'` and a selected polygon, both the draw rect and the vertex handles render; with a draft, the edit layer has `pointer-events="none"`.
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Check in the app**: draw by clicks and by tracing, close both ways, Space pan mid-draft, Esc, Backspace, class picker without a sticky class, undo/redo the create; a video frame, where the arrows are blocked while drawing.
 - [ ] **Step 6: Commit** — `feat: add the Polygon tool`
@@ -567,7 +579,7 @@ Expected: FAIL, modules not found.
 ### Task 5.1: Shift + draw adds a part
 
 **Files:**
-- Modify: `PolygonDrawLayer/usePolygonDraft.ts` (Shift state), `PolygonDrawLayer/polygonDraft.ts` (target helper), `PolygonDrawLayer/PolygonDrawLayer.svelte`
+- Modify: `PolygonDrawLayer/usePolygonDraft.ts` (Shift state, reset with the draft when the layer unmounts), `PolygonDrawLayer/polygonDraft.ts` (target helper), `PolygonDrawLayer/PolygonDrawLayer.svelte`
 - Modify: `SampleDetailsImageContainer.svelte`, `SampleDetailsImageContainer.helpers.ts` (highlight helper)
 - Modify: `CHANGELOG.md`
 - Test: `polygonDraft.test.ts`, `PolygonDrawLayer.test.ts`, `SampleDetailsImageContainer.helpers.test.ts`, `SampleDetailsImageContainer.test.ts`
@@ -594,7 +606,7 @@ Expected: FAIL, modules not found.
   `getAnnotationHighlight`: the add-part target → `'active'`; else drawing or a target exists → `'disabled'`; else today's rule. It replaces the inline highlight expression and `determineHighlightForAnnotation`.
   Draw layer: a draft started while the target exists stores `addPartTo` and doesn't deselect. Preview and cursor: the target's class color (`getAnnotationColors` from Task 3.4), cursor `copy` while a target exists (before the first click too). Close with `addPartTo`: target still in `sample.annotations` → `previous = target.polygon_details.polygons`, then `save({ annotationId, previous, next: [...previous, vertices], edit: 'add_part' })` via `usePolygonSave` and keep it selected at the annotation level; target gone (undo deleted it) → drop the draft with `toast.error('The polygon was deleted. Draw the part again.')`. No `annotation_draw_started` for parts.
   The edit layer's `isInteractive` becomes `!$draft && !addPartTargetId`.
-  The container hides the annotation with `annotationId` while `isDrawing` (for the mask preview). That rule skips polygons: during a Space pan with a part draft, the edit layer is not mounted, and the target must stay visible.
+  The container's rule that hides the selected annotation while `isDrawing` (for the mask preview) stays as it is: while drawing a part, the edit layer draws the target; during a pan, `isDrawing` is `false`, so the target's own annotation shows.
   Changelog: `- Hold Shift and draw on a selected polygon to add a part to it.`
 
 - [ ] **Step 1: Write the failing tests**

@@ -25,7 +25,7 @@ A new "Polygon tool", shortcut `p`.
 - Backspace removes the last vertex, Esc cancels.
 - Closing creates the annotation. Its class comes as for boxes: the sticky class, or else a class
   picked at the polygon.
-- The unfinished polygon survives panning with Space. Switching tools cancels it. Frame
+- The unfinished polygon survives panning with Space. Switching tools or changing the sample cancels it. Frame
   navigation is blocked while drawing.
 
 **Add a part:** Shift + draw on a selected polygon adds a part, with the polygon's class and
