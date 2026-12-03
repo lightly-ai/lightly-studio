@@ -25,7 +25,7 @@
     import VideoEventTimeline from '../VideoEventTimeline/VideoEventTimeline.svelte';
     import { useVideoPlayback } from './useVideoPlayback.svelte';
     import type { VideoEvent } from '$lib/utils';
-    import { providePortalTarget } from '$lib/contexts/PortalTarget';
+    import { providePortalTarget, usePortalTarget } from '$lib/contexts/PortalTarget';
 
     interface VideoPlayerProps {
         /**
@@ -136,8 +136,12 @@
         initialMuted: defaultVideoProps.muted ?? true
     });
 
+    // Read the parent target first. After providePortalTarget, this component gets its own target.
+    const getParentPortalTarget = usePortalTarget();
     // A browser in full screen shows only the region, so the speed dropdown must render in it.
-    providePortalTarget(() => (playback.isFullscreen && regionEl ? regionEl : 'body'));
+    providePortalTarget(() =>
+        playback.isFullscreen && regionEl ? regionEl : getParentPortalTarget()
+    );
 
     // Prefer an explicit duration (known before metadata loads) for the scrubber
     // and the event bar, so both share the same coordinate system.

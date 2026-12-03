@@ -1,5 +1,4 @@
 <script lang="ts">
-    /** Playback speed dropdown for the video control bar. */
     import { Select, type SelectItem } from '$lib/components/Select';
 
     interface PlaybackRateSelectProps {

@@ -116,7 +116,7 @@ describe('useVideoPlayback', () => {
         expect(playback.playbackRate).toBe(2);
     });
 
-    it('setPlaybackRate sets the rate and keeps it for a new source', () => {
+    it('setPlaybackRate sets the current and the default rate', () => {
         const playback = renderHook();
         flushSync(() => playback.setPlaybackRate(1.5));
 
