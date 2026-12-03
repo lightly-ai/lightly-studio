@@ -122,9 +122,7 @@ def test_to_records__video_frame(db_session: Session) -> None:
         collection_id=collection_id,
         video=VideoStub(path="/v.mp4", duration_s=1.0, fps=2.0),
     )
-    frame = video_frame_resolver.get_by_id(
-        session=db_session, sample_id=video_with_frames.frame_sample_ids[1]
-    )
+    frame = _get_frame(session=db_session, sample_id=video_with_frames.frame_sample_ids[1])
 
     records = sample_records.to_records(session=db_session, rows=[frame], include=[])
 
@@ -154,12 +152,10 @@ def test_to_records__video_frame__loads_parent_videos_at_once(db_session: Sessio
     ]
     # Each count starts without cached rows, so that a lazy load of a parent video is counted.
     db_session.expunge_all()
-    one_frame = [video_frame_resolver.get_by_id(session=db_session, sample_id=frame_ids[0])]
+    one_frame = [_get_frame(session=db_session, sample_id=frame_ids[0])]
     one_frame_statements = _count_statements(session=db_session, rows=one_frame)
     db_session.expunge_all()
-    two_frames = [
-        video_frame_resolver.get_by_id(session=db_session, sample_id=i) for i in frame_ids
-    ]
+    two_frames = [_get_frame(session=db_session, sample_id=i) for i in frame_ids]
     two_frames_statements = _count_statements(session=db_session, rows=two_frames)
 
     assert one_frame_statements == two_frames_statements
@@ -267,3 +263,9 @@ def _count_statements(session: Session, rows: list[VideoFrameTable]) -> int:
     finally:
         event.remove(engine, "before_cursor_execute", _record)
     return len(statements)
+
+
+def _get_frame(session: Session, sample_id: uuid.UUID) -> VideoFrameTable:
+    frame = video_frame_resolver.get_by_id(session=session, sample_id=sample_id)
+    assert frame is not None
+    return frame

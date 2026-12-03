@@ -29,8 +29,10 @@ from lightly_studio.assisted_labeling.provider import (
     ProviderError,
     SegmentationPrompt,
 )
+from lightly_studio.models.collection import SampleType
 from lightly_studio.usage import usage_reporter
 from tests.helpers_resolvers import create_collection, create_image
+from tests.resolvers.video.helpers import VideoStub, create_video_with_frames
 from tests.services.assisted_labeling_service.helpers import StubProvider
 
 POSITIVE_POINT = {"x": 0.5, "y": 0.5, "positive": True}
@@ -289,6 +291,32 @@ def test_create_instances_annotation_preview(
         {"x": 45, "y": 20, "width": 11, "height": 11}
     ]
     assert [prediction["score"] for prediction in predictions] == [0.8]
+
+
+def test_create_instances_annotation_preview__video_frame(
+    db_session: Session, media_test_client: TestClient, stub_provider: StubProvider
+) -> None:
+    mask = np.zeros((50, 100), dtype=np.bool_)
+    mask[20:31, 45:56] = True
+    stub_provider.predictions = [Prediction(mask=mask, score=0.8)]
+    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    video = create_video_with_frames(
+        session=db_session,
+        collection_id=collection.collection_id,
+        video=VideoStub(width=100, height=50, duration_s=1.0, fps=1.0),
+    )
+
+    response = _post_instances(
+        client=media_test_client,
+        collection_id=video.video_frames_collection_id,
+        sample_id=video.frame_sample_ids[0],
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    predictions = response.json()["predictions"]
+    assert [prediction["bbox"] for prediction in predictions] == [
+        {"x": 45, "y": 20, "width": 11, "height": 11}
+    ]
 
 
 @pytest.mark.usefixtures("stub_provider")

@@ -14,6 +14,7 @@
     import FrameDetailsNavigation from '$lib/components/FrameDetailsNavigation/FrameDetailsNavigation.svelte';
     import { useTrackSampleInspected } from '$lib/hooks';
     import { isVideoFramesRoute } from '$lib/routes';
+    import { toFrameDetailsSample } from './toFrameDetailsSample';
 
     const { data }: { data: PageData } = $props();
     const { collection_id, sampleId } = $derived(data);
@@ -32,13 +33,7 @@
     };
 
     const sampleItem = $derived(
-        videoFrame.data?.sample
-            ? {
-                  ...videoFrame.data?.sample,
-                  width: videoFrame.data.video.width,
-                  height: videoFrame.data.video.height
-              }
-            : undefined
+        videoFrame.data ? toFrameDetailsSample(videoFrame.data) : undefined
     );
 </script>
 

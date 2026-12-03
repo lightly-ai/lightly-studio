@@ -29,6 +29,7 @@ class VideoStub:
         height: Height of the video in pixels.
         duration: Duration of the video in seconds.
         fps: Frame rate of the video.
+        rotation_deg: Rotation of the frames: 0, 90, 180, or 270.
 
     """
 
@@ -37,6 +38,7 @@ class VideoStub:
     height: int = 480
     duration_s: float | None = 12.3
     fps: float = 30.0
+    rotation_deg: int = 0
 
 
 def create_video(session: Session, collection_id: UUID, video: VideoStub) -> VideoTable:
@@ -145,6 +147,7 @@ def create_video_with_frames(
                 frame_timestamp_s=i / video.fps,
                 frame_timestamp_pts=i,
                 parent_sample_id=video_sample_id,
+                rotation_deg=video.rotation_deg,
             )
             for i in range(n_frames)
         ],

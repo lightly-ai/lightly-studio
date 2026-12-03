@@ -109,6 +109,7 @@ def _get_video_frame_annotation_by_id(
                 VideoFrameTable.sample_id,  # type: ignore[arg-type]
                 VideoFrameTable.frame_number,  # type: ignore[arg-type]
                 VideoFrameTable.frame_timestamp_s,  # type: ignore[arg-type]
+                VideoFrameTable.rotation_deg,  # type: ignore[arg-type]
             ),
             joinedload(VideoFrameTable.video).load_only(
                 VideoTable.height,  # type: ignore[arg-type]

@@ -16,6 +16,7 @@ from sqlmodel import Session
 from tqdm import tqdm
 
 from lightly_studio.core.sample import Sample
+from lightly_studio.core.video import frame_decoding
 from lightly_studio.core.video.video_frame_sample import VideoFrameSample
 from lightly_studio.export.dataset_export import DatasetExport
 from lightly_studio.type_definitions import PathLike
@@ -123,17 +124,21 @@ def video_frame_to_image(sample: Sample, image_id: int, use_relative_filename: b
     a `VideoFrameSample` here because this strategy is only used by `VideoFrameDatasetExport`.
 
     A frame has no file of its own, so the file name is synthesized from the parent video and
-    the frame number (``<video>/<frame_number>.jpg``) and the dimensions are the parent video's.
+    the frame number (``<video>/<frame_number>.jpg``). The dimensions are the size of the frame
+    in display orientation, because the exported frame images are rotated.
     COCO stores the absolute video path verbatim; YOLO and Pascal VOC need a relative video name.
     """
     frame_sample = cast(VideoFrameSample, sample)
     video = frame_sample.parent_video
     video_reference = video.file_name if use_relative_filename else video.file_path_abs
+    width, height = frame_decoding.get_display_size(
+        width=video.width, height=video.height, rotation_deg=frame_sample.rotation_deg
+    )
     return Image(
         id=image_id,
         filename=f"{video_reference}/{frame_sample.frame_number:09d}.jpg",
-        width=video.width,
-        height=video.height,
+        width=width,
+        height=height,
     )
 
 

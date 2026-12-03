@@ -12,6 +12,7 @@ from pydantic import Field as PydanticField
 from sqlalchemy.orm import Mapped
 from sqlmodel import Field, Index, Relationship, SQLModel
 
+from lightly_studio.core.video import frame_decoding
 from lightly_studio.models.annotation.cuboid_3d import (
     Cuboid3DAnnotationTable,
     Cuboid3DAnnotationView,
@@ -369,6 +370,10 @@ class VideoFrameAnnotationView(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     sample_id: UUID
+    width: int
+    """Width of the frame in display orientation, in pixels."""
+    height: int
+    """Height of the frame in display orientation, in pixels."""
     video: VideoAnnotationView
 
 
@@ -442,6 +447,10 @@ class VideoFrameAnnotationDetailsView(BaseModel):
     sample_id: UUID
     frame_number: int
     frame_timestamp_s: float
+    width: int
+    """Width of the frame in display orientation, in pixels."""
+    height: int
+    """Height of the frame in display orientation, in pixels."""
 
     video: VideoAnnotationView
     sample: SampleAnnotationDetailsView
@@ -451,10 +460,17 @@ class VideoFrameAnnotationDetailsView(BaseModel):
         cls, video_frame: VideoFrameTable
     ) -> "VideoFrameAnnotationDetailsView":
         """Convert video frame table to video frame annotation details view."""
+        width, height = frame_decoding.get_display_size(
+            width=video_frame.video.width,
+            height=video_frame.video.height,
+            rotation_deg=video_frame.rotation_deg,
+        )
         return VideoFrameAnnotationDetailsView(
             sample_id=video_frame.sample_id,
             frame_number=video_frame.frame_number,
             frame_timestamp_s=video_frame.frame_timestamp_s,
+            width=width,
+            height=height,
             video=VideoAnnotationView(
                 width=video_frame.video.width,
                 height=video_frame.video.height,

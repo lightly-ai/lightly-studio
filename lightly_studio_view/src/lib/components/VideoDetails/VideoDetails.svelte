@@ -161,9 +161,7 @@
     } = untrack(() => useVideoFrames({ video }));
 
     // Pre-render all frame annotations as dataURLs for efficient playback
-    const frameAnnotationMap = $derived(
-        useVideoFrameAnnotations({ frames: $videoFrames, imageWidth: video.width })
-    );
+    const frameAnnotationMap = $derived(useVideoFrameAnnotations({ frames: $videoFrames }));
 
     // Get prerendered annotations for current frame
     const prerenderedAnnotations = $derived.by((): PrerenderedAnnotation[] | undefined => {
@@ -317,8 +315,8 @@
                                 height={videoHeight}
                                 sample={$currentFrame}
                                 showLabel={true}
-                                sampleWidth={video.width}
-                                sampleHeight={video.height}
+                                sampleWidth={$currentFrame.width}
+                                sampleHeight={$currentFrame.height}
                                 {prerenderedAnnotations}
                             />
                         </div>

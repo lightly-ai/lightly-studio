@@ -19,8 +19,7 @@
     import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
     import { VectorSquareIcon } from '$lib/components/VectorSquareIcon';
     import { useAssistedLabelingStatus } from '$lib/hooks/useAssistedLabelingStatus';
-    import { isAssistedLabelingView, useLabelingModels } from '$lib/hooks';
-    import { page } from '$app/state';
+    import { useLabelingModels } from '$lib/hooks';
 
     import { getSlicEngine } from '@lightly-ai/slic';
 
@@ -69,12 +68,7 @@
     } = useSampleDetailsToolbarContext();
 
     const assistedLabelingStatus = useAssistedLabelingStatus();
-    const isOnAssistedLabelingView = $derived(
-        isAssistedLabelingView({
-            isOnAnnotationDetailsView: annotationLabelContext.isOnAnnotationDetailsView,
-            routeId: page.route.id
-        })
-    );
+    const isOnAssistedLabelingView = $derived(!annotationLabelContext.isOnAnnotationDetailsView);
     const labelingModels = useLabelingModels(() => ({
         collectionId,
         enabled: isOnAssistedLabelingView
