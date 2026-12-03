@@ -10,11 +10,13 @@ vi.mock('$lib/hooks', async () => {
 
 const key = 'lightlyStudio_pointCloudOrthographicViewsEnabled';
 const trackQualityDockKey = 'lightlyStudio_pointCloudTrackQualityDock';
+const egoMotionDockKey = 'lightlyStudio_pointCloudEgoMotionDock';
 const cleanups: (() => void)[] = [];
 afterEach(() => {
     cleanups.splice(0).forEach((dispose) => dispose());
     sessionStorage.removeItem(key);
     sessionStorage.removeItem(trackQualityDockKey);
+    sessionStorage.removeItem(egoMotionDockKey);
 });
 
 function setup() {
@@ -43,4 +45,12 @@ it('docks the track quality panel at the bottom by default and stores a new dock
     presentation.setTrackQualityDock('right');
     expect(presentation.trackQualityDock).toBe('right');
     expect(setup().trackQualityDock).toBe('right');
+});
+
+it('docks the ego motion panel at the bottom by default and stores a new dock', () => {
+    const presentation = setup();
+    expect(presentation.egoMotionDock).toBe('bottom');
+    presentation.setEgoMotionDock('right');
+    expect(presentation.egoMotionDock).toBe('right');
+    expect(setup().egoMotionDock).toBe('right');
 });

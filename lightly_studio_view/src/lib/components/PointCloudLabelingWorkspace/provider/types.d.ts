@@ -38,6 +38,8 @@ export interface PointCloudWorkspaceContext {
     selectReferenceFrame: (frameId: string) => void;
     /** Details for the active tick, used to resolve channel payloads. */
     readonly tickDetails: ReturnType<typeof useTickDetails>['tickDetails'];
+    /** Whether `tickDetails` shows cached details that an edit invalidated and that load again. */
+    readonly isTickDetailsOutdated: boolean;
     /** Combined point cloud for all lidar channels in the active tick. */
     readonly cloudPointFrame: ReturnType<typeof useCloudPointFrame>['query'];
     readonly ticks: TickView[];

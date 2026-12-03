@@ -67,7 +67,8 @@ function setup() {
                 annotations: [annotation('map-box'), annotation('sensor-box', 'sensor')]
             },
             isPlaceholderData: false
-        }
+        },
+        isTickDetailsOutdated: false
     });
     let data!: ReturnType<typeof useWorkspaceSceneData>;
     dispose = $effect.root(() => {
@@ -122,6 +123,33 @@ describe('scene snapshot consistency', () => {
             expect(data.tick).toMatchObject({ sampleId: 'tick-1', isStale: false });
         }
     );
+
+    it('holds the previous annotations while outdated tick details load again', () => {
+        const { workspace, data } = setup();
+        workspace.currentTick = 1;
+        workspace.cloudPointFrame.data = frame();
+        workspace.tickDetails.data = {
+            ...workspace.tickDetails.data,
+            sample_id: 'tick-1',
+            annotations: []
+        };
+        workspace.isTickDetailsOutdated = true;
+        flushSync();
+
+        expect(data.snapshot?.frame).toBe(workspace.cloudPointFrame.data);
+        expect(data.cuboids.map(({ id }) => id)).toEqual(['map-box']);
+        expect(data.tick?.isStale).toBe(true);
+
+        workspace.tickDetails.data = {
+            ...workspace.tickDetails.data,
+            annotations: [annotation('next-box')]
+        };
+        workspace.isTickDetailsOutdated = false;
+        flushSync();
+
+        expect(data.cuboids.map(({ id }) => id)).toEqual(['next-box']);
+        expect(data.tick?.isStale).toBe(false);
+    });
 
     it('only renders annotations in the loaded coordinate frame, including sensor fallback', () => {
         const { workspace, data } = setup();

@@ -29,10 +29,15 @@ export function useWorkspacePresentation() {
         'lightlyStudio_pointCloudTrackQualityDock',
         'bottom'
     );
+    const egoMotionDockStore = useSessionStorage<PanelDock>(
+        'lightlyStudio_pointCloudEgoMotionDock',
+        'bottom'
+    );
     const orthographic = fromStore(showOrthographicViews);
     const orthographicDock = fromStore(orthographicDockStore);
     const cameraStripDock = fromStore(cameraStripDockStore);
     const trackQualityDock = fromStore(trackQualityDockStore);
+    const egoMotionDock = fromStore(egoMotionDockStore);
     const editing = fromStore(isEditingMode);
     const points = fromStore(pointSize);
     const helpers = fromStore(showNavigationHelpers);
@@ -53,6 +58,9 @@ export function useWorkspacePresentation() {
         get trackQualityDock() {
             return trackQualityDock.current;
         },
+        get egoMotionDock() {
+            return egoMotionDock.current;
+        },
         get pointSize() {
             return points.current;
         },
@@ -70,6 +78,7 @@ export function useWorkspacePresentation() {
         toggleOrthographicProjections: showOrthographicViews.set,
         setOrthographicDock: orthographicDockStore.set,
         setCameraStripDock: cameraStripDockStore.set,
-        setTrackQualityDock: trackQualityDockStore.set
+        setTrackQualityDock: trackQualityDockStore.set,
+        setEgoMotionDock: egoMotionDockStore.set
     };
 }

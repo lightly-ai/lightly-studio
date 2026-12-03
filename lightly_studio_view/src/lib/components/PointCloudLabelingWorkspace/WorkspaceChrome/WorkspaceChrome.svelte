@@ -1,6 +1,7 @@
 <script lang="ts">
     import Activity from '@lucide/svelte/icons/activity';
     import Camera from '@lucide/svelte/icons/camera';
+    import Gauge from '@lucide/svelte/icons/gauge';
     import ChartGantt from '@lucide/svelte/icons/chart-gantt';
     import Grid2x2 from '@lucide/svelte/icons/grid-2x2';
     import PanelRight from '@lucide/svelte/icons/panel-right';
@@ -13,6 +14,7 @@
         fullscreen,
         cameraPane,
         trackQualityPane,
+        egoMotionPane,
         detailsPane,
         objectTracksPanel,
         tagTracksPanel
@@ -49,6 +51,12 @@
             icon: Activity,
             isActive: !trackQualityPane.collapsed
         },
+        {
+            id: 'egoMotion',
+            label: 'Ego motion',
+            icon: Gauge,
+            isActive: !egoMotionPane.collapsed
+        },
         { id: 'details', label: 'Details', icon: PanelRight, isActive: !detailsPane.collapsed }
     ]);
     const toggleLayout = (id: string) => {
@@ -62,6 +70,8 @@
             tagTracksPanel.toggle();
         } else if (id === 'trackQuality') {
             trackQualityPane.toggle();
+        } else if (id === 'egoMotion') {
+            egoMotionPane.toggle();
         } else if (id === 'details') {
             detailsPane.toggle();
         }

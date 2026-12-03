@@ -63,6 +63,7 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         'lightlyStudio_pointCloudTrackQualityCollapsed',
         true
     );
+    const egoMotionPane = useCollapsiblePane('lightlyStudio_pointCloudEgoMotionCollapsed', true);
     const detailsPane = useCollapsiblePane('lightlyStudio_pointCloudDetailsCollapsed');
     const objectTracksPanel = usePanelVisibility('lightlyStudio_pointCloudObjectTracksShown', true);
     const tagTracksPanel = usePanelVisibility('lightlyStudio_pointCloudFrameTagTracksShown', false);
@@ -130,6 +131,7 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         orthographicDock: presentation.orthographicDock,
         cameraStripDock: presentation.cameraStripDock,
         trackQualityDock: presentation.trackQualityDock,
+        egoMotionDock: presentation.egoMotionDock,
         pointSize: presentation.pointSize,
         showNavigationHelpers: presentation.showNavigationHelpers,
         accumulation,
@@ -148,6 +150,7 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         onSetCameraChannels: cameraSelection.setChannels,
         cameraStripCollapsed: cameraPane.collapsed,
         trackQualityCollapsed: trackQualityPane.collapsed,
+        egoMotionCollapsed: egoMotionPane.collapsed,
         openCamera: openCameraState.openCamera,
         onOpenCameraChange: openCameraState.setOpenCamera,
         bufferEntireSequence: playback.bufferEntireSequence,
@@ -155,10 +158,12 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         bufferStatus: playback.bufferStatus,
         onCameraStripCollapsedChange: cameraPane.setCollapsed,
         onTrackQualityCollapsedChange: trackQualityPane.setCollapsed,
+        onEgoMotionCollapsedChange: egoMotionPane.setCollapsed,
         onToggleOrthographicProjections: presentation.toggleOrthographicProjections,
         onOrthographicDockChange: presentation.setOrthographicDock,
         onCameraStripDockChange: presentation.setCameraStripDock,
         onTrackQualityDockChange: presentation.setTrackQualityDock,
+        onEgoMotionDockChange: presentation.setEgoMotionDock,
         onPointSizeChange: presentation.setPointSize,
         onToggleNavigationHelpers: presentation.setShowNavigationHelpers,
         onToolChange: (tool) => {
@@ -209,6 +214,7 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         fullscreen,
         cameraPane,
         trackQualityPane,
+        egoMotionPane,
         detailsPane,
         objectTracksPanel,
         tagTracksPanel,

@@ -94,6 +94,22 @@ vi.mock('./TrackQualityPanel/useTrackQuality.svelte', () => ({
     }
 }));
 
+const egoMotion = vi.hoisted(() => ({
+    getParams: undefined as (() => { enabled: boolean }) | undefined
+}));
+
+vi.mock('./EgoMotionPanel/useEgoMotion.svelte', () => ({
+    useEgoMotion: (getParams: () => { enabled: boolean }) => {
+        egoMotion.getParams = getParams;
+        return {
+            query: {
+                data: { ego_frame_id: null, world_frame_id: null, values: [] },
+                isPending: false
+            }
+        };
+    }
+}));
+
 vi.mock('./FrameTimeline/useSequenceTickTags.svelte', () => ({
     useSequenceTickTags: () => ({ query: { data: { tags: [] } } })
 }));
@@ -275,6 +291,7 @@ describe('PointCloudLabelingWorkspace', () => {
         sessionStorage.removeItem('lightlyStudio_pointCloudAccumulate');
         sessionStorage.removeItem('lightlyStudio_pointCloudAccumulationRadius');
         sessionStorage.removeItem('lightlyStudio_pointCloudTrackQualityCollapsed');
+        sessionStorage.removeItem('lightlyStudio_pointCloudEgoMotionCollapsed');
         classDialog.isOpen?.set(false);
         Reflect.deleteProperty(document, 'fullscreenElement');
     });
@@ -480,6 +497,25 @@ describe('PointCloudLabelingWorkspace', () => {
             expect(screen.queryByTestId('workspace-track-quality-panel')).not.toBeInTheDocument()
         );
         expect(isTrackQualityRequested()).toBe(false);
+    });
+
+    it('loads and shows ego motion only while its panel is shown', async () => {
+        render(PointCloudLabelingWorkspace, { props: defaultProps });
+        const isEgoMotionRequested = () => egoMotion.getParams?.().enabled;
+
+        expect(screen.queryByTestId('workspace-ego-motion-panel')).not.toBeInTheDocument();
+        expect(isEgoMotionRequested()).toBe(false);
+
+        await fireEvent.click(screen.getByRole('button', { name: 'Ego motion' }));
+        const panel = await screen.findByTestId('workspace-ego-motion-panel');
+        expect(panel).toHaveTextContent('This sequence has no transforms of a moving frame.');
+        expect(isEgoMotionRequested()).toBe(true);
+
+        await fireEvent.click(within(panel).getByRole('button', { name: 'Hide ego motion' }));
+        await waitFor(() =>
+            expect(screen.queryByTestId('workspace-ego-motion-panel')).not.toBeInTheDocument()
+        );
+        expect(isEgoMotionRequested()).toBe(false);
     });
 
     it('renders the source breadcrumb when a path is given', () => {

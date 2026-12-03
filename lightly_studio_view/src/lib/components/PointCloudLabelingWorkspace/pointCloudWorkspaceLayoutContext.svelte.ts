@@ -62,6 +62,8 @@ export interface PointCloudWorkspaceLayoutState {
     cameraStripDock: PanelDock;
     /** Where the Track quality panel sits next to the scene and the camera strip. */
     trackQualityDock: PanelDock;
+    /** Where the Ego motion panel sits next to the scene, the camera strip and Track quality. */
+    egoMotionDock: PanelDock;
     /** Screen-space point size in CSS pixels. */
     pointSize: number;
     /** Whether navigation buttons and shortcut hints are shown. */
@@ -96,6 +98,8 @@ export interface PointCloudWorkspaceLayoutState {
     cameraStripCollapsed: boolean;
     /** Whether the Track quality panel is hidden. */
     trackQualityCollapsed: boolean;
+    /** Whether the Ego motion panel is hidden. */
+    egoMotionCollapsed: boolean;
     /** Camera shown in the enlarged camera dialog, or undefined when it is closed. */
     openCamera: string | undefined;
     /** Opens, switches, or closes the enlarged camera dialog. */
@@ -110,6 +114,8 @@ export interface PointCloudWorkspaceLayoutState {
     onCameraStripCollapsedChange: (collapsed: boolean) => void;
     /** Persists the collapsed state reported by the Track quality pane. */
     onTrackQualityCollapsedChange: (collapsed: boolean) => void;
+    /** Persists the collapsed state reported by the Ego motion pane. */
+    onEgoMotionCollapsedChange: (collapsed: boolean) => void;
     /** Updates orthographic projection visibility. */
     onToggleOrthographicProjections: (show: boolean) => void | Promise<void>;
     /** Moves the orthographic views. */
@@ -118,6 +124,8 @@ export interface PointCloudWorkspaceLayoutState {
     onCameraStripDockChange: (dock: PanelDock) => void;
     /** Moves the Track quality panel. */
     onTrackQualityDockChange: (dock: PanelDock) => void;
+    /** Moves the Ego motion panel. */
+    onEgoMotionDockChange: (dock: PanelDock) => void;
     /** Updates the preferred point size. */
     onPointSizeChange: (value: number) => void;
     /** Updates navigation helper visibility. */

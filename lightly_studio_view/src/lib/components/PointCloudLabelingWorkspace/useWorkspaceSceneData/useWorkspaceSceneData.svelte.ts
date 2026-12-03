@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import { fromStore } from 'svelte/store';
 import { useAnnotationCollections } from '$lib/hooks';
 import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
@@ -31,9 +32,27 @@ export function useWorkspaceSceneData(
     let sceneSnapshot = $state.raw<{
         frame: NonNullable<PointCloudWorkspaceContext['cloudPointFrame']['data']>;
         annotations: Parameters<typeof tickAnnotationsToCuboids>[0];
+        /** The tick of the annotations. It differs from `tick` while annotations are held. */
+        annotationsTick: number;
         fitKey: string;
         tick: number;
     } | null>(null);
+
+    // Cached details that an edit invalidated do not have the edit. The previous annotations stay
+    // until the new details load, so that playback does not show the old annotations of a tick.
+    function getSnapshotAnnotations(workspace: PointCloudWorkspaceContext) {
+        const previous = untrack(() => sceneSnapshot);
+        const holdsPrevious =
+            workspace.isTickDetailsOutdated &&
+            previous !== null &&
+            previous.annotationsTick !== workspace.currentTick;
+        return holdsPrevious
+            ? { annotations: previous.annotations, annotationsTick: previous.annotationsTick }
+            : {
+                  annotations: workspace.tickDetails.data?.annotations ?? [],
+                  annotationsTick: workspace.currentTick
+              };
+    }
 
     $effect(() => {
         const workspace = getWorkspace();
@@ -44,7 +63,7 @@ export function useWorkspaceSceneData(
         ) {
             sceneSnapshot = {
                 frame: workspace.cloudPointFrame.data,
-                annotations: getWorkspace().tickDetails.data?.annotations ?? [],
+                ...getSnapshotAnnotations(workspace),
                 fitKey: `${getOptions().sequenceId}/${getWorkspace().referenceFrameId}/${getWorkspace().isShowingSensorFrames}`,
                 tick: getWorkspace().currentTick
             };
@@ -79,6 +98,10 @@ export function useWorkspaceSceneData(
         return cuboids.filter((c) => frameIds.has(c.frameId));
     });
 
+    const isHoldingAnnotations = $derived(
+        currentSnapshot !== undefined && currentSnapshot.annotationsTick !== currentSnapshot.tick
+    );
+
     const tick = $derived.by(() => {
         const details = getWorkspace().tickDetails.data;
         return details
@@ -86,8 +109,9 @@ export function useWorkspaceSceneData(
                   sampleId: details.sample_id,
                   collectionId: details.collection_id,
                   tags: details.tags,
-                  // Placeholder data belongs to the previous tick, so it must not be edited.
-                  isStale: getWorkspace().tickDetails.isPlaceholderData
+                  // Placeholder data and held annotations belong to another tick, so they must not
+                  // be edited.
+                  isStale: getWorkspace().tickDetails.isPlaceholderData || isHoldingAnnotations
               }
             : undefined;
     });

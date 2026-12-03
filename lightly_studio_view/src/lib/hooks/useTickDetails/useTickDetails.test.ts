@@ -19,9 +19,10 @@ describe('useTickDetails', () => {
         annotations: [],
         tags: []
     } satisfies TickDetailView;
-    const query = { data, isSuccess: true } satisfies Partial<
+    const query = { data, isSuccess: true, isFetching: false as boolean } satisfies Partial<
         CreateQueryResult<TickDetailView, Error>
     >;
+    let queryClient: tanstackQuery.QueryClient;
     // The thunk the hook hands to createQuery; invoking it yields the resolved
     // query options for the current getter values.
     let queryOptionsThunk: () => {
@@ -33,6 +34,9 @@ describe('useTickDetails', () => {
 
     beforeEach(() => {
         vi.resetAllMocks();
+        query.isFetching = false;
+        queryClient = new tanstackQuery.QueryClient();
+        vi.spyOn(tanstackQuery, 'useQueryClient').mockReturnValue(queryClient);
         vi.spyOn(tanstackQuery, 'createQuery').mockImplementation((thunk) => {
             queryOptionsThunk = thunk as typeof queryOptionsThunk;
             return query as unknown as CreateQueryResult<TickDetailView, Error>;
@@ -85,5 +89,19 @@ describe('useTickDetails', () => {
 
         expect(queryOptionsThunk().placeholderData(data)).toBe(data);
         expect(queryOptionsThunk().placeholderData(undefined)).toBeUndefined();
+    });
+
+    it('reports outdated details while invalidated cached details load again', async () => {
+        const hook = renderHook({ datasetId: 'dataset-1', sequenceId: 'sequence-1', seqNumber: 2 });
+        const { queryKey } = queryOptionsThunk();
+        queryClient.setQueryData(queryKey, data);
+        query.isFetching = true;
+        expect(hook.isOutdated).toBe(false);
+
+        await queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
+        expect(hook.isOutdated).toBe(true);
+
+        query.isFetching = false;
+        expect(hook.isOutdated).toBe(false);
     });
 });

@@ -1,6 +1,12 @@
 import type { TickDetailView } from '$lib/api/lightly_studio_local/types.gen';
-import { createQuery, type CreateQueryResult } from '@tanstack/svelte-query';
+import { createQuery, useQueryClient, type CreateQueryResult } from '@tanstack/svelte-query';
 import { getTickDetailsOptions } from './getTickDetailsOptions';
+
+interface UseTickDetailsReturn {
+    tickDetails: CreateQueryResult<TickDetailView, Error>;
+    /** Whether the shown details are cached details that an edit invalidated and that load again. */
+    readonly isOutdated: boolean;
+}
 
 /**
  * Fetches the channel locators and annotations for one tick of a sequence.
@@ -20,22 +26,27 @@ export const useTickDetails = ({
     getSeqNumber: () => number;
     /** Frame to express the 3D cuboids in. Omit to keep each cuboid in its own frame. */
     getDisplayFrameId?: () => string | undefined;
-}): { tickDetails: CreateQueryResult<TickDetailView, Error> } => {
-    const tickDetails = createQuery(() => {
-        const datasetId = getDatasetId();
-        const sequenceId = getSequenceId();
-        const displayFrameId = getDisplayFrameId();
-        return {
-            ...getTickDetailsOptions({
-                datasetId,
-                sequenceId,
-                seqNumber: getSeqNumber(),
-                displayFrameId
-            }),
-            enabled: Boolean(datasetId) && Boolean(sequenceId),
-            placeholderData: (previous: TickDetailView | undefined) => previous
-        };
-    });
+}): UseTickDetailsReturn => {
+    const queryClient = useQueryClient();
+    const getOptions = () =>
+        getTickDetailsOptions({
+            datasetId: getDatasetId(),
+            sequenceId: getSequenceId(),
+            seqNumber: getSeqNumber(),
+            displayFrameId: getDisplayFrameId()
+        });
+    const tickDetails = createQuery(() => ({
+        ...getOptions(),
+        enabled: Boolean(getDatasetId()) && Boolean(getSequenceId()),
+        placeholderData: (previous: TickDetailView | undefined) => previous
+    }));
 
-    return { tickDetails };
+    return {
+        tickDetails,
+        get isOutdated() {
+            // The fetch state is reactive, so the flag updates when the new details load.
+            if (!tickDetails.isFetching) return false;
+            return queryClient.getQueryState(getOptions().queryKey)?.isInvalidated === true;
+        }
+    };
 };

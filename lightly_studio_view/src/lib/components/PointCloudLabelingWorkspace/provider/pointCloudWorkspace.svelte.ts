@@ -23,7 +23,8 @@ export type GetInputs = () => {
 };
 
 type SequenceTicks = ReturnType<typeof useMcapSequenceTicks>['ticks'];
-type TickDetails = ReturnType<typeof useTickDetails>['tickDetails'];
+type TickDetailsQuery = ReturnType<typeof useTickDetails>;
+type TickDetails = TickDetailsQuery['tickDetails'];
 type CloudPointQuery = ReturnType<typeof useCloudPointFrame>['query'];
 type CloudPointFrameParams = ReturnType<Parameters<typeof useCloudPointFrame>[0]>;
 
@@ -31,14 +32,14 @@ function createTickDetails(
     getInputs: GetInputs,
     getCurrentTick: () => number,
     getDisplayFrameId: () => string
-): TickDetails {
+): TickDetailsQuery {
     return useTickDetails({
         getDatasetId: () => getInputs().datasetId,
         getSequenceId: () => getInputs().sequenceId,
         getSeqNumber: getCurrentTick,
         // The cuboids are mapped to the frame of the point clouds, so that the two align.
         getDisplayFrameId: () => getDisplayFrameId() || undefined
-    }).tickDetails;
+    });
 }
 
 function createCloudPointFrameParamsGetter(
@@ -106,6 +107,7 @@ export class PointCloudWorkspace implements PointCloudWorkspaceContext {
     readonly #summary: ReturnType<typeof useMcapSequenceSummary>['summary'];
     readonly #sequenceTicks: SequenceTicks;
     readonly tickDetails: TickDetails;
+    readonly #tickDetailsQuery: TickDetailsQuery;
     readonly cloudPointFrame: CloudPointQuery;
     readonly retry: () => void;
     readonly refetchSequenceSample: () => void;
@@ -174,11 +176,12 @@ export class PointCloudWorkspace implements PointCloudWorkspaceContext {
         this.#sequenceTicks = ticks;
         // Read once at construction: this is the starting position, not a reactive binding.
         this.currentTick = getInputs().initialTick ?? 0;
-        const tickDetails = createTickDetails(
+        this.#tickDetailsQuery = createTickDetails(
             getInputs,
             () => this.currentTick,
             () => this.referenceFrameId
         );
+        const { tickDetails } = this.#tickDetailsQuery;
         const getCloudPointFrameParams = createCloudPointFrameParamsGetter(
             getInputs,
             () => this.currentTick,
@@ -194,6 +197,10 @@ export class PointCloudWorkspace implements PointCloudWorkspaceContext {
             cloudPointFrame,
             getCloudPointFrameParams
         );
+    }
+
+    get isTickDetailsOutdated(): boolean {
+        return this.#tickDetailsQuery.isOutdated;
     }
 
     get datasetId(): string {
