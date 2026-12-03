@@ -24,7 +24,11 @@
     useKeyboardMove({
         onTransformEnd: (object, snapshot) => onTransformEnd?.(object, snapshot),
         onTransformPreview: (object) => onTransformPreview?.(object),
-        onInteractionStart: () => onInteractionStart?.(),
+        onInteractionStart: () => {
+            onInteractionStart?.();
+            // A key press is not a click: the next click on the empty canvas must deselect.
+            getLayer().hoverTracker.resetClicked();
+        },
         isActive: () => getLayer().isActive()
     });
     let handle = $state<Group>();

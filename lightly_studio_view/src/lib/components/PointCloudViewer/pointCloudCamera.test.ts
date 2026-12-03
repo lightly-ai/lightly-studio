@@ -119,12 +119,12 @@ function createControls(camera: OrthographicCamera) {
 
 describe('cuboid object views', () => {
     it.each([
-        ['top', [0, 0, -1], [0, 1, 0], 4, 2],
-        ['front', [-1, 0, 0], [0, 0, 1], 2, 1],
-        ['side', [0, 1, 0], [0, 0, 1], 4, 1]
+        ['top', [0, 0, -1], [0, 1, 0]],
+        ['front', [-1, 0, 0], [0, 0, 1]],
+        ['side', [0, 1, 0], [0, 0, 1]]
     ] as const)(
         'looks at the faces of a turned cuboid with the %s camera and does not roll it',
-        (mode, localDirection, up, width, height) => {
+        (mode, localDirection, up) => {
             const rotation = new Quaternion().setFromEuler(new Euler(0, 0, 1.2));
             const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
             const controls = createControls(camera);
@@ -143,10 +143,55 @@ describe('cuboid object views', () => {
                 expect.closeTo(20),
                 expect.closeTo(30)
             ]);
-            expect(camera.zoom).toBeCloseTo(1.8 / Math.max(height, width / 2, 1));
             expect(controls.enableDamping).toBe(true);
         }
     );
+
+    it.each([
+        ['top', 4, 2],
+        ['front', 2, 1],
+        ['side', 4, 1]
+    ] as const)('fits an unturned cuboid with the %s camera', (mode, width, height) => {
+        const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
+        const cuboid = { ...createAnnotationFixture(), size: [4, 2, 1] as const };
+        fitCameraToCuboid(camera, createControls(camera) as never, cuboid, mode, 2);
+        expect(camera.zoom).toBeCloseTo(1.8 / Math.max(height, width / 2, 1));
+    });
+
+    it.each([
+        ['top', new Euler(0, 0, Math.PI / 2)],
+        ['top', new Euler(0.1, -0.86, 2.28)],
+        ['front', new Euler(0.1, -0.86, 2.28)],
+        ['side', new Euler(0.1, -0.86, 2.28)]
+    ] as const)('fits a turned cuboid inside the %s camera: %o', (mode, euler) => {
+        const aspect = 2;
+        const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
+        const rotation = new Quaternion().setFromEuler(euler);
+        const cuboid = {
+            ...createAnnotationFixture(),
+            center: [10, 20, 30] as const,
+            size: [4.5, 1.8, 1.5] as const,
+            rotation: rotation.toArray()
+        };
+        fitCameraToCuboid(camera, createControls(camera) as never, cuboid, mode, aspect);
+        camera.updateMatrixWorld();
+        const half = new Vector3(...cuboid.size).multiplyScalar(0.5);
+        const screenCorners = [-1, 1].flatMap((x) =>
+            [-1, 1].flatMap((y) =>
+                [-1, 1].map((z) =>
+                    new Vector3(x * half.x, y * half.y, z * half.z)
+                        .applyQuaternion(rotation)
+                        .add(new Vector3(...cuboid.center))
+                        .project(camera)
+                )
+            )
+        );
+        const largestScreenCoordinate = Math.max(
+            ...screenCorners.flatMap(({ x, y }) => [Math.abs(x), Math.abs(y)])
+        );
+        // The fit fills 90% of the viewport along the tighter axis.
+        expect(largestScreenCoordinate).toBeCloseTo(0.9);
+    });
 
     it.each(['top', 'front', 'side'] as const)(
         'keeps the %s camera level for a tilted cuboid',

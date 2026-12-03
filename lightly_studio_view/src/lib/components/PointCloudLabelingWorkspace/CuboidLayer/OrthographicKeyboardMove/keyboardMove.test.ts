@@ -25,13 +25,17 @@ describe('getKeyboardMoveOffset', () => {
         expect(offset?.toArray()).toEqual(expected.map((value) => expect.closeTo(value)));
     });
 
+    it('accepts Cmd in place of Ctrl', () => {
+        const cmd = { ...ctrl, ctrlKey: false, metaKey: true, key: 'ArrowUp' };
+        expect(getKeyboardMoveOffset(cmd, createSideCamera())?.z).toBeCloseTo(0.1);
+    });
+
     it.each([
         { ...ctrl, ctrlKey: false, key: 'ArrowUp' },
         { ...ctrl, shiftKey: true, key: 'ArrowUp' },
         { ...ctrl, altKey: true, key: 'ArrowUp' },
-        { ...ctrl, metaKey: true, key: 'ArrowUp' },
         { ...ctrl, key: 'a' }
-    ])('ignores keys other than Ctrl+Arrow: %o', (event) => {
+    ])('ignores keys other than Ctrl+Arrow or Cmd+Arrow: %o', (event) => {
         expect(getKeyboardMoveOffset(event, createSideCamera())).toBeNull();
     });
 });

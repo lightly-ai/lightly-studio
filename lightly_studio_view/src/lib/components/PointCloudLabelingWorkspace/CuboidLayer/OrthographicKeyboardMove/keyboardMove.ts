@@ -15,14 +15,20 @@ export function isArrowKey(key: string): boolean {
     return SCREEN_DIRECTIONS[key] !== undefined;
 }
 
+/** Whether `key` is the modifier of the shortcut: Ctrl, or Cmd on macOS. */
+export function isMoveModifierKey(key: string): boolean {
+    return key === 'Control' || key === 'Meta';
+}
+
 /**
- * Returns the world offset of one Ctrl+Arrow press in the screen plane of `camera`, or null for
- * another key.
+ * Returns the world offset of one Ctrl+Arrow or Cmd+Arrow press in the screen plane of `camera`,
+ * or null for another key. macOS uses Ctrl+Arrow to switch desktops, so Cmd also works.
  */
 export function getKeyboardMoveOffset(event: MoveKeyEvent, camera: Camera): Vector3 | null {
     const direction = SCREEN_DIRECTIONS[event.key];
-    const hasOtherModifier = event.shiftKey || event.altKey || event.metaKey;
-    if (!direction || !event.ctrlKey || hasOtherModifier) return null;
+    const hasMoveModifier = event.ctrlKey || event.metaKey;
+    const hasOtherModifier = event.shiftKey || event.altKey;
+    if (!direction || !hasMoveModifier || hasOtherModifier) return null;
     return new Vector3(direction[0], direction[1], 0)
         .applyQuaternion(camera.getWorldQuaternion(new Quaternion()))
         .multiplyScalar(STEP_METERS);

@@ -16,6 +16,12 @@ const ORTHOGRAPHIC_VIEWS = {
     side: { direction: [1, 0, 0], up: [0, 0, 1] },
     front: { direction: [0, -1, 0], up: [0, 0, 1] }
 } as const;
+/** Zoom for a projected extent of 1: the fitted extent fills 90% of the frustum height of 2. */
+const FITTED_ZOOM_SCALE = 1.8;
+/** Corner signs of a cube centered on the origin. */
+const CUBE_CORNER_SIGNS = [-1, 1].flatMap((x) =>
+    [-1, 1].flatMap((y) => [-1, 1].map((z) => new Vector3(x, y, z)))
+);
 
 export function fitCameraToBounds(
     camera: PerspectiveCamera | OrthographicCamera | undefined,
@@ -73,8 +79,8 @@ function fitOrthographicCameraToBounds(
     const size = bounds.getSize(new Vector3());
     const projectedWidth = mode === 'side' ? size.y : size.x;
     const projectedHeight = mode === 'top' ? size.y : size.z;
-    const aspect = Number.isFinite(viewportAspect) && viewportAspect > 0 ? viewportAspect : 1;
-    const projectedExtent = Math.max(projectedHeight, projectedWidth / aspect, 1);
+    const aspect = getValidAspect(viewportAspect);
+    const projectedExtent = getProjectedExtent(projectedWidth, projectedHeight, aspect);
     const depthExtent = mode === 'top' ? size.z : mode === 'side' ? size.x : size.y;
     const distance = depthExtent / 2 + projectedExtent * 2;
     const { direction, up } = ORTHOGRAPHIC_VIEWS[mode];
@@ -89,7 +95,7 @@ function fitOrthographicCameraToBounds(
         center.z + direction[2] * distance
     );
     camera.up.fromArray(up);
-    camera.zoom = 1.8 / projectedExtent;
+    camera.zoom = FITTED_ZOOM_SCALE / projectedExtent;
     camera.updateProjectionMatrix();
     if (!controls) {
         camera.lookAt(center.x, center.y, center.z);
@@ -129,6 +135,45 @@ export function fitCameraToCuboid(
     camera.position.applyQuaternion(rotation).add(center);
     levelCameraUp(camera, center, mode, camera.up.applyQuaternion(rotation));
     updateWithoutDamping(controls, center);
+    // The level screen up can turn the cuboid on screen, so the zoom of the local fit can clip it.
+    zoomToFitCuboid(camera, cuboid, getValidAspect(aspect));
+}
+
+/** Sets the zoom so that the corners of `cuboid`, as the camera sees them, fit the viewport. */
+function zoomToFitCuboid(
+    camera: OrthographicCamera,
+    cuboid: Pick<CuboidAnnotation, 'center' | 'size' | 'rotation'>,
+    aspect: number
+): void {
+    camera.updateMatrixWorld();
+    const rotation = new Quaternion(...cuboid.rotation);
+    const center = new Vector3(...cuboid.center);
+    const halfSize = new Vector3(...cuboid.size).multiplyScalar(0.5);
+    let halfWidth = 0;
+    let halfHeight = 0;
+    for (const cornerSign of CUBE_CORNER_SIGNS) {
+        const corner = cornerSign
+            .clone()
+            .multiply(halfSize)
+            .applyQuaternion(rotation)
+            .add(center)
+            .applyMatrix4(camera.matrixWorldInverse);
+        halfWidth = Math.max(halfWidth, Math.abs(corner.x));
+        halfHeight = Math.max(halfHeight, Math.abs(corner.y));
+    }
+    const projectedWidth = halfWidth * 2;
+    const projectedHeight = halfHeight * 2;
+    camera.zoom = FITTED_ZOOM_SCALE / getProjectedExtent(projectedWidth, projectedHeight, aspect);
+    camera.updateProjectionMatrix();
+}
+
+function getValidAspect(viewportAspect: number): number {
+    return Number.isFinite(viewportAspect) && viewportAspect > 0 ? viewportAspect : 1;
+}
+
+/** Returns the extent that the view must show: at least the height, the width and 1 m. */
+function getProjectedExtent(width: number, height: number, aspect: number): number {
+    return Math.max(height, width / aspect, 1);
 }
 
 /**

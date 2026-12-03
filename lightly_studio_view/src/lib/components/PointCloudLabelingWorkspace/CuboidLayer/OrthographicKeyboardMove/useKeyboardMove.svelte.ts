@@ -3,7 +3,21 @@ import { onMount } from 'svelte';
 import { isTextInputTarget } from '$lib/utils';
 import { captureTransformSnapshot } from '../cuboidTransform';
 import type { useOrthographicDrag } from '../useOrthographicDrag.svelte';
-import { getKeyboardMoveOffset, isArrowKey, moveObjectInWorld } from './keyboardMove';
+import {
+    getKeyboardMoveOffset,
+    isArrowKey,
+    isMoveModifierKey,
+    moveObjectInWorld
+} from './keyboardMove';
+
+/** Controls that use the arrow keys themselves. */
+const ARROW_KEY_CONTROLS = 'select, [role="slider"]';
+
+function isKeyboardControlTarget(target: EventTarget | null): boolean {
+    const isArrowKeyControl =
+        target instanceof HTMLElement && target.closest(ARROW_KEY_CONTROLS) !== null;
+    return isTextInputTarget(target) || isArrowKeyControl;
+}
 
 type DragParams = Parameters<typeof useOrthographicDrag>[0];
 interface Params extends Pick<
@@ -15,8 +29,8 @@ interface Params extends Pick<
 }
 
 /**
- * Moves the parent object in the screen plane with Ctrl+Arrow. A held key previews each step
- * and commits once when the key or Ctrl is released.
+ * Moves the parent object in the screen plane with Ctrl+Arrow or Cmd+Arrow. A held key previews
+ * each step and commits once when the key or the modifier is released.
  */
 export function useKeyboardMove(params: Params): void {
     const { camera, invalidate } = useThrelte();
@@ -25,7 +39,7 @@ export function useKeyboardMove(params: Params): void {
 
     function onKeyDown(event: KeyboardEvent): void {
         const object = parent.current;
-        if (!object || !params.isActive() || isTextInputTarget(event.target)) return;
+        if (!object || !params.isActive() || isKeyboardControlTarget(event.target)) return;
         const offset = getKeyboardMoveOffset(event, camera.current);
         if (!offset) return;
         event.preventDefault();
@@ -39,8 +53,9 @@ export function useKeyboardMove(params: Params): void {
         invalidate();
     }
 
+    // While Cmd is held, macOS sends no keyup for the arrow, so the Cmd release commits.
     function onKeyUp(event: KeyboardEvent): void {
-        if (isArrowKey(event.key) || event.key === 'Control') commit();
+        if (isArrowKey(event.key) || isMoveModifierKey(event.key)) commit();
     }
 
     function commit(): void {

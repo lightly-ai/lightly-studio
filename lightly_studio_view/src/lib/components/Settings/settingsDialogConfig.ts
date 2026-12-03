@@ -86,7 +86,7 @@ export const staticPointCloudShortcuts: readonly StaticShortcutConfig[] = [
     {
         id: 'move-cuboid',
         label: 'Move selected cuboid 0.1 m (top, side, front)',
-        displayValue: 'Ctrl + ← / ↑ / → / ↓'
+        displayValue: 'Ctrl/Cmd + ← / ↑ / → / ↓'
     },
     { id: 'cancel-deselect', label: 'Cancel or deselect', displayValue: 'Escape' },
     { id: 'confirm-geometry', label: 'Confirm geometry field', displayValue: 'Enter' },

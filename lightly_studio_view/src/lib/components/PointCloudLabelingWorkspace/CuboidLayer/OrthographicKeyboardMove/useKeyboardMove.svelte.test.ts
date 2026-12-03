@@ -39,8 +39,12 @@ function setup(isActive = true) {
     }).unmount;
 }
 
-function press(type: 'keydown' | 'keyup', key: string, ctrlKey = true) {
-    const event = new KeyboardEvent(type, { key, ctrlKey, cancelable: true });
+function press(
+    type: 'keydown' | 'keyup',
+    key: string,
+    modifiers: KeyboardEventInit = { ctrlKey: true }
+) {
+    const event = new KeyboardEvent(type, { key, ...modifiers, cancelable: true });
     window.dispatchEvent(event);
     return event;
 }
@@ -64,9 +68,34 @@ describe('keyboard move', () => {
     it('commits when Ctrl is released before the arrow', () => {
         setup();
         press('keydown', 'ArrowUp');
-        press('keyup', 'Control', false);
+        press('keyup', 'Control', {});
         expect(object.position.y).toBeCloseTo(0.1);
         expect(callbacks.onTransformEnd).toHaveBeenCalledOnce();
+    });
+
+    it('moves with Cmd and commits when Cmd is released', () => {
+        setup();
+        press('keydown', 'ArrowUp', { metaKey: true });
+        expect(object.position.y).toBeCloseTo(0.1);
+        press('keyup', 'Meta', {});
+        expect(callbacks.onTransformEnd).toHaveBeenCalledOnce();
+    });
+
+    it('leaves the arrow keys to a focused slider', () => {
+        setup();
+        const slider = document.createElement('div');
+        slider.setAttribute('role', 'slider');
+        document.body.append(slider);
+        const event = new KeyboardEvent('keydown', {
+            key: 'ArrowUp',
+            ctrlKey: true,
+            cancelable: true,
+            bubbles: true
+        });
+        slider.dispatchEvent(event);
+        slider.remove();
+        expect(event.defaultPrevented).toBe(false);
+        expect(object.position.y).toBe(0);
     });
 
     it('ignores the shortcut in an inactive viewport', () => {
