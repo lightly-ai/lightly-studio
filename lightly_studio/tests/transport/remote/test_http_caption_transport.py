@@ -79,6 +79,23 @@ class TestHttpCaptionTransport:
             "/captions:delete",
         ]
 
+    def test_delete__duplicate_ids_in_two_batches(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        mocker.patch.object(http_caption_transport, "MAX_SAMPLE_IDS_PER_REQUEST", 2)
+        collection_id = create_collection(session=db_session).collection_id
+        captions = _create_captions(
+            session=db_session, collection_id=collection_id, texts=["a", "b", "c"]
+        )
+        a_id, b_id, c_id = caption_resolver.create_many(
+            session=db_session, parent_collection_id=collection_id, captions=captions
+        )
+        transport: CaptionTransport = HttpCaptionTransport(client=test_client)
+
+        transport.delete(caption_ids=[a_id, b_id, a_id, c_id])
+
+        assert caption_resolver.get_by_ids(session=db_session, sample_ids=[a_id, b_id, c_id]) == []
+
     def test_delete__not_found(self, test_client: TestClient) -> None:
         transport: CaptionTransport = HttpCaptionTransport(client=test_client)
 

@@ -63,7 +63,8 @@ class HttpCaptionTransport:
         Raises:
             ValueError: If a caption does not exist.
         """
-        for batch in batching.batched(items=caption_ids, batch_size=MAX_SAMPLE_IDS_PER_REQUEST):
+        unique_ids = list(dict.fromkeys(caption_ids))
+        for batch in batching.batched(items=unique_ids, batch_size=MAX_SAMPLE_IDS_PER_REQUEST):
             http_requests.post(
                 client=self._client,
                 path="/captions:delete",
