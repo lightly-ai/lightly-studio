@@ -539,21 +539,22 @@ Expected: FAIL, modules not found.
 - Modify: `lightly_studio_view/src/lib/contexts/SampleDetailsToolbar.svelte.ts` (`ToolbarStatus` gets `'polygon'`)
 - Modify: `lightly_studio_view/src/lib/components/SampleDetails/SampleDetailsToolbar/SampleDetailsToolbar.svelte`
 - Modify: `SampleDetailsImageContainer.svelte`, `SampleDetailsImageContainer.helpers.ts` (`getEditablePolygon` also for `'polygon'`)
-- Modify: `SampleDetailsPanel.svelte` (`handleDeleteKeyDown` also for `'polygon'`)
+- Modify: `SampleDetailsPanel.svelte` (`handleDeleteKeyDown` also for `'polygon'`; the reset on leaving edit mode checks `!$isEditingMode`, not the store object `!isEditingMode`, so it never ran)
 - Modify: `CHANGELOG.md`
 - Test: `SampleDetailsToolbar.test.ts`, `SampleDetailsImageContainer.helpers.test.ts`, `SampleDetailsImageContainer.test.ts`
 
 **Interfaces:**
 - Toolbar item after the bounding box: `{ id: 'polygon', label: 'Polygon tool', icon: Pentagon /* '@lucide/svelte/icons/pentagon' */, shortcut: $settingsStore.key_toolbar_polygon, action: 'draw', visible: !isOnAnnotationDetailsView, disabledReason: createToolDisabledReason }`; `'polygon'` joins `CREATE_TOOLS`.
 - `activatePolygon()`: `setStatus('polygon')`, `setAnnotationType(AnnotationType.POLYGON)`, keep `annotationId` if the selected annotation is a polygon, else `setAnnotationId(null)`; `setLastCreatedAnnotationId(null)`.
-- Status effect: cancel the draft (`usePolygonDraft().cancel()`) whenever the status is not `'polygon'` and not (`'drag'` with `panFrom === 'polygon'`), and when edit mode ends (the panel's reset of the status on leaving edit mode checks the store object, not its value, so it never runs).
+- Status effect, in the container: cancel the draft (`usePolygonDraft().cancel()`) whenever the status is not `'polygon'` and not (`'drag'` with `panFrom === 'polygon'`). Leaving edit mode resets the status to `'cursor'` (fixed panel reset), so it cancels the draft too. The effect must not live in the toolbar: the toolbar unmounts when edit mode ends, before it would see the reset, and the kept draft would keep `isDrawing` true and the frame arrows blocked outside edit mode.
 - Container: `$effect(() => setIsDrawing($draft !== null))`, so a Space pan keeps the arrows blocked. `isPanEnabled` gets the status and ignores `isDrawing` for `'drag'`: `isDrawing` now stays `true` during a Space pan, and it would block the pan itself. Crosshair lines also for `'polygon'`; mounts `PolygonDrawLayer` for status `'polygon'` (not on the annotation details view); the edit layer stays above it with `isInteractive = !$draft`.
-- Changelog: `- Draw polygons with the new Polygon tool (P): click to place vertices or drag to trace, Enter or a click on the first vertex to close, Backspace to remove the last vertex.`
+- Changelog: `- Draw polygons with the new Polygon tool (P): click to place vertices or drag to trace, Enter or a click on the first vertex to close, Backspace to remove the last vertex.` And under Fixed: `- Leaving edit mode in the detail view resets the tool to the selection tool.`
 
 - [ ] **Step 1: Write the failing tests**
-  - toolbar: `P activates the Polygon tool`; `the Polygon tool keeps a selected polygon`; `the Polygon tool clears a selected box`; `switching to the Drag button cancels the draft`; `a Space pan keeps the draft` (status `'drag'` with `panFrom: 'polygon'` → draft unchanged).
+  - toolbar: `P activates the Polygon tool`; `the Polygon tool keeps a selected polygon`; `the Polygon tool clears a selected box`.
+  - container: `switching to the Drag button cancels the draft`; `a Space pan keeps the draft` (status `'drag'` with `panFrom: 'polygon'` → draft unchanged).
   - helper: `getEditablePolygon` returns the polygon for `'polygon'`; `isPanEnabled` is true for `'drag'` while drawing, false for `'polygon'` while drawing.
-  - toolbar: `leaving edit mode cancels the draft`.
+  - panel: `leaving edit mode resets the tool to the cursor` (in `SampleDetailsPanel.test.ts`, for the box tool too); container: `leaving edit mode cancels the draft and isDrawing becomes false`.
   - container: with status `'polygon'` and a selected polygon, both the draw rect and the vertex handles render; with a draft, the edit layer has `pointer-events="none"`; `isDrawing stays true during a Space pan` (status `'drag'`, `panFrom: 'polygon'`, draft exists).
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Check in the app**: draw by clicks and by tracing, close both ways, Space pan mid-draft, Esc, Backspace, class picker without a sticky class, undo/redo the create; a video frame, where the arrows are blocked while drawing.
