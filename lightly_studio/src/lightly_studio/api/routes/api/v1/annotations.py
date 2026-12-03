@@ -1,4 +1,4 @@
-"""v1 routes to add annotations to samples."""
+"""v1 routes to add annotations to samples and to delete annotations."""
 
 from __future__ import annotations
 
@@ -10,13 +10,14 @@ from sqlmodel import Session
 
 from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
-from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED
+from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED, HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate
 from lightly_studio.models.annotation.annotation_requests import (
     AnnotationCreateRequest,
     AnnotationCreateResponse,
+    AnnotationDeleteRequest,
 )
 from lightly_studio.resolvers import annotation_label_resolver, object_track_resolver
 from lightly_studio.services import annotations_service
@@ -55,6 +56,16 @@ def v1_create_annotations(
         covered_sample_ids=request.covered_sample_ids,
     )
     return AnnotationCreateResponse(annotation_ids=annotation_ids)
+
+
+@annotations_router.post(
+    "/annotations:delete",
+    status_code=HTTP_STATUS_NO_CONTENT,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
+)
+def v1_delete_annotations(session: SessionDep, request: AnnotationDeleteRequest) -> None:
+    """Delete annotations by ID. Delete nothing and give status 404 if an annotation is missing."""
+    annotations_service.delete_annotations(session=session, annotation_ids=request.annotation_ids)
 
 
 def _validate_labels_in_dataset(

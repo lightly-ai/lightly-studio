@@ -15,6 +15,7 @@ from lightly_studio.transport.annotation_transport import AnnotationTransport
 from lightly_studio.transport.remote import http_annotation_transport, http_requests
 from lightly_studio.transport.remote.http_annotation_transport import HttpAnnotationTransport
 from tests.helpers_resolvers import (
+    create_annotation,
     create_annotation_label,
     create_collection,
     create_image,
@@ -150,10 +151,59 @@ class TestHttpAnnotationTransport:
         with pytest.raises(NotImplementedError):
             transport.update_polygons(annotation_id=uuid.uuid4(), polygons=[])
 
-    def test_delete(self) -> None:
-        transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
+    def test_delete__in_batches(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        mocker.patch.object(http_annotation_transport, "MAX_ANNOTATIONS_PER_REQUEST", 1)
+        collection_id = create_collection(session=db_session).collection_id
+        image = create_image(session=db_session, collection_id=collection_id)
+        label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+        annotation_ids = [
+            create_annotation(
+                session=db_session,
+                collection_id=collection_id,
+                sample_id=image.sample_id,
+                annotation_label_id=label.annotation_label_id,
+            ).sample_id
+            for _ in range(2)
+        ]
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
+        post_spy = mocker.spy(http_requests, "post")
 
-        with pytest.raises(NotImplementedError):
+        transport.delete(annotation_ids=annotation_ids)
+
+        assert (
+            annotation_resolver.get_by_ids(session=db_session, annotation_ids=annotation_ids) == []
+        )
+        assert post_spy.call_count == 2
+
+    def test_delete__repeated_id(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        mocker.patch.object(http_annotation_transport, "MAX_ANNOTATIONS_PER_REQUEST", 1)
+        collection_id = create_collection(session=db_session).collection_id
+        image = create_image(session=db_session, collection_id=collection_id)
+        label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+        annotation_id = create_annotation(
+            session=db_session,
+            collection_id=collection_id,
+            sample_id=image.sample_id,
+            annotation_label_id=label.annotation_label_id,
+        ).sample_id
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
+        post_spy = mocker.spy(http_requests, "post")
+
+        transport.delete(annotation_ids=[annotation_id, annotation_id])
+
+        assert (
+            annotation_resolver.get_by_ids(session=db_session, annotation_ids=[annotation_id]) == []
+        )
+        post_spy.assert_called_once()
+
+    def test_delete__not_found(self, test_client: TestClient) -> None:
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
+
+        with pytest.raises(httpx.HTTPStatusError):
             transport.delete(annotation_ids=[uuid.uuid4()])
 
     def test_delete_empty_object_tracks(self) -> None:
