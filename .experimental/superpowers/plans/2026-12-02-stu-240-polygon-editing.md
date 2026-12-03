@@ -279,7 +279,7 @@ Expected: FAIL, modules not found.
   /** true while any polygon save is queued or running. */
   export const hasPendingPolygonSaves: Readable<boolean>;
   ```
-  The queue and `pendingIds` are module-level, keyed by annotation ID, so the edit layer and the draw layer share them.
+  The queue, `pendingIds` and `savedParts` are module-level, keyed by annotation ID, so the edit layer and the draw layer share them.
   Each save, in order: `updateAnnotations([{ annotation_id: annotationIds.resolve(annotationId), collection_id, polygons: next }])`, then `addPolygonUpdateToUndoStack` (description `Add polygon part` for `add_part`, else `Edit polygon`; `updateAnnotation` is `updateAnnotations` with `[input]` and the options, then sets `savedParts` to `input.polygons`, then `refetch`), then `trackEvent('polygon_edited', { collection_id, edit })`, then sets `savedParts` to `next`, then `refetch()`. On error: `toast.error('Failed to save the polygon. Please try again.')`, no undo entry, no event, resolve `false`. A failed save also cancels the saves queued behind it for the same annotation: they were built on its parts, so they would record unsaved parts as their undo state. They resolve `false` without a request. Must be called during component init (it uses TanStack hooks).
   Undo and redo wait for the saves: `useEditModeControls`'s `isBusy` becomes `derived([runningStep, hasPendingPolygonSaves], ...)`. A pending save has not added its undo entry yet, so an undo then would undo the wrong step. The undo control is disabled for the save's duration, as it is while a step runs.
 
@@ -569,13 +569,14 @@ Expected: FAIL, modules not found.
 **Interfaces:**
 - Toolbar item after the bounding box: `{ id: 'polygon', label: 'Polygon tool', icon: Pentagon /* '@lucide/svelte/icons/pentagon' */, shortcut: $settingsStore.key_toolbar_polygon, action: 'draw', visible: !isOnAnnotationDetailsView, disabledReason: createToolDisabledReason }`; `'polygon'` joins `CREATE_TOOLS`.
 - `activatePolygon()`: `setStatus('polygon')`, `setAnnotationType(AnnotationType.POLYGON)`, keep `annotationId` if the selected annotation is a polygon, else `setAnnotationId(null)`; `setLastCreatedAnnotationId(null)`.
-- Status effect: cancel the draft (`usePolygonDraft().cancel()`) whenever the status is not `'polygon'` and not (`'drag'` with `panFrom === 'polygon'`).
-- Container: `$effect(() => setIsDrawing($draft !== null))`, so a Space pan keeps the arrows blocked; crosshair lines also for `'polygon'`; mounts `PolygonDrawLayer` for status `'polygon'` (not on the annotation details view); the edit layer stays above it with `isInteractive = !$draft`.
+- Status effect: cancel the draft (`usePolygonDraft().cancel()`) whenever the status is not `'polygon'` and not (`'drag'` with `panFrom === 'polygon'`), and when edit mode ends (the panel's reset of the status on leaving edit mode checks the store object, not its value, so it never runs).
+- Container: `$effect(() => setIsDrawing($draft !== null))`, so a Space pan keeps the arrows blocked. `isPanEnabled` gets the status and ignores `isDrawing` for `'drag'`: `isDrawing` now stays `true` during a Space pan, and it would block the pan itself. Crosshair lines also for `'polygon'`; mounts `PolygonDrawLayer` for status `'polygon'` (not on the annotation details view); the edit layer stays above it with `isInteractive = !$draft`.
 - Changelog: `- Draw polygons with the new Polygon tool (P): click to place vertices or drag to trace, Enter or a click on the first vertex to close, Backspace to remove the last vertex.`
 
 - [ ] **Step 1: Write the failing tests**
   - toolbar: `P activates the Polygon tool`; `the Polygon tool keeps a selected polygon`; `the Polygon tool clears a selected box`; `switching to the Drag button cancels the draft`; `a Space pan keeps the draft` (status `'drag'` with `panFrom: 'polygon'` → draft unchanged).
-  - helper: `getEditablePolygon` returns the polygon for `'polygon'`.
+  - helper: `getEditablePolygon` returns the polygon for `'polygon'`; `isPanEnabled` is true for `'drag'` while drawing, false for `'polygon'` while drawing.
+  - toolbar: `leaving edit mode cancels the draft`.
   - container: with status `'polygon'` and a selected polygon, both the draw rect and the vertex handles render; with a draft, the edit layer has `pointer-events="none"`; `isDrawing stays true during a Space pan` (status `'drag'`, `panFrom: 'polygon'`, draft exists).
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Check in the app**: draw by clicks and by tracing, close both ways, Space pan mid-draft, Esc, Backspace, class picker without a sticky class, undo/redo the create; a video frame, where the arrows are blocked while drawing.
@@ -591,7 +592,7 @@ Expected: FAIL, modules not found.
 - Modify: `PolygonDrawLayer/usePolygonDraft.ts` (Shift state), `PolygonDrawLayer/polygonDraft.ts` (target helper), `PolygonDrawLayer/PolygonDrawLayer.svelte`
 - Modify: `SampleDetailsImageContainer.svelte`, `SampleDetailsImageContainer.helpers.ts` (highlight helper)
 - Modify: `CHANGELOG.md`
-- Test: `polygonDraft.test.ts`, `PolygonDrawLayer.test.ts`, `SampleDetailsImageContainer.helpers.test.ts`
+- Test: `polygonDraft.test.ts`, `PolygonDrawLayer.test.ts`, `SampleDetailsImageContainer.helpers.test.ts`, `SampleDetailsImageContainer.test.ts`
 
 **Interfaces:**
 - Produces:
@@ -615,12 +616,13 @@ Expected: FAIL, modules not found.
   `getAnnotationHighlight`: the add-part target → `'active'`; else drawing or a target exists → `'disabled'`; else today's rule. It replaces the inline highlight expression and `determineHighlightForAnnotation`.
   Draw layer: a draft started while the target exists stores `addPartTo` and doesn't deselect. Preview and cursor: the target's class color (`getAnnotationColors` from Task 3.4), cursor `copy` while a target exists (before the first click too). Close with `addPartTo` is ignored while an undo or redo runs (`runningStep !== null`), as in the edit layer; the draft stays. Else: target still in `sample.annotations` → `previous = getLatestParts(annotationId, target.polygon_details.polygons)`, so a pending edit-layer save is kept, then `save({ annotationId, previous, next: [...previous, vertices], edit: 'add_part' })` via `usePolygonSave` and keep it selected at the annotation level; target gone (undo deleted it) → drop the draft with `toast.error('The polygon was deleted. Draw the part again.')`. No `annotation_draw_started` for parts.
   The edit layer's `isInteractive` becomes `!$draft && !addPartTargetId`.
+  The container hides the annotation with `annotationId` while `isDrawing` (for the mask preview). That rule skips polygons: during a Space pan with a part draft, the edit layer is not mounted, and the target must stay visible.
   Changelog: `- Hold Shift and draw on a selected polygon to add a part to it.`
 
 - [ ] **Step 1: Write the failing tests**
   - `getAddPartTarget`: Shift + selected polygon → its ID; Shift + selected box → `null`; Shift + selected locked polygon → `null`; a draft's `addPartTo` wins after Shift is released.
   - `getAnnotationHighlight`: target `'active'`, others `'disabled'`; no target and not drawing → today's rule.
-  - draw layer: `Shift + three clicks + Enter saves the polygon with one more part` (`save` with `edit: 'add_part'`, `next.length === previous.length + 1`, `createAnnotation` not called); `adding a part keeps the polygon selected`; `the cursor is copy while Shift is held over a selected polygon`; `a part whose polygon was deleted is dropped with the toast`; `Enter during an undo keeps the part draft and saves nothing`; `adding a part keeps a pending vertex edit` (`getLatestParts` returns the edited parts → `previous` equals them).
+  - draw layer: `Shift + three clicks + Enter saves the polygon with one more part` (`save` with `edit: 'add_part'`, `next.length === previous.length + 1`, `createAnnotation` not called); `adding a part keeps the polygon selected`; `the cursor is copy while Shift is held over a selected polygon`; `a part whose polygon was deleted is dropped with the toast`; `Enter during an undo keeps the part draft and saves nothing`; `the add-part target stays visible during a Space pan` (container test); `adding a part keeps a pending vertex edit` (`getLatestParts` returns the edited parts → `previous` equals them).
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Check in the app**: Shift-hover fades the others before the first click, add a part, undo removes only that part, redo adds it again.
 - [ ] **Step 6: Commit** — `feat: add a part to a polygon with Shift + draw`
