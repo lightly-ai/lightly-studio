@@ -13,6 +13,7 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
+from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     annotation_resolver,
@@ -134,6 +135,36 @@ def test_v1_create_annotations__object_track_not_in_dataset(
     response = test_client.post(
         f"/api/v1/collections/{collection_id}/annotations:create",
         json={"annotations": [annotation]},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    annotations = annotation_resolver.get_all_by_parent_sample_ids(
+        session=db_session, parent_sample_ids=[image.sample_id]
+    )
+    assert annotations == []
+
+
+def test_v1_create_annotations__source_name_of_other_sample_type(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    collection_resolver.get_or_create_child_collection(
+        session=db_session,
+        collection_id=collection_id,
+        sample_type=SampleType.VIDEO_FRAME,
+        name="frames",
+    )
+    annotation = {
+        "annotation_label_id": str(label.annotation_label_id),
+        "annotation_type": "classification",
+        "parent_sample_id": str(image.sample_id),
+    }
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/annotations:create",
+        json={"annotations": [annotation], "collection_name": "frames"},
     )
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST

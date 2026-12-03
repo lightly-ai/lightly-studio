@@ -30,20 +30,26 @@ def get_or_create_child_collection(
         The uuid of the child collection.
 
     Raises:
-        ValueError: If multiple child collections with the given sample type exist.
+        ValueError: If multiple child collections with the given sample type exist, or if the
+            child with the name has a different sample type.
     """
     collection = collection_resolver.get_by_id(session=session, collection_id=collection_id)
     if collection is None:
         raise ValueError(f"Collection with id {collection_id} not found.")
 
     child_collection_name = name or sample_type.value.lower()
-    child_collection_id = collection_resolver.get_by_name(
+    existing_child = collection_resolver.get_table_by_name(
         session=session,
         name=child_collection_name,
         parent_collection_id=collection_id,
     )
-    if child_collection_id is not None:
-        return child_collection_id
+    if existing_child is not None:
+        if existing_child.sample_type != sample_type:
+            raise ValueError(
+                f"Collection '{child_collection_name}' has sample type"
+                f" {existing_child.sample_type.value}, not {sample_type.value}."
+            )
+        return existing_child.collection_id
 
     # No child collection with the given sample type found, create one.
     child_collection = collection_resolver.create(

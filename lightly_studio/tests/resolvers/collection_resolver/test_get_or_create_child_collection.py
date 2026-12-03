@@ -85,6 +85,30 @@ def test_get_or_create_child_collection__existing_non_video_frame_collection_chi
     assert collections[2].collection_id == video_frames_collection_id
 
 
+def test_get_or_create_child_collection__name_of_other_sample_type(
+    db_session: Session,
+) -> None:
+    video_collection = collection_resolver.create(
+        session=db_session, collection=CollectionCreate(name="videos", sample_type=SampleType.VIDEO)
+    )
+    collection_resolver.create(
+        session=db_session,
+        collection=CollectionCreate(
+            name="frames",
+            sample_type=SampleType.VIDEO_FRAME,
+            parent_collection_id=video_collection.collection_id,
+        ),
+    )
+
+    with pytest.raises(ValueError, match="'frames' has sample type video_frame, not annotation"):
+        collection_resolver.get_or_create_child_collection(
+            session=db_session,
+            collection_id=video_collection.collection_id,
+            sample_type=SampleType.ANNOTATION,
+            name="frames",
+        )
+
+
 def test_get_or_create_child_collection__non_existent(
     db_session: Session,
 ) -> None:
