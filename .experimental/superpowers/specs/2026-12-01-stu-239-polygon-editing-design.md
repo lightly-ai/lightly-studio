@@ -25,7 +25,7 @@ A new "Polygon tool", shortcut `p`.
 - Backspace removes the last vertex, Esc cancels.
 - Closing creates the annotation. Its class comes as for boxes: the sticky class, or else a class
   picked at the polygon.
-- The unfinished polygon survives panning with Space. Switching tools or changing the sample cancels it. Frame
+- The unfinished polygon survives panning with Space. Switching tools cancels it. Frame
   navigation is blocked while drawing.
 
 **Add a part:** Shift + draw on a selected polygon adds a part, with the polygon's class and
@@ -46,6 +46,8 @@ From coarse to fine. Esc goes up one level before it closes the annotation card 
 2. **Part:** click one of its parts again. The other parts get a faint fill (15 %). A click on the
    selected part selects the whole polygon again. A polygon with one part has no part level.
 3. **Vertex:** click a vertex.
+
+Panning with Space keeps the selection. Deselecting the polygon drops the part or vertex selection.
 
 A part is a selection level, not a modifier key, so the highlight shows what will move or be
 deleted. It also makes deleting a part fast: removing a 40-vertex part vertex by vertex is too slow.
