@@ -296,17 +296,15 @@
                     >
                         {#snippet overlay()}
                             {#if $currentFrame && videoWidth > 0}
-                                <div class="pointer-events-none absolute inset-0">
-                                    <VideoFrameAnnotationItem
-                                        width={videoWidth}
-                                        height={videoHeight}
-                                        sample={$currentFrame}
-                                        showLabel={true}
-                                        sampleWidth={$currentFrame.width}
-                                        sampleHeight={$currentFrame.height}
-                                        {prerenderedAnnotations}
-                                    />
-                                </div>
+                                <VideoFrameAnnotationItem
+                                    width={videoWidth}
+                                    height={videoHeight}
+                                    sample={$currentFrame}
+                                    showLabel={true}
+                                    sampleWidth={$currentFrame.width}
+                                    sampleHeight={$currentFrame.height}
+                                    {prerenderedAnnotations}
+                                />
                             {/if}
                         {/snippet}
                     </VideoPlayer>

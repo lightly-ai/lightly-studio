@@ -86,7 +86,9 @@
 
         /**
          * Content drawn over the video, for example annotations. It is inside the
-         * fullscreen element, so it stays visible in fullscreen.
+         * fullscreen element, so it stays visible in fullscreen. Its layer covers the
+         * video box and lets clicks through; interactive content must set
+         * `pointer-events-auto`.
          */
         overlay?: Snippet;
     }
@@ -212,7 +214,11 @@
             }}
             onclick={playback.togglePlay}
         ></video>
-        {@render overlay?.()}
+        {#if overlay}
+            <div class="pointer-events-none absolute inset-0">
+                {@render overlay()}
+            </div>
+        {/if}
         {#if sourceLoadError}
             <div
                 role="status"
