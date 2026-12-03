@@ -13,6 +13,8 @@
     import SceneUpdateFileFields from './SceneUpdateFileFields/SceneUpdateFileFields.svelte';
     import SceneUpdateS3Write from './SceneUpdateS3Write/SceneUpdateS3Write.svelte';
     import { isValidSuffix } from './sceneUpdateFileOptions';
+    import useAuth from '$lib/hooks/useAuth/useAuth';
+    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
 
     interface Props {
         /** The ID of the collection the export runs on. */
@@ -24,6 +26,10 @@
     }
 
     let { collectionId, scope, onDownloadClick }: Props = $props();
+
+    const { user } = useAuth();
+    // Writing to S3 is editor-only in enterprise. The download is open to every role.
+    const canWriteToCloud = $derived(hasMinimumRole(user?.role, 'editor'));
 
     const optionsQuery = createQuery(() =>
         exportCollectionSceneUpdateOptionsOptions({
@@ -124,29 +130,39 @@
         {/if}
     </div>
 
-    <Tabs.Root value="local" class="mt-6">
-        <FormField label="Destination">
-            <Tabs.List class="grid w-full grid-cols-2">
-                <Tabs.Trigger value="local">Local</Tabs.Trigger>
-                <Tabs.Trigger value="cloud" data-testid="scene-update-cloud-tab">
-                    Cloud (S3)
-                </Tabs.Trigger>
-            </Tabs.List>
-        </FormField>
-        <Tabs.Content value="local">
-            <ExportDownloadButton
-                isLoading={$isLoading}
-                disabled={!canExport}
-                errorMessage={$errorMessage}
-                onclick={() => {
-                    onDownloadClick?.();
-                    handleDownload();
-                }}
-                testId="scene-update-download-button"
-            />
-        </Tabs.Content>
-        <Tabs.Content value="cloud">
-            <SceneUpdateS3Write {collectionId} {canExport} {requestBody} />
-        </Tabs.Content>
-    </Tabs.Root>
+    {#snippet downloadButton()}
+        <ExportDownloadButton
+            isLoading={$isLoading}
+            disabled={!canExport}
+            errorMessage={$errorMessage}
+            onclick={() => {
+                onDownloadClick?.();
+                handleDownload();
+            }}
+            testId="scene-update-download-button"
+        />
+    {/snippet}
+
+    {#if canWriteToCloud}
+        <Tabs.Root value="local" class="mt-6">
+            <FormField label="Destination">
+                <Tabs.List class="grid w-full grid-cols-2">
+                    <Tabs.Trigger value="local">Local</Tabs.Trigger>
+                    <Tabs.Trigger value="cloud" data-testid="scene-update-cloud-tab">
+                        Cloud (S3)
+                    </Tabs.Trigger>
+                </Tabs.List>
+            </FormField>
+            <Tabs.Content value="local">
+                {@render downloadButton()}
+            </Tabs.Content>
+            <Tabs.Content value="cloud">
+                <SceneUpdateS3Write {collectionId} {canExport} {requestBody} />
+            </Tabs.Content>
+        </Tabs.Root>
+    {:else}
+        <div class="mt-6">
+            {@render downloadButton()}
+        </div>
+    {/if}
 </div>

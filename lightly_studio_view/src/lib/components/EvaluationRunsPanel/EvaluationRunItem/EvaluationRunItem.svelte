@@ -10,6 +10,8 @@
     import EvaluationRunStaleSection from './EvaluationRunStaleSection/EvaluationRunStaleSection.svelte';
     import EditEvaluationDialog from '../EditEvaluationDialog/EditEvaluationDialog.svelte';
     import DeleteEvaluationRun from '../DeleteEvaluationRun/DeleteEvaluationRun.svelte';
+    import useAuth from '$lib/hooks/useAuth/useAuth';
+    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
 
     let editing = $state(false);
     const duration = 300; // in ms
@@ -26,6 +28,10 @@
     }
 
     const { datasetId, run, expanded, onToggle }: Props = $props();
+
+    const { user } = useAuth();
+    // Editing and deleting a run are editor-only in enterprise.
+    const canEdit = $derived(!!datasetId && hasMinimumRole(user?.role, 'editor'));
 </script>
 
 <li class="relative rounded-md border border-border bg-background">
@@ -67,7 +73,7 @@
             />
         </div>
     </button>
-    {#if datasetId}
+    {#if canEdit && datasetId}
         <div class="absolute right-1 top-1 text-muted-foreground">
             <DeleteEvaluationRun {datasetId} run={{ id: run.id, name: run.name }} />
         </div>
@@ -79,13 +85,13 @@
             data-testid="evaluation-run-details"
             transition:slide={{ duration }}
         >
-            {#if run.stale_since !== null && datasetId}
+            {#if run.stale_since !== null && canEdit}
                 <EvaluationRunStaleSection />
             {/if}
 
             <EvaluationRunConfiguration
                 configuration={run.evaluation_run_configuration}
-                onEdit={datasetId ? () => (editing = true) : undefined}
+                onEdit={canEdit ? () => (editing = true) : undefined}
             />
 
             <EvaluationRunConfusionMatrixSection
@@ -96,6 +102,6 @@
     {/if}
 </li>
 
-{#if editing && datasetId}
+{#if editing && canEdit && datasetId}
     <EditEvaluationDialog {datasetId} {run} onClose={() => (editing = false)} />
 {/if}

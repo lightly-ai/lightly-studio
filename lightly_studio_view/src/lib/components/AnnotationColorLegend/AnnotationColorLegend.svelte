@@ -3,6 +3,8 @@
     import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
     import { getColorByLabel } from '$lib/utils';
     import { ColorPicker } from '../ui/color-picker';
+    import useAuth from '$lib/hooks/useAuth/useAuth';
+    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
 
     const {
         labelName,
@@ -15,6 +17,10 @@
         selected: boolean;
         testId?: string;
     } = $props();
+
+    const { user } = useAuth();
+    // Changing a class color is editor-only in enterprise. Others see the color only.
+    const canChangeColor = $derived(hasMinimumRole(user?.role, 'editor'));
 
     const { customLabelColorsStore } = useCustomLabelColors();
     const { saveClassColor } = useSaveAnnotationClassColor();
@@ -37,26 +43,31 @@
     });
 </script>
 
+{#snippet swatch(cursorClass: string)}
+    <div
+        class={`${className} ${cursorClass} rounded-sm border`}
+        style={`
+            border-color: ${colorInfos[labelName]?.borderColor ?? getColorByLabel(labelName).color};
+            background-color: ${
+                colorInfos[labelName]?.backgroundColor ??
+                getColorByLabel(labelName, selected ? 1 : 0.4).color
+            };
+        `}
+    ></div>
+{/snippet}
+
 <div class="color-picker-container" data-testid={testId}>
-    <ColorPicker
-        initialColor={picker.initialColor}
-        initialAlpha={picker.initialAlpha}
-        triggerLabel={`Change the color of ${labelName}`}
-        onChange={picker.setColor}
-        onClose={picker.finishColorChange}
-    >
-        <div
-            class={`${className} cursor-pointer rounded-sm border`}
-            style={`
-                                    border-color: ${
-                                        colorInfos[labelName]?.borderColor ??
-                                        getColorByLabel(labelName).color
-                                    };
-                                    background-color: ${
-                                        colorInfos[labelName]?.backgroundColor ??
-                                        getColorByLabel(labelName, selected ? 1 : 0.4).color
-                                    };
-                                `}
-        ></div>
-    </ColorPicker>
+    {#if canChangeColor}
+        <ColorPicker
+            initialColor={picker.initialColor}
+            initialAlpha={picker.initialAlpha}
+            triggerLabel={`Change the color of ${labelName}`}
+            onChange={picker.setColor}
+            onClose={picker.finishColorChange}
+        >
+            {@render swatch('cursor-pointer')}
+        </ColorPicker>
+    {:else}
+        {@render swatch('')}
+    {/if}
 </div>

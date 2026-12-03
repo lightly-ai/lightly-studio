@@ -4,6 +4,8 @@
     import X from '@lucide/svelte/icons/x';
     import { Button, PanelTitleBar, Spinner, Typography } from '$lib/components';
     import { usePostHog } from '$lib/hooks';
+    import useAuth from '$lib/hooks/useAuth/useAuth';
+    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
 
     import EvaluationRunItem from './EvaluationRunItem/EvaluationRunItem.svelte';
     import TriggerEvaluationDialog from './TriggerEvaluationDialog/TriggerEvaluationDialog.svelte';
@@ -35,7 +37,11 @@
 
     const { trackEvent } = usePostHog();
 
-    const canTrigger = $derived(!!datasetId && !!collectionId);
+    const { user } = useAuth();
+    // Evaluation writes are editor-only in enterprise. Without a role (OSS) they are allowed.
+    const canTrigger = $derived(
+        !!datasetId && !!collectionId && hasMinimumRole(user?.role, 'editor')
+    );
     let dialogOpen = $state(false);
 
     let expandedRunId = $state<string | null>(null);
