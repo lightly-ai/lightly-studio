@@ -12,9 +12,11 @@ from lightly_studio.api.routes.api.v1 import (
     samples,
     tags,
 )
+from lightly_studio.api.routes.api.v1 import annotations as annotations_routes
 
 v1_router = APIRouter(prefix="/v1", tags=["v1"])
 v1_router.include_router(annotation_labels.annotation_labels_router)
+v1_router.include_router(annotations_routes.annotations_router)
 v1_router.include_router(captions.captions_router)
 v1_router.include_router(collections.collections_router)
 v1_router.include_router(exports.exports_router)

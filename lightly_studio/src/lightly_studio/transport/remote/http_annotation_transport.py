@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import itertools
 from collections.abc import Sequence
 from uuid import UUID
 
 import httpx
 
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationView
+from lightly_studio.models.annotation.annotation_requests import (
+    MAX_ANNOTATIONS_PER_REQUEST,
+    AnnotationCreateRequest,
+    AnnotationCreateResponse,
+)
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.annotation.polygon import Polygons
 from lightly_studio.models.annotation_label import (
@@ -16,6 +22,7 @@ from lightly_studio.models.annotation_label import (
     AnnotationLabelGetOrCreateResponse,
     AnnotationLabelView,
 )
+from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
 from lightly_studio.transport.remote import http_requests
 from lightly_studio.utils import batching
@@ -67,8 +74,34 @@ class HttpAnnotationTransport:
         collection_name: str | None,
         covered_sample_ids: Sequence[UUID],
     ) -> list[UUID]:
-        """Add annotations to samples. Not supported over HTTP yet."""
-        raise NotImplementedError("Adding annotations over HTTP is not supported yet.")
+        """Add annotations to samples. Mark the evaluation runs of their source stale.
+
+        A failed batch keeps the annotations of the earlier batches.
+        """
+        annotation_batches = batching.batched(
+            items=annotations, batch_size=MAX_ANNOTATIONS_PER_REQUEST
+        )
+        covered_batches = batching.batched(
+            items=covered_sample_ids, batch_size=MAX_SAMPLE_IDS_PER_REQUEST
+        )
+        batch_pairs: list[tuple[list[AnnotationCreate], list[UUID]]] = list(
+            itertools.zip_longest(annotation_batches, covered_batches, fillvalue=[])
+        )
+        annotation_ids: list[UUID] = []
+        # One request without annotations still creates the annotation collection.
+        for annotation_batch, covered_batch in batch_pairs or [([], [])]:
+            request = AnnotationCreateRequest(
+                annotations=annotation_batch,
+                collection_name=collection_name,
+                covered_sample_ids=covered_batch,
+            )
+            body = http_requests.post(
+                client=self._client,
+                path=f"/collections/{parent_collection_id}/annotations:create",
+                body=request.model_dump(mode="json"),
+            )
+            annotation_ids.extend(AnnotationCreateResponse.model_validate(body).annotation_ids)
+        return annotation_ids
 
     def update_bounding_box(
         self, annotation_id: UUID, bounding_box: BoundingBoxCoordinates

@@ -1,0 +1,93 @@
+"""v1 routes to add annotations to samples."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from uuid import UUID
+
+from fastapi import APIRouter, Depends
+from sqlmodel import Session
+
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED
+from lightly_studio.api.routes.api.v1 import collections
+from lightly_studio.database.db_manager import SessionDep
+from lightly_studio.models.annotation.annotation_base import AnnotationCreate
+from lightly_studio.models.annotation.annotation_requests import (
+    AnnotationCreateRequest,
+    AnnotationCreateResponse,
+)
+from lightly_studio.resolvers import annotation_label_resolver, object_track_resolver
+from lightly_studio.services import annotations_service
+
+annotations_router = APIRouter()
+
+
+@annotations_router.post(
+    "/collections/{collection_id}/annotations:create",
+    status_code=HTTP_STATUS_CREATED,
+    response_model=AnnotationCreateResponse,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
+)
+def v1_create_annotations(
+    session: SessionDep, collection_id: UUID, request: AnnotationCreateRequest
+) -> AnnotationCreateResponse:
+    """Add annotations to samples of a collection. Mark the evaluation runs of the source stale."""
+    collection = collections.get_collection(session=session, collection_id=collection_id)
+    parent_sample_ids = [annotation.parent_sample_id for annotation in request.annotations]
+    collections.validate_samples_in_collection(
+        session=session,
+        collection_id=collection_id,
+        sample_ids=parent_sample_ids + request.covered_sample_ids,
+    )
+    _validate_labels_in_dataset(
+        session=session, dataset_id=collection.dataset_id, annotations=request.annotations
+    )
+    _validate_object_tracks_in_dataset(
+        session=session, dataset_id=collection.dataset_id, annotations=request.annotations
+    )
+    annotation_ids = annotations_service.create_annotations(
+        session=session,
+        parent_collection_id=collection_id,
+        annotations=request.annotations,
+        collection_name=request.collection_name,
+        covered_sample_ids=request.covered_sample_ids,
+    )
+    return AnnotationCreateResponse(annotation_ids=annotation_ids)
+
+
+def _validate_labels_in_dataset(
+    session: Session, dataset_id: UUID, annotations: Sequence[AnnotationCreate]
+) -> None:
+    """Make sure that all annotation classes exist and are in the dataset.
+
+    Raises:
+        ValueError: If an annotation class does not exist or is in a different dataset.
+    """
+    label_ids = list(dict.fromkeys(annotation.annotation_label_id for annotation in annotations))
+    labels = annotation_label_resolver.get_by_ids(session=session, ids=label_ids)
+    has_all_labels = len(labels) == len(label_ids)
+    if not has_all_labels or any(label.dataset_id != dataset_id for label in labels):
+        raise ValueError("An annotation class does not exist or is not in the dataset.")
+
+
+def _validate_object_tracks_in_dataset(
+    session: Session, dataset_id: UUID, annotations: Sequence[AnnotationCreate]
+) -> None:
+    """Make sure that all object tracks exist and are in the dataset.
+
+    Raises:
+        ValueError: If an object track does not exist or is in a different dataset.
+    """
+    track_ids = list(
+        dict.fromkeys(
+            annotation.object_track_id
+            for annotation in annotations
+            if annotation.object_track_id is not None
+        )
+    )
+    tracks = object_track_resolver.get_by_ids(session=session, object_track_ids=track_ids)
+    has_all_tracks = len(tracks) == len(track_ids)
+    if not has_all_tracks or any(track.dataset_id != dataset_id for track in tracks):
+        raise ValueError("An object track does not exist or is not in the dataset.")

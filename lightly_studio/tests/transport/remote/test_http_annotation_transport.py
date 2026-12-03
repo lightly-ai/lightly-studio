@@ -8,11 +8,17 @@ from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
+from lightly_studio.resolvers import annotation_resolver, collection_resolver
 from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
 from lightly_studio.transport.annotation_transport import AnnotationTransport
 from lightly_studio.transport.remote import http_annotation_transport, http_requests
 from lightly_studio.transport.remote.http_annotation_transport import HttpAnnotationTransport
-from tests.helpers_resolvers import create_annotation_label, create_collection
+from tests.helpers_resolvers import (
+    create_annotation_label,
+    create_collection,
+    create_image,
+)
 
 
 class TestHttpAnnotationTransport:
@@ -58,16 +64,70 @@ class TestHttpAnnotationTransport:
         with pytest.raises(NotImplementedError, match="Finding labeled sequences"):
             transport.get_covered_sequence_ids(annotation_collection_id=uuid.uuid4())
 
-    def test_create(self) -> None:
-        transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
-
-        with pytest.raises(NotImplementedError):
-            transport.create(
-                parent_collection_id=uuid.uuid4(),
-                annotations=[],
-                collection_name=None,
-                covered_sample_ids=[],
+    def test_create__in_batches(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        mocker.patch.object(http_annotation_transport, "MAX_ANNOTATIONS_PER_REQUEST", 2)
+        mocker.patch.object(http_annotation_transport, "MAX_SAMPLE_IDS_PER_REQUEST", 1)
+        collection_id = create_collection(session=db_session).collection_id
+        image = create_image(session=db_session, collection_id=collection_id)
+        covered = create_image(
+            session=db_session, collection_id=collection_id, file_path_abs="/b.png"
+        )
+        label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+        annotations = [
+            AnnotationCreate(
+                annotation_label_id=label.annotation_label_id,
+                annotation_type=AnnotationType.CLASSIFICATION,
+                parent_sample_id=image.sample_id,
+                confidence=confidence,
             )
+            for confidence in [0.1, 0.2, 0.3]
+        ]
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
+        post_spy = mocker.spy(http_requests, "post")
+
+        annotation_ids = transport.create(
+            parent_collection_id=collection_id,
+            annotations=annotations,
+            collection_name="predictions",
+            covered_sample_ids=[image.sample_id, covered.sample_id],
+        )
+
+        created = annotation_resolver.get_by_ids(session=db_session, annotation_ids=annotation_ids)
+        confidences = {annotation.sample_id: annotation.confidence for annotation in created}
+        assert [confidences[annotation_id] for annotation_id in annotation_ids] == pytest.approx(
+            [0.1, 0.2, 0.3]
+        )
+        assert [
+            (len(call.kwargs["body"]["annotations"]), call.kwargs["body"]["covered_sample_ids"])
+            for call in post_spy.call_args_list
+        ] == [(2, [str(image.sample_id)]), (1, [str(covered.sample_id)])]
+        predictions = collection_resolver.get_all_by_parent(
+            session=db_session, parent_collection_id=collection_id, name="predictions"
+        )
+        assert len(predictions) == 1
+
+    def test_create__no_annotations(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        collection_id = create_collection(session=db_session).collection_id
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
+        post_spy = mocker.spy(http_requests, "post")
+
+        annotation_ids = transport.create(
+            parent_collection_id=collection_id,
+            annotations=[],
+            collection_name="predictions",
+            covered_sample_ids=[],
+        )
+
+        assert annotation_ids == []
+        post_spy.assert_called_once()
+        predictions_id = collection_resolver.get_by_name(
+            session=db_session, name="predictions", parent_collection_id=collection_id
+        )
+        assert predictions_id is not None
 
     def test_update_bounding_box(self) -> None:
         transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
