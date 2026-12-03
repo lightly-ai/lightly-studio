@@ -624,6 +624,20 @@ class TestDataset:
         for sample in dataset:
             assert [annotation.class_name for annotation in sample.annotations] == ["new"]
 
+    @pytest.mark.usefixtures("both_transports")
+    def test_batch__captions(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session, collection_name="test_dataset")
+        create_image(session=db_session, collection_id=collection.collection_id)
+        dataset = ImageDataset.load(name="test_dataset")
+        (sample,) = dataset
+        sample.add_caption("old")
+
+        with dataset.batch():
+            for sample in dataset:
+                sample.captions = ["new"]
+
+        assert [sample.captions for sample in dataset] == [["new"]]
+
     def test_batch__tags_setter_after_add_tag(
         self,
         patch_collection: None,  # noqa: ARG002

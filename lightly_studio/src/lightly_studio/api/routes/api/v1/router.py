@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from lightly_studio.api.routes.api.v1 import collections, exports, samples, tags
+from lightly_studio.api.routes.api.v1 import captions, collections, exports, samples, tags
 
 v1_router = APIRouter(prefix="/v1", tags=["v1"])
+v1_router.include_router(captions.captions_router)
 v1_router.include_router(collections.collections_router)
 v1_router.include_router(exports.exports_router)
 v1_router.include_router(samples.samples_router)
