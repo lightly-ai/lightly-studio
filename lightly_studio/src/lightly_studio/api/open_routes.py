@@ -102,6 +102,10 @@ OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/datasets/{dataset_id}/mcap-sequences/{sequence_id}/ticks"),
         ("GET", "/datasets/{dataset_id}/mcap-sequences/{sequence_id}/ticks/{seq_number}"),
         ("GET", "/datasets/{dataset_id}/mcap-sequences/{sequence_id}/ticks/{seq_number}/data"),
+        (
+            "GET",
+            "/datasets/{dataset_id}/mcap-sequences/{sequence_id}/ticks/{seq_number}/ego-position",
+        ),
         ("GET", "/datasets/{dataset_id}/mcap-sequences/{sequence_id}/tracks"),
         ("GET", "/datasets/{dataset_id}/recordings/{recording_id}/camera-frame"),
         ("GET", "/frames/media/{sample_id}"),
