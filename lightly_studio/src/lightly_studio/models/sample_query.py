@@ -1,4 +1,4 @@
-"""Request and response models of the sample query that the Python client uses."""
+"""Request and response models of the v1 sample routes that the Python client uses."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from uuid import UUID
 import pydantic
 from pydantic import BaseModel
 
+from lightly_studio.metadata import complex_metadata
 from lightly_studio.models.annotation.annotation_base import AnnotationView
 from lightly_studio.models.caption import CaptionView
 from lightly_studio.models.collection import SampleType
@@ -98,6 +99,37 @@ class MetadataRecord(BaseModel):
 
     data: dict[str, Any] = {}
     metadata_schema: dict[str, str] = {}
+
+    def to_values(self) -> dict[str, Any]:
+        """Get the metadata values, with objects for the values of a complex type."""
+        return {
+            key: complex_metadata.deserialize_complex_metadata(
+                value=value, expected_type=self.metadata_schema.get(key, "")
+            )
+            for key, value in self.data.items()
+        }
+
+
+class SampleMetadataUpdate(BaseModel):
+    """The new metadata of a sample.
+
+    Attributes:
+        sample_id: The ID of the sample.
+        metadata: The metadata to merge into the metadata of the sample.
+    """
+
+    sample_id: UUID
+    metadata: MetadataRecord
+
+
+class MetadataUpdateRequest(BaseModel):
+    """The new metadata of samples.
+
+    Attributes:
+        samples: The new metadata of each sample.
+    """
+
+    samples: list[SampleMetadataUpdate] = pydantic.Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
 
 
 class SampleRecord(BaseModel):
