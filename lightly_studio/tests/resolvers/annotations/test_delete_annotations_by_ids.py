@@ -15,6 +15,7 @@ from lightly_studio.models.annotation.object_detection import ObjectDetectionAnn
 from lightly_studio.models.annotation.polygon import PolygonAnnotationTable
 from lightly_studio.models.annotation.segmentation import SegmentationAnnotationTable
 from lightly_studio.models.caption import CaptionTable
+from lightly_studio.models.change_log import ChangeOp
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.embedding_plot import EmbeddingPlotTable
 from lightly_studio.models.evaluation_run import EvaluationRunCreate, EvaluationTaskType
@@ -32,6 +33,7 @@ from lightly_studio.resolvers import (
 )
 from tests.helpers_resolvers import (
     AnnotationDetails,
+    create_annotation,
     create_annotation_label,
     create_annotations,
     create_caption,
@@ -42,6 +44,7 @@ from tests.helpers_resolvers import (
     create_sample_embedding,
     create_tag,
     cuboid_create,
+    get_change_history,
 )
 from tests.resolvers.evaluation_sample_metric_resolver import (
     helpers as evaluation_sample_metric_helpers,
@@ -488,3 +491,30 @@ def _get_embedding_sample_ids(session: Session) -> list[UUID]:
             select(SampleEmbeddingTable.sample_id).order_by(col(SampleEmbeddingTable.sample_id))
         ).all()
     )
+
+
+def test_delete_annotations_by_ids__records_delete(db_session: Session) -> None:
+    image = _create_image_in_new_collection(session=db_session).sample
+    label = create_annotation_label(session=db_session, root_collection_id=image.collection_id)
+    annotation = create_annotation(
+        session=db_session,
+        collection_id=image.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_data={"x": 50},
+    )
+    annotation_id = annotation.sample_id
+
+    annotation_resolver.delete_annotations_by_ids(
+        session=db_session, annotation_ids=[annotation_id]
+    )
+
+    [history] = get_change_history(
+        session=db_session, owner_sample_id=image.sample_id, action_type="annotation.delete"
+    )
+    [record] = history.records
+    assert record.op == ChangeOp.DELETE
+    assert record.entity_id == annotation_id
+    assert record.before is not None
+    assert record.before["x"] == 50
+    assert record.after is None

@@ -42,6 +42,7 @@ from lightly_studio.resolvers import (
     annotation_label_resolver,
     annotation_resolver,
     caption_resolver,
+    change_log_resolver,
     collection_embedding_model_resolver,
     collection_resolver,
     embedding_model_resolver,
@@ -53,6 +54,7 @@ from lightly_studio.resolvers import (
     sample_embedding_resolver,
     tag_resolver,
 )
+from lightly_studio.resolvers.change_log_resolver import ActionWithRecords
 from lightly_studio.type_definitions import PathLike
 from tests.resolvers.video import helpers as video_helpers
 
@@ -660,3 +662,20 @@ def create_saved_plot(
     )
     session.commit()
     return sample_ids
+
+
+def get_change_history(
+    session: Session, owner_sample_id: UUID, action_type: str
+) -> list[ActionWithRecords]:
+    """Returns the change log actions of one type for a sample, newest first.
+
+    The test fixtures also record actions, for example `annotation.create`. The filter
+    keeps only the actions that the test checks.
+    """
+    return [
+        history
+        for history in change_log_resolver.get_by_owner_sample_id(
+            session=session, owner_sample_id=owner_sample_id
+        )
+        if history.action.action_type == action_type
+    ]

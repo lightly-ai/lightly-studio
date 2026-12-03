@@ -7,7 +7,9 @@ from uuid import UUID
 from sqlmodel import Session
 
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
-from lightly_studio.resolvers import annotation_resolver
+from lightly_studio.resolvers import annotation_resolver, change_log_resolver
+
+_ACTION_TYPE = "annotation.update_temporal_span"
 
 
 def update_temporal_span(
@@ -42,13 +44,12 @@ def update_temporal_span(
     if annotation.temporal_span_details is None:
         raise ValueError("Annotation does not have a temporal span to update.")
 
-    try:
+    with change_log_resolver.track_annotations(
+        session=session, action_type=_ACTION_TYPE, annotation_ids=[annotation_id]
+    ):
         annotation.temporal_span_details.start_time_s = start_time_s
         annotation.temporal_span_details.end_time_s = end_time_s
         session.add(annotation.temporal_span_details)
-        session.commit()
-        session.refresh(annotation)
-        return annotation
-    except Exception:
-        session.rollback()
-        raise
+        session.flush()
+    session.refresh(annotation)
+    return annotation

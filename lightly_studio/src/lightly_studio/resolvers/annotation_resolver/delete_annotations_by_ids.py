@@ -21,7 +21,11 @@ from lightly_studio.models.evaluation_annotation_metric import EvaluationAnnotat
 from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricTable
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.temporal_span import TemporalSpanTable
-from lightly_studio.resolvers import embedding_plot_resolver, evaluation_run_resolver
+from lightly_studio.resolvers import (
+    change_log_resolver,
+    embedding_plot_resolver,
+    evaluation_run_resolver,
+)
 from lightly_studio.resolvers.sample_resolver import sample_dependent_tables
 from lightly_studio.utils import batching
 
@@ -32,6 +36,8 @@ logger = logging.getLogger(__name__)
 # child entries (duckdb#19002). Retrying gives the concurrent reader time to finish.
 _FK_RETRY_ATTEMPTS = 3
 _FK_RETRY_DELAY_S = 0.1
+
+_ACTION_TYPE = "annotation.delete"
 
 
 def delete_annotations_by_ids(
@@ -45,7 +51,8 @@ def delete_annotations_by_ids(
 
     The delete runs in three phases with a commit after each phase. It is not atomic:
     a failure can leave a partial delete. Callers must validate the IDs before the call.
-    IDs that do not exist are ignored.
+    IDs that do not exist are ignored. The change log record is saved in a commit after the
+    last phase.
 
     Args:
         session: Database session.
@@ -57,6 +64,17 @@ def delete_annotations_by_ids(
     Returns:
         The number of deleted annotations.
     """
+    with change_log_resolver.track_annotations(
+        session=session, action_type=_ACTION_TYPE, annotation_ids=annotation_ids
+    ):
+        return _delete_in_phases(
+            session=session, annotation_ids=annotation_ids, delete_samples=delete_samples
+        )
+
+
+def _delete_in_phases(
+    session: Session, annotation_ids: Sequence[UUID], delete_samples: bool
+) -> int:
     parent_sample_id_by_annotation_id = _get_parent_sample_ids(
         session=session, annotation_ids=annotation_ids
     )

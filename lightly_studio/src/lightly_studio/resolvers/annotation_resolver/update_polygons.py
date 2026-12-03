@@ -9,7 +9,9 @@ from sqlmodel import Session
 from lightly_studio.models.annotation import polygon
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.models.annotation.polygon import Polygons
-from lightly_studio.resolvers import annotation_resolver
+from lightly_studio.resolvers import annotation_resolver, change_log_resolver
+
+_ACTION_TYPE = "annotation.update_geometry"
 
 
 def update_polygons(
@@ -38,16 +40,15 @@ def update_polygons(
         raise ValueError("Annotation type does not support polygons.")
 
     validated = polygon.validate_polygons(polygons=polygons)
-    try:
+    with change_log_resolver.track_annotations(
+        session=session, action_type=_ACTION_TYPE, annotation_ids=[annotation_id]
+    ):
         details.polygons = validated.polygons
         details.x = validated.x
         details.y = validated.y
         details.width = validated.width
         details.height = validated.height
         session.add(details)
-        session.commit()
-        session.refresh(annotation)
-        return annotation
-    except Exception:
-        session.rollback()
-        raise
+        session.flush()
+    session.refresh(annotation)
+    return annotation

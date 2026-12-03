@@ -16,6 +16,7 @@ from lightly_studio.models.mcap_sequence_tracks import SequenceTrackView, TrackA
 from lightly_studio.models.sequence import SampleSequenceLinkTable
 from lightly_studio.resolvers import (
     annotation_resolver,
+    change_log_resolver,
     collection_resolver,
     mcap_sequence_track_resolver,
     sample_resolver,
@@ -28,6 +29,8 @@ from lightly_studio.services.recording_service.world_poses import Pose, WorldPos
 
 # Serializes extent updates so a retry cannot add the same tick twice.
 _EXTEND_LOCK = threading.Lock()
+
+_ACTION_TYPE = "annotation.update_track"
 
 
 def extend_sequence_track(  # noqa: PLR0913
@@ -45,7 +48,8 @@ def extend_sequence_track(  # noqa: PLR0913
     annotation or after the last retained annotation get the pose of that boundary cuboid.
     A new edge cuboid is manual, the copies before it are interpolated. An edge that
     moves inward onto an interpolated cuboid makes it manual. The track is then
-    interpolated around the new manual cuboids.
+    interpolated around the new manual cuboids. The change log records all of it as one
+    action.
 
     Args:
         session: The database session.
@@ -80,7 +84,10 @@ def extend_sequence_track(  # noqa: PLR0913
     if dataset is None:
         return None
 
-    with _EXTEND_LOCK:
+    with (
+        _EXTEND_LOCK,
+        change_log_resolver.track_annotations(session=session, action_type=_ACTION_TYPE),
+    ):
         track = find_sequence_track(
             session=session,
             dataset_id=dataset_id,

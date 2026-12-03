@@ -16,7 +16,9 @@ from lightly_studio.models.annotation.polygon import PolygonAnnotationTable
 from lightly_studio.models.annotation.segmentation import SegmentationAnnotationTable
 from lightly_studio.models.annotation_label import AnnotationLabelTable
 from lightly_studio.models.evaluation_annotation_metric import EvaluationAnnotationMetricTable
-from lightly_studio.resolvers import annotation_resolver
+from lightly_studio.resolvers import annotation_resolver, change_log_resolver
+
+_ACTION_TYPE = "annotation.update_label"
 
 
 def update_label_by_object_track_id(
@@ -38,7 +40,8 @@ def update_label_by_object_track_id(
     restored from the captured data.
 
     Evaluation metrics that reference the updated annotations are not reinserted because
-    a label change invalidates them.
+    a label change invalidates them. The change log records all changed annotations as one
+    action.
 
     Args:
         session: Database session for executing the operation.
@@ -59,7 +62,16 @@ def update_label_by_object_track_id(
         return
 
     sibling_ids = [s.sample_id for s in siblings]
+    with change_log_resolver.track_annotations(
+        session=session, action_type=_ACTION_TYPE, annotation_ids=sibling_ids
+    ):
+        _update_labels(
+            session=session, sibling_ids=sibling_ids, annotation_label_id=annotation_label_id
+        )
 
+
+def _update_labels(session: Session, sibling_ids: list[UUID], annotation_label_id: UUID) -> None:
+    """Set the label of the annotations and flush. The child rows are committed separately."""
     # Capture child row data before deletion so it can be restored afterwards.
     od_data = _capture_object_detection(session=session, sample_ids=sibling_ids)
     seg_data = _capture_segmentation(session=session, sample_ids=sibling_ids)
@@ -110,7 +122,7 @@ def update_label_by_object_track_id(
             polygon_data=polygon_data,
             cuboid_data=cuboid_data,
         )
-        session.commit()
+        session.flush()
     except Exception:
         session.rollback()
         _reinsert_child_rows(

@@ -16,9 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The GUI shows the outline and fill of polygon annotations instead of their bounding boxes.
 - Python SDK: Change the tags, metadata, captions and annotations of many samples with few requests in a `with dataset.batch():` block. This makes loops over samples faster.
 - Python SDK: Log a warning when a loop sends many single sample writes to a remote server. The warning suggests a `with dataset.batch():` block.
+- LightlyStudio saves each change to annotations and captions in a change log, with who made the change and when.
 
 ### Changed
 - Segmentation evaluation reports an error for annotation sources with polygons.
+- BREAKING: The change log adds new database tables. DuckDB databases created with an earlier version must be re-indexed. PostgreSQL migrates automatically.
 - BREAKING: Python SDK: COCO instance segmentation loads polygons as polygon annotations with their vertices, not as segmentation masks with only a box. Query them with `PolygonQuery` instead of `SegmentationMaskQuery`.
 
 ### Deprecated

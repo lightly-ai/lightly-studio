@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
 from sqlmodel import Session
 
+from lightly_studio.api.dependencies import action_context
 from lightly_studio.api.middleware import RequestTimingMiddleware
 from lightly_studio.api.replaceable import Replaceable
 from lightly_studio.api.routes import (
@@ -31,6 +32,7 @@ from lightly_studio.api.routes.api import (
     assisted_labeling,
     capabilities,
     caption,
+    change_log,
     classifier,
     collection,
     collection_tag,
@@ -186,7 +188,11 @@ def _set_replacements(app: FastAPI, replace: Replaceable) -> None:
 
 def _create_api_router() -> APIRouter:
     """Create a new `/api` router. A new router per call keeps apps independent."""
-    api_router = APIRouter(prefix="/api", tags=["api"])
+    api_router = APIRouter(
+        prefix="/api",
+        tags=["api"],
+        dependencies=[Depends(action_context.set_action_context)],
+    )
     api_router.include_router(collection.collection_router)
     api_router.include_router(collection_tag.tag_router)
     api_router.include_router(export.export_router)
@@ -195,6 +201,7 @@ def _create_api_router() -> APIRouter:
     api_router.include_router(annotation_label.annotations_label_router)
     api_router.include_router(annotation.annotations_router)
     api_router.include_router(caption.captions_router)
+    api_router.include_router(change_log.change_log_router)
     api_router.include_router(text_embedding.text_embedding_router)
     api_router.include_router(image_embedding.image_embedding_router)
     api_router.include_router(settings.settings_router)

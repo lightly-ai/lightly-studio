@@ -564,6 +564,7 @@ def test_update_annotation_object_track__track_deleted_during_reinsert(
         session=db_session,
         annotation=annotation,
         fields_to_update={"object_track_id": track_id},
+        action_type="annotation.update_track",
     )
 
     assert result.object_track_id is None

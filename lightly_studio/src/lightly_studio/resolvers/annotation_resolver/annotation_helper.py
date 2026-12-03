@@ -23,29 +23,56 @@ from lightly_studio.models.annotation.object_detection import ObjectDetectionAnn
 from lightly_studio.models.annotation.polygon import PolygonAnnotationTable
 from lightly_studio.models.annotation.segmentation import SegmentationAnnotationTable
 from lightly_studio.models.temporal_span import TemporalSpanTable
-from lightly_studio.resolvers import annotation_resolver, object_track_resolver
+from lightly_studio.resolvers import (
+    annotation_resolver,
+    change_log_resolver,
+    object_track_resolver,
+)
 
 
 def update_annotation_object(
     session: Session,
     annotation: AnnotationBaseTable,
     fields_to_update: dict[str, object] | None,
+    action_type: str,
     cuboid_3d: Cuboid3DCreate | None = None,
-    commit: bool = True,
 ) -> AnnotationBaseTable:
     """Update an annotation's field using delete-and-reinsert.
+
+    The change log records the delete and the reinsert as one update. To keep the change in
+    the caller's transaction, call it inside a change log tracker with `commit=False`.
 
     Args:
         session: Database session for executing the operation.
         annotation: The annotation to update.
         fields_to_update: Dictionary of field names and values to update.
+        action_type: The change log action type, for example `annotation.update_label`.
         cuboid_3d: New cuboid geometry to use when reinserting the cuboid row.
             If None, the existing cuboid geometry is preserved.
-        commit: Whether to commit or leave changes in the caller's transaction.
 
     Returns:
         A copy of the annotation with the updated fields.
     """
+    with change_log_resolver.track_annotations(
+        session=session,
+        action_type=action_type,
+        annotation_ids=[annotation.sample_id],
+    ):
+        return _reinsert_annotation(
+            session=session,
+            annotation=annotation,
+            fields_to_update=fields_to_update,
+            cuboid_3d=cuboid_3d,
+        )
+
+
+def _reinsert_annotation(
+    session: Session,
+    annotation: AnnotationBaseTable,
+    fields_to_update: dict[str, object] | None,
+    cuboid_3d: Cuboid3DCreate | None,
+) -> AnnotationBaseTable:
+    """Delete the annotation and flush a copy with the updated fields."""
     session.refresh(annotation)
     annotation_copy = annotation.model_copy(update=fields_to_update)
 
@@ -175,9 +202,5 @@ def update_annotation_object(
     if temporal_span:
         session.add(temporal_span)
 
-    if commit:
-        session.commit()
-    else:
-        session.flush()
-
+    session.flush()
     return new_annotation

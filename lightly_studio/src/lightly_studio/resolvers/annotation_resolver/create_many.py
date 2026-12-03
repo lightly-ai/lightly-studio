@@ -25,9 +25,12 @@ from lightly_studio.models.sample import SampleCreate
 from lightly_studio.models.temporal_span import TemporalSpanTable
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
+    change_log_resolver,
     collection_resolver,
     sample_resolver,
 )
+
+_ACTION_TYPE = "annotation.create"
 
 
 def create_many(
@@ -58,7 +61,26 @@ def create_many(
     _validate_temporal_span_parents(
         session=session, parent_collection_id=parent_collection_id, annotations=annotations
     )
+    with change_log_resolver.track_annotations(
+        session=session, action_type=_ACTION_TYPE
+    ) as tracker:
+        annotation_ids = _insert_annotations(
+            session=session,
+            parent_collection_id=parent_collection_id,
+            annotations=annotations,
+            collection_name=collection_name,
+        )
+        tracker.add_created(entity_ids=annotation_ids)
+    return annotation_ids
 
+
+def _insert_annotations(
+    session: Session,
+    parent_collection_id: UUID,
+    annotations: list[AnnotationCreate],
+    collection_name: str | None,
+) -> list[UUID]:
+    """Insert the annotations and their details, then flush."""
     # Step 1: Create all base annotations
     base_annotations = []
     object_detection_annotations = []
@@ -166,9 +188,7 @@ def create_many(
         parent_sample_ids={a.parent_sample_id for a in annotations},
     )
 
-    # Commit everything
-    session.commit()
-
+    session.flush()
     return [annotation.sample_id for annotation in base_annotations]
 
 

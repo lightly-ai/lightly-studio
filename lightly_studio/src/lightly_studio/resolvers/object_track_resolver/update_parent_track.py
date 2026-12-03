@@ -13,8 +13,10 @@ from uuid import UUID
 from sqlmodel import Session, col, select
 
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate, ObjectTrackTable
-from lightly_studio.resolvers import annotation_resolver, object_track_resolver
+from lightly_studio.resolvers import annotation_resolver, change_log_resolver, object_track_resolver
 from lightly_studio.resolvers.annotation_resolver import annotation_helper
+
+_ACTION_TYPE = "annotation.update_track"
 
 
 def update_parent_track(
@@ -59,6 +61,26 @@ def update_parent_track(
     if track.parent_object_track_id == parent_object_track_id:
         return track
 
+    with change_log_resolver.track_annotations(
+        session=session, action_type=_ACTION_TYPE, commit=commit
+    ):
+        new_track_id = _replace_track(
+            session=session,
+            dataset_id=dataset_id,
+            track=track,
+            parent_object_track_id=parent_object_track_id,
+        )
+    return object_track_resolver.get_by_id(session=session, object_track_id=new_track_id)
+
+
+def _replace_track(
+    session: Session,
+    dataset_id: UUID,
+    track: ObjectTrackTable,
+    parent_object_track_id: UUID | None,
+) -> UUID:
+    """Move the annotations and child tracks to a replacement track and flush."""
+    object_track_id = track.object_track_id
     new_track_id = _create_replacement_track(
         session=session, track=track, parent_object_track_id=parent_object_track_id
     )
@@ -74,12 +96,8 @@ def update_parent_track(
     object_track_resolver.delete_by_id(
         session=session, object_track_id=object_track_id, commit=False
     )
-    if commit:
-        session.commit()
-    else:
-        session.flush()
-
-    return object_track_resolver.get_by_id(session=session, object_track_id=new_track_id)
+    session.flush()
+    return new_track_id
 
 
 def _validate_parent_track(
@@ -132,7 +150,7 @@ def _migrate_annotations(session: Session, object_track_id: UUID, new_track_id: 
             session=session,
             annotation=annotation,
             fields_to_update={"object_track_id": new_track_id},
-            commit=False,
+            action_type=_ACTION_TYPE,
         )
 
 
@@ -149,13 +167,15 @@ def _migrate_descendants(
         # DuckDB enforces FK constraints against committed state during DELETE,
         # so each child must be committed before the caller can delete the old
         # parent track. This means descendant migration is not atomic with the
-        # rest of the operation.
+        # rest of the operation. The nested call joins the change log tracker of
+        # the caller and does not commit, so the commit is explicit.
         update_parent_track(
             session=session,
             dataset_id=dataset_id,
             object_track_id=child.object_track_id,
             parent_object_track_id=new_track_id,
         )
+        session.commit()
 
 
 def _check_no_cycle(

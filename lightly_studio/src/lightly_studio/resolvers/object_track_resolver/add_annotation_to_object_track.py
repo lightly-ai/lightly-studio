@@ -10,8 +10,10 @@ from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
     AnnotationType,
 )
-from lightly_studio.resolvers import annotation_resolver
+from lightly_studio.resolvers import annotation_resolver, change_log_resolver
 from lightly_studio.resolvers.annotation_resolver import annotation_helper
+
+_ACTION_TYPE = "annotation.update_track"
 
 
 def add_annotation_to_object_track(
@@ -45,9 +47,12 @@ def add_annotation_to_object_track(
         ).first()
         if existing is not None:
             raise ValueError("A cuboid for this object track already exists on this group.")
-    return annotation_helper.update_annotation_object(
-        session=session,
-        annotation=annotation,
-        fields_to_update={"object_track_id": object_track_id},
-        commit=commit,
-    )
+    with change_log_resolver.track_annotations(
+        session=session, action_type=_ACTION_TYPE, annotation_ids=[annotation_id], commit=commit
+    ):
+        return annotation_helper.update_annotation_object(
+            session=session,
+            annotation=annotation,
+            fields_to_update={"object_track_id": object_track_id},
+            action_type=_ACTION_TYPE,
+        )

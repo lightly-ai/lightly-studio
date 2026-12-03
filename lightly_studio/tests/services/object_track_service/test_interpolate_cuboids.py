@@ -5,10 +5,11 @@ from uuid import UUID
 
 import pytest
 from pytest_mock import MockerFixture
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from lightly_studio.models.annotation.cuboid_interpolation import CuboidInterpolationRange
 from lightly_studio.models.annotation.object_track import ObjectTrackTable
+from lightly_studio.models.change_log import ChangeActionTable, ChangeOp, ChangeRecordTable
 from lightly_studio.models.dynamic_transform import DynamicTransformCreate
 from lightly_studio.resolvers import (
     annotation_resolver,
@@ -373,3 +374,29 @@ def _interpolate(
             end_seq_number=len(ticks) - 1 if end is None else end,
         ),
     )
+
+
+def test_interpolate_cuboids__one_action(db_session: Session) -> None:
+    scene = helpers.create_scene(session=db_session)
+    ticks = helpers.add_sequence(session=db_session, scene=scene, timestamps=[0, 10, 20, 30])
+    track = helpers.create_track(session=db_session, scene=scene, number=1)
+    helpers.add_cuboid(session=db_session, scene=scene, tick_id=ticks[0], track=track, px=0.0)
+    copy_id = helpers.add_cuboid(
+        session=db_session, scene=scene, tick_id=ticks[1], track=track, px=0.0, interpolated=True
+    )
+    helpers.add_cuboid(session=db_session, scene=scene, tick_id=ticks[3], track=track, px=30.0)
+
+    _interpolate(session=db_session, ticks=ticks, track=track)
+
+    [action] = db_session.exec(
+        select(ChangeActionTable).where(ChangeActionTable.action_type == "annotation.interpolate")
+    ).all()
+    records = db_session.exec(
+        select(ChangeRecordTable).where(ChangeRecordTable.action_id == action.action_id)
+    ).all()
+    ops = sorted((record.op, record.entity_id == copy_id) for record in records)
+    assert ops == [
+        (ChangeOp.CREATE, False),
+        (ChangeOp.CREATE, False),
+        (ChangeOp.DELETE, True),
+    ]

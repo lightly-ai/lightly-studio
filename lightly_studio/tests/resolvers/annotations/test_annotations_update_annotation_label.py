@@ -9,6 +9,7 @@ from sqlmodel import Session
 
 from lightly_studio import AnnotationType
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
+from lightly_studio.models.change_log import ChangeOp
 from lightly_studio.models.evaluation_annotation_metric import EvaluationAnnotationMetricCreate
 from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricCreate
 from lightly_studio.models.tag import TagTable
@@ -24,6 +25,7 @@ from tests.helpers_resolvers import (
     create_collection,
     create_image,
     get_annotation_by_type,
+    get_change_history,
 )
 from tests.resolvers.evaluation_sample_metric_resolver import (
     helpers as evaluation_sample_metric_helpers,
@@ -336,3 +338,46 @@ def test_update_annotation_label__deletes_evaluation_metrics(
     assert updated_annotation.annotation_label_id == new_label.annotation_label_id
     assert annotation_metrics == []
     assert sample_metrics == []
+
+
+def test_update_annotation_label__records_one_update(db_session: Session) -> None:
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    car = create_annotation_label(
+        session=db_session,
+        root_collection_id=collection.collection_id,
+        label_name="car",
+    )
+    truck = create_annotation_label(
+        session=db_session,
+        root_collection_id=collection.collection_id,
+        label_name="truck",
+    )
+    annotation = create_annotation(
+        session=db_session,
+        collection_id=collection.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=car.annotation_label_id,
+    )
+
+    annotation_resolver.update_annotation_label(
+        session=db_session,
+        annotation_id=annotation.sample_id,
+        annotation_label_id=truck.annotation_label_id,
+    )
+
+    assert (
+        get_change_history(
+            session=db_session, owner_sample_id=image.sample_id, action_type="annotation.delete"
+        )
+        == []
+    )
+    [history] = get_change_history(
+        session=db_session, owner_sample_id=image.sample_id, action_type="annotation.update_label"
+    )
+    [record] = history.records
+    assert record.op == ChangeOp.UPDATE
+    assert record.before is not None
+    assert record.after is not None
+    assert record.before["annotation_label_id"] == str(car.annotation_label_id)
+    assert record.after["annotation_label_id"] == str(truck.annotation_label_id)

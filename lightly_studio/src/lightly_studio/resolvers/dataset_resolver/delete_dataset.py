@@ -35,6 +35,7 @@ from lightly_studio.models.annotation_collection_coverage import (
 )
 from lightly_studio.models.annotation_label import AnnotationLabelTable
 from lightly_studio.models.caption import CaptionTable
+from lightly_studio.models.change_log import ChangeActionTable, ChangeRecordTable
 from lightly_studio.models.collection import CollectionTable
 from lightly_studio.models.collection_embedding_model import CollectionEmbeddingModelTable
 from lightly_studio.models.dataset import DatasetTable
@@ -164,7 +165,10 @@ def delete_dataset(
     # 6. Collections (single statement; self-FK satisfied at statement end).
     _delete_collections(session=session, dataset_id=dataset_id)
 
-    # 7. The dataset row itself.
+    # 7. The change log. It has no foreign keys, so the order does not matter.
+    _delete_change_log(session=session, dataset_id=dataset_id)
+
+    # 8. The dataset row itself.
     _delete_dataset(session=session, dataset_id=dataset_id)
 
     session.commit()
@@ -601,6 +605,21 @@ def _delete_collections(session: Session, dataset_id: UUID) -> None:
     """
     session.exec(
         delete(CollectionTable).where(col(CollectionTable.dataset_id) == dataset_id),
+        execution_options=_DELETE_EXECUTION_OPTIONS,
+    )
+
+
+def _delete_change_log(session: Session, dataset_id: UUID) -> None:
+    """Delete the change actions of the dataset and their records."""
+    action_ids = select(ChangeActionTable.action_id).where(
+        col(ChangeActionTable.dataset_id) == dataset_id
+    )
+    session.exec(
+        delete(ChangeRecordTable).where(col(ChangeRecordTable.action_id).in_(action_ids)),
+        execution_options=_DELETE_EXECUTION_OPTIONS,
+    )
+    session.exec(
+        delete(ChangeActionTable).where(col(ChangeActionTable.dataset_id) == dataset_id),
         execution_options=_DELETE_EXECUTION_OPTIONS,
     )
 

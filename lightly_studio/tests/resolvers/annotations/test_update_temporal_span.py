@@ -10,7 +10,12 @@ from lightly_studio.models.annotation.annotation_base import (
 )
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import annotation_resolver
-from tests.helpers_resolvers import create_annotation_label, create_collection, create_image
+from tests.helpers_resolvers import (
+    create_annotation_label,
+    create_collection,
+    create_image,
+    get_change_history,
+)
 
 
 def test_update_temporal_span(db_session: Session, video_event: AnnotationBaseTable) -> None:
@@ -78,3 +83,32 @@ def test_update_temporal_span__annotation_without_span(db_session: Session) -> N
             start_time_s=1.0,
             end_time_s=2.0,
         )
+
+
+def test_update_temporal_span__records_change(
+    db_session: Session, video_event: AnnotationBaseTable
+) -> None:
+    span = video_event.temporal_span_details
+    assert span is not None
+    start_before, end_before = span.start_time_s, span.end_time_s
+
+    annotation_resolver.update_temporal_span(
+        session=db_session,
+        annotation_id=video_event.sample_id,
+        start_time_s=2.5,
+        end_time_s=8.0,
+    )
+
+    [update] = get_change_history(
+        session=db_session,
+        owner_sample_id=video_event.parent_sample_id,
+        action_type="annotation.update_temporal_span",
+    )
+    [record] = update.records
+    assert record.before is not None
+    assert record.after is not None
+    assert (record.before["start_time_s"], record.before["end_time_s"]) == (
+        start_before,
+        end_before,
+    )
+    assert (record.after["start_time_s"], record.after["end_time_s"]) == (2.5, 8.0)

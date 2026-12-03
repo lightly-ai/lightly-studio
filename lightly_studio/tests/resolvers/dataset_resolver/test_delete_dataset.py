@@ -10,6 +10,13 @@ from sqlmodel import Session, col, select
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.annotation.polygon import PolygonAnnotationTable
+from lightly_studio.models.change_log import (
+    ChangeActionTable,
+    ChangeEntityType,
+    ChangeOp,
+    ChangeRecordTable,
+    ChangeSource,
+)
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.evaluation_annotation_metric import EvaluationAnnotationMetricCreate
 from lightly_studio.models.evaluation_class_metric import EvaluationClassMetricCreate
@@ -616,6 +623,38 @@ def test_delete_dataset__with_tags(db_session: Session) -> None:
     assert tag_resolver.get_by_id(session=db_session, tag_id=tag_id) is None
 
 
+def test_delete_dataset__with_change_log(db_session: Session) -> None:
+    # Arrange
+    dataset = create_collection(session=db_session, collection_name="to_delete")
+    other_dataset = create_collection(session=db_session, collection_name="to_keep")
+    img = create_image(
+        session=db_session, collection_id=dataset.collection_id, file_path_abs="/a.png"
+    )
+    action = _add_change_action(session=db_session, dataset_id=dataset.dataset_id)
+    db_session.add(
+        ChangeRecordTable(
+            action_id=action.action_id,
+            created_at=action.created_at,
+            owner_sample_id=img.sample_id,
+            entity_type=ChangeEntityType.ANNOTATION,
+            entity_id=uuid.uuid4(),
+            op=ChangeOp.CREATE,
+            after={"x": 1},
+        )
+    )
+    other_action = _add_change_action(session=db_session, dataset_id=other_dataset.dataset_id)
+    db_session.commit()
+    other_action_id = other_action.action_id
+
+    # Act
+    dataset_resolver.delete_dataset(session=db_session, dataset_id=dataset.dataset_id)
+
+    # Assert - only the history of the deleted dataset is gone
+    assert db_session.exec(select(ChangeRecordTable)).all() == []
+    remaining_action_ids = db_session.exec(select(ChangeActionTable.action_id)).all()
+    assert remaining_action_ids == [other_action_id]
+
+
 def test_delete_dataset__with_export_job(db_session: Session, tmp_path: Path) -> None:
     # Arrange
     dataset = create_collection(session=db_session, collection_name="to_delete")
@@ -929,3 +968,11 @@ def test_delete_dataset__raises_for_nonexistent_dataset(db_session: Session) -> 
             session=db_session,
             dataset_id=nonexistent_id,
         )
+
+
+def _add_change_action(session: Session, dataset_id: uuid.UUID) -> ChangeActionTable:
+    action = ChangeActionTable(
+        dataset_id=dataset_id, source=ChangeSource.UI, action_type="annotation.create"
+    )
+    session.add(action)
+    return action

@@ -7,7 +7,9 @@ from uuid import UUID
 from sqlmodel import Session
 
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
-from lightly_studio.resolvers import annotation_resolver
+from lightly_studio.resolvers import annotation_resolver, change_log_resolver
+
+_ACTION_TYPE = "annotation.update_geometry"
 
 
 def update_segmentation_mask(
@@ -33,12 +35,10 @@ def update_segmentation_mask(
     if not annotation.segmentation_details:
         raise ValueError("Annotation type does not support segmentation mask.")
 
-    try:
+    with change_log_resolver.track_annotations(
+        session=session, action_type=_ACTION_TYPE, annotation_ids=[annotation_id]
+    ):
         annotation.segmentation_details.segmentation_mask = segmentation_mask
-
-        session.commit()
-        session.refresh(annotation)
-        return annotation
-    except Exception:
-        session.rollback()
-        raise
+        session.flush()
+    session.refresh(annotation)
+    return annotation

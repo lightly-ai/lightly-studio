@@ -17,6 +17,8 @@ from lightly_studio.resolvers.annotation_resolver import annotation_helper
 
 T = TypeVar("T", bound=SQLModel)
 
+_ACTION_TYPE = "annotation.update_label"
+
 
 def update_annotation_label(
     session: Session, annotation_id: UUID, annotation_label_id: UUID
@@ -41,4 +43,5 @@ def update_annotation_label(
         session=session,
         annotation=annotation,
         fields_to_update={"annotation_label_id": annotation_label_id},
+        action_type=_ACTION_TYPE,
     )

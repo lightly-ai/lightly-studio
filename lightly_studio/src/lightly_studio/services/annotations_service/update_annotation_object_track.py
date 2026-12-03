@@ -14,6 +14,8 @@ from lightly_studio.resolvers import (
 )
 from lightly_studio.resolvers.annotation_resolver import annotation_helper
 
+_ACTION_TYPE = "annotation.update_track"
+
 
 def update_annotation_object_track(
     session: Session,
@@ -88,7 +90,10 @@ def _assign_track(
             session=session, annotation_id=annotation.sample_id, object_track_id=object_track_id
         )
     return annotation_helper.update_annotation_object(
-        session=session, annotation=annotation, fields_to_update={"object_track_id": None}
+        session=session,
+        annotation=annotation,
+        fields_to_update={"object_track_id": None},
+        action_type=_ACTION_TYPE,
     )
 
 

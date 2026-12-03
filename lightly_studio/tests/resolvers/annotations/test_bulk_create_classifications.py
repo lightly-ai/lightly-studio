@@ -7,6 +7,7 @@ from sqlmodel.sql.expression import SelectOfScalar
 
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable, AnnotationType
 from lightly_studio.models.annotation_label import AnnotationLabelTable
+from lightly_studio.models.change_log import ChangeOp
 from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.resolvers import annotation_resolver, collection_resolver
@@ -16,6 +17,7 @@ from tests.helpers_resolvers import (
     create_annotation,
     create_annotation_label,
     create_images,
+    get_change_history,
 )
 
 
@@ -279,3 +281,30 @@ def _sample_ids_query(
         .where(SampleTable.collection_id == collection_id)
         .where(col(SampleTable.sample_id).in_(sample_ids))
     )
+
+
+def test_bulk_create_classifications__records_create(
+    db_session: Session,
+    collection: CollectionTable,
+) -> None:
+    [image] = create_images(
+        db_session=db_session,
+        collection_id=collection.collection_id,
+        images=[ImageStub(path="a.png")],
+    )
+
+    result = annotation_resolver.bulk_create_classifications(
+        session=db_session,
+        parent_collection_id=collection.collection_id,
+        parent_sample_ids_query=_sample_ids_query(
+            collection_id=collection.collection_id, sample_ids=[image.sample_id]
+        ),
+        class_name="dog",
+    )
+
+    [history] = get_change_history(
+        session=db_session, owner_sample_id=image.sample_id, action_type="annotation.create"
+    )
+    [record] = history.records
+    assert record.op == ChangeOp.CREATE
+    assert [record.entity_id] == result.created_annotation_ids

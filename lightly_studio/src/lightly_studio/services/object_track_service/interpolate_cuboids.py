@@ -21,6 +21,7 @@ from lightly_studio.models.annotation.object_track import ObjectTrackTable
 from lightly_studio.models.sequence import SampleSequenceLinkTable
 from lightly_studio.resolvers import (
     annotation_resolver,
+    change_log_resolver,
     collection_resolver,
     evaluation_run_resolver,
     sequence_resolver,
@@ -29,6 +30,8 @@ from lightly_studio.services.object_track_service import pose_interpolation
 from lightly_studio.services.object_track_service.pose_interpolation import CuboidPose, TickPosition
 from lightly_studio.services.recording_service import world_poses
 from lightly_studio.services.recording_service.world_poses import Pose, WorldPoses
+
+_ACTION_TYPE = "annotation.interpolate"
 
 
 @dataclass
@@ -84,6 +87,7 @@ def interpolate_cuboids(
     cuboids on the range's ticks are replaced. With stored transforms, a pair is
     interpolated in the world frame, so cuboids in a moving frame follow that frame.
     Pairs with different classes, or frames that cannot be mapped, are skipped.
+    The change log records the created and replaced cuboids as one action.
 
     Raises:
         ValueError: If the range starts after it ends.
@@ -110,14 +114,17 @@ def interpolate_cuboids(
         ),
         interpolation_range=interpolation_range,
     )
-    if creates:
-        _create(
-            session=session,
-            annotation_source_id=interpolation_range.annotation_source_id,
-            creates=creates,
-        )
-    if replaced_ids:
-        annotation_resolver.delete_annotations_by_ids(session=session, annotation_ids=replaced_ids)
+    with change_log_resolver.track_annotations(session=session, action_type=_ACTION_TYPE):
+        if creates:
+            _create(
+                session=session,
+                annotation_source_id=interpolation_range.annotation_source_id,
+                creates=creates,
+            )
+        if replaced_ids:
+            annotation_resolver.delete_annotations_by_ids(
+                session=session, annotation_ids=replaced_ids
+            )
 
 
 def _load_track_cuboids(

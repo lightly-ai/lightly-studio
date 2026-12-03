@@ -15,6 +15,7 @@ from tests.helpers_resolvers import (
     create_collection,
     create_image,
     get_annotation_by_type,
+    get_change_history,
 )
 
 
@@ -154,3 +155,61 @@ def test_update_bounding_box__polygon_rejected(db_session: Session) -> None:
     assert stored is not None
     assert stored.polygon_details is not None
     assert stored.polygon_details.width == 2
+
+
+def test_update_bounding_box__records_change(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    image = create_image(session=db_session, collection_id=collection_id)
+    annotation = create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_data={"x": 50, "y": 50, "width": 20, "height": 20},
+    )
+
+    annotation_resolver.update_bounding_box(
+        session=db_session,
+        annotation_id=annotation.sample_id,
+        coordinates=BoundingBoxCoordinates(x=11, y=22, width=111, height=222),
+    )
+
+    [history] = get_change_history(
+        session=db_session,
+        owner_sample_id=image.sample_id,
+        action_type="annotation.update_geometry",
+    )
+    [record] = history.records
+    assert record.before is not None
+    assert record.after is not None
+    assert (record.before["x"], record.before["width"]) == (50, 20)
+    assert (record.after["x"], record.after["width"]) == (11, 111)
+
+
+def test_update_bounding_box__polygon_rejected_records_nothing(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    image = create_image(session=db_session, collection_id=collection_id)
+    annotation = create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.POLYGON,
+        polygons=[[(0, 0), (2, 0), (2, 2)]],
+    )
+
+    with pytest.raises(ValueError, match=r"Edit its vertices instead."):
+        annotation_resolver.update_bounding_box(
+            session=db_session,
+            annotation_id=annotation.sample_id,
+            coordinates=BoundingBoxCoordinates(x=10, y=20, width=100, height=200),
+        )
+
+    history = get_change_history(
+        session=db_session,
+        owner_sample_id=image.sample_id,
+        action_type="annotation.update_geometry",
+    )
+    assert history == []

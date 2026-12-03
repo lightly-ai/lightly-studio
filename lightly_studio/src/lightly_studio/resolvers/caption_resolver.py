@@ -13,8 +13,12 @@ from lightly_studio.models.caption import CaptionCreate, CaptionTable
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleCreate
 from lightly_studio.models.temporal_span import TemporalSpanTable
-from lightly_studio.resolvers import collection_resolver, sample_resolver
+from lightly_studio.resolvers import change_log_resolver, collection_resolver, sample_resolver
 from lightly_studio.utils import batching
+
+_CREATE_ACTION_TYPE = "caption.create"
+_UPDATE_ACTION_TYPE = "caption.update"
+_DELETE_ACTION_TYPE = "caption.delete"
 
 
 class CaptionCreateHelper(CaptionCreate):
@@ -54,6 +58,26 @@ def create_many(
     caption_collection_id = collection_resolver.get_or_create_child_collection(
         session=session, collection_id=parent_collection_id, sample_type=SampleType.CAPTION
     )
+    with change_log_resolver.track_captions(
+        session=session, action_type=_CREATE_ACTION_TYPE
+    ) as tracker:
+        sample_ids = _insert_captions(
+            session=session,
+            caption_collection_id=caption_collection_id,
+            captions=captions,
+            temporal_spans_by_index=temporal_spans_by_index,
+        )
+        tracker.add_created(entity_ids=sample_ids)
+    return sample_ids
+
+
+def _insert_captions(
+    session: Session,
+    caption_collection_id: UUID,
+    captions: Sequence[CaptionCreate],
+    temporal_spans_by_index: dict[int, tuple[float, float]],
+) -> list[UUID]:
+    """Insert the captions and their temporal spans, then flush."""
     sample_ids = sample_resolver.create_many(
         session=session,
         samples=[SampleCreate(collection_id=caption_collection_id) for _ in captions],
@@ -86,7 +110,7 @@ def create_many(
 
     session.bulk_save_objects(db_captions)
     session.bulk_save_objects(temporal_spans)
-    session.commit()
+    session.flush()
     return sample_ids
 
 
@@ -159,7 +183,9 @@ def update(
         raise ValueError(f"Caption with ID {sample_id} not found.")
 
     caption = captions[0]
-    try:
+    with change_log_resolver.track_captions(
+        session=session, action_type=_UPDATE_ACTION_TYPE, caption_ids=[sample_id]
+    ):
         if text is not None:
             caption.text = text
         if start_time_s is not None and end_time_s is not None:
@@ -169,12 +195,9 @@ def update(
                     sample_id=sample_id, start_time_s=start_time_s, end_time_s=end_time_s
                 )
             )
-        session.commit()
-        session.refresh(caption)
-        return caption
-    except Exception:
-        session.rollback()
-        raise
+        session.flush()
+    session.refresh(caption)
+    return caption
 
 
 def delete_caption(
@@ -195,10 +218,13 @@ def delete_caption(
         raise ValueError(f"Caption with ID {sample_id} not found.")
 
     caption = captions[0]
-    # Delete the caption's optional temporal span first to avoid leaving an orphaned row.
-    session.exec(delete(TemporalSpanTable).where(col(TemporalSpanTable.sample_id) == sample_id))
-    session.delete(caption)
-    session.commit()
+    with change_log_resolver.track_captions(
+        session=session, action_type=_DELETE_ACTION_TYPE, caption_ids=[sample_id]
+    ):
+        # Delete the caption's optional temporal span first to avoid leaving an orphaned row.
+        session.exec(delete(TemporalSpanTable).where(col(TemporalSpanTable.sample_id) == sample_id))
+        session.delete(caption)
+        session.flush()
 
 
 def _validate_optional_temporal_span(caption: CaptionCreate) -> tuple[float, float] | None:

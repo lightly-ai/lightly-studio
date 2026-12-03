@@ -11,6 +11,8 @@ from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
 from lightly_studio.resolvers import annotation_resolver
 from lightly_studio.resolvers.annotation_resolver import annotation_helper
 
+_ACTION_TYPE = "annotation.update_geometry"
+
 
 def update_cuboid_3d(
     session: Session,
@@ -39,6 +41,7 @@ def update_cuboid_3d(
         session=session,
         annotation=annotation,
         fields_to_update=None,
+        action_type=_ACTION_TYPE,
         cuboid_3d=cuboid_3d,
     )
     # Re-fetch to get a session-bound instance with updated relationship data.

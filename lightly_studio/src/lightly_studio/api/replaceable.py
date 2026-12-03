@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from lightly_studio.api.dependencies import authorization, identity
+from lightly_studio.api.dependencies import action_context, authorization, identity
 from lightly_studio.api.dependencies.authorization import Policy
 from lightly_studio.api.dependencies.identity import Identity
 
@@ -37,4 +37,6 @@ NOT_REPLACEABLE: tuple[Callable[..., object], ...] = (
     # Creates the check of one action. The check uses `get_identity` and `get_policy`, which
     # are replaceable.
     authorization.require,
+    # Sets the change log actor from `get_identity`, which is replaceable.
+    action_context.set_action_context,
 )

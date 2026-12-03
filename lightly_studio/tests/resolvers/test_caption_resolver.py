@@ -7,10 +7,11 @@ import pytest
 from sqlmodel import Session, col, select
 
 from lightly_studio.models.caption import CaptionCreate, CaptionTable
+from lightly_studio.models.change_log import ChangeOp
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.temporal_span import TemporalSpanTable
 from lightly_studio.resolvers import caption_resolver, collection_resolver
-from tests.helpers_resolvers import create_collection, create_image
+from tests.helpers_resolvers import create_collection, create_image, get_change_history
 
 
 def test_create_many__returns_empty_when_no_captions(db_session: Session) -> None:
@@ -459,3 +460,76 @@ def _create_caption(
     return caption_resolver.create_many(
         session=session, parent_collection_id=collection.collection_id, captions=[caption]
     )[0]
+
+
+def test_create_many__records_create(db_session: Session) -> None:
+    sample_id = _create_caption(session=db_session)
+
+    [history] = get_change_history(
+        session=db_session,
+        owner_sample_id=_parent_sample_id(session=db_session, sample_id=sample_id),
+        action_type="caption.create",
+    )
+    [record] = history.records
+    assert record.op == ChangeOp.CREATE
+    assert record.entity_id == sample_id
+    assert record.after is not None
+    assert record.after["text"] == "caption"
+
+
+def test_update__records_change(db_session: Session) -> None:
+    sample_id = _create_caption(session=db_session)
+
+    caption_resolver.update(session=db_session, sample_id=sample_id, text="b")
+
+    [history] = get_change_history(
+        session=db_session,
+        owner_sample_id=_parent_sample_id(session=db_session, sample_id=sample_id),
+        action_type="caption.update",
+    )
+    [record] = history.records
+    assert record.op == ChangeOp.UPDATE
+    assert record.before is not None
+    assert record.after is not None
+    assert record.before["text"] == "caption"
+    assert record.after["text"] == "b"
+
+
+def test_update__temporal_span_records_change(db_session: Session) -> None:
+    sample_id = _create_caption(session=db_session, start_time_s=1.0, end_time_s=3.0)
+
+    caption_resolver.update(
+        session=db_session, sample_id=sample_id, start_time_s=4.0, end_time_s=5.0
+    )
+
+    [history] = get_change_history(
+        session=db_session,
+        owner_sample_id=_parent_sample_id(session=db_session, sample_id=sample_id),
+        action_type="caption.update",
+    )
+    [record] = history.records
+    assert record.before is not None
+    assert record.after is not None
+    assert (record.before["start_time_s"], record.before["end_time_s"]) == (1.0, 3.0)
+    assert (record.after["start_time_s"], record.after["end_time_s"]) == (4.0, 5.0)
+
+
+def test_delete_caption__records_delete(db_session: Session) -> None:
+    sample_id = _create_caption(session=db_session)
+    parent_sample_id = _parent_sample_id(session=db_session, sample_id=sample_id)
+
+    caption_resolver.delete_caption(session=db_session, sample_id=sample_id)
+
+    [history] = get_change_history(
+        session=db_session, owner_sample_id=parent_sample_id, action_type="caption.delete"
+    )
+    [record] = history.records
+    assert record.op == ChangeOp.DELETE
+    assert record.before is not None
+    assert record.before["text"] == "caption"
+    assert record.after is None
+
+
+def _parent_sample_id(session: Session, sample_id: UUID) -> UUID:
+    [caption] = caption_resolver.get_by_ids(session=session, sample_ids=[sample_id])
+    return caption.parent_sample_id

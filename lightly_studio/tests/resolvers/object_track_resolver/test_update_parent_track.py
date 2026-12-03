@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import pytest
 from pytest_mock import MockerFixture
-from sqlmodel import Session
+from sqlmodel import Session, col, select
 
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
+from lightly_studio.models.change_log import ChangeActionTable, ChangeRecordTable
 from lightly_studio.resolvers import annotation_resolver, object_track_resolver
 from lightly_studio.resolvers.annotation_resolver import annotation_helper
 from tests.helpers_resolvers import (
@@ -288,3 +289,58 @@ def test_update_parent_track__no_orphan_track_on_early_failure(
         session=db_session, dataset_id=collection.dataset_id
     )
     assert {t.object_track_id for t in tracks_after} == track_ids_before
+
+
+def test_update_parent_track__one_action(db_session: Session) -> None:
+    collection = create_collection(session=db_session)
+    label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
+    parent_id, child_id = object_track_resolver.create_many(
+        session=db_session,
+        tracks=[
+            ObjectTrackCreate(object_track_number=1, dataset_id=collection.dataset_id),
+            ObjectTrackCreate(object_track_number=2, dataset_id=collection.dataset_id),
+        ],
+    )
+    for _ in range(2):
+        image = create_image(session=db_session, collection_id=collection.collection_id)
+        annotation = create_annotation(
+            session=db_session,
+            collection_id=collection.collection_id,
+            sample_id=image.sample_id,
+            annotation_label_id=label.annotation_label_id,
+        )
+        object_track_resolver.add_annotation_to_object_track(
+            session=db_session, annotation_id=annotation.sample_id, object_track_id=child_id
+        )
+    update_track_actions_before = _count_update_track_actions(session=db_session)
+
+    result = object_track_resolver.update_parent_track(
+        session=db_session,
+        dataset_id=collection.dataset_id,
+        object_track_id=child_id,
+        parent_object_track_id=parent_id,
+    )
+
+    assert result is not None
+    assert _count_update_track_actions(session=db_session) == update_track_actions_before + 1
+    action = db_session.exec(
+        select(ChangeActionTable).order_by(col(ChangeActionTable.created_at).desc())
+    ).first()
+    assert action is not None
+    records = db_session.exec(
+        select(ChangeRecordTable).where(ChangeRecordTable.action_id == action.action_id)
+    ).all()
+    assert len(records) == 2
+    assert {record.after["object_track_id"] for record in records if record.after} == {
+        str(result.object_track_id)
+    }
+
+
+def _count_update_track_actions(session: Session) -> int:
+    return len(
+        session.exec(
+            select(ChangeActionTable).where(
+                ChangeActionTable.action_type == "annotation.update_track"
+            )
+        ).all()
+    )
