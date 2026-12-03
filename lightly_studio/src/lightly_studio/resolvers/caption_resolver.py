@@ -201,6 +201,14 @@ def delete_caption(
     session.commit()
 
 
+def delete_many(session: Session, sample_ids: Sequence[UUID]) -> None:
+    """Delete captions and their temporal spans in one transaction. Ignore missing IDs."""
+    for batch in batching.batched(items=sample_ids):
+        session.exec(delete(TemporalSpanTable).where(col(TemporalSpanTable.sample_id).in_(batch)))
+        session.exec(delete(CaptionTable).where(col(CaptionTable.sample_id).in_(batch)))
+    session.commit()
+
+
 def _validate_optional_temporal_span(caption: CaptionCreate) -> tuple[float, float] | None:
     """Validate the optional temporal span of a caption to create.
 

@@ -87,6 +87,7 @@ OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/samples/{sample_id}/adjacents"),
         ("GET", "/api/settings"),
         ("GET", "/api/text_embedding/for_collection/{collection_id}"),
+        ("POST", "/api/v1/captions:batchGet"),
         ("GET", "/api/v1/collections"),
         ("GET", "/api/v1/collections/{collection_id}"),
         ("POST", "/api/v1/collections/{collection_id}/exports"),
@@ -101,6 +102,10 @@ OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/datasets/{dataset_id}/mcap-sequences/{sequence_id}/ticks"),
         ("GET", "/datasets/{dataset_id}/mcap-sequences/{sequence_id}/ticks/{seq_number}"),
         ("GET", "/datasets/{dataset_id}/mcap-sequences/{sequence_id}/ticks/{seq_number}/data"),
+        (
+            "GET",
+            "/datasets/{dataset_id}/mcap-sequences/{sequence_id}/ticks/{seq_number}/ego-position",
+        ),
         ("GET", "/datasets/{dataset_id}/mcap-sequences/{sequence_id}/tracks"),
         ("GET", "/datasets/{dataset_id}/recordings/{recording_id}/camera-frame"),
         ("GET", "/frames/media/{sample_id}"),
