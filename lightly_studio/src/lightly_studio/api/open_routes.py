@@ -94,6 +94,7 @@ OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/v1/collections/{collection_id}/exports/{export_key}"),
         ("POST", "/api/v1/collections/{collection_id}/samples:query"),
         ("GET", "/api/v1/collections/{collection_id}/tags"),
+        ("GET", "/api/v1/jobs/{job_id}"),
         ("POST", "/api/v1/samples:batchGet"),
         ("GET", "/api/version"),
         ("GET", "/api/videos/{sample_id}"),
