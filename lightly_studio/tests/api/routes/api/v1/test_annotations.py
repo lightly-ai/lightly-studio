@@ -12,10 +12,12 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
+from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     annotation_resolver,
     collection_resolver,
+    object_track_resolver,
 )
 from tests.helpers_resolvers import (
     create_annotation_label,
@@ -106,6 +108,37 @@ def test_v1_create_annotations__not_in_collection(
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
     annotations = annotation_resolver.get_all_by_parent_sample_ids(
         session=db_session, parent_sample_ids=[image.sample_id, other_image.sample_id]
+    )
+    assert annotations == []
+
+
+@pytest.mark.parametrize("is_missing", [False, True], ids=["other dataset", "missing"])
+def test_v1_create_annotations__object_track_not_in_dataset(
+    test_client: TestClient, db_session: Session, is_missing: bool
+) -> None:
+    collection_id = create_collection(session=db_session, collection_name="a").collection_id
+    other_dataset_id = create_collection(session=db_session, collection_name="b").dataset_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    (other_track_id,) = object_track_resolver.create_many(
+        session=db_session,
+        tracks=[ObjectTrackCreate(object_track_number=1, dataset_id=other_dataset_id)],
+    )
+    annotation = {
+        "annotation_label_id": str(label.annotation_label_id),
+        "annotation_type": "classification",
+        "parent_sample_id": str(image.sample_id),
+        "object_track_id": str(MISSING_ID if is_missing else other_track_id),
+    }
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/annotations:create",
+        json={"annotations": [annotation]},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    annotations = annotation_resolver.get_all_by_parent_sample_ids(
+        session=db_session, parent_sample_ids=[image.sample_id]
     )
     assert annotations == []
 
