@@ -41,8 +41,8 @@
         collectionId={collection.collection_id!}
         collectionDatasetId={collection.dataset_id}
         parentSample={{
-            width: videoFrame.video.width,
-            height: videoFrame.video.height,
+            width: videoFrame.width,
+            height: videoFrame.height,
             url: `${PUBLIC_VIDEOS_FRAMES_MEDIA_URL}/${videoFrame.sample_id}`
         }}
     >

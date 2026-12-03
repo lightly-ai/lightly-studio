@@ -2,6 +2,10 @@ import type { FrameView, SampleView, AnnotationView } from '$lib/api/lightly_stu
 import { getColorByLabel, stripAlpha } from '$lib/utils';
 import calculateBinaryMaskFromRLE from '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/calculateBinaryMaskFromRLE';
 
+interface UseVideoFrameAnnotationsParams {
+    frames: FrameView[];
+}
+
 interface FrameAnnotationDataURL {
     frameId: string;
     sample_id: string;
@@ -17,26 +21,23 @@ interface FrameAnnotationDataURL {
  * into ready-to-use data URLs. This avoids re-rendering segmentation masks on every
  * frame change during video playback.
  *
+ * The masks of each frame are decoded with the width of that frame in display orientation.
+ *
  * @param params - Configuration object
  * @param params.frames - Array of video frames with their annotations
- * @param params.imageWidth - Width of the video frames
  *
  * @returns Map of frame IDs to arrays of their pre-rendered annotation data URLs
  *
  * @example
  * ```ts
  * const { frames } = useVideoFrames({ video });
- * const frameAnnotations = useVideoFrameAnnotations({ frames, imageWidth: video.width });
+ * const frameAnnotations = useVideoFrameAnnotations({ frames });
  * const currentAnnotations = frameAnnotations.get(currentFrame.sample_id);
  * ```
  */
 export function useVideoFrameAnnotations({
-    frames,
-    imageWidth
-}: {
-    frames: FrameView[];
-    imageWidth: number;
-}): Map<string, FrameAnnotationDataURL[]> {
+    frames
+}: UseVideoFrameAnnotationsParams): Map<string, FrameAnnotationDataURL[]> {
     const annotationDataUrls = new Map<string, FrameAnnotationDataURL[]>();
     for (const frame of frames) {
         const sample = frame.sample as SampleView;
@@ -61,7 +62,7 @@ export function useVideoFrameAnnotations({
                 try {
                     const { dataUrl, height } = calculateBinaryMaskFromRLE(
                         segmentationMask,
-                        imageWidth,
+                        frame.width,
                         opaqueColor
                     );
 
@@ -69,7 +70,7 @@ export function useVideoFrameAnnotations({
                         frameId: frame.sample_id,
                         sample_id: segmentationAnnotation.sample_id,
                         dataUrl,
-                        width: imageWidth,
+                        width: frame.width,
                         height
                     });
                 } catch (error) {

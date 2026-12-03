@@ -175,8 +175,8 @@
         <VideoFrameAnnotationItem
             width={size}
             height={size}
-            sampleWidth={video.width}
-            sampleHeight={video.height}
+            sampleWidth={currentFrame.width}
+            sampleHeight={currentFrame.height}
             sample={currentFrame}
             showLabel={false}
         />

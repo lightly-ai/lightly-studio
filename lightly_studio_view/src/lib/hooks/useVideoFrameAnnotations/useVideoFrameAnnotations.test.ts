@@ -60,7 +60,8 @@ describe('useVideoFrameAnnotations', () => {
     const createMockFrame = (
         frameId: string,
         frameNumber: number,
-        annotations: AnnotationView[] = []
+        annotations: AnnotationView[] = [],
+        width = 1920
     ): FrameView => {
         const sample: SampleView = {
             collection_id: 'frame-collection-1',
@@ -74,6 +75,8 @@ describe('useVideoFrameAnnotations', () => {
             sample_id: frameId,
             frame_number: frameNumber,
             frame_timestamp_s: frameNumber / 30,
+            width,
+            height: 1080,
             sample
         } as FrameView;
     };
@@ -100,7 +103,7 @@ describe('useVideoFrameAnnotations', () => {
             createMockFrame('frame-3', 2)
         ];
 
-        const result = useVideoFrameAnnotations({ frames, imageWidth: 1920 });
+        const result = useVideoFrameAnnotations({ frames });
 
         expect(result.size).toBe(0);
         expect(calculateBinaryMaskModule.default).not.toHaveBeenCalled();
@@ -109,7 +112,7 @@ describe('useVideoFrameAnnotations', () => {
     it('should skip classification annotations', () => {
         const frames = [createMockFrame('frame-1', 0, [mockClassificationAnnotation])];
 
-        const result = useVideoFrameAnnotations({ frames, imageWidth: 1920 });
+        const result = useVideoFrameAnnotations({ frames });
 
         expect(result.size).toBe(0);
         expect(calculateBinaryMaskModule.default).not.toHaveBeenCalled();
@@ -121,7 +124,7 @@ describe('useVideoFrameAnnotations', () => {
             createMockFrame('frame-2', 1, [mockSegmentationAnnotation])
         ];
 
-        const result = useVideoFrameAnnotations({ frames, imageWidth: 1920 });
+        const result = useVideoFrameAnnotations({ frames });
 
         expect(result.size).toBe(2);
         expect(result.has('frame-1')).toBe(true);
@@ -144,7 +147,7 @@ describe('useVideoFrameAnnotations', () => {
     it('should convert rgba color to rgb for mask rendering', () => {
         const frames = [createMockFrame('frame-1', 0, [mockSegmentationAnnotation])];
 
-        useVideoFrameAnnotations({ frames, imageWidth: 1920 });
+        useVideoFrameAnnotations({ frames });
 
         expect(calculateBinaryMaskModule.default).toHaveBeenCalledWith(
             [10, 5, 3, 2],
@@ -187,7 +190,7 @@ describe('useVideoFrameAnnotations', () => {
             ])
         ];
 
-        const result = useVideoFrameAnnotations({ frames, imageWidth: 1920 });
+        const result = useVideoFrameAnnotations({ frames });
 
         // Should process both segmentation annotations
         expect(calculateBinaryMaskModule.default).toHaveBeenCalledTimes(2);
@@ -206,7 +209,7 @@ describe('useVideoFrameAnnotations', () => {
 
         const frames = [createMockFrame('frame-1', 0, [annotationWithoutMask])];
 
-        const result = useVideoFrameAnnotations({ frames, imageWidth: 1920 });
+        const result = useVideoFrameAnnotations({ frames });
 
         expect(result.size).toBe(0);
         expect(calculateBinaryMaskModule.default).not.toHaveBeenCalled();
@@ -229,7 +232,7 @@ describe('useVideoFrameAnnotations', () => {
             })
             .mockReturnValueOnce({ dataUrl: 'data:image/png;base64,frame3', height: 100 });
 
-        const result = useVideoFrameAnnotations({ frames, imageWidth: 1920 });
+        const result = useVideoFrameAnnotations({ frames });
 
         // Should have processed frame-1 and frame-3, but not frame-2
         expect(result.size).toBe(2);
@@ -248,29 +251,34 @@ describe('useVideoFrameAnnotations', () => {
         consoleErrorSpy.mockRestore();
     });
 
-    it('should use correct imageWidth for all frames', () => {
+    it('should decode the masks of each frame with the width of that frame', () => {
         const frames = [
-            createMockFrame('frame-1', 0, [mockSegmentationAnnotation]),
-            createMockFrame('frame-2', 1, [mockSegmentationAnnotation])
+            createMockFrame('frame-1', 0, [mockSegmentationAnnotation], 1920),
+            createMockFrame('frame-2', 1, [mockSegmentationAnnotation], 1080)
         ];
 
-        const imageWidth = 3840; // 4K resolution
-        const result = useVideoFrameAnnotations({ frames, imageWidth });
+        const result = useVideoFrameAnnotations({ frames });
 
-        expect(calculateBinaryMaskModule.default).toHaveBeenCalledWith(
+        expect(calculateBinaryMaskModule.default).toHaveBeenNthCalledWith(
+            1,
             expect.any(Array),
-            3840,
+            1920,
             expect.any(String)
         );
-
-        const frame1Data = result.get('frame-1');
-        expect(frame1Data?.[0]?.width).toBe(3840);
+        expect(calculateBinaryMaskModule.default).toHaveBeenNthCalledWith(
+            2,
+            expect.any(Array),
+            1080,
+            expect.any(String)
+        );
+        expect(result.get('frame-1')?.[0]?.width).toBe(1920);
+        expect(result.get('frame-2')?.[0]?.width).toBe(1080);
     });
 
     it('should return Map for efficient O(1) lookup', () => {
         const frames = [createMockFrame('frame-1', 0, [mockSegmentationAnnotation])];
 
-        const result = useVideoFrameAnnotations({ frames, imageWidth: 1920 });
+        const result = useVideoFrameAnnotations({ frames });
 
         expect(result).toBeInstanceOf(Map);
         expect(result.get('frame-1')).toBeDefined();
@@ -279,7 +287,7 @@ describe('useVideoFrameAnnotations', () => {
     });
 
     it('should handle empty frames array', () => {
-        const result = useVideoFrameAnnotations({ frames: [], imageWidth: 1920 });
+        const result = useVideoFrameAnnotations({ frames: [] });
 
         expect(result.size).toBe(0);
         expect(calculateBinaryMaskModule.default).not.toHaveBeenCalled();
