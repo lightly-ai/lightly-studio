@@ -84,5 +84,5 @@ export function getSampleDimensions(annotation: AnnotationSampleData): SampleDim
         return { width: image.width, height: image.height };
     }
     const frame = annotation.parent_sample_data as VideoFrameAnnotationView;
-    return { width: frame.video.width, height: frame.video.height };
+    return { width: frame.width, height: frame.height };
 }

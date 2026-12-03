@@ -31,7 +31,8 @@ class ProviderImage:
     """An image that a provider segments.
 
     Attributes:
-        sample_id: ID of the image sample. Providers use it as a cache key.
+        sample_id: ID of the image sample or the video frame sample. Providers use it as a
+            cache key.
         width: Image width in pixels.
         height: Image height in pixels.
         file_name: File name of the image, for example `img.jpg`.

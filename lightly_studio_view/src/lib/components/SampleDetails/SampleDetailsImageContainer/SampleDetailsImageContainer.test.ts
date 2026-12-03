@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { writable } from 'svelte/store';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
@@ -81,14 +81,25 @@ describe('SampleDetailsImageContainer', () => {
     });
     afterEach(() => Reflect.deleteProperty(SVGElement.prototype, 'getBBox'));
 
-    const renderContainer = () =>
+    const renderContainer = (annotationLabelContext: Record<string, unknown> = {}) =>
         render(SampleDetailsImageContainer, {
             props: defaultProps,
             context: new Map<string, unknown>([
-                ['annotation-label', {}],
+                ['annotation-label', annotationLabelContext],
                 ['sample-details-toolbar-type', { status: 'cursor' }]
             ])
         });
+
+    it('clears the selection on a click outside the annotations, but not on an annotation', async () => {
+        const annotationLabelContext = { annotationId: 'reference' };
+        const { container } = renderContainer(annotationLabelContext);
+
+        await fireEvent.click(screen.getAllByTestId('annotation_box')[1]);
+        expect(annotationLabelContext.annotationId).toBe('reference');
+
+        await fireEvent.click(container.querySelector('img')!);
+        expect(annotationLabelContext.annotationId).toBeNull();
+    });
 
     it('colors by class always when class colors are enforced, also with two sources shown', async () => {
         enforceColoringByClassStore.set(true);

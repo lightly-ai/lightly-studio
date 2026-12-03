@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After each undo or redo, a message in the corner names the action that was undone or redone.
 - Python SDK: Get the metric values of each sample of an evaluation run with `dataset.evaluate().sample_metrics(run_id=...)`.
 - Type the mask brush size in pixels, from 1 px up to 500 px.
+- Label video frames with the "Smart select", "Find all instances", and "Auto-label" tools in the frame details view, as you do on images.
+- Click outside the annotations on the sample details page to clear the selected annotation. In edit mode, this works with the Selection tool.
 
 ### Changed
 - Segmentation evaluation reports an error for annotation sources with polygons.
@@ -51,6 +53,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Typicality and similarity sampling in the GUI no longer fail with "is not a number" when some images have no embedding. Those images are left out.
 - After sampling in the GUI, a message says how many samples were left out because they have no embedding.
 - Python SDK: `ls.connect()` no longer changes the database schema of the server. If the database schema of the installed lightly-studio does not match the server, it stops with an error that tells you to install the matching version.
+- The frame details view of a rotated video, such as a portrait phone video, shows the frame and its annotations at the correct size.
+- Annotations on frames of a rotated video show in the correct place in all frame, video and annotation views, and in exports. Annotations that you drew on such frames with an earlier version can show at the wrong scale, so check them.
 - Python SDK: A query with an annotation field outside its annotation query, for example `dataset.match(PolygonField.width > 20)`, raises an error. Before, it matched every sample. Wrap the field in its query, for example `PolygonQuery(PolygonField.width > 20)`.
 - The mask brush and eraser paint exact pixels with hard edges, and no longer leave blurry or partly erased pixels in the mask.
 

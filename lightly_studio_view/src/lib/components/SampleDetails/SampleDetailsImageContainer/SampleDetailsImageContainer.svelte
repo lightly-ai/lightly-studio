@@ -27,6 +27,7 @@
     import AssistedLabelingOverlays from '$lib/components/SampleDetails/AssistedLabelingOverlays/AssistedLabelingOverlays.svelte';
     import { useAssistedLabelingTools } from '$lib/hooks/useAssistedLabelingTools';
     import {
+        canClearSelectionOnCanvasClick,
         getDrawerLabel,
         isPanEnabled,
         reuseUnchangedAnnotations
@@ -199,7 +200,8 @@
     const {
         context: annotationLabelContext,
         setIsErasing,
-        setIsDrawing
+        setIsDrawing,
+        setAnnotationId
     } = useAnnotationLabelContext();
     const { context: sampleDetailsToolbarContext } = useSampleDetailsToolbarContext();
     const annotationTypeInCurrentView = $derived(
@@ -218,6 +220,18 @@
             ? (annotationLabelContext.annotationId ?? sample.annotations[0]?.sample_id)
             : undefined
     );
+    const handleCanvasClick = (event: MouseEvent) => {
+        if (annotationLayer?.contains(event.target as Node)) return;
+        if (
+            !canClearSelectionOnCanvasClick({
+                isEditingMode: $isEditingMode,
+                toolbarStatus: sampleDetailsToolbarContext.status,
+                isOnAnnotationDetailsView: annotationLabelContext.isOnAnnotationDetailsView
+            })
+        )
+            return;
+        setAnnotationId(null);
+    };
     const isSegmentationType = (type: string | null | undefined) =>
         type === AnnotationType.SEGMENTATION_MASK;
 
@@ -269,6 +283,7 @@
     autoFocusKey={annotationDetailsFocusKey}
     zoomEnabled={!annotationLabelContext.isChangingBrushSize}
     registerResetFn={(fn) => (resetZoomTransform = fn)}
+    onCanvasClick={handleCanvasClick}
 >
     {#snippet toolbarContent()}
         {#if $isEditingMode}

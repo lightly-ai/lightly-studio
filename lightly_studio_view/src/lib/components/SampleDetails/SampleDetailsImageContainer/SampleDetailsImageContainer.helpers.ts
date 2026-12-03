@@ -1,5 +1,6 @@
 import { isEqual } from 'lodash-es';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
 
 interface IsPanEnabledParams {
     isDrawing?: boolean;
@@ -42,3 +43,21 @@ export const getDrawerLabel = ({
     stickyClass
 }: GetDrawerLabelParams): string | null =>
     (isAnnotationSelected ? contextLabel : stickyClass) ?? null;
+
+interface CanClearSelectionOnCanvasClickParams {
+    isEditingMode: boolean;
+    toolbarStatus: ToolbarStatus;
+    isOnAnnotationDetailsView: boolean | undefined;
+}
+
+/**
+ * A click on the canvas outside the annotations clears the selection. In Edit mode only the
+ * Selection tool does this, because other tools use clicks to draw. The annotation details
+ * page always selects its one annotation.
+ */
+export const canClearSelectionOnCanvasClick = ({
+    isEditingMode,
+    toolbarStatus,
+    isOnAnnotationDetailsView
+}: CanClearSelectionOnCanvasClickParams): boolean =>
+    !isOnAnnotationDetailsView && (!isEditingMode || toolbarStatus === 'cursor');

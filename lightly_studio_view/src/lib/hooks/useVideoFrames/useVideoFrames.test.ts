@@ -62,6 +62,8 @@ describe('useVideoFrames', () => {
             sample_id: 'frame-1',
             frame_number: 0,
             frame_timestamp_s: 0,
+            width: 1920,
+            height: 1080,
             sample: mockFrameSample1,
             video: mockVideoData
         },
@@ -69,6 +71,8 @@ describe('useVideoFrames', () => {
             sample_id: 'frame-2',
             frame_number: 1,
             frame_timestamp_s: 0.033,
+            width: 1920,
+            height: 1080,
             sample: mockFrameSample2,
             video: mockVideoData
         }
