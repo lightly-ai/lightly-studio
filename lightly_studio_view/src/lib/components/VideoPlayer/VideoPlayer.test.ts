@@ -1,5 +1,5 @@
 import { createRawSnippet } from 'svelte';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, onTestFinished, vi } from 'vitest';
 import { render, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import VideoPlayer from './VideoPlayer.svelte';
@@ -211,7 +211,15 @@ describe('VideoPlayer', () => {
         expect(getByTestId('delete-event-button')).toBeTruthy();
     });
 
-    it('renders the overlay inside the region that goes fullscreen', () => {
+    it('keeps the overlay inside the element that goes fullscreen', async () => {
+        const fullscreenTargets: Element[] = [];
+        // jsdom has no Fullscreen API, so record the element that requests it.
+        HTMLElement.prototype.requestFullscreen = async function (this: HTMLElement) {
+            fullscreenTargets.push(this);
+        };
+        onTestFinished(() => {
+            delete (HTMLElement.prototype as Partial<HTMLElement>).requestFullscreen;
+        });
         const overlay = createRawSnippet(() => ({
             render: () => '<div data-testid="video-overlay"></div>'
         }));
@@ -219,8 +227,9 @@ describe('VideoPlayer', () => {
             props: { src: 'test-video.mp4', overlay }
         });
 
-        expect(getByRole('region', { name: 'Video player' })).toContainElement(
-            getByTestId('video-overlay')
-        );
+        await userEvent.click(getByRole('button', { name: 'Full screen' }));
+
+        expect(fullscreenTargets).toHaveLength(1);
+        expect(fullscreenTargets[0]).toContainElement(getByTestId('video-overlay'));
     });
 });
