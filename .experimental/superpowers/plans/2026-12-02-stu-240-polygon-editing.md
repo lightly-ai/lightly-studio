@@ -10,9 +10,26 @@
 
 **Spec:** `.experimental/superpowers/specs/2026-12-01-stu-239-polygon-editing-design.md`
 
+## PRs
+
+Nine stacked PRs. Each branch is based on the previous one. Lines are estimated added non-test lines, without the generated API client.
+
+| PR | Branch | Tasks | Content | Non-test LOC |
+|----|--------|-------|---------|-------|
+| 1 | `michal-stu-240-1-polygon-shortcut` | 1.1 | `key_toolbar_polygon` setting: migration, backend, Settings dialog | ~50 |
+| 2 | `michal-stu-240-2-polygon-geometry` | 2.1 | Geometry and selection functions | ~160 |
+| 3 | `michal-stu-240-3-polygon-save` | 2.2–2.3 | Undo entry, ordered save hook | ~125 |
+| 4 | `michal-stu-240-4-polygon-edit-drags` | 3.1–3.2 | Selection store, Esc in the card, edit drags | ~160 |
+| 5 | `michal-stu-240-5-polygon-edit-layer` | 3.3–3.4 | Edit layer, mounted in the detail view: drag vertices and parts | ~230 |
+| 6 | `michal-stu-240-6-polygon-insert-delete` | 3.5 | Insert a vertex on an edge, delete vertices and parts | ~110 |
+| 7 | `michal-stu-240-7-polygon-draft` | 4.1 | Generic pending shapes (refactor), draft store and draft geometry | ~110 |
+| 8 | `michal-stu-240-8-polygon-drawing` | 4.2–4.3 | Draw layer, Polygon tool | ~250 |
+| 9 | `michal-stu-240-9-polygon-add-part` | 5.1 | Shift + draw adds a part | ~80 |
+
+PR 5 and PR 8 are over the 200-line target. Each is one feature that works only as a whole, so they stay unsplit.
+
 ## Global Constraints
 
-- Five stacked PRs, one per Part below: shortcut setting → geometry and saving → editing → drawing → adding a part. Each branch is based on the previous one.
 - Do not copy code from the prototype branch `michal-stu-239-polygon-editing-prototype`. Only these values come from it, use them as they are:
   `TRACE_SPACING_PX = 12`, `CLOSE_RADIUS_PX = 8`, `DRAFT_VERTEX_RADIUS_PX = 4`, `VERTEX_RADIUS_PX = 5`,
   `EDGE_HOVER_WIDTH_PX = 12`, `UNSELECTED_PART_FILL_OPACITY = 0.15`. All are screen pixels: divide by the zoom `scale` in SVG.
@@ -23,7 +40,7 @@
 - Analytics: `annotation_draw_started` with `{ collection_id, tool: 'polygon', parent_sample_type }` once per new polygon draft (not for an added part). `polygon_edited` with `{ collection_id, edit: PolygonEditKind }` once per saved edit, after success. Create and delete keep `annotation_created` / `annotation_deleted`.
 - Save failure toast: `Failed to save the polygon. Please try again.` The edit layer then shows the last saved parts again.
 - Editing works on the sample/frame detail view only. The annotation details page stays read-only for polygons, and so do locked annotations.
-- Load `frontend-guide`, `clean-code` before editing frontend files; `python-guide`, `backend-guide` for Part 1 backend files; `changelog` for changelog lines; `adding-analytics-events` for Tasks 2.3 and 4.3; `pull-requests` before opening each PR.
+- Load `frontend-guide`, `clean-code` before editing frontend files; `python-guide`, `backend-guide` for Part 1 backend files; `changelog` for changelog lines; `adding-analytics-events` for Tasks 2.3 and 4.2–4.3; `pull-requests` before opening each PR.
 - Frontend validation from `lightly_studio_view/` (after `nvm use`): `npx vitest run <changed test files>`, then `make static-checks` before each commit. Never run the full frontend suite.
 - Commit only when the user asks (repo preference); the commit steps below mark the points where a commit belongs.
 
@@ -86,9 +103,9 @@ No changelog line: the tool arrives in Part 4.
 
 ---
 
-## Part 2 (PR 2): Geometry and saving
+## Part 2 (PRs 2–3): Geometry and saving
 
-### Task 2.1: Polygon geometry and selection functions
+### Task 2.1: Polygon geometry and selection functions (PR 2)
 
 **Files:**
 - Create: `lightly_studio_view/src/lib/utils/polygonGeometry.ts`, `lightly_studio_view/src/lib/utils/polygonSelection.ts`
@@ -198,7 +215,7 @@ Expected: FAIL, modules not found.
 
 - [ ] **Step 5: Commit** — `feat: add polygon edit geometry and selection transitions`
 
-### Task 2.2: Polygon undo entry
+### Task 2.2: Polygon undo entry (PR 3)
 
 **Files:**
 - Create: `lightly_studio_view/src/lib/services/addPolygonUpdateToUndoStack.ts`
@@ -268,9 +285,9 @@ Expected: FAIL, modules not found.
 
 ---
 
-## Part 3 (PR 3): Editing
+## Part 3 (PRs 4–6): Editing
 
-### Task 3.1: Selection store and Esc in the annotation card
+### Task 3.1: Selection store and Esc in the annotation card (PR 4)
 
 **Files:**
 - Create: `lightly_studio_view/src/lib/hooks/usePolygonSelection/usePolygonSelection.ts`
@@ -338,19 +355,18 @@ Expected: FAIL, modules not found.
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Commit** — `feat: add the drags that edit polygon vertices and parts`
 
-### Task 3.3: Edit layer
+### Task 3.3: Edit layer (PR 5)
 
 **Files:**
 - Create in `lightly_studio_view/src/lib/components/SampleDetails/PolygonEditLayer/`:
-  - `PolygonEditLayer.svelte` — owns the working copy, the save, the delete key; renders the parts below.
+  - `PolygonEditLayer.svelte` — owns the working copy and the save; renders the parts below.
   - `PolygonPartFills/PolygonPartFills.svelte` — one fill path per part, the outline, fill drags.
   - `PolygonVertexHandles/PolygonVertexHandles.svelte` — vertex circles.
-  - `PolygonEdgeSplitHandle/PolygonEdgeSplitHandle.svelte` — hover target per edge and the split point.
   - `index.ts`
 - Test: `PolygonEditLayer.test.ts` next to the component.
 
 **Interfaces:**
-- Consumes: Tasks 2.1–3.2, `useDeleteAnnotationWithUndo`, `useAnnotationLabelContext().setIsMovingAnnotation`.
+- Consumes: Tasks 2.1–3.2, `useAnnotationLabelContext().setIsMovingAnnotation`.
 - Produces:
   ```ts
   // PolygonEditLayer props
@@ -371,20 +387,15 @@ Expected: FAIL, modules not found.
   Behaviour:
   - Label: when `showLabel`, render `SampleAnnotationLabel` at the top-left of `getPartsBox(parts)` (the working copy), as `SampleAnnotation` does.
   - Working copy: `parts = annotation.polygon_details.polygons`; edits set it at once. When the annotation's parts change and `pendingIds` doesn't hold this annotation, the working copy takes them. A failed save also takes them.
-  - Selection: `resolvePolygonSelection($selection for this annotation, parts)`. Fill click → `clickPolygonPart`; vertex pointerdown → `clickPolygonVertex`. After a vertex delete → part level (annotation if one part); after a part delete → annotation level; after an insert → the new vertex.
+  - Selection: `resolvePolygonSelection($selection for this annotation, parts)`. Fill click → `clickPolygonPart`; vertex pointerdown → `clickPolygonVertex`.
   - Fills: annotation level: every part fill opacity 0 (still `pointer-events="all"`). Part level: selected part 0, others `UNSELECTED_PART_FILL_OPACITY`. Selected part/whole polygon: outline in `hsl(var(--primary))`; others `colorStroke`. All strokes `vector-effect="non-scaling-stroke"`, width 2.
   - Vertex handles: `r = VERTEX_RADIUS_PX / scale`, white fill, `colorStroke` stroke; the selected vertex filled with `colorStroke`. Shown for every part at annotation level, for the selected part at part/vertex level.
-  - Split point: an invisible line per edge with `stroke-width = EDGE_HOVER_WIDTH_PX / scale`; on pointermove it shows a circle (`r = VERTEX_RADIUS_PX / scale`) at `projectOntoSegment`. Only on the edges of parts with handles.
-  - Delete/Backspace (window, capture phase), only at part or vertex level, not in a text input/overlay: `deleteVertex`/`deletePart`; `null` → `deleteWithUndo(annotation, refetch)`; else `save(...)` with `delete_vertex`/`delete_part`. `preventDefault()` so the panel skips it.
   - Each drag: `setIsMovingAnnotation(true)` on start, `false` on end (the card hides meanwhile).
   - `isInteractive === false` → the whole layer `pointer-events="none"`.
 
-- [ ] **Step 1: Write the failing tests** (render with the annotation label context and mocked `usePolygonSave` / `useDeleteAnnotationWithUndo`):
+- [ ] **Step 1: Write the failing tests** (render with the annotation label context and mocked `usePolygonSave`):
   - `shows a handle for every vertex at the annotation level`
   - `a click on a part of a two-part polygon selects the part and restores the other part's fill` (other fill `fill-opacity` `0.15`, handles only on the clicked part)
-  - `Delete on a selected vertex of a triangle part saves without that part` (`save` with `edit: 'delete_vertex'`, `next` without the part)
-  - `Delete on the selected last part deletes the annotation` (`deleteWithUndo` called, `save` not)
-  - `Delete at the annotation level is left to the panel` (`event.defaultPrevented === false`)
   - `keeps the edited parts while a save is pending, takes the server parts after` (rerender with old parts while `pendingIds` holds the ID → handles stay at the new position; clear `pendingIds` and rerender → server parts)
   - `a selection past the parts after undo falls back to the annotation level` (selection part 1, rerender with one part → handles on all vertices, no throw)
   - `handle radius stays 5 screen pixels` (`scale: 2` → `r="2.5"`)
@@ -399,7 +410,6 @@ Expected: FAIL, modules not found.
 **Files:**
 - Modify: `lightly_studio_view/src/lib/components/SampleDetails/SampleDetailsImageContainer/SampleDetailsImageContainer.svelte`
 - Modify: `lightly_studio_view/src/lib/components/SampleDetails/SampleDetailsImageContainer/SampleDetailsImageContainer.helpers.ts` (new helper)
-- Modify: `lightly_studio_view/src/lib/components/SampleDetails/SampleDetailsPanel.svelte` (`handleDeleteKeyDown` returns early on `event.defaultPrevented`)
 - Modify: `lightly_studio_view/src/lib/components/SampleAnnotation/SampleAnnotation.svelte` (remove the read-only TODO)
 - Modify: `CHANGELOG.md`
 - Test: `SampleDetailsImageContainer.helpers.test.ts`, `SampleDetailsImageContainer.test.ts`
@@ -414,23 +424,51 @@ Expected: FAIL, modules not found.
   }) => AnnotationView | undefined;
   ```
   Returns the selected polygon when editing, the status is `'cursor'` (Part 4 adds `'polygon'`), not on the annotation details view, and not locked.
-  The container hides that annotation's `SampleDetailsAnnotation` (the edit layer draws it) and renders `PolygonEditLayer` after the tool layers block, so it sits above every interaction rect (Part 4's draw rect too), with `class:invisible={$isHidden}`. Colors from `getColorByLabel`/custom colors as `SampleAnnotation` does (extract the color derivation from `SampleAnnotation.svelte` into `getAnnotationColors(annotation, ...)` in `SampleAnnotation/utils.ts` so both use one rule).
-  Changelog: `- Edit polygons in the detail view: drag vertices, parts or the whole polygon, insert a vertex on an edge, and delete vertices or parts.`
+  The container hides that annotation's `SampleDetailsAnnotation` (the edit layer draws it) and renders `PolygonEditLayer` after the tool layers block, so it sits above every interaction rect (Part 4's draw rect too), with `class:invisible={$isHidden}`. Wrap it in `<g bind:this={polygonEditLayer}>`; `handleCanvasClick` returns early when the target is inside it, like it does for `annotationLayer`. Else, with the Selection tool, a click on a handle or a fill selects the vertex or part and then bubbles up and clears the selection. Colors from `getColorByLabel`/custom colors as `SampleAnnotation` does (extract the color derivation from `SampleAnnotation.svelte` into `getAnnotationColors(annotation, ...)` in `SampleAnnotation/utils.ts` so both use one rule).
+  Changelog: `- Edit polygons in the detail view: drag vertices, parts or the whole polygon.`
 
-- [ ] **Step 1: Write the failing tests** — helper: returns the polygon for `'cursor'`; `undefined` for a box, a locked polygon, the annotation details view, and the `'drag'` status. Container: with a selected polygon in edit mode, `data-testid="polygon-vertex-handle"` count equals the vertex count, `annotation_polygon` for that ID is not rendered twice, and `data-testid="annotation-card"` is shown.
+- [ ] **Step 1: Write the failing tests** — helper: returns the polygon for `'cursor'`; `undefined` for a box, a locked polygon, the annotation details view, and the `'drag'` status. Container: with a selected polygon in edit mode, `data-testid="polygon-vertex-handle"` count equals the vertex count, `annotation_polygon` for that ID is not rendered twice, and `data-testid="annotation-card"` is shown; `a click on a vertex handle keeps the selection` — `annotationId` unchanged after a click on a `polygon-vertex-handle`, `null` after a click on the image.
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
-- [ ] **Step 5: Check in the app** (`run` skill): select an imported polygon, drag a vertex, split an edge, move a part, delete a vertex, undo and redo each; repeat on a video frame.
+- [ ] **Step 5: Check in the app** (`run` skill): select an imported polygon, drag a vertex, move a part, move the whole polygon, undo and redo each; repeat on a video frame.
 - [ ] **Step 6: Commit** — `feat: edit polygons in the detail view`
+
+### Task 3.5: Insert and delete vertices and parts (PR 6)
+
+**Files:**
+- Create: `PolygonEditLayer/PolygonEdgeSplitHandle/PolygonEdgeSplitHandle.svelte` — hover target per edge and the split point, with `createSplitDrag` (Task 3.2).
+- Modify: `PolygonEditLayer/PolygonEditLayer.svelte` (split handles, delete key)
+- Modify: `lightly_studio_view/src/lib/components/SampleDetails/SampleDetailsPanel.svelte` (`handleDeleteKeyDown` returns early on `event.defaultPrevented`)
+- Modify: `CHANGELOG.md` (extend the Task 3.4 line)
+- Test: `PolygonEditLayer.test.ts`
+
+**Interfaces:**
+- Consumes: Tasks 3.2–3.4, `useDeleteAnnotationWithUndo`.
+  Behaviour:
+  - Split point: an invisible line per edge with `stroke-width = EDGE_HOVER_WIDTH_PX / scale`; on pointermove it shows a circle (`r = VERTEX_RADIUS_PX / scale`) at `projectOntoSegment`. Only on the edges of parts with handles.
+  - Delete/Backspace (window, capture phase), only at part or vertex level, not in a text input/overlay: `deleteVertex`/`deletePart`; `null` → `deleteWithUndo(annotation, refetch)`; else `save(...)` with `delete_vertex`/`delete_part`. `preventDefault()` so the panel skips it.
+  - Selection after an edit: after a vertex delete → part level (annotation if one part); after a part delete → annotation level; after an insert → the new vertex.
+  Changelog line becomes: `- Edit polygons in the detail view: drag vertices, parts or the whole polygon, insert a vertex on an edge, and delete vertices or parts.`
+
+- [ ] **Step 1: Write the failing tests** (mock `useDeleteAnnotationWithUndo` too):
+  - `dragging the split point of an edge saves one inserted vertex and selects it`
+  - `Delete on a selected vertex of a triangle part saves without that part` (`save` with `edit: 'delete_vertex'`, `next` without the part)
+  - `Delete on the selected last part deletes the annotation` (`deleteWithUndo` called, `save` not)
+  - `Delete at the annotation level is left to the panel` (`event.defaultPrevented === false`)
+- [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
+- [ ] **Step 5: Check in the app**: split an edge, delete a vertex, delete a part, delete the last part; undo and redo each.
+- [ ] **Step 6: Commit** — `feat: insert and delete polygon vertices and parts`
 
 ---
 
-## Part 4 (PR 4): Drawing
+## Part 4 (PRs 7–8): Drawing
 
-### Task 4.1: Draft store and draft geometry
+### Task 4.1: Draft store and draft geometry (PR 7)
 
 **Files:**
 - Create: `lightly_studio_view/src/lib/components/SampleDetails/PolygonDrawLayer/polygonDraft.ts`, `.../PolygonDrawLayer/usePolygonDraft.ts`
 - Test: `polygonDraft.test.ts`, `usePolygonDraft.test.ts` next to them
+- Move: `SampleObjectDetectionRect/createLabelIdLookup.ts` (+ test) → `lightly_studio_view/src/lib/services/createLabelIdLookup.ts`; update the box import.
+- Modify: `SampleObjectDetectionRect/usePendingBbox.ts` → generic `usePendingShapes<TShape>()` (same API, `start(shape: TShape)`; rename file and test, update the box). The draw layer (Task 4.2) uses `usePendingShapes<PolygonPoint[]>()`. Commit this refactor on its own before the draft store.
 
 **Interfaces:**
 - Produces:
@@ -457,15 +495,13 @@ Expected: FAIL, modules not found.
   }
   ```
 - [ ] **Step 1: Write the failing tests** — screen distance is image distance × `scale`: `shouldAddTracePoint([0,0],[24,0],0.5)` → true, `([0,0],[23,0],0.5)` → false; `isOnFirstVertex` at 8 and 9 screen px; `doesTraceClose` false for a trace that never left the radius; `removeLastVertex` on one vertex leaves `draft === null`; `take` clears; `start` stores the `sampleId`.
-- [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
-- [ ] **Step 5: Commit** — `feat: add the polygon draft store and draft geometry`
+- [ ] **Step 2–4: Run failing, implement, run passing** (including the moved `createLabelIdLookup` and `usePendingShapes` tests), then `make static-checks`.
+- [ ] **Step 5: Commit** — `refactor: make the pending box store generic` (refactor first), then `feat: add the polygon draft store and draft geometry`
 
-### Task 4.2: Draw layer
+### Task 4.2: Draw layer (PR 8)
 
 **Files:**
 - Create in `lightly_studio_view/src/lib/components/SampleDetails/PolygonDrawLayer/`: `PolygonDrawLayer.svelte` (input, keys, create), `PolygonDraftPreview/PolygonDraftPreview.svelte` (polyline, preview edge, vertex dots), `index.ts`
-- Move: `SampleObjectDetectionRect/createLabelIdLookup.ts` (+ test) → `lightly_studio_view/src/lib/services/createLabelIdLookup.ts`; update the box import.
-- Modify: `SampleObjectDetectionRect/usePendingBbox.ts` → generic `usePendingShapes<TShape>()` (same API, `start(shape: TShape)`; rename file and test, update the box). The draw layer uses `usePendingShapes<PolygonPoint[]>()`.
 - Test: `PolygonDrawLayer.test.ts`
 
 **Interfaces:**
@@ -491,7 +527,7 @@ Expected: FAIL, modules not found.
   - `a vertex placed outside the image is clamped`
   - `remounting with the same sample keeps the draft` — unmount, mount again with the same `sampleId`: vertices unchanged.
   - `mounting with another sample cancels the draft` — unmount, mount with a different `sampleId`: `draft === null`.
-- [ ] **Step 2–4: Run failing, implement, run passing** (including the moved `createLabelIdLookup` and `usePendingShapes` tests), then `make static-checks`.
+- [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Commit** — `feat: add the polygon draw layer`
 
 ### Task 4.3: Polygon tool in the toolbar and container
@@ -521,7 +557,7 @@ Expected: FAIL, modules not found.
 
 ---
 
-## Part 5 (PR 5): Adding a part
+## Part 5 (PR 9): Adding a part
 
 ### Task 5.1: Shift + draw adds a part
 
