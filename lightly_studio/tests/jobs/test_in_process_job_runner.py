@@ -4,12 +4,21 @@ import math
 import threading
 import uuid
 from collections.abc import Generator
+from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 from pydantic import JsonValue
+from pytest_mock import MockerFixture
 
+from lightly_studio.api.app import app
+from lightly_studio.api.routes.api.status import HTTP_STATUS_OK
+from lightly_studio.database import db_manager
+from lightly_studio.database.db_manager import DatabaseEngine
 from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner, ProgressCallback
+from lightly_studio.models.collection import CollectionTable, SampleType
+from lightly_studio.models.dataset import DatasetTable
 from lightly_studio.models.job import JobStatus, JobView
 
 _EVENT_TIMEOUT_SECONDS = 10.0
@@ -128,6 +137,57 @@ class TestInProcessJobRunner:
         assert runner.get(job_id=job_id) == JobView(
             job_id=job_id, status=JobStatus.SUCCEEDED, result={"items": [1]}
         )
+
+    @pytest.mark.usefixtures("_db_engine")  # Its teardown deletes the rows on Postgres.
+    def test_submit__job_writes_while_gui_reads(
+        self,
+        runner: InProcessJobRunner,
+        tmp_path: Path,
+        postgres_url: str | None,
+        mocker: MockerFixture,
+    ) -> None:
+        # The test engine has one connection, but the job and the request need two.
+        engine = DatabaseEngine(
+            engine_url=postgres_url or f"duckdb:///{tmp_path / 'jobs.db'}", single_threaded=False
+        )
+        mocker.patch.object(db_manager, "get_engine", return_value=engine)
+        job_wrote = threading.Event()
+        gui_read_done = threading.Event()
+
+        def write_collection(_report_progress: ProgressCallback) -> None:
+            with db_manager.session() as session:
+                dataset = DatasetTable()
+                session.add(dataset)
+                session.flush()
+                collection = CollectionTable(
+                    name="job", sample_type=SampleType.IMAGE, dataset_id=dataset.dataset_id
+                )
+                session.add(collection)
+                session.flush()
+                job_wrote.set()
+                if not gui_read_done.wait(timeout=_EVENT_TIMEOUT_SECONDS):
+                    raise TimeoutError(
+                        "The GUI read did not finish while the job held the write open."
+                    )
+
+        client = TestClient(app)
+        try:
+            job_id = runner.submit(job_function=write_collection)
+            try:
+                assert job_wrote.wait(timeout=_EVENT_TIMEOUT_SECONDS)
+                read_during_write = client.get("/api/v1/collections")
+            finally:
+                gui_read_done.set()
+            runner.shutdown()
+            read_after_write = client.get("/api/v1/collections")
+        finally:
+            runner.shutdown()
+            engine.close()
+
+        assert runner.get(job_id=job_id) == JobView(job_id=job_id, status=JobStatus.SUCCEEDED)
+        assert read_during_write.status_code == HTTP_STATUS_OK
+        assert read_during_write.json() == []
+        assert [collection["name"] for collection in read_after_write.json()] == ["job"]
 
     def test_get__unknown_job(self, runner: InProcessJobRunner) -> None:
         assert runner.get(job_id=uuid.uuid4()) is None
