@@ -3,9 +3,7 @@
     import Plus from '@lucide/svelte/icons/plus';
     import X from '@lucide/svelte/icons/x';
     import { Button, PanelTitleBar, Spinner, Typography } from '$lib/components';
-    import { usePostHog } from '$lib/hooks';
-    import useAuth from '$lib/hooks/useAuth/useAuth';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
+    import { hasMinimumRole, useAuth, usePostHog } from '$lib/hooks';
 
     import EvaluationRunItem from './EvaluationRunItem/EvaluationRunItem.svelte';
     import TriggerEvaluationDialog from './TriggerEvaluationDialog/TriggerEvaluationDialog.svelte';

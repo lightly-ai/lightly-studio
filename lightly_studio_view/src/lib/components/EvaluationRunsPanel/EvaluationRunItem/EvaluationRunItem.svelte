@@ -10,8 +10,7 @@
     import EvaluationRunStaleSection from './EvaluationRunStaleSection/EvaluationRunStaleSection.svelte';
     import EditEvaluationDialog from '../EditEvaluationDialog/EditEvaluationDialog.svelte';
     import DeleteEvaluationRun from '../DeleteEvaluationRun/DeleteEvaluationRun.svelte';
-    import useAuth from '$lib/hooks/useAuth/useAuth';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
+    import { hasMinimumRole, useAuth } from '$lib/hooks';
 
     let editing = $state(false);
     const duration = 300; // in ms
@@ -85,8 +84,8 @@
             data-testid="evaluation-run-details"
             transition:slide={{ duration }}
         >
-            {#if run.stale_since !== null && canEdit}
-                <EvaluationRunStaleSection />
+            {#if run.stale_since !== null && datasetId}
+                <EvaluationRunStaleSection {canEdit} />
             {/if}
 
             <EvaluationRunConfiguration

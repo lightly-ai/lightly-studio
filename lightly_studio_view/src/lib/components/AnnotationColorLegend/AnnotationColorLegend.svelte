@@ -1,10 +1,13 @@
 <script lang="ts">
-    import { useClassColorPicker, useSaveAnnotationClassColor } from '$lib/hooks';
+    import {
+        hasMinimumRole,
+        useAuth,
+        useClassColorPicker,
+        useSaveAnnotationClassColor
+    } from '$lib/hooks';
     import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
     import { getColorByLabel } from '$lib/utils';
     import { ColorPicker } from '../ui/color-picker';
-    import useAuth from '$lib/hooks/useAuth/useAuth';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
 
     const {
         labelName,

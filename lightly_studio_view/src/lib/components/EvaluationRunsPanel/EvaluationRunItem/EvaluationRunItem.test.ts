@@ -341,4 +341,17 @@ describe('EvaluationRunItem roles', () => {
         expect(editButton !== null).toBe(shown);
         expect(deleteButton !== null).toBe(shown);
     });
+
+    it.each([
+        ['viewer', false],
+        ['editor', true]
+    ])('shows the stale note to %s, with the rerun hint: %s', (role, hint) => {
+        auth.role = role;
+        const run = { ...baseRun, stale_since: new Date('2026-02-01T00:00:00Z') };
+        render(EvaluationRunItem, { props: { ...defaultProps, run, expanded: true } });
+
+        const staleSection = screen.getByTestId('evaluation-run-stale-section');
+        expect(staleSection).toHaveTextContent('Annotations changed.');
+        expect(staleSection.textContent?.includes('rerun')).toBe(hint);
+    });
 });

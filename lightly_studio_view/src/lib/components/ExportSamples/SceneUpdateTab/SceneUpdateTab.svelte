@@ -13,8 +13,7 @@
     import SceneUpdateFileFields from './SceneUpdateFileFields/SceneUpdateFileFields.svelte';
     import SceneUpdateS3Write from './SceneUpdateS3Write/SceneUpdateS3Write.svelte';
     import { isValidSuffix } from './sceneUpdateFileOptions';
-    import useAuth from '$lib/hooks/useAuth/useAuth';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
+    import { hasMinimumRole, useAuth } from '$lib/hooks';
 
     interface Props {
         /** The ID of the collection the export runs on. */
