@@ -398,16 +398,17 @@ Expected: FAIL, modules not found.
   ```
   Behaviour:
   - Label: when `showLabel`, render `SampleAnnotationLabel` at the top-left of `getPartsBox(parts)` (the working copy), as `SampleAnnotation` does.
-  - Working copy: `parts = annotation.polygon_details.polygons`; edits set it at once. When the annotation's parts change and `pendingIds` doesn't hold this annotation, the working copy takes them. The effect tracks only the annotation's parts and reads `pendingIds` untracked: `pendingIds` clears when the save resolves, before the refetch, so a re-run on that change would take the pre-save parts. When `save` resolves `false`, the working copy takes the annotation's parts, the last saved state.
+  - Working copy: `parts = annotation.polygon_details.polygons`; edits set it at once. When the annotation's parts change and `pendingIds` doesn't hold this annotation, the working copy takes them. The effect tracks only the annotation's parts and reads `pendingIds` untracked: `pendingIds` clears when the save resolves, before the refetch, so a re-run on that change would take the pre-save parts. When `save` resolves `false`, failed or cancelled, the working copy takes the annotation's parts, the last saved state.
   - Selection: `resolvePolygonSelection($selection for this annotation, parts)`. Fill click → `clickPolygonPart`; vertex pointerdown → `clickPolygonVertex`.
   - Fills: annotation level: every part fill opacity 0 (still `pointer-events="all"`). Part level: selected part 0, others `UNSELECTED_PART_FILL_OPACITY`. Selected part/whole polygon: outline in `hsl(var(--primary))`; others `colorStroke`. All strokes `vector-effect="non-scaling-stroke"`, width 2.
   - Vertex handles: `r = VERTEX_RADIUS_PX / scale`, white fill, `colorStroke` stroke; the selected vertex filled with `colorStroke`. Shown for every part at annotation level, for the selected part at part/vertex level.
   - Each drag: `setIsMovingAnnotation(true)` on start, `false` on end (the card hides meanwhile).
-  - `isInteractive === false` → the whole layer `pointer-events="none"`. The same while an undo or redo runs (`runningStep !== null` from `useEditModeControls`): an edit started then would be built on the parts before the undo and overwrite it.
+  - `canEdit = isInteractive && $runningStep === null` (`runningStep` from `useEditModeControls`): an edit started during an undo or redo would be built on the parts before it and overwrite it. `canEdit === false` → the whole layer `pointer-events="none"`.
 
 - [ ] **Step 1: Write the failing tests** (render with the annotation label context and mocked `usePolygonSave`):
   - `shows a handle for every vertex at the annotation level`
   - `a click on a part of a two-part polygon selects the part and restores the other part's fill` (other fill `fill-opacity` `0.15`, handles only on the clicked part)
+  - `a cancelled save restores the last saved parts` (first save fails, the second is cancelled, annotation parts unchanged → handles at the saved position)
   - `keeps the edited parts while a save is pending, takes the server parts after` (rerender with old parts while `pendingIds` holds the ID → handles stay at the new position; clear `pendingIds` → handles stay; rerender with new server parts → server parts)
   - `a selection past the parts after undo falls back to the annotation level` (selection part 1, rerender with one part → handles on all vertices, no throw)
   - `the layer ignores pointer input while an undo runs` (`runningStep` set → `pointer-events="none"`)
@@ -458,7 +459,7 @@ Expected: FAIL, modules not found.
 - Consumes: Tasks 3.2–3.4, `useDeleteAnnotationWithUndo`.
   Behaviour:
   - Split point: an invisible line per edge with `stroke-width = EDGE_HOVER_WIDTH_PX / scale`; on pointermove it shows a circle (`r = VERTEX_RADIUS_PX / scale`) at `projectOntoSegment`. Only on the edges of parts with handles.
-  - Delete/Backspace (window, capture phase), only while `isInteractive` (else an add-part draft's Backspace also deletes here), only at part or vertex level, not in a text input/overlay: `deleteVertex`/`deletePart`; `null` → `await whenSaved(id)`, then `deleteWithUndo` with the annotation carrying the working-copy parts, so undo restores the edited polygon; else `save(...)` with `delete_vertex`/`delete_part`. `preventDefault()` so the panel skips it.
+  - Delete/Backspace (window, capture phase), only while `canEdit` (else an add-part draft's Backspace also deletes here, or the delete overwrites a running undo), only at part or vertex level, not in a text input/overlay: `deleteVertex`/`deletePart`; `null` → `await whenSaved(id)`, then `deleteWithUndo` with the annotation carrying the working-copy parts, so undo restores the edited polygon; else `save(...)` with `delete_vertex`/`delete_part`. `preventDefault()` so the panel skips it.
   - Selection after an edit: after a vertex delete → its part if it remains and the polygon has more than one part, else the annotation level; after a part delete → annotation level; after an insert → the new vertex. When the annotation was deleted, nothing is selected.
   Changelog line becomes: `- Edit polygons in the detail view: drag vertices, parts or the whole polygon, insert a vertex on an edge, and delete vertices or parts.`
 
@@ -467,7 +468,7 @@ Expected: FAIL, modules not found.
   - `Delete on a selected vertex of a triangle part saves without that part` (`save` with `edit: 'delete_vertex'`, `next` without the part)
   - `Delete on the selected last part deletes the annotation` (`deleteWithUndo` called, `save` not)
   - `Delete at the annotation level is left to the panel` (`event.defaultPrevented === false`)
-  - `Delete is ignored while isInteractive is false`
+  - `Delete is ignored while isInteractive is false or an undo runs`
   - `deleting the last part waits for the pending save and passes the edited parts` (deferred `whenSaved`; `deleteWithUndo` called after it resolves, with the working-copy parts)
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Check in the app**: split an edge, delete a vertex, delete a part, delete the last part; undo and redo each.
@@ -603,14 +604,14 @@ Expected: FAIL, modules not found.
   }) => 'active' | 'disabled' | 'auto';
   ```
   `getAnnotationHighlight`: the add-part target → `'active'`; else drawing or a target exists → `'disabled'`; else today's rule. It replaces the inline highlight expression and `determineHighlightForAnnotation`.
-  Draw layer: a draft started while the target exists stores `addPartTo` and doesn't deselect. Preview and cursor: the target's class color (`getAnnotationColors` from Task 3.4), cursor `copy` while a target exists (before the first click too). Close with `addPartTo`: target still in `sample.annotations` → `previous = getLatestParts(annotationId, target.polygon_details.polygons)`, so a pending edit-layer save is kept, then `save({ annotationId, previous, next: [...previous, vertices], edit: 'add_part' })` via `usePolygonSave` and keep it selected at the annotation level; target gone (undo deleted it) → drop the draft with `toast.error('The polygon was deleted. Draw the part again.')`. No `annotation_draw_started` for parts.
+  Draw layer: a draft started while the target exists stores `addPartTo` and doesn't deselect. Preview and cursor: the target's class color (`getAnnotationColors` from Task 3.4), cursor `copy` while a target exists (before the first click too). Close with `addPartTo` is ignored while an undo or redo runs (`runningStep !== null`), as in the edit layer; the draft stays. Else: target still in `sample.annotations` → `previous = getLatestParts(annotationId, target.polygon_details.polygons)`, so a pending edit-layer save is kept, then `save({ annotationId, previous, next: [...previous, vertices], edit: 'add_part' })` via `usePolygonSave` and keep it selected at the annotation level; target gone (undo deleted it) → drop the draft with `toast.error('The polygon was deleted. Draw the part again.')`. No `annotation_draw_started` for parts.
   The edit layer's `isInteractive` becomes `!$draft && !addPartTargetId`.
   Changelog: `- Hold Shift and draw on a selected polygon to add a part to it.`
 
 - [ ] **Step 1: Write the failing tests**
   - `getAddPartTarget`: Shift + selected polygon → its ID; Shift + selected box → `null`; Shift + selected locked polygon → `null`; a draft's `addPartTo` wins after Shift is released.
   - `getAnnotationHighlight`: target `'active'`, others `'disabled'`; no target and not drawing → today's rule.
-  - draw layer: `Shift + three clicks + Enter saves the polygon with one more part` (`save` with `edit: 'add_part'`, `next.length === previous.length + 1`, `createAnnotation` not called); `adding a part keeps the polygon selected`; `the cursor is copy while Shift is held over a selected polygon`; `a part whose polygon was deleted is dropped with the toast`; `adding a part keeps a pending vertex edit` (`getLatestParts` returns the edited parts → `previous` equals them).
+  - draw layer: `Shift + three clicks + Enter saves the polygon with one more part` (`save` with `edit: 'add_part'`, `next.length === previous.length + 1`, `createAnnotation` not called); `adding a part keeps the polygon selected`; `the cursor is copy while Shift is held over a selected polygon`; `a part whose polygon was deleted is dropped with the toast`; `Enter during an undo keeps the part draft and saves nothing`; `adding a part keeps a pending vertex edit` (`getLatestParts` returns the edited parts → `previous` equals them).
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Check in the app**: Shift-hover fades the others before the first click, add a part, undo removes only that part, redo adds it again.
 - [ ] **Step 6: Commit** — `feat: add a part to a polygon with Shift + draw`
