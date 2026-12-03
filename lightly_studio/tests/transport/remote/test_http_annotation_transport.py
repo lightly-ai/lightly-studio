@@ -4,18 +4,39 @@ import uuid
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
+from pytest_mock import MockerFixture
+from sqlmodel import Session
 
 from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
 from lightly_studio.transport.annotation_transport import AnnotationTransport
+from lightly_studio.transport.remote import http_annotation_transport, http_requests
 from lightly_studio.transport.remote.http_annotation_transport import HttpAnnotationTransport
+from tests.helpers_resolvers import create_annotation_label, create_collection
 
 
 class TestHttpAnnotationTransport:
-    def test_get_or_create_labels(self) -> None:
-        transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
+    def test_get_or_create_labels__in_batches(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        mocker.patch.object(http_annotation_transport, "MAX_LABEL_NAMES_PER_REQUEST", 1)
+        collection = create_collection(session=db_session)
+        cat = create_annotation_label(
+            session=db_session, root_collection_id=collection.collection_id, label_name="cat"
+        )
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
+        post_spy = mocker.spy(http_requests, "post")
 
-        with pytest.raises(NotImplementedError):
-            transport.get_or_create_labels(dataset_id=uuid.uuid4(), label_names=["cat"])
+        labels = transport.get_or_create_labels(
+            dataset_id=collection.dataset_id, label_names=["dog", "cat", "dog"]
+        )
+
+        assert [label.annotation_label_name for label in labels] == ["dog", "cat"]
+        assert labels[1].annotation_label_id == cat.annotation_label_id
+        assert [call.kwargs["body"]["label_names"] for call in post_spy.call_args_list] == [
+            ["dog"],
+            ["cat"],
+        ]
 
     def test_get_by_sample_ids(self) -> None:
         transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())

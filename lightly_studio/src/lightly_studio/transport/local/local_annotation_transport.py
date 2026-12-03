@@ -5,18 +5,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlmodel import Session
-
 from lightly_studio.database import db_manager
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationView
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.annotation.polygon import Polygons
-from lightly_studio.models.annotation_label import (
-    AnnotationLabelCreate,
-    AnnotationLabelTable,
-    AnnotationLabelView,
-)
+from lightly_studio.models.annotation_label import AnnotationLabelView
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     annotation_label_resolver,
@@ -37,13 +31,10 @@ class LocalAnnotationTransport:
 
         Returns one class for each distinct name, in the order of `label_names`.
         """
-        session = db_manager.persistent_session()
-        return [
-            AnnotationLabelView.model_validate(
-                _get_or_create_label(session=session, dataset_id=dataset_id, label_name=name)
-            )
-            for name in dict.fromkeys(label_names)
-        ]
+        labels = annotation_label_resolver.get_or_create_by_names(
+            session=db_manager.persistent_session(), dataset_id=dataset_id, label_names=label_names
+        )
+        return [AnnotationLabelView.model_validate(label) for label in labels]
 
     def get_by_sample_ids(self, sample_ids: Sequence[UUID]) -> list[AnnotationView]:
         """Get the annotations of samples."""
@@ -160,17 +151,3 @@ class LocalAnnotationTransport:
         return object_track_resolver.create_many(
             session=db_manager.persistent_session(), tracks=list(tracks)
         )
-
-
-def _get_or_create_label(
-    session: Session, dataset_id: UUID, label_name: str
-) -> AnnotationLabelTable:
-    label = annotation_label_resolver.get_by_label_name(
-        session=session, dataset_id=dataset_id, label_name=label_name
-    )
-    if label is not None:
-        return label
-    return annotation_label_resolver.create(
-        session=session,
-        label=AnnotationLabelCreate(dataset_id=dataset_id, annotation_label_name=label_name),
-    )
