@@ -73,5 +73,4 @@ def v1_delete_captions(session: SessionDep, request: CaptionDeleteRequest) -> No
     existing_ids = {caption.sample_id for caption in captions}
     if existing_ids != set(request.caption_ids):
         raise ValueError("A caption does not exist.")
-    for caption_id in existing_ids:
-        caption_resolver.delete_caption(session=session, sample_id=caption_id)
+    caption_resolver.delete_many(session=session, sample_ids=request.caption_ids)
