@@ -9,10 +9,12 @@ function baseProps(overrides = {}) {
         isPlaying: false,
         isMuted: false,
         isFullscreen: false,
+        playbackRate: 1,
         onPlayPause: vi.fn(),
         onSeek: vi.fn(),
         onToggleMute: vi.fn(),
         onToggleFullscreen: vi.fn(),
+        onPlaybackRateChange: vi.fn(),
         ...overrides
     };
 }
@@ -39,6 +41,13 @@ describe('VideoControls', () => {
             props: baseProps({ currentTimeS: 65, durationS: 130 })
         });
         expect(getByText('1:05 / 2:10')).toBeTruthy();
+    });
+
+    it('shows the playback speed', () => {
+        const { getByLabelText } = render(VideoControls, {
+            props: baseProps({ playbackRate: 2 })
+        });
+        expect(getByLabelText('Playback speed').textContent).toContain('2×');
     });
 
     function mockScrubberGeometry(scrubber: HTMLElement) {

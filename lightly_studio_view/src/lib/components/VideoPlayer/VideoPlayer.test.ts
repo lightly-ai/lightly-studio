@@ -1,6 +1,8 @@
-import { describe, it, expect } from 'vitest';
-import { render } from '@testing-library/svelte';
+import { describe, it, expect, vi } from 'vitest';
+import { render, within } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 import VideoPlayer from './VideoPlayer.svelte';
+import VideoPlayerPortalHarness from './VideoPlayerPortalHarness.svelte';
 
 describe('VideoPlayer', () => {
     it('should render video element', () => {
@@ -124,6 +126,22 @@ describe('VideoPlayer', () => {
         });
         expect(getByRole('slider')).toBeTruthy();
         expect(getByLabelText('Play')).toBeTruthy();
+    });
+
+    it('renders the speed menu in the parent portal target outside full screen', async () => {
+        // bits-ui Select uses pointer-capture APIs that jsdom does not implement.
+        Element.prototype.hasPointerCapture = vi.fn(() => false);
+        Element.prototype.setPointerCapture = vi.fn();
+        Element.prototype.releasePointerCapture = vi.fn();
+        const portalTarget = document.createElement('div');
+        document.body.appendChild(portalTarget);
+        const user = userEvent.setup();
+        const { getByLabelText } = render(VideoPlayerPortalHarness, { props: { portalTarget } });
+
+        await user.click(getByLabelText('Playback speed'));
+
+        expect(await within(portalTarget).findByRole('option', { name: '1.5×' })).toBeTruthy();
+        portalTarget.remove();
     });
 
     it('should not render an event bar when no events are given', () => {
