@@ -169,7 +169,7 @@ function getRangeColors(
     range: RangeHighlight
 ): Float32Array {
     const cached = rangeColors.get(segment);
-    if (cached && cached.baseColors === baseColors && sameRange(cached.range, range)) {
+    if (cached && sameColorView(cached.baseColors, baseColors) && sameRange(cached.range, range)) {
         return cached.rangeColors;
     }
     const dimmedColors = dimPointsOutsideRange(segment, baseColors, range);
@@ -196,6 +196,11 @@ function dimPointsOutsideRange(
         }
     }
     return dimmed;
+}
+
+/** `splitColors` gives new views of the same buffer on each call. */
+function sameColorView(a: Float32Array, b: Float32Array): boolean {
+    return a.buffer === b.buffer && a.byteOffset === b.byteOffset && a.length === b.length;
 }
 
 function sameRange(a: RangeHighlight, b: RangeHighlight): boolean {

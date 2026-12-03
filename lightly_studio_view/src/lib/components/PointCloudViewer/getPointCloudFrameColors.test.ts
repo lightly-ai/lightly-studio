@@ -134,6 +134,24 @@ describe('range highlight', () => {
         expect(withRange[3]).toBeGreaterThan(highlightRed);
     });
 
+    it('reuses the range colors when a gradient mode splits the colors again', () => {
+        // Two segments, so each one gets a slice of the window colors.
+        const batch = createSegmentedPointBatch([
+            ...rangeSegments,
+            { ...rangeSegments[0], positions: new Float32Array([0, 50, 0, 0, 0, 0]) }
+        ]);
+        const getColors = () =>
+            getPointCloudFrameColors(batch, 'height', undefined, undefined, undefined, {
+                center: [0, 0],
+                radius: 40
+            });
+
+        const [first] = getColors();
+        const [second] = getColors();
+
+        expect(second).toBe(first);
+    });
+
     it('keeps the colors without a range highlight', () => {
         const batch = createSegmentedPointBatch(rangeSegments);
         const [colors] = getPointCloudFrameColors(batch, 'rgb');

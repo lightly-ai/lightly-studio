@@ -41,6 +41,8 @@ def get_tick_ego_position(
     Raises:
         NotFoundError: If the sequence does not exist, does not belong to `dataset_id`,
             or has no tick at `seq_number`.
+        McapAccessError: If the MCAP file of the recording cannot be read. The exception
+            handler maps it to a 400 response.
     """
     result = recording_service.get_tick_ego_position(
         session=session,

@@ -8,5 +8,7 @@ export {
     sanitizeEgoRangeSettings,
     type EgoRangeSettings
 } from './egoRangeSettings';
+export { EgoRangeNotice } from './EgoRangeNotice';
 export { getUnavailableReason } from './getUnavailableReason';
+export { showsEgoRangeNotice } from './showsEgoRangeNotice';
 export { useEgoRange } from './useEgoRange.svelte';

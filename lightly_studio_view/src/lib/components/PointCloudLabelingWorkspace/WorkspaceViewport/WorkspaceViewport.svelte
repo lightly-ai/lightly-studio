@@ -7,6 +7,7 @@
     import { usePointCloudWorkspaceLayoutContext } from '../pointCloudWorkspaceLayoutContext.svelte';
     import { CuboidTargetChip } from '../CuboidTargetChip';
     import { useWorkspaceSceneLayout } from '../workspaceSceneLayoutContext.svelte';
+    import { EgoRangeNotice, showsEgoRangeNotice } from '../EgoRange';
     /** Identifies one viewport within the shared workspace scene. */
     interface Props {
         /** Camera orientation used by this viewport. */
@@ -21,6 +22,11 @@
     );
     const scene = useWorkspaceSceneLayout();
     const labels = { perspective: '3D scene', top: 'Top', side: 'Side', front: 'Front' };
+    const egoRangeNoticeReason = $derived(
+        showsEgoRangeNotice(cameraMode, scene.expandedProjection)
+            ? layout.egoRange?.unavailableReason
+            : undefined
+    );
 </script>
 
 <SceneViewport
@@ -54,15 +60,8 @@
     {#snippet header()}
         {#if cameraMode === 'perspective'}
             <WorkspaceSceneHeader />
-            {#if layout.egoRange?.unavailableReason}
-                <div class="pointer-events-none flex justify-center pt-2">
-                    <span
-                        class="rounded bg-background/80 px-2 py-0.5 text-xs text-muted-foreground"
-                        data-testid="ego-range-notice"
-                    >
-                        {layout.egoRange.unavailableReason}
-                    </span>
-                </div>
+            {#if egoRangeNoticeReason}
+                <EgoRangeNotice reason={egoRangeNoticeReason} />
             {/if}
             {#if layout.effectiveTool === 'create-cuboid'}
                 <div class="pointer-events-none flex justify-center pt-2">
@@ -86,6 +85,9 @@
                     />
                 </div>
             </div>
+            {#if egoRangeNoticeReason}
+                <EgoRangeNotice reason={egoRangeNoticeReason} />
+            {/if}
         {/if}
     {/snippet}
     {#snippet tools()}

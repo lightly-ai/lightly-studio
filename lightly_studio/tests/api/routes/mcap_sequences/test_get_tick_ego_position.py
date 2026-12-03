@@ -8,10 +8,12 @@ from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
 
 from lightly_studio.api.routes.api.status import (
+    HTTP_STATUS_BAD_REQUEST,
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_OK,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
+from lightly_studio.core.mcap.errors import McapAccessError
 from lightly_studio.models.mcap_sequence_ticks import EgoPositionFrames, TickEgoPositionView
 from lightly_studio.services import recording_service
 
@@ -50,6 +52,24 @@ def test_get_tick_ego_position__not_found(test_client: TestClient, mocker: Mocke
     )
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_get_tick_ego_position__unreadable_recording(
+    test_client: TestClient, mocker: MockerFixture
+) -> None:
+    mocker.patch.object(
+        recording_service,
+        "get_tick_ego_position",
+        side_effect=McapAccessError("Cannot read 'recording.mcap'."),
+    )
+
+    response = test_client.get(
+        f"/datasets/{uuid.uuid4()}/mcap-sequences/{uuid.uuid4()}/ticks/0/ego-position",
+        params={"target_frame_id": "map", "ego_frame_id": "CABIN"},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": "Cannot read 'recording.mcap'."}
 
 
 def test_get_tick_ego_position__missing_frames(test_client: TestClient) -> None:

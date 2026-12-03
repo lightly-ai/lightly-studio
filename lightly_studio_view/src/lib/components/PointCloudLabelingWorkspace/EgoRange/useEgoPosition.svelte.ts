@@ -1,7 +1,7 @@
 import { createQuery } from '@tanstack/svelte-query';
 import { getTickEgoPositionOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
 import type { TickEgoPositionView } from '$lib/api/lightly_studio_local/types.gen';
-import { keepPositionForSameFrames } from './keepPositionForSameFrames';
+import { keepPreviousTickPosition } from './keepPreviousTickPosition';
 
 interface UseEgoPositionParams {
     datasetId: string;
@@ -27,9 +27,14 @@ export function useEgoPosition(getParams: () => UseEgoPositionParams) {
             enabled,
             placeholderData: (
                 previous: TickEgoPositionView | undefined,
-                previousQuery: Parameters<typeof keepPositionForSameFrames>[1]
+                previousQuery: Parameters<typeof keepPreviousTickPosition>[1]
             ) =>
-                keepPositionForSameFrames(previous, previousQuery, { referenceFrameId, egoFrameId })
+                keepPreviousTickPosition(previous, previousQuery, {
+                    datasetId,
+                    sequenceId,
+                    referenceFrameId,
+                    egoFrameId
+                })
         };
     });
     return { query };
