@@ -6,7 +6,6 @@ from collections.abc import Sequence
 from uuid import UUID
 
 from lightly_studio.database import db_manager
-from lightly_studio.errors import NotFoundError
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationView
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.annotation.polygon import Polygons
@@ -125,13 +124,8 @@ class LocalAnnotationTransport:
         Raises:
             NotFoundError: If an annotation does not exist.
         """
-        session = db_manager.persistent_session()
-        found = annotation_resolver.get_by_ids(session=session, annotation_ids=annotation_ids)
-        missing_ids = set(annotation_ids) - {annotation.sample_id for annotation in found}
-        if missing_ids:
-            raise NotFoundError(f"Annotations not found: {sorted(str(id_) for id_ in missing_ids)}")
-        annotation_resolver.delete_annotations_by_ids(
-            session=session, annotation_ids=annotation_ids
+        annotations_service.delete_annotations(
+            session=db_manager.persistent_session(), annotation_ids=annotation_ids
         )
 
     def delete_empty_object_tracks(self, object_track_ids: Sequence[UUID]) -> int:

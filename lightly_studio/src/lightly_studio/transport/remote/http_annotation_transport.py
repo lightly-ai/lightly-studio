@@ -13,6 +13,7 @@ from lightly_studio.models.annotation.annotation_requests import (
     MAX_ANNOTATIONS_PER_REQUEST,
     AnnotationCreateRequest,
     AnnotationCreateResponse,
+    AnnotationDeleteRequest,
 )
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.annotation.polygon import Polygons
@@ -120,8 +121,18 @@ class HttpAnnotationTransport:
         raise NotImplementedError("Updating annotations over HTTP is not supported yet.")
 
     def delete(self, annotation_ids: Sequence[UUID]) -> None:
-        """Delete annotations by ID. Not supported over HTTP yet."""
-        raise NotImplementedError("Deleting annotations over HTTP is not supported yet.")
+        """Delete annotations by ID. A batch with a missing annotation deletes nothing.
+
+        Raises:
+            httpx.HTTPStatusError: If an annotation does not exist.
+        """
+        unique_ids = list(dict.fromkeys(annotation_ids))
+        for batch in batching.batched(items=unique_ids, batch_size=MAX_ANNOTATIONS_PER_REQUEST):
+            http_requests.post(
+                client=self._client,
+                path="/annotations:delete",
+                body=AnnotationDeleteRequest(annotation_ids=batch).model_dump(mode="json"),
+            )
 
     def delete_empty_object_tracks(self, object_track_ids: Sequence[UUID]) -> int:
         """Delete empty object tracks. Not supported over HTTP yet."""

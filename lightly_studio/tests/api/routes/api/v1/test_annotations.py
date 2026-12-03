@@ -9,6 +9,7 @@ from sqlmodel import Session
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_BAD_REQUEST,
     HTTP_STATUS_CREATED,
+    HTTP_STATUS_NO_CONTENT,
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
@@ -21,6 +22,7 @@ from lightly_studio.resolvers import (
     object_track_resolver,
 )
 from tests.helpers_resolvers import (
+    create_annotation,
     create_annotation_label,
     create_collection,
     create_image,
@@ -193,5 +195,33 @@ def test_v1_create_annotations__too_many_annotations(test_client: TestClient) ->
         f"/api/v1/collections/{MISSING_ID}/annotations:create",
         json={"annotations": [annotation] * 1001},
     )
+
+    assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
+
+
+def test_v1_delete_annotations(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    annotation_id = create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+    ).sample_id
+    url = "/api/v1/annotations:delete"
+
+    missing = test_client.post(url, json={"annotation_ids": [str(annotation_id), str(MISSING_ID)]})
+    remaining = annotation_resolver.get_by_ids(session=db_session, annotation_ids=[annotation_id])
+    deleted = test_client.post(url, json={"annotation_ids": [str(annotation_id)]})
+
+    assert missing.status_code == HTTP_STATUS_NOT_FOUND
+    assert len(remaining) == 1
+    assert deleted.status_code == HTTP_STATUS_NO_CONTENT
+    assert annotation_resolver.get_by_ids(session=db_session, annotation_ids=[annotation_id]) == []
+
+
+def test_v1_delete_annotations__no_ids(test_client: TestClient) -> None:
+    response = test_client.post("/api/v1/annotations:delete", json={"annotation_ids": []})
 
     assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY

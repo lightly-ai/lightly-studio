@@ -33,3 +33,9 @@ class AnnotationCreateResponse(BaseModel):
     """Response body with the IDs of the new annotations, in the order of the request."""
 
     annotation_ids: list[UUID]
+
+
+class AnnotationDeleteRequest(BaseModel):
+    """Request body to delete annotations by ID."""
+
+    annotation_ids: list[UUID] = Field(min_length=1, max_length=MAX_ANNOTATIONS_PER_REQUEST)
