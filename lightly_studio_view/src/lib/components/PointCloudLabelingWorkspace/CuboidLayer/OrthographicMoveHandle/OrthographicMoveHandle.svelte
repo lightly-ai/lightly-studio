@@ -21,7 +21,7 @@
     });
     const { hovered } = interaction;
     const getLayer = useCuboidLayerContext();
-    useKeyboardMove({
+    const keyboardMove = useKeyboardMove({
         onTransformEnd: (object, snapshot) => onTransformEnd?.(object, snapshot),
         onTransformPreview: (object) => onTransformPreview?.(object),
         onInteractionStart: () => {
@@ -29,8 +29,15 @@
             // A key press is not a click: the next click on the empty canvas must deselect.
             getLayer().hoverTracker.resetClicked();
         },
-        isActive: () => getLayer().isActive()
+        isActive: () => getLayer().isActive(),
+        isPointerDragging: () => interaction.isDragging()
     });
+
+    // One interaction moves the cuboid at a time: a drag starts from the committed keyboard move.
+    function onPointerDown(event: Parameters<typeof interaction.onPointerDown>[0]): void {
+        keyboardMove.commit();
+        interaction.onPointerDown(event);
+    }
     let handle = $state<Group>();
     let unit = $state(0.01);
 
@@ -57,7 +64,7 @@
         renderOrder={1000}
         onpointerenter={() => interaction.setHovered(true)}
         onpointerleave={() => interaction.setHovered(false)}
-        onpointerdown={interaction.onPointerDown}
+        onpointerdown={onPointerDown}
     >
         <T.CircleGeometry args={[14 * unit, 32]} />
         <T.MeshBasicMaterial transparent opacity={0} depthWrite={false} side={DoubleSide} />

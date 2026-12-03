@@ -31,12 +31,26 @@ beforeEach(() => {
     mocks.useThrelte.mockReturnValue({ camera: { current: camera }, invalidate: vi.fn() });
     mocks.useParentObject3D.mockReturnValue({ current: object });
 });
-afterEach(() => unmount());
+afterEach(() => {
+    unmount();
+    vi.restoreAllMocks();
+});
 
-function setup(isActive = true) {
+function setup({ isActive = true, isPointerDragging = false } = {}) {
+    let keyboardMove: { commit: () => void } | undefined;
     unmount = render(KeyboardMoveHarness, {
-        props: { ...callbacks, isActive: () => isActive }
+        props: {
+            ...callbacks,
+            isActive: () => isActive,
+            isPointerDragging: () => isPointerDragging,
+            onReady: (api: { commit: () => void }) => (keyboardMove = api)
+        }
     }).unmount;
+    return keyboardMove!;
+}
+
+function setUserAgent(userAgent: string) {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
 }
 
 function press(
@@ -73,7 +87,8 @@ describe('keyboard move', () => {
         expect(callbacks.onTransformEnd).toHaveBeenCalledOnce();
     });
 
-    it('moves with Cmd and commits when Cmd is released', () => {
+    it('moves with Cmd on macOS and commits when Cmd is released', () => {
+        setUserAgent('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)');
         setup();
         press('keydown', 'ArrowUp', { metaKey: true });
         expect(object.position.y).toBeCloseTo(0.1);
@@ -81,25 +96,40 @@ describe('keyboard move', () => {
         expect(callbacks.onTransformEnd).toHaveBeenCalledOnce();
     });
 
-    it('leaves the arrow keys to a focused slider', () => {
+    it.each(['slider', 'dialog'])('leaves the arrow keys to a focused %s', (role) => {
         setup();
-        const slider = document.createElement('div');
-        slider.setAttribute('role', 'slider');
-        document.body.append(slider);
+        const control = document.createElement('div');
+        control.setAttribute('role', role);
+        document.body.append(control);
         const event = new KeyboardEvent('keydown', {
             key: 'ArrowUp',
             ctrlKey: true,
             cancelable: true,
             bubbles: true
         });
-        slider.dispatchEvent(event);
-        slider.remove();
+        control.dispatchEvent(event);
+        control.remove();
         expect(event.defaultPrevented).toBe(false);
         expect(object.position.y).toBe(0);
     });
 
+    it('ignores the shortcut during a pointer drag', () => {
+        setup({ isPointerDragging: true });
+        const event = press('keydown', 'ArrowUp');
+        expect(event.defaultPrevented).toBe(false);
+        expect(object.position.y).toBe(0);
+    });
+
+    it('commits a pending move on request, once', () => {
+        const keyboardMove = setup();
+        press('keydown', 'ArrowUp');
+        keyboardMove.commit();
+        press('keyup', 'ArrowUp');
+        expect(callbacks.onTransformEnd).toHaveBeenCalledOnce();
+    });
+
     it('ignores the shortcut in an inactive viewport', () => {
-        setup(false);
+        setup({ isActive: false });
         const event = press('keydown', 'ArrowUp');
         expect(event.defaultPrevented).toBe(false);
         expect(object.position.y).toBe(0);

@@ -1,6 +1,6 @@
-﻿import { describe, expect, it } from 'vitest';
+﻿import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Object3D, OrthographicCamera, Vector3 } from 'three';
-import { getKeyboardMoveOffset, moveObjectInWorld } from './keyboardMove';
+import { getKeyboardMoveOffset, isMoveModifierKey, moveObjectInWorld } from './keyboardMove';
 
 const ctrl = { ctrlKey: true, shiftKey: false, altKey: false, metaKey: false };
 
@@ -25,9 +25,22 @@ describe('getKeyboardMoveOffset', () => {
         expect(offset?.toArray()).toEqual(expected.map((value) => expect.closeTo(value)));
     });
 
-    it('accepts Cmd in place of Ctrl', () => {
+    describe('Cmd', () => {
+        afterEach(() => vi.restoreAllMocks());
         const cmd = { ...ctrl, ctrlKey: false, metaKey: true, key: 'ArrowUp' };
-        expect(getKeyboardMoveOffset(cmd, createSideCamera())?.z).toBeCloseTo(0.1);
+
+        it('replaces Ctrl on macOS', () => {
+            vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Macintosh');
+            expect(getKeyboardMoveOffset(cmd, createSideCamera())?.z).toBeCloseTo(0.1);
+            expect(isMoveModifierKey('Meta')).toBe(true);
+        });
+
+        it('is the Windows key elsewhere, which does not move the cuboid', () => {
+            vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Windows NT 10.0');
+            expect(getKeyboardMoveOffset(cmd, createSideCamera())).toBeNull();
+            expect(getKeyboardMoveOffset({ ...cmd, ctrlKey: true }, createSideCamera())).toBeNull();
+            expect(isMoveModifierKey('Meta')).toBe(false);
+        });
     });
 
     it.each([

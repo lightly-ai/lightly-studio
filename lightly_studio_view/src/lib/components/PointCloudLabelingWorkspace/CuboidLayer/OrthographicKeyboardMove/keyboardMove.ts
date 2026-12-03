@@ -15,19 +15,25 @@ export function isArrowKey(key: string): boolean {
     return SCREEN_DIRECTIONS[key] !== undefined;
 }
 
+// Outside macOS, Meta is the Windows or Super key, which the system uses for its own shortcuts.
+function isMacPlatform(): boolean {
+    return typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
+}
+
 /** Whether `key` is the modifier of the shortcut: Ctrl, or Cmd on macOS. */
 export function isMoveModifierKey(key: string): boolean {
-    return key === 'Control' || key === 'Meta';
+    return key === 'Control' || (key === 'Meta' && isMacPlatform());
 }
 
 /**
- * Returns the world offset of one Ctrl+Arrow or Cmd+Arrow press in the screen plane of `camera`,
- * or null for another key. macOS uses Ctrl+Arrow to switch desktops, so Cmd also works.
+ * Returns the world offset of one Ctrl+Arrow press, or Cmd+Arrow on macOS, in the screen plane
+ * of `camera`, or null for another key. macOS uses Ctrl+Arrow to switch desktops.
  */
 export function getKeyboardMoveOffset(event: MoveKeyEvent, camera: Camera): Vector3 | null {
     const direction = SCREEN_DIRECTIONS[event.key];
-    const hasMoveModifier = event.ctrlKey || event.metaKey;
-    const hasOtherModifier = event.shiftKey || event.altKey;
+    const isCmdModifier = event.metaKey && isMacPlatform();
+    const hasMoveModifier = event.ctrlKey || isCmdModifier;
+    const hasOtherModifier = event.shiftKey || event.altKey || (event.metaKey && !isCmdModifier);
     if (!direction || !hasMoveModifier || hasOtherModifier) return null;
     return new Vector3(direction[0], direction[1], 0)
         .applyQuaternion(camera.getWorldQuaternion(new Quaternion()))
