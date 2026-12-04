@@ -1,0 +1,360 @@
+import { fireEvent, render, screen } from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync } from 'svelte';
+import { get, writable } from 'svelte/store';
+import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { SampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import { useGlobalStorage, usePolygonSelection } from '$lib/hooks';
+import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
+import { getColorByLabel, type PolygonParts } from '$lib/utils';
+import SampleDetailsImageContainer from './SampleDetailsImageContainer.svelte';
+
+const enforceColoringByClassStore = writable(false);
+const annotations: AnnotationView[] = ['reference', 'prediction'].map((source) => ({
+    sample_id: source,
+    parent_sample_id: 'image',
+    annotation_collection_id: source,
+    annotation_type: 'object_detection',
+    annotation_label: { annotation_label_name: 'car' },
+    object_detection_details: { x: 1, y: 2, width: 15, height: 16 },
+    created_at: new Date()
+}));
+
+const { updateAnnotations } = vi.hoisted(() => ({ updateAnnotations: vi.fn() }));
+
+vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn() }));
+vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
+    useUpdateAnnotationsMutation: () => ({ updateAnnotations })
+}));
+vi.mock('$lib/hooks/usePostHog', () => ({ usePostHog: () => ({ trackEvent: vi.fn() }) }));
+// The toolbar of Edit mode waits for the superpixel engine.
+vi.mock('@lightly-ai/slic', () => ({ getSlicEngine: () => new Promise(() => {}) }));
+vi.mock('$lib/components/SampleDetails/AnnotationCard/useAnnotationCardActions.svelte', () => ({
+    useAnnotationCardActions: () => ({ sources: { data: [] } })
+}));
+vi.mock('$lib/hooks/useSettings', () => ({
+    useSettings: () => ({
+        enforceColoringByClassStore,
+        settingsStore: writable({ key_hide_annotations: 'v' }),
+        showAnnotationTextLabelsStore: writable(false),
+        showBoundingBoxesForSegmentationStore: writable(true)
+    })
+}));
+vi.mock('$lib/hooks/useAnnotation/useAnnotation', () => ({
+    useAnnotation: (getParams: () => { annotationId: string }) => ({
+        annotation: { data: annotations.find((a) => a.sample_id === getParams().annotationId) },
+        updateAnnotation: vi.fn()
+    })
+}));
+vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+    useAnnotationLabels: () => ({ data: undefined })
+}));
+vi.mock('$lib/hooks/useAssistedLabelingStatus', () => ({
+    useAssistedLabelingStatus: () => ({ disabledReason: null })
+}));
+vi.mock('$lib/components/SampleDetails/SmartSelectOverlay/useSmartSelect.svelte', () => ({
+    useSmartSelect: () => ({ clear: vi.fn() })
+}));
+vi.mock('$lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte', () => ({
+    useFindInstances: () => ({ clear: vi.fn() })
+}));
+vi.mock('$lib/hooks/useLabelingModels', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('$lib/hooks/useLabelingModels')>()),
+    useLabelingModels: () => ({ models: [], isAvailable: false })
+}));
+vi.mock('$lib/components/SampleDetails/LabelWithModelOverlay/useLabelWithModel.svelte', () => ({
+    useLabelWithModel: () => ({ clear: vi.fn() })
+}));
+// jsdom lacks the SVG matrix operations used to keep labels the same size while zooming.
+vi.mock('$lib/components/ZoomableContainer/unscale', () => ({ unscale: vi.fn() }));
+
+const defaultProps = {
+    sample: { width: 100, height: 100, annotations, sampleId: 'image' },
+    collectionId: 'images',
+    imageUrl: '/image.jpg',
+    hideAnnotationsIds: new Set<string>(),
+    isResizable: false,
+    isEraser: false,
+    selectedAnnotationId: null,
+    brushSize: 20,
+    annotationType: 'object_detection',
+    refetch: vi.fn(),
+    toggleAnnotationSelection: vi.fn()
+};
+
+describe('SampleDetailsImageContainer', () => {
+    beforeEach(() => {
+        const sources = useAnnotationCollectionsFilter();
+        sources.setCollectionIdToName({ reference: 'Reference', prediction: 'Prediction' });
+        sources.setSelectedCollectionIds(['reference', 'prediction']);
+        // jsdom does not implement the text measurements used to size annotation labels.
+        Object.defineProperty(SVGElement.prototype, 'getBBox', {
+            configurable: true,
+            value: () => ({ x: 0, y: 0, width: 30, height: 12 })
+        });
+    });
+    afterEach(() => Reflect.deleteProperty(SVGElement.prototype, 'getBBox'));
+
+    const renderContainer = (annotationLabelContext: Record<string, unknown> = {}) =>
+        render(SampleDetailsImageContainer, {
+            props: defaultProps,
+            context: new Map<string, unknown>([
+                ['annotation-label', annotationLabelContext],
+                ['sample-details-toolbar-type', { status: 'cursor' }]
+            ])
+        });
+
+    it('clears the selection on a click outside the annotations, but not on an annotation', async () => {
+        const annotationLabelContext = { annotationId: 'reference' };
+        const { container } = renderContainer(annotationLabelContext);
+
+        await fireEvent.click(screen.getAllByTestId('annotation_box')[1]);
+        expect(annotationLabelContext.annotationId).toBe('reference');
+
+        await fireEvent.click(container.querySelector('img')!);
+        expect(annotationLabelContext.annotationId).toBeNull();
+    });
+
+    it('colors by class always when class colors are enforced, also with two sources shown', async () => {
+        enforceColoringByClassStore.set(true);
+        const { rerender } = renderContainer();
+        const classColor = getColorByLabel('car', 1).color;
+        expect(screen.getAllByTestId('annotation_box')[0]).toHaveAttribute('stroke', classColor);
+
+        await rerender({ ...defaultProps, hideAnnotationsIds: new Set(['prediction']) });
+        expect(screen.getByTestId('annotation_box')).toHaveAttribute('stroke', classColor);
+        // Source names on boxes follow the visible-source count too.
+        expect(screen.queryByTestId('svg-annotation-text')).not.toBeInTheDocument();
+    });
+
+    it('brings class colors back when hiding sources leaves one, and source colors when shown again', async () => {
+        enforceColoringByClassStore.set(false);
+        const { rerender } = renderContainer();
+        expect(screen.getAllByTestId('annotation_box')[0]).toHaveAttribute(
+            'stroke',
+            getColorByLabel('Reference', 1).color
+        );
+        expect(screen.getAllByTestId('svg-annotation-text')).toHaveLength(2);
+
+        await rerender({ ...defaultProps, hideAnnotationsIds: new Set(['prediction']) });
+        expect(screen.getAllByTestId('annotation_box')).toHaveLength(1);
+        expect(screen.getByTestId('annotation_box')).toHaveAttribute(
+            'stroke',
+            getColorByLabel('car', 1).color
+        );
+
+        await rerender({ ...defaultProps, hideAnnotationsIds: new Set() });
+        expect(screen.getAllByTestId('annotation_box')[0]).toHaveAttribute(
+            'stroke',
+            getColorByLabel('Reference', 1).color
+        );
+    });
+
+    describe('polygon editing', () => {
+        const SQUARE: PolygonParts[number] = [
+            [10, 10],
+            [30, 10],
+            [30, 30],
+            [10, 30]
+        ];
+        const TRIANGLE: PolygonParts[number] = [
+            [50, 50],
+            [70, 50],
+            [70, 70]
+        ];
+        const MOVED_SQUARE: PolygonParts[number] = [
+            [10, 10],
+            [40, 15],
+            [30, 30],
+            [10, 30]
+        ];
+        const CREATED_AT = new Date();
+        // A new object each call, like a refetch.
+        const createPolygon = (): AnnotationView => ({
+            sample_id: 'polygon-1',
+            parent_sample_id: 'image',
+            annotation_collection_id: 'reference',
+            annotation_type: 'polygon',
+            annotation_label: { annotation_label_name: 'car' },
+            polygon_details: { x: 10, y: 10, width: 60, height: 60, polygons: [SQUARE, TRIANGLE] },
+            created_at: CREATED_AT
+        });
+        const polygonProps = (selectedAnnotationId: string | null = null) => ({
+            ...defaultProps,
+            sample: { ...defaultProps.sample, annotations: [createPolygon()] },
+            selectedAnnotationId
+        });
+
+        const { isEditingMode, undo, clearReversibleActions } = useGlobalStorage();
+        const { selection } = usePolygonSelection();
+
+        // d3-drag reads `event.view`, which jsdom does not fill in for dispatched events.
+        const mouse = (type: string, target: EventTarget, clientX: number, clientY: number) => {
+            const event = new MouseEvent(type, { bubbles: true, button: 0, clientX, clientY });
+            Object.defineProperty(event, 'view', { value: window });
+            target.dispatchEvent(event);
+        };
+        const drag = (target: Element, from: [number, number], to: [number, number]) => {
+            mouse('mousedown', target, ...from);
+            mouse('mousemove', window, ...to);
+            mouse('mouseup', window, ...to);
+        };
+        const getHandles = () => screen.queryAllByTestId('polygon-vertex-handle');
+        const getHandlePoint = (index: number) =>
+            [getHandles()[index].getAttribute('cx'), getHandles()[index].getAttribute('cy')].map(
+                Number
+            );
+        const getLastSavedParts = () => updateAnnotations.mock.lastCall?.[0][0].polygons;
+        const waitForSaves = (count: number) =>
+            vi.waitFor(() => expect(updateAnnotations).toHaveBeenCalledTimes(count));
+
+        const renderEditor = (props = polygonProps()) => {
+            const annotationLabelContext = $state<Record<string, unknown>>({});
+            const toolbarContext = $state<SampleDetailsToolbarContext>({
+                status: 'cursor',
+                brush: { mode: 'brush', size: 20 },
+                slic: { level: 'medium', status: 'idle' }
+            });
+            const view = render(SampleDetailsImageContainer, {
+                props,
+                context: new Map<string, unknown>([
+                    ['annotation-label', annotationLabelContext],
+                    ['sample-details-toolbar-type', toolbarContext]
+                ])
+            });
+            // The toolbar clears the selection when it mounts.
+            const select = (annotationId: string | null) => {
+                annotationLabelContext.annotationId = annotationId;
+                flushSync();
+            };
+            select('polygon-1');
+            return { ...view, annotationLabelContext, toolbarContext, select };
+        };
+
+        beforeEach(() => {
+            isEditingMode.set(true);
+            updateAnnotations.mockReset();
+            updateAnnotations.mockResolvedValue(undefined);
+        });
+        afterEach(() => {
+            isEditingMode.set(false);
+            clearReversibleActions();
+            Reflect.deleteProperty(SVGElement.prototype, 'getScreenCTM');
+            Reflect.deleteProperty(SVGSVGElement.prototype, 'getBoundingClientRect');
+        });
+
+        it('shows the edit layer instead of the polygon, and the card', () => {
+            renderEditor(polygonProps('polygon-1'));
+
+            expect(getHandles()).toHaveLength(7);
+            expect(screen.queryAllByTestId('annotation_polygon')).toHaveLength(0);
+            expect(screen.getByTestId('annotation-card')).toBeInTheDocument();
+        });
+
+        it('a click on a vertex handle keeps the selection', async () => {
+            const { container, annotationLabelContext } = renderEditor();
+
+            await fireEvent.click(getHandles()[0]);
+            expect(annotationLabelContext.annotationId).toBe('polygon-1');
+
+            await fireEvent.click(container.querySelector('img')!);
+            expect(annotationLabelContext.annotationId).toBeNull();
+        });
+
+        it('a Space pan keeps the vertex selection', () => {
+            const { toolbarContext, annotationLabelContext } = renderEditor();
+            mouse('mousedown', getHandles()[1], 30, 10);
+            mouse('mouseup', window, 30, 10);
+            const vertexSelection = get(selection);
+            expect(vertexSelection?.selection.level).toBe('vertex');
+
+            toolbarContext.panFrom = 'cursor';
+            toolbarContext.status = 'drag';
+            flushSync();
+
+            for (const handle of getHandles()) {
+                expect(handle).toHaveAttribute('pointer-events', 'none');
+            }
+            expect(get(selection)).toEqual(vertexSelection);
+
+            toolbarContext.status = 'cursor';
+            toolbarContext.panFrom = undefined;
+            flushSync();
+
+            expect(annotationLabelContext.annotationId).toBe('polygon-1');
+            expect(get(selection)).toEqual(vertexSelection);
+        });
+
+        it('deselecting and selecting the polygon again starts at the annotation level', async () => {
+            const { select } = renderEditor();
+            const fill = screen.getAllByTestId('polygon-part-fill')[0];
+            mouse('mousedown', fill, 20, 20);
+            mouse('mouseup', window, 20, 20);
+            await vi.waitFor(() => expect(getHandles()).toHaveLength(4));
+
+            select(null);
+            select('polygon-1');
+
+            expect(getHandles()).toHaveLength(7);
+        });
+
+        it('a saved move survives deselect and reselect before the refetch', async () => {
+            const { select } = renderEditor();
+            drag(getHandles()[1], [30, 10], [40, 15]);
+            await waitForSaves(1);
+
+            select(null);
+            expect(screen.getByTestId('annotation_polygon').getAttribute('d')).toContain('40 15');
+
+            select('polygon-1');
+            expect(getHandlePoint(1)).toEqual([40, 15]);
+
+            drag(getHandles()[0], [10, 10], [12, 12]);
+            await waitForSaves(2);
+            expect([getHandlePoint(0), getHandlePoint(1)]).toEqual([
+                [12, 12],
+                [40, 15]
+            ]);
+            await undo();
+            expect(getLastSavedParts()).toEqual([MOVED_SQUARE, TRIANGLE]);
+        });
+
+        it('undo before the refetch shows the previous parts', async () => {
+            const { rerender } = renderEditor();
+            drag(getHandles()[1], [30, 10], [40, 15]);
+            await waitForSaves(1);
+
+            await undo();
+            await vi.waitFor(() => expect(getHandlePoint(1)).toEqual([30, 10]));
+            // The refetch returns the unchanged server object.
+            await rerender(polygonProps());
+
+            expect(getHandlePoint(1)).toEqual([30, 10]);
+            drag(getHandles()[0], [10, 10], [12, 12]);
+            await waitForSaves(3);
+            await undo();
+            expect(getLastSavedParts()).toEqual([SQUARE, TRIANGLE]);
+        });
+
+        it('the card follows a moved polygon before the refetch', async () => {
+            // jsdom has no layout, so the card needs a screen matrix and a canvas size.
+            Object.defineProperty(SVGElement.prototype, 'getScreenCTM', {
+                configurable: true,
+                value: () => ({ a: 1, d: 1, e: 0, f: 0 })
+            });
+            Object.defineProperty(SVGSVGElement.prototype, 'getBoundingClientRect', {
+                configurable: true,
+                value: () => ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 })
+            });
+            renderEditor(polygonProps('polygon-1'));
+            const card = screen.getByTestId('annotation-card');
+            await vi.waitFor(() => expect(card.style.left).not.toBe('0px'));
+            const left = parseFloat(card.style.left);
+
+            drag(screen.getAllByTestId('polygon-part-fill')[0], [20, 20], [30, 20]);
+            await waitForSaves(1);
+
+            await vi.waitFor(() => expect(parseFloat(card.style.left)).toBe(left + 10));
+        });
+    });
+});
