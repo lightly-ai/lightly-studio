@@ -2,32 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Protocol
 
 from pydantic import ConfigDict, JsonValue, TypeAdapter
 
 from lightly_studio.api.dependencies.authorization import Action
-
-JobInput = dict[str, JsonValue]
+from lightly_studio.jobs.job_function import JobFunction, JobInput
 
 _JOB_INPUT_ADAPTER: TypeAdapter[JobInput] = TypeAdapter(
     JobInput, config=ConfigDict(allow_inf_nan=False)
 )
-
-
-class ProgressCallback(Protocol):
-    """Reports the progress of a job."""
-
-    def __call__(self, current: int, total: int) -> None:
-        """Set the progress of the job to `current` of `total` steps."""
-
-
-class JobFunction(Protocol):
-    """The code of a job."""
-
-    def __call__(self, job_input: JobInput, report_progress: ProgressCallback, /) -> JsonValue:
-        """Run the job and return its JSON result."""
 
 
 @dataclass(frozen=True)
@@ -60,7 +45,7 @@ def get_job_definition(job_name: str) -> JobDefinition:
     return job_definition
 
 
-def validate_job_input(job_input: JobInput) -> JobInput:
+def validate_job_input(job_input: Mapping[str, JsonValue]) -> JobInput:
     """Return a validated copy of the job input.
 
     The copy keeps the job from sharing objects with the caller.

@@ -14,7 +14,7 @@ from lightly_studio.api.app import app
 from lightly_studio.errors import NotFoundError
 from lightly_studio.jobs import job_runner
 from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner
-from lightly_studio.jobs.job_registry import ProgressCallback
+from lightly_studio.jobs.job_function import ProgressCallback
 from lightly_studio.transport.remote.http_job import Job, JobFailedError
 
 _EVENT_TIMEOUT_SECONDS = 10.0

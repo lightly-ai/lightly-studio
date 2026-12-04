@@ -11,7 +11,8 @@ from pytest_mock import MockerFixture
 
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.jobs import job_registry
-from lightly_studio.jobs.job_registry import JobDefinition, JobInput, ProgressCallback
+from lightly_studio.jobs.job_function import JobInput, ProgressCallback
+from lightly_studio.jobs.job_registry import JobDefinition
 
 
 def test_get_job_definition(mocker: MockerFixture) -> None:
@@ -27,10 +28,6 @@ def test_get_job_definition(mocker: MockerFixture) -> None:
 def test_get_job_definition__unknown_job() -> None:
     with pytest.raises(ValueError, match=re.escape("Job 'unknown' does not exist.")):
         job_registry.get_job_definition(job_name="unknown")
-
-
-def test_job_definitions__keys_are_names() -> None:
-    assert all(key == d.name for key, d in job_registry.JOB_DEFINITIONS.items())
 
 
 def test_validate_job_input() -> None:

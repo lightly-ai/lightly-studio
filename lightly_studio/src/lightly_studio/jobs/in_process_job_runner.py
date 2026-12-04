@@ -11,7 +11,7 @@ from uuid import UUID
 
 from pydantic import JsonValue
 
-from lightly_studio.jobs.job_registry import ProgressCallback
+from lightly_studio.jobs.job_function import ProgressCallback
 from lightly_studio.models.job import JobStatus, JobView
 
 logger = logging.getLogger(__name__)
