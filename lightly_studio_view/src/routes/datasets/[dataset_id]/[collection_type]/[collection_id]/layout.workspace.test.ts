@@ -209,6 +209,7 @@ vi.mock('$lib/hooks', async () => ({
     useTrackSampleInspected: vi.fn(),
     useSeedAnnotationSourceFilter: vi.fn(),
     setAnnotationClasses: vi.fn(),
+    setAnnotationSourceDataset: vi.fn(),
     useUnannotatedSampleCount: vi.fn(() => ({ data: undefined })),
     useUnannotatedSamplesFilter: vi.fn(() => ({ scopeToCollection: vi.fn() })),
     useImageAnnotationCountsBySampleTags: vi.fn(() => ({
