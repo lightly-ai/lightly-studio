@@ -1,6 +1,10 @@
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-import { useAnnotationCollections, useDeleteAnnotationWithUndo } from '$lib/hooks';
+import {
+    useAnnotationCollections,
+    useDeleteAnnotationWithUndo,
+    usePolygonSelection
+} from '$lib/hooks';
 import { useChangeAnnotationClass } from './useChangeAnnotationClass.svelte';
 import { useMoveAnnotationByCopy } from './useMoveAnnotationByCopy.svelte';
 
@@ -22,6 +26,7 @@ export const useAnnotationCardActions = (getParams: () => Params) => {
     const moves = useMoveAnnotationByCopy(getCollectionId);
     const { deleteWithUndo } = useDeleteAnnotationWithUndo(getCollectionId);
     const { setAnnotationId } = useAnnotationLabelContext();
+    const { stepUp } = usePolygonSelection();
 
     // One card action at a time: a move must not copy an annotation that a class change or a
     // delete is still changing.
@@ -56,7 +61,11 @@ export const useAnnotationCardActions = (getParams: () => Params) => {
         if (await deleteWithUndo(annotation, refetch)) setAnnotationId(null);
     };
 
-    const close = () => setAnnotationId(null);
+    // Esc leaves a selected polygon part or vertex first, then deselects the annotation.
+    const close = () => {
+        if (stepUp(getParams().annotation.sample_id)) return;
+        setAnnotationId(null);
+    };
 
     return {
         sources,
