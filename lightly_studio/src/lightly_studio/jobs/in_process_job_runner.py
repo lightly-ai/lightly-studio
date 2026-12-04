@@ -7,21 +7,14 @@ import threading
 import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from typing import Protocol
 from uuid import UUID
 
 from pydantic import JsonValue
 
+from lightly_studio.jobs.job_function import ProgressCallback
 from lightly_studio.models.job import JobStatus, JobView
 
 logger = logging.getLogger(__name__)
-
-
-class ProgressCallback(Protocol):
-    """Reports the progress of a job."""
-
-    def __call__(self, current: int, total: int) -> None:
-        """Set the progress of the job to `current` of `total` steps."""
 
 
 JobFunction = Callable[[ProgressCallback], JsonValue]
