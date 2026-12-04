@@ -16,7 +16,8 @@ from lightly_studio.api.app import app
 from lightly_studio.api.routes.api.status import HTTP_STATUS_OK
 from lightly_studio.database import db_manager
 from lightly_studio.database.db_manager import DatabaseEngine
-from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner, ProgressCallback
+from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner
+from lightly_studio.jobs.job_registry import ProgressCallback
 from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.models.dataset import DatasetTable
 from lightly_studio.models.job import JobStatus, JobView

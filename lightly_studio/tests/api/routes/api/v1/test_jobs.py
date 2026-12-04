@@ -10,7 +10,8 @@ from pydantic import JsonValue
 from lightly_studio.api.app import app
 from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND, HTTP_STATUS_OK
 from lightly_studio.jobs import job_runner
-from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner, ProgressCallback
+from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner
+from lightly_studio.jobs.job_registry import ProgressCallback
 
 
 @pytest.fixture
