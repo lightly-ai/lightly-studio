@@ -11,9 +11,11 @@
     type Visibility = ReturnType<typeof useAnnotationPanelVisibility>;
     type Locks = ReturnType<typeof useAnnotationLocks>;
 
+    type Group = { id: string; name: string; annotations: AnnotationView[] };
+
     // The annotations of a sample, one group per annotation source.
     interface Props {
-        groups: { id: string; name: string; annotations: AnnotationView[] }[];
+        groups: Group[];
         sampleId: string;
         /** The source new annotations go to, or null when none is picked. */
         targetSource: string | null;
@@ -29,6 +31,8 @@
         locks: Pick<Locks, 'areAllLocked' | 'toggle'>;
         colorBySource: boolean;
         row: Snippet<[AnnotationView]>;
+        /** Rendered in the header of each group, e.g. an action on all its annotations. */
+        groupActions?: Snippet<[Group]>;
     }
 
     let {
@@ -41,7 +45,8 @@
         canLock,
         locks,
         colorBySource,
-        row
+        row,
+        groupActions
     }: Props = $props();
 </script>
 
@@ -84,6 +89,9 @@
                         onSetTarget={() => onSetTarget(group.name)}
                     />
                 {/if}
+            {/snippet}
+            {#snippet actions()}
+                {@render groupActions?.(group)}
             {/snippet}
             {#if group.annotations.length === 0}
                 <p class="text-sm text-muted-foreground">No annotations on this sample.</p>

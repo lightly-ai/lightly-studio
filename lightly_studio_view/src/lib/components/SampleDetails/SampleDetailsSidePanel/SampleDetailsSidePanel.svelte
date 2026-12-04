@@ -35,6 +35,9 @@
     }: Props = $props();
 
     const { context: annotationLabelContext } = useAnnotationLabelContext();
+    const sampleTagIds = $derived(
+        (sample.tags ?? []).flatMap((tag) => (tag.tag_id ? [tag.tag_id] : []))
+    );
 
     // Auto-scroll to selected annotation
     $effect(() => {
@@ -74,6 +77,7 @@
                 {isPanModeEnabled}
                 refetch={onUpdate}
                 annotations={sample.annotations ?? []}
+                {sampleTagIds}
                 sampleId={sample.sample_id}
             />
             <SampleDetailsClassificationSegment

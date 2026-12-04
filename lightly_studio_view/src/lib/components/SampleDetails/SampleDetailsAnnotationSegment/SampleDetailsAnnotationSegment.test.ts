@@ -41,6 +41,12 @@ vi.mock(
     }
 );
 
+// The move action loads its own sources and tags; these tests only check where it shows.
+vi.mock('./MoveSourceAnnotations/MoveSourceAnnotations.svelte', async () => {
+    const module = await import('./MoveSourceAnnotations/MoveSourceAnnotations.mock.svelte');
+    return { default: module.default };
+});
+
 vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
     useAnnotationCollections: vi.fn(() => ({ data: mocks.collections }))
 }));
@@ -131,6 +137,7 @@ const defaultProps = {
     collectionId: 'collection-1',
     sampleId: 'sample-1',
     annotations: [] as AnnotationView[],
+    sampleTagIds: [],
     isPanModeEnabled: false,
     refetch: vi.fn(),
     get initialContext(): AnnotationLabelContext {
@@ -606,6 +613,34 @@ describe('SampleDetailsAnnotationSegment', () => {
             expect(screen.getByTestId('empty-state-message')).toHaveTextContent('No annotations.');
         });
     });
+    describe('moving all annotations of a source', () => {
+        const annotations = [
+            createAnnotation('a1', groundTruthSource.collection_id, 'cat'),
+            createAnnotation('a2', groundTruthSource.collection_id, 'cat')
+        ];
+
+        beforeEach(() => {
+            mocks.collections = [groundTruthSource, predictionsSource];
+            mocks.selectedCollectionIds = [groundTruthSource.collection_id];
+        });
+
+        it('shows the action in edit mode on a source with annotations', () => {
+            mocks.isEditingMode.set(true);
+            render(SampleDetailsAnnotationSegment, { props: { ...defaultProps, annotations } });
+
+            const [action] = screen.getAllByTestId('move-source-annotations-stub');
+            expect(screen.getAllByTestId('move-source-annotations-stub')).toHaveLength(1);
+            expect(action).toHaveAttribute('data-source-id', groundTruthSource.collection_id);
+            expect(action).toHaveAttribute('data-annotation-ids', 'a1,a2');
+        });
+
+        it('hides the action outside edit mode', () => {
+            render(SampleDetailsAnnotationSegment, { props: { ...defaultProps, annotations } });
+
+            expect(screen.queryByTestId('move-source-annotations-stub')).not.toBeInTheDocument();
+        });
+    });
+
     describe('picking the target source', () => {
         beforeEach(() => {
             mocks.collections = [groundTruthSource, predictionsSource];

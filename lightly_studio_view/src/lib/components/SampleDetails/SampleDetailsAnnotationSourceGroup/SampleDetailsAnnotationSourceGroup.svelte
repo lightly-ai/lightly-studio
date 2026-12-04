@@ -38,6 +38,8 @@
         highlighted?: boolean;
         /** A short line under the name, e.g. "New annotations go here". */
         subtitle?: string;
+        /** Rendered in the header before the lock and the visibility toggle. */
+        actions?: Snippet;
         children: Snippet;
     }
 
@@ -55,6 +57,7 @@
         leading,
         highlighted = false,
         subtitle,
+        actions,
         children
     }: Props = $props();
 
@@ -125,6 +128,7 @@
                 />
             </div>
         </CollapsibleTrigger>
+        {@render actions?.()}
         {#if onToggleLock}
             <AnnotationLockToggle locked={allLocked} scope="source" onToggle={onToggleLock} />
         {/if}

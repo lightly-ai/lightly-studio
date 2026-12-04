@@ -21,6 +21,7 @@
         collectionId,
         sampleId,
         annotations,
+        sampleTagIds,
         isPanModeEnabled,
         refetch
     }: Props = $props();
@@ -40,6 +41,7 @@
     {collectionId}
     {sampleId}
     {annotations}
+    {sampleTagIds}
     {isPanModeEnabled}
     {refetch}
 />

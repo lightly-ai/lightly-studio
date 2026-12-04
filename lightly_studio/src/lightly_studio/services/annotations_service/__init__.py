@@ -12,6 +12,9 @@ from lightly_studio.services.annotations_service.delete_annotation import (
 from lightly_studio.services.annotations_service.get_annotation_by_id import (
     get_annotation_by_id,
 )
+from lightly_studio.services.annotations_service.move_annotations_to_source import (
+    move_annotations_to_source,
+)
 from lightly_studio.services.annotations_service.update_annotation import (
     update_annotation,
 )
@@ -45,6 +48,7 @@ __all__ = [
     "create_annotations",
     "delete_annotation",
     "get_annotation_by_id",
+    "move_annotations_to_source",
     "update_annotation",
     "update_annotation_bounding_box",
     "update_annotation_cuboid_3d",

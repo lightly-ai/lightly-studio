@@ -27,12 +27,15 @@
     import { useAnnotationLocks } from './useAnnotationLocks';
     import { AnnotationLockToggle } from '$lib/components/SampleDetails/AnnotationLockToggle';
     import AnnotationSourceGroupList from './AnnotationSourceGroupList/AnnotationSourceGroupList.svelte';
+    import MoveSourceAnnotations from './MoveSourceAnnotations/MoveSourceAnnotations.svelte';
 
     type SampleDetailsAnnotationSegmentProps = {
         annotationsIdsToHide: Set<string>;
         collectionId: string;
         sampleId: string;
         annotations: AnnotationView[];
+        /** The tags that the sample has now. */
+        sampleTagIds: string[];
         isPanModeEnabled: boolean;
         refetch: () => void;
     };
@@ -42,6 +45,7 @@
         collectionId,
         sampleId,
         annotations,
+        sampleTagIds,
         isPanModeEnabled,
         refetch
     }: SampleDetailsAnnotationSegmentProps = $props();
@@ -146,6 +150,19 @@
     />
 {/snippet}
 
+{#snippet moveAllAction(group: { id: string; annotations: AnnotationView[] })}
+    {#if canPickTarget && group.annotations.length > 0 && annotationSources.length > 1}
+        <MoveSourceAnnotations
+            {collectionId}
+            {sampleId}
+            {sampleTagIds}
+            sourceId={group.id}
+            annotationIds={group.annotations.map((annotation) => annotation.sample_id)}
+            {refetch}
+        />
+    {/if}
+{/snippet}
+
 {#snippet panelLock()}
     {#if $isEditingMode && lockableIds.length > 0}
         <AnnotationLockToggle
@@ -169,6 +186,7 @@
             {locks}
             {colorBySource}
             row={annotationRow}
+            groupActions={moveAllAction}
         />
     {:else if annotationsSort.length === 0}
         <p class="text-sm text-muted-foreground" data-testid="empty-state-message">
