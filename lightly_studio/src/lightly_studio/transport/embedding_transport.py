@@ -22,6 +22,10 @@ class EmbeddingTransport(Protocol):
     ) -> None:
         """Store embeddings that were computed outside of LightlyStudio.
 
+        A remote transport sends the embeddings in parts. If a part fails, the parts before it
+        stay stored. A retry with the same arguments is safe, because a sample that already has
+        an embedding of the model keeps it.
+
         N is the number of samples and D is the dimension of the embeddings.
 
         Args:
@@ -32,6 +36,7 @@ class EmbeddingTransport(Protocol):
             embeddings: The embeddings of shape (N, D).
 
         Raises:
-            ValueError: If the embeddings are not valid, a sample ID is not unique, a sample is
-                not in the collection, or the embedding model exists with a different dimension.
+            ValueError: If the embeddings are not valid, an embedding is a zero vector, a
+                sample ID is not unique, a sample is not in the collection, an embedder computes
+                the embedding model, or the embedding model exists with a different dimension.
         """
