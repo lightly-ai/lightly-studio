@@ -44,11 +44,14 @@ store.savedColorsStore.subscribe((colors) => {
 });
 
 // An event can arrive after a newer save, so the store loads the stored value, not the event value.
+// A null key means that another tab cleared the storage.
 if (typeof window !== 'undefined') {
     window.addEventListener('storage', (event) => {
         const datasetId = currentDatasetId;
         if (datasetId === undefined) return;
-        if (!event.key?.startsWith(getDatasetKeyPrefix(datasetId))) return;
+        const isOtherKey =
+            event.key !== null && !event.key.startsWith(getDatasetKeyPrefix(datasetId));
+        if (isOtherKey) return;
         loadWithoutSaving(() => store.replaceSavedColors(readStoredColors(datasetId)));
     });
 }
@@ -104,7 +107,7 @@ function readStoredColors(datasetId: string): SourceColors {
     for (let i = 0; i < storage.length; i++) {
         const key = storage.key(i);
         if (!key?.startsWith(prefix)) continue;
-        const color = parseStoredColor(storage.getItem(key));
+        const color = readStoredColor(storage, key);
         if (color) colors[key.slice(prefix.length)] = color;
     }
     return colors;
@@ -120,12 +123,12 @@ function getLocalStorage(): Storage | undefined {
 }
 
 // The stored value can come from an older version or a manual edit, so it is not trusted.
-function parseStoredColor(json: string | null): CustomColor | undefined {
+function readStoredColor(storage: Storage, key: string): CustomColor | undefined {
     let value: unknown;
     try {
-        value = JSON.parse(json ?? 'null');
+        value = JSON.parse(storage.getItem(key) ?? 'null');
     } catch {
-        // Not JSON: the source shows its default color.
+        // A failed read or a value that is not JSON: the source shows its default color.
         return undefined;
     }
     if (!isCustomColor(value)) return undefined;

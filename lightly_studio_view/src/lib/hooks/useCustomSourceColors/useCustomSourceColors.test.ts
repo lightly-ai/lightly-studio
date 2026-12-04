@@ -173,6 +173,32 @@ describe('setAnnotationSourceDataset', () => {
         expect(getColor('ground_truth')).toEqual(RED);
     });
 
+    test('drops the colors when another tab clears the storage', () => {
+        storeValue('dataset-a', 'ground_truth', RED);
+        setAnnotationSourceDataset('dataset-a');
+
+        localStorage.clear();
+        window.dispatchEvent(new StorageEvent('storage', { key: null }));
+
+        expect(getColor('ground_truth')).toBeUndefined();
+    });
+
+    test('loads the other colors when one stored color fails to read', () => {
+        storeValue('dataset-a', 'ground_truth', RED);
+        storeValue('dataset-a', 'predictions', BLUE);
+        const failingKey = getKey('dataset-a', 'ground_truth');
+        const getItem = Storage.prototype.getItem;
+        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key) {
+            if (key === failingKey) throw new DOMException('Storage is corrupted');
+            return getItem.call(this, key);
+        });
+
+        expect(() => setAnnotationSourceDataset('dataset-a')).not.toThrow();
+
+        expect(getColor('ground_truth')).toBeUndefined();
+        expect(getColor('predictions')).toEqual(BLUE);
+    });
+
     test('keeps the colors in memory when storage access is denied', () => {
         vi.spyOn(globalThis, 'localStorage', 'get').mockImplementation(() => {
             throw new DOMException('Access is denied', 'SecurityError');
