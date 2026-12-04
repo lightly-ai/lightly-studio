@@ -31,6 +31,14 @@ vi.mock('../useExportDownload', async (importOriginal) => {
     return { ...actual, triggerDownload: mocks.triggerDownload };
 });
 
+const auth = vi.hoisted(() => ({ role: undefined as string | undefined }));
+vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+    default: () => ({
+        user: auth.role ? { role: auth.role, email: `${auth.role}@example.com` } : undefined,
+        isAuthenticated: !!auth.role
+    })
+}));
+
 const defaultOptions = {
     sequence_count: 1,
     annotation_collections: [
@@ -46,6 +54,19 @@ describe('SceneUpdateTab', () => {
     beforeEach(() => {
         vi.resetAllMocks();
         mocks.createQuery.mockReturnValue({ data: defaultOptions });
+        auth.role = undefined;
+    });
+
+    it.each([
+        ['viewer', false],
+        ['labeler', false],
+        ['editor', true]
+    ])('offers the s3 write to %s: %s', (role, shown) => {
+        auth.role = role;
+        render(SceneUpdateTab, { props: defaultProps });
+
+        expect(screen.getByTestId('scene-update-download-button')).toBeVisible();
+        expect(screen.queryByTestId('scene-update-cloud-tab') !== null).toBe(shown);
     });
 
     it('defaults to ground_truth, the first frame, and the default topic and suffix', async () => {
