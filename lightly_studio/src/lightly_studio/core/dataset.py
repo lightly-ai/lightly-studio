@@ -257,8 +257,8 @@ class Dataset(Generic[T], ABC):
 
         Args:
             sample_ids: The N samples of the dataset, one for each row of `embeddings`.
-            embeddings: The embeddings of shape (N, D), for example a NumPy array, a CPU
-                tensor or a list of lists.
+            embeddings: The embeddings of shape (N, D) as an array-like, for example a NumPy
+                array, a detached CPU tensor or a list of lists.
             embedding_model_name: The name of the embedding model. If the dataset has no
                 embedding model with this name, it is created with the dimension of
                 `embeddings`.
