@@ -1,0 +1,76 @@
+from __future__ import annotations
+
+from uuid import UUID
+
+import numpy as np
+import pyarrow as pa
+import pytest
+
+from lightly_studio.embed import embedding_arrow
+
+_SAMPLE_IDS = [UUID(int=1), UUID(int=2)]
+
+
+def test_write_stream__read_stream() -> None:
+    embeddings = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], dtype=np.float32)
+
+    content = embedding_arrow.write_stream(sample_ids=_SAMPLE_IDS, embeddings=embeddings)
+    sample_ids, read_embeddings = embedding_arrow.read_stream(
+        content=content, embedding_dimension=3
+    )
+
+    assert sample_ids == _SAMPLE_IDS
+    assert read_embeddings.dtype == np.float32
+    np.testing.assert_array_equal(read_embeddings, embeddings)
+
+
+def test_write_stream__read_stream__empty() -> None:
+    content = embedding_arrow.write_stream(
+        sample_ids=[], embeddings=np.zeros((0, 3), dtype=np.float32)
+    )
+    sample_ids, embeddings = embedding_arrow.read_stream(content=content, embedding_dimension=3)
+
+    assert sample_ids == []
+    assert embeddings.shape == (0, 3)
+
+
+def test_read_stream__other_dimension() -> None:
+    content = embedding_arrow.write_stream(
+        sample_ids=_SAMPLE_IDS, embeddings=np.zeros((2, 3), dtype=np.float32)
+    )
+
+    with pytest.raises(ValueError, match=r"fixed-size list of 4 float32 values"):
+        embedding_arrow.read_stream(content=content, embedding_dimension=4)
+
+
+def test_read_stream__null_value() -> None:
+    content = _stream(
+        sample_ids=pa.array([str(UUID(int=1)), None]),
+        vectors=pa.FixedSizeListArray.from_arrays(pa.array([1.0, 2.0], type=pa.float32()), 1),
+    )
+
+    with pytest.raises(ValueError, match=r"must not have null values"):
+        embedding_arrow.read_stream(content=content, embedding_dimension=1)
+
+
+def test_read_stream__sample_id_not_uuid() -> None:
+    content = _stream(
+        sample_ids=pa.array(["cat"]),
+        vectors=pa.FixedSizeListArray.from_arrays(pa.array([1.0], type=pa.float32()), 1),
+    )
+
+    with pytest.raises(ValueError, match=r"badly formed hexadecimal UUID string"):
+        embedding_arrow.read_stream(content=content, embedding_dimension=1)
+
+
+def test_read_stream__not_arrow() -> None:
+    with pytest.raises(pa.ArrowInvalid):
+        embedding_arrow.read_stream(content=b"not arrow", embedding_dimension=1)
+
+
+def _stream(sample_ids: pa.Array, vectors: pa.Array) -> bytes:
+    table = pa.table({"sample_id": sample_ids, "vector": vectors})
+    sink = pa.BufferOutputStream()
+    with pa.ipc.new_stream(sink, table.schema) as writer:
+        writer.write_table(table)
+    return bytes(sink.getvalue().to_pybytes())

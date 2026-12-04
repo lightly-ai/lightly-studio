@@ -251,7 +251,9 @@ class Dataset(Generic[T], ABC):
         Use the embeddings in sampling and similarity with `embedding_model_name`, for example
         `dataset.compute_typicality_metadata(embedding_model_name="my_model")`. The default
         embedding model of the dataset does not change. A sample that already has an embedding
-        of the embedding model keeps it, and a warning gives the number of these samples.
+        of the embedding model keeps it, and a warning gives the number of these samples. A
+        remote server gets the embeddings in parts. If a part fails, the parts before it stay
+        stored.
 
         N is the number of samples and D is the dimension of the embeddings.
 

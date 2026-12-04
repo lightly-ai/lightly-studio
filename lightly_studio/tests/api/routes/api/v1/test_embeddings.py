@@ -1,0 +1,128 @@
+from __future__ import annotations
+
+from uuid import uuid4
+
+import numpy as np
+from fastapi.testclient import TestClient
+from sqlmodel import Session
+
+from lightly_studio.api.routes.api.status import (
+    HTTP_STATUS_BAD_REQUEST,
+    HTTP_STATUS_NO_CONTENT,
+    HTTP_STATUS_NOT_FOUND,
+    HTTP_STATUS_UNPROCESSABLE_ENTITY,
+)
+from lightly_studio.embed import embedding_arrow
+from lightly_studio.resolvers import collection_embedding_model_resolver, sample_embedding_resolver
+from tests.helpers_resolvers import create_collection, create_embedding_model, create_image
+
+_HEADERS = {"Content-Type": "application/vnd.apache.arrow.stream"}
+
+
+def test_v1_add_embeddings(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    content = embedding_arrow.write_stream(
+        sample_ids=[image.sample_id], embeddings=np.array([[1.0, 2.0]], dtype=np.float32)
+    )
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/embeddings",
+        params={"embedding_model_name": "my_model", "embedding_dimension": 2},
+        content=content,
+        headers=_HEADERS,
+    )
+
+    assert response.status_code == HTTP_STATUS_NO_CONTENT
+    model_id = collection_embedding_model_resolver.get_model_id_by_name(
+        session=db_session, collection_id=collection_id, embedding_model_name="my_model"
+    )
+    rows = sample_embedding_resolver.get_by_sample_ids(
+        session=db_session, sample_ids=[image.sample_id], embedding_model_id=model_id
+    )
+    assert [list(row.embedding) for row in rows] == [[1.0, 2.0]]
+
+
+def test_v1_add_embeddings__other_dimension(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    create_embedding_model(
+        session=db_session,
+        collection_id=collection_id,
+        embedding_model_name="my_model",
+        embedding_dimension=3,
+    )
+    content = embedding_arrow.write_stream(
+        sample_ids=[image.sample_id], embeddings=np.array([[1.0, 2.0]], dtype=np.float32)
+    )
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/embeddings",
+        params={"embedding_model_name": "my_model", "embedding_dimension": 2},
+        content=content,
+        headers=_HEADERS,
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {
+        "error": "Embedding model 'my_model' has dimension 3, but the embeddings have dimension 2."
+    }
+
+
+def test_v1_add_embeddings__dimension_not_in_stream(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    content = embedding_arrow.write_stream(
+        sample_ids=[image.sample_id], embeddings=np.array([[1.0, 2.0]], dtype=np.float32)
+    )
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/embeddings",
+        params={"embedding_model_name": "my_model", "embedding_dimension": 3},
+        content=content,
+        headers=_HEADERS,
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert "fixed-size list of 3 float32 values" in response.json()["error"]
+
+
+def test_v1_add_embeddings__not_arrow(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/embeddings",
+        params={"embedding_model_name": "my_model", "embedding_dimension": 2},
+        content=b"not arrow",
+        headers=_HEADERS,
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+
+
+def test_v1_add_embeddings__unknown_collection(test_client: TestClient) -> None:
+    content = embedding_arrow.write_stream(
+        sample_ids=[uuid4()], embeddings=np.array([[1.0, 2.0]], dtype=np.float32)
+    )
+
+    response = test_client.post(
+        f"/api/v1/collections/{uuid4()}/embeddings",
+        params={"embedding_model_name": "my_model", "embedding_dimension": 2},
+        content=content,
+        headers=_HEADERS,
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_v1_add_embeddings__zero_dimension(test_client: TestClient) -> None:
+    response = test_client.post(
+        f"/api/v1/collections/{uuid4()}/embeddings",
+        params={"embedding_model_name": "my_model", "embedding_dimension": 0},
+        content=b"",
+        headers=_HEADERS,
+    )
+
+    assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY

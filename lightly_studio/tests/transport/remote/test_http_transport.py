@@ -6,6 +6,7 @@ import pytest
 from lightly_studio.transport.remote.http_annotation_transport import HttpAnnotationTransport
 from lightly_studio.transport.remote.http_caption_transport import HttpCaptionTransport
 from lightly_studio.transport.remote.http_collection_transport import HttpCollectionTransport
+from lightly_studio.transport.remote.http_embedding_transport import HttpEmbeddingTransport
 from lightly_studio.transport.remote.http_export_transport import HttpExportTransport
 from lightly_studio.transport.remote.http_ingestion_transport import HttpIngestionTransport
 from lightly_studio.transport.remote.http_metadata_transport import HttpMetadataTransport
@@ -28,6 +29,7 @@ class TestHttpTransport:
             assert isinstance(transport.tags, HttpTagTransport)
             assert isinstance(transport.ingestion, HttpIngestionTransport)
             assert isinstance(transport.export, HttpExportTransport)
+            assert isinstance(transport.embeddings, HttpEmbeddingTransport)
 
     def test_api_url(self) -> None:
         with httpx.Client(base_url="https://studio.example.com/") as client:
@@ -36,7 +38,3 @@ class TestHttpTransport:
     def test_compute__not_implemented(self) -> None:
         with httpx.Client() as client, pytest.raises(AttributeError, match=r"does not exist yet"):
             _ = HttpTransport(client=client).compute
-
-    def test_embeddings__not_implemented(self) -> None:
-        with httpx.Client() as client, pytest.raises(AttributeError, match=r"does not exist yet"):
-            _ = HttpTransport(client=client).embeddings
