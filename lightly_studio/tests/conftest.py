@@ -603,7 +603,7 @@ def both_transports(
         if request.node.get_closest_marker("local_only"):
             pytest.skip("The test checks the local transport.")
         _xfail_remote_unsupported(request=request)
-        # Only the app gets the session, so a client access to the local database still fails.
+        # Only the app gets the session dependency, so a client `persistent_session()` still fails.
         app.dependency_overrides[db_manager._session_dependency] = lambda: persistent_session
         # A route that opens its own sessions gets the same session.
         mocker.patch.object(
