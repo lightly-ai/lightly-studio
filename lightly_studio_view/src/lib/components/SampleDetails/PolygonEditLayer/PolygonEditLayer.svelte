@@ -1,0 +1,85 @@
+<script lang="ts">
+    import type { AnnotationView } from '$lib/api/lightly_studio_local';
+    import { SampleAnnotationLabel } from '$lib/components';
+    import type { SavePolygon } from '$lib/hooks';
+    import { getColorByLabel, getPartsBox, type ImageBounds } from '$lib/utils';
+    import PolygonPartFills from './PolygonPartFills/PolygonPartFills.svelte';
+    import PolygonVertexHandles from './PolygonVertexHandles/PolygonVertexHandles.svelte';
+    import { usePolygonDragPreview } from './usePolygonDragPreview.svelte';
+    import { usePolygonEditSelection } from './usePolygonEditSelection.svelte';
+
+    interface Props {
+        annotation: AnnotationView;
+        collectionId: string;
+        scale: number;
+        bounds: ImageBounds;
+        colorStroke: string;
+        colorFill: string;
+        colorText: ReturnType<typeof getColorByLabel>;
+        save: SavePolygon;
+        refetch: () => void;
+        /** false while drawing, while Shift adds a part, or during a Space pan. */
+        isInteractive: boolean;
+        showLabel: boolean;
+    }
+
+    const {
+        annotation,
+        scale,
+        bounds,
+        colorStroke,
+        colorFill,
+        colorText,
+        save,
+        isInteractive,
+        showLabel
+    }: Props = $props();
+
+    const dragPreview = usePolygonDragPreview({
+        getAnnotationParts: () => annotation.polygon_details?.polygons ?? [],
+        getBounds: () => bounds,
+        onCommit: (previous, next, edit) =>
+            void save({ annotationId: annotation.sample_id, previous, next, edit })
+    });
+    const parts = $derived(dragPreview.parts);
+    const editSelection = usePolygonEditSelection({
+        getAnnotationId: () => annotation.sample_id,
+        getParts: () => parts
+    });
+
+    const selection = $derived(editSelection.selection);
+    const selectedPartIndex = $derived(
+        selection.level === 'annotation' ? null : selection.partIndex
+    );
+    const selectedVertex = $derived(selection.level === 'vertex' ? selection : null);
+    const labelBox = $derived(getPartsBox(parts));
+</script>
+
+{#if showLabel}
+    <SampleAnnotationLabel
+        coordinates={[labelBox.x, labelBox.y]}
+        {colorText}
+        label={annotation.annotation_label.annotation_label_name}
+        trackId={annotation.object_track_number}
+        confidence={annotation.confidence}
+    />
+{/if}
+<PolygonPartFills
+    {parts}
+    {selectedPartIndex}
+    {colorStroke}
+    {colorFill}
+    {isInteractive}
+    dragCallbacks={dragPreview.dragCallbacks}
+    onSelectPart={editSelection.selectPart}
+/>
+<PolygonVertexHandles
+    {parts}
+    {selectedPartIndex}
+    {selectedVertex}
+    {scale}
+    {colorStroke}
+    {isInteractive}
+    dragCallbacks={dragPreview.dragCallbacks}
+    onSelectVertex={editSelection.selectVertex}
+/>

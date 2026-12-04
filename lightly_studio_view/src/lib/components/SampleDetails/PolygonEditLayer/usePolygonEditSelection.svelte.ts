@@ -1,0 +1,56 @@
+import { onDestroy } from 'svelte';
+import { fromStore } from 'svelte/store';
+import { usePolygonSelection } from '$lib/hooks';
+import {
+    ANNOTATION_LEVEL,
+    clickPolygonPart,
+    clickPolygonVertex,
+    resolvePolygonSelection,
+    type PolygonParts,
+    type PolygonSelection
+} from '$lib/utils';
+
+interface UsePolygonEditSelectionParams {
+    getAnnotationId: () => string;
+    getParts: () => PolygonParts;
+}
+
+interface UsePolygonEditSelectionReturn {
+    readonly selection: PolygonSelection;
+    selectPart: (partIndex: number) => void;
+    selectVertex: (partIndex: number, vertexIndex: number) => void;
+}
+
+/** The shown selection of the edited polygon. Call it during component init; destroy clears it. */
+export function usePolygonEditSelection({
+    getAnnotationId,
+    getParts
+}: UsePolygonEditSelectionParams): UsePolygonEditSelectionReturn {
+    const { selection: storedSelection, set, clear } = usePolygonSelection();
+    const stored = fromStore(storedSelection);
+
+    const storedForAnnotation = $derived(
+        stored.current?.annotationId === getAnnotationId()
+            ? stored.current.selection
+            : ANNOTATION_LEVEL
+    );
+    const selection = $derived(resolvePolygonSelection(storedForAnnotation, getParts()));
+
+    // The card's Esc steps up from the stored selection, so it must match the shown one.
+    $effect(() => {
+        if (JSON.stringify(selection) !== JSON.stringify(storedForAnnotation)) {
+            set(getAnnotationId(), selection);
+        }
+    });
+    onDestroy(clear);
+
+    return {
+        get selection() {
+            return selection;
+        },
+        selectPart: (partIndex) =>
+            set(getAnnotationId(), clickPolygonPart(selection, partIndex, getParts().length)),
+        selectVertex: (partIndex, vertexIndex) =>
+            set(getAnnotationId(), clickPolygonVertex(selection, partIndex, vertexIndex))
+    };
+}
