@@ -50,6 +50,7 @@ from lightly_studio.api.routes.api import (
     settings,
     text_embedding,
     tracks,
+    training,
     version,
     video,
 )
@@ -205,6 +206,7 @@ def _create_api_router() -> APIRouter:
     api_router.include_router(analytics.analytics_router)
     api_router.include_router(assisted_labeling.assisted_labeling_router)
     api_router.include_router(evaluation.evaluation_router)
+    api_router.include_router(training.training_router)
     api_router.include_router(metadata.metadata_router)
     api_router.include_router(sampling.sampling_router)
     api_router.include_router(operator.operator_router)

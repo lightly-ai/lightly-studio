@@ -7,6 +7,7 @@
     import { useExportDialog } from '$lib/hooks/useExportDialog/useExportDialog';
     import { useSettingsDialog } from '$lib/hooks/useSettingsDialog/useSettingsDialog';
     import { useOperatorsDialog } from '$lib/hooks/useOperatorsDialog/useOperatorsDialog';
+    import { useTrainModelDialog } from '$lib/hooks/useTrainModelDialog/useTrainModelDialog';
     import { get } from 'svelte/store';
     import { useGlobalStorage } from '$lib/hooks';
     import SplitIcon from '@lucide/svelte/icons/split';
@@ -17,6 +18,7 @@
     import WandSparklesIcon from '@lucide/svelte/icons/wand-sparkles';
     import MenuIcon from '@lucide/svelte/icons/menu';
     import CompassIcon from '@lucide/svelte/icons/compass';
+    import DumbbellIcon from '@lucide/svelte/icons/dumbbell';
 
     import type { CollectionView } from '$lib/api/lightly_studio_local';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
@@ -31,6 +33,8 @@
         user?: LightlyEnterpriseSession['user'];
         showTour?: boolean;
         onShowTour?: () => void;
+        /** Whether LightlyTrain is installed, so that a model can be trained. */
+        showTraining?: boolean;
     }
 
     let {
@@ -41,7 +45,8 @@
         collection,
         user,
         showTour = false,
-        onShowTour
+        onShowTour,
+        showTraining = false
     }: Props = $props();
 
     const { openDatasetSplitDialog } = useDatasetSplitDialog();
@@ -51,6 +56,7 @@
     const { openExportDialog } = useExportDialog();
     const { openSettingsDialog } = useSettingsDialog();
     const { openOperatorsDialog } = useOperatorsDialog();
+    const { openTrainModelDialog } = useTrainModelDialog();
 
     type MenuAction = SelectItem & { onSelect: () => void };
 
@@ -103,6 +109,14 @@
                 onSelect: () => openDatasetSplitDialog(collection.collection_id)
             }
         );
+
+        addAction(items, showTraining && isEditor && collection.sample_type === 'image', {
+            value: 'menu-train-model',
+            label: 'Train model',
+            icon: DumbbellIcon,
+            testId: 'menu-train-model',
+            onSelect: openTrainModelDialog
+        });
 
         addAction(items, isEditor, {
             value: 'menu-operators',
