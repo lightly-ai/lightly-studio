@@ -25,6 +25,7 @@ export { default as SampleAnnotationSegmentationRLE } from '$lib/components/Samp
 export { default as AnnotationCanvas } from '$lib/components/AnnotationCanvas/AnnotationCanvas.svelte';
 export { default as SampleAnnotations } from '$lib/components/SampleAnnotations/index.svelte';
 export { default as ImageDetails } from '$lib/components/SampleDetails/ImageDetails.svelte';
+export { default as SampleDetailsPageContainer } from '$lib/components/SampleDetails/SampleDetailsPageContainer/SampleDetailsPageContainer.svelte';
 export { default as SampleDetailsSidePanel } from '$lib/components/SampleDetails/SampleDetailsSidePanel/SampleDetailsSidePanel.svelte';
 export { default as SampleDetailsAnnotationSourceGroup } from '$lib/components/SampleDetails/SampleDetailsAnnotationSourceGroup/SampleDetailsAnnotationSourceGroup.svelte';
 export { default as SampleImage } from '$lib/components/SampleImage/index.svelte';
