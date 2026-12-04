@@ -30,12 +30,24 @@
     const isSelected = (partIndex: number) =>
         selectedPartIndex === null || partIndex === selectedPartIndex;
 
-    // A drag of the selected part's fill moves the part; any other fill moves the whole polygon.
-    const createPartDrag = (partIndex: number) =>
-        createFillDrag(
-            { ...dragCallbacks, onClick: () => onSelectPart(partIndex) },
-            partIndex === selectedPartIndex ? partIndex : null
+    // At the annotation level a fill drag moves the whole polygon. At the part or vertex level it
+    // moves its own part, and a drag on another part first selects that part, as a click would.
+    const createPartDrag = (partIndex: number) => {
+        const isOtherPart = selectedPartIndex !== null && partIndex !== selectedPartIndex;
+        return createFillDrag(
+            {
+                ...dragCallbacks,
+                onStart: () => {
+                    if (isOtherPart) onSelectPart(partIndex);
+                    dragCallbacks.onStart();
+                },
+                onClick: () => {
+                    if (!isOtherPart) onSelectPart(partIndex);
+                }
+            },
+            selectedPartIndex === null ? null : partIndex
         );
+    };
 </script>
 
 {#each parts as part, partIndex (partIndex)}

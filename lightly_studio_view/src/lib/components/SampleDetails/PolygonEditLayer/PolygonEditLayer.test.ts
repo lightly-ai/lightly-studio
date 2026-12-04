@@ -124,6 +124,59 @@ describe('PolygonEditLayer', () => {
         });
     });
 
+    it('a fill drag at the annotation level moves the whole polygon', () => {
+        const props = createProps();
+        render(PolygonEditLayer, props);
+
+        mouse('mousedown', getFills()[0], 20, 20);
+        mouse('mousemove', window, 25, 25);
+        mouse('mouseup', window, 25, 25);
+
+        expect(props.save).toHaveBeenCalledWith({
+            annotationId: 'polygon-1',
+            previous: [SQUARE, TRIANGLE],
+            next: [
+                [
+                    [15, 15],
+                    [35, 15],
+                    [35, 35],
+                    [15, 35]
+                ],
+                [
+                    [55, 55],
+                    [75, 55],
+                    [75, 75]
+                ]
+            ],
+            edit: 'move_polygon'
+        });
+    });
+
+    it('a fill drag on another part at the part level selects and moves only that part', () => {
+        set('polygon-1', { level: 'part', partIndex: 0 });
+        const props = createProps();
+        render(PolygonEditLayer, props);
+
+        mouse('mousedown', getFills()[1], 60, 55);
+        mouse('mousemove', window, 65, 60);
+        mouse('mouseup', window, 65, 60);
+
+        expect(props.save).toHaveBeenCalledWith({
+            annotationId: 'polygon-1',
+            previous: [SQUARE, TRIANGLE],
+            next: [
+                SQUARE,
+                [
+                    [55, 55],
+                    [75, 55],
+                    [75, 75]
+                ]
+            ],
+            edit: 'move_part'
+        });
+        expect(get(selection)?.selection).toEqual({ level: 'part', partIndex: 1 });
+    });
+
     it('shows the new parts when the annotation prop changes', async () => {
         const { rerender } = render(PolygonEditLayer, createProps());
 
