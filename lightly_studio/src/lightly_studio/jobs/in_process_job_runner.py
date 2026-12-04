@@ -5,19 +5,16 @@ from __future__ import annotations
 import logging
 import threading
 import uuid
-from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID
 
 from pydantic import JsonValue
 
-from lightly_studio.jobs.job_function import ProgressCallback
+from lightly_studio.jobs import job_registry
+from lightly_studio.jobs.job_function import JobFunction, JobInput
 from lightly_studio.models.job import JobStatus, JobView
 
 logger = logging.getLogger(__name__)
-
-
-JobFunction = Callable[[ProgressCallback], JsonValue]
 
 
 class InProcessJobRunner:
@@ -32,12 +29,19 @@ class InProcessJobRunner:
         self._jobs: dict[UUID, JobView] = {}
         self._jobs_lock = threading.Lock()
 
-    def submit(self, job_function: JobFunction) -> UUID:
-        """Add a job to the queue and return its ID."""
+    def submit(self, job_name: str, job_input: JobInput) -> UUID:
+        """Add a job to the queue and return its ID.
+
+        Raises:
+            ValueError: If the job name is unknown.
+            ValidationError: If a value in the job input is not a JSON value.
+        """
+        definition = job_registry.get_job_definition(job_name=job_name)
+        job_input = job_registry.validate_job_input(job_input=job_input)
         job_id = uuid.uuid4()
         with self._jobs_lock:
             self._jobs[job_id] = JobView(job_id=job_id, status=JobStatus.QUEUED)
-        self._executor.submit(self._run, job_id, job_function)
+        self._executor.submit(self._run, job_id, definition.function, job_input)
         return job_id
 
     def get(self, job_id: UUID) -> JobView | None:
@@ -51,13 +55,13 @@ class InProcessJobRunner:
         """Wait until the queued and running jobs end, then stop the worker thread."""
         self._executor.shutdown(wait=True)
 
-    def _run(self, job_id: UUID, job_function: JobFunction) -> None:
+    def _run(self, job_id: UUID, job_function: JobFunction, job_input: JobInput) -> None:
         def report_progress(current: int, total: int) -> None:
             self._update(job_id=job_id, progress_current=current, progress_total=total)
 
         self._update(job_id=job_id, status=JobStatus.RUNNING)
         try:
-            result = job_function(report_progress)
+            result = job_function(job_input, report_progress)
             self._update(job_id=job_id, status=JobStatus.SUCCEEDED, result=result)
         except BaseException as error:
             logger.exception("Job %s failed.", job_id)

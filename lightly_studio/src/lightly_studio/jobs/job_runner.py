@@ -5,15 +5,19 @@ from __future__ import annotations
 from typing import Protocol
 from uuid import UUID
 
-from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner, JobFunction
+from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner
+from lightly_studio.jobs.job_function import JobInput
 from lightly_studio.models.job import JobView
 
 
 class JobRunner(Protocol):
     """Runs long operations as background jobs."""
 
-    def submit(self, job_function: JobFunction) -> UUID:
-        """Add a job to the queue and return its ID."""
+    def submit(self, job_name: str, job_input: JobInput) -> UUID:
+        """Add a job to the queue and return its ID.
+
+        Raises ValueError for an unknown job name or an input that is not JSON.
+        """
 
     def get(self, job_id: UUID) -> JobView | None:
         """Return the state of a job, or None if the job does not exist."""

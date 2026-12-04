@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from pydantic import JsonValue
+from pydantic import JsonValue, ValidationError
 from pytest_mock import MockerFixture
 
 from lightly_studio.api.app import app
@@ -17,10 +17,11 @@ from lightly_studio.api.routes.api.status import HTTP_STATUS_OK
 from lightly_studio.database import db_manager
 from lightly_studio.database.db_manager import DatabaseEngine
 from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner
-from lightly_studio.jobs.job_function import ProgressCallback
+from lightly_studio.jobs.job_function import JobInput, ProgressCallback
 from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.models.dataset import DatasetTable
 from lightly_studio.models.job import JobStatus, JobView
+from tests.jobs import helpers
 
 _EVENT_TIMEOUT_SECONDS = 10.0
 
@@ -33,12 +34,17 @@ def runner() -> Generator[InProcessJobRunner, None, None]:
 
 
 class TestInProcessJobRunner:
-    def test_submit(self, runner: InProcessJobRunner) -> None:
-        def count_items(report_progress: ProgressCallback) -> int:
+    def test_submit(self, runner: InProcessJobRunner, mocker: MockerFixture) -> None:
+        def count_items(_job_input: JobInput, report_progress: ProgressCallback) -> int:
             report_progress(current=3, total=3)
             return 3
 
-        job_id = runner.submit(job_function=count_items)
+        job_id = runner.submit(
+            job_name=helpers.register_job(
+                mocker=mocker, job_name="count_items", function=count_items
+            ),
+            job_input={},
+        )
         runner.shutdown()
 
         assert runner.get(job_id=job_id) == JobView(
@@ -50,12 +56,17 @@ class TestInProcessJobRunner:
         )
 
     @pytest.mark.parametrize("error", [ValueError("No file."), SystemExit("No file.")])
-    def test_submit__failed_job(self, runner: InProcessJobRunner, error: BaseException) -> None:
-        def fail(report_progress: ProgressCallback) -> None:
+    def test_submit__failed_job(
+        self, runner: InProcessJobRunner, error: BaseException, mocker: MockerFixture
+    ) -> None:
+        def fail(_job_input: JobInput, report_progress: ProgressCallback) -> None:
             report_progress(current=1, total=2)
             raise error
 
-        job_id = runner.submit(job_function=fail)
+        job_id = runner.submit(
+            job_name=helpers.register_job(mocker=mocker, job_name="fail", function=fail),
+            job_input={},
+        )
         runner.shutdown()
 
         assert runner.get(job_id=job_id) == JobView(
@@ -75,12 +86,17 @@ class TestInProcessJobRunner:
         ],
     )
     def test_submit__result_is_not_json(
-        self, runner: InProcessJobRunner, result: Any, error: str
+        self, runner: InProcessJobRunner, result: Any, error: str, mocker: MockerFixture
     ) -> None:
-        def return_result(_report_progress: ProgressCallback) -> Any:
+        def return_result(_job_input: JobInput, _report_progress: ProgressCallback) -> Any:
             return result
 
-        job_id = runner.submit(job_function=return_result)
+        job_id = runner.submit(
+            job_name=helpers.register_job(
+                mocker=mocker, job_name="return_result", function=return_result
+            ),
+            job_input={},
+        )
         runner.shutdown()
 
         job = runner.get(job_id=job_id)
@@ -88,25 +104,33 @@ class TestInProcessJobRunner:
         assert job.status == JobStatus.FAILED
         assert error in str(job.error)
 
-    def test_submit__runs_one_job_at_a_time(self, runner: InProcessJobRunner) -> None:
+    def test_submit__runs_one_job_at_a_time(
+        self, runner: InProcessJobRunner, mocker: MockerFixture
+    ) -> None:
         first_started = threading.Event()
         release_first = threading.Event()
         finished_jobs: list[str] = []
 
-        def first(_report_progress: ProgressCallback) -> str:
+        def first(_job_input: JobInput, _report_progress: ProgressCallback) -> str:
             first_started.set()
             release_first.wait(timeout=_EVENT_TIMEOUT_SECONDS)
             finished_jobs.append("first")
             return "first"
 
-        def second(_report_progress: ProgressCallback) -> str:
+        def second(_job_input: JobInput, _report_progress: ProgressCallback) -> str:
             finished_jobs.append("second")
             return "second"
 
-        first_id = runner.submit(job_function=first)
+        first_id = runner.submit(
+            job_name=helpers.register_job(mocker=mocker, job_name="first", function=first),
+            job_input={},
+        )
         try:
             assert first_started.wait(timeout=_EVENT_TIMEOUT_SECONDS)
-            second_id = runner.submit(job_function=second)
+            second_id = runner.submit(
+                job_name=helpers.register_job(mocker=mocker, job_name="second", function=second),
+                job_input={},
+            )
             first_job = runner.get(job_id=first_id)
             second_job = runner.get(job_id=second_id)
         finally:
@@ -123,11 +147,69 @@ class TestInProcessJobRunner:
         )
         assert finished_jobs == ["first", "second"]
 
-    def test_get__returns_a_copy(self, runner: InProcessJobRunner) -> None:
-        def list_items(_report_progress: ProgressCallback) -> JsonValue:
+    def test_submit__passes_input(self, runner: InProcessJobRunner, mocker: MockerFixture) -> None:
+        release_job = threading.Event()
+
+        def echo_when_released(
+            job_input: JobInput, _report_progress: ProgressCallback
+        ) -> JsonValue:
+            release_job.wait(timeout=_EVENT_TIMEOUT_SECONDS)
+            return job_input
+
+        tags: list[JsonValue] = ["a"]
+        job_id = runner.submit(
+            job_name=helpers.register_job(
+                mocker=mocker, job_name="echo_when_released", function=echo_when_released
+            ),
+            job_input={"tags": tags},
+        )
+        tags.append("b")
+        release_job.set()
+        runner.shutdown()
+
+        assert runner.get(job_id=job_id) == JobView(
+            job_id=job_id, status=JobStatus.SUCCEEDED, result={"tags": ["a"]}
+        )
+
+    def test_submit__unknown_job(self, runner: InProcessJobRunner) -> None:
+        with pytest.raises(ValueError, match=r"Job 'unknown' does not exist\."):
+            runner.submit(job_name="unknown", job_input={})
+
+    @pytest.mark.parametrize(
+        ("job_input", "error"),
+        [
+            ({"sample_id": uuid.uuid4()}, "input was not a valid JSON value"),
+            ({"scores": [math.nan]}, "Input should be a finite number"),
+            ({"score": math.inf}, "Input should be a finite number"),
+        ],
+    )
+    def test_submit__input_is_not_json(
+        self, runner: InProcessJobRunner, job_input: Any, error: str, mocker: MockerFixture
+    ) -> None:
+        calls: list[JobInput] = []
+
+        def record(job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
+            calls.append(job_input)
+            return None
+
+        job_name = helpers.register_job(mocker=mocker, job_name="record", function=record)
+
+        with pytest.raises(ValidationError, match=error):
+            runner.submit(job_name=job_name, job_input=job_input)
+        runner.shutdown()
+
+        assert calls == []
+
+    def test_get__returns_a_copy(self, runner: InProcessJobRunner, mocker: MockerFixture) -> None:
+        def list_items(_job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
             return {"items": [1]}
 
-        job_id = runner.submit(job_function=list_items)
+        job_id = runner.submit(
+            job_name=helpers.register_job(
+                mocker=mocker, job_name="list_items", function=list_items
+            ),
+            job_input={},
+        )
         runner.shutdown()
         job = runner.get(job_id=job_id)
         assert job is not None
@@ -155,7 +237,7 @@ class TestInProcessJobRunner:
         job_wrote = threading.Event()
         gui_read_done = threading.Event()
 
-        def write_collection(_report_progress: ProgressCallback) -> None:
+        def write_collection(_job_input: JobInput, _report_progress: ProgressCallback) -> None:
             with db_manager.session() as session:
                 dataset = DatasetTable()
                 session.add(dataset)
@@ -173,7 +255,12 @@ class TestInProcessJobRunner:
 
         client = TestClient(app)
         try:
-            job_id = runner.submit(job_function=write_collection)
+            job_id = runner.submit(
+                job_name=helpers.register_job(
+                    mocker=mocker, job_name="write_collection", function=write_collection
+                ),
+                job_input={},
+            )
             try:
                 assert job_wrote.wait(timeout=_EVENT_TIMEOUT_SECONDS)
                 read_during_write = client.get("/api/v1/collections")
