@@ -1,5 +1,5 @@
 import { get } from 'svelte/store';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { CustomColor } from '$lib/hooks/createCustomColorStore';
 import { setAnnotationSourceDataset, useCustomSourceColors } from './useCustomSourceColors';
 
@@ -122,6 +122,46 @@ describe('setAnnotationSourceDataset', () => {
         window.dispatchEvent(new StorageEvent('storage', { key: KEY_B, newValue }));
 
         expect(useCustomSourceColors().getCustomColor('predictions')).toBeUndefined();
+    });
+
+    test('a late storage event does not bring back an older color', () => {
+        setAnnotationSourceDataset('dataset-a');
+        // The other tab saved RED and then BLUE; the event of the first save comes last.
+        localStorage.setItem(KEY_A, JSON.stringify({ predictions: BLUE }));
+        const staleValue = JSON.stringify({ predictions: RED });
+
+        window.dispatchEvent(new StorageEvent('storage', { key: KEY_A, newValue: staleValue }));
+
+        expect(useCustomSourceColors().getCustomColor('predictions')).toEqual(BLUE);
+        expect(JSON.parse(localStorage.getItem(KEY_A) ?? '{}')).toEqual({ predictions: BLUE });
+    });
+
+    test('keeps the save of another tab whose storage event has not arrived yet', () => {
+        setAnnotationSourceDataset('dataset-a');
+        // Both tabs start with no colors. The other tab saves first.
+        localStorage.setItem(KEY_A, JSON.stringify({ predictions: BLUE }));
+
+        saveColor('ground_truth', RED);
+        // Refresh.
+        openNewDataset();
+        setAnnotationSourceDataset('dataset-a');
+
+        expect(useCustomSourceColors().getCustomColor('predictions')).toEqual(BLUE);
+        expect(useCustomSourceColors().getCustomColor('ground_truth')).toEqual(RED);
+    });
+
+    test('keeps the colors in memory when storage access is denied', () => {
+        const deniedStorage = vi.spyOn(globalThis, 'localStorage', 'get').mockImplementation(() => {
+            throw new DOMException('Access is denied', 'SecurityError');
+        });
+        try {
+            expect(() => setAnnotationSourceDataset('dataset-a')).not.toThrow();
+            saveColor('ground_truth', RED);
+
+            expect(useCustomSourceColors().getCustomColor('ground_truth')).toEqual(RED);
+        } finally {
+            deniedStorage.mockRestore();
+        }
     });
 
     // __proto__ is a valid source name and must not hit Object.prototype.
