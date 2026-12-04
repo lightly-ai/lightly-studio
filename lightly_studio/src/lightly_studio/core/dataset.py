@@ -251,7 +251,7 @@ class Dataset(Generic[T], ABC):
         Use the embeddings in sampling and similarity with `embedding_model_name`, for example
         `dataset.compute_typicality_metadata(embedding_model_name="my_model")`. The default
         embedding model of the dataset does not change. A sample that already has an embedding
-        of the embedding model keeps it.
+        of the embedding model keeps it, and a warning gives the number of these samples.
 
         N is the number of samples and D is the dimension of the embeddings.
 
@@ -261,12 +261,14 @@ class Dataset(Generic[T], ABC):
                 array, a detached CPU tensor or a list of lists.
             embedding_model_name: The name of the embedding model. If the dataset has no
                 embedding model with this name, it is created with the dimension of
-                `embeddings`.
+                `embeddings`. It must not be the name of an embedding model that an embedder
+                computes, for example a built-in model.
 
         Raises:
             ValueError: If `embeddings` is not a 2-D array of finite numbers with one row for
-                each sample, a sample ID is not unique, a sample is not in the dataset, or the
-                embedding model has a different dimension.
+                each sample, a row is a zero vector, a sample ID is not unique, a sample is not
+                in the dataset, an embedder computes the embedding model, or the embedding
+                model has a different dimension.
 
         Example:
             ```python
