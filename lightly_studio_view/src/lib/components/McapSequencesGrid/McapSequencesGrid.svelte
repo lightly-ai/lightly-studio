@@ -100,7 +100,7 @@
                                           event.shiftKey
                                       )
                                     : onSequenceOpen(sequences[index].sampleId)}
-                            ondblclick={() => onSequenceOpen(sequences[index].sampleId)}
+                            onOpen={() => onSequenceOpen(sequences[index].sampleId)}
                             ariaLabel={`View MCAP sequence ${index + 1}`}
                         >
                             <McapSequenceGridItem

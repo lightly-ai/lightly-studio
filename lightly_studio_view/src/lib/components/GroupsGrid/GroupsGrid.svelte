@@ -73,7 +73,7 @@
                             {style}
                             dataTestId={`group-grid-item-button-${groups[index].sample_id}`}
                             tag={false}
-                            ondblclick={() => handleDblClick(groups[index])}
+                            onOpen={() => handleDblClick(groups[index])}
                             ariaLabel={`View group ${index + 1}`}
                         >
                             <GroupGridItem

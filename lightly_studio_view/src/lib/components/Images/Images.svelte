@@ -329,7 +329,7 @@
                                         }),
                                         fileName: samples[index].file_name
                                     }}
-                                    ondblclick={() => handleOnDoubleClick(samples[index].sample_id)}
+                                    onOpen={() => handleOnDoubleClick(samples[index].sample_id)}
                                     onSelect={(event) =>
                                         handleGridItemSelect(
                                             event,

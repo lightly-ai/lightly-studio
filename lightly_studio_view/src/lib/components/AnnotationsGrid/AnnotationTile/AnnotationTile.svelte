@@ -86,7 +86,7 @@
         {dragData}
         onDragStart={() => onDragStart(annotationId)}
         onSelect={(event) => onSelect(event, annotationId, index)}
-        ondblclick={() => onDoubleClick(annotationId)}
+        onOpen={() => onDoubleClick(annotationId)}
     >
         <div
             class="annotation-grid-item relative h-full w-full"
