@@ -29,7 +29,14 @@ const fire = <HandleElement extends SVGElement>(
     type: string,
     x: number,
     y: number
-) => (behavior.on(type) as Listener)({ x, y, subject: { x: 10, y: 10 } });
+) =>
+    (behavior.on(type) as Listener)({
+        x,
+        y,
+        subject: { x: 10, y: 10 },
+        // The tests use a zoom of 1: screen pixels equal image pixels.
+        sourceEvent: { clientX: x, clientY: y }
+    });
 
 const runDrag = <HandleElement extends SVGElement>(
     behavior: DragBehavior<HandleElement, unknown, unknown>,
@@ -106,6 +113,56 @@ describe('createPolygonEditDrags', () => {
         expect(onClick).toHaveBeenCalledOnce();
         expect(callbacks.onCommit).not.toHaveBeenCalled();
         expect(callbacks.onEnd).toHaveBeenCalledOnce();
+    });
+
+    it('fill drag that stays within the click distance calls onClick and commits nothing', () => {
+        const onClick = vi.fn();
+        const callbacks = { ...createCallbacks(), onClick };
+
+        runDrag(createFillDrag(callbacks, 0), [[11, 12]]);
+
+        expect(onClick).toHaveBeenCalledOnce();
+        expect(callbacks.onPreview).not.toHaveBeenCalled();
+        expect(callbacks.onCommit).not.toHaveBeenCalled();
+    });
+
+    it('fill drag keeps moving after it leaves the click distance', () => {
+        const callbacks = { ...createCallbacks(), onClick: vi.fn() };
+
+        runDrag(createFillDrag(callbacks, 0), [
+            [20, 10],
+            [11, 10]
+        ]);
+
+        expect(callbacks.onCommit).toHaveBeenCalledWith(
+            START_PARTS,
+            [
+                [
+                    [11, 10],
+                    [31, 10],
+                    [31, 30]
+                ]
+            ],
+            'move_part'
+        );
+    });
+
+    it('vertex drag moves the vertex by less than the click distance', () => {
+        const callbacks = createCallbacks();
+
+        runDrag(createVertexDrag(callbacks, 0, 0), [[11, 10]]);
+
+        expect(callbacks.onCommit).toHaveBeenCalledWith(
+            START_PARTS,
+            [
+                [
+                    [11, 10],
+                    [30, 10],
+                    [30, 30]
+                ]
+            ],
+            'move_vertex'
+        );
     });
 
     it('fill drag of the annotation moves all parts and commits move_polygon', () => {
