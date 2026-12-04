@@ -3,13 +3,17 @@ import { createCustomColorStore, type CustomColor } from '$lib/hooks/createCusto
 
 type SourceColors = Record<string, CustomColor>;
 
-const STORAGE_KEY_PREFIX = 'lightlyStudio_annotationSourceColors_';
+// One key per source: tabs that save different sources never write the same key.
+const STORAGE_KEY_PREFIX = 'lightlyStudio_annotationSourceColor_';
 
 // Singleton instance
 const store = createCustomColorStore();
 
-// The dataset whose colors the store holds. Undefined while the store loads a dataset.
+// The dataset whose colors the store holds.
 let currentDatasetId: string | undefined;
+
+// True while the store takes in stored colors, which must not be written back.
+let isLoadingStoredColors = false;
 
 // The saved colors at the last store change, to find the sources that a change touches.
 let lastSavedColors: SourceColors = {};
@@ -23,34 +27,44 @@ export const useCustomSourceColors = () => ({
 // previews; a call with the same dataset keeps them.
 export const setAnnotationSourceDataset = (datasetId: string): void => {
     if (datasetId === currentDatasetId) return;
-    // Stops the subscriber from writing the empty reset state over the stored colors.
-    currentDatasetId = undefined;
-    store.reset();
-    store.replaceSavedColors(readStoredColors(datasetId));
     currentDatasetId = datasetId;
+    loadWithoutSaving(() => {
+        store.reset();
+        store.replaceSavedColors(readStoredColors(datasetId));
+    });
 };
 
-// Other tabs save to the same key, so a tab writes only the sources that it changed.
 store.savedColorsStore.subscribe((colors) => {
     const previous = lastSavedColors;
     lastSavedColors = colors;
-    if (currentDatasetId === undefined) return;
-    const changedNames = listChangedNames(previous, colors);
-    if (changedNames.length === 0) return;
-    writeChangedColors(currentDatasetId, colors, changedNames);
+    if (isLoadingStoredColors || currentDatasetId === undefined) return;
+    for (const name of listChangedNames(previous, colors)) {
+        writeStoredColor(currentDatasetId, name, getOwnColor(colors, name));
+    }
 });
 
 // An event can arrive after a newer save, so the store loads the stored value, not the event value.
 if (typeof window !== 'undefined') {
     window.addEventListener('storage', (event) => {
-        if (currentDatasetId === undefined) return;
-        if (event.key !== getStorageKey(currentDatasetId)) return;
-        store.replaceSavedColors(readStoredColors(currentDatasetId));
+        const datasetId = currentDatasetId;
+        if (datasetId === undefined) return;
+        if (!event.key?.startsWith(getDatasetKeyPrefix(datasetId))) return;
+        loadWithoutSaving(() => store.replaceSavedColors(readStoredColors(datasetId)));
     });
 }
 
-function getStorageKey(datasetId: string): string {
-    return `${STORAGE_KEY_PREFIX}${datasetId}`;
+function loadWithoutSaving(load: () => void): void {
+    isLoadingStoredColors = true;
+    try {
+        load();
+    } finally {
+        isLoadingStoredColors = false;
+    }
+}
+
+function getDatasetKeyPrefix(datasetId: string): string {
+    // Encoded, so the dataset ID never contains the `:` that ends it.
+    return `${STORAGE_KEY_PREFIX}${encodeURIComponent(datasetId)}:`;
 }
 
 function listChangedNames(previous: SourceColors, current: SourceColors): string[] {
@@ -69,33 +83,31 @@ function isSameColor(a: CustomColor | undefined, b: CustomColor | undefined): bo
     return a?.color === b?.color && a?.alpha === b?.alpha;
 }
 
-function writeChangedColors(datasetId: string, colors: SourceColors, names: string[]): void {
+function writeStoredColor(datasetId: string, name: string, color: CustomColor | undefined): void {
     const storage = getLocalStorage();
     if (!storage) return;
-    const key = getStorageKey(datasetId);
+    const key = `${getDatasetKeyPrefix(datasetId)}${name}`;
     try {
-        const merged = readStoredColors(datasetId);
-        for (const name of names) {
-            const color = getOwnColor(colors, name);
-            if (color) merged[name] = color;
-            else delete merged[name];
-        }
-        const json = JSON.stringify(merged);
-        if (json !== storage.getItem(key)) storage.setItem(key, json);
+        if (color) storage.setItem(key, JSON.stringify({ color: color.color, alpha: color.alpha }));
+        else storage.removeItem(key);
     } catch (e) {
-        console.warn('Failed to save the annotation source colors', e);
+        console.warn('Failed to save the annotation source color', e);
     }
 }
 
 function readStoredColors(datasetId: string): SourceColors {
+    // No prototype: a source can be named `__proto__`.
+    const colors: SourceColors = Object.create(null);
     const storage = getLocalStorage();
-    if (!storage) return Object.create(null);
-    try {
-        return parseStoredColors(JSON.parse(storage.getItem(getStorageKey(datasetId)) ?? '{}'));
-    } catch (e) {
-        console.warn('Failed to read the annotation source colors', e);
-        return Object.create(null);
+    if (!storage) return colors;
+    const prefix = getDatasetKeyPrefix(datasetId);
+    for (let i = 0; i < storage.length; i++) {
+        const key = storage.key(i);
+        if (!key?.startsWith(prefix)) continue;
+        const color = parseStoredColor(storage.getItem(key));
+        if (color) colors[key.slice(prefix.length)] = color;
     }
+    return colors;
 }
 
 function getLocalStorage(): Storage | undefined {
@@ -108,15 +120,16 @@ function getLocalStorage(): Storage | undefined {
 }
 
 // The stored value can come from an older version or a manual edit, so it is not trusted.
-function parseStoredColors(value: unknown): SourceColors {
-    // No prototype: a source can be named `__proto__`.
-    const colors: SourceColors = Object.create(null);
-    if (!isRecord(value) || Array.isArray(value)) return colors;
-    for (const [name, entry] of Object.entries(value)) {
-        if (!isCustomColor(entry)) continue;
-        colors[name] = { color: entry.color, alpha: entry.alpha };
+function parseStoredColor(json: string | null): CustomColor | undefined {
+    let value: unknown;
+    try {
+        value = JSON.parse(json ?? 'null');
+    } catch {
+        // Not JSON: the source shows its default color.
+        return undefined;
     }
-    return colors;
+    if (!isCustomColor(value)) return undefined;
+    return { color: value.color, alpha: value.alpha };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
