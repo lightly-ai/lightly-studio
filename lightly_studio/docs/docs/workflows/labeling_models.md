@@ -36,7 +36,7 @@ class MyModel(ls.LabelingModel):
 | `task` | `ls.ModelTask.OBJECT_DETECTION` or `ls.ModelTask.INSTANCE_SEGMENTATION`. |
 | `class_names` | The annotation classes that the model can predict. |
 | `predict` | Gets the image as an RGB PIL image and the confidence threshold. Returns one `ls.PredictedAnnotation` for each object. |
-| `ready` | Optional. Return `False` while the model loads its weights. The GUI shows the model when `ready` is `True`. |
+| `ready` | Optional. Return `False` while the model loads its weights. A model in the process shows in the GUI when `ready` is `True`. A model on a remote server shows at once, but `Run model` gives an error until `ready` is `True`. |
 
 A `PredictedAnnotation` has an annotation class, a box `(x_min, y_min, x_max, y_max)` in pixels,
 and a score from 0 to 1. For instance segmentation, also set `mask`: a boolean array with the
@@ -66,8 +66,9 @@ For a runnable example with a LightlyTrain model, see `examples/example_labeling
 
 Use a remote server if the model needs its own GPU or its own dependency versions.
 
-1. On the server, install `lightly-studio-serve` and serve the model. Import `LabelingModel`,
-   `ModelTask` and `PredictedAnnotation` from `lightly_studio_serve`. They are the same classes.
+1. On the server, install a `lightly-studio-serve` release after 0.2.0, and serve the model.
+   Version 0.2.0 does not accept `labeling_model`. Import `LabelingModel`, `ModelTask` and
+   `PredictedAnnotation` from `lightly_studio_serve`. They are the same classes.
 
     ```python
     from lightly_studio_serve import serve
@@ -93,8 +94,10 @@ Use a remote server if the model needs its own GPU or its own dependency version
 !!! warning "The API key is saved in plain text"
     Each person who can read the database can read the key.
 
-If the GUI cannot reach the server, it hides the model and tries again after 30 seconds. If a
-model from `register_labeling_model` has the same `model_id`, LightlyStudio uses that model.
+If LightlyStudio cannot connect to the server, the GUI hides the model and tries again after
+30 seconds. If the server stops after it connected, the model stays in the GUI and `Run model`
+gives an error. If a model from `register_labeling_model` has the same `model_id`, LightlyStudio
+uses that model.
 
 For a runnable example, see `examples/example_remote_labeling_model.py`.
 
