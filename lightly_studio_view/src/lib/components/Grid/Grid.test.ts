@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, waitFor } from '@testing-library/svelte';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import GridTestWrapper from './GridTestWrapper.test.svelte';
+import GridWithItemsTestWrapper from './GridWithItemsTestWrapper.test.svelte';
 
 class MockResizeObserver {
     callback: ResizeObserverCallback;
@@ -156,6 +157,95 @@ describe('Grid', () => {
                 expect.objectContaining({ top: 0 })
             );
         });
+    });
+
+    describe('keyboard navigation', () => {
+        // 804px width and 3 columns give 268px cells: rows 0-2 are visible in 600px.
+        const CELL_SIZE = 268;
+        const VIEWPORT_HEIGHT = 600;
+        const getTile = (index: number) => screen.getByTestId(`grid-item-${index}`);
+
+        it('moves the focus with the arrow keys', async () => {
+            render(GridWithItemsTestWrapper, { props: { itemCount: 30, columnCount: 3 } });
+            getTile(0).focus();
+
+            await fireEvent.keyDown(getTile(0), { key: 'ArrowRight' });
+            expect(getTile(1)).toHaveFocus();
+
+            await fireEvent.keyDown(getTile(1), { key: 'ArrowDown' });
+            expect(getTile(4)).toHaveFocus();
+
+            await fireEvent.keyDown(getTile(4), { key: 'ArrowLeft' });
+            expect(getTile(3)).toHaveFocus();
+
+            await fireEvent.keyDown(getTile(3), { key: 'ArrowUp' });
+            expect(getTile(0)).toHaveFocus();
+        });
+
+        it('keeps the focused tile as the one Tab stop', async () => {
+            render(GridWithItemsTestWrapper, { props: { itemCount: 30, columnCount: 3 } });
+            expect(getTile(0)).toHaveAttribute('tabindex', '0');
+            expect(getTile(1)).toHaveAttribute('tabindex', '-1');
+
+            getTile(0).focus();
+            await fireEvent.keyDown(getTile(0), { key: 'ArrowRight' });
+
+            expect(getTile(0)).toHaveAttribute('tabindex', '-1');
+            expect(getTile(1)).toHaveAttribute('tabindex', '0');
+        });
+
+        it('does not scroll the grid at its edge', async () => {
+            render(GridWithItemsTestWrapper, { props: { itemCount: 30, columnCount: 3 } });
+            getTile(0).focus();
+
+            const isNotPrevented = await fireEvent.keyDown(getTile(0), { key: 'ArrowUp' });
+
+            expect(isNotPrevented).toBe(false);
+            expect(getTile(0)).toHaveFocus();
+        });
+
+        it('ignores arrow keys with a modifier key', async () => {
+            render(GridWithItemsTestWrapper, { props: { itemCount: 30, columnCount: 3 } });
+            getTile(0).focus();
+
+            await fireEvent.keyDown(getTile(0), { key: 'ArrowRight', shiftKey: true });
+
+            expect(getTile(0)).toHaveFocus();
+        });
+
+        it('scrolls to a tile that is not rendered and focuses it when it renders', async () => {
+            render(GridWithItemsTestWrapper, { props: { itemCount: 60, columnCount: 3 } });
+            const lastRenderedIndex = getRenderedIndices().at(-1) ?? 0;
+            const targetIndex = lastRenderedIndex + 3;
+            // The grid scrolls only far enough to show the full row at the bottom.
+            const targetTop = (Math.floor(targetIndex / 3) + 1) * CELL_SIZE - VIEWPORT_HEIGHT;
+            getTile(lastRenderedIndex).focus();
+
+            await fireEvent.keyDown(getTile(lastRenderedIndex), { key: 'ArrowDown' });
+
+            expect(screen.queryByTestId(`grid-item-${targetIndex}`)).not.toBeInTheDocument();
+            expect(Element.prototype.scrollTo).toHaveBeenCalledWith(
+                expect.objectContaining({ top: targetTop })
+            );
+
+            await scrollGridTo(targetTop);
+
+            await waitFor(() => expect(getTile(targetIndex)).toHaveFocus());
+            expect(getTile(targetIndex)).toHaveAttribute('tabindex', '0');
+        });
+
+        function getRenderedIndices(): number[] {
+            return screen
+                .getAllByTestId(/^grid-item-\d+$/)
+                .map((tile) => Number(tile.dataset.index))
+                .sort((a, b) => a - b);
+        }
+
+        async function scrollGridTo(scrollTop: number) {
+            const grid = screen.getByTestId('grid');
+            Object.defineProperty(grid, 'scrollTop', { configurable: true, value: scrollTop });
+            await fireEvent.scroll(grid);
+        }
     });
 });
 
