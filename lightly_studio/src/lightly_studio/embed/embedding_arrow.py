@@ -30,19 +30,10 @@ def write_stream(sample_ids: Sequence[UUID], embeddings: NDArray[np.float32]) ->
         sample_ids: The N sample IDs.
         embeddings: The embeddings of shape (N, D).
     """
-    vectors = pa.FixedSizeListArray.from_arrays(
-        pa.array(embeddings.reshape(-1)), list_size=embeddings.shape[1]
+    parts = write_batches(
+        batches=[(sample_ids, embeddings)], embedding_dimension=embeddings.shape[1]
     )
-    table = pa.table(
-        {
-            "sample_id": pa.array([str(sample_id) for sample_id in sample_ids], type=pa.string()),
-            "vector": vectors,
-        }
-    )
-    sink = pa.BufferOutputStream()
-    with pa.ipc.new_stream(sink, table.schema) as writer:
-        writer.write_table(table)
-    return bytes(sink.getvalue().to_pybytes())
+    return b"".join(parts)
 
 
 def read_stream(content: bytes, embedding_dimension: int) -> tuple[list[UUID], NDArray[np.float32]]:
@@ -100,12 +91,17 @@ def write_batches(
     IDs and embeddings of shape (N, D). Each batch is one record batch. The bytes come out after
     each batch, so a response can stream them without the full stream in memory.
     """
+    schema = pa.schema(
+        [("sample_id", pa.string()), ("vector", pa.list_(pa.float32(), embedding_dimension))]
+    )
     sink = io.BytesIO()
-    with pa.ipc.new_stream(sink, _schema(embedding_dimension=embedding_dimension)) as writer:
+    with pa.ipc.new_stream(sink, schema) as writer:
         for sample_ids, embeddings in batches:
             writer.write_batch(_record_batch(sample_ids=sample_ids, embeddings=embeddings))
-            yield _take_bytes(sink=sink)
-    yield _take_bytes(sink=sink)
+            yield sink.getvalue()
+            sink.seek(0)
+            sink.truncate()
+    yield sink.getvalue()
 
 
 def read_batches(source: BinaryIO) -> tuple[list[UUID], NDArray[np.float32]]:
@@ -139,23 +135,9 @@ def _has_schema(schema: pa.Schema, embedding_dimension: int) -> bool:
     )
 
 
-def _schema(embedding_dimension: int) -> pa.Schema:
-    return pa.schema(
-        [("sample_id", pa.string()), ("vector", pa.list_(pa.float32(), embedding_dimension))]
-    )
-
-
 def _record_batch(sample_ids: Sequence[UUID], embeddings: NDArray[np.float32]) -> pa.RecordBatch:
     vectors = pa.FixedSizeListArray.from_arrays(
         pa.array(embeddings.reshape(-1)), list_size=embeddings.shape[1]
     )
     sample_id_strings = pa.array([str(sample_id) for sample_id in sample_ids], type=pa.string())
     return pa.record_batch([sample_id_strings, vectors], names=["sample_id", "vector"])
-
-
-def _take_bytes(sink: io.BytesIO) -> bytes:
-    """Return the bytes in the sink and empty it."""
-    content = sink.getvalue()
-    sink.seek(0)
-    sink.truncate()
-    return content

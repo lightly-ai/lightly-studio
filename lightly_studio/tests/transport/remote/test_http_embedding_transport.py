@@ -191,23 +191,6 @@ class TestHttpEmbeddingTransport:
             )
 
 
-@pytest.mark.parametrize(
-    ("embedding_dimension", "samples_per_request"),
-    [
-        (2, 10_000),
-        # 32 MiB / (40 + 4096 * 4) bytes
-        (4096, 2043),
-        # One sample is larger than 32 MiB.
-        (10_000_000, 1),
-    ],
-)
-def test_samples_per_request(embedding_dimension: int, samples_per_request: int) -> None:
-    assert (
-        http_embedding_transport._samples_per_request(embedding_dimension=embedding_dimension)
-        == samples_per_request
-    )
-
-
 class TestResponseBody:
     def test_readinto__across_chunks(self) -> None:
         response = httpx.Response(status_code=200, content=iter([b"abc", b"", b"defg"]))
@@ -224,3 +207,20 @@ class TestResponseBody:
         content = io.BufferedReader(http_embedding_transport._ResponseBody(response=response))
 
         assert content.read() == b"abcdefg"
+
+
+@pytest.mark.parametrize(
+    ("embedding_dimension", "samples_per_request"),
+    [
+        (2, 10_000),
+        # 32 MiB / (40 + 4096 * 4) bytes
+        (4096, 2043),
+        # One sample is larger than 32 MiB.
+        (10_000_000, 1),
+    ],
+)
+def test_samples_per_request(embedding_dimension: int, samples_per_request: int) -> None:
+    assert (
+        http_embedding_transport._samples_per_request(embedding_dimension=embedding_dimension)
+        == samples_per_request
+    )

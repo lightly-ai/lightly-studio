@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -31,6 +31,8 @@ logger = logging.getLogger(__name__)
 # round-trips but higher peak memory. 1024 balances the two.
 EMBEDDING_INSERTION_BATCH_SIZE = 1024
 _MAX_SAMPLE_IDS_IN_ERROR = 5
+# Number of embeddings read per database round-trip. It limits the memory of a streamed read.
+EMBEDDING_READ_BATCH_SIZE = 1024
 
 
 def store_embeddings(
@@ -207,6 +209,26 @@ def get_embeddings(
         [row.sample_id for row in rows],
         embeddings.reshape(len(rows), embedding_model.embedding_dimension),
     )
+
+
+def iter_embeddings(
+    session: Session, embedding_model_id: UUID, sample_ids: Sequence[UUID]
+) -> Iterator[tuple[list[UUID], NDArray[np.float32]]]:
+    """Read the embeddings of samples from the database in batches, in the order of `sample_ids`.
+
+    Each batch has N sample IDs and their embeddings of shape (N, D), D is the dimension of the
+    model. A batch is never empty. A sample without an embedding of the model is left out.
+    """
+    for batch in batching.batched(items=sample_ids, batch_size=EMBEDDING_READ_BATCH_SIZE):
+        rows = sample_embedding_resolver.get_by_sample_ids(
+            session=session, sample_ids=batch, embedding_model_id=embedding_model_id
+        )
+        if not rows:
+            continue
+        yield (
+            [row.sample_id for row in rows],
+            np.array([row.embedding for row in rows], dtype=np.float32),
+        )
 
 
 def _check_dimension(session: Session, model_id: UUID, embeddings: NDArray[np.float32]) -> None:

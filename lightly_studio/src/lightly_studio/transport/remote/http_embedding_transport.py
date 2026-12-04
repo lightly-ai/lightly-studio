@@ -91,7 +91,8 @@ class HttpEmbeddingTransport:
 
         Raises:
             ValueError: If the server rejects the request with status 400 or 422.
-            httpx.HTTPStatusError: If the server fails, or the collection does not exist.
+            httpx.HTTPError: If the server fails, the collection does not exist, or the
+                connection fails during the stream.
         """
         body = EmbeddingQueryBody(
             request=request, limit=limit, embedding_model_name=embedding_model_name
@@ -119,7 +120,10 @@ class HttpEmbeddingTransport:
 
 
 class _ResponseBody(io.RawIOBase):
-    """A readable file of the body of a streamed response."""
+    """A raw readable file of the body of a streamed response.
+
+    Wrap it in `io.BufferedReader`, because pyarrow needs reads that fill the buffer.
+    """
 
     def __init__(self, response: httpx.Response) -> None:
         self._chunks = (memoryview(chunk) for chunk in response.iter_bytes() if chunk)
