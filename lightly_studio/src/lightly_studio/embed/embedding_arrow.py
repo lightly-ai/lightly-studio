@@ -1,4 +1,4 @@
-"""The Arrow stream that uploads the embeddings of samples to the v1 API.
+"""The Arrow stream that uploads and downloads the embeddings of samples in the v1 API.
 
 The stream has the columns `sample_id`, a UUID string, and `vector`, a fixed-size list of
 float32 values with one value for each dimension.
@@ -6,7 +6,9 @@ float32 values with one value for each dimension.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import io
+from collections.abc import Iterable, Iterator, Sequence
+from typing import BinaryIO
 from uuid import UUID
 
 import numpy as np
@@ -28,19 +30,10 @@ def write_stream(sample_ids: Sequence[UUID], embeddings: NDArray[np.float32]) ->
         sample_ids: The N sample IDs.
         embeddings: The embeddings of shape (N, D).
     """
-    vectors = pa.FixedSizeListArray.from_arrays(
-        pa.array(embeddings.reshape(-1)), list_size=embeddings.shape[1]
+    parts = write_batches(
+        batches=[(sample_ids, embeddings)], embedding_dimension=embeddings.shape[1]
     )
-    table = pa.table(
-        {
-            "sample_id": pa.array([str(sample_id) for sample_id in sample_ids], type=pa.string()),
-            "vector": vectors,
-        }
-    )
-    sink = pa.BufferOutputStream()
-    with pa.ipc.new_stream(sink, table.schema) as writer:
-        writer.write_table(table)
-    return bytes(sink.getvalue().to_pybytes())
+    return b"".join(parts)
 
 
 def read_stream(content: bytes, embedding_dimension: int) -> tuple[list[UUID], NDArray[np.float32]]:
@@ -89,6 +82,50 @@ def read_stream(content: bytes, embedding_dimension: int) -> tuple[list[UUID], N
     return sample_ids, values.to_numpy().reshape(-1, embedding_dimension)
 
 
+def write_batches(
+    batches: Iterable[tuple[Sequence[UUID], NDArray[np.float32]]], embedding_dimension: int
+) -> Iterator[bytes]:
+    """Write batches of sample IDs and their embeddings to an Arrow stream.
+
+    N is the number of samples in a batch and D is `embedding_dimension`. A batch has N sample
+    IDs and embeddings of shape (N, D). Each batch is one record batch. The bytes come out after
+    each batch, so a response can stream them without the full stream in memory.
+    """
+    schema = pa.schema(
+        [("sample_id", pa.string()), ("vector", pa.list_(pa.float32(), embedding_dimension))]
+    )
+    sink = io.BytesIO()
+    with pa.ipc.new_stream(sink, schema) as writer:
+        for sample_ids, embeddings in batches:
+            writer.write_batch(_record_batch(sample_ids=sample_ids, embeddings=embeddings))
+            yield sink.getvalue()
+            sink.seek(0)
+            sink.truncate()
+    yield sink.getvalue()
+
+
+def read_batches(source: BinaryIO) -> tuple[list[UUID], NDArray[np.float32]]:
+    """Read sample IDs and their embeddings from an Arrow stream, one record batch at a time.
+
+    The batches are joined at the end, so the read needs about twice the memory of the result.
+
+    N is the number of samples and D is the size of the `vector` column in the schema, so a
+    stream without batches gives shape (0, D).
+
+    Returns:
+        The N sample IDs and the embeddings of shape (N, D).
+    """
+    reader = pa.ipc.open_stream(source)
+    embedding_dimension = reader.schema.field("vector").type.list_size
+    sample_ids: list[UUID] = []
+    embeddings = [np.zeros((0, embedding_dimension), dtype=np.float32)]
+    for batch in reader:
+        sample_ids.extend(UUID(sample_id) for sample_id in batch.column("sample_id").to_pylist())
+        values = batch.column("vector").flatten().to_numpy()
+        embeddings.append(values.reshape(-1, embedding_dimension))
+    return sample_ids, np.concatenate(embeddings)
+
+
 def _has_schema(schema: pa.Schema, embedding_dimension: int) -> bool:
     if schema.names != ["sample_id", "vector"] or schema.field("sample_id").type != pa.string():
         return False
@@ -98,3 +135,11 @@ def _has_schema(schema: pa.Schema, embedding_dimension: int) -> bool:
         and vector_type.list_size == embedding_dimension
         and vector_type.value_type == pa.float32()
     )
+
+
+def _record_batch(sample_ids: Sequence[UUID], embeddings: NDArray[np.float32]) -> pa.RecordBatch:
+    vectors = pa.FixedSizeListArray.from_arrays(
+        pa.array(embeddings.reshape(-1)), list_size=embeddings.shape[1]
+    )
+    sample_id_strings = pa.array([str(sample_id) for sample_id in sample_ids], type=pa.string())
+    return pa.record_batch([sample_id_strings, vectors], names=["sample_id", "vector"])

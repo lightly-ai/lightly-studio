@@ -53,7 +53,9 @@ class EmbeddingTransport(Protocol):
         """Get the embeddings of the matching image samples, in the order of the request.
 
         N is the number of matching samples with an embedding of the model and D is the
-        dimension of the model. A sample without an embedding of the model is left out.
+        dimension of the model. A sample without an embedding of the model is left out. Both
+        modes raise `ValueError` for an unknown embedding model. Remote mode rejects a query that
+        is not an image query with `UnsupportedQueryError`, which local mode reads with SQL.
 
         Args:
             collection_id: The ID of the collection.

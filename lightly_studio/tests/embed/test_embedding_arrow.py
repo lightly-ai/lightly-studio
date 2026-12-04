@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 from uuid import UUID
 
 import numpy as np
@@ -171,6 +172,33 @@ def test_read_stream__memory_error_propagates(mocker: MockerFixture) -> None:
 
     with pytest.raises(pa.ArrowMemoryError, match=r"out of memory"):
         embedding_arrow.read_stream(content=b"", embedding_dimension=1)
+
+
+def test_write_batches__read_batches() -> None:
+    batches = [
+        (_SAMPLE_IDS, np.array([[1.0, 2.0], [3.0, 4.0]], dtype=np.float32)),
+        ([UUID(int=3)], np.array([[5.0, 6.0]], dtype=np.float32)),
+    ]
+
+    parts = list(embedding_arrow.write_batches(batches=batches, embedding_dimension=2))
+    sample_ids, embeddings = embedding_arrow.read_batches(source=io.BytesIO(b"".join(parts)))
+
+    # One part for each batch and one part for the end of the stream.
+    assert len(parts) == 3
+    assert pa.ipc.open_stream(b"".join(parts)).read_all().to_batches()[1].num_rows == 1
+    assert sample_ids == [UUID(int=1), UUID(int=2), UUID(int=3)]
+    assert embeddings.dtype == np.float32
+    np.testing.assert_array_equal(embeddings, [[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])
+
+
+def test_write_batches__read_batches__no_batches() -> None:
+    content = b"".join(embedding_arrow.write_batches(batches=[], embedding_dimension=3))
+
+    sample_ids, embeddings = embedding_arrow.read_batches(source=io.BytesIO(content))
+
+    assert sample_ids == []
+    assert embeddings.shape == (0, 3)
+    assert embeddings.dtype == np.float32
 
 
 def _stream(sample_ids: pa.Array, vectors: pa.Array) -> bytes:
