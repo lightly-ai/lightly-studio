@@ -1,7 +1,9 @@
-"""Validation and persistence for generated sample embeddings."""
+"""Validation and persistence for sample embeddings."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from typing import Any
 from uuid import UUID
 
 import numpy as np
@@ -9,19 +11,29 @@ from numpy.typing import NDArray
 from sqlmodel import Session
 from tqdm import tqdm
 
+from lightly_studio.embed import embedding_validation
+from lightly_studio.errors import NotFoundError
+from lightly_studio.models.embedding_model import EmbeddingModelCreate
 from lightly_studio.models.sample_embedding import SampleEmbeddingCreate
-from lightly_studio.resolvers import embedding_model_resolver, sample_embedding_resolver
+from lightly_studio.resolvers import (
+    collection_embedding_model_resolver,
+    collection_resolver,
+    embedding_model_resolver,
+    sample_embedding_resolver,
+    sample_resolver,
+)
 from lightly_studio.utils import batching
 
 # Number of embeddings inserted per database round-trip. Larger batches mean fewer
 # round-trips but higher peak memory. 1024 balances the two.
 EMBEDDING_INSERTION_BATCH_SIZE = 1024
+_MAX_SAMPLE_IDS_IN_ERROR = 5
 
 
 def store_embeddings(
     session: Session,
     model_id: UUID,
-    sample_ids: list[UUID],
+    sample_ids: Sequence[UUID],
     embeddings: NDArray[np.float32],
     show_progress: bool = True,
 ) -> None:
@@ -32,11 +44,13 @@ def store_embeddings(
     keeps the chunks stored before it.
 
     Raises:
-        ValueError: If the embeddings fail validation. See `_validate_and_coerce_embeddings`.
+        ValueError: If the embeddings fail validation. See
+            `embedding_validation.validate_and_coerce_embeddings`.
     """
-    embeddings = _validate_and_coerce_embeddings(
-        session=session, model_id=model_id, sample_ids=sample_ids, embeddings=embeddings
+    embeddings = embedding_validation.validate_and_coerce_embeddings(
+        sample_ids=sample_ids, embeddings=embeddings
     )
+    _check_dimension(session=session, model_id=model_id, embeddings=embeddings)
 
     with tqdm(
         total=len(sample_ids),
@@ -64,45 +78,71 @@ def store_embeddings(
     session.commit()
 
 
-def _validate_and_coerce_embeddings(
+def add_embeddings(
     session: Session,
-    model_id: UUID,
-    sample_ids: list[UUID],
-    embeddings: NDArray[np.float32],
-) -> NDArray[np.float32]:
-    """Validate embeddings and coerce them to float32 before they are stored.
+    collection_id: UUID,
+    embedding_model_name: str,
+    sample_ids: Sequence[UUID],
+    embeddings: NDArray[np.number[Any]],
+) -> None:
+    """Store embeddings that were computed outside of LightlyStudio.
 
-    Any numeric dtype (e.g. float64, int32) is safely cast to float32. Losing precision
-    beyond float32 is expected and fine; overflowing to Inf is not.
+    Gets or creates the embedding model with the name in the dataset of the collection and links
+    it to the collection. The default embedding model of the collection does not change. A
+    sample that already has an embedding of the model keeps it. An empty list of sample IDs
+    stores nothing.
+
+    N is the number of samples and D is the dimension of the embeddings.
+
+    Args:
+        session: The database session.
+        collection_id: The collection that contains the samples.
+        embedding_model_name: The name of the embedding model.
+        sample_ids: The N samples, one for each row of `embeddings`.
+        embeddings: The embeddings of shape (N, D) of a numeric dtype.
 
     Raises:
-        ValueError: If the number of embeddings does not match the number of sample
-            IDs, the embeddings are not a 2-D numeric array free of NaN/Inf (before or
-            after the float32 cast), or their dimension does not match the embedding
-            model's declared `embedding_dimension`.
+        NotFoundError: If the collection does not exist.
+        ValueError: If the embeddings fail validation, an embedding is a zero vector, a sample
+            ID is not unique, a sample does not exist or is not in the collection, or the
+            embedding model exists with a different dimension.
     """
-    if embeddings.ndim != 2:  # noqa: PLR2004
-        raise ValueError(
-            "Embeddings must be a 2-D array (one row per sample: shape "
-            f"(num_samples, embedding_dimension)), got a {embeddings.ndim}-D array."
-        )
-    if embeddings.shape[0] != len(sample_ids):
-        raise ValueError(
-            f"Number of embeddings ({embeddings.shape[0]}) does not match number of "
-            f"sample IDs ({len(sample_ids)})."
-        )
+    embeddings_float32 = embedding_validation.validate_and_coerce_embeddings(
+        sample_ids=sample_ids, embeddings=embeddings
+    )
+    embedding_validation.check_no_zero_vectors(embeddings=embeddings_float32)
+    collection = collection_resolver.get_by_id(session=session, collection_id=collection_id)
+    if collection is None:
+        raise NotFoundError(f"Collection with ID {collection_id} not found.")
+    if len(sample_ids) == 0:
+        return
+    _check_samples_in_collection(
+        session=session, collection_id=collection_id, sample_ids=sample_ids
+    )
+    embedding_model_id = _get_or_add_embedding_model(
+        session=session,
+        dataset_id=collection.dataset_id,
+        collection_id=collection_id,
+        name=embedding_model_name,
+        embedding_dimension=embeddings_float32.shape[1],
+    )
+    store_embeddings(
+        session=session,
+        model_id=embedding_model_id,
+        sample_ids=sample_ids,
+        embeddings=embeddings_float32,
+        show_progress=False,
+    )
+
+
+def _check_dimension(session: Session, model_id: UUID, embeddings: NDArray[np.float32]) -> None:
+    """Make sure that the embeddings have the dimension of the embedding model.
+
+    Raises:
+        ValueError: If the embedding model does not exist or has a different dimension.
+    """
     if embeddings.shape[0] == 0:
-        return embeddings
-
-    if not (
-        np.issubdtype(embeddings.dtype, np.floating) or np.issubdtype(embeddings.dtype, np.integer)
-    ):
-        raise ValueError(f"Embeddings must be numeric, got dtype {embeddings.dtype}.")
-
-    embeddings = embeddings.astype(np.float32, copy=False)
-    if not np.isfinite(embeddings).all():
-        raise ValueError("Embeddings must not contain NaN or infinite values.")
-
+        return
     embedding_model = embedding_model_resolver.get_by_id(
         session=session, embedding_model_id=model_id
     )
@@ -115,4 +155,43 @@ def _validate_and_coerce_embeddings(
             f"Embedding dimension ({actual_dimension}) does not match the embedding "
             f"model's declared dimension ({embedding_model.embedding_dimension})."
         )
-    return embeddings
+
+
+def _check_samples_in_collection(
+    session: Session, collection_id: UUID, sample_ids: Sequence[UUID]
+) -> None:
+    """Make sure that each sample exists and is in the collection.
+
+    Raises:
+        ValueError: If a sample does not exist or is in a different collection.
+    """
+    samples = sample_resolver.get_many_by_id(session=session, sample_ids=list(sample_ids))
+    found_ids = {sample.sample_id for sample in samples if sample.collection_id == collection_id}
+    missing_ids = [str(sample_id) for sample_id in sample_ids if sample_id not in found_ids]
+    if missing_ids:
+        raise ValueError(
+            f"Samples that do not exist or are not in collection {collection_id} "
+            f"({len(missing_ids)}): {', '.join(missing_ids[:_MAX_SAMPLE_IDS_IN_ERROR])}."
+        )
+
+
+def _get_or_add_embedding_model(
+    session: Session, dataset_id: UUID, collection_id: UUID, name: str, embedding_dimension: int
+) -> UUID:
+    """Get or create the embedding model in the dataset and link it to the collection.
+
+    Raises:
+        ValueError: If the embedding model exists with a different dimension.
+    """
+    embedding_model = embedding_model_resolver.get_or_create(
+        session=session,
+        embedding_model=EmbeddingModelCreate(
+            name=name, embedding_dimension=embedding_dimension, dataset_id=dataset_id
+        ),
+    )
+    collection_embedding_model_resolver.get_or_add_collection_model(
+        session=session,
+        collection_id=collection_id,
+        embedding_model_id=embedding_model.embedding_model_id,
+    )
+    return embedding_model.embedding_model_id

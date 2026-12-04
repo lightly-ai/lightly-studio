@@ -176,8 +176,7 @@ def test_get_or_create__conflicting_model_raises(db_session: Session) -> None:
     )
 
     with pytest.raises(
-        ValueError,
-        match=r"An embedding model with the same name but different parameters already exists.",
+        ValueError, match=r"Embedding model 'Model Name' has dimension 32, not 64\."
     ):
         embedding_model_resolver.get_or_create(
             session=db_session, embedding_model=conflicting_model_create

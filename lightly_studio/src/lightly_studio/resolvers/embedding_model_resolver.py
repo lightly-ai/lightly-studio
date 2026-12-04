@@ -31,10 +31,10 @@ def get_or_create(session: Session, embedding_model: EmbeddingModelCreate) -> Em
     if db_model is None:
         return create(session=session, embedding_model=embedding_model)
 
-    # Validate that the existing model matches the provided data.
     if db_model.embedding_dimension != embedding_model.embedding_dimension:
         raise ValueError(
-            "An embedding model with the same name but different parameters already exists."
+            f"Embedding model '{embedding_model.name}' has dimension "
+            f"{db_model.embedding_dimension}, not {embedding_model.embedding_dimension}."
         )
     return db_model
 
