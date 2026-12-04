@@ -187,6 +187,7 @@ def get_embeddings(
 
     Raises:
         EmbeddingModelNotFoundError: If the collection has no such embedding model.
+        ValueError: If a stored embedding does not have the dimension of the model.
     """
     embedding_model = get_embedding_model(
         session=session, collection_id=collection_id, embedding_model_name=embedding_model_name
@@ -196,6 +197,11 @@ def get_embeddings(
         sample_ids=list(sample_ids),
         embedding_model_id=embedding_model.embedding_model_id,
     )
+    if any(len(row.embedding) != embedding_model.embedding_dimension for row in rows):
+        raise ValueError(
+            f"A stored embedding of the embedding model '{embedding_model.name}' does not have "
+            f"the dimension {embedding_model.embedding_dimension} of the model."
+        )
     embeddings = np.array([row.embedding for row in rows], dtype=np.float32)
     return (
         [row.sample_id for row in rows],

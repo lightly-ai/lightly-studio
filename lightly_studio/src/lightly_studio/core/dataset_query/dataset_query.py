@@ -11,7 +11,6 @@ import numpy as np
 from numpy.typing import NDArray
 from typing_extensions import TypeVar  # default= needs Python 3.13.
 
-from lightly_studio.analytics import tracking
 from lightly_studio.core.dataset_query import annotation_scope_validation, transport_query
 from lightly_studio.core.dataset_query.match_expression import MatchExpression
 from lightly_studio.core.dataset_query.order_by import OrderByExpression
@@ -426,36 +425,16 @@ class DatasetQuery(Generic[T]):
 
         Raises:
             ValueError: If the dataset has no such embedding model.
+            NotImplementedError: In remote mode, for an image query.
+            UnsupportedQueryError: In remote mode, for a video query, a group query, or a query
+                with `filter_by_sample_ids`.
 
         Example:
             ```python
             sample_ids, embeddings = dataset.match(ImageSampleField.width > 100).to_embeddings()
             ```
         """
-        transport = active_transport.get_transport()
-        request = self.build_export_request()
-        if request is None:
-            sample_ids, embeddings = transport.embeddings.get_by_sample_ids(
-                collection_id=self.dataset.collection_id,
-                embedding_model_name=embedding_model_name,
-                sample_ids=list(self.iter_sample_ids()),
-            )
-        else:
-            sample_ids, embeddings = transport.embeddings.get(
-                collection_id=self.dataset.collection_id,
-                embedding_model_name=embedding_model_name,
-                request=request,
-                limit=self.slice_limit,
-            )
-        tracking.track(
-            event=tracking.EMBEDDINGS_EXPORTED,
-            properties={
-                "source": "sdk",
-                "sample_count": len(sample_ids),
-                "remote": active_transport.is_remote(),
-            },
-        )
-        return sample_ids, embeddings
+        return transport_query.get_embeddings(query=self, embedding_model_name=embedding_model_name)
 
     def add_tag(self, tag_name: str) -> None:
         """Add a tag to all samples returned by this query.

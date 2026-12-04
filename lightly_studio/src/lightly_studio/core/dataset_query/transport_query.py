@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
+import numpy as np
+from numpy.typing import NDArray
+
+from lightly_studio.analytics import tracking
 from lightly_studio.core.dataset_query import query_expr_conversion
 from lightly_studio.core.dataset_query.match_expression import MatchExpression
 from lightly_studio.core.dataset_query.order_by import OrderByExpression
@@ -21,6 +26,9 @@ from lightly_studio.models.sample_query import (
     SortKey,
 )
 from lightly_studio.transport import active_transport
+
+if TYPE_CHECKING:
+    from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 
 # The related data that a loop over samples loads for each page. The annotations of a page
 # load on the first read, because they are slow to load.
@@ -115,6 +123,36 @@ def iter_samples(
         if remaining is not None:
             remaining -= len(page.samples)
         request = request.model_copy(update={"cursor": page.next_cursor, "offset": 0})
+
+
+def get_embeddings(
+    query: DatasetQuery[Any], embedding_model_name: str | None
+) -> tuple[list[UUID], NDArray[np.float32]]:
+    """Get the embeddings of the matching samples. See `DatasetQuery.to_embeddings`."""
+    transport = active_transport.get_transport()
+    request = query.build_export_request()
+    if request is None:
+        sample_ids, embeddings = transport.embeddings.get_by_sample_ids(
+            collection_id=query.dataset.collection_id,
+            embedding_model_name=embedding_model_name,
+            sample_ids=list(query.iter_sample_ids()),
+        )
+    else:
+        sample_ids, embeddings = transport.embeddings.get(
+            collection_id=query.dataset.collection_id,
+            embedding_model_name=embedding_model_name,
+            request=request,
+            limit=query.slice_limit,
+        )
+    tracking.track(
+        event=tracking.EXPORT_TRIGGERED,
+        properties={
+            "source": "sdk",
+            "export_format": "embeddings",
+            "remote": active_transport.is_remote(),
+        },
+    )
+    return sample_ids, embeddings
 
 
 def _is_field_sort(key: SortKey | EvaluationMetricSortKey, table: str) -> bool:

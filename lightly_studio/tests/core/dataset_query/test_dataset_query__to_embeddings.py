@@ -59,10 +59,10 @@ class TestDatasetQueryToEmbeddings:
         assert embeddings.dtype == np.float32
         np.testing.assert_array_equal(embeddings, [[1.0, 1.0], [0.0, 1.0]])
         track.assert_called_once_with(
-            event=tracking.EMBEDDINGS_EXPORTED,
+            event=tracking.EXPORT_TRIGGERED,
             properties={
                 "source": "sdk",
-                "sample_count": 2,
+                "export_format": "embeddings",
                 "remote": active_transport.is_remote(),
             },
         )

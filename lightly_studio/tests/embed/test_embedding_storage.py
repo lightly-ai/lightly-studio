@@ -676,6 +676,41 @@ def test_get_embeddings(db_session: Session, collection: CollectionTable) -> Non
     np.testing.assert_array_equal(embeddings, [[0.0, 1.0], [1.0, 0.0]])
 
 
+def test_get_embeddings__stored_embedding_of_other_dimension(
+    db_session: Session, collection: CollectionTable
+) -> None:
+    model = create_embedding_model(
+        session=db_session,
+        collection_id=collection.collection_id,
+        embedding_model_name="my_model",
+        embedding_dimension=2,
+    )
+    images = create_images(
+        db_session=db_session,
+        collection_id=collection.collection_id,
+        images=[ImageStub(path="a.png"), ImageStub(path="b.png")],
+    )
+    for image, embedding in [(images[0], [1.0, 0.0]), (images[1], [1.0, 0.0, 0.0])]:
+        create_sample_embedding(
+            session=db_session,
+            sample_id=image.sample_id,
+            embedding_model_id=model.embedding_model_id,
+            embedding=embedding,
+        )
+
+    with pytest.raises(
+        ValueError,
+        match=r"A stored embedding of the embedding model 'my_model' does not have the "
+        r"dimension 2 of the model\.",
+    ):
+        embedding_storage.get_embeddings(
+            session=db_session,
+            collection_id=collection.collection_id,
+            embedding_model_name="my_model",
+            sample_ids=[image.sample_id for image in images],
+        )
+
+
 def test_get_embeddings__no_embeddings(db_session: Session, collection: CollectionTable) -> None:
     create_embedding_model(
         session=db_session,
