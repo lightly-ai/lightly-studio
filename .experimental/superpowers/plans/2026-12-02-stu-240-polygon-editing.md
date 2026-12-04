@@ -73,7 +73,7 @@ Every piece of state the plan adds, with its owner and lifetime. Checked against
 | Shift held | Draw layer; same store | Shift down, or `shiftKey` on a mouse event → Shift up, window blur, draw layer unmount | Space pan | Add-part target | — |
 | Add-part target | Derived: `draft.addPartTo`, else Shift + selected unlocked polygon | — | — | Highlight, edit layer `isInteractive`, draw layer cursor and color | — |
 | Part or vertex selection | Edit layer; module store `usePolygonSelection` (the card's Esc reads it) | Click → deselect, another annotation, edit layer unmount (`{#key}` per ID; a tool other than cursor or polygon; leaving edit mode; sample change). The layer writes back the resolved selection when parts change. | Space pan, selection tool → Polygon tool, refetch | Edit layer, card Esc | — (boxes have `annotationId` only) |
-| Edited parts | The container's `usePolygonSave` instance; store `editedPolygons`, one `{ base, parts }` entry per annotation ID | A write (save, undo, redo) → the next write for that ID, a new server object for it (`reuseUnchangedAnnotations` keeps the object while the data is unchanged, and then the entry equals the last write), a failed write (the entry it replaced comes back), container unmount | Deselect, reselect, Space pan, tool switch | The container only, through `applyEditedPolygons`; everyone else reads the displayed list | `SampleAnnotation.boundingBox`: local in an always-mounted component, reset by `{#key selectionBox}` when the server box changes |
+| Edited parts | The container's `usePolygonSave` instance; store `editedPolygons`, one `{ base, parts }` entry per annotation ID | A write (save, undo, redo) → the next write for that ID, a new server object for it (`reuseUnchangedAnnotations` keeps the object while the data is unchanged, and then the entry equals the last write), a failed write (the entry it replaced comes back, or that entry's fallback if its write failed too), container unmount | Deselect, reselect, Space pan, tool switch | The container only, through `applyEditedPolygons`; everyone else reads the displayed list | `SampleAnnotation.boundingBox`: local in an always-mounted component, reset by `{#key selectionBox}` when the server box changes |
 | Drag preview | Edit layer, local | Drag start → end | — | Edit layer | Box `onMove`, local |
 | `isMovingAnnotation` | Edit layer, through the context | Drag start → end, edit layer unmount | — | Card | `SampleDetailsAnnotation`, reset on destroy |
 | Created polygon before the refetch | Draw layer; `usePendingShapes`, per instance | Close → the annotation is in the data, sample change, draw layer unmount | Space pan | Draw layer preview | `usePendingBbox` |
@@ -317,14 +317,14 @@ Expected: FAIL, modules not found.
   /** `displayed` is `base` with the parts and their box, built once per write, so the displayed list keeps one object per entry. */
   export interface EditedPolygon { base: AnnotationView; parts: PolygonParts; displayed: AnnotationView }
   export const createEditedPolygon: (base: AnnotationView, parts: PolygonParts) => EditedPolygon;
-  export type EditedPolygons = Record<string, EditedPolygon>;   // by annotation ID
+  export type EditedPolygons = Partial<Record<string, EditedPolygon>>;   // by annotation ID
   /** Replaces each annotation whose entry has it as `base` with the entry's `displayed`. Other objects stay the same. */
   export const applyEditedPolygons: (annotations: AnnotationView[], edited: EditedPolygons) => AnnotationView[];
   ```
   The hook has one private `write(annotationId, parts, options)`, the only code that sends polygon parts:
-  1. `id = annotationIds.resolve(annotationId)`. If `getAnnotations()` has that ID, set `editedPolygons[id] = createEditedPolygon(<that object>, parts)`, so the displayed list shows the parts at once. An annotation that is not shown (an undo after a sample change) gets no entry.
+  1. `id = annotationIds.resolve(annotationId)`. If `getAnnotations()` has that ID, set `editedPolygons[id] = createEditedPolygon(<that object>, parts)`, so the displayed list shows the parts at once. An annotation that is not shown (an undo after a sample change) gets no entry. After its request succeeds, the entry it replaced is dropped if it is still there: the cache can still hold that entry's `base`, which would show the old parts again. A failed request keeps the entry, as the server still has its parts.
   2. `updateAnnotations([{ annotation_id: id, collection_id, polygons: parts }], collectionId, options)`, then `refetch()`.
-  3. On error: if the entry is still the one this write set (same object), put back the entry it replaced, or drop it if there was none. Then rethrow. The replaced entry holds the last parts that reached the server, which the cache may not have yet.
+  3. On error: if the entry is still the one this write set (same object), put back its fallback, or drop it if there is none. Then rethrow. A write's fallback is the entry it replaced; when that entry's own write fails first, the fallback becomes that write's fallback. So two overlapping writes that both fail never show parts the server rejected: the fallback holds the last parts that reached the server, which the cache may not have yet.
 
   `save` = `write(annotationId, next)`, then `addPolygonUpdateToUndoStack` (description `Add polygon part` for `add_part`, else `Edit polygon`; its `write` is the hook's `write` with `HISTORY_REQUEST`), then `trackEvent('polygon_edited', { collection_id, edit })`. On error: `toast.error('Failed to save the polygon. Please try again.')`, no undo entry, no event, resolve `false`. Entries are never dropped on success: `applyEditedPolygons` ignores an entry once the server sends a new object for its ID. Must be called during component init (it uses TanStack hooks).
 
@@ -335,9 +335,12 @@ Expected: FAIL, modules not found.
   - `a save records the parts before the request, a failed save drops them`.
   - `a failed save does not drop the entry of a newer save`.
   - `a failed save after a saved edit shows that edit again, not the cached parts` (save B resolves, no refetch; save C fails: the entry is B's). The same for a failed undo.
+  - `overlapping failed saves do not show the parts of either` (saves B and C run; B fails, then C fails: the entry from before B, or none).
   - `undo records the previous parts and sends them with HISTORY_REQUEST` — run the undo of the added action: `editedPolygons['a'].parts` is `previous`, with the same `base`.
   - `undo targets the current ID after the annotation was re-created` (`annotationIds.replace('a', 'b')` → `annotation_id: 'b'`).
   - `a write for an annotation that is not shown records nothing`.
+  - `an undo for an annotation that is no longer shown drops its entry`.
+  - `a failed undo for an annotation that is no longer shown keeps its entry`.
   - `editedPolygon.test.ts`: `createEditedPolygon` sets the parts and the box that contains them; `applyEditedPolygons` returns the entry's `displayed` for an annotation that is its `base` (the same object on each call, so a refetch that changes nothing does not redraw the polygon), ignores the entry for a new object with the same ID (refetch), and keeps the other objects.
 - [ ] **Step 2: Run to verify they fail** — `npx vitest run src/lib/hooks/usePolygonSave/usePolygonSave.test.ts`
 - [ ] **Step 3: Implement.**
