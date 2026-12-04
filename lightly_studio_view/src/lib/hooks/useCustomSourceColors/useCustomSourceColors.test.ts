@@ -1,5 +1,6 @@
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, test } from 'vitest';
+import type { CustomColor } from '$lib/hooks/createCustomColorStore';
 import { setAnnotationSourceDataset, useCustomSourceColors } from './useCustomSourceColors';
 
 const KEY_A = 'lightlyStudio_annotationSourceColors_dataset-a';
@@ -11,7 +12,7 @@ const BLUE = { color: '#0000ff', alpha: 1 };
 let datasetCounter = 0;
 const openNewDataset = () => setAnnotationSourceDataset(`dataset-reset-${datasetCounter++}`);
 
-const saveColor = (name: string, color: { color: string; alpha: number }) => {
+const saveColor = (name: string, color: CustomColor) => {
     const store = useCustomSourceColors();
     store.setSavedColor(name, color, store.beginSave(name));
 };
