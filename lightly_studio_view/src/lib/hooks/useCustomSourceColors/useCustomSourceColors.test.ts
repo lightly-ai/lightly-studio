@@ -80,6 +80,10 @@ describe('setAnnotationSourceDataset', () => {
                 ground_truth: RED,
                 missing_alpha: { color: '#00ff00' },
                 wrong_type: { color: 1, alpha: 1 },
+                not_hex: { color: 'red', alpha: 1 },
+                short_hex: { color: '#f00', alpha: 1 },
+                alpha_above_one: { color: '#00ff00', alpha: 5 },
+                alpha_below_zero: { color: '#00ff00', alpha: -0.1 },
                 not_an_object: 'red'
             })
         );
@@ -97,6 +101,27 @@ describe('setAnnotationSourceDataset', () => {
         setAnnotationSourceDataset('dataset-a');
 
         expect(get(useCustomSourceColors().customSourceColorsStore)).toEqual({});
+    });
+
+    test('loads the colors that another tab saves for the dataset', () => {
+        setAnnotationSourceDataset('dataset-a');
+        saveColor('ground_truth', RED);
+
+        // Another tab saved both colors; jsdom does not send storage events between windows.
+        const newValue = JSON.stringify({ ground_truth: RED, predictions: BLUE });
+        localStorage.setItem(KEY_A, newValue);
+        window.dispatchEvent(new StorageEvent('storage', { key: KEY_A, newValue }));
+
+        expect(useCustomSourceColors().getCustomColor('predictions')).toEqual(BLUE);
+    });
+
+    test('ignores storage events of another dataset', () => {
+        setAnnotationSourceDataset('dataset-a');
+        const newValue = JSON.stringify({ predictions: BLUE });
+
+        window.dispatchEvent(new StorageEvent('storage', { key: KEY_B, newValue }));
+
+        expect(useCustomSourceColors().getCustomColor('predictions')).toBeUndefined();
     });
 
     // __proto__ is a valid source name and must not hit Object.prototype.

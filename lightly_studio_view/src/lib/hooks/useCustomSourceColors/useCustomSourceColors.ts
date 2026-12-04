@@ -1,3 +1,4 @@
+import { isHexColor } from '$lib/components/ui/color-picker/color-picker.helpers';
 import { createCustomColorStore, type CustomColor } from '$lib/hooks/createCustomColorStore';
 
 const STORAGE_KEY_PREFIX = 'lightlyStudio_annotationSourceColors_';
@@ -33,16 +34,27 @@ store.savedColorsStore.subscribe((colors) => {
     }
 });
 
+// Each tab writes its whole map, so a tab takes in the saves of other tabs before its next write.
+if (typeof window !== 'undefined') {
+    window.addEventListener('storage', (event) => {
+        if (currentDatasetId === undefined) return;
+        if (event.key !== getStorageKey(currentDatasetId)) return;
+        store.replaceSavedColors(parseStoredJson(event.newValue));
+    });
+}
+
 function getStorageKey(datasetId: string): string {
     return `${STORAGE_KEY_PREFIX}${datasetId}`;
 }
 
 function readStoredColors(datasetId: string): Record<string, CustomColor> {
     if (typeof localStorage === 'undefined') return {};
+    return parseStoredJson(localStorage.getItem(getStorageKey(datasetId)));
+}
+
+function parseStoredJson(json: string | null): Record<string, CustomColor> {
     try {
-        return parseStoredColors(
-            JSON.parse(localStorage.getItem(getStorageKey(datasetId)) ?? '{}')
-        );
+        return parseStoredColors(JSON.parse(json ?? '{}'));
     } catch (e) {
         console.warn('Failed to read the annotation source colors', e);
         return {};
@@ -66,5 +78,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isCustomColor(value: unknown): value is CustomColor {
-    return isRecord(value) && typeof value.color === 'string' && typeof value.alpha === 'number';
+    if (!isRecord(value)) return false;
+    const { color, alpha } = value;
+    return typeof color === 'string' && isHexColor(color) && isOpacity(alpha);
+}
+
+function isOpacity(value: unknown): value is number {
+    return typeof value === 'number' && value >= 0 && value <= 1;
 }
