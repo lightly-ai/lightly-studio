@@ -5,6 +5,7 @@ from uuid import UUID
 import numpy as np
 import pyarrow as pa
 import pytest
+from pytest_mock import MockerFixture
 
 from lightly_studio.embed import embedding_arrow
 
@@ -108,6 +109,13 @@ def test_read_stream__truncated() -> None:
 
     with pytest.raises(ValueError, match=r"The body is not a valid Arrow stream\."):
         embedding_arrow.read_stream(content=content[:-10], embedding_dimension=3)
+
+
+def test_read_stream__memory_error_propagates(mocker: MockerFixture) -> None:
+    mocker.patch.object(pa.ipc, "open_stream", side_effect=pa.ArrowMemoryError("out of memory"))
+
+    with pytest.raises(pa.ArrowMemoryError, match=r"out of memory"):
+        embedding_arrow.read_stream(content=b"", embedding_dimension=1)
 
 
 def _stream(sample_ids: pa.Array, vectors: pa.Array) -> bytes:

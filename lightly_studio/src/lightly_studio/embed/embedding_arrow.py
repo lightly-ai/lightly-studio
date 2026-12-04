@@ -54,7 +54,7 @@ def read_stream(content: bytes, embedding_dimension: int) -> tuple[list[UUID], N
     """
     try:
         table = pa.ipc.open_stream(content).read_all()
-    except (pa.ArrowException, OSError) as error:
+    except (pa.ArrowInvalid, OSError) as error:
         raise ValueError("The body is not a valid Arrow stream.") from error
     expected_types = [pa.string(), pa.list_(pa.float32(), embedding_dimension)]
     if table.schema.names != ["sample_id", "vector"] or table.schema.types != expected_types:
