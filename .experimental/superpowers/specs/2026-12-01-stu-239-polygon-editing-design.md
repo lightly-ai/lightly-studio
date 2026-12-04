@@ -1,0 +1,96 @@
+# STU-239: Draw and edit polygons
+
+## Why
+
+The GUI shows polygons (STU-271), but read-only. Users need both to fix imported or model-made
+polygons and to draw new ones.
+
+## Scope
+
+Draw and edit polygons in the detail view of images and video frames.
+
+Out of scope: editing in grids, AI-assisted polygons, holes, polygon–mask conversion. The backend
+already accepts the full `polygons` list on update; its only change is the shortcut setting.
+
+## Draw
+
+A new "Polygon tool", shortcut `p`.
+
+- Click to place vertices, or hold and drag to trace: a vertex every 12 screen pixels.
+- Close with Enter or a click on the first vertex, once there are at least 3 vertices. A trace
+  that leaves the first vertex and ends back on it also closes.
+- When a click would close the polygon, the first vertex turns from filled to white, the preview
+  edge snaps to it, and the cursor becomes a pointer.
+- Backspace removes the last vertex, Esc cancels.
+- Closing creates the annotation. Its class comes as for boxes: the sticky class, or else a class
+  picked at the polygon.
+- The unfinished polygon survives panning with Space. Switching tools cancels it. Frame
+  navigation is blocked while drawing.
+
+**Add a part:** Shift + draw on a selected polygon adds a part, with the polygon's class and
+source.
+
+- Switching to the Polygon tool keeps a selected polygon, as the superpixel brush keeps a mask.
+- While Shift is held, before the first click too: the cursor is "+", the selected polygon stays
+  highlighted while the others fade, and the new part is drawn in the polygon's class color.
+
+## Select
+
+From coarse to fine. Esc goes up one level before it closes the annotation card or deselects.
+
+1. **Annotation:** click a polygon. It shows vertex handles, and its fill turns off as for boxes.
+   The fill area still takes clicks and drags.
+2. **Part:** click one of its parts again. The other parts get their fill back. A click on the
+   selected part selects the whole polygon again. A polygon with one part has no part level.
+3. **Vertex:** click a vertex.
+
+A part is a selection level, not a modifier key, so the highlight shows what will move or be
+deleted. It also makes deleting a part fast: removing a 40-vertex part vertex by vertex is too slow.
+
+A selected polygon has the annotation card, as boxes and masks have: class, delete, and close. The
+card hides while a drag runs.
+
+**Selection tool and Polygon tool alike:** a polygon just drawn stays selected with its handles,
+as a new box does, so it can be edited without switching tools. With the Polygon tool, a click on
+the selected polygon edits it and a click elsewhere starts a new one. While drawing or holding
+Shift, every click goes to drawing.
+
+## Edit
+
+- Drag a vertex to move it.
+- Hovering an edge shows a split point under the cursor, projected onto the edge. Drag it to insert
+  a vertex. Showing it only on hover keeps dense polygons readable.
+- Drag the fill to move the selected part, or the whole polygon if the annotation is selected.
+- Delete or Backspace removes the selection:
+  - a vertex, or its part if the part is a triangle;
+  - a part, or the annotation if it is the last part;
+  - the annotation, as today.
+- Each finished drag or delete saves the full polygon and adds one undo step.
+
+**Image bounds** *(my call)*: what the user drags stays inside the image, as for boxes.
+
+- Untouched vertices are never clamped, so editing an imported polygon that extends past the image
+  edge doesn't move the rest of it.
+- A moved part or polygon is clamped only if its box fits inside the image. A larger imported one
+  moves freely, since no position would keep it inside.
+
+## Approach
+
+**SVG with `d3-drag`, like the box editing (picked).** Works on images and video frames, since
+both use the same detail view, and adds no dependency.
+
+Rejected: Konva or Paper.js. They bring hit testing and handles, but add a second canvas over the
+SVG view, with its own coordinates and zoom, and a large bundle.
+
+- **Geometry:** pure, unit-tested functions for each edit. They keep at least 3 vertices per part,
+  as the backend requires.
+- **Edit layer:** SVG handles on the selected polygon, at constant screen size at every zoom.
+- **Draw tool:** a new toolbar status `'polygon'`.
+- **Shortcut:** a new settings column and migration, as for the superpixel brush.
+- **Names:** "polygon" and "part" in the GUI (glossary).
+
+## Prototype and next steps
+
+STU-239 is a throwaway spike on its own branch, without tests or migration. It settled the
+interaction above, including the trace distance, handle sizes and fill behavior; change them only
+with a reason. STU-240 builds this doc properly. Left to the builder: code names and the PR split.
