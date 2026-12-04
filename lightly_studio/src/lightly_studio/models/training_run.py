@@ -8,9 +8,14 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-# The smallest PicoDet model. Studio always trains this model.
-TRAINING_MODEL_NAME = "picodet-s-coco"
 DEFAULT_TRAINING_STEPS = 100
+
+
+class TrainingModelName(str, Enum):
+    """The LightlyTrain models that Studio can train. Each starts from its COCO weights."""
+
+    PICODET_S = "picodet-s-coco"
+    LTDETRV2_S = "ltdetrv2-s-coco"
 
 
 class TrainingRunStatus(str, Enum):
@@ -43,6 +48,7 @@ class TrainingRunCreate(BaseModel):
     """The tag of the val samples. None trains without validation and without an evaluation."""
     gt_annotation_collection_id: UUID
     """The annotation source with the ground truth annotations."""
+    model_name: TrainingModelName = TrainingModelName.PICODET_S
     steps: int = Field(default=DEFAULT_TRAINING_STEPS, ge=1)
 
 
@@ -59,8 +65,6 @@ class TrainingRunView(BaseModel):
     train_sample_count: int
     val_sample_count: int
     created_at: datetime
-    start_run_name: str | None = None
-    """The name of the run whose model this run starts from. None means the COCO weights."""
     current_step: int | None = None
     total_steps: int | None = None
     train_loss: float | None = None

@@ -7,8 +7,9 @@ This guide tells you how to train an object detection model from the GUI with
 
 In the GUI, "Menu > Train model" does these steps:
 
-1. It trains PicoDet-S (`picodet-s-coco`) on the images of a train tag. If you select a val tag,
-   it validates on the images of the val tag.
+1. It trains the model that you select on the images of a train tag: PicoDet-S (`picodet-s-coco`,
+   the default) or LT-DETRv2-S (`ltdetrv2-s-coco`). The backbone is frozen: training changes only
+   the layers after the backbone. If you select a val tag, it validates on the images of the val tag.
 2. It predicts boxes on all images of the collection. It keeps the boxes with a score of 0.5 or more.
 3. It adds the predictions as a new annotation source with the name `lightly_train_<timestamp>`.
 4. If you selected a val tag, it evaluates the predictions on the val tag. The evaluation run has
@@ -83,6 +84,7 @@ the annotation source `ground_truth`. It tags 60 % of the images `train` and 20 
 
 1. Open the collection, then "Menu > Train model".
 2. Select these values:
+   - Model: `PicoDet-S` or `LT-DETRv2-S`. LT-DETRv2-S is larger and slower.
    - Train tag: `train`
    - Val tag: `val`. To train without validation, keep "None (no validation)". To clear a
      selected tag, click it again.
@@ -97,18 +99,44 @@ active at a time.
 When the run is completed, the predictions are in the new annotation source. With a val tag, the
 evaluation results are in the evaluation run with the same name.
 
-## Continue training
+## Each run starts from the COCO weights
 
-The first run starts from the COCO weights of PicoDet-S. Each new run starts from the model of the
-newest completed run of the same collection. The run card shows the start model: "Started from
-lightly_train_<timestamp>" or "Started from COCO weights".
+Each run starts from the COCO weights of the selected model. Runs do not depend on each other, so
+you can train again without a restart of Studio.
 
-- If the classes changed since that run, the new run keeps the trained weights but gets a new class
-  head. The training process writes a copy of the start model without the class head to
-  `start_model.pt` in the run folder.
-- Failed and cancelled runs are not used.
-- Studio keeps the runs in memory. After a restart of Studio, the first run starts from the COCO
-  weights again.
+## Add predictions to the ground truth
+
+To train the next run on good predictions, move them to the ground truth:
+
+1. Open an image and click "Edit annotations".
+2. In the `lightly_train_<timestamp>` group of the side panel, click "Move all to another
+   annotation source".
+3. Optional: under "Also add the image to tag", select the train tag, for example `train`. The
+   selection stays for the next images until you reload the page.
+4. Select the ground truth annotation source, for example `ground_truth`.
+
+All annotations of the group on this image move to the ground truth source. The moved annotations
+have no confidence, so they are ground truth and not predictions. If the image does not have the
+selected tag, it gets the tag. Undo moves the annotations back and removes the tag. The moved-back
+annotations have no confidence.
+
+## Evaluate on a different tag
+
+The run evaluates its predictions on the val tag. To evaluate them on the images of a different
+tag, for example a `test` tag that training did not use:
+
+1. Open the evaluation runs panel and click "New evaluation".
+2. Select these values:
+   - Ground truth source: `ground_truth`
+   - Prediction source: `lightly_train_<timestamp>`
+   - Tag (optional): `test`. Without a tag, the evaluation uses all images.
+3. Click "Start evaluation".
+
+The evaluation runs panel shows the mAP, mAP@50 and mAP@75 of each object detection run. Expand a
+run to see the average precision of each class, the best class first.
+
+"Recompute" of a stale evaluation run uses all images that have annotations in both annotation
+sources, not only the images of the tag.
 
 ## Use your own data
 
@@ -131,7 +159,6 @@ working directory. To change it, set `LIGHTLY_STUDIO_TRAINING_RUNS_DIR`.
 | `predict_images.json` | The images to predict on |
 | `stage.txt` | The current stage: `training` or `predicting` |
 | `process.log` | The output of the training process |
-| `start_model.pt` | Only if the classes changed: the start model without the class head |
 | `predictions.json` | The predictions |
 | `lightly_train/train.log` | The LightlyTrain log with the training progress |
 | `lightly_train/exported_models/` | The trained model: `exported_best.pt`, or `exported_last.pt` if there is no best model. Without a val tag, there is only `exported_last.pt`. |
@@ -141,8 +168,15 @@ working directory. To change it, set `LIGHTLY_STUDIO_TRAINING_RUNS_DIR`.
 The training process uses a CUDA GPU if it can, then Apple MPS, then the CPU. It uses one device
 and a batch size of 16. The settings are in `training_runner.py`.
 
-Training uses no data augmentation. It resizes the images to 416×416 and normalizes them, the same
-as validation. The precision is bf16 mixed on CUDA and MPS (fp16 mixed on CUDA GPUs without bf16),
+The backbone is always frozen. The setting is `_TRAIN_MODEL_ARGS` in `training_runner.py`.
+
+LT-DETRv2-S uses a linear learning rate schedule: a warmup, then a constant learning rate. The
+default flat-cosine schedule of LightlyTrain fails on short runs for some numbers of train images.
+PicoDet-S uses its default schedule.
+
+Training uses no data augmentation. It resizes the images to the input size of the model and
+normalizes them, the same as validation. The input size is 416×416 for PicoDet-S and 640×640 for
+LT-DETRv2-S. Mosaic, mixup and copyblend are off too. The precision is bf16 mixed on CUDA and MPS (fp16 mixed on CUDA GPUs without bf16),
 and 32-bit on the CPU.
 
 ## Troubleshooting

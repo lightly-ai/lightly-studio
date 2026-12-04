@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { canStartTraining, isActiveRun, progressPercent } from './TrainModelDialog.helpers';
+import {
+    canStartTraining,
+    isActiveRun,
+    isTrainingModelName,
+    progressPercent
+} from './TrainModelDialog.helpers';
 
 describe('isActiveRun', () => {
     it('is true while the run trains, predicts, adds predictions or evaluates', () => {
@@ -11,6 +16,18 @@ describe('isActiveRun', () => {
         expect(isActiveRun({ status: 'completed' })).toBe(false);
         expect(isActiveRun({ status: 'failed' })).toBe(false);
         expect(isActiveRun(undefined)).toBe(false);
+    });
+});
+
+describe('isTrainingModelName', () => {
+    it('is true for a model that Studio can train', () => {
+        expect(isTrainingModelName('picodet-s-coco')).toBe(true);
+        expect(isTrainingModelName('ltdetrv2-s-coco')).toBe(true);
+    });
+
+    it('is false for other values', () => {
+        expect(isTrainingModelName('yolo')).toBe(false);
+        expect(isTrainingModelName('toString')).toBe(false);
     });
 });
 

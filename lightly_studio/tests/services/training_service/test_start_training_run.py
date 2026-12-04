@@ -9,7 +9,11 @@ from uuid import UUID
 import pytest
 from sqlmodel import Session
 
-from lightly_studio.models.training_run import TrainingRunCreate, TrainingRunStatus
+from lightly_studio.models.training_run import (
+    TrainingModelName,
+    TrainingRunCreate,
+    TrainingRunStatus,
+)
 from lightly_studio.resolvers import annotation_resolver, evaluation_run_resolver
 from lightly_studio.services.training_service import start_training_run
 from lightly_studio.services.training_service.training_run_registry import (
@@ -87,7 +91,7 @@ def test_start_training_run__without_val_tag(db_session: Session, tmp_path: Path
     assert runs == []
 
 
-def test_start_training_run__starts_from_previous_model(
+def test_start_training_run__independent_of_previous_runs(
     db_session: Session, tmp_path: Path
 ) -> None:
     dataset = helpers.create_training_dataset(session=db_session)
@@ -98,6 +102,7 @@ def test_start_training_run__starts_from_previous_model(
         registry=registry,
         tmp_path=tmp_path,
         script=helpers.FAKE_RUNNER_SCRIPT,
+        model_name=TrainingModelName.PICODET_S,
     )
     helpers.wait_until_done(run=first_run)
     # The run names have a precision of one second.
@@ -109,42 +114,16 @@ def test_start_training_run__starts_from_previous_model(
         registry=registry,
         tmp_path=tmp_path,
         script=helpers.FAKE_RUNNER_SCRIPT,
+        model_name=TrainingModelName.LTDETRV2_S,
     )
     helpers.wait_until_done(run=second_run)
 
-    assert first_run.start_run_name is None
-    assert second_run.start_run_name == first_run.name
+    assert first_run.status == TrainingRunStatus.COMPLETED, first_run.error
+    assert second_run.status == TrainingRunStatus.COMPLETED, second_run.error
     config = json.loads(second_run.files.config_file.read_text())
-    assert config["start_model_file"] == str(
-        first_run.files.out_dir / "exported_models" / "exported_best.pt"
-    )
-
-
-def test_start_training_run__skips_failed_run(db_session: Session, tmp_path: Path) -> None:
-    dataset = helpers.create_training_dataset(session=db_session)
-    registry = TrainingRunRegistry()
-    failed_run = _start(
-        session=db_session,
-        dataset=dataset,
-        registry=registry,
-        tmp_path=tmp_path,
-        script="import sys\nsys.exit(1)\n",
-    )
-    helpers.wait_until_done(run=failed_run)
-
-    run = _start(
-        session=db_session,
-        dataset=dataset,
-        registry=registry,
-        tmp_path=tmp_path,
-        script=helpers.FAKE_RUNNER_SCRIPT,
-    )
-    helpers.wait_until_done(run=run)
-
-    assert failed_run.status == TrainingRunStatus.FAILED
-    assert run.start_run_name is None
-    config = json.loads(run.files.config_file.read_text())
-    assert config["start_model_file"] is None
+    assert config["model_name"] == "ltdetrv2-s-coco"
+    # The runner starts from the COCO weights when the config names no start model.
+    assert "start_model_file" not in config
 
 
 def test_start_training_run__process_fails(db_session: Session, tmp_path: Path) -> None:
@@ -247,6 +226,7 @@ def _start(  # noqa: PLR0913
     script: str,
     val_tag_id: UUID | None = None,
     gt_annotation_collection_id: UUID | None = None,
+    model_name: TrainingModelName = TrainingModelName.PICODET_S,
 ) -> TrainingRun:
     script_path = helpers.write_script(tmp_path=tmp_path, content=script)
     return start_training_run.start_training_run(
@@ -258,6 +238,7 @@ def _start(  # noqa: PLR0913
             gt_annotation_collection_id=(
                 gt_annotation_collection_id or dataset.gt_annotation_collection_id
             ),
+            model_name=model_name,
             steps=2,
         ),
         registry=registry,

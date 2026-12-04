@@ -24,14 +24,24 @@ import lightly_train  # type: ignore[import-not-found]
 import torch
 
 _TRAIN_BATCH_SIZE = 16
+# Studio always trains only the layers after the backbone. LT-DETR uses the linear schedule,
+# because its default flat-cosine schedule fails on short runs for some batch counts.
+_TRAIN_MODEL_ARGS: dict[str, dict[str, Any]] = {
+    "picodet-s-coco": {"backbone_freeze": True},
+    "ltdetrv2-s-coco": {"backbone_freeze": True, "scheduler_name": "linear"},
+}
 # Train without data augmentation. Without scale jitter, all images are resized to the input
 # size of the model, so that the images of a batch have the same size.
+# PicoDet and LT-DETR have the same transform args.
 _TRAIN_TRANSFORM_ARGS: dict[str, Any] = {
     "photometric_distort": None,
     "random_zoom_out": None,
     "random_iou_crop": None,
     "random_flip": None,
     "scale_jitter": None,
+    "mosaic": None,
+    "mixup": None,
+    "copyblend": None,
     "resize": {"height": "auto", "width": "auto"},
 }
 # The Lightning accelerator name for each torch device type.
@@ -41,15 +51,14 @@ _ACCELERATORS = {"cuda": "gpu", "mps": "mps", "cpu": "cpu"}
 def main(config_path: Path) -> None:
     """Train a model, then write its predictions for all images in the config."""
     config = json.loads(config_path.read_text(encoding="utf-8"))
+    model_name = config["model_name"]
     out_dir = Path(config["out_dir"])
     device = _device()
     print(f"Training and predicting on device '{device}'.", flush=True)
     _write_stage(config=config, stage="training")
     lightly_train.train_object_detection(
         out=str(out_dir),
-        model=config["model_name"],
-        # With a checkpoint, LightlyTrain starts from its weights instead of the COCO weights.
-        checkpoint=_start_checkpoint(config=config),
+        model=model_name,
         data={
             "format": "coco",
             "train": {"annotations": config["train_annotations_file"]},
@@ -57,6 +66,7 @@ def main(config_path: Path) -> None:
         },
         steps=config["steps"],
         batch_size=_TRAIN_BATCH_SIZE,
+        model_args=_TRAIN_MODEL_ARGS[model_name],
         transform_args=_TRAIN_TRANSFORM_ARGS,
         accelerator=_ACCELERATORS[device],
         # One device only. With more GPUs, LightlyTrain starts more processes, and Studio
@@ -73,54 +83,6 @@ def main(config_path: Path) -> None:
     images = json.loads(Path(config["predict_images_file"]).read_text(encoding="utf-8"))
     predictions = _predict(model=model, images=images, threshold=config["score_threshold"])
     Path(config["predictions_file"]).write_text(json.dumps(predictions), encoding="utf-8")
-
-
-def _start_checkpoint(config: dict[str, Any]) -> str | None:
-    """Return the model to start training from, or None to start from the COCO weights.
-
-    If the classes of the start model are not the classes of the train annotations, the
-    class head of the start model does not fit. Then this function writes a copy of the
-    start model without the class head, so that LightlyTrain initializes a new class head
-    and keeps the other weights.
-    """
-    start_model_file = config["start_model_file"]
-    if start_model_file is None:
-        return None
-    checkpoint = torch.load(start_model_file, map_location="cpu", weights_only=False)
-    if _classes_match(
-        checkpoint=checkpoint, train_annotations_file=Path(config["train_annotations_file"])
-    ):
-        print(f"Starting from the model '{start_model_file}'.", flush=True)
-        return str(start_model_file)
-
-    # The PicoDet class head layers have "gfl_cls" in their names.
-    checkpoint["train_model"] = {
-        key: value for key, value in checkpoint["train_model"].items() if ".gfl_cls." not in key
-    }
-    torch.save(checkpoint, config["start_model_copy_file"])
-    print(
-        f"Starting from the model '{start_model_file}' with a new class head, "
-        "because the classes changed.",
-        flush=True,
-    )
-    return str(config["start_model_copy_file"])
-
-
-def _classes_match(checkpoint: dict[str, Any], train_annotations_file: Path) -> bool:
-    """Return whether the model has the same classes as the train annotations.
-
-    The model has its classes in `checkpoint["model_init_args"]["classes"]`, a dict from
-    the class ID to the class name, for example `{0: "animal", 1: "human"}`. The COCO
-    file has its classes in "categories", a list of `{"id": ..., "name": ...}` entries.
-    """
-    model_classes = checkpoint.get("model_init_args", {}).get("classes")
-    if model_classes is None:
-        return False
-    coco = json.loads(train_annotations_file.read_text(encoding="utf-8"))
-    # Compare the full mapping from class ID to name, because a new class can shift the IDs
-    # of the other classes.
-    train_classes = {int(c["id"]): str(c["name"]) for c in coco["categories"]}
-    return {int(k): str(v) for k, v in model_classes.items()} == train_classes
 
 
 def _write_stage(config: dict[str, Any], stage: str) -> None:

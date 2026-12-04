@@ -1,25 +1,26 @@
 <script lang="ts">
     import { Button } from '$lib/components';
-    import { Select } from '$lib/components/Select';
+    import { Select, type SelectItem } from '$lib/components/Select';
     import { Input } from '$lib/components/ui/input';
     import { Label } from '$lib/components/ui/label';
     import type { CreateTrainingRunData } from '$lib/api/lightly_studio_local/types.gen';
-    import { DEFAULT_TRAINING_STEPS, canStartTraining } from '../TrainModelDialog.helpers';
-
-    interface Option {
-        value: string;
-        label: string;
-    }
+    import {
+        DEFAULT_TRAINING_MODEL,
+        DEFAULT_TRAINING_STEPS,
+        canStartTraining
+    } from '../TrainModelDialog.helpers';
+    import TrainingModelSelect from './TrainingModelSelect/TrainingModelSelect.svelte';
 
     interface Props {
-        tagOptions: Option[];
-        sourceOptions: Option[];
+        tagOptions: SelectItem[];
+        sourceOptions: SelectItem[];
         isStarting: boolean;
         onStart: (body: CreateTrainingRunData['body']) => void;
     }
 
     let { tagOptions, sourceOptions, isStarting, onStart }: Props = $props();
 
+    let modelName = $state(DEFAULT_TRAINING_MODEL);
     let trainTagId = $state<string | undefined>(undefined);
     let valTagId = $state<string | undefined>(undefined);
     let gtSourceId = $state<string | undefined>(undefined);
@@ -39,12 +40,14 @@
             // The select gives an empty string after a deselect.
             val_tag_id: valTagId || null,
             gt_annotation_collection_id: gtSourceId!,
+            model_name: modelName,
             steps
         });
     };
 </script>
 
 <form class="grid gap-4" onsubmit={handleSubmit} data-testid="train-model-form">
+    <TrainingModelSelect value={modelName} onValueChange={(value) => (modelName = value)} />
     <div class="grid gap-2">
         <Label class="text-foreground">Train tag</Label>
         <Select

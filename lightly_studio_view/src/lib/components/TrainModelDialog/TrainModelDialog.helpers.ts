@@ -1,4 +1,4 @@
-import type { TrainingRunView } from '$lib/api/lightly_studio_local/types.gen';
+import type { TrainingModelName, TrainingRunView } from '$lib/api/lightly_studio_local/types.gen';
 
 type TrainingRunStatus = TrainingRunView['status'];
 
@@ -15,6 +15,16 @@ export const STATUS_LABELS: Record<TrainingRunStatus, string> = {
 };
 
 export const DEFAULT_TRAINING_STEPS = 100;
+
+export const MODEL_LABELS: Record<TrainingModelName, string> = {
+    'picodet-s-coco': 'PicoDet-S',
+    'ltdetrv2-s-coco': 'LT-DETRv2-S'
+};
+
+export const DEFAULT_TRAINING_MODEL: TrainingModelName = 'picodet-s-coco';
+
+export const isTrainingModelName = (value: string): value is TrainingModelName =>
+    Object.hasOwn(MODEL_LABELS, value);
 
 export const isActiveRun = (run: Pick<TrainingRunView, 'status'> | undefined): boolean =>
     !!run && ACTIVE_STATUSES.includes(run.status);
