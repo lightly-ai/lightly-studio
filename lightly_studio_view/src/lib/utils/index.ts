@@ -52,3 +52,5 @@ export {
 export { trackAnnotationClassEvent, trackClassCreatedInPicker } from './trackAnnotationClassEvent';
 export { dimensionRanges, withFilterOverrides } from './gridFilter';
 export * from './normalizePolygonWinding';
+export * from './polygonGeometry';
+export * from './polygonSelection';
