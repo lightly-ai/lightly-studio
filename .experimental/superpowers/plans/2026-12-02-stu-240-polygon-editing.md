@@ -47,7 +47,7 @@ PR 5 and PR 8 are over the 200-line target. Each is one feature that works only 
 - Undo descriptions: `Edit polygon` (any edit), `Add polygon part`. Create uses the existing `Create annotation`.
 - Analytics: `annotation_draw_started` with `{ collection_id, tool: 'polygon', parent_sample_type }` once per new polygon draft (not for an added part). `polygon_edited` with `{ collection_id, edit: PolygonEditKind }` once per saved edit, after success. Create and delete keep `annotation_created` / `annotation_deleted`.
 - Save failure toast: `Failed to save the polygon. Please try again.` The polygon then shows the parts of the last write that succeeded (the save hook takes back the failed write's entry, Task 2.3).
-- Saves work as box edits do (`SampleDetailsAnnotation.onBoundingBoxChanged`): each edit sends its request at once, with the parts the user sees as its undo state. No save queue, and nothing blocks edits or undo while a request runs. Overlapping requests on one annotation (an edit during a running save or undo) can race, as they can for boxes and masks today. That is accepted; fix it for all annotation types together if users hit it, not for polygons alone.
+- Saves work as box edits do (`SampleDetailsAnnotation.onBoundingBoxChanged`): each edit sends its request at once, with the parts the user sees as its undo state. No save queue, and nothing blocks edits or undo while a request runs. Overlapping requests on one annotation (an edit during a running save or undo) can race, as they can for boxes and masks today. That is accepted; fix it for all annotation types together if users hit it, not for polygons alone. So is a second action (undo, tool switch, lock, selection) during a running drag, draft or create.
 - Editing works on the sample/frame detail view only. The annotation details page stays read-only for polygons, and so do locked annotations.
 - Load `frontend-guide`, `clean-code` before editing frontend files; `python-guide`, `backend-guide` for Part 1 backend files; `changelog` for changelog lines; `adding-analytics-events` for Tasks 2.3 and 4.2–4.3; `pull-requests` before opening each PR.
 - Frontend validation from `lightly_studio_view/` (after `nvm use`): `npx vitest run <changed test files>`, then `make static-checks` before each commit. Never run the full frontend suite.
@@ -519,7 +519,7 @@ Expected: FAIL, modules not found.
 - Test: `PolygonEditLayer.test.ts`, `SampleDetailsImageContainer.test.ts`, `SampleDetailsPanel.test.ts`
 
 **Interfaces:**
-- Consumes: Tasks 3.2–3.4, `useDeleteAnnotationWithUndo`, `isTextInputTarget`, `isOverlayTarget` from `$lib/utils`.
+- Consumes: Tasks 3.2–3.4, `useDeleteAnnotationWithUndo`, `isDeleteKey`, `isTextInputTarget`, `isOverlayTarget` from `$lib/utils`.
 - Produces: the polygon key handler in the container, the only window key listener for polygons:
   ```ts
   // <svelte:window onkeydowncapture={handlePolygonKeyDown} />
@@ -536,13 +536,15 @@ Expected: FAIL, modules not found.
   Each layer exports `handleKeyDown(event): boolean` (true when it used the key) and adds no window listener that uses a key (Task 5.1 only reads Shift). Capture phase, so it runs before the panel; the panel skips `defaultPrevented` keys. The card's compact view ignores Delete and Backspace, so it doesn't conflict.
   Behaviour:
   - Split point: an invisible line per edge with `stroke-width = EDGE_HOVER_WIDTH_PX / scale`; on pointermove it shows a circle (`r = VERTEX_RADIUS_PX / scale`) at `projectOntoSegment`. Only on the edges of parts with handles.
-  - Edit layer `handleKeyDown`: Delete/Backspace at every level, so the layer owns Delete for the polygon it shows: at the annotation level → `deleteWithUndo(annotation, refetch)`; else `deleteVertex`/`deletePart`; `null` → `deleteWithUndo(annotation, refetch)`, as the panel deletes a box (`annotation` is the displayed one, so the delete's undo restores the parts the user saw); else `save(...)` with `delete_vertex`/`delete_part`.
-  - Selection after an edit: after a vertex delete → its part if it remains and the polygon has more than one part, else the annotation level; after a part delete → annotation level; after an insert → the new vertex. When the annotation was deleted, nothing is selected.
+  - Edit layer `handleKeyDown`: Delete/Backspace (`isDeleteKey`, so a held key deletes once) at every level, so the layer owns Delete for the polygon it shows: at the annotation level → `deleteWithUndo(annotation, refetch)`; else `deleteVertex`/`deletePart`; `null` → `deleteWithUndo(annotation, refetch)`, as the panel deletes a box (`annotation` is the displayed one, so the delete's undo restores the parts the user saw); else `save(...)` with `delete_vertex`/`delete_part`.
+  - Selection after an edit: after a vertex delete → its part if it remains and the polygon has more than one part, else the annotation level; after a part delete → annotation level; after an insert → the new vertex. When the annotation was deleted, nothing is selected: the layer clears `annotationId`, as `SampleDetailsPanel` does.
   Changelog line becomes: `- Edit polygons in the detail view: drag vertices, parts or the whole polygon, insert a vertex on an edge, and delete vertices or parts.`
 
 - [ ] **Step 1: Write the failing tests** (mock `useDeleteAnnotationWithUndo` too):
   - `dragging the split point of an edge saves one inserted vertex and selects it`
   - `Delete on a selected vertex of a triangle part saves without that part` (`save` with `edit: 'delete_vertex'`, `next` without the part)
+  - `a repeated Delete press does nothing` (`repeat: true`)
+  - `Delete at the annotation level deselects the deleted polygon`
   - `Delete on the selected last part deletes the annotation` (`deleteWithUndo` called, `save` not)
   - `Delete at the annotation level deletes the annotation with the displayed parts` (`deleteWithUndo` called with the layer's `annotation`, `handleKeyDown` returns `true`)
   - container: `Delete on a selected vertex is prevented, Backspace in a text input is not`
