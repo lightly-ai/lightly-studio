@@ -189,6 +189,23 @@
         resolvedOnScroll?.(event);
     }
 
+    // Call the handlers of the caller first. A caller can cancel the arrow-key navigation.
+    function handleViewportKeyDown(
+        event: KeyboardEvent & { currentTarget: EventTarget & HTMLDivElement }
+    ) {
+        viewportProps?.onkeydown?.(event);
+        if (!event.defaultPrevented) {
+            keyboardNavigation.handleKeyDown(event);
+        }
+    }
+
+    function handleViewportFocusIn(
+        event: FocusEvent & { currentTarget: EventTarget & HTMLDivElement }
+    ) {
+        viewportProps?.onfocusin?.(event);
+        keyboardNavigation.handleFocusIn(event);
+    }
+
     function getScrollTop(): number {
         return viewport?.querySelector(`.${GRID_SCROLL_CLASS}`)?.scrollTop ?? 0;
     }
@@ -199,8 +216,8 @@
     bind:clientHeight
     {...viewportProps}
     class={viewportClassName}
-    onkeydown={keyboardNavigation.handleKeyDown}
-    onfocusin={keyboardNavigation.handleFocusIn}
+    onkeydown={handleViewportKeyDown}
+    onfocusin={handleViewportFocusIn}
 >
     <!-- Zero-sized cells can make the virtual grid mount every item and request all thumbnails. -->
     {#if cellSize > 0 && clientHeight > 0}

@@ -69,7 +69,7 @@ export function getVisibleIndexRange({
     const lastIndex = itemCount - 1;
     const firstRow = Math.floor(scrollTop / cellSize);
     // A row that starts exactly at the bottom edge is not visible.
-    const lastRow = Math.floor((scrollTop + viewportHeight - 1) / cellSize);
+    const lastRow = Math.ceil((scrollTop + viewportHeight) / cellSize) - 1;
     return {
         firstIndex: Math.min(firstRow * columnCount, lastIndex),
         lastIndex: Math.min((lastRow + 1) * columnCount - 1, lastIndex)

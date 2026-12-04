@@ -73,6 +73,8 @@ export function useGridKeyboardNavigation({
         const index = getTileIndex(event.target);
         if (index !== undefined) {
             activeIndex = index;
+            // A tile that the user focuses cancels the request for a tile that is not rendered.
+            focusRequestIndex = undefined;
         }
     }
 

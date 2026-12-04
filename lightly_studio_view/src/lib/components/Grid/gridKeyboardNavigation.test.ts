@@ -54,6 +54,13 @@ describe('getVisibleIndexRange', () => {
         });
     });
 
+    it('includes a row that is visible by less than one pixel', () => {
+        expect(getVisibleIndexRange({ ...layout, scrollTop: 0.5 })).toEqual({
+            firstIndex: 0,
+            lastIndex: 15
+        });
+    });
+
     it('excludes a row that starts at the bottom edge', () => {
         expect(getVisibleIndexRange({ ...layout, scrollTop: 0 })).toEqual({
             firstIndex: 0,

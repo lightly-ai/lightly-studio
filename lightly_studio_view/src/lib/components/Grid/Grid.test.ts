@@ -234,6 +234,35 @@ describe('Grid', () => {
             expect(getTile(targetIndex)).toHaveAttribute('tabindex', '0');
         });
 
+        it('keeps the tile that the user focuses before the requested tile renders', async () => {
+            render(GridWithItemsTestWrapper, { props: { itemCount: 60, columnCount: 3 } });
+            const lastRenderedIndex = getRenderedIndices().at(-1) ?? 0;
+            const targetIndex = lastRenderedIndex + 3;
+            getTile(lastRenderedIndex).focus();
+            await fireEvent.keyDown(getTile(lastRenderedIndex), { key: 'ArrowDown' });
+
+            // The row of this tile stays rendered after the scroll.
+            const userChoiceIndex = lastRenderedIndex - 1;
+            getTile(userChoiceIndex).focus();
+            await scrollGridTo((Math.floor(targetIndex / 3) + 1) * CELL_SIZE - VIEWPORT_HEIGHT);
+
+            expect(getTile(targetIndex)).toBeInTheDocument();
+            expect(getTile(userChoiceIndex)).toHaveFocus();
+        });
+
+        it('calls the key handler of the caller, which can cancel the navigation', async () => {
+            const onViewportKeyDown = vi.fn((event: KeyboardEvent) => event.preventDefault());
+            render(GridWithItemsTestWrapper, {
+                props: { itemCount: 30, columnCount: 3, onViewportKeyDown }
+            });
+            getTile(0).focus();
+
+            await fireEvent.keyDown(getTile(0), { key: 'ArrowRight' });
+
+            expect(onViewportKeyDown).toHaveBeenCalledOnce();
+            expect(getTile(0)).toHaveFocus();
+        });
+
         function getRenderedIndices(): number[] {
             return screen
                 .getAllByTestId(/^grid-item-\d+$/)
