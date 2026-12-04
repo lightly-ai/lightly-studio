@@ -6,12 +6,14 @@ from collections.abc import Generator
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import JsonValue
+from pytest_mock import MockerFixture
 
 from lightly_studio.api.app import app
 from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND, HTTP_STATUS_OK
 from lightly_studio.jobs import job_runner
 from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner
-from lightly_studio.jobs.job_function import ProgressCallback
+from lightly_studio.jobs.job_function import JobInput, ProgressCallback
+from tests.jobs import helpers
 
 
 @pytest.fixture
@@ -23,12 +25,15 @@ def runner() -> Generator[InProcessJobRunner, None, None]:
     app.dependency_overrides.pop(job_runner.get_job_runner, None)
 
 
-def test_v1_read_job(test_client: TestClient, runner: InProcessJobRunner) -> None:
-    def count_items(report_progress: ProgressCallback) -> JsonValue:
+def test_v1_read_job(
+    test_client: TestClient, runner: InProcessJobRunner, mocker: MockerFixture
+) -> None:
+    def count_items(_job_input: JobInput, report_progress: ProgressCallback) -> JsonValue:
         report_progress(current=2, total=2)
         return {"count": 2}
 
-    job_id = runner.submit(job_function=count_items)
+    job_name = helpers.register_job(mocker=mocker, job_name="count_items", function=count_items)
+    job_id = runner.submit(job_name=job_name, job_input={})
     runner.shutdown()
 
     response = test_client.get(f"/api/v1/jobs/{job_id}")
@@ -44,11 +49,14 @@ def test_v1_read_job(test_client: TestClient, runner: InProcessJobRunner) -> Non
     }
 
 
-def test_v1_read_job__failed_job(test_client: TestClient, runner: InProcessJobRunner) -> None:
-    def fail(_report_progress: ProgressCallback) -> None:
+def test_v1_read_job__failed_job(
+    test_client: TestClient, runner: InProcessJobRunner, mocker: MockerFixture
+) -> None:
+    def fail(_job_input: JobInput, _report_progress: ProgressCallback) -> None:
         raise ValueError("The file is missing.")
 
-    job_id = runner.submit(job_function=fail)
+    job_name = helpers.register_job(mocker=mocker, job_name="fail", function=fail)
+    job_id = runner.submit(job_name=job_name, job_input={})
     runner.shutdown()
 
     response = test_client.get(f"/api/v1/jobs/{job_id}")
