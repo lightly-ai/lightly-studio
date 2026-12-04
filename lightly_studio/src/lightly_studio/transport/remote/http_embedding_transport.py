@@ -10,7 +10,7 @@ import httpx
 import numpy as np
 from numpy.typing import NDArray
 
-from lightly_studio.embed import embedding_arrow, embedding_storage
+from lightly_studio.embed import embedding_arrow, embedding_validation
 from lightly_studio.transport.remote import http_requests
 
 # The proxy of the server accepts at most 100 MB in one request.
@@ -34,7 +34,7 @@ class HttpEmbeddingTransport:
         collection_id: UUID,
         embedding_model_name: str,
         sample_ids: Sequence[UUID],
-        embeddings: NDArray[np.floating[Any]],
+        embeddings: NDArray[np.number[Any]],
     ) -> None:
         """Store embeddings that were computed outside of LightlyStudio.
 
@@ -43,8 +43,8 @@ class HttpEmbeddingTransport:
         Raises:
             ValueError: If the embeddings are not valid, or the server rejects a request.
         """
-        embeddings_float32 = embedding_storage.validate_and_coerce_embeddings(
-            sample_ids=list(sample_ids), embeddings=embeddings
+        embeddings_float32 = embedding_validation.validate_and_coerce_embeddings(
+            sample_ids=sample_ids, embeddings=embeddings
         )
         embedding_dimension = embeddings_float32.shape[1]
         batch_size = _samples_per_request(embedding_dimension=embedding_dimension)

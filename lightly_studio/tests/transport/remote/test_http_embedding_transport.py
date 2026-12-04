@@ -60,6 +60,24 @@ class TestHttpEmbeddingTransport:
 
         post_spy.assert_not_called()
 
+    def test_add__duplicate_sample_id_in_other_request(
+        self, test_client: TestClient, mocker: MockerFixture
+    ) -> None:
+        mocker.patch.object(http_embedding_transport, "_MAX_SAMPLES_PER_REQUEST", 2)
+        transport: EmbeddingTransport = HttpEmbeddingTransport(client=test_client)
+        post_spy = mocker.spy(http_requests, "post_content")
+        sample_id = uuid4()
+
+        with pytest.raises(ValueError, match=r"Each sample ID must be unique\."):
+            transport.add(
+                collection_id=uuid4(),
+                embedding_model_name="my_model",
+                sample_ids=[sample_id, uuid4(), sample_id],
+                embeddings=np.zeros((3, 2)),
+            )
+
+        post_spy.assert_not_called()
+
 
 @pytest.mark.parametrize(
     ("embedding_dimension", "samples_per_request"),

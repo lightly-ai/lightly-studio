@@ -3,6 +3,7 @@ from __future__ import annotations
 from uuid import uuid4
 
 import numpy as np
+import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
@@ -16,7 +17,7 @@ from lightly_studio.embed import embedding_arrow
 from lightly_studio.resolvers import collection_embedding_model_resolver, sample_embedding_resolver
 from tests.helpers_resolvers import create_collection, create_embedding_model, create_image
 
-_HEADERS = {"Content-Type": "application/vnd.apache.arrow.stream"}
+_HEADERS = {"Content-Type": embedding_arrow.MEDIA_TYPE}
 
 
 def test_v1_add_embeddings(test_client: TestClient, db_session: Session) -> None:
@@ -64,9 +65,7 @@ def test_v1_add_embeddings__other_dimension(test_client: TestClient, db_session:
     )
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
-    assert response.json() == {
-        "error": "Embedding model 'my_model' has dimension 3, but the embeddings have dimension 2."
-    }
+    assert response.json() == {"error": "Embedding model 'my_model' has dimension 3, not 2."}
 
 
 def test_v1_add_embeddings__dimension_not_in_stream(
@@ -89,22 +88,31 @@ def test_v1_add_embeddings__dimension_not_in_stream(
     assert "fixed-size list of 3 float32 values" in response.json()["error"]
 
 
-def test_v1_add_embeddings__not_arrow(test_client: TestClient, db_session: Session) -> None:
+@pytest.mark.parametrize("truncated", [False, True])
+def test_v1_add_embeddings__not_arrow(
+    test_client: TestClient, db_session: Session, truncated: bool
+) -> None:
     collection_id = create_collection(session=db_session).collection_id
+    stream = embedding_arrow.write_stream(
+        sample_ids=[uuid4()], embeddings=np.array([[1.0, 2.0]], dtype=np.float32)
+    )
 
     response = test_client.post(
         f"/api/v1/collections/{collection_id}/embeddings",
         params={"embedding_model_name": "my_model", "embedding_dimension": 2},
-        content=b"not arrow",
+        content=stream[:-10] if truncated else b"not arrow",
         headers=_HEADERS,
     )
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": "The body is not a valid Arrow stream."}
 
 
-def test_v1_add_embeddings__unknown_collection(test_client: TestClient) -> None:
+@pytest.mark.parametrize("sample_count", [0, 1])
+def test_v1_add_embeddings__unknown_collection(test_client: TestClient, sample_count: int) -> None:
     content = embedding_arrow.write_stream(
-        sample_ids=[uuid4()], embeddings=np.array([[1.0, 2.0]], dtype=np.float32)
+        sample_ids=[uuid4() for _ in range(sample_count)],
+        embeddings=np.ones((sample_count, 2), dtype=np.float32),
     )
 
     response = test_client.post(

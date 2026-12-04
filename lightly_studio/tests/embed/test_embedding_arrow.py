@@ -43,6 +43,29 @@ def test_read_stream__other_dimension() -> None:
         embedding_arrow.read_stream(content=content, embedding_dimension=4)
 
 
+def test_read_stream__non_nullable_columns() -> None:
+    schema = pa.schema(
+        [
+            pa.field("sample_id", pa.string(), nullable=False),
+            pa.field("vector", pa.list_(pa.float32(), 1), nullable=False),
+        ]
+    )
+    table = pa.table(
+        {
+            "sample_id": [str(UUID(int=1))],
+            "vector": pa.FixedSizeListArray.from_arrays(pa.array([1.0], type=pa.float32()), 1),
+        },
+        schema=schema,
+    )
+
+    sample_ids, embeddings = embedding_arrow.read_stream(
+        content=_table_stream(table=table), embedding_dimension=1
+    )
+
+    assert sample_ids == [UUID(int=1)]
+    np.testing.assert_array_equal(embeddings, np.array([[1.0]], dtype=np.float32))
+
+
 def test_read_stream__null_value() -> None:
     content = _stream(
         sample_ids=pa.array([str(UUID(int=1)), None]),
@@ -51,6 +74,16 @@ def test_read_stream__null_value() -> None:
 
     with pytest.raises(ValueError, match=r"must not have null values"):
         embedding_arrow.read_stream(content=content, embedding_dimension=1)
+
+
+def test_read_stream__null_value_in_vector() -> None:
+    content = _stream(
+        sample_ids=pa.array([str(UUID(int=1))]),
+        vectors=pa.FixedSizeListArray.from_arrays(pa.array([1.0, None], type=pa.float32()), 2),
+    )
+
+    with pytest.raises(ValueError, match=r"must not have null values"):
+        embedding_arrow.read_stream(content=content, embedding_dimension=2)
 
 
 def test_read_stream__sample_id_not_uuid() -> None:
@@ -64,12 +97,24 @@ def test_read_stream__sample_id_not_uuid() -> None:
 
 
 def test_read_stream__not_arrow() -> None:
-    with pytest.raises(pa.ArrowInvalid):
+    with pytest.raises(ValueError, match=r"The body is not a valid Arrow stream\."):
         embedding_arrow.read_stream(content=b"not arrow", embedding_dimension=1)
 
 
+def test_read_stream__truncated() -> None:
+    content = embedding_arrow.write_stream(
+        sample_ids=_SAMPLE_IDS, embeddings=np.zeros((2, 3), dtype=np.float32)
+    )
+
+    with pytest.raises(ValueError, match=r"The body is not a valid Arrow stream\."):
+        embedding_arrow.read_stream(content=content[:-10], embedding_dimension=3)
+
+
 def _stream(sample_ids: pa.Array, vectors: pa.Array) -> bytes:
-    table = pa.table({"sample_id": sample_ids, "vector": vectors})
+    return _table_stream(table=pa.table({"sample_id": sample_ids, "vector": vectors}))
+
+
+def _table_stream(table: pa.Table) -> bytes:
     sink = pa.BufferOutputStream()
     with pa.ipc.new_stream(sink, table.schema) as writer:
         writer.write_table(table)

@@ -71,11 +71,7 @@ def post(client: httpx.Client, path: str, body: Any, timeout: httpx.Timeout | No
 
 
 def post_content(
-    client: httpx.Client,
-    path: str,
-    content: bytes,
-    media_type: str,
-    params: Mapping[str, Any],
+    client: httpx.Client, path: str, content: bytes, media_type: str, params: Mapping[str, Any]
 ) -> None:
     """Send a POST request with a binary body to a v1 path. The response has no body.
 

@@ -17,7 +17,14 @@ MEDIA_TYPE = "application/vnd.apache.arrow.stream"
 
 
 def write_stream(sample_ids: Sequence[UUID], embeddings: NDArray[np.float32]) -> bytes:
-    """Write sample IDs and their embeddings of shape (N, D) to an Arrow stream."""
+    """Write sample IDs and their embeddings to an Arrow stream.
+
+    N is the number of samples and D is the dimension of the embeddings.
+
+    Args:
+        sample_ids: The N sample IDs.
+        embeddings: The embeddings of shape (N, D).
+    """
     vectors = pa.FixedSizeListArray.from_arrays(
         pa.array(embeddings.reshape(-1)), list_size=embeddings.shape[1]
     )
@@ -34,26 +41,29 @@ def write_stream(sample_ids: Sequence[UUID], embeddings: NDArray[np.float32]) ->
 
 
 def read_stream(content: bytes, embedding_dimension: int) -> tuple[list[UUID], NDArray[np.float32]]:
-    """Read sample IDs and their embeddings of shape (N, D) from an Arrow stream.
+    """Read sample IDs and their embeddings from an Arrow stream.
+
+    N is the number of samples and D is `embedding_dimension`.
+
+    Returns:
+        The N sample IDs and the embeddings of shape (N, D).
 
     Raises:
         ValueError: If the stream is not valid, does not have the schema for the dimension, or
             has a null value or a sample ID that is not a UUID.
     """
-    table = pa.ipc.open_stream(content).read_all()
-    if not table.schema.equals(_schema(embedding_dimension=embedding_dimension)):
+    try:
+        table = pa.ipc.open_stream(content).read_all()
+    except (pa.ArrowException, OSError) as error:
+        raise ValueError("The body is not a valid Arrow stream.") from error
+    expected_types = [pa.string(), pa.list_(pa.float32(), embedding_dimension)]
+    if table.schema.names != ["sample_id", "vector"] or table.schema.types != expected_types:
         raise ValueError(
             "The Arrow stream must have the columns `sample_id` (string) and `vector` "
             f"(fixed-size list of {embedding_dimension} float32 values)."
         )
-    if any(column.null_count for column in table.columns):
+    values = table.column("vector").combine_chunks().flatten()
+    if any(column.null_count for column in table.columns) or values.null_count:
         raise ValueError("The Arrow stream must not have null values.")
     sample_ids = [UUID(sample_id) for sample_id in table.column("sample_id").to_pylist()]
-    values = table.column("vector").combine_chunks().flatten().to_numpy()
-    return sample_ids, values.reshape(-1, embedding_dimension)
-
-
-def _schema(embedding_dimension: int) -> pa.Schema:
-    return pa.schema(
-        [("sample_id", pa.string()), ("vector", pa.list_(pa.float32(), embedding_dimension))]
-    )
+    return sample_ids, values.to_numpy().reshape(-1, embedding_dimension)
