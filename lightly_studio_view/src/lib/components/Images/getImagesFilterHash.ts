@@ -1,0 +1,34 @@
+import type { ConfusionCell, MetadataFilter } from '$lib/api/lightly_studio_local';
+import type { ImageSortExpr } from '$lib/hooks/useImagesInfinite/types';
+import type { DimensionBounds } from '$lib/services/loadDimensionBounds';
+
+export interface ImagesFilterHashParams {
+    annotationLabelIds: string[];
+    queryExpression: string | undefined;
+    tagIds: Set<string>;
+    dimensions: DimensionBounds | null;
+    metadataFilters: MetadataFilter[];
+    textQuery: string | undefined;
+    confusionCell: ConfusionCell | null | undefined;
+    /** The selected annotation sources, or undefined when the "No annotations" filter is off. */
+    unannotatedSourceIds: string[] | undefined;
+    sortBy: ImageSortExpr[] | null;
+}
+
+/** Returns the key of the image filters. The scroll position is saved for each key. */
+export function getImagesFilterHash(params: ImagesFilterHashParams): string {
+    const parts = [
+        params.annotationLabelIds.join(','),
+        params.queryExpression,
+        Array.from(params.tagIds).join(','),
+        `${params.dimensions?.min_width}-${params.dimensions?.max_width}`,
+        `${params.dimensions?.min_height}-${params.dimensions?.max_height}`,
+        JSON.stringify(params.metadataFilters),
+        params.textQuery,
+        params.confusionCell ? JSON.stringify(params.confusionCell) : undefined,
+        params.unannotatedSourceIds && `unannotated:${params.unannotatedSourceIds.join(',')}`,
+        JSON.stringify(params.sortBy)
+    ];
+
+    return parts.filter(Boolean).join('|');
+}

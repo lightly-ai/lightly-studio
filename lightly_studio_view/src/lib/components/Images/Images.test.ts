@@ -1,0 +1,355 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import '@testing-library/jest-dom';
+import { tick } from 'svelte';
+import { writable, type Writable } from 'svelte/store';
+import type { ImageView } from '$lib/api/lightly_studio_local';
+import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite/useImagesInfinite';
+import { routeHelpers } from '$lib/routes';
+import Images from './Images.svelte';
+
+const COLLECTION_ID = 'col-1';
+
+const mocks = vi.hoisted(() => ({
+    goto: vi.fn(),
+    samples: [] as unknown[],
+    hasNextPage: false,
+    fetchNextPage: vi.fn(),
+    getCollectionVersion: vi.fn(),
+    setfilteredSampleCount: vi.fn(),
+    toggleSampleSelection: vi.fn(),
+    setRangeSelectionForCollection: vi.fn(),
+    selectedSampleIds: null as unknown as Writable<Set<string>>,
+    filterParams: null as unknown as Writable<unknown>,
+    updateFilterParams: vi.fn(),
+    clearPlotSelectionForCollection: vi.fn(),
+    savePosition: vi.fn(),
+    openFirstSampleHandler: undefined as (() => void) | undefined,
+    cleanupOnboarding: vi.fn(),
+    dispatchOpeningSample: vi.fn(),
+    imagesQueryParams: undefined as unknown
+}));
+
+vi.mock('$app/navigation', () => ({ goto: mocks.goto }));
+
+vi.mock('$app/state', () => ({
+    page: { params: { dataset_id: 'ds-1', collection_type: 'image' } }
+}));
+
+vi.mock('$lib/hooks', async () => {
+    const { writable } = await import('svelte/store');
+    return {
+        useAnnotationCollectionsFilter: () => ({
+            selectedCollectionIds: writable<string[]>([]),
+            allSourcesHidden: writable(false)
+        }),
+        useUnannotatedSamplesFilter: () => ({ includeUnannotatedSamples: writable(false) }),
+        useOnboarding: () => ({
+            registerOpenFirstSampleHandler: (handler: () => void) => {
+                mocks.openFirstSampleHandler = handler;
+                return mocks.cleanupOnboarding;
+            },
+            dispatchOpeningSample: mocks.dispatchOpeningSample
+        })
+    };
+});
+
+vi.mock('$lib/hooks/useDimensions/useDimensions', async () => {
+    const { writable } = await import('svelte/store');
+    return { useDimensions: () => ({ dimensionsValues: writable(null) }) };
+});
+
+vi.mock('$lib/hooks/useGlobalStorage', async () => {
+    const { writable } = await import('svelte/store');
+    mocks.selectedSampleIds = writable(new Set<string>());
+    return {
+        useGlobalStorage: () => ({
+            getCollectionVersion: mocks.getCollectionVersion,
+            setfilteredSampleCount: mocks.setfilteredSampleCount,
+            getSelectedSampleIds: () => mocks.selectedSampleIds,
+            setRangeSelectionForCollection: mocks.setRangeSelectionForCollection,
+            toggleSampleSelection: mocks.toggleSampleSelection,
+            sampleSize: writable({ width: 4, height: 4 })
+        })
+    };
+});
+
+vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', async () => {
+    const { writable } = await import('svelte/store');
+    return {
+        useMetadataFilters: () => ({
+            metadataValues: writable({}),
+            categoricalMetadataValues: writable({})
+        }),
+        createMetadataFilters: () => []
+    };
+});
+
+vi.mock('$lib/hooks/useSettings', async () => {
+    const { writable } = await import('svelte/store');
+    return {
+        useSettings: () => ({
+            gridViewSampleRenderingStore: writable('contain'),
+            showSampleFilenamesStore: writable(true)
+        })
+    };
+});
+
+vi.mock('$lib/hooks/useAnnotationsFilter/useAnnotationsFilter', async () => {
+    const { writable } = await import('svelte/store');
+    return {
+        useSelectedAnnotationsFilter: () => ({
+            selectedAnnotationFilterIdsArray: writable<string[]>([])
+        })
+    };
+});
+
+vi.mock('$lib/hooks/useTags/useTags', async () => {
+    const { writable } = await import('svelte/store');
+    return { useTags: () => ({ tagsSelected: writable(new Set<string>()) }) };
+});
+
+vi.mock('$lib/hooks/useImagesInfinite/useImagesInfinite', () => ({
+    useImagesInfinite: (getParams: () => unknown) => ({
+        queryParams: (mocks.imagesQueryParams = getParams()),
+        samples: {
+            data: { pages: [{ data: mocks.samples, total_count: mocks.samples.length }] },
+            isSuccess: true,
+            isPending: false,
+            isError: false,
+            hasNextPage: mocks.hasNextPage,
+            isFetchingNextPage: false,
+            fetchNextPage: mocks.fetchNextPage
+        }
+    })
+}));
+
+vi.mock('$lib/hooks/useScrollRestoration/useScrollRestoration', () => ({
+    useScrollRestoration: () => ({
+        initialize: vi.fn(),
+        savePosition: mocks.savePosition,
+        getRestoredPosition: () => 0
+    })
+}));
+
+vi.mock('$lib/hooks/useImageFilters/useImageFilters', async () => {
+    const { writable } = await import('svelte/store');
+    mocks.filterParams = writable({});
+    return {
+        useImageFilters: () => ({
+            filterParams: mocks.filterParams,
+            updateFilterParams: mocks.updateFilterParams,
+            imageQueryExpression: writable(null),
+            imageSortBy: writable(null)
+        })
+    };
+});
+
+vi.mock('$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection', () => ({
+    clearPlotSelectionForCollection: mocks.clearPlotSelectionForCollection
+}));
+
+vi.mock('$lib/components/GridContainer', async () => {
+    const { default: GridContainer } = await import('./ImagesGridContainer.mock.svelte');
+    return { GridContainer };
+});
+
+vi.mock('$lib/components/Grid', async () => {
+    const { default: Grid } = await import('./ImagesGrid.mock.svelte');
+    return { Grid };
+});
+
+vi.mock('../SampleImageGridItem/SampleImageGridItem.svelte', async () => ({
+    default: (await import('./ImagesTile.mock.svelte')).default
+}));
+
+vi.mock('../BulkClassificationPanel/BulkClassificationPanelContainer.svelte', async () => ({
+    default: (await import('../SampleImageGridItem/Empty.mock.svelte')).default
+}));
+
+function buildSample(sampleId: string): ImageView {
+    return { sample_id: sampleId, file_name: `${sampleId}.jpg` } as ImageView;
+}
+
+function renderImages() {
+    return render(Images, {
+        props: {
+            collection_id: COLLECTION_ID,
+            sampleWidth: 4,
+            textEmbedding: writable(undefined)
+        }
+    });
+}
+
+function sampleRoute(sampleId: string): string {
+    return routeHelpers.toSample({
+        sampleId,
+        datasetId: 'ds-1',
+        collectionType: 'image',
+        collectionId: COLLECTION_ID
+    });
+}
+
+describe('Images', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mocks.samples = [buildSample('s1'), buildSample('s2'), buildSample('s3')];
+        mocks.hasNextPage = false;
+        mocks.openFirstSampleHandler = undefined;
+        mocks.getCollectionVersion.mockResolvedValue('v1');
+        mocks.selectedSampleIds.set(new Set());
+        mocks.filterParams.set({});
+        mocks.imagesQueryParams = undefined;
+    });
+
+    it('renders one tile for each image and reports the image count', () => {
+        renderImages();
+
+        const tiles = screen.getAllByTestId('sample-grid-item');
+        expect(tiles).toHaveLength(3);
+        expect(tiles[0]).toHaveAccessibleName('View image: s1.jpg');
+        expect(mocks.setfilteredSampleCount).toHaveBeenCalledWith(3);
+    });
+
+    it('shows the file name on each tile in the stored fit and size', () => {
+        renderImages();
+
+        const [firstTile] = screen.getAllByTestId('images-tile');
+        expect(firstTile).toHaveTextContent('s1.jpg');
+        expect(firstTile).toHaveAttribute('data-object-fit', 'contain');
+        expect(firstTile).toHaveAttribute('data-size', '200x150');
+    });
+
+    it('lays out the grid with the stored column count and scroll position', () => {
+        renderImages();
+
+        const grid = screen.getByTestId('images-grid');
+        expect(grid).toHaveAttribute('data-column-count', '4');
+        expect(grid).toHaveAttribute('data-initial-scroll-position', '0');
+        expect(grid.getAttribute('data-scroll-reset-key')).toContain('[]');
+    });
+
+    it('requests the images of the collection without a sort order when none is set', () => {
+        renderImages();
+
+        expect(mocks.imagesQueryParams).toMatchObject({
+            collection_id: COLLECTION_ID,
+            query_expr: undefined,
+            sort_by: undefined
+        });
+    });
+
+    it('opens the image on Enter and on double-click', async () => {
+        renderImages();
+        const [firstTile, secondTile] = screen.getAllByTestId('sample-grid-item');
+
+        await fireEvent.keyDown(firstTile, { key: 'Enter' });
+        await fireEvent.dblClick(secondTile);
+
+        expect(mocks.goto).toHaveBeenNthCalledWith(1, sampleRoute('s1'));
+        expect(mocks.goto).toHaveBeenNthCalledWith(2, sampleRoute('s2'));
+        expect(mocks.dispatchOpeningSample).toHaveBeenCalledWith(COLLECTION_ID);
+        expect(mocks.toggleSampleSelection).not.toHaveBeenCalled();
+    });
+
+    it('selects the image on click and on Space', async () => {
+        renderImages();
+        const [firstTile, secondTile] = screen.getAllByTestId('sample-grid-item');
+
+        await fireEvent.click(firstTile);
+        await fireEvent.keyDown(secondTile, { key: ' ' });
+
+        expect(mocks.toggleSampleSelection).toHaveBeenNthCalledWith(1, 's1', COLLECTION_ID);
+        expect(mocks.toggleSampleSelection).toHaveBeenNthCalledWith(2, 's2', COLLECTION_ID);
+        expect(mocks.goto).not.toHaveBeenCalled();
+    });
+
+    it('selects the range from the last selected image on shift-click', async () => {
+        renderImages();
+        const tiles = screen.getAllByTestId('sample-grid-item');
+
+        await fireEvent.click(tiles[0]);
+        mocks.selectedSampleIds.set(new Set(['s1']));
+        await fireEvent.click(tiles[2], { shiftKey: true });
+
+        expect(mocks.toggleSampleSelection.mock.calls).toEqual([
+            ['s1', COLLECTION_ID],
+            ['s2', COLLECTION_ID],
+            ['s3', COLLECTION_ID]
+        ]);
+    });
+
+    it('opens the first image from the onboarding and unregisters on unmount', () => {
+        const { unmount } = renderImages();
+
+        mocks.openFirstSampleHandler?.();
+        unmount();
+
+        expect(mocks.goto).toHaveBeenCalledWith(sampleRoute('s1'));
+        expect(mocks.cleanupOnboarding).toHaveBeenCalledOnce();
+    });
+
+    it('does not open an image from the onboarding when the grid is empty', () => {
+        mocks.samples = [];
+        renderImages();
+
+        mocks.openFirstSampleHandler?.();
+
+        expect(mocks.goto).not.toHaveBeenCalled();
+    });
+
+    it('sends the local filters to the global filters', () => {
+        renderImages();
+
+        expect(mocks.updateFilterParams).toHaveBeenCalledWith(
+            expect.objectContaining({ collection_id: COLLECTION_ID, mode: 'normal' })
+        );
+    });
+
+    it('clears the plot selection of the previous collection', () => {
+        mocks.filterParams.set({ collection_id: 'other-col', mode: 'normal', filters: {} });
+
+        renderImages();
+
+        expect(mocks.clearPlotSelectionForCollection).toHaveBeenCalledWith(
+            'other-col',
+            mocks.setRangeSelectionForCollection
+        );
+    });
+
+    it('does not send the filters again when the global filters match them', async () => {
+        mocks.updateFilterParams.mockImplementation((params: ImagesInfiniteParams) =>
+            mocks.filterParams.set(params)
+        );
+
+        renderImages();
+        await tick();
+
+        expect(mocks.updateFilterParams).toHaveBeenCalledOnce();
+    });
+
+    it('saves the scroll position for the current filters', async () => {
+        renderImages();
+
+        await fireEvent.scroll(screen.getByTestId('images-grid'), { target: { scrollTop: 120 } });
+
+        expect(mocks.savePosition).toHaveBeenCalledWith(120, expect.any(String));
+    });
+
+    it('loads the next page only when there is one', async () => {
+        mocks.hasNextPage = true;
+        renderImages();
+
+        await fireEvent.click(screen.getByTestId('images-load-more'));
+
+        expect(mocks.fetchNextPage).toHaveBeenCalledOnce();
+    });
+
+    it('shows the grid once the collection version is loaded', async () => {
+        renderImages();
+
+        await waitFor(() =>
+            expect(screen.getByTestId('images-grid-ready')).toHaveTextContent('3 images')
+        );
+    });
+});
