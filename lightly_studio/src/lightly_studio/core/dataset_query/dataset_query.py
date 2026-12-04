@@ -414,14 +414,15 @@ class DatasetQuery(Generic[T]):
     ) -> tuple[list[UUID], NDArray[np.float32]]:
         """Get the embeddings of the matching samples as a NumPy array, in the order of the query.
 
-        A sample without an embedding of the model is left out.
+        N is the number of matching samples with an embedding of the model and D is the
+        dimension of the model. A sample without an embedding of the model is left out.
 
         Args:
-            embedding_model_name: The embedding model. None uses the default embedding model
-                of the dataset.
+            embedding_model_name: The name of the embedding model. None uses the default
+                embedding model of the dataset.
 
         Returns:
-            N sample IDs and their embeddings of shape (N, D), D is the dimension of the model.
+            The N sample IDs and their embeddings, a float32 array of shape (N, D).
 
         Raises:
             ValueError: If the dataset has no such embedding model.
@@ -432,7 +433,7 @@ class DatasetQuery(Generic[T]):
             ```
         """
         transport = active_transport.get_transport()
-        request = self._build_request(order_by=self.order_by_expressions or [])
+        request = self.build_export_request()
         if request is None:
             sample_ids, embeddings = transport.embeddings.get_by_sample_ids(
                 collection_id=self.dataset.collection_id,

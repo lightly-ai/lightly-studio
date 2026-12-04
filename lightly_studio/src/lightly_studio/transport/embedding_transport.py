@@ -52,17 +52,19 @@ class EmbeddingTransport(Protocol):
     ) -> tuple[list[UUID], NDArray[np.float32]]:
         """Get the embeddings of the matching image samples, in the order of the request.
 
-        A sample without an embedding of the model is left out.
+        N is the number of matching samples with an embedding of the model and D is the
+        dimension of the model. A sample without an embedding of the model is left out.
 
         Args:
             collection_id: The ID of the collection.
-            embedding_model_name: The embedding model. None uses the default model.
+            embedding_model_name: The name of the embedding model. None uses the default
+                embedding model of the collection.
             request: The filter, the sort and the offset of the samples. The `cursor` and the
                 `limit` of the request are not used.
             limit: The maximum number of matching samples. None uses all.
 
         Returns:
-            N sample IDs and their embeddings of shape (N, D), D is the dimension of the model.
+            The N sample IDs and their embeddings, a float32 array of shape (N, D).
 
         Raises:
             ValueError: If the collection has no such embedding model.

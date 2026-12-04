@@ -697,45 +697,6 @@ def test_get_embeddings__no_embeddings(db_session: Session, collection: Collecti
     assert embeddings.dtype == np.float32
 
 
-def test_iter_embeddings__in_batches(
-    db_session: Session, collection: CollectionTable, mocker: MockerFixture
-) -> None:
-    mocker.patch.object(embedding_storage, "EMBEDDING_READ_BATCH_SIZE", 2)
-    model = create_embedding_model(
-        session=db_session, collection_id=collection.collection_id, embedding_dimension=1
-    )
-    images = create_images(
-        db_session=db_session,
-        collection_id=collection.collection_id,
-        images=[ImageStub(path=f"{index}.png") for index in range(5)],
-    )
-    # The images 2 and 3 have no embedding, so the second batch is empty.
-    for index in [0, 1, 4]:
-        create_sample_embedding(
-            session=db_session,
-            sample_id=images[index].sample_id,
-            embedding_model_id=model.embedding_model_id,
-            embedding=[float(index)],
-        )
-
-    batches = list(
-        embedding_storage.iter_embeddings(
-            session=db_session,
-            embedding_model_id=model.embedding_model_id,
-            sample_ids=[image.sample_id for image in images],
-        )
-    )
-
-    assert [batch_sample_ids for batch_sample_ids, _ in batches] == [
-        [images[0].sample_id, images[1].sample_id],
-        [images[4].sample_id],
-    ]
-    assert [batch_embeddings.tolist() for _, batch_embeddings in batches] == [
-        [[0.0], [1.0]],
-        [[4.0]],
-    ]
-
-
 def _create_model(session: Session, collection: CollectionTable) -> UUID:
     model = create_embedding_model(
         session=session,
