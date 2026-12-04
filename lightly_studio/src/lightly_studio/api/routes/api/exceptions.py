@@ -23,6 +23,7 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
 from lightly_studio.assisted_labeling.provider import ProviderError, ProviderUnavailableError
+from lightly_studio.core.mcap.errors import McapAccessError
 from lightly_studio.embed.errors import QueryEmbedderError, RemoteEmbedderUnavailableError
 from lightly_studio.embed.remote.errors import RemoteEmbedderError
 from lightly_studio.errors import (
@@ -209,6 +210,12 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
             exc=_exc,
             status_code=HTTP_STATUS_BAD_REQUEST,
         )
+        return JSONResponse(status_code=HTTP_STATUS_BAD_REQUEST, content={"error": str(_exc)})
+
+    @app.exception_handler(McapAccessError)
+    async def _mcap_access_error_handler(_request: Request, _exc: McapAccessError) -> JSONResponse:
+        """Handle an MCAP recording that cannot be read."""
+        _report_error(exc=_exc, status_code=HTTP_STATUS_BAD_REQUEST)
         return JSONResponse(status_code=HTTP_STATUS_BAD_REQUEST, content={"error": str(_exc)})
 
     @app.exception_handler(QueryEmbedderError)

@@ -14,6 +14,7 @@
     import { cn } from '$lib/utils/shadcn.js';
     import { formatDuration } from '$lib/utils';
     import { clampPercent, timeFromClientX } from './VideoControls.helpers';
+    import { PlaybackRateSelect } from './PlaybackRateSelect';
 
     interface VideoControlsProps {
         currentTimeS: number;
@@ -21,10 +22,12 @@
         isPlaying: boolean;
         isMuted: boolean;
         isFullscreen: boolean;
+        playbackRate: number;
         onPlayPause: () => void;
         onSeek: (timeS: number) => void;
         onToggleMute: () => void;
         onToggleFullscreen: () => void;
+        onPlaybackRateChange: (rate: number) => void;
         /**
          * Optional content (e.g. an event bar) rendered below the transport
          * buttons. It sits in the same padded, full-width column as the scrubber,
@@ -40,10 +43,12 @@
         isPlaying,
         isMuted,
         isFullscreen,
+        playbackRate,
         onPlayPause,
         onSeek,
         onToggleMute,
         onToggleFullscreen,
+        onPlaybackRateChange,
         children,
         class: className
     }: VideoControlsProps = $props();
@@ -149,6 +154,8 @@
         </span>
 
         <div class="flex-1"></div>
+
+        <PlaybackRateSelect {playbackRate} {onPlaybackRateChange} />
 
         <button
             type="button"

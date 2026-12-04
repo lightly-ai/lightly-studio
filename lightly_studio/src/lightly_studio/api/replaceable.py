@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from lightly_studio.api.dependencies import authorization, identity
 from lightly_studio.api.dependencies.authorization import Policy
 from lightly_studio.api.dependencies.identity import Identity
+from lightly_studio.jobs import job_runner
+from lightly_studio.jobs.job_runner import JobRunner
 
 
 @dataclass(frozen=True)
@@ -24,10 +26,13 @@ class Replaceable:
             user. A deployment behind an auth proxy uses `identity.get_proxy_identity`.
         get_policy: Returns the policy that decides which actions a user may do. The default
             allows every action.
+        get_job_runner: Returns the runner of background jobs. The default runs the jobs in
+            the Studio process.
     """
 
     get_identity: Callable[..., Identity] = identity.get_identity
     get_policy: Callable[..., Policy] = authorization.get_policy
+    get_job_runner: Callable[..., JobRunner] = job_runner.get_job_runner
 
 
 # The functions of `api.dependencies` that routes may use and that are not replaceable. A

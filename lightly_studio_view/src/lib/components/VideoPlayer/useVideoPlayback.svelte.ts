@@ -28,6 +28,7 @@ export function useVideoPlayback({
     let isPlaying = $state(false);
     let isMuted = $state(initialMuted);
     let isFullscreen = $state(false);
+    let playbackRate = $state(1);
 
     // Apply the start time when the source (or start time) changes. An explicit
     // start time avoids racing a reset-to-0 against deep-link seeks.
@@ -66,11 +67,13 @@ export function useVideoPlayback({
         };
         const syncPlaying = () => (isPlaying = !el.paused);
         const syncMuted = () => (isMuted = el.muted);
+        const syncPlaybackRate = () => (playbackRate = el.playbackRate);
 
         syncTime();
         syncDuration();
         syncPlaying();
         syncMuted();
+        syncPlaybackRate();
 
         el.addEventListener('timeupdate', syncTime);
         el.addEventListener('seeked', syncTime);
@@ -79,6 +82,7 @@ export function useVideoPlayback({
         el.addEventListener('play', syncPlaying);
         el.addEventListener('pause', syncPlaying);
         el.addEventListener('volumechange', syncMuted);
+        el.addEventListener('ratechange', syncPlaybackRate);
 
         return () => {
             el.removeEventListener('timeupdate', syncTime);
@@ -88,6 +92,7 @@ export function useVideoPlayback({
             el.removeEventListener('play', syncPlaying);
             el.removeEventListener('pause', syncPlaying);
             el.removeEventListener('volumechange', syncMuted);
+            el.removeEventListener('ratechange', syncPlaybackRate);
         };
     });
 
@@ -122,6 +127,15 @@ export function useVideoPlayback({
         el.muted = !el.muted;
     }
 
+    function setPlaybackRate(rate: number) {
+        const el = getVideoEl();
+        if (!el) return;
+        // The media load algorithm resets playbackRate to defaultPlaybackRate on a new source.
+        el.defaultPlaybackRate = rate;
+        el.playbackRate = rate;
+        playbackRate = rate;
+    }
+
     function toggleFullscreen() {
         if (typeof document === 'undefined') return;
         const regionEl = getRegionEl();
@@ -148,9 +162,13 @@ export function useVideoPlayback({
         get isFullscreen() {
             return isFullscreen;
         },
+        get playbackRate() {
+            return playbackRate;
+        },
         seekTo,
         togglePlay,
         toggleMute,
+        setPlaybackRate,
         toggleFullscreen
     };
 }

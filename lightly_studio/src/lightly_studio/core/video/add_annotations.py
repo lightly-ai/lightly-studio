@@ -52,8 +52,9 @@ def add_annotations_from_activitynet(
     missing_video_ids: list[str] = []
     annotations_to_create: list[AnnotationCreate] = []
 
+    video_labels = list(input_labels.get_labels())
     for video_label in tqdm(
-        input_labels.get_labels(), desc="Processing ActivityNet annotations", unit=" videos"
+        video_labels, desc="Processing ActivityNet annotations", unit=" videos"
     ):
         video_sample_id = stem_to_sample_id.get(video_label.video_id)
         if video_sample_id is None:
