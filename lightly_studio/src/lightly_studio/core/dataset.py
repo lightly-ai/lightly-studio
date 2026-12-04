@@ -11,7 +11,7 @@ from typing import Any, Generic, Self, TypeVar
 from uuid import UUID
 
 import numpy as np
-from numpy.typing import NDArray
+from numpy.typing import ArrayLike
 from sqlmodel import Session
 
 from lightly_studio.analytics import tracking
@@ -243,19 +243,22 @@ class Dataset(Generic[T], ABC):
     def add_embeddings(
         self,
         sample_ids: Sequence[UUID],
-        embeddings: NDArray[np.floating[Any]],
+        embeddings: ArrayLike,
         embedding_model_name: str,
     ) -> None:
         """Add embeddings that you computed, for example with your own embedding model.
 
-        Use the embeddings in selection and similarity with `embedding_model_name`, for example
+        Use the embeddings in sampling and similarity with `embedding_model_name`, for example
         `dataset.compute_typicality_metadata(embedding_model_name="my_model")`. The default
         embedding model of the dataset does not change. A sample that already has an embedding
         of the embedding model keeps it.
 
+        N is the number of samples and D is the dimension of the embeddings.
+
         Args:
-            sample_ids: The samples of the dataset, one for each row of `embeddings`.
-            embeddings: The embeddings, an array of shape (number of samples, dimension).
+            sample_ids: The N samples of the dataset, one for each row of `embeddings`.
+            embeddings: The embeddings of shape (N, D), for example a NumPy array, a CPU
+                tensor or a list of lists.
             embedding_model_name: The name of the embedding model. If the dataset has no
                 embedding model with this name, it is created with the dimension of
                 `embeddings`.
@@ -281,7 +284,7 @@ class Dataset(Generic[T], ABC):
             collection_id=self.collection_id,
             embedding_model_name=embedding_model_name,
             sample_ids=sample_ids,
-            embeddings=embeddings,
+            embeddings=np.asarray(embeddings),
         )
         tracking.track(
             event=tracking.EMBEDDINGS_ADDED,

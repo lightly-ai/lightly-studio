@@ -18,7 +18,7 @@ class EmbeddingTransport(Protocol):
         collection_id: UUID,
         embedding_model_name: str,
         sample_ids: Sequence[UUID],
-        embeddings: NDArray[np.floating[Any]],
+        embeddings: NDArray[np.number[Any]],
     ) -> None:
         """Store embeddings that were computed outside of LightlyStudio.
 

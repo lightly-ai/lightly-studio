@@ -5,6 +5,8 @@ from uuid import UUID
 
 import numpy as np
 import pytest
+import torch
+from numpy.typing import ArrayLike
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
@@ -723,6 +725,40 @@ class TestDataset:
         # The first two embeddings are almost the same, so only one of them is selected.
         assert len(selected) == 3
         assert {images[2].sample_id, images[3].sample_id} <= selected
+
+    @pytest.mark.parametrize(
+        "embeddings",
+        [[[1, 0], [0, 1]], torch.tensor([[1.0, 0.0], [0.0, 1.0]])],
+        ids=["list", "tensor"],
+    )
+    def test_add_embeddings__array_like(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        embeddings: ArrayLike,
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        images = create_images(
+            db_session=db_manager.persistent_session(),
+            collection_id=dataset.collection_id,
+            images=[ImageStub(path="a.jpg"), ImageStub(path="b.jpg")],
+        )
+        sample_ids = [image.sample_id for image in images]
+
+        dataset.add_embeddings(
+            sample_ids=sample_ids, embeddings=embeddings, embedding_model_name="my_model"
+        )
+
+        model_id = collection_embedding_model_resolver.get_model_id_by_name(
+            session=db_manager.persistent_session(),
+            collection_id=dataset.collection_id,
+            embedding_model_name="my_model",
+        )
+        rows = sample_embedding_resolver.get_by_sample_ids(
+            session=db_manager.persistent_session(),
+            sample_ids=sample_ids,
+            embedding_model_id=model_id,
+        )
+        assert [list(row.embedding) for row in rows] == [[1.0, 0.0], [0.0, 1.0]]
 
     def test_batch(
         self,

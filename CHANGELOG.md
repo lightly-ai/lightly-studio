@@ -27,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Play videos slower or faster, from 0.25× to 2×, with the speed menu in the video player.
 - Python SDK: Label images in the GUI with your own model. Subclass `ls.LabelingModel`, register it with `ls.register_labeling_model`, and run it with the "Auto-label" tool.
 - Python SDK: Run your labeling model on a remote server. Serve it with `lightly_studio_serve.serve(labeling_model=...)` and connect a dataset with `ls.register_remote_labeling_model`.
-- Python SDK: Add embeddings that you computed with your own embedding model with `dataset.add_embeddings()`. Use them in selection and similarity with `embedding_model_name`.
+- Python SDK: Add embeddings from your own embedding model with `dataset.add_embeddings()`. Use them in sampling and similarity with `embedding_model_name`.
 
 ### Changed
 - Segmentation evaluation reports an error for annotation sources with polygons.
