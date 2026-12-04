@@ -77,7 +77,7 @@
 
 <div class="select-none" {style}>
     <div
-        class="group relative overflow-hidden rounded-lg dark:[color-scheme:dark]"
+        class="relative overflow-hidden rounded-lg dark:[color-scheme:dark]"
         class:grid-item-selected={isSelected}
         style="width: {formatSize(width)}; height: {formatSize(height)};"
         data-testid={dataTestId}

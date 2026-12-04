@@ -73,22 +73,21 @@ describe('TileFieldChips', () => {
         vi.restoreAllMocks();
     });
 
-    it('folds the chips that do not fit into +N, which lists them on hover', async () => {
+    it('folds the chips that do not fit in two rows into +N, which lists them on hover', async () => {
         const { row } = renderTile();
 
-        expect(within(row).getAllByTestId('tile-field-chip')).toHaveLength(1);
-        expect(within(row).getByText('checked')).toBeInTheDocument();
+        expect(within(row).getAllByTestId('tile-field-chip')).toHaveLength(2);
+        expect(within(row).getByText('fixed')).toBeInTheDocument();
 
-        await userEvent.hover(within(row).getByText('+2'));
+        await userEvent.hover(within(row).getByText('+1'));
         const tooltip = await screen.findByRole('tooltip');
-        expect(tooltip).toHaveTextContent('Tag: fixed');
         expect(tooltip).toHaveTextContent('camera: cam_03');
     });
 
     it('lets a click on +N select the tile', async () => {
         const { onSelect, row } = renderTile();
 
-        await userEvent.click(within(row).getByText('+2'));
+        await userEvent.click(within(row).getByText('+1'));
 
         expect(onSelect).toHaveBeenCalledTimes(1);
     });
@@ -97,12 +96,12 @@ describe('TileFieldChips', () => {
         rowWidth = WIDE_ROW_WIDTH;
         const { row } = renderTile();
         expect(within(row).getAllByTestId('tile-field-chip')).toHaveLength(3);
-        expect(within(row).queryByText('+2')).not.toBeInTheDocument();
+        expect(within(row).queryByText('+1')).not.toBeInTheDocument();
 
         rowWidth = NARROW_ROW_WIDTH;
         await reportResize();
 
-        expect(within(row).getAllByTestId('tile-field-chip')).toHaveLength(1);
-        expect(within(row).getByText('+2')).toBeInTheDocument();
+        expect(within(row).getAllByTestId('tile-field-chip')).toHaveLength(2);
+        expect(within(row).getByText('+1')).toBeInTheDocument();
     });
 });

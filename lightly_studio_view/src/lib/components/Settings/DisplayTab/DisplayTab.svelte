@@ -4,6 +4,7 @@
     import { SettingsFieldRow } from '../SettingsFieldRow';
     import { SettingsGroup } from '../SettingsGroup';
     import { SettingsSwitchRow } from '../SettingsSwitchRow';
+    import { useTileFieldsEnabled } from '$lib/hooks/useTileFields/useTileFields';
 
     interface Props {
         dialogState: Pick<
@@ -17,6 +18,8 @@
     }
 
     const { dialogState }: Props = $props();
+    // With "Show on thumbnails" on, filenames are picked per grid in its menu.
+    const tileFieldsEnabled = useTileFieldsEnabled();
 </script>
 
 <div class="space-y-8">
@@ -58,13 +61,15 @@
                         v as typeof dialogState.gridViewThumbnailQuality)}
             />
         </SettingsFieldRow>
-        <SettingsSwitchRow
-            id="show-sample-filenames"
-            label="Show filenames"
-            description="Show the filename with each sample in the grid."
-            bind:checked={dialogState.showSampleFilenames}
-            disabled={dialogState.isSaving}
-        />
+        {#if !$tileFieldsEnabled}
+            <SettingsSwitchRow
+                id="show-sample-filenames"
+                label="Show filenames"
+                description="Show the filename with each sample in the grid."
+                bind:checked={dialogState.showSampleFilenames}
+                disabled={dialogState.isSaving}
+            />
+        {/if}
     </SettingsGroup>
     <SettingsGroup title="Images">
         <SettingsSwitchRow

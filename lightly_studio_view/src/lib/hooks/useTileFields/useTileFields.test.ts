@@ -1,13 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
-import {
-    getCollectionTileFields,
-    getTileFieldKind,
-    metadataTileField,
-    sourceTileField,
-    tagTileField,
-    useTileFields
-} from './useTileFields';
+import { getCollectionTileFields, useTileFields } from './useTileFields';
 
 describe('useTileFields', () => {
     beforeEach(() => {
@@ -15,14 +8,14 @@ describe('useTileFields', () => {
         tileFields.set({});
     });
 
-    it('toggles a field on and off', () => {
+    it('toggles a field on and off, starting from the classification pills', () => {
         const { tileFields, toggleTileField } = useTileFields();
 
         toggleTileField('c1', 'tag:t1');
-        expect(get(tileFields)).toEqual({ c1: ['tag:t1'] });
+        expect(get(tileFields)).toEqual({ c1: ['classifications', 'tag:t1'] });
 
-        toggleTileField('c1', 'tag:t1');
-        expect(get(tileFields)).toEqual({ c1: [] });
+        toggleTileField('c1', 'classifications');
+        expect(get(tileFields)).toEqual({ c1: ['tag:t1'] });
     });
 
     it('keeps the fields of each collection separate', () => {
@@ -32,7 +25,7 @@ describe('useTileFields', () => {
         toggleTileField('c2', 'classes');
         clearTileFields('c1');
 
-        expect(get(tileFields)).toEqual({ c1: [], c2: ['classes'] });
+        expect(get(tileFields)).toEqual({ c1: [], c2: ['classifications', 'classes'] });
     });
 
     it('stores the fields in localStorage', () => {
@@ -40,31 +33,19 @@ describe('useTileFields', () => {
 
         toggleTileField('c1', 'tags');
 
-        expect(JSON.parse(localStorage.getItem('tileFields') ?? '')).toEqual({ c1: ['tags'] });
-    });
-});
-
-describe('getTileFieldKind', () => {
-    it.each([
-        ['classes', 'class'],
-        ['tags', 'tag'],
-        ['tag:x', 'tag'],
-        ['source:x', 'source'],
-        ['metadata:k', 'metadata']
-    ])('maps %s to %s', (fieldId, kind) => {
-        expect(getTileFieldKind(fieldId)).toBe(kind);
-    });
-
-    it('maps the field id builders back to their kind', () => {
-        expect(getTileFieldKind(tagTileField('t'))).toBe('tag');
-        expect(getTileFieldKind(sourceTileField('s'))).toBe('source');
-        expect(getTileFieldKind(metadataTileField('m'))).toBe('metadata');
+        expect(JSON.parse(localStorage.getItem('tileFields') ?? '')).toEqual({
+            c1: ['classifications', 'tags']
+        });
     });
 });
 
 describe('getCollectionTileFields', () => {
-    it('returns no fields for a collection without a choice', () => {
-        expect(getCollectionTileFields({}, 'c1')).toEqual([]);
+    it('returns the classification pills for a collection without a choice', () => {
+        expect(getCollectionTileFields({}, 'c1')).toEqual(['classifications']);
+    });
+
+    it('returns no fields for a collection the user cleared', () => {
+        expect(getCollectionTileFields({ c1: [] }, 'c1')).toEqual([]);
     });
 });
 

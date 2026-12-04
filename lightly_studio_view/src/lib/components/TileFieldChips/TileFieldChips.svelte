@@ -1,30 +1,43 @@
 <script lang="ts">
     import { Tooltip } from '$lib/components/ui/tooltip';
     import TileFieldChip from '$lib/components/TileFieldChip/TileFieldChip.svelte';
-    import { countFittingChips } from './countFittingChips';
+    import { cn } from '$lib/utils';
+    import { countFittingChipsInRows } from './countFittingChipsInRows';
     import type { TileChip } from './getTileChips';
 
     interface Props {
         chips: TileChip[];
+        /** A filename bar on the bottom edge lifts the row above it. */
+        hasBottomOverlay?: boolean;
+        /** A value badge in the bottom-right corner narrows the row. */
+        hasRightOverlay?: boolean;
     }
 
-    const { chips }: Props = $props();
+    const { chips, hasBottomOverlay = false, hasRightOverlay = false }: Props = $props();
 
-    // The Tailwind `gap-1` between chips.
     const CHIP_GAP_PX = 4;
-    const MORE_CHIP_CLASS =
-        'box-border flex h-5 items-center rounded bg-black/60 px-1.5 text-xs font-medium leading-5 text-white backdrop-blur-sm';
+    const MAX_ROWS = 2;
+    const SMALL_TILE_MAX_WIDTH_PX = 220;
 
     let rowWidth = $state(0);
     const chipWidthById = $state<Record<string, number>>({});
     let moreChipWidth = $state(0);
 
+    const size = $derived(rowWidth > 0 && rowWidth < SMALL_TILE_MAX_WIDTH_PX ? 'small' : 'default');
+    const moreChipClass = $derived(
+        cn(
+            'box-border flex shrink-0 items-center rounded bg-black/60 font-medium text-white backdrop-blur-sm',
+            size === 'small' ? 'h-4 px-1 text-[10px] leading-4' : 'h-5 px-1.5 text-xs leading-5'
+        )
+    );
+
     const fittingCount = $derived(
-        countFittingChips({
+        countFittingChipsInRows({
             chipWidths: chips.map((chip) => chipWidthById[chip.id] ?? 0),
             available: rowWidth,
             moreWidth: moreChipWidth + CHIP_GAP_PX,
-            gap: CHIP_GAP_PX
+            gap: CHIP_GAP_PX,
+            rows: MAX_ROWS
         })
     );
     const visibleChips = $derived(chips.slice(0, fittingCount));
@@ -32,38 +45,38 @@
 </script>
 
 {#if chips.length > 0}
-    <!-- Top left, clear of the selection box on the right. -->
     <div
         bind:clientWidth={rowWidth}
-        class="pointer-events-none absolute left-1 right-8 top-1 z-10 flex flex-nowrap items-start gap-1 overflow-hidden"
+        class={cn(
+            'pointer-events-none absolute left-1 z-10 flex flex-wrap content-end items-end gap-1 overflow-hidden',
+            hasBottomOverlay ? 'bottom-8' : 'bottom-1',
+            hasRightOverlay ? 'right-14' : 'right-1'
+        )}
         data-testid="tile-field-chips"
     >
-        <!-- Fades while the pointer is on the tile, so the boxes under the chips show. -->
-        <div class="flex min-w-0 gap-1 transition-opacity group-hover:opacity-[.12]">
-            {#each visibleChips as chip (chip.id)}
-                <TileFieldChip {chip} />
-            {/each}
-        </div>
+        {#each visibleChips as chip (chip.id)}
+            <TileFieldChip {chip} {size} />
+        {/each}
         {#if hiddenChips.length > 0}
             <!-- Takes the pointer for the tooltip only. Clicks and drags reach the tile. -->
             <Tooltip
                 content={hiddenChips.map((chip) => chip.title).join('\n')}
-                position="bottom"
+                position="top"
                 class="whitespace-pre-line"
                 triggerClass="pointer-events-auto shrink-0"
                 noTriggerRole
             >
-                <span class={MORE_CHIP_CLASS}>+{hiddenChips.length}</span>
+                <span class={moreChipClass}>+{hiddenChips.length}</span>
             </Tooltip>
         {/if}
     </div>
-    <!-- An invisible copy at full width, to measure which chips fit. -->
-    <div class="invisible absolute left-1 top-1 flex w-max gap-1" aria-hidden="true">
+    <!-- An invisible copy at full width, to measure each chip. -->
+    <div class="invisible absolute bottom-1 left-1 flex w-max gap-1" aria-hidden="true">
         {#each chips as chip (chip.id)}
             <div class="flex" bind:offsetWidth={chipWidthById[chip.id]}>
-                <TileFieldChip {chip} />
+                <TileFieldChip {chip} {size} />
             </div>
         {/each}
-        <span class={MORE_CHIP_CLASS} bind:offsetWidth={moreChipWidth}>+{chips.length}</span>
+        <span class={moreChipClass} bind:offsetWidth={moreChipWidth}>+{chips.length}</span>
     </div>
 {/if}

@@ -37,6 +37,9 @@ vi.mock('$lib/hooks/useFileDrop/useFileDrop', () => ({
 }));
 
 vi.mock('$lib/hooks/useTags/useTags', () => ({ useTags: () => ({ tags: readable([]) }) }));
+vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+    useAnnotationLabels: () => ({ data: [] })
+}));
 vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', () => ({
     useMetadataFilters: () => ({ metadataInfo: readable([]) })
 }));
@@ -154,13 +157,13 @@ describe('DatasetGridHeader', () => {
         expect(container.querySelector('[data-grid-search-drop-target]')).not.toBeInTheDocument();
     });
 
-    it('renders the "Show on tiles" menu on images when the feature is on', () => {
+    it('renders the "Show on thumbnails" menu on images when the feature is on', () => {
         render(DatasetGridHeader, { props: { ...defaultProps, isImages: true } });
 
         expect(screen.getByTestId('tile-fields-trigger')).toBeInTheDocument();
     });
 
-    it('renders the "Show on tiles" menu on annotations, offering the class name', async () => {
+    it('renders the "Show on thumbnails" menu on annotations, offering the class name', async () => {
         render(DatasetGridHeader, { props: { ...defaultProps, isAnnotations: true } });
 
         await fireEvent.click(screen.getByTestId('tile-fields-trigger'));
@@ -168,14 +171,14 @@ describe('DatasetGridHeader', () => {
         expect(await screen.findByText('Class name')).toBeInTheDocument();
     });
 
-    it('hides the "Show on tiles" menu when the feature is off', () => {
+    it('hides the "Show on thumbnails" menu when the feature is off', () => {
         tileFieldsEnabled = false;
         render(DatasetGridHeader, { props: { ...defaultProps, isImages: true } });
 
         expect(screen.queryByTestId('tile-fields-trigger')).not.toBeInTheDocument();
     });
 
-    it('hides the "Show on tiles" menu on videos', () => {
+    it('hides the "Show on thumbnails" menu on videos', () => {
         render(DatasetGridHeader, { props: { ...defaultProps, isVideos: true } });
 
         expect(screen.queryByTestId('tile-fields-trigger')).not.toBeInTheDocument();

@@ -5,6 +5,7 @@
     import { hasValueBadge } from '$lib/components/SampleValueBadge/SampleValueBadge.helpers';
     import TileFieldChips from '$lib/components/TileFieldChips/TileFieldChips.svelte';
     import { getImageTileChips } from '$lib/components/TileFieldChips/getTileChips';
+    import { useTileFieldsEnabled } from '$lib/hooks/useTileFields/useTileFields';
     import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
     import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
     import { useCustomSourceColors } from '$lib/hooks/useCustomSourceColors';
@@ -30,9 +31,12 @@
         tileFields?: string[];
     } = $props();
 
-    const { gridViewThumbnailQualityStore } = useSettings();
+    const { gridViewThumbnailQualityStore, enforceColoringByClassStore } = useSettings();
+    // With the flag on, the classification pills are one of the chip fields.
+    const tileFieldsEnabled = useTileFieldsEnabled();
     const { imageSortBy } = useImageFilters();
-    const { isSourceVisible, collectionIdToName } = useAnnotationCollectionsFilter();
+    const { isSourceVisible, multipleSourcesVisible, collectionIdToName } =
+        useAnnotationCollectionsFilter();
     const { customLabelColorsStore } = useCustomLabelColors();
     const { customSourceColorsStore } = useCustomSourceColors();
     // Missing metrics mean the image has no result for this evaluation, not a measured zero.
@@ -47,6 +51,8 @@
             sample,
             isSourceVisible: $isSourceVisible,
             sourceNames: $collectionIdToName,
+            multipleSourcesVisible: $multipleSourcesVisible,
+            enforceColoringByClass: $enforceColoringByClassStore,
             customColors: $customLabelColorsStore,
             customSourceColors: $customSourceColorsStore
         })
@@ -60,13 +66,20 @@
     thumbnailWidth={tileWidth}
     thumbnailHeight={tileHeight}
 />
-<SampleClassificationPills
-    {sample}
+{#if !$tileFieldsEnabled}
+    <SampleClassificationPills
+        {sample}
+        hasBottomOverlay={Boolean(displayTextOnImage)}
+        hasRightOverlay={showMissingValue ||
+            hasValueBadge(sample.order_value, sample.similarity_score)}
+    />
+{/if}
+<SampleAnnotations {sample} {objectFit} outputWidth={tileWidth} outputHeight={tileHeight} />
+<TileFieldChips
+    {chips}
     hasBottomOverlay={Boolean(displayTextOnImage)}
     hasRightOverlay={showMissingValue || hasValueBadge(sample.order_value, sample.similarity_score)}
 />
-<SampleAnnotations {sample} {objectFit} outputWidth={tileWidth} outputHeight={tileHeight} />
-<TileFieldChips {chips} />
 
 <SampleValueBadge
     {showMissingValue}

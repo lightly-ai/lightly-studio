@@ -29,12 +29,14 @@ const getImageTileChips = ({
     fields,
     sample: tileSample = sample,
     isSourceVisible = () => true,
+    multipleSourcesVisible = false,
     customColors = {},
     customSourceColors = {}
 }: {
     fields: string[];
     sample?: typeof sample;
     isSourceVisible?: (sourceId: string) => boolean;
+    multipleSourcesVisible?: boolean;
     customColors?: Record<string, { color: string }>;
     customSourceColors?: Record<string, { color: string }>;
 }) =>
@@ -43,6 +45,8 @@ const getImageTileChips = ({
         sample: tileSample,
         isSourceVisible,
         sourceNames,
+        multipleSourcesVisible,
+        enforceColoringByClass: false,
         customColors,
         customSourceColors
     });
@@ -77,11 +81,6 @@ describe('getImageTileChips', () => {
         expect(getImageTileChips({ fields: ['metadata:other'], sample })).toEqual([]);
     });
 
-    it('puts tag chips before metadata chips', () => {
-        const chips = getImageTileChips({ fields: ['metadata:camera', 'tag:t1'], sample });
-        expect(chips.map((chip) => chip.kind)).toEqual(['tag', 'metadata']);
-    });
-
     it('gives nothing for an unknown field id', () => {
         expect(getImageTileChips({ fields: ['bogus'], sample })).toEqual([]);
     });
@@ -106,6 +105,22 @@ describe('getImageTileChips', () => {
         expect(getImageTileChips({ fields: ['classes'], sample: onlyClassification })).toEqual([]);
     });
 
+    it('gives the classification pills as class chips, by source while several are visible', () => {
+        const [byClass] = getImageTileChips({ fields: ['classifications'] });
+        expect(byClass).toMatchObject({ kind: 'class', text: 'cat', title: 'cat' });
+
+        const customSourceColors = { 'Ground truth': { color: '#445566' } };
+        const [bySource] = getImageTileChips({
+            fields: ['classifications'],
+            multipleSourcesVisible: true,
+            customSourceColors
+        });
+        expect(bySource).toMatchObject({
+            title: 'Ground truth: cat',
+            color: 'rgba(68, 85, 102, 1)'
+        });
+    });
+
     it('counts classes of visible sources only, but keeps a hidden source for its own field', () => {
         const isSourceVisible = (sourceId: string) => sourceId !== 'gt';
         const classes = getImageTileChips({ fields: ['classes'], isSourceVisible });
@@ -127,15 +142,15 @@ describe('getImageTileChips', () => {
         expect(getImageTileChips({ fields: ['source:other'] })).toEqual([]);
     });
 
-    it('stacks tags, classes, sources, then metadata', () => {
+    it('stacks classes, sources, tags, then metadata', () => {
         const chips = getImageTileChips({
-            fields: ['metadata:camera', 'source:pred', 'classes', 'tag:t1']
+            fields: ['metadata:camera', 'tag:t1', 'source:pred', 'classes']
         });
         expect(chips.map((chip) => chip.kind)).toEqual([
-            'tag',
             'class',
             'class',
             'source',
+            'tag',
             'metadata'
         ]);
     });
@@ -149,8 +164,11 @@ describe('getImageTileChips', () => {
             customColors,
             customSourceColors
         });
-        expect(deer.color).toBe('#112233');
-        expect(gt.color).toBe('#445566');
+        expect(deer).toMatchObject({
+            color: 'rgba(17, 34, 51, 1)',
+            textColor: 'rgba(238, 221, 204, 1)'
+        });
+        expect(gt.color).toBe('rgba(68, 85, 102, 1)');
     });
 });
 
@@ -170,11 +188,11 @@ describe('getAnnotationTileChips', () => {
     });
 
     it('skips fields an annotation tile does not know', () => {
-        expect(chipsFor(['tags', 'metadata:camera'])).toEqual([]);
+        expect(chipsFor(['metadata:camera', 'source:gt'])).toEqual([]);
     });
 
     it('follows the custom label colors', () => {
         const [chip] = chipsFor(['classes'], { deer: { color: '#123456' } });
-        expect(chip.color).toBe('#123456');
+        expect(chip.color).toBe('rgba(18, 52, 86, 1)');
     });
 });

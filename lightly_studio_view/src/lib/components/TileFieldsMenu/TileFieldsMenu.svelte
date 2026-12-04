@@ -1,20 +1,14 @@
 <script lang="ts">
-    import LayoutList from '@lucide/svelte/icons/layout-list';
+    import PanelBottom from '@lucide/svelte/icons/panel-bottom';
     import { Button } from '$lib/components';
     import TileFieldMarker from '$lib/components/TileFieldMarker/TileFieldMarker.svelte';
     import { Checkbox } from '$lib/components/ui/checkbox';
     import { Input } from '$lib/components/ui/input';
     import * as Popover from '$lib/components/ui/popover';
-    import {
-        getCollectionTileFields,
-        getSourceId,
-        getTileFieldKind,
-        useTileFields
-    } from '$lib/hooks/useTileFields/useTileFields';
+    import { getCollectionTileFields, useTileFields } from '$lib/hooks/useTileFields/useTileFields';
     import {
         filterTileFieldGroups,
-        getShowingGroup,
-        getShownTileFields,
+        getShownOptions,
         type TileFieldGroup,
         type TileFieldOption
     } from './getTileFieldOptions';
@@ -30,12 +24,12 @@
     const { tileFields, toggleTileField, clearTileFields } = useTileFields();
     const ticked = $derived(getCollectionTileFields($tileFields, collectionId));
     // Fields stored for options that no longer exist do not count as shown.
-    const hasShownFields = $derived(getShownTileFields(ticked, groups).length > 0);
+    const hasShownFields = $derived(getShownOptions(ticked, groups).length > 0);
     let search = $state('');
     const visibleGroups = $derived(filterTileFieldGroups(groups, search));
     // The fields shown when the menu opened. Ticking a row does not move it until the next open.
     let showingIds = $state<string[]>([]);
-    const showing = $derived(getShowingGroup(showingIds, visibleGroups));
+    const showing = $derived(getShownOptions(showingIds, visibleGroups));
 
     const clearFields = () => {
         clearTileFields(collectionId);
@@ -45,7 +39,7 @@
     const handleOpenChange = (open: boolean) => {
         if (!open) return;
         search = '';
-        showingIds = getShownTileFields(ticked, groups);
+        showingIds = getShownOptions(ticked, groups).map((option) => option.id);
     };
 </script>
 
@@ -57,11 +51,7 @@
             checked={ticked.includes(option.id)}
             onCheckedChange={() => toggleTileField(collectionId, option.id)}
         />
-        <!-- Only a single source has a color of its own; "Classes" has none. -->
-        <TileFieldMarker
-            kind={getTileFieldKind(option.id)}
-            name={getSourceId(option.id) === undefined ? undefined : option.label}
-        />
+        <TileFieldMarker kind={option.kind} />
         <span class="truncate" title={option.label}>{option.label}</span>
     </label>
 {/snippet}
@@ -72,11 +62,11 @@
         {#snippet child({ props })}
             <Button
                 variant="ghost"
-                ariaLabel="Show on tiles"
+                ariaLabel="Show on thumbnails"
                 buttonProps={{ ...props, size: 'sm', 'data-testid': 'tile-fields-trigger' }}
             >
                 <span class="relative">
-                    <LayoutList class="size-4" />
+                    <PanelBottom class="size-4" />
                     {#if hasShownFields}
                         <span
                             class="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary"
@@ -85,7 +75,7 @@
                     {/if}
                 </span>
                 {#if !compact}
-                    Show on tiles
+                    Show on thumbnails
                 {/if}
             </Button>
         {/snippet}
@@ -105,7 +95,7 @@
                     <div
                         class="flex items-center justify-between px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground"
                     >
-                        Showing on tiles ({showing.length})
+                        Showing on thumbnails ({showing.length})
                         <button
                             type="button"
                             class="underline hover:text-foreground"

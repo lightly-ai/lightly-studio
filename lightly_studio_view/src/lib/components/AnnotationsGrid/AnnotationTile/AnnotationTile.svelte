@@ -1,6 +1,7 @@
 <script lang="ts">
     import { AnnotationsGridItem, SelectableBox } from '$lib/components';
     import { GridItem } from '$lib/components/GridItem';
+    import { hasValueBadge } from '$lib/components/SampleValueBadge/SampleValueBadge.helpers';
     import TileFieldChips from '$lib/components/TileFieldChips/TileFieldChips.svelte';
     import { getAnnotationTileChips } from '$lib/components/TileFieldChips/getTileChips';
     import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
@@ -136,7 +137,10 @@
                     {onCropWindowChange}
                 />
             {/if}
-            <TileFieldChips {chips} />
+            <TileFieldChips
+                {chips}
+                hasRightOverlay={hasValueBadge(annotation.annotation.order_value)}
+            />
         </div>
     </GridItem>
 {/key}

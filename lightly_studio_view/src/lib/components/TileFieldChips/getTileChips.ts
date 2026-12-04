@@ -1,15 +1,19 @@
 import { AnnotationType, type AnnotationView, type ImageView } from '$lib/api/lightly_studio_local';
+import { getSampleClassificationPills } from '$lib/components/SampleClassificationPills/getSampleClassificationPills';
 import {
     getMetadataKey,
     getSourceId,
     getTagId,
     tagTileField,
     TILE_FIELD_CLASSES,
+    TILE_FIELD_CLASSIFICATIONS,
+    TILE_FIELD_FILENAME,
     TILE_FIELD_TAGS,
     type TileFieldKind
 } from '$lib/hooks/useTileFields/useTileFields';
-import { getColorBySource, getLabelColor } from '$lib/utils';
+import { getColorByLabel, getDefaultColor, hexToRgb } from '$lib/utils';
 import { formatMetadataValue } from '$lib/utils/formatter';
+import { getColorPair } from '$lib/utils/getColorPair';
 
 export interface TileChip {
     id: string;
@@ -20,16 +24,19 @@ export interface TileChip {
     text: string;
     /** Full text for the tooltip, naming the kind. */
     title: string;
-    /** The class color of a class chip, or the source color of a source chip. */
+    /** The class color of a class chip, the source color of a source chip, or the tag color. */
     color?: string;
+    /** The text color on a class chip, which is filled with `color`. */
+    textColor?: string;
 }
 
-type Tag = ImageView['tags'][number];
+// Only the fields image and annotation tags share.
+type Tag = Pick<ImageView['tags'][number], 'tag_id' | 'name'>;
 
 // Chips stack in this order whatever the order the fields were ticked in.
-const KIND_ORDER: TileFieldKind[] = ['tag', 'class', 'source', 'metadata'];
+const KIND_ORDER: TileFieldKind[] = ['class', 'source', 'tag', 'metadata'];
 
-type CustomColors = Parameters<typeof getLabelColor>[0];
+type CustomColors = Record<string, { color: string } | undefined>;
 type ImageSample = Pick<ImageView, 'annotations' | 'tags' | 'metadata_dict'>;
 
 /** Chips for an image tile: one per tag, class, class of a source, or metadata value. */
@@ -38,6 +45,8 @@ export const getImageTileChips = ({
     sample,
     isSourceVisible,
     sourceNames,
+    multipleSourcesVisible,
+    enforceColoringByClass,
     customColors,
     customSourceColors
 }: {
@@ -46,6 +55,9 @@ export const getImageTileChips = ({
     isSourceVisible: (sourceId: string) => boolean;
     /** Annotation source names by id, for the chips of single sources. */
     sourceNames: Record<string, string>;
+    /** With `enforceColoringByClass`, picks class or source colors for classifications. */
+    multipleSourcesVisible: boolean;
+    enforceColoringByClass: boolean;
     /** The custom label colors, so chip colors follow changes made in the side panel. */
     customColors: CustomColors;
     /** The custom source colors, set in the Annotation Sources panel. */
@@ -57,6 +69,8 @@ export const getImageTileChips = ({
             sample,
             isSourceVisible,
             sourceNames,
+            multipleSourcesVisible,
+            enforceColoringByClass,
             customColors,
             customSourceColors
         })
@@ -79,41 +93,45 @@ export const getAnnotationTileChips = ({
     annotation: AnnotationView;
     /** The custom label colors, so chip colors follow changes made in the side panel. */
     customColors: CustomColors;
-}): TileChip[] => {
-    if (!fields.includes(TILE_FIELD_CLASSES)) return [];
-    const name = annotation.annotation_label.annotation_label_name;
-    return [
-        {
-            id: 'class',
-            kind: 'class',
-            text: name,
-            title: `Class: ${name}`,
-            color: getLabelColor(customColors, name)
-        }
-    ];
-};
+}): TileChip[] =>
+    fields.includes(TILE_FIELD_CLASSES)
+        ? [classChip('class', annotation.annotation_label.annotation_label_name, 1, customColors)]
+        : [];
 
 const getFieldChips = ({
     fieldId,
     sample,
     isSourceVisible,
     sourceNames,
+    multipleSourcesVisible,
+    enforceColoringByClass,
     customColors,
     customSourceColors
-}: {
-    fieldId: string;
-    sample: ImageSample;
-    isSourceVisible: (sourceId: string) => boolean;
-    sourceNames: Record<string, string>;
-    customColors: CustomColors;
-    customSourceColors: CustomColors;
-}): TileChip[] => {
+}: Omit<Parameters<typeof getImageTileChips>[0], 'fields'> & { fieldId: string }): TileChip[] => {
     // A field without a value draws no chip, so tiles without the field stay clean.
+    // The filename is a bar of its own, not a chip.
+    if (fieldId === TILE_FIELD_FILENAME) return [];
     if (fieldId === TILE_FIELD_TAGS) {
         return sample.tags.map((tag) => tagChip(tag));
     }
     if (fieldId === TILE_FIELD_CLASSES) {
         return classChips(sample, isSourceVisible, customColors);
+    }
+    if (fieldId === TILE_FIELD_CLASSIFICATIONS) {
+        // The pills tiles have always shown, with their source and color rules.
+        return getSampleClassificationPills({
+            annotations: sample.annotations,
+            isSourceVisible,
+            multipleSourcesVisible,
+            collectionIdToName: sourceNames,
+            enforceColoringByClass
+        }).map((pill) => ({
+            id: `classification:${pill.id}`,
+            kind: 'class',
+            text: pill.label,
+            title: pill.title,
+            ...getFillColors(pill.colorBySource ? customSourceColors : customColors, pill.colorKey)
+        }));
     }
     const sourceId = getSourceId(fieldId);
     if (sourceId !== undefined) {
@@ -151,13 +169,34 @@ const classChips = (
     const visible = sample.annotations.filter((annotation) =>
         isSourceVisible(annotation.annotation_collection_id)
     );
-    return [...countClasses(visible)].map(([name, count]) => ({
-        id: `class:${name}`,
-        kind: 'class',
-        text: classText(name, count),
-        title: `Class: ${classText(name, count)}`,
-        color: getLabelColor(customColors, name)
-    }));
+    return [...countClasses(visible)].map(([name, count]) =>
+        classChip(`class:${name}`, name, count, customColors)
+    );
+};
+
+const classChip = (
+    id: string,
+    name: string,
+    count: number,
+    customColors: CustomColors
+): TileChip => ({
+    id,
+    kind: 'class',
+    text: classText(name, count),
+    title: `Class: ${classText(name, count)}`,
+    ...getFillColors(customColors, name)
+});
+
+/** The fill and text colors of a class or source name, as the classification pills use them. */
+const getFillColors = (
+    customColors: CustomColors,
+    name: string
+): Pick<TileChip, 'color' | 'textColor'> => {
+    const customColor = customColors[name];
+    const pair = customColor
+        ? getColorPair(hexToRgb(customColor.color), 1)
+        : getDefaultColor(name, 1);
+    return { color: pair.color, textColor: pair.contrastColor };
 };
 
 const sourceChips = (
@@ -175,7 +214,7 @@ const sourceChips = (
         label: sourceName,
         text: classText(name, count),
         title: `Source ${sourceName}: ${classText(name, count)}`,
-        color: customSourceColors[sourceName]?.color ?? getColorBySource(sourceName).color
+        color: getFillColors(customSourceColors, sourceName).color
     }));
 };
 
@@ -183,7 +222,8 @@ const tagChip = (tag: Tag): TileChip => ({
     id: tagTileField(tag.tag_id),
     kind: 'tag',
     text: tag.name,
-    title: `Tag: ${tag.name}`
+    title: `Tag: ${tag.name}`,
+    color: getColorByLabel(tag.name).color
 });
 
 const metadataChip = (fieldId: string, metadata: ImageView['metadata_dict']): TileChip | null => {

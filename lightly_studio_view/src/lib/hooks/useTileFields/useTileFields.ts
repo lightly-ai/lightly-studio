@@ -8,6 +8,10 @@ import { useLocalStorage } from '$lib/hooks/useLocalStorage/useLocalStorage';
  */
 export const TILE_FIELD_CLASSES = 'classes';
 export const TILE_FIELD_TAGS = 'tags';
+/** The classes of the image's classification annotations, the pills tiles have always shown. */
+export const TILE_FIELD_CLASSIFICATIONS = 'classifications';
+/** The filename bar at the bottom of the tile. */
+export const TILE_FIELD_FILENAME = 'filename';
 const TAG_PREFIX = 'tag:';
 const SOURCE_PREFIX = 'source:';
 const METADATA_PREFIX = 'metadata:';
@@ -31,21 +35,16 @@ export const getMetadataKey = (fieldId: string): string | undefined =>
     stripPrefix(fieldId, METADATA_PREFIX);
 
 /** What a field shows; each kind has its own marker on tiles and in the menu. */
-export type TileFieldKind = 'tag' | 'class' | 'source' | 'metadata';
+export type TileFieldKind = 'tag' | 'class' | 'source' | 'metadata' | 'filename';
 
-/** Returns the kind of a field id. */
-export const getTileFieldKind = (fieldId: string): TileFieldKind => {
-    if (fieldId === TILE_FIELD_CLASSES) return 'class';
-    if (getSourceId(fieldId) !== undefined) return 'source';
-    if (fieldId === TILE_FIELD_TAGS || getTagId(fieldId) !== undefined) return 'tag';
-    return 'metadata';
-};
+// Until the user picks fields, tiles show what they showed before the feature: the pills.
+const DEFAULT_TILE_FIELDS = [TILE_FIELD_CLASSIFICATIONS];
 
-/** Returns the fields a collection shows on its tiles. Until the user picks some, none. */
+/** Returns the fields a collection shows on its tiles. Until the user picks some, the pills. */
 export const getCollectionTileFields = (
     all: Record<string, string[]>,
     collectionId: string
-): string[] => all[collectionId] ?? [];
+): string[] => all[collectionId] ?? DEFAULT_TILE_FIELDS;
 
 // Ticked fields per collection id. Kept in the browser, so they survive a reload.
 const tileFields = useLocalStorage<Record<string, string[]>>('tileFields', {});
@@ -72,7 +71,7 @@ export const useTileFields = () => {
 // One feature flags request per app, made when the first caller asks.
 let tileFieldsEnabled: Readable<boolean> | undefined;
 
-/** Whether the backend has switched on the "Show on tiles" feature. */
+/** Whether the backend has switched on the "Show on thumbnails" feature. */
 export const useTileFieldsEnabled = (): Readable<boolean> => {
     tileFieldsEnabled ??= derived(useFeatureFlags().featureFlags, (flags) =>
         flags.includes('tile_fields')

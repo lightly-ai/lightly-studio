@@ -14,6 +14,7 @@
     import { useSelectedAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
     import {
         getCollectionTileFields,
+        TILE_FIELD_FILENAME,
         useTileFields,
         useTileFieldsEnabled
     } from '$lib/hooks/useTileFields/useTileFields';
@@ -84,6 +85,12 @@
     const tileFieldsEnabled = useTileFieldsEnabled();
     const shownTileFields = $derived(
         $tileFieldsEnabled ? getCollectionTileFields($tileFields, collection_id) : []
+    );
+    // With "Show on thumbnails" on, the filename is one of its fields instead of a global setting.
+    const showFilenames = $derived(
+        $tileFieldsEnabled
+            ? shownTileFields.includes(TILE_FIELD_FILENAME)
+            : $showSampleFilenamesStore
     );
 
     const samplesParams = $derived({
@@ -321,7 +328,7 @@
                     {#snippet gridItem({ index, style, width, height })}
                         {#if samples[index]}
                             {#key samples[index].sample_id}
-                                {@const displayTextOnImage = $showSampleFilenamesStore
+                                {@const displayTextOnImage = showFilenames
                                     ? samples[index].file_name
                                     : samples[index].captions?.[0]?.text}
                                 <GridItem

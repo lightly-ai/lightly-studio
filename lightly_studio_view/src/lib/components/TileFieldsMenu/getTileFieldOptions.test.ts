@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-    filterTileFieldGroups,
-    getShowingGroup,
-    getAnnotationTileFieldOptions,
-    getShownTileFields,
-    getTileFieldOptions
-} from './getTileFieldOptions';
+import { filterTileFieldGroups, getShownOptions, getTileFieldOptions } from './getTileFieldOptions';
 
 const tags = [
     { tag_id: 't1', name: 'train' },
@@ -15,52 +9,47 @@ const sources = [
     { id: 's1', name: 'ground_truth' },
     { id: 's2', name: 'model_v1' }
 ];
+const groups = getTileFieldOptions({ tags, sources, metadataKeys: ['night', 'location'] });
 
-const labelsOf = (groups: ReturnType<typeof getTileFieldOptions>) =>
-    groups.map((group) => [group.label, group.options.map((option) => option.label)]);
+const labelsOf = (fieldGroups: ReturnType<typeof getTileFieldOptions>) =>
+    fieldGroups.map((group) => [group.label, group.options.map((option) => option.label)]);
 
 describe('getTileFieldOptions', () => {
-    it('groups tags, annotations and metadata, each led by its "all" row', () => {
-        const groups = getTileFieldOptions({ tags, sources, metadataKeys: ['location'] });
-
+    it('groups the filename, tags, annotations and metadata, each led by its "all" rows', () => {
         expect(labelsOf(groups)).toEqual([
+            ['Image', ['Filename']],
             ['Tags', ['All tags', 'train', 'night_review']],
-            ['Annotations', ['Classes', 'ground_truth', 'model_v1']],
-            ['Metadata', ['location']]
+            ['Annotations', ['Classifications', 'Object classes', 'ground_truth', 'model_v1']],
+            ['Metadata', ['night', 'location']]
         ]);
-        expect(groups.map((group) => group.kind)).toEqual(['tag', 'class', 'metadata']);
-        expect(groups[0].options[0]).toEqual({ id: 'tags', label: 'All tags' });
-        expect(groups[1].options[0]).toEqual({ id: 'classes', label: 'Classes' });
-        expect(groups[0].options[1].id).toBe('tag:t1');
-        expect(groups[1].options[2].id).toBe('source:s2');
-        expect(groups[2].options[0].id).toBe('metadata:location');
+        expect(groups[2].options.map(({ id, kind }) => [id, kind])).toEqual([
+            ['classifications', 'class'],
+            ['classes', 'class'],
+            ['source:s1', 'source'],
+            ['source:s2', 'source']
+        ]);
+        expect(groups[1].options[1]).toEqual({ id: 'tag:t1', label: 'train', kind: 'tag' });
+        expect(groups[3].options[1].id).toBe('metadata:location');
     });
 
-    it('drops the Metadata group when there are no keys but keeps the "all" rows', () => {
-        const groups = getTileFieldOptions({ tags: [], sources: [], metadataKeys: [] });
-
-        expect(labelsOf(groups)).toEqual([
+    it('drops the Metadata group when empty but keeps the "all" rows', () => {
+        expect(labelsOf(getTileFieldOptions({ tags: [], sources: [], metadataKeys: [] }))).toEqual([
+            ['Image', ['Filename']],
             ['Tags', ['All tags']],
-            ['Annotations', ['Classes']]
+            ['Annotations', ['Classifications', 'Object classes']]
         ]);
     });
 });
 
-describe('getShownTileFields', () => {
-    it('keeps the stored fields that still exist, in option order', () => {
-        const groups = getTileFieldOptions({ tags, sources, metadataKeys: ['location'] });
+describe('getShownOptions', () => {
+    it('returns the options of the ids that still exist, in option order', () => {
+        const shown = getShownOptions(['metadata:location', 'tag:gone', 'classes'], groups);
 
-        expect(getShownTileFields(['tag:gone', 'tag:t1'], groups)).toEqual(['tag:t1']);
-        expect(getShownTileFields(['metadata:location', 'classes'], groups)).toEqual([
-            'classes',
-            'metadata:location'
-        ]);
+        expect(shown.map((option) => option.id)).toEqual(['classes', 'metadata:location']);
     });
 });
 
 describe('filterTileFieldGroups', () => {
-    const groups = getTileFieldOptions({ tags, sources, metadataKeys: ['night', 'location'] });
-
     it('keeps options whose name contains the query, in any case, across groups', () => {
         expect(labelsOf(filterTileFieldGroups(groups, ' NIGHT '))).toEqual([
             ['Tags', ['night_review']],
@@ -71,35 +60,5 @@ describe('filterTileFieldGroups', () => {
     it('returns every group for an empty query and none when nothing matches', () => {
         expect(filterTileFieldGroups(groups, '')).toEqual(groups);
         expect(filterTileFieldGroups(groups, 'zebra')).toEqual([]);
-    });
-});
-
-describe('getShowingGroup', () => {
-    const groups = getTileFieldOptions({ tags, sources, metadataKeys: ['location'] });
-
-    it('returns the options of the ids in the given order', () => {
-        const options = getShowingGroup(['metadata:location', 'tag:t1'], groups);
-
-        expect(options.map((option) => option.label)).toEqual(['location', 'train']);
-    });
-
-    it('skips ids that have no option', () => {
-        expect(getShowingGroup(['tag:gone', 'classes'], groups).map((o) => o.id)).toEqual([
-            'classes'
-        ]);
-    });
-});
-
-describe('getAnnotationTileFieldOptions', () => {
-    it('offers the class name in one Annotation group', () => {
-        const groups = getAnnotationTileFieldOptions();
-
-        expect(groups).toEqual([
-            {
-                label: 'Annotation',
-                kind: 'class',
-                options: [{ id: 'classes', label: 'Class name' }]
-            }
-        ]);
     });
 });

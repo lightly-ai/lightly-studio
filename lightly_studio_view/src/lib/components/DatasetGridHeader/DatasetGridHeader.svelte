@@ -9,7 +9,7 @@
     import GridHeaderSelectAllButton from '$lib/components/GridHeaderSelectAllButton/GridHeaderSelectAllButton.svelte';
     import TileFieldsMenu from '$lib/components/TileFieldsMenu/TileFieldsMenu.svelte';
     import {
-        getAnnotationTileFieldOptions,
+        ANNOTATION_TILE_FIELD_OPTIONS,
         getTileFieldOptions
     } from '$lib/components/TileFieldsMenu/getTileFieldOptions';
     import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
@@ -69,7 +69,7 @@
     const { collectionIdToName } = useAnnotationCollectionsFilter();
     const tileFieldGroups = $derived(
         isAnnotations
-            ? getAnnotationTileFieldOptions()
+            ? ANNOTATION_TILE_FIELD_OPTIONS
             : getTileFieldOptions({
                   tags: $tags,
                   sources: Object.entries($collectionIdToName).map(([id, name]) => ({ id, name })),
