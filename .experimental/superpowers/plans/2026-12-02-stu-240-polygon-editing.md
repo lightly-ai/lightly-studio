@@ -317,12 +317,12 @@ Expected: FAIL, modules not found.
   /** `displayed` is `base` with the parts and their box, built once per write, so the displayed list keeps one object per entry. */
   export interface EditedPolygon { base: AnnotationView; parts: PolygonParts; displayed: AnnotationView }
   export const createEditedPolygon: (base: AnnotationView, parts: PolygonParts) => EditedPolygon;
-  export type EditedPolygons = Record<string, EditedPolygon>;   // by annotation ID
+  export type EditedPolygons = Partial<Record<string, EditedPolygon>>;   // by annotation ID
   /** Replaces each annotation whose entry has it as `base` with the entry's `displayed`. Other objects stay the same. */
   export const applyEditedPolygons: (annotations: AnnotationView[], edited: EditedPolygons) => AnnotationView[];
   ```
   The hook has one private `write(annotationId, parts, options)`, the only code that sends polygon parts:
-  1. `id = annotationIds.resolve(annotationId)`. If `getAnnotations()` has that ID, set `editedPolygons[id] = createEditedPolygon(<that object>, parts)`, so the displayed list shows the parts at once. An annotation that is not shown (an undo after a sample change) gets no entry.
+  1. `id = annotationIds.resolve(annotationId)`. If `getAnnotations()` has that ID, set `editedPolygons[id] = createEditedPolygon(<that object>, parts)`, so the displayed list shows the parts at once. An annotation that is not shown (an undo after a sample change) gets no entry, and its old entry is dropped: the cache can still hold that entry's `base`, which would show the old parts again.
   2. `updateAnnotations([{ annotation_id: id, collection_id, polygons: parts }], collectionId, options)`, then `refetch()`.
   3. On error: if the entry is still the one this write set (same object), put back its fallback, or drop it if there is none. Then rethrow. A write's fallback is the entry it replaced; when that entry's own write fails first, the fallback becomes that write's fallback. So two overlapping writes that both fail never show parts the server rejected: the fallback holds the last parts that reached the server, which the cache may not have yet.
 
@@ -339,6 +339,7 @@ Expected: FAIL, modules not found.
   - `undo records the previous parts and sends them with HISTORY_REQUEST` — run the undo of the added action: `editedPolygons['a'].parts` is `previous`, with the same `base`.
   - `undo targets the current ID after the annotation was re-created` (`annotationIds.replace('a', 'b')` → `annotation_id: 'b'`).
   - `a write for an annotation that is not shown records nothing`.
+  - `an undo for an annotation that is no longer shown drops its entry`.
   - `editedPolygon.test.ts`: `createEditedPolygon` sets the parts and the box that contains them; `applyEditedPolygons` returns the entry's `displayed` for an annotation that is its `base` (the same object on each call, so a refetch that changes nothing does not redraw the polygon), ignores the entry for a new object with the same ID (refetch), and keeps the other objects.
 - [ ] **Step 2: Run to verify they fail** — `npx vitest run src/lib/hooks/usePolygonSave/usePolygonSave.test.ts`
 - [ ] **Step 3: Implement.**

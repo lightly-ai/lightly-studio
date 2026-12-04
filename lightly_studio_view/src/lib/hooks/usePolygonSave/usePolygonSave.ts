@@ -65,7 +65,16 @@ export function usePolygonSave({
 
     const recordParts = (annotationId: string, parts: PolygonParts) => {
         const base = getAnnotations().find((annotation) => annotation.sample_id === annotationId);
-        if (!base) return undefined;
+        if (!base) {
+            // The cache can still hold the old entry's base, which would show the old parts again.
+            editedPolygons.update((entries) => {
+                if (!entries[annotationId]) return entries;
+                const kept = { ...entries };
+                delete kept[annotationId];
+                return kept;
+            });
+            return undefined;
+        }
         const entry = createEditedPolygon(base, parts);
         editedPolygons.update((entries) => ({ ...entries, [annotationId]: entry }));
         return entry;

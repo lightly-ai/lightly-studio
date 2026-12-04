@@ -230,4 +230,15 @@ describe('usePolygonSave', () => {
         expect(updateAnnotations).toHaveBeenCalledOnce();
         expect(get(editedPolygons)).toEqual({});
     });
+
+    it('an undo for an annotation that is no longer shown drops its entry', async () => {
+        const annotations = [shownAnnotation];
+        const { save, editedPolygons } = setUp(annotations);
+        await save({ annotationId: 'a', previous, next, edit: 'move_vertex' });
+        annotations.length = 0;
+
+        await getAddedAction().execute();
+
+        expect(get(editedPolygons)).toEqual({});
+    });
 });
