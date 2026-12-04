@@ -198,19 +198,26 @@ describe('Grid', () => {
         it('does not scroll the grid at its edge', async () => {
             render(GridWithItemsTestWrapper, { props: defaultProps });
             getTile(0).focus();
+            // The virtual grid sets its scroll position on mount.
+            vi.mocked(Element.prototype.scrollTo).mockClear();
 
             const isNotPrevented = await fireEvent.keyDown(getTile(0), { key: 'ArrowUp' });
 
             expect(isNotPrevented).toBe(false);
             expect(getTile(0)).toHaveFocus();
+            expect(Element.prototype.scrollTo).not.toHaveBeenCalled();
         });
 
         it('ignores arrow keys with a modifier key', async () => {
             render(GridWithItemsTestWrapper, { props: defaultProps });
             getTile(0).focus();
 
-            await fireEvent.keyDown(getTile(0), { key: 'ArrowRight', shiftKey: true });
+            const isNotPrevented = await fireEvent.keyDown(getTile(0), {
+                key: 'ArrowRight',
+                shiftKey: true
+            });
 
+            expect(isNotPrevented).toBe(true);
             expect(getTile(0)).toHaveFocus();
         });
 
