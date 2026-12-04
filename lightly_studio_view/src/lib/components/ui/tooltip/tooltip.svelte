@@ -26,7 +26,10 @@
         children: Snippet;
     } = $props();
 
+    const tooltipId = $props.id();
     let showTooltip = $state(false);
+    // The wrapped control that has the focus, when it is not the wrapper itself.
+    let focusedControl = $state<HTMLElement | null>(null);
     let triggerRect: DOMRect | null = $state(null);
     let triggerElement: HTMLElement;
 
@@ -104,20 +107,39 @@
             window.removeEventListener('scroll', handleWindowChange, true);
         };
     });
+
+    // With noTriggerRole, the wrapped control has the focus, so it gets the description while the
+    // tooltip shows. Other descriptions of the control stay, as in useToolbarTooltip.
+    $effect(() => {
+        const control = focusedControl;
+        if (!noTriggerRole || !showTooltip || !content || !control) return;
+        const previous = control.getAttribute('aria-describedby');
+        control.setAttribute('aria-describedby', previous ? `${previous} ${tooltipId}` : tooltipId);
+        return () => {
+            if (previous === null) control.removeAttribute('aria-describedby');
+            else control.setAttribute('aria-describedby', previous);
+        };
+    });
 </script>
 
 <div
     class={cn('relative inline-block', triggerClass)}
     onmouseenter={showTooltipHandler}
     onmouseleave={hideTooltipHandler}
-    onfocusin={showTooltipHandler}
-    onfocusout={hideTooltipHandler}
+    onfocusin={(event) => {
+        focusedControl = event.target === triggerElement ? null : (event.target as HTMLElement);
+        showTooltipHandler();
+    }}
+    onfocusout={() => {
+        focusedControl = null;
+        hideTooltipHandler();
+    }}
     onkeydown={(e) => e.key === 'Escape' && hideTooltipHandler()}
     bind:this={triggerElement}
     tabindex={triggerTabIndex ?? (content && !noTriggerRole ? 0 : undefined)}
     role={content && !noTriggerRole ? 'button' : undefined}
     aria-label={ariaLabel}
-    aria-describedby={showTooltip && content ? 'tooltip' : undefined}
+    aria-describedby={showTooltip && content ? tooltipId : undefined}
 >
     {@render children()}
 
@@ -135,7 +157,7 @@
                 duration: 200
             }}
             role="tooltip"
-            id="tooltip"
+            id={tooltipId}
         >
             {content}
         </div>

@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - BREAKING: Python SDK: The annotations of `sample.annotations` no longer have `annotation_base`, `inner` and `get_object_session()`. Use `annotation.annotation_id` to get the annotation ID, and `annotation.start_time_s` and `annotation.end_time_s` to get the time range of a video annotation.
 
 ### Fixed
+- Reach the image grid with far fewer Tab presses. Each filter list in the sidebar, such as the annotation classes, is now one Tab stop: use the arrow keys to move between its rows and the buttons in a row.
 - The video frame details page has the same spacing and background as the image details page.
 - Video annotations stay visible when you switch the video player to fullscreen.
 - Numeric metadata filters display up to three decimal places. Focus a minimum or maximum field to see and edit its exact value.
