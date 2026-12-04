@@ -6,12 +6,15 @@ import contextlib
 import logging
 import warnings
 from abc import ABC, abstractmethod
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Any, Generic, Self, TypeVar
 from uuid import UUID
 
+import numpy as np
+from numpy.typing import ArrayLike
 from sqlmodel import Session
 
+from lightly_studio.analytics import tracking
 from lightly_studio.core import sample_writes
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.dataset_query.match_expression import MatchExpression
@@ -236,6 +239,63 @@ class Dataset(Generic[T], ABC):
             ```
         """
         active_transport.get_transport().metadata.update(sample_metadata=sample_metadata)
+
+    def add_embeddings(
+        self,
+        sample_ids: Sequence[UUID],
+        embeddings: ArrayLike,
+        embedding_model_name: str,
+    ) -> None:
+        """Add embeddings that you computed, for example with your own embedding model.
+
+        Use the embeddings in sampling and similarity with `embedding_model_name`, for example
+        `dataset.compute_typicality_metadata(embedding_model_name="my_model")`. The default
+        embedding model of the dataset does not change. A sample that already has an embedding
+        of the embedding model keeps it, and a warning gives the number of these samples.
+
+        N is the number of samples and D is the dimension of the embeddings.
+
+        Args:
+            sample_ids: The N samples of the dataset, one for each row of `embeddings`.
+            embeddings: The embeddings of shape (N, D) as an array-like, for example a NumPy
+                array, a detached CPU tensor or a list of lists.
+            embedding_model_name: The name of the embedding model. If the dataset has no
+                embedding model with this name, it is created with the dimension of
+                `embeddings`. It must not be the name of an embedding model that an embedder
+                computes, for example a built-in model.
+
+        Raises:
+            ValueError: If `embeddings` is not a 2-D array of finite numbers with one row for
+                each sample, a row is a zero vector, a sample ID is not unique, a sample is not
+                in the dataset, an embedder computes the embedding model, or the embedding
+                model has a different dimension.
+
+        Example:
+            ```python
+            samples = list(dataset)
+            embeddings = np.array([my_model.embed(sample.file_path_abs) for sample in samples])
+            dataset.add_embeddings(
+                sample_ids=[sample.sample_id for sample in samples],
+                embeddings=embeddings,
+                embedding_model_name="my_model",
+            )
+            dataset.compute_typicality_metadata(embedding_model_name="my_model")
+            ```
+        """
+        active_transport.get_transport().embeddings.add(
+            collection_id=self.collection_id,
+            embedding_model_name=embedding_model_name,
+            sample_ids=sample_ids,
+            embeddings=np.asarray(embeddings),
+        )
+        tracking.track(
+            event=tracking.EMBEDDINGS_ADDED,
+            properties={
+                "source": "sdk",
+                "sample_count": len(sample_ids),
+                "remote": active_transport.is_remote(),
+            },
+        )
 
     @contextlib.contextmanager
     def batch(self) -> Iterator[None]:
