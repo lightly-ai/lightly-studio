@@ -22,6 +22,7 @@
         activeTool?: Domain.WorkspaceTool;
         isEditingMode?: boolean;
         cameraMode?: Domain.CameraMode;
+        isActive?: () => boolean;
         groundPlaneBounds: Domain.Bounds3;
         pointBatch?: PointBatch;
         tick?: number;
@@ -45,6 +46,7 @@
         activeTool = 'select',
         isEditingMode = false,
         cameraMode = 'perspective',
+        isActive = () => false,
         groundPlaneBounds,
         pointBatch,
         tick,
@@ -72,6 +74,7 @@
         activeTool,
         isEditingMode,
         cameraMode,
+        isActive,
         hoverTracker,
         selectedAnnotationId,
         hoveredAnnotationId,

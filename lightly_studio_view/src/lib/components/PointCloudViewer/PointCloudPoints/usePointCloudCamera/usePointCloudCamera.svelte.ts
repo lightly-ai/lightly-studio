@@ -26,9 +26,12 @@ export function usePointCloudCamera(
     const fitKey = $derived(getOptions().fitKey ?? '');
     const cameraMode = $derived(getOptions().cameraMode ?? 'perspective');
     const cameraCuboid = $derived(getOptions().cameraCuboid);
-    // Refit only for a new selection; edits move inactive views along with the cuboid.
+    // Refit only for a new selection. Each tick has its own annotation IDs, so the key uses the
+    // track: on another tick of the same track, the views follow the cuboid instead.
     const cuboidFrameKey = $derived(
-        cameraCuboid ? JSON.stringify([cameraCuboid.id, cameraCuboid.frameId]) : undefined
+        cameraCuboid
+            ? JSON.stringify([cameraCuboid.trackId ?? cameraCuboid.id, cameraCuboid.frameId])
+            : undefined
     );
     const isScaleSource = $derived(getOptions().isScaleSource ?? false);
     const viewState = $derived(getOptions().viewState);
@@ -138,18 +141,18 @@ export function usePointCloudCamera(
         });
     });
 
-    // The edited view stays put under the pointer; sibling views follow the saved pose.
+    // The edited view stays put under the pointer. Sibling views follow the saved pose, and all
+    // views follow the cuboid of the track to another tick.
     $effect(() => {
         const cuboid = cameraCuboid;
         if (!cuboid || cameraMode === 'perspective') return;
         untrack(() => {
             const previous = followedCuboid;
-            if (!previous || previous.id !== cuboid.id || cuboidFrameKey !== fittedCuboidFrameKey)
-                return;
+            if (!previous || cuboidFrameKey !== fittedCuboidFrameKey) return;
             followedCuboid = cuboid;
-            if (getOptions().isActive?.() || !(camera instanceof OrthographicCamera) || !controls)
-                return;
-            followCuboidWithCamera(camera, controls, previous, cuboid);
+            const isEditedInThisView = previous.id === cuboid.id && getOptions().isActive?.();
+            if (isEditedInThisView || !(camera instanceof OrthographicCamera) || !controls) return;
+            followCuboidWithCamera(camera, controls, cameraMode, previous, cuboid);
             invalidate();
         });
     });
