@@ -25,8 +25,10 @@ const tabStops = (container: HTMLElement) =>
         (control) => control.textContent
     );
 
-const press = (key: string) =>
-    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+const press = (key: string, modifiers: KeyboardEventInit = {}) =>
+    document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, ...modifiers })
+    );
 
 // The MutationObserver callback runs as a microtask.
 const flushMutations = () => Promise.resolve();
@@ -113,6 +115,27 @@ describe('rovingFocus', () => {
         await flushMutations();
 
         expect(button('d1').tabIndex).toBe(-1);
+        expect(tabStops(container)).toEqual(['a1']);
+    });
+
+    it('leaves arrow keys with Alt, Ctrl or Meta to the browser', () => {
+        setUp();
+        button('a2').focus();
+
+        press('ArrowLeft', { altKey: true });
+        press('ArrowDown', { ctrlKey: true });
+        press('ArrowRight', { metaKey: true });
+
+        expect(document.activeElement).toBe(button('a2'));
+    });
+
+    it('moves the Tab stop to the first control when the Tab stop becomes disabled', async () => {
+        const container = setUp();
+        button('c2').focus();
+
+        button('c2').disabled = true;
+        await flushMutations();
+
         expect(tabStops(container)).toEqual(['a1']);
     });
 });

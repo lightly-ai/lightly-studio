@@ -25,6 +25,7 @@
             ? 'Deselect all samples in the current view.'
             : 'Select all samples in the current view.'
     );
+    const descriptionId = $props.id();
 </script>
 
 <Tooltip content={tooltipContent} position="top" triggerClass="inline-flex" noTriggerRole>
@@ -35,7 +36,10 @@
             onCheckedChange={handleCheckedChange}
             data-testid="select-all-button"
             aria-label={checked ? 'Deselect all' : 'Select all'}
+            aria-describedby={descriptionId}
         />
+        <!-- The tooltip shows only on hover or focus, so screen readers read the scope here. -->
+        <span id={descriptionId} class="sr-only">{tooltipContent}</span>
         {#if !compact}
             <Label
                 for="select-all-checkbox"

@@ -21,7 +21,8 @@ export const rovingFocus = (container: HTMLElement) => {
             lastFocusedControl && controls.includes(lastFocusedControl)
                 ? lastFocusedControl
                 : controls[0];
-        for (const control of controls) {
+        // Disabled controls also get -1, so they are no second Tab stop when enabled again.
+        for (const control of getRows(container).flatMap(getRowControls)) {
             control.tabIndex = control === tabStop ? 0 : -1;
         }
     };
@@ -36,6 +37,8 @@ export const rovingFocus = (container: HTMLElement) => {
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
+        // Keep browser shortcuts such as Alt+ArrowLeft (Back).
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
         const grid = getControlGrid(container);
         const rowIndex = grid.findIndex((row) => row.includes(event.target as HTMLElement));
         if (rowIndex === -1) return;
@@ -46,9 +49,15 @@ export const rovingFocus = (container: HTMLElement) => {
         nextControl.focus();
     };
 
-    // Rows come and go with search and paging, and a row can swap its controls.
+    // Rows come and go with search and paging, a row can swap its controls, and a control can
+    // become disabled. The filter leaves out `tabindex`, so the writes of setTabStop do not loop.
     const observer = new MutationObserver(setTabStop);
-    observer.observe(container, { childList: true, subtree: true });
+    observer.observe(container, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['disabled', 'hidden', 'aria-hidden']
+    });
     container.addEventListener('focusin', handleFocusIn);
     container.addEventListener('keydown', handleKeyDown);
     setTabStop();
@@ -62,10 +71,15 @@ export const rovingFocus = (container: HTMLElement) => {
     };
 };
 
+const getRows = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll<HTMLElement>(ROW_SELECTOR));
+
+const getRowControls = (row: HTMLElement) =>
+    Array.from(row.querySelectorAll<HTMLElement>(CONTROL_SELECTOR));
+
 const getControlGrid = (container: HTMLElement): ControlGrid =>
-    Array.from(container.querySelectorAll<HTMLElement>(ROW_SELECTOR))
-        .map((row) => Array.from(row.querySelectorAll<HTMLElement>(CONTROL_SELECTOR)))
-        .map((controls) => controls.filter(isFocusable))
+    getRows(container)
+        .map((row) => getRowControls(row).filter(isFocusable))
         .filter((controls) => controls.length > 0);
 
 const isFocusable = (control: HTMLElement) =>
