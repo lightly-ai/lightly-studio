@@ -65,6 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The mask brush and eraser paint exact pixels with hard edges, and no longer leave blurry or partly erased pixels in the mask.
 - Python SDK: `dataset.update_metadata()` no longer fails when a sample ID is in the list more than once. The metadata of all entries is merged.
 - Annotation source colors that you pick stay after a page refresh. Each browser keeps its own colors.
+- In the sample, annotation, group and video grids, the arrow keys move the focus between tiles. A grid is now one Tab stop.
 
 ### Security
 - The GUI server no longer has an endpoint that sets cloud storage credentials without authentication.

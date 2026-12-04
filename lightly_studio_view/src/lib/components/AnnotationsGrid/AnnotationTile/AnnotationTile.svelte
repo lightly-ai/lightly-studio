@@ -81,6 +81,7 @@
         {height}
         {style}
         dataTestId="annotation-grid-item"
+        dataIndex={index}
         tag={false}
         ariaLabel={`Edit annotation: ${annotationId}`}
         {dragData}
@@ -93,7 +94,6 @@
             data-annotation-id={annotationId}
             data-annotation-index={index}
             data-sample-id={annotation.annotation.parent_sample_id}
-            data-index={index}
         >
             {#if canShowSelectionOverlay && selected}
                 <div class="pointer-events-none absolute right-2 top-1.5 z-10" inert>
