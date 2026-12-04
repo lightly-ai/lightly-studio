@@ -73,10 +73,11 @@
     }
 
     // With noTriggerRole, the wrapped control takes the focus, so it needs the description.
-    // The description text is always in the DOM, so screen readers find it on focus.
+    // The description is always in the DOM, also while empty. So screen readers find it on focus,
+    // and it stays linked when the content changes while the control has the focus.
     function describeFocusedControl(event: FocusEvent) {
         const control = event.target as HTMLElement;
-        if (!noTriggerRole || !content || control.hasAttribute('aria-describedby')) return;
+        if (!noTriggerRole || control.hasAttribute('aria-describedby')) return;
         control.setAttribute('aria-describedby', descriptionId);
     }
 
@@ -132,7 +133,7 @@
     aria-describedby={showTooltip && content && !noTriggerRole ? 'tooltip' : undefined}
 >
     {@render children()}
-    {#if noTriggerRole && content}
+    {#if noTriggerRole}
         <span id={descriptionId} class="sr-only">{content}</span>
     {/if}
 

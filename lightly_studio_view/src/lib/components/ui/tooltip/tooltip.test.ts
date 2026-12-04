@@ -3,9 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import TooltipTestWrapper from './TooltipTestWrapper.test.svelte';
 
+const CONTENT = 'Increase thumbnail size';
+
 describe('Tooltip', () => {
     it('adds a Tab stop around content that cannot take the focus', async () => {
-        render(TooltipTestWrapper, { noTriggerRole: false });
+        render(TooltipTestWrapper, { noTriggerRole: false, content: CONTENT });
 
         await userEvent.tab();
 
@@ -13,12 +15,23 @@ describe('Tooltip', () => {
     });
 
     it('describes the wrapped control when the control takes the focus', async () => {
-        render(TooltipTestWrapper, { noTriggerRole: true });
+        render(TooltipTestWrapper, { noTriggerRole: true, content: CONTENT });
 
         await userEvent.tab();
 
         const control = screen.getByRole('button', { name: 'Zoom in' });
         expect(control).toHaveFocus();
-        expect(control).toHaveAccessibleDescription('Increase thumbnail size');
+        expect(control).toHaveAccessibleDescription(CONTENT);
+    });
+
+    it('describes the focused control when the content is set later', async () => {
+        const { rerender } = render(TooltipTestWrapper, { noTriggerRole: true, content: '' });
+        await userEvent.tab();
+
+        await rerender({ content: CONTENT });
+
+        expect(screen.getByRole('button', { name: 'Zoom in' })).toHaveAccessibleDescription(
+            CONTENT
+        );
     });
 });

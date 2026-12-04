@@ -1,9 +1,13 @@
 <script lang="ts">
     import Tooltip from './tooltip.svelte';
 
-    let { noTriggerRole }: { noTriggerRole: boolean } = $props();
+    let { noTriggerRole, content }: { noTriggerRole: boolean; content: string } = $props();
 </script>
 
-<Tooltip content="Increase thumbnail size" {noTriggerRole}>
-    <button type="button" aria-label="Zoom in">+</button>
+<Tooltip {content} {noTriggerRole}>
+    {#if noTriggerRole}
+        <button type="button" aria-label="Zoom in">+</button>
+    {:else}
+        <span>Thumbnail size</span>
+    {/if}
 </Tooltip>
