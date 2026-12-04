@@ -72,6 +72,7 @@ export { getBrushCursor, useSegmentationMaskPreview } from '$lib/hooks/useSegmen
 export { useCreateSampling } from '$lib/hooks/useCreateSampling/useCreateSampling';
 export { useCreateAnnotation } from '$lib/hooks/useCreateAnnotation/useCreateAnnotation';
 export { useUpdateAnnotationsMutation } from '$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
+export { usePolygonSave, type PolygonEditKind } from '$lib/hooks/usePolygonSave/usePolygonSave';
 export { useUpdateTrackMutation } from '$lib/hooks/useUpdateTrackMutation/useUpdateTrackMutation.svelte';
 export {
     AnnotationClassNotAvailableError,
