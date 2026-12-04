@@ -24,15 +24,15 @@ const createCallbacks = (getParts: () => PolygonParts = () => START_PARTS) => ({
 type Listener = (event: unknown) => void;
 
 // Calls the registered listeners directly, as d3 would with a real pointer.
-const fire = <Element extends SVGElement>(
-    behavior: DragBehavior<Element, unknown, unknown>,
+const fire = <HandleElement extends SVGElement>(
+    behavior: DragBehavior<HandleElement, unknown, unknown>,
     type: string,
     x: number,
     y: number
 ) => (behavior.on(type) as Listener)({ x, y, subject: { x: 10, y: 10 } });
 
-const runDrag = <Element extends SVGElement>(
-    behavior: DragBehavior<Element, unknown, unknown>,
+const runDrag = <HandleElement extends SVGElement>(
+    behavior: DragBehavior<HandleElement, unknown, unknown>,
     positions: Array<[number, number]>
 ) => {
     fire(behavior, 'start', 10, 10);

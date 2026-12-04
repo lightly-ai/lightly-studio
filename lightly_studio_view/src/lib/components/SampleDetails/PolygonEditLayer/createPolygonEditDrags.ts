@@ -22,7 +22,7 @@ export interface PolygonDragCallbacks {
     onEnd: () => void;
 }
 
-interface DragEvent {
+interface PolygonDragEvent {
     x: number;
     y: number;
     subject: { x: number; y: number };
@@ -30,29 +30,29 @@ interface DragEvent {
 
 interface DragGesture {
     /** Returns the parts for the pointer position, computed from the parts at the drag start. */
-    computeParts: (startParts: PolygonParts, event: DragEvent) => PolygonParts;
+    computeParts: (startParts: PolygonParts, event: PolygonDragEvent) => PolygonParts;
     edit: PolygonEditKind;
     /** Runs at the end instead of onCommit when nothing changed. */
     onUnchanged?: () => void;
     callbacks: PolygonDragCallbacks;
 }
 
-const createEditDrag = <Element extends SVGElement>({
+const createEditDrag = <HandleElement extends SVGElement>({
     computeParts,
     edit,
     onUnchanged,
     callbacks
-}: DragGesture): DragBehavior<Element, unknown, unknown> => {
+}: DragGesture): DragBehavior<HandleElement, unknown, unknown> => {
     let startParts: PolygonParts;
     let latestParts: PolygonParts | null = null;
 
-    return drag<Element, unknown>()
+    return drag<HandleElement, unknown>()
         .on('start', () => {
             startParts = callbacks.getParts();
             latestParts = null;
             callbacks.onStart();
         })
-        .on('drag', (event: DragEvent) => {
+        .on('drag', (event: PolygonDragEvent) => {
             latestParts = computeParts(startParts, event);
             callbacks.onPreview(latestParts);
         })
@@ -119,7 +119,7 @@ export const createFillDrag = (
             )
     });
 
-const toPoint = (event: DragEvent): PolygonPoint => [event.x, event.y];
+const toPoint = (event: PolygonDragEvent): PolygonPoint => [event.x, event.y];
 
 const arePartsEqual = (first: PolygonParts, second: PolygonParts): boolean =>
     JSON.stringify(first) === JSON.stringify(second);
