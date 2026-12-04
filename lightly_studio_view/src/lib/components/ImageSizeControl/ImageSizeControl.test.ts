@@ -84,4 +84,15 @@ describe('ImageSizeControl', () => {
         await user.hover(screen.getByLabelText('Zoom in'));
         expect(screen.getByRole('tooltip')).toHaveTextContent('Increase thumbnail size');
     });
+
+    it('has one Tab stop for each control', async () => {
+        render(ImageSizeControl);
+
+        await userEvent.tab();
+        expect(screen.getByLabelText('Zoom out')).toHaveFocus();
+        await userEvent.tab();
+        expect(screen.getByRole('slider')).toHaveFocus();
+        await userEvent.tab();
+        expect(screen.getByLabelText('Zoom in')).toHaveFocus();
+    });
 });

@@ -32,6 +32,7 @@
             position="left"
             triggerClass="w-full"
             class="w-max"
+            noTriggerRole
         >
             <button
                 class={cn(
@@ -56,6 +57,7 @@
             position="left"
             triggerClass="w-full"
             class="w-max"
+            noTriggerRole
         >
             <button
                 class={cn(
@@ -80,6 +82,7 @@
             position="left"
             triggerClass="w-full"
             class="w-max"
+            noTriggerRole
         >
             <button
                 class={cn(
@@ -104,6 +107,7 @@
             position="left"
             triggerClass="w-full"
             class="w-max"
+            noTriggerRole
         >
             <button
                 class={cn(

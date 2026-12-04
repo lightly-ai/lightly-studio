@@ -42,7 +42,7 @@
     class:space-x-2={!compact}
     class:space-x-4={compact}
 >
-    <Tooltip content="Decrease thumbnail size" position="top">
+    <Tooltip content="Decrease thumbnail size" position="top" noTriggerRole>
         <button
             onclick={zoomOut}
             disabled={width >= max}
@@ -54,7 +54,12 @@
     </Tooltip>
 
     {#if !compact}
-        <Tooltip content="Adjust thumbnail size" position="top" triggerClass="flex flex-1">
+        <Tooltip
+            content="Adjust thumbnail size"
+            position="top"
+            triggerClass="flex flex-1"
+            noTriggerRole
+        >
             <Slider
                 type="multiple"
                 class="w-full flex-1"
@@ -67,7 +72,7 @@
         </Tooltip>
     {/if}
 
-    <Tooltip content="Increase thumbnail size" position="top">
+    <Tooltip content="Increase thumbnail size" position="top" noTriggerRole>
         <button
             onclick={zoomIn}
             disabled={width <= min}

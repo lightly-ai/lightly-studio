@@ -187,4 +187,17 @@ describe('FilterList', () => {
 
         expect(onSelectionChange).toHaveBeenCalledWith(['id-0', 'id-1', 'id-2']);
     });
+
+    it('makes the rows one Tab stop and moves between them with the arrow keys', async () => {
+        renderList({ items: makeItems(3), showSearch: false });
+        screen.getByRole('button', { name: 'Clear' }).focus();
+
+        await userEvent.tab();
+        expect(screen.getByRole('checkbox', { name: 'Item 0' })).toHaveFocus();
+        await userEvent.keyboard('{ArrowDown}');
+        expect(screen.getByRole('checkbox', { name: 'Item 1' })).toHaveFocus();
+        await userEvent.tab({ shift: true });
+        await userEvent.tab();
+        expect(screen.getByRole('checkbox', { name: 'Item 1' })).toHaveFocus();
+    });
 });
