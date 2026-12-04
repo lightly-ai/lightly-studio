@@ -27,7 +27,9 @@ const mocks = vi.hoisted(() => ({
     openFirstSampleHandler: undefined as (() => void) | undefined,
     cleanupOnboarding: vi.fn(),
     dispatchOpeningSample: vi.fn(),
-    imagesQueryParams: undefined as unknown
+    imagesQueryParams: undefined as unknown,
+    tagsSelected: null as unknown as Writable<Set<string>>,
+    annotationLabelIds: null as unknown as Writable<string[]>
 }));
 
 vi.mock('$app/navigation', () => ({ goto: mocks.goto }));
@@ -97,16 +99,18 @@ vi.mock('$lib/hooks/useSettings', async () => {
 
 vi.mock('$lib/hooks/useAnnotationsFilter/useAnnotationsFilter', async () => {
     const { writable } = await import('svelte/store');
+    mocks.annotationLabelIds = writable<string[]>([]);
     return {
         useSelectedAnnotationsFilter: () => ({
-            selectedAnnotationFilterIdsArray: writable<string[]>([])
+            selectedAnnotationFilterIdsArray: mocks.annotationLabelIds
         })
     };
 });
 
 vi.mock('$lib/hooks/useTags/useTags', async () => {
     const { writable } = await import('svelte/store');
-    return { useTags: () => ({ tagsSelected: writable(new Set<string>()) }) };
+    mocks.tagsSelected = writable(new Set<string>());
+    return { useTags: () => ({ tagsSelected: mocks.tagsSelected }) };
 });
 
 vi.mock('$lib/hooks/useImagesInfinite/useImagesInfinite', () => ({
@@ -206,6 +210,8 @@ describe('Images', () => {
         mocks.selectedSampleIds.set(new Set());
         mocks.filterParams.set({});
         mocks.imagesQueryParams = undefined;
+        mocks.tagsSelected.set(new Set());
+        mocks.annotationLabelIds.set([]);
     });
 
     it('renders one tile for each image and reports the image count', async () => {
@@ -305,10 +311,20 @@ describe('Images', () => {
     });
 
     it('sends the local filters to the global filters', () => {
+        mocks.tagsSelected.set(new Set(['tag-1']));
+        mocks.annotationLabelIds.set(['label-1']);
+
         renderImages();
 
         expect(mocks.updateFilterParams).toHaveBeenCalledWith(
-            expect.objectContaining({ collection_id: COLLECTION_ID, mode: 'normal' })
+            expect.objectContaining({
+                collection_id: COLLECTION_ID,
+                mode: 'normal',
+                filters: expect.objectContaining({
+                    tag_ids: ['tag-1'],
+                    annotation_label_ids: ['label-1']
+                })
+            })
         );
     });
 
