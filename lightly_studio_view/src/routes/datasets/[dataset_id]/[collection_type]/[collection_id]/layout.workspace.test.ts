@@ -8,6 +8,7 @@ import '@testing-library/jest-dom';
 import { APP_ROUTES } from '$lib/routes';
 import type { PanelType } from '$lib/hooks/useGlobalStorage';
 import {
+    setAnnotationSourceDataset,
     useImageAnnotationCounts,
     useImageAnnotationCountsBySampleTags,
     useMcapSequenceAnnotationCounts,
@@ -209,6 +210,7 @@ vi.mock('$lib/hooks', async () => ({
     useTrackSampleInspected: vi.fn(),
     useSeedAnnotationSourceFilter: vi.fn(),
     setAnnotationClasses: vi.fn(),
+    setAnnotationSourceDataset: vi.fn(),
     useUnannotatedSampleCount: vi.fn(() => ({ data: undefined })),
     useUnannotatedSamplesFilter: vi.fn(() => ({ scopeToCollection: vi.fn() })),
     useImageAnnotationCountsBySampleTags: vi.fn(() => ({
@@ -455,6 +457,27 @@ const defaultProps = {
 };
 
 // Collection-grid workspace rendering
+
+describe('annotation source colors', () => {
+    it('loads the source colors of the dataset of the collection', async () => {
+        setPageRoute(APP_ROUTES.images);
+        render(LayoutWorkspaceTestWrapper, {
+            props: {
+                data: {
+                    ...defaultProps.data,
+                    // Not the route's dataset_id param: the effect must use the collection.
+                    collection: {
+                        ...defaultProps.data.collection,
+                        dataset_id: 'collection-dataset-id'
+                    }
+                }
+            }
+        });
+        await tick();
+
+        expect(setAnnotationSourceDataset).toHaveBeenCalledWith('collection-dataset-id');
+    });
+});
 
 describe('+layout.svelte collection-grid workspace', () => {
     it('shows the caption count in the footer on the captions route', async () => {

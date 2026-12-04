@@ -29,6 +29,7 @@
     import { useHideAnnotations } from '$lib/hooks/useHideAnnotations';
     import {
         setAnnotationClasses,
+        setAnnotationSourceDataset,
         useMcapSequenceAnnotationCounts,
         useMcapSequenceFilters,
         useUnannotatedSampleCount,
@@ -352,6 +353,7 @@
     const annotationLabelsData = $derived(annotationLabelsQuery?.data);
     // The route param is the root collection ID; classes point to the dataset table.
     $effect(() => setAnnotationClasses(collection.dataset_id, annotationLabelsData ?? []));
+    $effect(() => setAnnotationSourceDataset(collection.dataset_id));
     const annotationLabelsStore = toStore(() => annotationLabelsData);
 
     // Initialize annotation filter hook (must be before annotationCounts to avoid init-order crash)
