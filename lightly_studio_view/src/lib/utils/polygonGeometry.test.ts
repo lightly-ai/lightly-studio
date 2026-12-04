@@ -80,7 +80,13 @@ describe('polygonGeometry', () => {
         ]);
     });
     it('translateParts moves only the given part', () => {
-        expect(translateParts([square[0], triangle], 1, [1, 1], bounds)[0]).toBe(square[0]);
+        const [unmoved, moved] = translateParts([square[0], triangle], 1, [1, 1], bounds);
+        expect(unmoved).toBe(square[0]);
+        expect(moved).toEqual([
+            [21, 21],
+            [31, 21],
+            [26, 31]
+        ]);
     });
     it('deleteVertex removes a triangle part, and null for the last part', () => {
         expect(deleteVertex([square[0], triangle], 1, 0)).toEqual([square[0]]);

@@ -5,10 +5,7 @@ import { MIN_POLYGON_PART_VERTICES } from './normalizePolygonWinding';
 export type PolygonParts = NonNullable<AnnotationUpdateInput['polygons']>;
 export type PolygonPoint = PolygonParts[number][number];
 
-export interface ImageBounds {
-    width: number;
-    height: number;
-}
+export type ImageBounds = Pick<BoundingBox, 'width' | 'height'>;
 
 export const clampPoint = ([x, y]: PolygonPoint, bounds: ImageBounds): PolygonPoint => [
     clamp(x, 0, bounds.width),
@@ -16,17 +13,15 @@ export const clampPoint = ([x, y]: PolygonPoint, bounds: ImageBounds): PolygonPo
 ];
 
 export const getPartsBox = (parts: PolygonParts): BoundingBox => {
-    const points = parts.flat();
-    const xs = points.map(([x]) => x);
-    const ys = points.map(([, y]) => y);
-    const minX = Math.min(...xs);
-    const minY = Math.min(...ys);
-    return {
-        x: minX,
-        y: minY,
-        width: Math.max(...xs) - minX,
-        height: Math.max(...ys) - minY
-    };
+    let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity];
+    // A loop, not Math.min(...xs): a spread of a large polygon can exceed the argument limit.
+    for (const [x, y] of parts.flat()) {
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x);
+        maxY = Math.max(maxY, y);
+    }
+    return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 };
 
 export const moveVertex = (
