@@ -16,6 +16,7 @@ interface SettingsDialogShortcutState {
     keyToolbarBoundingBox: string;
     keyToolbarSegmentationMask: string;
     keyToolbarSlic: string;
+    keyToolbarPolygon: string;
     keyToolbarBrush: string;
     keyToolbarEraser: string;
     keyPreviousCamera: string;
@@ -50,6 +51,7 @@ export function createSettingsDialogFormState(settings: SettingView): SettingsDi
             keyToolbarBoundingBox: settings.key_toolbar_bounding_box,
             keyToolbarSegmentationMask: settings.key_toolbar_segmentation_mask,
             keyToolbarSlic: settings.key_toolbar_slic ?? 'a',
+            keyToolbarPolygon: settings.key_toolbar_polygon ?? 'p',
             keyToolbarBrush: settings.key_toolbar_brush,
             keyToolbarEraser: settings.key_toolbar_eraser,
             keyPreviousCamera: settings.key_previous_camera,
@@ -85,6 +87,7 @@ export function createSettingsSavePayload(
         key_toolbar_bounding_box: formState.shortcutSettings.keyToolbarBoundingBox,
         key_toolbar_segmentation_mask: formState.shortcutSettings.keyToolbarSegmentationMask,
         key_toolbar_slic: formState.shortcutSettings.keyToolbarSlic,
+        key_toolbar_polygon: formState.shortcutSettings.keyToolbarPolygon,
         key_toolbar_brush: formState.shortcutSettings.keyToolbarBrush,
         key_toolbar_eraser: formState.shortcutSettings.keyToolbarEraser,
         key_previous_camera: formState.shortcutSettings.keyPreviousCamera,
@@ -149,6 +152,7 @@ export class SettingsDialogState {
         keyToolbarBoundingBox: 'b',
         keyToolbarSegmentationMask: 'm',
         keyToolbarSlic: 'a',
+        keyToolbarPolygon: 'p',
         keyToolbarBrush: 'r',
         keyToolbarEraser: 'x',
         keyPreviousCamera: '[',

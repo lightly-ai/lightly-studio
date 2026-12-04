@@ -14,6 +14,7 @@ export type ShortcutSettingKey =
     | 'keyToolbarBoundingBox'
     | 'keyToolbarSegmentationMask'
     | 'keyToolbarSlic'
+    | 'keyToolbarPolygon'
     | 'keyToolbarBrush'
     | 'keyToolbarEraser'
     | 'keyPreviousCamera'
@@ -48,6 +49,7 @@ export const toolShortcuts: readonly ShortcutSettingConfig[] = [
     { id: 'toolbar-selection', label: 'Selection', key: 'keyToolbarSelection' },
     { id: 'toolbar-drag', label: 'Drag', key: 'keyToolbarDrag' },
     { id: 'toolbar-bounding-box', label: 'Bounding box', key: 'keyToolbarBoundingBox' },
+    { id: 'toolbar-polygon', label: 'Polygon tool', key: 'keyToolbarPolygon' },
     {
         id: 'toolbar-segmentation-mask',
         label: 'Mask brush',
