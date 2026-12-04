@@ -12,6 +12,7 @@ from numpy.typing import NDArray
 
 from lightly_studio.embed import embedding_arrow, embedding_validation
 from lightly_studio.errors import NotFoundError
+from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.transport.remote import http_requests
 
 # The proxy of the server accepts at most 100 MB in one request.
@@ -72,6 +73,25 @@ class HttpEmbeddingTransport:
                     "embedding_dimension": embedding_dimension,
                 },
             )
+
+    def get(
+        self,
+        collection_id: UUID,
+        embedding_model_name: str | None,
+        request: SampleQueryRequest,
+        limit: int | None,
+    ) -> tuple[list[UUID], NDArray[np.float32]]:
+        """Get the embeddings of the matching samples. Not supported yet."""
+        raise NotImplementedError("Getting embeddings over HTTP is not supported yet.")
+
+    def get_by_sample_ids(
+        self,
+        collection_id: UUID,
+        embedding_model_name: str | None,
+        sample_ids: Sequence[UUID],
+    ) -> tuple[list[UUID], NDArray[np.float32]]:
+        """Get the embeddings of samples by ID. Not supported over HTTP."""
+        raise NotImplementedError("Getting embeddings by sample ID over HTTP is not supported.")
 
     def _check_collection_exists(self, collection_id: UUID) -> None:
         if http_requests.get(client=self._client, path=f"/collections/{collection_id}") is None:
