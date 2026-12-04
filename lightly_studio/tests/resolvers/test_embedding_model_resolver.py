@@ -142,7 +142,11 @@ def test_get_or_create__without_commit(db_session: Session) -> None:
         ),
         commit=False,
     )
-    assert created.name == "my_model"
+    staged = embedding_model_resolver.get_by_name(
+        session=db_session, dataset_id=collection.dataset_id, name="my_model"
+    )
+    assert staged is not None
+    assert staged.embedding_model_id == created.embedding_model_id
     db_session.rollback()
 
     assert (

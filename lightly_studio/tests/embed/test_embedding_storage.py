@@ -334,7 +334,7 @@ def test_add_embeddings__builtin_model_name(
         )
 
     _assert_no_model(session=db_session, collection=collection, name=name)
-    _assert_no_link(session=db_session, collection=collection)
+    _assert_no_link(session=db_session, collection_id=collection.collection_id)
 
 
 def test_add_embeddings__registered_embedder_space(
@@ -383,7 +383,7 @@ def test_add_embeddings__model_with_remote_embedder(
             embeddings=np.ones((1, 3)),
         )
 
-    _assert_no_link(session=db_session, collection=collection)
+    _assert_no_link(session=db_session, collection_id=collection.collection_id)
     assert (
         sample_embedding_resolver.get_embedded_sample_ids(
             session=db_session,
@@ -508,7 +508,7 @@ def test_add_embeddings__store_fails(
         )
 
     _assert_no_model(session=db_session, collection=collection, name="my_model")
-    _assert_no_link(session=db_session, collection=collection)
+    _assert_no_link(session=db_session, collection_id=collection.collection_id)
 
 
 @pytest.mark.parametrize("embedding_dimension", [0, 3])
@@ -620,10 +620,10 @@ def _assert_no_model(session: Session, collection: CollectionTable, name: str) -
     )
 
 
-def _assert_no_link(session: Session, collection: CollectionTable) -> None:
+def _assert_no_link(session: Session, collection_id: UUID) -> None:
     assert (
         collection_embedding_model_resolver.get_all_by_collection_id(
-            session=session, collection_id=collection.collection_id
+            session=session, collection_id=collection_id
         )
         == []
     )

@@ -71,6 +71,9 @@ def test_get_or_add_collection_model__without_commit(db_session: Session) -> Non
         embedding_model_id=model.embedding_model_id,
         commit=False,
     )
+    assert collection_embedding_model_resolver.get_all_by_collection_id(
+        session=db_session, collection_id=collection.collection_id
+    ) == [model.embedding_model_id]
     db_session.rollback()
 
     assert (
