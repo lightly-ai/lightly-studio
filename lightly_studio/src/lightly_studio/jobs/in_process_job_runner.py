@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 import uuid
+from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from uuid import UUID
 
@@ -29,7 +30,7 @@ class InProcessJobRunner:
         self._jobs: dict[UUID, JobView] = {}
         self._jobs_lock = threading.Lock()
 
-    def submit(self, job_name: str, job_input: JobInput) -> UUID:
+    def submit(self, job_name: str, job_input: Mapping[str, JsonValue]) -> UUID:
         """Add a job to the queue and return its ID.
 
         Raises:
@@ -37,11 +38,11 @@ class InProcessJobRunner:
             ValidationError: If a value in the job input is not a JSON value.
         """
         definition = job_registry.get_job_definition(job_name=job_name)
-        job_input = job_registry.validate_job_input(job_input=job_input)
+        validated_input = job_registry.validate_job_input(job_input=job_input)
         job_id = uuid.uuid4()
         with self._jobs_lock:
             self._jobs[job_id] = JobView(job_id=job_id, status=JobStatus.QUEUED)
-        self._executor.submit(self._run, job_id, definition.function, job_input)
+        self._executor.submit(self._run, job_id, definition.function, validated_input)
         return job_id
 
     def get(self, job_id: UUID) -> JobView | None:

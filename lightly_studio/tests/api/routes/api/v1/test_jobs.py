@@ -32,10 +32,8 @@ def test_v1_read_job(
         report_progress(current=2, total=2)
         return {"count": 2}
 
-    job_id = runner.submit(
-        job_name=helpers.register_job(mocker=mocker, job_name="count_items", function=count_items),
-        job_input={},
-    )
+    job_name = helpers.register_job(mocker=mocker, job_name="count_items", function=count_items)
+    job_id = runner.submit(job_name=job_name, job_input={})
     runner.shutdown()
 
     response = test_client.get(f"/api/v1/jobs/{job_id}")
@@ -57,9 +55,8 @@ def test_v1_read_job__failed_job(
     def fail(_job_input: JobInput, _report_progress: ProgressCallback) -> None:
         raise ValueError("The file is missing.")
 
-    job_id = runner.submit(
-        job_name=helpers.register_job(mocker=mocker, job_name="fail", function=fail), job_input={}
-    )
+    job_name = helpers.register_job(mocker=mocker, job_name="fail", function=fail)
+    job_id = runner.submit(job_name=job_name, job_input={})
     runner.shutdown()
 
     response = test_client.get(f"/api/v1/jobs/{job_id}")

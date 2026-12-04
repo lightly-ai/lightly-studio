@@ -40,12 +40,8 @@ class TestJob:
             report_progress(current=item_count, total=item_count)
             return {"count": item_count}
 
-        job_id = runner.submit(
-            job_name=helpers.register_job(
-                mocker=mocker, job_name="count_items", function=count_items
-            ),
-            job_input={},
-        )
+        job_name = helpers.register_job(mocker=mocker, job_name="count_items", function=count_items)
+        job_id = runner.submit(job_name=job_name, job_input={})
         job = Job(client=TestClient(app), job_id=job_id, poll_interval_seconds=0.0)
 
         assert job.wait() == {"count": item_count}
@@ -57,18 +53,14 @@ class TestJob:
         release_job = threading.Event()
         poll_interval_seconds = 0.5
 
-        def wait_for_release(_job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
+        def block(_job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
             release_job.wait(timeout=_EVENT_TIMEOUT_SECONDS)
             return "done"
 
         # The first poll sees the job before it ends, because only the sleep releases the job.
         sleep = mocker.patch.object(time, "sleep", side_effect=lambda _: release_job.set())
-        job_id = runner.submit(
-            job_name=helpers.register_job(
-                mocker=mocker, job_name="wait_for_release", function=wait_for_release
-            ),
-            job_input={},
-        )
+        job_name = helpers.register_job(mocker=mocker, job_name="block", function=block)
+        job_id = runner.submit(job_name=job_name, job_input={})
         job = Job(
             client=TestClient(app), job_id=job_id, poll_interval_seconds=poll_interval_seconds
         )
@@ -80,10 +72,8 @@ class TestJob:
         def fail(_job_input: JobInput, _report_progress: ProgressCallback) -> None:
             raise ValueError("The file is missing.")
 
-        job_id = runner.submit(
-            job_name=helpers.register_job(mocker=mocker, job_name="fail", function=fail),
-            job_input={},
-        )
+        job_name = helpers.register_job(mocker=mocker, job_name="fail", function=fail)
+        job_id = runner.submit(job_name=job_name, job_input={})
         job = Job(client=TestClient(app), job_id=job_id, poll_interval_seconds=0.0)
 
         with pytest.raises(JobFailedError, match=r"^ValueError: The file is missing\.$"):

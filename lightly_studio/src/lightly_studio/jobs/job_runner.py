@@ -2,21 +2,25 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Protocol
 from uuid import UUID
 
+from pydantic import JsonValue
+
 from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner
-from lightly_studio.jobs.job_function import JobInput
 from lightly_studio.models.job import JobView
 
 
 class JobRunner(Protocol):
     """Runs long operations as background jobs."""
 
-    def submit(self, job_name: str, job_input: JobInput) -> UUID:
+    def submit(self, job_name: str, job_input: Mapping[str, JsonValue]) -> UUID:
         """Add a job to the queue and return its ID.
 
-        Raises ValueError for an unknown job name or an input that is not JSON.
+        Raises:
+            ValueError: If the job name is unknown.
+            ValidationError: If a value in the job input is not a JSON value.
         """
 
     def get(self, job_id: UUID) -> JobView | None:
