@@ -9,6 +9,8 @@ from uuid import UUID
 import numpy as np
 from numpy.typing import NDArray
 
+from lightly_studio.models.sample_query import SampleQueryRequest
+
 
 class EmbeddingTransport(Protocol):
     """Stores the embeddings of samples."""
@@ -39,4 +41,41 @@ class EmbeddingTransport(Protocol):
             ValueError: If the embeddings are not valid, an embedding is a zero vector, a
                 sample ID is not unique, a sample is not in the collection, an embedder computes
                 the embedding model, or the embedding model exists with a different dimension.
+        """
+
+    def get(
+        self,
+        collection_id: UUID,
+        embedding_model_name: str | None,
+        request: SampleQueryRequest,
+        limit: int | None,
+    ) -> tuple[list[UUID], NDArray[np.float32]]:
+        """Get the embeddings of the matching image samples, in the order of the request.
+
+        A sample without an embedding of the model is left out.
+
+        Args:
+            collection_id: The ID of the collection.
+            embedding_model_name: The embedding model. None uses the default model.
+            request: The filter, the sort and the offset of the samples. The `cursor` and the
+                `limit` of the request are not used.
+            limit: The maximum number of matching samples. None uses all.
+
+        Returns:
+            N sample IDs and their embeddings of shape (N, D), D is the dimension of the model.
+
+        Raises:
+            ValueError: If the collection has no such embedding model.
+        """
+
+    def get_by_sample_ids(
+        self,
+        collection_id: UUID,
+        embedding_model_name: str | None,
+        sample_ids: Sequence[UUID],
+    ) -> tuple[list[UUID], NDArray[np.float32]]:
+        """Get the embeddings of samples by ID, in the order of `sample_ids`.
+
+        Only the local transport supports it. It is for the samples of a query that `get`
+        cannot send, for example a query of videos. The result and errors are as in `get`.
         """

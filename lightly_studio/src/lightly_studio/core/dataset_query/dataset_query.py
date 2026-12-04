@@ -7,8 +7,11 @@ from collections.abc import Iterator, Mapping, Sequence
 from typing import TYPE_CHECKING, Generic, Self, cast
 from uuid import UUID
 
+import numpy as np
+from numpy.typing import NDArray
 from typing_extensions import TypeVar  # default= needs Python 3.13.
 
+from lightly_studio.analytics import tracking
 from lightly_studio.core.dataset_query import annotation_scope_validation, transport_query
 from lightly_studio.core.dataset_query.match_expression import MatchExpression
 from lightly_studio.core.dataset_query.order_by import OrderByExpression
@@ -405,6 +408,53 @@ class DatasetQuery(Generic[T]):
             List of Sample objects from the database.
         """
         return list(self)
+
+    def to_embeddings(
+        self, embedding_model_name: str | None = None
+    ) -> tuple[list[UUID], NDArray[np.float32]]:
+        """Get the embeddings of the matching samples as a NumPy array, in the order of the query.
+
+        A sample without an embedding of the model is left out.
+
+        Args:
+            embedding_model_name: The embedding model. None uses the default embedding model
+                of the dataset.
+
+        Returns:
+            N sample IDs and their embeddings of shape (N, D), D is the dimension of the model.
+
+        Raises:
+            ValueError: If the dataset has no such embedding model.
+
+        Example:
+            ```python
+            sample_ids, embeddings = dataset.match(ImageSampleField.width > 100).to_embeddings()
+            ```
+        """
+        transport = active_transport.get_transport()
+        request = self._build_request(order_by=self.order_by_expressions or [])
+        if request is None:
+            sample_ids, embeddings = transport.embeddings.get_by_sample_ids(
+                collection_id=self.dataset.collection_id,
+                embedding_model_name=embedding_model_name,
+                sample_ids=list(self.iter_sample_ids()),
+            )
+        else:
+            sample_ids, embeddings = transport.embeddings.get(
+                collection_id=self.dataset.collection_id,
+                embedding_model_name=embedding_model_name,
+                request=request,
+                limit=self.slice_limit,
+            )
+        tracking.track(
+            event=tracking.EMBEDDINGS_EXPORTED,
+            properties={
+                "source": "sdk",
+                "sample_count": len(sample_ids),
+                "remote": active_transport.is_remote(),
+            },
+        )
+        return sample_ids, embeddings
 
     def add_tag(self, tag_name: str) -> None:
         """Add a tag to all samples returned by this query.

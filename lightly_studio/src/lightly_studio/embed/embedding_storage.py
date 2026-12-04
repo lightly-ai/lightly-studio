@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -13,7 +13,7 @@ from sqlmodel import Session
 from tqdm import tqdm
 
 from lightly_studio.embed import embedder_registry, embedding_validation
-from lightly_studio.errors import NotFoundError
+from lightly_studio.errors import EmbeddingModelNotFoundError, NotFoundError
 from lightly_studio.models.embedding_model import EmbeddingModelCreate, EmbeddingModelTable
 from lightly_studio.models.sample_embedding import SampleEmbeddingCreate
 from lightly_studio.resolvers import (
@@ -31,6 +31,8 @@ logger = logging.getLogger(__name__)
 # round-trips but higher peak memory. 1024 balances the two.
 EMBEDDING_INSERTION_BATCH_SIZE = 1024
 _MAX_SAMPLE_IDS_IN_ERROR = 5
+# Number of embeddings read per database round-trip. It limits the memory of a streamed read.
+EMBEDDING_READ_BATCH_SIZE = 1024
 
 
 def store_embeddings(
@@ -149,6 +151,71 @@ def add_embeddings(
     except Exception:
         session.rollback()
         raise
+
+
+def get_embedding_model(
+    session: Session, collection_id: UUID, embedding_model_name: str | None
+) -> EmbeddingModelTable:
+    """Get an embedding model of a collection by name. None gets the default model.
+
+    Raises:
+        EmbeddingModelNotFoundError: If the collection has no such embedding model.
+    """
+    embedding_model_id = collection_embedding_model_resolver.get_model_id_by_name(
+        session=session, collection_id=collection_id, embedding_model_name=embedding_model_name
+    )
+    embedding_model = embedding_model_resolver.get_by_id(
+        session=session, embedding_model_id=embedding_model_id
+    )
+    if embedding_model is None:
+        raise EmbeddingModelNotFoundError(f"Embedding model {embedding_model_id} not found.")
+    return embedding_model
+
+
+def get_embeddings(
+    session: Session,
+    collection_id: UUID,
+    embedding_model_name: str | None,
+    sample_ids: Sequence[UUID],
+) -> tuple[list[UUID], NDArray[np.float32]]:
+    """Get the embeddings of samples as one batch of `iter_embeddings`, also if it is empty.
+
+    Raises:
+        EmbeddingModelNotFoundError: If the collection has no such embedding model.
+    """
+    embedding_model = get_embedding_model(
+        session=session, collection_id=collection_id, embedding_model_name=embedding_model_name
+    )
+    embedded_sample_ids: list[UUID] = []
+    batches = [np.zeros((0, embedding_model.embedding_dimension), dtype=np.float32)]
+    for batch_sample_ids, batch_embeddings in iter_embeddings(
+        session=session,
+        embedding_model_id=embedding_model.embedding_model_id,
+        sample_ids=sample_ids,
+    ):
+        embedded_sample_ids.extend(batch_sample_ids)
+        batches.append(batch_embeddings)
+    return embedded_sample_ids, np.concatenate(batches)
+
+
+def iter_embeddings(
+    session: Session, embedding_model_id: UUID, sample_ids: Sequence[UUID]
+) -> Iterator[tuple[list[UUID], NDArray[np.float32]]]:
+    """Read the embeddings of samples from the database in batches, in the order of `sample_ids`.
+
+    Each batch has N sample IDs and their embeddings of shape (N, D), D is the dimension of the
+    model. A batch is never empty. A sample without an embedding of the model is left out.
+    """
+    for batch in batching.batched(items=sample_ids, batch_size=EMBEDDING_READ_BATCH_SIZE):
+        rows = sample_embedding_resolver.get_by_sample_ids(
+            session=session, sample_ids=batch, embedding_model_id=embedding_model_id
+        )
+        if not rows:
+            continue
+        yield (
+            [row.sample_id for row in rows],
+            np.array([row.embedding for row in rows], dtype=np.float32),
+        )
 
 
 def _check_dimension(session: Session, model_id: UUID, embeddings: NDArray[np.float32]) -> None:
