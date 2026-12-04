@@ -59,6 +59,24 @@ describe('createPolygonEditDrags', () => {
         expect(callbacks.onCommit).toHaveBeenCalledWith(START_PARTS, expected, 'move_vertex');
     });
 
+    it('vertex drag moves a vertex grabbed off its centre by the drag offset', () => {
+        const callbacks = createCallbacks();
+
+        runDrag(createVertexDrag(callbacks, 0, 1), [[15, 12]]);
+
+        expect(callbacks.onCommit).toHaveBeenCalledWith(
+            START_PARTS,
+            [
+                [
+                    [10, 10],
+                    [35, 12],
+                    [30, 30]
+                ]
+            ],
+            'move_vertex'
+        );
+    });
+
     it('split drag inserts one vertex and commits insert_vertex', () => {
         const callbacks = createCallbacks();
 

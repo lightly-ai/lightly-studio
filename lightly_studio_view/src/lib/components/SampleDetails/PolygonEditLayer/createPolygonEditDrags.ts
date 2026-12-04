@@ -74,13 +74,13 @@ export const createVertexDrag = (
     createEditDrag<SVGCircleElement>({
         callbacks,
         edit: 'move_vertex',
-        computeParts: (startParts, event) =>
-            moveVertex(
-                startParts,
-                partIndex,
-                vertexIndex,
-                clampPoint(toPoint(event), callbacks.bounds)
-            )
+        // The offset, not the pointer: a vertex grabbed off its centre must not jump.
+        computeParts: (startParts, event) => {
+            const [startX, startY] = startParts[partIndex][vertexIndex];
+            const [dx, dy] = getDragOffset(event);
+            const point = clampPoint([startX + dx, startY + dy], callbacks.bounds);
+            return moveVertex(startParts, partIndex, vertexIndex, point);
+        }
     });
 
 /** Inserts the vertex on the first move, then moves it. Commits 'insert_vertex'. */
@@ -114,12 +114,17 @@ export const createFillDrag = (
             translateParts(
                 startParts,
                 partIndex,
-                [event.x - event.subject.x, event.y - event.subject.y],
+                getDragOffset(event),
                 callbacks.bounds
             )
     });
 
 const toPoint = (event: PolygonDragEvent): PolygonPoint => [event.x, event.y];
+
+const getDragOffset = (event: PolygonDragEvent): PolygonPoint => [
+    event.x - event.subject.x,
+    event.y - event.subject.y
+];
 
 const arePartsEqual = (first: PolygonParts, second: PolygonParts): boolean =>
     JSON.stringify(first) === JSON.stringify(second);
