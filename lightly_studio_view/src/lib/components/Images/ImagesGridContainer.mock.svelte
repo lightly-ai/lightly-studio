@@ -14,8 +14,8 @@
 
 {#snippet footer()}{/snippet}
 
+<button type="button" data-testid="images-load-more" onclick={loader.loadMore}>Load more</button>
 {#if status.success}
     <span data-testid="images-grid-ready">{itemCount} images</span>
+    {@render children({ footer })}
 {/if}
-<button type="button" data-testid="images-load-more" onclick={loader.loadMore}>Load more</button>
-{@render children({ footer })}

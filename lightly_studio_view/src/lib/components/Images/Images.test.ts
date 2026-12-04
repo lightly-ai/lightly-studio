@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom';
 import { tick } from 'svelte';
@@ -181,6 +181,12 @@ function renderImages() {
     });
 }
 
+async function renderReadyImages() {
+    const result = renderImages();
+    await screen.findByTestId('images-grid');
+    return result;
+}
+
 function sampleRoute(sampleId: string): string {
     return routeHelpers.toSample({
         sampleId,
@@ -192,7 +198,7 @@ function sampleRoute(sampleId: string): string {
 
 describe('Images', () => {
     beforeEach(() => {
-        vi.clearAllMocks();
+        vi.resetAllMocks();
         mocks.samples = [buildSample('s1'), buildSample('s2'), buildSample('s3')];
         mocks.hasNextPage = false;
         mocks.openFirstSampleHandler = undefined;
@@ -202,8 +208,8 @@ describe('Images', () => {
         mocks.imagesQueryParams = undefined;
     });
 
-    it('renders one tile for each image and reports the image count', () => {
-        renderImages();
+    it('renders one tile for each image and reports the image count', async () => {
+        await renderReadyImages();
 
         const tiles = screen.getAllByTestId('sample-grid-item');
         expect(tiles).toHaveLength(3);
@@ -211,8 +217,8 @@ describe('Images', () => {
         expect(mocks.setfilteredSampleCount).toHaveBeenCalledWith(3);
     });
 
-    it('shows the file name on each tile in the stored fit and size', () => {
-        renderImages();
+    it('shows the file name on each tile in the stored fit and size', async () => {
+        await renderReadyImages();
 
         const [firstTile] = screen.getAllByTestId('images-tile');
         expect(firstTile).toHaveTextContent('s1.jpg');
@@ -220,8 +226,8 @@ describe('Images', () => {
         expect(firstTile).toHaveAttribute('data-size', '200x150');
     });
 
-    it('lays out the grid with the stored column count and scroll position', () => {
-        renderImages();
+    it('lays out the grid with the stored column count and scroll position', async () => {
+        await renderReadyImages();
 
         const grid = screen.getByTestId('images-grid');
         expect(grid).toHaveAttribute('data-column-count', '4');
@@ -240,7 +246,7 @@ describe('Images', () => {
     });
 
     it('opens the image on Enter and on double-click', async () => {
-        renderImages();
+        await renderReadyImages();
         const [firstTile, secondTile] = screen.getAllByTestId('sample-grid-item');
 
         await fireEvent.keyDown(firstTile, { key: 'Enter' });
@@ -253,7 +259,7 @@ describe('Images', () => {
     });
 
     it('selects the image on click and on Space', async () => {
-        renderImages();
+        await renderReadyImages();
         const [firstTile, secondTile] = screen.getAllByTestId('sample-grid-item');
 
         await fireEvent.click(firstTile);
@@ -265,7 +271,7 @@ describe('Images', () => {
     });
 
     it('selects the range from the last selected image on shift-click', async () => {
-        renderImages();
+        await renderReadyImages();
         const tiles = screen.getAllByTestId('sample-grid-item');
 
         await fireEvent.click(tiles[0]);
@@ -329,14 +335,14 @@ describe('Images', () => {
     });
 
     it('saves the scroll position for the current filters', async () => {
-        renderImages();
+        await renderReadyImages();
 
         await fireEvent.scroll(screen.getByTestId('images-grid'), { target: { scrollTop: 120 } });
 
         expect(mocks.savePosition).toHaveBeenCalledWith(120, expect.any(String));
     });
 
-    it('loads the next page only when there is one', async () => {
+    it('loads the next page when there is one', async () => {
         mocks.hasNextPage = true;
         renderImages();
 
@@ -345,11 +351,18 @@ describe('Images', () => {
         expect(mocks.fetchNextPage).toHaveBeenCalledOnce();
     });
 
-    it('shows the grid once the collection version is loaded', async () => {
+    it('shows the grid only after the collection version is loaded', async () => {
+        let resolveVersion: (version: string) => void = () => {};
+        mocks.getCollectionVersion.mockReturnValue(
+            new Promise<string>((resolve) => (resolveVersion = resolve))
+        );
         renderImages();
 
-        await waitFor(() =>
-            expect(screen.getByTestId('images-grid-ready')).toHaveTextContent('3 images')
-        );
+        expect(screen.queryByTestId('images-grid')).not.toBeInTheDocument();
+
+        resolveVersion('v1');
+
+        expect(await screen.findByTestId('images-grid-ready')).toHaveTextContent('3 images');
+        expect(screen.getByTestId('images-grid')).toBeInTheDocument();
     });
 });
