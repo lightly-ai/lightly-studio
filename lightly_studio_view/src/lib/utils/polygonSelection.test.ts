@@ -45,6 +45,11 @@ describe('polygonSelection', () => {
         expect(stepUpPolygonSelection({ level: 'part', partIndex: 1 })).toEqual(ANNOTATION_LEVEL);
         expect(stepUpPolygonSelection(ANNOTATION_LEVEL)).toBeNull();
     });
+    it('switching vertices within a part keeps the level the selection came from', () => {
+        const first = clickPolygonVertex({ level: 'part', partIndex: 1 }, 1, 0);
+        const second = clickPolygonVertex(first, 1, 2);
+        expect(stepUpPolygonSelection(second)).toEqual({ level: 'part', partIndex: 1 });
+    });
     it('a selection past the parts falls back to the annotation level', () => {
         expect(resolvePolygonSelection({ level: 'part', partIndex: 1 }, square)).toEqual(
             ANNOTATION_LEVEL

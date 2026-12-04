@@ -1,9 +1,9 @@
+import type { AnnotationUpdateInput } from '$lib/api/lightly_studio_local';
 import type { BoundingBox } from '$lib/types';
 import { MIN_POLYGON_PART_VERTICES } from './normalizePolygonWinding';
 
-export type PolygonPoint = [number, number];
-/** Same shape as `AnnotationUpdateInput['polygons']`. */
-export type PolygonParts = PolygonPoint[][];
+export type PolygonParts = NonNullable<AnnotationUpdateInput['polygons']>;
+export type PolygonPoint = PolygonParts[number][number];
 
 export interface ImageBounds {
     width: number;

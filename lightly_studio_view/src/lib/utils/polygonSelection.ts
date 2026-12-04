@@ -22,12 +22,11 @@ export const clickPolygonVertex = (
     current: PolygonSelection,
     partIndex: number,
     vertexIndex: number
-): PolygonSelection => ({
-    level: 'vertex',
-    partIndex,
-    vertexIndex,
-    fromPart: current.level === 'part'
-});
+): PolygonSelection => {
+    const isSwitchingWithinPart = current.level === 'vertex' && current.partIndex === partIndex;
+    const fromPart = isSwitchingWithinPart ? current.fromPart : current.level === 'part';
+    return { level: 'vertex', partIndex, vertexIndex, fromPart };
+};
 
 /** Returns null when the selection is already at the annotation level. */
 export const stepUpPolygonSelection = (current: PolygonSelection): PolygonSelection | null => {
