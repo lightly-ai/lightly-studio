@@ -1,4 +1,4 @@
-"""Chat messages in the OpenAI-compatible format that OpenRouter speaks.
+"""Chat messages in the OpenAI chat completions format.
 
 The GUI keeps the full transcript, including the tool calls and the tool results, and sends
 it back with each request. The server therefore holds no chat state, and the model still

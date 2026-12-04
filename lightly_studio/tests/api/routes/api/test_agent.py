@@ -11,7 +11,7 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.agent.chat_messages import AgentMessage
-from lightly_studio.agent.openrouter_client import AgentLLMError, ChatModel
+from lightly_studio.agent.llm_client import AgentLLMError, ChatModel
 from lightly_studio.api.app import app
 from lightly_studio.api.routes.api import agent
 from lightly_studio.api.routes.api.status import (
@@ -179,7 +179,7 @@ def test_agent_chat__video_collection(db_session: Session, test_client: TestClie
 
 def test_agent_chat__llm_error(db_session: Session, test_client: TestClient) -> None:
     collection = helpers_resolvers.create_collection(session=db_session)
-    _override_chat_model(_FailingChatModel(error=AgentLLMError("OpenRouter answered 401: bad key")))
+    _override_chat_model(_FailingChatModel(error=AgentLLMError("The LLM API answered 500: down")))
 
     response = test_client.post(
         f"/api/collections/{collection.collection_id}/agent/chat",
@@ -189,7 +189,7 @@ def test_agent_chat__llm_error(db_session: Session, test_client: TestClient) -> 
     # The stream has started when the model fails, so the error is the last event.
     assert response.status_code == HTTP_STATUS_OK
     assert _read_events(text=response.text) == [
-        {"type": "turn_error", "detail": "OpenRouter answered 401: bad key"}
+        {"type": "turn_error", "detail": "The LLM API answered 500: down"}
     ]
 
 
@@ -197,7 +197,8 @@ def test_agent_chat__no_api_key(
     db_session: Session, test_client: TestClient, mocker: MockerFixture
 ) -> None:
     collection = helpers_resolvers.create_collection(session=db_session)
-    mocker.patch.object(env, "LIGHTLY_STUDIO_OPENROUTER_API_KEY", None)
+    mocker.patch.object(env, "LIGHTLY_STUDIO_LLM_API_KEY", None)
+    mocker.patch.object(env, "LIGHTLY_STUDIO_AGENT_MODEL", "test/model")
 
     response = test_client.post(
         f"/api/collections/{collection.collection_id}/agent/chat",
@@ -205,7 +206,23 @@ def test_agent_chat__no_api_key(
     )
 
     assert response.status_code == HTTP_STATUS_SERVICE_UNAVAILABLE
-    assert "LIGHTLY_STUDIO_OPENROUTER_API_KEY" in response.json()["detail"]
+    assert "LIGHTLY_STUDIO_LLM_API_KEY" in response.json()["detail"]
+
+
+def test_agent_chat__no_model(
+    db_session: Session, test_client: TestClient, mocker: MockerFixture
+) -> None:
+    collection = helpers_resolvers.create_collection(session=db_session)
+    mocker.patch.object(env, "LIGHTLY_STUDIO_LLM_API_KEY", "test-key")
+    mocker.patch.object(env, "LIGHTLY_STUDIO_AGENT_MODEL", None)
+
+    response = test_client.post(
+        f"/api/collections/{collection.collection_id}/agent/chat",
+        json={"messages": [_USER_MESSAGE]},
+    )
+
+    assert response.status_code == HTTP_STATUS_SERVICE_UNAVAILABLE
+    assert "LIGHTLY_STUDIO_AGENT_MODEL" in response.json()["detail"]
 
 
 def test_agent_chat__unexpected_error(db_session: Session, test_client: TestClient) -> None:

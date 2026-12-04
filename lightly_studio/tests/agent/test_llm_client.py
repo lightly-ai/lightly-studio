@@ -6,14 +6,15 @@ from typing import Any
 
 import httpx
 import pytest
+from openai import OpenAI
 
 from lightly_studio.agent.chat_messages import AgentMessage, ContentDelta, ReasoningDelta
-from lightly_studio.agent.openrouter_client import AgentLLMError, OpenRouterChatModel
+from lightly_studio.agent.llm_client import AgentLLMError, OpenAIChatModel
 
 _TOOLS = [{"type": "function", "function": {"name": "f", "parameters": {}}}]
 
 
-class TestOpenRouterChatModel:
+class TestOpenAIChatModel:
     def test_stream(self) -> None:
         requests: list[httpx.Request] = []
 
@@ -57,15 +58,15 @@ class TestOpenRouterChatModel:
         assert reply.tool_calls[0].function.arguments == '{"x": 1}'
         assert len(items) == 3
         assert len(requests) == 1
-        assert requests[0].url == "https://openrouter.test/api/v1/chat/completions"
-        assert requests[0].headers["Authorization"] == "Bearer test-key"
+        assert requests[0].url == "https://llm.test/v1/chat/completions"
+        assert requests[0].headers["X-Gravitee-Api-Key"] == "test-key"
         payload = json.loads(requests[0].content)
         assert payload == {
             "model": "test/model",
             "messages": [{"role": "user", "content": "hello"}],
             "tools": _TOOLS,
             "stream": True,
-            "reasoning": {"effort": "medium"},
+            "reasoning_effort": "medium",
         }
 
     def test_stream__no_reasoning_effort(self) -> None:
@@ -78,7 +79,7 @@ class TestOpenRouterChatModel:
         model = _create_model(handler=handler, reasoning_effort=None)
         list(model.stream(messages=[AgentMessage(role="user", content="hi")], tools=[]))
 
-        assert "reasoning" not in json.loads(requests[0].content)
+        assert "reasoning_effort" not in json.loads(requests[0].content)
 
     def test_stream__no_tools(self) -> None:
         requests: list[httpx.Request] = []
@@ -135,7 +136,13 @@ class TestOpenRouterChatModel:
     def test_stream__invalid_api_key(self) -> None:
         body = {"error": {"message": "API key expired.", "code": 401}}
         model = _create_model(handler=lambda _request: httpx.Response(status_code=401, json=body))
-        with pytest.raises(AgentLLMError, match="LIGHTLY_STUDIO_OPENROUTER_API_KEY"):
+        with pytest.raises(AgentLLMError, match="LIGHTLY_STUDIO_LLM_API_KEY"):
+            list(model.stream(messages=[AgentMessage(role="user", content="hi")], tools=[]))
+
+    def test_stream__model_not_served(self) -> None:
+        body = {"error": {"message": "Unknown model.", "code": 404}}
+        model = _create_model(handler=lambda _request: httpx.Response(status_code=404, json=body))
+        with pytest.raises(AgentLLMError, match="LIGHTLY_STUDIO_AGENT_MODEL"):
             list(model.stream(messages=[AgentMessage(role="user", content="hi")], tools=[]))
 
     def test_stream__error_in_stream(self) -> None:
@@ -152,13 +159,6 @@ class TestOpenRouterChatModel:
         assert next(items) == ContentDelta(text="Hel")
         with pytest.raises(AgentLLMError, match="provider down"):
             next(items)
-
-    def test_stream__chunk_not_json(self) -> None:
-        model = _create_model(
-            handler=lambda _request: httpx.Response(status_code=200, text="data: {oops\n\n")
-        )
-        with pytest.raises(AgentLLMError, match="not JSON"):
-            list(model.stream(messages=[AgentMessage(role="user", content="hi")], tools=[]))
 
     def test_stream__incomplete_tool_call(self) -> None:
         model = _create_model(
@@ -181,16 +181,19 @@ class TestOpenRouterChatModel:
 
 
 def _sse_response(chunks: Sequence[dict[str, Any]]) -> httpx.Response:
-    lines = [": OPENROUTER PROCESSING"]
+    lines = [": KEEP-ALIVE"]
     lines.extend(f"data: {json.dumps(chunk)}" for chunk in chunks)
     lines.append("data: [DONE]")
     return httpx.Response(status_code=200, text="\n\n".join(lines) + "\n\n")
 
 
-def _create_model(handler: Any, reasoning_effort: str | None = None) -> OpenRouterChatModel:
-    client = httpx.Client(
-        base_url="https://openrouter.test/api/v1/", transport=httpx.MockTransport(handler)
+def _create_model(handler: Any, reasoning_effort: str | None = None) -> OpenAIChatModel:
+    client = OpenAI(
+        base_url="https://llm.test/v1",
+        api_key="unused",
+        default_headers={"X-Gravitee-Api-Key": "test-key"},
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+        # The SDK retries a failed request, which makes the error tests slow.
+        max_retries=0,
     )
-    return OpenRouterChatModel(
-        client=client, api_key="test-key", model="test/model", reasoning_effort=reasoning_effort
-    )
+    return OpenAIChatModel(client=client, model="test/model", reasoning_effort=reasoning_effort)

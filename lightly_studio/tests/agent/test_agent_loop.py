@@ -16,7 +16,7 @@ from lightly_studio.agent.agent_events import (
     TurnDoneEvent,
 )
 from lightly_studio.agent.chat_messages import AgentMessage, ContentDelta
-from lightly_studio.agent.openrouter_client import AgentLLMError
+from lightly_studio.agent.llm_client import AgentLLMError
 from lightly_studio.agent.ui_actions import SelectTagAction
 from lightly_studio.embed import embed_samples
 from lightly_studio.resolvers import tag_resolver

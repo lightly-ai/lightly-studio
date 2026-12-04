@@ -18,7 +18,7 @@ from lightly_studio.agent.chat_messages import (
     ContentDelta,
     ReasoningDelta,
 )
-from lightly_studio.agent.openrouter_stream import ModelDelta
+from lightly_studio.agent.chat_stream import ModelDelta
 from lightly_studio.agent.result_store import ResultStore
 from lightly_studio.models.collection import CollectionTable
 from lightly_studio.plugins.operator_registry import OperatorRegistry

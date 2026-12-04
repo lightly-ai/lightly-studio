@@ -68,16 +68,15 @@ LIGHTLY_STUDIO_REQUEST_TIMING_FAIL_ON_ERROR: bool = env.bool(
     "LIGHTLY_STUDIO_REQUEST_TIMING_FAIL_ON_ERROR", False
 )
 
-# The AI agent of the GUI chat panel. The agent is off while no OpenRouter API key is set; see
+# The AI agent of the GUI chat panel. The agent is off while no API key or no model is set; see
 # lightly_studio/agent and lightly_studio/api/features.py.
-LIGHTLY_STUDIO_OPENROUTER_API_KEY: str | None = env.str(
-    "LIGHTLY_STUDIO_OPENROUTER_API_KEY", default=None
+# The key of the Lightly GenAI gateway. It goes in the X-Gravitee-Api-Key header.
+LIGHTLY_STUDIO_LLM_API_KEY: str | None = env.str("LIGHTLY_STUDIO_LLM_API_KEY", default=None)
+LIGHTLY_STUDIO_LLM_BASE_URL: str = env.str(
+    "LIGHTLY_STUDIO_LLM_BASE_URL", "https://genai-api.lightly.ai/llm/v1"
 )
-LIGHTLY_STUDIO_OPENROUTER_BASE_URL: str = env.str(
-    "LIGHTLY_STUDIO_OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1/"
-)
-# Any OpenRouter model that supports tool calling.
-LIGHTLY_STUDIO_AGENT_MODEL: str = env.str("LIGHTLY_STUDIO_AGENT_MODEL", "openai/gpt-6-luna")
+# A model of the gateway that supports tool calling. GET /v1/models lists the served models.
+LIGHTLY_STUDIO_AGENT_MODEL: str | None = env.str("LIGHTLY_STUDIO_AGENT_MODEL", default=None)
 # How much the agent model reasons before it answers, for example "low", "medium" or "high".
 # "none" sends no reasoning setting, for models that cannot reason.
 _AGENT_REASONING_EFFORT: str = env.str("LIGHTLY_STUDIO_AGENT_REASONING_EFFORT", "medium")

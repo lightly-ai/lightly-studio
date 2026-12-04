@@ -1,13 +1,12 @@
-"""Reads a streamed chat completion of OpenRouter.
+"""Joins the chunks of a streamed chat completion into one assistant message.
 
-A streamed completion arrives as server-sent events, one ``data: {json}`` line per chunk.
 Each chunk holds a delta of the assistant message: a piece of the answer, a piece of the
-reasoning, or pieces of tool calls. ``StreamAssembler`` joins the deltas into one message.
+reasoning, or pieces of tool calls.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -20,9 +19,6 @@ from lightly_studio.agent.chat_messages import (
 )
 
 ModelDelta = ReasoningDelta | ContentDelta
-
-_DATA_PREFIX = "data:"
-_DONE_DATA = "[DONE]"
 
 # The fields of a reasoning block whose text arrives in pieces.
 _JOINED_REASONING_FIELDS = ("text", "summary", "data")
@@ -57,7 +53,12 @@ class StreamAssembler:
         details: list[Mapping[str, Any]] = delta.get("reasoning_details") or []
         for detail in details:
             self._add_reasoning_detail(detail=detail)
-        reasoning = delta.get("reasoning") or _summary_text(details=details)
+        reasoning = (
+            delta.get("reasoning")
+            # vLLM and LiteLLM stream the reasoning text in this field.
+            or delta.get("reasoning_content")
+            or _summary_text(details=details)
+        )
         content = delta.get("content")
         deltas: list[ModelDelta] = []
         if reasoning:
@@ -101,26 +102,6 @@ class StreamAssembler:
                 block[name] = block.get(name, "") + value
             elif value is not None:
                 block[name] = value
-
-
-def iter_event_data(lines: Iterable[str]) -> Iterator[str]:
-    """Get the data of each server-sent event, until the end marker.
-
-    Args:
-        lines: The lines of the response body.
-
-    Returns:
-        An iterator over the data strings. Comments, such as the keep-alive comment
-        ``: OPENROUTER PROCESSING``, and empty lines are left out.
-    """
-    for line in lines:
-        if not line.startswith(_DATA_PREFIX):
-            continue
-        data = line[len(_DATA_PREFIX) :].strip()
-        if data == _DONE_DATA:
-            return
-        if data:
-            yield data
 
 
 @dataclass

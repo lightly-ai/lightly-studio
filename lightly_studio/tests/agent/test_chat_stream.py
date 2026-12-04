@@ -4,9 +4,8 @@ from typing import Any
 
 import pytest
 
-from lightly_studio.agent import openrouter_stream
 from lightly_studio.agent.chat_messages import ContentDelta, ReasoningDelta
-from lightly_studio.agent.openrouter_stream import StreamAssembler
+from lightly_studio.agent.chat_stream import StreamAssembler
 
 
 class TestStreamAssembler:
@@ -24,6 +23,14 @@ class TestStreamAssembler:
         assert message.reasoning == "Think"
         assert message.tool_calls is None
         assert message.reasoning_details is None
+
+    def test_add_chunk__reasoning_content(self) -> None:
+        assembler = StreamAssembler()
+
+        deltas = assembler.add_chunk(chunk=_chunk(delta={"reasoning_content": "Think"}))
+
+        assert deltas == [ReasoningDelta(text="Think")]
+        assert assembler.message().reasoning == "Think"
 
     def test_add_chunk__no_choices(self) -> None:
         assembler = StreamAssembler()
@@ -91,19 +98,6 @@ class TestStreamAssembler:
 
         with pytest.raises(ValueError, match="without an ID or a name"):
             assembler.message()
-
-
-def test_iter_event_data() -> None:
-    lines = [
-        ": OPENROUTER PROCESSING",
-        "",
-        'data: {"a": 1}',
-        'data:{"b": 2}',
-        "data: [DONE]",
-        'data: {"c": 3}',
-    ]
-
-    assert list(openrouter_stream.iter_event_data(lines=lines)) == ['{"a": 1}', '{"b": 2}']
 
 
 def _chunk(delta: dict[str, Any]) -> dict[str, Any]:

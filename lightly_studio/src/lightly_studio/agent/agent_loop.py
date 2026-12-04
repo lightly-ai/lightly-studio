@@ -18,7 +18,7 @@ from lightly_studio.agent.chat_messages import AgentMessage, AgentToolCall, Reas
 from lightly_studio.agent.distribution_tools import DISTRIBUTION_TOOLS
 from lightly_studio.agent.docs_tools import DOCS_TOOLS
 from lightly_studio.agent.filter_tools import FILTER_TOOLS
-from lightly_studio.agent.openrouter_client import AgentLLMError, ChatModel
+from lightly_studio.agent.llm_client import AgentLLMError, ChatModel
 from lightly_studio.agent.operator_tools import OPERATOR_TOOLS
 from lightly_studio.agent.overview_tool import OVERVIEW_TOOLS
 from lightly_studio.agent.search_tools import SEARCH_TOOLS

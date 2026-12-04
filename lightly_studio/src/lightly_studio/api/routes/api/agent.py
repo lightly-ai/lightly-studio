@@ -7,16 +7,16 @@ from collections.abc import Generator, Iterator
 from typing import Annotated
 from uuid import UUID
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
+from openai import OpenAI
 from pydantic import BaseModel, Field
 
 from lightly_studio.agent import agent_loop, overview_request
 from lightly_studio.agent.agent_events import AgentEvent, AgentStreamLine, TurnErrorEvent
 from lightly_studio.agent.agent_tool import AgentContext
 from lightly_studio.agent.chat_messages import AgentMessage
-from lightly_studio.agent.openrouter_client import AgentLLMError, ChatModel, OpenRouterChatModel
+from lightly_studio.agent.llm_client import AgentLLMError, ChatModel, OpenAIChatModel
 from lightly_studio.agent.result_store import default_result_store
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.api.routes.api.status import (
@@ -31,6 +31,11 @@ from lightly_studio.plugins.operator_registry import operator_registry
 # How long one call of the language model may take. A model that calls tools can think for a
 # while before it answers.
 _LLM_TIMEOUT_SECONDS = 120.0
+
+# The Lightly GenAI gateway reads the key from this header, not from "Authorization".
+_GATEWAY_API_KEY_HEADER = "X-Gravitee-Api-Key"
+# The SDK requires an API key, but the gateway ignores the "Authorization" header.
+_UNUSED_SDK_API_KEY = "unused"
 
 # The text of a turn error that has no known cause. The server log has the details.
 _UNEXPECTED_ERROR = "The agent stopped because of an internal error. See the server log."
@@ -64,24 +69,30 @@ class AgentChatRequest(BaseModel):
 
 
 def get_chat_model() -> Generator[ChatModel, None, None]:
-    """Create the OpenRouter model of one request.
+    """Create the chat model of one request.
 
     Raises:
-        HTTPException: 503 if no OpenRouter API key is set.
+        HTTPException: 503 if no LLM API key or no agent model is set.
     """
-    api_key = env.LIGHTLY_STUDIO_OPENROUTER_API_KEY
-    if not api_key:
+    api_key = env.LIGHTLY_STUDIO_LLM_API_KEY
+    model = env.LIGHTLY_STUDIO_AGENT_MODEL
+    if not api_key or not model:
         raise HTTPException(
             status_code=HTTP_STATUS_SERVICE_UNAVAILABLE,
-            detail="The AI agent is off. Set LIGHTLY_STUDIO_OPENROUTER_API_KEY to switch it on.",
+            detail=(
+                "The AI agent is off. Set LIGHTLY_STUDIO_LLM_API_KEY and "
+                "LIGHTLY_STUDIO_AGENT_MODEL to switch it on."
+            ),
         )
-    with httpx.Client(
-        base_url=env.LIGHTLY_STUDIO_OPENROUTER_BASE_URL, timeout=_LLM_TIMEOUT_SECONDS
+    with OpenAI(
+        base_url=env.LIGHTLY_STUDIO_LLM_BASE_URL,
+        api_key=_UNUSED_SDK_API_KEY,
+        default_headers={_GATEWAY_API_KEY_HEADER: api_key},
+        timeout=_LLM_TIMEOUT_SECONDS,
     ) as client:
-        yield OpenRouterChatModel(
+        yield OpenAIChatModel(
             client=client,
-            api_key=api_key,
-            model=env.LIGHTLY_STUDIO_AGENT_MODEL,
+            model=model,
             reasoning_effort=env.LIGHTLY_STUDIO_AGENT_REASONING_EFFORT,
         )
 

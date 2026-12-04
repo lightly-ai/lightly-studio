@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from lightly_studio.dataset.env import (
+    LIGHTLY_STUDIO_AGENT_MODEL,
     LIGHTLY_STUDIO_ANALYTICS_ENABLED,
-    LIGHTLY_STUDIO_OPENROUTER_API_KEY,
+    LIGHTLY_STUDIO_LLM_API_KEY,
 )
 
 # The GUI reads this back to decide whether to start PostHog, so that
@@ -12,7 +13,7 @@ from lightly_studio.dataset.env import (
 ANALYTICS_FEATURE = "analytics"
 ONBOARDING_FEATURE = "onboarding"
 # The GUI reads this back to decide whether to show the AI agent chat panel. It is on when an
-# OpenRouter API key is set.
+# LLM API key and an agent model are set.
 AGENT_CHAT_FEATURE = "agent_chat"
 
 
@@ -22,7 +23,7 @@ def _get_active_features() -> list[str]:
     if LIGHTLY_STUDIO_ANALYTICS_ENABLED:
         features.append(ANALYTICS_FEATURE)
     features.append(ONBOARDING_FEATURE)
-    if LIGHTLY_STUDIO_OPENROUTER_API_KEY:
+    if LIGHTLY_STUDIO_LLM_API_KEY and LIGHTLY_STUDIO_AGENT_MODEL:
         features.append(AGENT_CHAT_FEATURE)
     return features
 
