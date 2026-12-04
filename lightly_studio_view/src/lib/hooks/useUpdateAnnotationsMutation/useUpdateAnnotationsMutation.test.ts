@@ -159,7 +159,7 @@ describe('useUpdateAnnotationsMutation', () => {
         });
     });
 
-    it('fires annotation_label_updated with label_name undefined when a single update has no label_name', async () => {
+    it('fires no event when a single update has no label_name', async () => {
         vi.mocked(createMutation).mockReturnValue({
             mutateAsync: vi.fn().mockResolvedValue(undefined)
         } as unknown as ReturnType<typeof createMutation>);
@@ -175,10 +175,6 @@ describe('useUpdateAnnotationsMutation', () => {
             }
         ]);
 
-        expect(trackEvent).toHaveBeenCalledWith('annotation_label_updated', {
-            collection_id: 'col-1',
-            annotation_id: 'ann-1',
-            label_name: undefined
-        });
+        expect(trackEvent).not.toHaveBeenCalled();
     });
 });

@@ -42,12 +42,12 @@ export const useUpdateAnnotationsMutation = ({
         });
         if (!options.fromHistory) invalidateRedo();
         refetch(collectionId);
-        const labelInputs = inputs.filter((input) => input.label_name != null);
-        if (inputs.length === 1) {
+        const isLabelUpdate = inputs.length === 1 && inputs[0].label_name != null;
+        if (isLabelUpdate) {
             trackEvent('annotation_label_updated', {
                 collection_id: collectionId,
                 annotation_id: inputs[0].annotation_id,
-                label_name: labelInputs[0]?.label_name
+                label_name: inputs[0].label_name
             });
         } else if (inputs.length > 1) {
             trackEvent('annotations_bulk_labeled', {
