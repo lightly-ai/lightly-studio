@@ -65,16 +65,7 @@ export function usePolygonSave({
 
     const recordParts = (annotationId: string, parts: PolygonParts) => {
         const base = getAnnotations().find((annotation) => annotation.sample_id === annotationId);
-        if (!base) {
-            // The cache can still hold the old entry's base, which would show the old parts again.
-            editedPolygons.update((entries) => {
-                if (!entries[annotationId]) return entries;
-                const kept = { ...entries };
-                delete kept[annotationId];
-                return kept;
-            });
-            return undefined;
-        }
+        if (!base) return undefined;
         const entry = createEditedPolygon(base, parts);
         editedPolygons.update((entries) => ({ ...entries, [annotationId]: entry }));
         return entry;
@@ -94,6 +85,17 @@ export function usePolygonSave({
             if (fallback) restored[annotationId] = fallback;
             else delete restored[annotationId];
             return restored;
+        });
+    };
+
+    // After a write for an annotation that is not shown, the cache can still hold the base of the
+    // replaced entry, which would show its parts again. A newer entry stays.
+    const dropEntry = (annotationId: string, replaced: EditedPolygon) => {
+        editedPolygons.update((entries) => {
+            if (entries[annotationId] !== replaced) return entries;
+            const kept = { ...entries };
+            delete kept[annotationId];
+            return kept;
         });
     };
 
@@ -120,6 +122,7 @@ export function usePolygonSave({
             throw error;
         }
         if (written) fallbacks.delete(written);
+        else if (replaced) dropEntry(id, replaced);
         refetch();
     };
 

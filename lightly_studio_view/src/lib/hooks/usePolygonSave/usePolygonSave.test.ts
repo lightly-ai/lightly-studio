@@ -241,4 +241,16 @@ describe('usePolygonSave', () => {
 
         expect(get(editedPolygons)).toEqual({});
     });
+
+    it('a failed undo for an annotation that is no longer shown keeps its entry', async () => {
+        const annotations = [shownAnnotation];
+        const { save, editedPolygons } = setUp(annotations);
+        await save({ annotationId: 'a', previous, next, edit: 'move_vertex' });
+        annotations.length = 0;
+        updateAnnotations.mockRejectedValueOnce(new Error('boom'));
+
+        await expect(getAddedAction().execute()).rejects.toThrow('boom');
+
+        expect(get(editedPolygons).a?.parts).toBe(next);
+    });
 });
