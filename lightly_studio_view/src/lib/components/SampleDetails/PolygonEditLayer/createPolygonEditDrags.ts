@@ -111,12 +111,7 @@ export const createFillDrag = (
         edit: partIndex === null ? 'move_polygon' : 'move_part',
         onUnchanged: callbacks.onClick,
         computeParts: (startParts, event) =>
-            translateParts(
-                startParts,
-                partIndex,
-                getDragOffset(event),
-                callbacks.bounds
-            )
+            translateParts(startParts, partIndex, getDragOffset(event), callbacks.bounds)
     });
 
 const toPoint = (event: PolygonDragEvent): PolygonPoint => [event.x, event.y];
