@@ -2,15 +2,13 @@
     import { GridItem } from '$lib/components/GridItem';
     import Grid from './Grid.svelte';
 
-    let {
-        itemCount,
-        columnCount,
-        onViewportKeyDown
-    }: {
+    interface Props {
         itemCount: number;
         columnCount: number;
         onViewportKeyDown?: (event: KeyboardEvent) => void;
-    } = $props();
+    }
+
+    let { itemCount, columnCount, onViewportKeyDown }: Props = $props();
 </script>
 
 <Grid

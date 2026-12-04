@@ -12,6 +12,36 @@ export interface IndexRange {
     lastIndex: number;
 }
 
+/** Size of a grid and of its viewport, in pixels where it is a length. */
+export interface GridLayout {
+    itemCount: number;
+    columnCount: number;
+    cellSize: number;
+    viewportHeight: number;
+}
+
+interface ArrowKeyTargetIndexParams extends Pick<GridLayout, 'columnCount' | 'itemCount'> {
+    key: ArrowKey;
+    index: number;
+}
+
+interface VisibleIndexRangeParams extends GridLayout {
+    scrollTop: number;
+}
+
+interface RevealScrollTopParams extends Pick<
+    GridLayout,
+    'cellSize' | 'columnCount' | 'viewportHeight'
+> {
+    index: number;
+    scrollTop: number;
+}
+
+interface TabStopIndexParams {
+    activeIndex: number;
+    visibleRange: IndexRange | undefined;
+}
+
 export function isArrowKey(key: string): key is ArrowKey {
     return ARROW_KEYS.has(key);
 }
@@ -26,12 +56,7 @@ export function getArrowKeyTargetIndex({
     index,
     columnCount,
     itemCount
-}: {
-    key: ArrowKey;
-    index: number;
-    columnCount: number;
-    itemCount: number;
-}): number | undefined {
+}: ArrowKeyTargetIndexParams): number | undefined {
     const lastIndex = itemCount - 1;
     const targetIndex = index + getIndexStep(key, columnCount);
     if (targetIndex >= 0 && targetIndex <= lastIndex) {
@@ -55,13 +80,7 @@ export function getVisibleIndexRange({
     cellSize,
     columnCount,
     itemCount
-}: {
-    scrollTop: number;
-    viewportHeight: number;
-    cellSize: number;
-    columnCount: number;
-    itemCount: number;
-}): IndexRange | undefined {
+}: VisibleIndexRangeParams): IndexRange | undefined {
     if (cellSize <= 0 || itemCount <= 0) {
         return undefined;
     }
@@ -86,13 +105,7 @@ export function getRevealScrollTop({
     viewportHeight,
     cellSize,
     columnCount
-}: {
-    index: number;
-    scrollTop: number;
-    viewportHeight: number;
-    cellSize: number;
-    columnCount: number;
-}): number {
+}: RevealScrollTopParams): number {
     const rowTop = getRow(index, columnCount) * cellSize;
     const rowBottom = rowTop + cellSize;
     if (rowTop < scrollTop) {
@@ -109,13 +122,7 @@ export function getRevealScrollTop({
  * if the viewport shows it, else the first visible tile. The virtual grid removes tiles that
  * are out of view, so a Tab stop out of view removes the grid from the Tab order.
  */
-export function getTabStopIndex({
-    activeIndex,
-    visibleRange
-}: {
-    activeIndex: number;
-    visibleRange: IndexRange | undefined;
-}): number {
+export function getTabStopIndex({ activeIndex, visibleRange }: TabStopIndexParams): number {
     if (!visibleRange) {
         return activeIndex;
     }

@@ -4,15 +4,9 @@ import {
     getRevealScrollTop,
     getTabStopIndex,
     getVisibleIndexRange,
-    isArrowKey
+    isArrowKey,
+    type GridLayout
 } from './gridKeyboardNavigation';
-
-interface GridLayout {
-    itemCount: number;
-    columnCount: number;
-    cellSize: number;
-    viewportHeight: number;
-}
 
 interface UseGridKeyboardNavigationParams {
     getLayout: () => GridLayout;

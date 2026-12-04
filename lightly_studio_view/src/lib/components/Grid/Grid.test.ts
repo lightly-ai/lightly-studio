@@ -163,10 +163,11 @@ describe('Grid', () => {
         // 804px width and 3 columns give 268px cells: rows 0-2 are visible in 600px.
         const CELL_SIZE = 268;
         const VIEWPORT_HEIGHT = 600;
+        const defaultProps = { itemCount: 30, columnCount: 3 };
         const getTile = (index: number) => screen.getByTestId(`grid-item-${index}`);
 
         it('moves the focus with the arrow keys', async () => {
-            render(GridWithItemsTestWrapper, { props: { itemCount: 30, columnCount: 3 } });
+            render(GridWithItemsTestWrapper, { props: defaultProps });
             getTile(0).focus();
 
             await fireEvent.keyDown(getTile(0), { key: 'ArrowRight' });
@@ -183,7 +184,7 @@ describe('Grid', () => {
         });
 
         it('keeps the focused tile as the one Tab stop', async () => {
-            render(GridWithItemsTestWrapper, { props: { itemCount: 30, columnCount: 3 } });
+            render(GridWithItemsTestWrapper, { props: defaultProps });
             expect(getTile(0)).toHaveAttribute('tabindex', '0');
             expect(getTile(1)).toHaveAttribute('tabindex', '-1');
 
@@ -195,7 +196,7 @@ describe('Grid', () => {
         });
 
         it('does not scroll the grid at its edge', async () => {
-            render(GridWithItemsTestWrapper, { props: { itemCount: 30, columnCount: 3 } });
+            render(GridWithItemsTestWrapper, { props: defaultProps });
             getTile(0).focus();
 
             const isNotPrevented = await fireEvent.keyDown(getTile(0), { key: 'ArrowUp' });
@@ -205,7 +206,7 @@ describe('Grid', () => {
         });
 
         it('ignores arrow keys with a modifier key', async () => {
-            render(GridWithItemsTestWrapper, { props: { itemCount: 30, columnCount: 3 } });
+            render(GridWithItemsTestWrapper, { props: defaultProps });
             getTile(0).focus();
 
             await fireEvent.keyDown(getTile(0), { key: 'ArrowRight', shiftKey: true });
@@ -214,7 +215,7 @@ describe('Grid', () => {
         });
 
         it('scrolls to a tile that is not rendered and focuses it when it renders', async () => {
-            render(GridWithItemsTestWrapper, { props: { itemCount: 60, columnCount: 3 } });
+            render(GridWithItemsTestWrapper, { props: { ...defaultProps, itemCount: 60 } });
             const lastRenderedIndex = getRenderedIndices().at(-1) ?? 0;
             const targetIndex = lastRenderedIndex + 3;
             // The grid scrolls only far enough to show the full row at the bottom.
@@ -235,7 +236,7 @@ describe('Grid', () => {
         });
 
         it('keeps the tile that the user focuses before the requested tile renders', async () => {
-            render(GridWithItemsTestWrapper, { props: { itemCount: 60, columnCount: 3 } });
+            render(GridWithItemsTestWrapper, { props: { ...defaultProps, itemCount: 60 } });
             const lastRenderedIndex = getRenderedIndices().at(-1) ?? 0;
             const targetIndex = lastRenderedIndex + 3;
             getTile(lastRenderedIndex).focus();
@@ -253,7 +254,7 @@ describe('Grid', () => {
         it('calls the key handler of the caller, which can cancel the navigation', async () => {
             const onViewportKeyDown = vi.fn((event: KeyboardEvent) => event.preventDefault());
             render(GridWithItemsTestWrapper, {
-                props: { itemCount: 30, columnCount: 3, onViewportKeyDown }
+                props: { ...defaultProps, onViewportKeyDown }
             });
             getTile(0).focus();
 
