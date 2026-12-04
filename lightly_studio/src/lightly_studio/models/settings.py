@@ -79,6 +79,9 @@ class SettingBase(SQLModel):
     key_toolbar_slic: str = Field(
         default="a", description="Key to activate AI-assisted labeling in the toolbar"
     )
+    key_toolbar_polygon: str = Field(
+        default="p", description="Key to activate the polygon tool in the toolbar"
+    )
     key_toolbar_brush: str = Field(
         description="Key to activate brush mode in the segmentation tool",
     )

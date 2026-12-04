@@ -25,6 +25,7 @@ const DEFAULT_SETTINGS: SettingView = {
     key_toolbar_bounding_box: 'b',
     key_toolbar_segmentation_mask: 'm',
     key_toolbar_slic: 'a',
+    key_toolbar_polygon: 'p',
     key_toolbar_brush: 'r',
     key_toolbar_eraser: 'x',
     key_previous_camera: '[',
