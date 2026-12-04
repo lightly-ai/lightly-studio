@@ -107,6 +107,8 @@ def write_batches(
 def read_batches(source: BinaryIO) -> tuple[list[UUID], NDArray[np.float32]]:
     """Read sample IDs and their embeddings from an Arrow stream, one record batch at a time.
 
+    The batches are joined at the end, so the read needs about twice the memory of the result.
+
     N is the number of samples and D is the size of the `vector` column in the schema, so a
     stream without batches gives shape (0, D).
 

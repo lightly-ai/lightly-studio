@@ -12,6 +12,7 @@ from numpy.typing import NDArray
 from sqlmodel import Session
 from tqdm import tqdm
 
+from lightly_studio.database import db_manager
 from lightly_studio.embed import embedder_registry, embedding_validation
 from lightly_studio.errors import EmbeddingModelNotFoundError, NotFoundError
 from lightly_studio.models.embedding_model import EmbeddingModelCreate, EmbeddingModelTable
@@ -212,19 +213,33 @@ def get_embeddings(
 
 
 def iter_embeddings(
-    session: Session, embedding_model_id: UUID, sample_ids: Sequence[UUID]
+    embedding_model: EmbeddingModelTable, sample_ids: Sequence[UUID]
 ) -> Iterator[tuple[list[UUID], NDArray[np.float32]]]:
     """Read the embeddings of samples from the database in batches, in the order of `sample_ids`.
 
+    Each batch reads in its own short session, closed before the batch is yielded, so a slow
+    consumer holds no database connection.
+
     Each batch has N sample IDs and their embeddings of shape (N, D), D is the dimension of the
     model. A batch is never empty. A sample without an embedding of the model is left out.
+
+    Raises:
+        ValueError: If a stored embedding does not have the dimension of the model.
     """
     for batch in batching.batched(items=sample_ids, batch_size=EMBEDDING_READ_BATCH_SIZE):
-        rows = sample_embedding_resolver.get_by_sample_ids(
-            session=session, sample_ids=batch, embedding_model_id=embedding_model_id
-        )
+        with db_manager.session() as session:
+            rows = sample_embedding_resolver.get_by_sample_ids(
+                session=session,
+                sample_ids=batch,
+                embedding_model_id=embedding_model.embedding_model_id,
+            )
         if not rows:
             continue
+        if any(len(row.embedding) != embedding_model.embedding_dimension for row in rows):
+            raise ValueError(
+                f"A stored embedding of the embedding model '{embedding_model.name}' does not "
+                f"have the dimension {embedding_model.embedding_dimension} of the model."
+            )
         yield (
             [row.sample_id for row in rows],
             np.array([row.embedding for row in rows], dtype=np.float32),

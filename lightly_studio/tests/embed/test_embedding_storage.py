@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 from uuid import UUID, uuid4
 
@@ -10,6 +11,7 @@ import pytest
 from pytest_mock import MockerFixture
 from sqlmodel import Session, select
 
+from lightly_studio.database import db_manager
 from lightly_studio.embed import embedder_registry, embedding_storage
 from lightly_studio.embed.embedder_registry import EmbedderRegistry
 from lightly_studio.embed.random_embedder import RandomEmbedder
@@ -735,6 +737,7 @@ def test_get_embeddings__no_embeddings(db_session: Session, collection: Collecti
 def test_iter_embeddings__in_batches(
     db_session: Session, collection: CollectionTable, mocker: MockerFixture
 ) -> None:
+    mocker.patch.object(db_manager, "session", return_value=contextlib.nullcontext(db_session))
     mocker.patch.object(embedding_storage, "EMBEDDING_READ_BATCH_SIZE", 2)
     model = create_embedding_model(
         session=db_session, collection_id=collection.collection_id, embedding_dimension=1
@@ -755,9 +758,7 @@ def test_iter_embeddings__in_batches(
 
     batches = list(
         embedding_storage.iter_embeddings(
-            session=db_session,
-            embedding_model_id=model.embedding_model_id,
-            sample_ids=[image.sample_id for image in images],
+            embedding_model=model, sample_ids=[image.sample_id for image in images]
         )
     )
 
@@ -769,6 +770,28 @@ def test_iter_embeddings__in_batches(
         [[0.0], [1.0]],
         [[4.0]],
     ]
+
+
+def test_iter_embeddings__stored_embedding_of_other_dimension(
+    db_session: Session, collection: CollectionTable, mocker: MockerFixture
+) -> None:
+    mocker.patch.object(db_manager, "session", return_value=contextlib.nullcontext(db_session))
+    model = create_embedding_model(
+        session=db_session,
+        collection_id=collection.collection_id,
+        embedding_model_name="my_model",
+        embedding_dimension=2,
+    )
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    create_sample_embedding(
+        session=db_session,
+        sample_id=image.sample_id,
+        embedding_model_id=model.embedding_model_id,
+        embedding=[1.0, 0.0, 0.0],
+    )
+
+    with pytest.raises(ValueError, match=r"does not have the dimension 2 of the model\."):
+        list(embedding_storage.iter_embeddings(embedding_model=model, sample_ids=[image.sample_id]))
 
 
 def _create_model(session: Session, collection: CollectionTable) -> UUID:

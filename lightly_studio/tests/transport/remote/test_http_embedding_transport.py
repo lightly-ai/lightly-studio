@@ -142,7 +142,7 @@ class TestHttpEmbeddingTransport:
                 embeddings=np.ones((1, 2)),
             )
 
-    def test_get(self, test_client: TestClient, db_session: Session) -> None:
+    def test_get(self, media_test_client: TestClient, db_session: Session) -> None:
         collection_id = create_collection(session=db_session).collection_id
         embedding_model = create_embedding_model(
             session=db_session, collection_id=collection_id, embedding_dimension=2
@@ -157,7 +157,7 @@ class TestHttpEmbeddingTransport:
                 (ImageStub(path="c.jpg"), [1.0, 1.0]),
             ],
         )
-        transport: EmbeddingTransport = HttpEmbeddingTransport(client=test_client)
+        transport: EmbeddingTransport = HttpEmbeddingTransport(client=media_test_client)
 
         sample_ids, embeddings = transport.get(
             collection_id=collection_id,
@@ -170,9 +170,9 @@ class TestHttpEmbeddingTransport:
         assert embeddings.dtype == np.float32
         np.testing.assert_array_equal(embeddings, [[0.0, 1.0]])
 
-    def test_get__unknown_model(self, test_client: TestClient, db_session: Session) -> None:
+    def test_get__unknown_model(self, media_test_client: TestClient, db_session: Session) -> None:
         collection_id = create_collection(session=db_session).collection_id
-        transport: EmbeddingTransport = HttpEmbeddingTransport(client=test_client)
+        transport: EmbeddingTransport = HttpEmbeddingTransport(client=media_test_client)
 
         with pytest.raises(ValueError, match=r"`my_model` not found"):
             transport.get(
@@ -201,7 +201,7 @@ class TestResponseBody:
 
         assert sizes == [2, 1, 2, 2, 0]
 
-    def test_read__buffered(self) -> None:
+    def test_readinto__buffered_reader(self) -> None:
         response = httpx.Response(status_code=200, content=iter([b"abc", b"defg"]))
 
         content = io.BufferedReader(http_embedding_transport._ResponseBody(response=response))

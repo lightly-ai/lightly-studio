@@ -17,6 +17,7 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_OK,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
+from lightly_studio.database import db_manager
 from lightly_studio.embed import embedding_arrow, embedding_storage
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import collection_embedding_model_resolver, sample_embedding_resolver
@@ -162,7 +163,7 @@ def test_v1_add_embeddings__dimension_out_of_range(
 
 
 def test_v1_query_embeddings(
-    test_client: TestClient, db_session: Session, mocker: MockerFixture
+    media_test_client: TestClient, db_session: Session, mocker: MockerFixture
 ) -> None:
     mocker.patch.object(embedding_storage, "EMBEDDING_READ_BATCH_SIZE", 1)
     collection_id = create_collection(session=db_session).collection_id
@@ -189,7 +190,9 @@ def test_v1_query_embeddings(
         "value": 25,
     }
 
-    response = test_client.post(
+    session_spy = mocker.spy(db_manager, "session")
+
+    response = media_test_client.post(
         f"/api/v1/collections/{collection_id}/embeddings:query",
         json={
             "request": {"query_expr": {"match_expr": narrower_than_25}},
@@ -205,12 +208,16 @@ def test_v1_query_embeddings(
     sample_ids, embeddings = embedding_arrow.read_batches(source=io.BytesIO(response.content))
     assert sample_ids == [images[0].sample_id, images[1].sample_id]
     np.testing.assert_array_equal(embeddings, [[1.0, 0.0], [0.0, 1.0]])
+    # One session for the query and one for each batch, none open during the download.
+    assert session_spy.call_count == 3
 
 
-def test_v1_query_embeddings__unknown_model(test_client: TestClient, db_session: Session) -> None:
+def test_v1_query_embeddings__unknown_model(
+    media_test_client: TestClient, db_session: Session
+) -> None:
     collection_id = create_collection(session=db_session).collection_id
 
-    response = test_client.post(
+    response = media_test_client.post(
         f"/api/v1/collections/{collection_id}/embeddings:query",
         json={"request": {}, "embedding_model_name": "my_model"},
     )
@@ -220,13 +227,13 @@ def test_v1_query_embeddings__unknown_model(test_client: TestClient, db_session:
 
 
 def test_v1_query_embeddings__not_image_collection(
-    test_client: TestClient, db_session: Session
+    media_test_client: TestClient, db_session: Session
 ) -> None:
     collection_id = create_collection(
         session=db_session, sample_type=SampleType.VIDEO
     ).collection_id
 
-    response = test_client.post(
+    response = media_test_client.post(
         f"/api/v1/collections/{collection_id}/embeddings:query", json={"request": {}}
     )
 
