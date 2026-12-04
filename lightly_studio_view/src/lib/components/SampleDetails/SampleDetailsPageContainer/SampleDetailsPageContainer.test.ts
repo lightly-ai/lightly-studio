@@ -9,7 +9,7 @@ describe('SampleDetailsPageContainer', () => {
         render(SampleDetailsPageContainer, {
             props: {
                 'data-testid': 'sample-details',
-                'data-onboarding-detail': '',
+                'data-onboarding-detail': true,
                 children: createRawSnippet(() => ({ render: () => '<p>Sample content</p>' }))
             }
         });
