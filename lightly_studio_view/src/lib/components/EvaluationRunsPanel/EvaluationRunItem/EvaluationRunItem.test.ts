@@ -344,6 +344,7 @@ describe('EvaluationRunItem roles', () => {
 
     it.each([
         ['viewer', false],
+        ['labeler', false],
         ['editor', true]
     ])('shows the stale note to %s, with the rerun hint: %s', (role, hint) => {
         auth.role = role;
