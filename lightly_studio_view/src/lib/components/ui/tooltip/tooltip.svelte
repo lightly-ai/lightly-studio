@@ -26,6 +26,7 @@
         children: Snippet;
     } = $props();
 
+    const descriptionId = $props.id();
     let showTooltip = $state(false);
     let triggerRect: DOMRect | null = $state(null);
     let triggerElement: HTMLElement;
@@ -71,6 +72,14 @@
         showTooltip = true;
     }
 
+    // With noTriggerRole, the wrapped control takes the focus, so it needs the description.
+    // The description text is always in the DOM, so screen readers find it on focus.
+    function describeFocusedControl(event: FocusEvent) {
+        const control = event.target as HTMLElement;
+        if (!noTriggerRole || !content || control.hasAttribute('aria-describedby')) return;
+        control.setAttribute('aria-describedby', descriptionId);
+    }
+
     function hideTooltipHandler() {
         showTooltip = false;
     }
@@ -110,16 +119,22 @@
     class={cn('relative inline-block', triggerClass)}
     onmouseenter={showTooltipHandler}
     onmouseleave={hideTooltipHandler}
-    onfocusin={showTooltipHandler}
+    onfocusin={(event) => {
+        describeFocusedControl(event);
+        showTooltipHandler();
+    }}
     onfocusout={hideTooltipHandler}
     onkeydown={(e) => e.key === 'Escape' && hideTooltipHandler()}
     bind:this={triggerElement}
     tabindex={triggerTabIndex ?? (content && !noTriggerRole ? 0 : undefined)}
     role={content && !noTriggerRole ? 'button' : undefined}
     aria-label={ariaLabel}
-    aria-describedby={showTooltip && content ? 'tooltip' : undefined}
+    aria-describedby={showTooltip && content && !noTriggerRole ? 'tooltip' : undefined}
 >
     {@render children()}
+    {#if noTriggerRole && content}
+        <span id={descriptionId} class="sr-only">{content}</span>
+    {/if}
 
     {#if showTooltip && content}
         <div

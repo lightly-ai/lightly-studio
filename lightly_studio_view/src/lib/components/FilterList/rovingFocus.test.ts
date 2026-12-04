@@ -25,10 +25,16 @@ const tabStops = (container: HTMLElement) =>
         (control) => control.textContent
     );
 
-const press = (key: string, modifiers: KeyboardEventInit = {}) =>
-    document.activeElement!.dispatchEvent(
-        new KeyboardEvent('keydown', { key, bubbles: true, ...modifiers })
-    );
+const press = (key: string, modifiers: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true,
+        ...modifiers
+    });
+    document.activeElement!.dispatchEvent(event);
+    return event;
+};
 
 // The MutationObserver callback runs as a microtask.
 const flushMutations = () => Promise.resolve();
@@ -122,11 +128,14 @@ describe('rovingFocus', () => {
         setUp();
         button('a2').focus();
 
-        press('ArrowLeft', { altKey: true });
-        press('ArrowDown', { ctrlKey: true });
-        press('ArrowRight', { metaKey: true });
+        const events = [
+            press('ArrowLeft', { altKey: true }),
+            press('ArrowDown', { ctrlKey: true }),
+            press('ArrowRight', { metaKey: true })
+        ];
 
         expect(document.activeElement).toBe(button('a2'));
+        expect(events.map((event) => event.defaultPrevented)).toEqual([false, false, false]);
     });
 
     it('moves the Tab stop to the first control when the Tab stop becomes disabled', async () => {
@@ -135,6 +144,16 @@ describe('rovingFocus', () => {
 
         button('c2').disabled = true;
         await flushMutations();
+
+        expect(tabStops(container)).toEqual(['a1']);
+    });
+
+    it('keeps a Tab stop when the whole list starts in a hidden panel', () => {
+        document.body.innerHTML = '<div hidden id="panel"></div>';
+        const container = document.createElement('div');
+        container.innerHTML = ROWS_HTML;
+        document.getElementById('panel')!.appendChild(container);
+        destroy = rovingFocus(container).destroy;
 
         expect(tabStops(container)).toEqual(['a1']);
     });

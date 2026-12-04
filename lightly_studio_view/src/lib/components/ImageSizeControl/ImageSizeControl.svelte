@@ -63,6 +63,7 @@
             <Slider
                 type="multiple"
                 class="w-full flex-1"
+                thumbLabel="Thumbnail size"
                 value={[sliderValue]}
                 {min}
                 {max}

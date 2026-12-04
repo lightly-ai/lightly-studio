@@ -35,9 +35,11 @@
         customRow,
         customRowId
     }: Props = $props();
+
+    const keysHintId = $props.id();
 </script>
 
-<div class="space-y-2" use:rovingFocus>
+<div class="space-y-2" role="group" aria-describedby={keysHintId} use:rovingFocus>
     {#if pinnedItem}
         <FilterListRow
             item={pinnedItem}
@@ -62,6 +64,8 @@
             />
         {/if}
     {/each}
+    <!-- The rows are one Tab stop, so screen readers need to hear how to reach the other rows. -->
+    <span id={keysHintId} class="sr-only">Use the arrow keys to move between the rows.</span>
 </div>
 {#if nextPageCount > 0}
     <FilterActionButton label="Show {nextPageCount} more" icon={ChevronDown} onclick={onShowMore} />

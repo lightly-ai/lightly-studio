@@ -91,7 +91,7 @@ describe('ImageSizeControl', () => {
         await userEvent.tab();
         expect(screen.getByLabelText('Zoom out')).toHaveFocus();
         await userEvent.tab();
-        expect(screen.getByRole('slider')).toHaveFocus();
+        expect(screen.getByRole('slider', { name: 'Thumbnail size' })).toHaveFocus();
         await userEvent.tab();
         expect(screen.getByLabelText('Zoom in')).toHaveFocus();
     });

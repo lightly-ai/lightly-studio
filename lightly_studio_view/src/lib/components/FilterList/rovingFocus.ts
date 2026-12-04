@@ -79,11 +79,16 @@ const getRowControls = (row: HTMLElement) =>
 
 const getControlGrid = (container: HTMLElement): ControlGrid =>
     getRows(container)
-        .map((row) => getRowControls(row).filter(isFocusable))
+        .map((row) => getRowControls(row).filter((control) => isFocusableInRow(control, row)))
         .filter((controls) => controls.length > 0);
 
-const isFocusable = (control: HTMLElement) =>
-    !control.matches(':disabled') && !control.closest(HIDDEN_SELECTOR);
+// Only hidden elements inside the row count. A hidden ancestor of the whole list, such as a
+// collapsed panel, can open again without a mutation that the observer sees.
+const isFocusableInRow = (control: HTMLElement, row: HTMLElement) => {
+    const hiddenAncestor = control.closest(HIDDEN_SELECTOR);
+    const isHiddenInRow = hiddenAncestor !== null && row.contains(hiddenAncestor);
+    return !control.matches(':disabled') && !isHiddenInRow;
+};
 
 const findNextControl = (
     grid: ControlGrid,

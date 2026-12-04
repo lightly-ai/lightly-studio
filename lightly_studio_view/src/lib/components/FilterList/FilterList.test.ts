@@ -197,7 +197,11 @@ describe('FilterList', () => {
         await userEvent.keyboard('{ArrowDown}');
         expect(screen.getByRole('checkbox', { name: 'Item 1' })).toHaveFocus();
         await userEvent.tab({ shift: true });
+        expect(screen.getByRole('button', { name: 'Clear' })).toHaveFocus();
         await userEvent.tab();
         expect(screen.getByRole('checkbox', { name: 'Item 1' })).toHaveFocus();
+        expect(screen.getByRole('group')).toHaveAccessibleDescription(
+            'Use the arrow keys to move between the rows.'
+        );
     });
 });
