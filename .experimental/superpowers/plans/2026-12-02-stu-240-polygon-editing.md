@@ -173,7 +173,7 @@ No changelog line: the tool arrives in Part 4.
   /** Falls back to the annotation level when an index points past the parts. */
   export const resolvePolygonSelection: (current: PolygonSelection, parts: PolygonParts) => PolygonSelection;
   ```
-  Transitions: `clickPolygonPart` from annotation → part (annotation if `partCount === 1`); from part i on i → annotation; from part i on j → part j; from vertex → part of the click (annotation if one part). `clickPolygonVertex` sets `fromPart` to whether the current level is `part`. `stepUp`: vertex → `fromPart ? part : annotation`; part → annotation. `resolvePolygonSelection` also drops the part level when one part is left: a part selection becomes the annotation level, a vertex keeps `fromPart: false`.
+  Transitions: `clickPolygonPart` from annotation → part (annotation if `partCount === 1`); from part i on i → annotation; from part i on j → part j; from vertex → part of the click (annotation if one part). `clickPolygonVertex` sets `fromPart` to whether the current level is `part`; a click on another vertex of the same part keeps the current `fromPart`. `stepUp`: vertex → `fromPart ? part : annotation`; part → annotation. `resolvePolygonSelection` also drops the part level when one part is left: a part selection becomes the annotation level, a vertex keeps `fromPart: false`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -226,6 +226,10 @@ it('Esc from a vertex returns to the level it was picked from', () => {
     expect(stepUpPolygonSelection(fromPart)).toEqual({ level: 'part', partIndex: 1 });
     expect(stepUpPolygonSelection(clickPolygonVertex(ANNOTATION_LEVEL, 0, 2))).toEqual(ANNOTATION_LEVEL);
     expect(stepUpPolygonSelection(ANNOTATION_LEVEL)).toBeNull();
+});
+it('another vertex of the same part keeps the level it was picked from', () => {
+    const fromPart = clickPolygonVertex({ level: 'part', partIndex: 1 }, 1, 2);
+    expect(clickPolygonVertex(fromPart, 1, 0)).toEqual({ level: 'vertex', partIndex: 1, vertexIndex: 0, fromPart: true });
 });
 it('a selection past the parts falls back to the annotation level', () => {
     expect(resolvePolygonSelection({ level: 'part', partIndex: 1 }, square)).toEqual(ANNOTATION_LEVEL);
