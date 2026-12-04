@@ -9,7 +9,7 @@ export interface EditedPolygon {
 }
 
 /** The parts that the server data does not have yet, by annotation ID. */
-export type EditedPolygons = Record<string, EditedPolygon>;
+export type EditedPolygons = Partial<Record<string, EditedPolygon>>;
 
 export const createEditedPolygon = (base: AnnotationView, parts: PolygonParts): EditedPolygon => ({
     base,

@@ -1,8 +1,13 @@
 import { get, writable, type Readable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { useGlobalStorage, usePostHog, useUpdateAnnotationsMutation } from '$lib/hooks';
-import { HISTORY_REQUEST, type EditRequestOptions } from '$lib/hooks/useReversibleActions';
+import {
+    HISTORY_REQUEST,
+    useGlobalStorage,
+    usePostHog,
+    useUpdateAnnotationsMutation,
+    type EditRequestOptions
+} from '$lib/hooks';
 import { addPolygonUpdateToUndoStack } from '$lib/services/addPolygonUpdateToUndoStack';
 import { annotationIds } from '$lib/services/annotationIdMap';
 import {

@@ -1,4 +1,4 @@
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import type { ReversibleAction } from '$lib/hooks';
 import type { PolygonParts } from '$lib/utils';
 
 export const POLYGON_EDIT_GROUP_ID = 'polygon-edit';

@@ -13,7 +13,12 @@ const { updateAnnotations, addReversibleAction, trackEvent } = vi.hoisted(() => 
     trackEvent: vi.fn()
 }));
 
-vi.mock('$lib/hooks', () => ({
+vi.mock('$lib/hooks', async () => ({
+    HISTORY_REQUEST: (
+        await vi.importActual<typeof import('$lib/hooks/useReversibleActions')>(
+            '$lib/hooks/useReversibleActions'
+        )
+    ).HISTORY_REQUEST,
     useUpdateAnnotationsMutation: () => ({ updateAnnotations }),
     useGlobalStorage: () => ({ addReversibleAction }),
     usePostHog: () => ({ trackEvent })
@@ -125,8 +130,8 @@ describe('usePolygonSave', () => {
 
         const saving = save({ annotationId: 'a', previous, next, edit: 'move_vertex' });
 
-        expect(get(editedPolygons).a.parts).toBe(next);
-        expect(get(editedPolygons).a.base).toBe(shownAnnotation);
+        expect(get(editedPolygons).a?.parts).toBe(next);
+        expect(get(editedPolygons).a?.base).toBe(shownAnnotation);
         request.reject(new Error('boom'));
         await saving;
         expect(get(editedPolygons).a).toBeUndefined();
@@ -142,7 +147,7 @@ describe('usePolygonSave', () => {
         olderRequest.reject(new Error('boom'));
         await olderSave;
 
-        expect(get(editedPolygons).a.parts).toBe(later);
+        expect(get(editedPolygons).a?.parts).toBe(later);
     });
 
     it('overlapping failed saves do not show the parts of either', async () => {
@@ -175,7 +180,7 @@ describe('usePolygonSave', () => {
 
         await save({ annotationId: 'a', previous: next, next: later, edit: 'move_vertex' });
 
-        expect(get(editedPolygons).a.parts).toBe(next);
+        expect(get(editedPolygons).a?.parts).toBe(next);
     });
 
     it('a failed undo after a saved edit shows that edit again, not the cached parts', async () => {
@@ -185,7 +190,7 @@ describe('usePolygonSave', () => {
 
         await expect(getAddedAction().execute()).rejects.toThrow('boom');
 
-        expect(get(editedPolygons).a.parts).toBe(next);
+        expect(get(editedPolygons).a?.parts).toBe(next);
     });
 
     it('undo records the previous parts and sends them with HISTORY_REQUEST', async () => {
@@ -199,8 +204,8 @@ describe('usePolygonSave', () => {
             'c',
             HISTORY_REQUEST
         );
-        expect(get(editedPolygons).a.parts).toBe(previous);
-        expect(get(editedPolygons).a.base).toBe(shownAnnotation);
+        expect(get(editedPolygons).a?.parts).toBe(previous);
+        expect(get(editedPolygons).a?.base).toBe(shownAnnotation);
     });
 
     it('undo targets the current ID after the annotation was re-created', async () => {
