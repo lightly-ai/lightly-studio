@@ -13,13 +13,9 @@ const { updateAnnotations, addReversibleAction, trackEvent } = vi.hoisted(() => 
     trackEvent: vi.fn()
 }));
 
-vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
-    useUpdateAnnotationsMutation: () => ({ updateAnnotations })
-}));
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
-    useGlobalStorage: () => ({ addReversibleAction })
-}));
-vi.mock('$lib/hooks/usePostHog', () => ({
+vi.mock('$lib/hooks', () => ({
+    useUpdateAnnotationsMutation: () => ({ updateAnnotations }),
+    useGlobalStorage: () => ({ addReversibleAction }),
     usePostHog: () => ({ trackEvent })
 }));
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
@@ -147,6 +143,29 @@ describe('usePolygonSave', () => {
         await olderSave;
 
         expect(get(editedPolygons).a.parts).toBe(later);
+    });
+
+    it('overlapping failed saves do not show the parts of either', async () => {
+        const olderRequest = createDeferred();
+        const newerRequest = createDeferred();
+        updateAnnotations
+            .mockReturnValueOnce(olderRequest.promise)
+            .mockReturnValueOnce(newerRequest.promise);
+        const { save, editedPolygons } = setUp();
+
+        const olderSave = save({ annotationId: 'a', previous, next, edit: 'move_vertex' });
+        const newerSave = save({
+            annotationId: 'a',
+            previous: next,
+            next: later,
+            edit: 'move_vertex'
+        });
+        olderRequest.reject(new Error('boom'));
+        await olderSave;
+        newerRequest.reject(new Error('boom'));
+        await newerSave;
+
+        expect(get(editedPolygons).a).toBeUndefined();
     });
 
     it('a failed save after a saved edit shows that edit again, not the cached parts', async () => {

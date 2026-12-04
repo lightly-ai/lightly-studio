@@ -1,10 +1,8 @@
 import { get, writable, type Readable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-import { usePostHog } from '$lib/hooks/usePostHog';
+import { useGlobalStorage, usePostHog, useUpdateAnnotationsMutation } from '$lib/hooks';
 import { HISTORY_REQUEST, type EditRequestOptions } from '$lib/hooks/useReversibleActions';
-import { useUpdateAnnotationsMutation } from '$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
 import { addPolygonUpdateToUndoStack } from '$lib/services/addPolygonUpdateToUndoStack';
 import { annotationIds } from '$lib/services/annotationIdMap';
 import {
@@ -25,13 +23,15 @@ export type PolygonEditKind =
     | 'move_polygon'
     | 'add_part';
 
-/** Resolves to whether it saved. */
-export type SavePolygon = (input: {
+interface SavePolygonInput {
     annotationId: string;
     previous: PolygonParts;
     next: PolygonParts;
     edit: PolygonEditKind;
-}) => Promise<boolean>;
+}
+
+/** Resolves to whether it saved. */
+export type SavePolygon = (input: SavePolygonInput) => Promise<boolean>;
 
 interface UsePolygonSaveParams {
     getCollectionId: () => string;
@@ -55,6 +55,8 @@ export function usePolygonSave({
     const { addReversibleAction } = useGlobalStorage();
     const { trackEvent } = usePostHog();
     const editedPolygons = writable<EditedPolygons>({});
+    // The entry that a failed write puts back, by the entry of each write in progress.
+    const fallbacks = new Map<EditedPolygon, EditedPolygon | undefined>();
 
     const recordParts = (annotationId: string, parts: PolygonParts) => {
         const base = getAnnotations().find((annotation) => annotation.sample_id === annotationId);
@@ -64,16 +66,18 @@ export function usePolygonSave({
         return entry;
     };
 
-    // A newer write may have replaced `written` meanwhile. Its entry then stays.
-    const restoreEntry = (
-        annotationId: string,
-        written: EditedPolygon,
-        replaced: EditedPolygon | undefined
-    ) => {
+    // A newer write may have replaced `written` meanwhile. Its entry then stays, and it falls back
+    // to the entry of `written`, so a later failure cannot show parts that the server rejected.
+    const restoreEntry = (annotationId: string, written: EditedPolygon) => {
+        const fallback = fallbacks.get(written);
+        fallbacks.delete(written);
+        for (const [pending, pendingFallback] of fallbacks) {
+            if (pendingFallback === written) fallbacks.set(pending, fallback);
+        }
         editedPolygons.update((entries) => {
             if (entries[annotationId] !== written) return entries;
             const restored = { ...entries };
-            if (replaced) restored[annotationId] = replaced;
+            if (fallback) restored[annotationId] = fallback;
             else delete restored[annotationId];
             return restored;
         });
@@ -89,6 +93,7 @@ export function usePolygonSave({
         // have them yet.
         const replaced = get(editedPolygons)[id];
         const written = recordParts(id, parts);
+        if (written) fallbacks.set(written, replaced);
         const collectionId = getCollectionId();
         try {
             await updateAnnotations(
@@ -97,13 +102,15 @@ export function usePolygonSave({
                 options
             );
         } catch (error) {
-            if (written) restoreEntry(id, written, replaced);
+            if (written) restoreEntry(id, written);
             throw error;
         }
+        if (written) fallbacks.delete(written);
         refetch();
     };
 
     const save: SavePolygon = async ({ annotationId, previous, next, edit }) => {
+        const collectionId = getCollectionId();
         try {
             await write(annotationId, next);
         } catch (error) {
@@ -120,7 +127,7 @@ export function usePolygonSave({
             write: (historyAnnotationId, parts) =>
                 write(historyAnnotationId, parts, HISTORY_REQUEST)
         });
-        trackEvent('polygon_edited', { collection_id: getCollectionId(), edit });
+        trackEvent('polygon_edited', { collection_id: collectionId, edit });
         return true;
     };
 

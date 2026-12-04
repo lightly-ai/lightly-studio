@@ -39,6 +39,7 @@ describe('addPolygonUpdateToUndoStack', () => {
 
         await action.execute();
 
+        expect(write).toHaveBeenCalledOnce();
         expect(write).toHaveBeenCalledWith('annotation-id', previous);
     });
 
@@ -47,6 +48,7 @@ describe('addPolygonUpdateToUndoStack', () => {
 
         await action.redo!();
 
+        expect(write).toHaveBeenCalledOnce();
         expect(write).toHaveBeenCalledWith('annotation-id', next);
     });
 
