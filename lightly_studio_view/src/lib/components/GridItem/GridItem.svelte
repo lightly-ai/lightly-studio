@@ -19,7 +19,7 @@
         dragData,
         onDragStart,
         onSelect,
-        ondblclick
+        onOpen
     }: {
         children: Snippet;
         width?: string | number;
@@ -36,7 +36,8 @@
         /** Fires once when a drag actually begins (past the movement threshold). */
         onDragStart?: () => void;
         onSelect?: (event: MouseEvent | KeyboardEvent) => void;
-        ondblclick?: (event: MouseEvent) => void;
+        /** Opens the item on double-click or Enter. Without it, Enter selects the item. */
+        onOpen?: (event: MouseEvent | KeyboardEvent) => void;
     } = $props();
 
     const drag = useGridItemDrag(
@@ -59,11 +60,17 @@
         onSelect(event);
     }
 
+    function getKeyAction(key: string) {
+        if (key === 'Enter') return onOpen ?? onSelect;
+        if (key === ' ') return onSelect;
+        return undefined;
+    }
+
     function handleKeyDown(event: KeyboardEvent) {
-        if (!onSelect) return;
-        if (event.key !== 'Enter' && event.key !== ' ') return;
+        const keyAction = getKeyAction(event.key);
+        if (!keyAction) return;
         event.preventDefault();
-        onSelect(event);
+        keyAction(event);
     }
 
     // Browsers start a native drag on an <img> once the pointer drifts a few pixels between
@@ -86,7 +93,7 @@
         draggable="false"
         class:cursor-grab={dragData && !drag.isPointerDragging}
         class:cursor-grabbing={drag.isPointerDragging}
-        {ondblclick}
+        ondblclick={onOpen}
         onclick={handleOnClick}
         onpointerdown={drag.handlePointerDown}
         onpointermove={drag.handlePointerMove}

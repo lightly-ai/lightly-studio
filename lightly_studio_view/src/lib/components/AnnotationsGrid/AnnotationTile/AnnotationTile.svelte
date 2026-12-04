@@ -36,9 +36,9 @@
         onCropWindowChange: (annotationId: string, window: CropWindow | null) => void;
         /** Fires once a drag on this tile passes the movement threshold. */
         onDragStart: (annotationId: string) => void;
-        /** Fires on click or Enter/Space; `event.shiftKey` drives range selection. */
+        /** Fires on click or Space; `event.shiftKey` drives range selection. */
         onSelect: (event: MouseEvent | KeyboardEvent, annotationId: string, index: number) => void;
-        /** Fires on double-click, navigating to the sample detail view. */
+        /** Fires on double-click or Enter, navigating to the sample detail view. */
         onDoubleClick: (annotationId: string) => void;
     }
 
@@ -86,7 +86,7 @@
         {dragData}
         onDragStart={() => onDragStart(annotationId)}
         onSelect={(event) => onSelect(event, annotationId, index)}
-        ondblclick={() => onDoubleClick(annotationId)}
+        onOpen={() => onDoubleClick(annotationId)}
     >
         <div
             class="annotation-grid-item relative h-full w-full"
