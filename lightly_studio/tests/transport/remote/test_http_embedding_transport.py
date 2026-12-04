@@ -2,12 +2,15 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+import httpx
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.embed import embedding_arrow
+from lightly_studio.errors import NotFoundError
 from lightly_studio.resolvers import collection_embedding_model_resolver, sample_embedding_resolver
 from lightly_studio.transport.embedding_transport import EmbeddingTransport
 from lightly_studio.transport.remote import http_embedding_transport, http_requests
@@ -19,7 +22,7 @@ class TestHttpEmbeddingTransport:
     def test_add__in_batches(
         self, test_client: TestClient, db_session: Session, mocker: MockerFixture
     ) -> None:
-        mocker.patch.object(http_embedding_transport, "_MAX_SAMPLES_PER_REQUEST", 2)
+        mocker.patch.object(embedding_arrow, "MAX_SAMPLES_PER_STREAM", 2)
         collection_id = create_collection(session=db_session).collection_id
         images = create_images(
             db_session=db_session,
@@ -63,7 +66,7 @@ class TestHttpEmbeddingTransport:
     def test_add__duplicate_sample_id_in_other_request(
         self, test_client: TestClient, mocker: MockerFixture
     ) -> None:
-        mocker.patch.object(http_embedding_transport, "_MAX_SAMPLES_PER_REQUEST", 2)
+        mocker.patch.object(embedding_arrow, "MAX_SAMPLES_PER_STREAM", 2)
         transport: EmbeddingTransport = HttpEmbeddingTransport(client=test_client)
         post_spy = mocker.spy(http_requests, "post_content")
         sample_id = uuid4()
@@ -73,10 +76,63 @@ class TestHttpEmbeddingTransport:
                 collection_id=uuid4(),
                 embedding_model_name="my_model",
                 sample_ids=[sample_id, uuid4(), sample_id],
-                embeddings=np.zeros((3, 2)),
+                embeddings=np.ones((3, 2)),
             )
 
         post_spy.assert_not_called()
+
+    def test_add__zero_vector(self, test_client: TestClient, mocker: MockerFixture) -> None:
+        transport: EmbeddingTransport = HttpEmbeddingTransport(client=test_client)
+        post_spy = mocker.spy(http_requests, "post_content")
+
+        with pytest.raises(ValueError, match=r"must not be zero vectors"):
+            transport.add(
+                collection_id=uuid4(),
+                embedding_model_name="my_model",
+                sample_ids=[uuid4(), uuid4()],
+                embeddings=np.array([[1.0, 0.0], [0.0, 0.0]]),
+            )
+
+        post_spy.assert_not_called()
+
+    def test_add__no_samples(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        collection_id = create_collection(session=db_session).collection_id
+        transport: EmbeddingTransport = HttpEmbeddingTransport(client=test_client)
+        post_spy = mocker.spy(http_requests, "post_content")
+
+        transport.add(
+            collection_id=collection_id,
+            embedding_model_name="my_model",
+            sample_ids=[],
+            embeddings=np.empty((0, 0)),
+        )
+
+        post_spy.assert_not_called()
+
+    def test_add__no_samples_unknown_collection(self, test_client: TestClient) -> None:
+        transport: EmbeddingTransport = HttpEmbeddingTransport(client=test_client)
+        collection_id = uuid4()
+
+        with pytest.raises(NotFoundError, match=rf"Collection with ID {collection_id} not found\."):
+            transport.add(
+                collection_id=collection_id,
+                embedding_model_name="my_model",
+                sample_ids=[],
+                embeddings=np.empty((0, 0)),
+            )
+
+    def test_add__unknown_collection(self, test_client: TestClient) -> None:
+        transport: EmbeddingTransport = HttpEmbeddingTransport(client=test_client)
+
+        with pytest.raises(httpx.HTTPStatusError, match=r"404"):
+            transport.add(
+                collection_id=uuid4(),
+                embedding_model_name="my_model",
+                sample_ids=[uuid4()],
+                embeddings=np.ones((1, 2)),
+            )
 
 
 @pytest.mark.parametrize(

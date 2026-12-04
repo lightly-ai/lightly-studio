@@ -253,7 +253,8 @@ class Dataset(Generic[T], ABC):
         embedding model of the dataset does not change. A sample that already has an embedding
         of the embedding model keeps it, and a warning gives the number of these samples. A
         remote server gets the embeddings in parts. If a part fails, the parts before it stay
-        stored.
+        stored. A retry with the same arguments is safe, because those samples keep their
+        embeddings.
 
         N is the number of samples and D is the dimension of the embeddings.
 

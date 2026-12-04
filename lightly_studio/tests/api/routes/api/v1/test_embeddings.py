@@ -125,10 +125,24 @@ def test_v1_add_embeddings__unknown_collection(test_client: TestClient, sample_c
     assert response.status_code == HTTP_STATUS_NOT_FOUND
 
 
-def test_v1_add_embeddings__zero_dimension(test_client: TestClient) -> None:
+def test_v1_add_embeddings__unknown_collection_and_bad_body(test_client: TestClient) -> None:
     response = test_client.post(
         f"/api/v1/collections/{uuid4()}/embeddings",
-        params={"embedding_model_name": "my_model", "embedding_dimension": 0},
+        params={"embedding_model_name": "my_model", "embedding_dimension": 2},
+        content=b"not arrow",
+        headers=_HEADERS,
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+@pytest.mark.parametrize("embedding_dimension", [0, 16_001, 2**31])
+def test_v1_add_embeddings__dimension_out_of_range(
+    test_client: TestClient, embedding_dimension: int
+) -> None:
+    response = test_client.post(
+        f"/api/v1/collections/{uuid4()}/embeddings",
+        params={"embedding_model_name": "my_model", "embedding_dimension": embedding_dimension},
         content=b"",
         headers=_HEADERS,
     )

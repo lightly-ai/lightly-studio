@@ -44,6 +44,13 @@ def test_read_stream__other_dimension() -> None:
         embedding_arrow.read_stream(content=content, embedding_dimension=4)
 
 
+def test_read_stream__other_columns() -> None:
+    content = _table_stream(table=pa.table({"id": [str(UUID(int=1))]}))
+
+    with pytest.raises(ValueError, match=r"must have the columns `sample_id` \(string\)"):
+        embedding_arrow.read_stream(content=content, embedding_dimension=1)
+
+
 def test_read_stream__non_nullable_columns() -> None:
     schema = pa.schema(
         [
@@ -65,6 +72,43 @@ def test_read_stream__non_nullable_columns() -> None:
 
     assert sample_ids == [UUID(int=1)]
     np.testing.assert_array_equal(embeddings, np.array([[1.0]], dtype=np.float32))
+
+
+def test_read_stream__non_nullable_values() -> None:
+    vector_type = pa.list_(pa.field("item", pa.float32(), nullable=False), 2)
+    table = pa.table(
+        {
+            "sample_id": [str(UUID(int=1))],
+            "vector": pa.FixedSizeListArray.from_arrays(
+                pa.array([1.0, 2.0], type=pa.float32()), type=vector_type
+            ),
+        }
+    )
+
+    _, embeddings = embedding_arrow.read_stream(
+        content=_table_stream(table=table), embedding_dimension=2
+    )
+
+    np.testing.assert_array_equal(embeddings, np.array([[1.0, 2.0]], dtype=np.float32))
+
+
+def test_read_stream__schema_before_batches() -> None:
+    content = embedding_arrow.write_stream(
+        sample_ids=_SAMPLE_IDS, embeddings=np.zeros((2, 3), dtype=np.float32)
+    )
+
+    with pytest.raises(ValueError, match=r"fixed-size list of 4 float32 values"):
+        embedding_arrow.read_stream(content=content[:-10], embedding_dimension=4)
+
+
+def test_read_stream__too_many_rows(mocker: MockerFixture) -> None:
+    mocker.patch.object(embedding_arrow, "MAX_SAMPLES_PER_STREAM", 1)
+    content = embedding_arrow.write_stream(
+        sample_ids=_SAMPLE_IDS, embeddings=np.ones((2, 3), dtype=np.float32)
+    )
+
+    with pytest.raises(ValueError, match=r"must have at most 1 rows\."):
+        embedding_arrow.read_stream(content=content, embedding_dimension=3)
 
 
 def test_read_stream__null_value() -> None:
@@ -109,6 +153,17 @@ def test_read_stream__truncated() -> None:
 
     with pytest.raises(ValueError, match=r"The body is not a valid Arrow stream\."):
         embedding_arrow.read_stream(content=content[:-10], embedding_dimension=3)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [pa.ArrowInvalid("bad"), pa.ArrowNotImplementedError("bad"), pa.ArrowTypeError("bad")],
+)
+def test_read_stream__arrow_error(mocker: MockerFixture, error: pa.ArrowException) -> None:
+    mocker.patch.object(pa.ipc, "open_stream", side_effect=error)
+
+    with pytest.raises(ValueError, match=r"The body is not a valid Arrow stream\."):
+        embedding_arrow.read_stream(content=b"", embedding_dimension=1)
 
 
 def test_read_stream__memory_error_propagates(mocker: MockerFixture) -> None:
