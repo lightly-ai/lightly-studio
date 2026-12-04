@@ -4,7 +4,8 @@ import pytest
 from sqlmodel import Session, col, select
 
 from lightly_studio.models.collection_embedding_model import CollectionEmbeddingModelTable
-from lightly_studio.resolvers import collection_embedding_model_resolver
+from lightly_studio.models.embedding_model import EmbeddingModelCreate
+from lightly_studio.resolvers import collection_embedding_model_resolver, embedding_model_resolver
 from tests.helpers_resolvers import (
     create_collection,
     create_embedding_model,
@@ -53,6 +54,31 @@ def test_get_or_create__idempotent_keeps_default(db_session: Session) -> None:
         session=db_session, collection_id=collection.collection_id
     )
     assert len(all_links) == 1
+
+
+def test_get_or_add_collection_model__without_commit(db_session: Session) -> None:
+    collection = create_collection(session=db_session)
+    model = embedding_model_resolver.create(
+        session=db_session,
+        embedding_model=EmbeddingModelCreate(
+            dataset_id=collection.dataset_id, name="my_model", embedding_dimension=3
+        ),
+    )
+
+    collection_embedding_model_resolver.get_or_add_collection_model(
+        session=db_session,
+        collection_id=collection.collection_id,
+        embedding_model_id=model.embedding_model_id,
+        commit=False,
+    )
+    db_session.rollback()
+
+    assert (
+        collection_embedding_model_resolver.get_all_by_collection_id(
+            session=db_session, collection_id=collection.collection_id
+        )
+        == []
+    )
 
 
 def test_set_default__flags_linked_model(db_session: Session) -> None:
@@ -203,6 +229,26 @@ def test_has_default_by_collection_id__true_when_set(db_session: Session) -> Non
 
     assert collection_embedding_model_resolver.has_default_by_collection_id(
         session=db_session, collection_id=collection.collection_id
+    )
+
+
+def test_is_default_of_any_collection(db_session: Session) -> None:
+    collection = create_collection(session=db_session)
+    default_model = create_embedding_model(
+        session=db_session,
+        collection_id=collection.collection_id,
+        embedding_model_name="default_model",
+        set_as_default=True,
+    )
+    other_model = create_embedding_model(
+        session=db_session, collection_id=collection.collection_id, embedding_model_name="other"
+    )
+
+    assert collection_embedding_model_resolver.is_default_of_any_collection(
+        session=db_session, embedding_model_id=default_model.embedding_model_id
+    )
+    assert not collection_embedding_model_resolver.is_default_of_any_collection(
+        session=db_session, embedding_model_id=other_model.embedding_model_id
     )
 
 

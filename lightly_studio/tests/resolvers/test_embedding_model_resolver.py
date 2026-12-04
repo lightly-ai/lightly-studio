@@ -132,6 +132,27 @@ def test_get_or_create__creates_new_model(db_session: Session) -> None:
     assert created.dataset_id == collection.dataset_id
 
 
+def test_get_or_create__without_commit(db_session: Session) -> None:
+    collection = create_collection(session=db_session)
+
+    created = embedding_model_resolver.get_or_create(
+        session=db_session,
+        embedding_model=EmbeddingModelCreate(
+            dataset_id=collection.dataset_id, name="my_model", embedding_dimension=3
+        ),
+        commit=False,
+    )
+    assert created.name == "my_model"
+    db_session.rollback()
+
+    assert (
+        embedding_model_resolver.get_by_name(
+            session=db_session, dataset_id=collection.dataset_id, name="my_model"
+        )
+        is None
+    )
+
+
 def test_get_or_create__reuses_existing_model(db_session: Session) -> None:
     """get_or_create should return the existing model for a matching name."""
     collection = create_collection(session=db_session)
