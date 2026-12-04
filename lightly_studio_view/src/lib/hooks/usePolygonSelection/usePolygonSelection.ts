@@ -1,4 +1,4 @@
-import { readonly, writable, type Readable } from 'svelte/store';
+import { get, readonly, writable, type Readable } from 'svelte/store';
 import { stepUpPolygonSelection, type PolygonSelection } from '$lib/utils';
 
 interface AnnotationPolygonSelection {
@@ -8,8 +8,6 @@ interface AnnotationPolygonSelection {
 
 // Module level: the edit layer writes it and the annotation card reads it on Esc.
 const current = writable<AnnotationPolygonSelection | null>(null);
-let value: AnnotationPolygonSelection | null = null;
-current.subscribe((next) => (value = next));
 
 interface UsePolygonSelectionReturn {
     /** The sub-selection of `annotationId`; any other ID is at the annotation level. */
@@ -26,6 +24,7 @@ export function usePolygonSelection(): UsePolygonSelectionReturn {
         selection: readonly(current),
         set: (annotationId, selection) => current.set({ annotationId, selection }),
         stepUp: (annotationId) => {
+            const value = get(current);
             if (value === null || value.annotationId !== annotationId) return false;
             const next = stepUpPolygonSelection(value.selection);
             if (next === null) return false;

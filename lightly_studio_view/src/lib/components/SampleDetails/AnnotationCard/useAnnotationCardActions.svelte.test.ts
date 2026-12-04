@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { usePolygonSelection } from '$lib/hooks/usePolygonSelection/usePolygonSelection';
+import { usePolygonSelection } from '$lib/hooks';
 import { useAnnotationCardActions } from './useAnnotationCardActions.svelte';
 
 const mocks = vi.hoisted(() => ({
