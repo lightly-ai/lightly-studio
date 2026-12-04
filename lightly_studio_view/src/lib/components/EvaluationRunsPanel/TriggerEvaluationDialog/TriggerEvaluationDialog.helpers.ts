@@ -14,6 +14,8 @@ interface BuildEvaluationRunBodyParams {
     classwise: boolean;
     /** Run name. When empty/omitted, an auto-generated default is used. */
     name?: string;
+    /** The tag whose images are evaluated. When omitted, all images are evaluated. */
+    tagId?: string;
     /** Reference time for the auto-generated name. Defaults to now. */
     now?: Date;
 }
@@ -61,8 +63,21 @@ export const buildEvaluationRunBody = (
         gt_annotation_source: params.gtSource,
         pred_annotation_source: params.predSource,
         collection_id: params.collectionId,
-        name: params.name?.trim() || defaultEvaluationRunName(params.taskType, params.now)
+        name: params.name?.trim() || defaultEvaluationRunName(params.taskType, params.now),
+        ...(params.tagId ? { filter: { sample_filter: { tag_ids: [params.tagId] } } } : {})
     };
+    if (params.taskType === 'object_detection') {
+        return {
+            ...base,
+            task_type: params.taskType,
+            config: {
+                iou_threshold: params.iouThreshold,
+                classwise: params.classwise,
+                // The mAP needs it. The other tasks have no average precision.
+                compute_average_precision: true
+            }
+        };
+    }
     if (hasMatchingSettings(params.taskType)) {
         return {
             ...base,

@@ -17,6 +17,16 @@ vi.mock(
     }
 );
 
+const runMetrics = vi.hoisted(() => ({ data: undefined as unknown }));
+vi.mock('$lib/hooks', async (original) => ({
+    ...(await original<object>()),
+    useEvaluationRunMetrics: () => ({
+        get data() {
+            return runMetrics.data;
+        }
+    })
+}));
+
 const deletion = vi.hoisted(() => ({ isPending: false, mutate: vi.fn() }));
 let callbacks: { onSuccess: () => void; onError: () => void };
 vi.mock('@tanstack/svelte-query', async (original) => ({
@@ -111,6 +121,38 @@ describe('EvaluationRunItem', () => {
         expect(state.recompute).not.toHaveBeenCalled();
         await fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
         expect(screen.getByRole('switch')).toBeChecked();
+    });
+
+    it('shows the mAP of a run with average precision, and its classes when expanded', () => {
+        runMetrics.data = {
+            per_class: [
+                { label: 'cat', average_precision: 0.3 },
+                { label: 'dog', average_precision: 0.7 }
+            ],
+            mean_average_precision: 0.5,
+            mean_average_precision_by_iou_threshold: { '0.5': 0.75, '0.75': 0.25 }
+        };
+        const run: EvaluationRunView = {
+            ...baseRun,
+            evaluation_run_configuration: { compute_average_precision: true }
+        };
+        render(EvaluationRunItem, { props: { ...defaultProps, run, expanded: true } });
+
+        const summary = screen.getByTestId('evaluation-run-map-summary');
+        expect(summary).toHaveTextContent('mAP 0.500');
+        expect(summary).toHaveTextContent('mAP@50 0.750');
+        expect(summary).toHaveTextContent('mAP@75 0.250');
+        // The best class comes first.
+        expect(screen.getByTestId('evaluation-run-average-precision')).toHaveTextContent(
+            /dog 0\.700\s*cat 0\.300/
+        );
+    });
+
+    it('does not show a mAP for a run without average precision', () => {
+        render(EvaluationRunItem, { props: { ...defaultProps, expanded: true } });
+
+        expect(screen.queryByTestId('evaluation-run-map-summary')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('evaluation-run-average-precision')).not.toBeInTheDocument();
     });
 
     it.each([

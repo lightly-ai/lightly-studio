@@ -6,6 +6,7 @@
     import { Button } from '$lib/components';
     import { useAnnotationCollections } from '$lib/hooks/useAnnotationCollections/useAnnotationCollections';
     import MatchingSettingsFields from './MatchingSettingsFields.svelte';
+    import EvaluationTagSelect from './EvaluationTagSelect/EvaluationTagSelect.svelte';
     import { useTriggerEvaluation } from './useTriggerEvaluation.svelte';
     import {
         buildEvaluationRunBody,
@@ -43,6 +44,7 @@
     let predSource = $state<string | undefined>(undefined);
     let iouThreshold = $state(0.5);
     let classwise = $state(true);
+    let tagId = $state<string | undefined>(undefined);
     // Empty means "use the auto-generated default" (shown as the placeholder).
     let name = $state('');
 
@@ -88,12 +90,14 @@
                 collectionId,
                 iouThreshold,
                 classwise,
-                name
+                name,
+                tagId
             })
         );
         if (ok) {
             gtSource = undefined;
             predSource = undefined;
+            tagId = undefined;
             name = '';
             onOpenChange(false);
         }
@@ -164,6 +168,12 @@
                             />
                         </div>
                     {/if}
+
+                    <EvaluationTagSelect
+                        {collectionId}
+                        value={tagId}
+                        onValueChange={(value) => (tagId = value)}
+                    />
 
                     {#if sameSource}
                         <p class="text-sm text-destructive-text" data-testid="same-source-warning">

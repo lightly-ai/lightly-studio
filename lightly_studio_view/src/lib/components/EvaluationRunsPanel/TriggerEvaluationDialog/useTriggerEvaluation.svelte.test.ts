@@ -46,8 +46,23 @@ describe('useTriggerEvaluation', () => {
             collection_id: 'collection-1',
             evaluation_type: 'instance_segmentation',
             iou_threshold: 0.7,
-            class_wise: false
+            class_wise: false,
+            has_tag_filter: false
         });
+    });
+
+    it('tracks that a run evaluates only the images of a tag', async () => {
+        const { trigger } = useTriggerEvaluation(() => ({ datasetId: 'dataset-1' }));
+
+        await trigger({
+            ...instanceSegmentationBody,
+            filter: { sample_filter: { tag_ids: ['tag-test'] } }
+        });
+
+        expect(mocks.trackEvent).toHaveBeenCalledWith(
+            'evaluation_run_started',
+            expect.objectContaining({ has_tag_filter: true })
+        );
     });
 
     it('does not track a run that the API refuses', async () => {

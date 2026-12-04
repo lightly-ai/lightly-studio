@@ -13,6 +13,14 @@ vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
     useAnnotationCollections: () => ({ data: annotationCollectionsData })
 }));
 
+vi.mock('$lib/hooks', async (importOriginal) => {
+    const { readable } = await import('svelte/store');
+    return {
+        ...(await importOriginal<object>()),
+        useTags: () => ({ tags: readable([{ tag_id: 'tag-test', name: 'test' }]) })
+    };
+});
+
 const triggerMock = vi.fn();
 let isPending = false;
 
@@ -126,6 +134,21 @@ describe('TriggerEvaluationDialog', () => {
                 task_type: 'instance_segmentation',
                 config: { iou_threshold: 0.5, classwise: true }
             })
+        );
+        expect(triggerMock.mock.calls[0][0]).not.toHaveProperty('filter');
+    });
+
+    it('evaluates only the images of the selected tag', async () => {
+        const user = userEvent.setup();
+        render(TriggerEvaluationDialog, { props: defaultProps });
+
+        await pickOption(user, 'gt-source-select', 'gt');
+        await pickOption(user, 'pred-source-select', 'pred');
+        await pickOption(user, 'evaluation-tag-select', 'test');
+        await user.click(screen.getByTestId('trigger-evaluation-submit'));
+
+        expect(triggerMock).toHaveBeenCalledWith(
+            expect.objectContaining({ filter: { sample_filter: { tag_ids: ['tag-test'] } } })
         );
     });
 });

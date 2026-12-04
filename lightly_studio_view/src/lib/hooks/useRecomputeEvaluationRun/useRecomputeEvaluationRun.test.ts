@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 import {
+    getEvaluationRunMetricsQueryKey,
     getEvaluationRunsQueryKey,
     getEvaluationSampleMetricsInfoQueryKey
 } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
@@ -69,6 +70,11 @@ describe('useRecomputeEvaluationRun', () => {
         });
         expect(invalidateQueries).toHaveBeenCalledWith({
             queryKey: ['getEvaluationConfusionMatrix', 'dataset-1', 'run-1']
+        });
+        expect(invalidateQueries).toHaveBeenCalledWith({
+            queryKey: getEvaluationRunMetricsQueryKey({
+                path: { dataset_id: 'dataset-1', evaluation_run_id: 'run-1' }
+            })
         });
         expect(toast.success).toHaveBeenCalledWith('Evaluation recomputed');
         expect(onSuccess).toHaveBeenCalledOnce();

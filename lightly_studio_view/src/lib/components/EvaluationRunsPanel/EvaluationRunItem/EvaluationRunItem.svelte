@@ -10,6 +10,9 @@
     import EvaluationRunStaleSection from './EvaluationRunStaleSection/EvaluationRunStaleSection.svelte';
     import EditEvaluationDialog from '../EditEvaluationDialog/EditEvaluationDialog.svelte';
     import DeleteEvaluationRun from '../DeleteEvaluationRun/DeleteEvaluationRun.svelte';
+    import EvaluationRunMapSummary from './EvaluationRunAveragePrecision/EvaluationRunMapSummary.svelte';
+    import EvaluationRunAveragePrecisionSection from './EvaluationRunAveragePrecision/EvaluationRunAveragePrecisionSection.svelte';
+    import { hasAveragePrecision } from './EvaluationRunAveragePrecision/averagePrecision';
 
     let editing = $state(false);
     const duration = 300; // in ms
@@ -26,6 +29,10 @@
     }
 
     const { datasetId, run, expanded, onToggle }: Props = $props();
+
+    const showsAveragePrecision = $derived(
+        !!datasetId && hasAveragePrecision(run.evaluation_run_configuration)
+    );
 </script>
 
 <li class="relative rounded-md border border-border bg-background">
@@ -65,6 +72,9 @@
                 groundTruth={run.gt_annotation_source}
                 predictions={run.pred_annotation_source}
             />
+            {#if showsAveragePrecision && datasetId}
+                <EvaluationRunMapSummary {datasetId} evaluationRunId={run.id} />
+            {/if}
         </div>
     </button>
     {#if datasetId}
@@ -87,6 +97,10 @@
                 configuration={run.evaluation_run_configuration}
                 onEdit={datasetId ? () => (editing = true) : undefined}
             />
+
+            {#if showsAveragePrecision && datasetId}
+                <EvaluationRunAveragePrecisionSection {datasetId} evaluationRunId={run.id} />
+            {/if}
 
             <EvaluationRunConfusionMatrixSection
                 datasetId={datasetId ?? ''}

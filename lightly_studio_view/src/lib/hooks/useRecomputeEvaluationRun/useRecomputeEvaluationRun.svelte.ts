@@ -1,4 +1,5 @@
 import {
+    getEvaluationRunMetricsQueryKey,
     getEvaluationRunsQueryKey,
     getEvaluationSampleMetricsInfoQueryKey,
     recomputeEvaluationRunMutation
@@ -49,6 +50,11 @@ export const useRecomputeEvaluationRun = (getParams: () => UseRecomputeEvaluatio
                     });
                     client.invalidateQueries({
                         queryKey: ['getEvaluationConfusionMatrix', datasetId, runId]
+                    });
+                    client.invalidateQueries({
+                        queryKey: getEvaluationRunMetricsQueryKey({
+                            path: { dataset_id: datasetId, evaluation_run_id: runId }
+                        })
                     });
                     // Recomputing changes the per-annotation metrics the grid sorts by, so every
                     // cached annotation list is stale, whichever annotation source it belongs to.

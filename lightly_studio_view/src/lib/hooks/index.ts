@@ -54,6 +54,7 @@ export {
     useInvalidateEvaluationRunsQueries
 } from '$lib/hooks/useEvaluationRuns/useEvaluationRuns';
 export { useEvaluationConfusionMatrix } from '$lib/hooks/useEvaluationConfusionMatrix/useEvaluationConfusionMatrix.svelte';
+export { useEvaluationRunMetrics } from '$lib/hooks/useEvaluationRunMetrics/useEvaluationRunMetrics';
 export { useImageOrderBy } from '$lib/hooks/useImageOrderBy/useImageOrderBy';
 export {
     useImageSortFields,

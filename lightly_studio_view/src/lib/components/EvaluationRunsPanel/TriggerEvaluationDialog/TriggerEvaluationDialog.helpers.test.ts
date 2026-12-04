@@ -27,8 +27,18 @@ describe('buildEvaluationRunBody', () => {
             pred_annotation_source: 'pred',
             collection_id: 'collection-1',
             name: 'object_detection 2026-06-24 10:15:33',
-            config: { iou_threshold: 0.7, classwise: false }
+            config: { iou_threshold: 0.7, classwise: false, compute_average_precision: true }
         });
+    });
+
+    it('evaluates only the images of the tag when a tag is given', () => {
+        const body = buildEvaluationRunBody({
+            ...base,
+            taskType: 'object_detection',
+            tagId: 'tag-test'
+        });
+
+        expect(body.filter).toEqual({ sample_filter: { tag_ids: ['tag-test'] } });
     });
 
     it('includes the matching settings for instance_segmentation runs', () => {

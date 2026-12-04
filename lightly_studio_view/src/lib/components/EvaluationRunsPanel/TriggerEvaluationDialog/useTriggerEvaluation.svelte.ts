@@ -39,7 +39,8 @@ export const useTriggerEvaluation = (getParams: () => UseTriggerEvaluationParams
                             collection_id: body.collection_id,
                             evaluation_type: body.task_type,
                             iou_threshold: matchingConfig?.iou_threshold ?? null,
-                            class_wise: matchingConfig?.classwise ?? null
+                            class_wise: matchingConfig?.classwise ?? null,
+                            has_tag_filter: !!body.filter
                         });
                         toast.success('Evaluation started');
                         const path = { dataset_id: datasetId };
