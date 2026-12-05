@@ -97,14 +97,29 @@ segmentation. You can review and correct the annotations in the annotation edito
 
 ### Can I run Smart select on the SAM 3 that Lightly hosts?
 
-Yes. Install the `triton` extra and set two environment variables before you start LightlyStudio:
+Yes. Smart select and Find all instances then run on the SAM 3 server, not on fal.ai. This is
+internal for now. Set two environment variables before you start LightlyStudio:
 
 - `LIGHTLY_STUDIO_SAM3_TRITON_URL=https://genai-api.lightly.ai/lightly-models`
 - `LIGHTLY_STUDIO_SAM3_TRITON_API_KEY=<your key>`
 
 Get a key in the Lightly API portal: subscribe to the API "Lightly Models". To use your own
 Triton server with SAM 3, set the URL to its HTTP address, for example `localhost:8000`, and do not
-set a key.
+set a key. If `LIGHTLY_STUDIO_SAM3_TRITON_URL` is not set, LightlyStudio uses fal.ai.
+
+The `triton` extra installs the lightly-modelrepo client from a local wheel. In a clone of
+LightlyStudio, put a clone of `lightly-modelrepo` next to it, then run:
+
+```bash
+gh release download v0.12.0 --repo lightly-ai/lightly-modelrepo \
+    --pattern 'lightly_modelrepo_client-*.whl' --dir ../lightly-modelrepo/dist
+cd lightly_studio && uv sync --extra triton
+```
+
+The client supports Python 3.10 to 3.14, so the extra works with LightlyStudio on Python 3.11 to
+3.14. The server accepts at most 8 clicks for one object, and a box counts as 2 clicks. It accepts
+at most 8 example boxes for Find all instances. A click gives no mask if the server is not
+confident enough.
 
 ### Can LightlyStudio curate data to reduce labeling cost?
 

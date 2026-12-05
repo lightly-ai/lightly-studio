@@ -7,6 +7,7 @@ import functools
 import importlib.util
 import logging
 import os
+import socket
 import threading
 from collections.abc import Iterator, Sequence
 from typing import TYPE_CHECKING
@@ -14,12 +15,15 @@ from typing import TYPE_CHECKING
 import numpy as np
 from labelformat.model.binary_mask_segmentation import RLEDecoderEncoder
 
+from lightly_studio.assisted_labeling import image_orientation
+from lightly_studio.assisted_labeling.image_orientation import Orientation
 from lightly_studio.assisted_labeling.provider import (
     BoxPrompt,
     PointPrompt,
     Prediction,
     ProviderError,
     ProviderImage,
+    ProviderNotCalledError,
     ProviderUnavailableError,
     SegmentationPrompt,
 )
@@ -35,17 +39,41 @@ TRITON_URL_ENV_VAR = "LIGHTLY_STUDIO_SAM3_TRITON_URL"
 API_KEY_ENV_VAR = "LIGHTLY_STUDIO_SAM3_TRITON_API_KEY"
 API_KEY_HEADER = "X-Gravitee-Api-Key"
 MISSING_URL_REASON = f"Set the {TRITON_URL_ENV_VAR} environment variable."
+INVALID_URL_REASON = f"{TRITON_URL_ENV_VAR} must be host:port or start with http:// or https://."
 MISSING_EXTRA_REASON = 'Install the triton extra: pip install "lightly-studio[triton]".'
 PIPELINE = "segment_images"
+
+# The prompt limits of the `segment_images` pipeline, for each image.
+MAX_POINTS = 8
+MAX_BOXES = 8
+
+# The default of tritonclient. lightly-modelrepo-client 0.12.0 does not let callers change it.
+NETWORK_TIMEOUT_S = 60.0
+TIMEOUT_MESSAGE = f"The SAM 3 server did not answer within {NETWORK_TIMEOUT_S:g} s."
+
+_URL_SCHEMES = {"http", "https"}
+
+_UNKNOWN_STATUS_MESSAGE = "The SAM 3 server could not segment the image."
+_REFUSED_KEY_MESSAGE = (
+    f"The SAM 3 server refused the request: the API key is missing or wrong. Set {API_KEY_ENV_VAR}."
+)
+_NOT_READY_MESSAGE = "The SAM 3 server is not available or is starting. Try again in a few minutes."
+_STATUS_MESSAGES = {
+    "400": "The SAM 3 server did not accept the prompts.",
+    "401": _REFUSED_KEY_MESSAGE,
+    "403": _REFUSED_KEY_MESSAGE,
+    "429": "The SAM 3 server received too many requests. Try again later.",
+    "502": _NOT_READY_MESSAGE,
+    "503": _NOT_READY_MESSAGE,
+    "504": _NOT_READY_MESSAGE,
+}
 
 # The tracker's prompt encoder reads labels 2 and 3 as the corners of a box.
 _NEGATIVE_POINT_LABEL = 0
 _POSITIVE_POINT_LABEL = 1
 _BOX_TOP_LEFT_LABEL = 2
 _BOX_BOTTOM_RIGHT_LABEL = 3
-
-# The API gateway answers these statuses for a missing or wrong API key.
-_REFUSED_KEY_STATUSES = {"401", "403"}
+_POINTS_PER_BOX = 2
 
 
 class TritonSam3Provider:
@@ -59,6 +87,9 @@ class TritonSam3Provider:
     The blocking HTTP client of tritonclient is not thread-safe. Each thread gets its own
     client, which keeps its connection open between calls.
 
+    The server decodes the image upright by its EXIF orientation. The provider sends the
+    image bytes as they are, and maps the prompts and the masks between the two frames.
+
     The provider reads the outputs itself. The parser of lightly-modelrepo-client needs a
     labelformat with `SingleInstanceSegmentation.confidence`, which no release has.
     """
@@ -71,20 +102,35 @@ class TritonSam3Provider:
         self._thread_servers = _ThreadServers()
 
     def unavailable_reason(self) -> str | None:
-        """Returns None if the triton extra is installed and the URL is set, else a reason."""
+        """Returns None if the triton extra is installed and the URL is valid, else a reason."""
         if importlib.util.find_spec("lightly_modelrepo_client") is None:
             return MISSING_EXTRA_REASON
-        if _read_url() is None:
+        url = _read_url()
+        if url is None:
             return MISSING_URL_REASON
+        if not _has_supported_scheme(url=url):
+            return INVALID_URL_REASON
         return None
 
     def segment(self, image: ProviderImage, prompt: SegmentationPrompt) -> list[Prediction]:
         """Runs SAM 3 on the Triton server and returns the predicted masks."""
         server = self._get_thread_server()
-        inputs = build_inputs(image=image, prompt=prompt)
-        with _triton_errors_as_provider_errors():
-            result = server.infer(call=_build_call(inputs=inputs))
-        return parse_predictions(result=result)[: prompt.max_masks]
+        check_prompt_limits(prompt=prompt)
+        encoded = image.read_bytes()
+        orientation = image_orientation.read_orientation(data=encoded)
+        inputs = build_inputs(
+            encoded=encoded,
+            prompt=prompt,
+            width=image.width,
+            height=image.height,
+            orientation=orientation,
+        )
+        with _triton_errors_as_provider_errors(url=os.environ[TRITON_URL_ENV_VAR]):
+            result = _infer(server=server, call=_build_call(inputs=inputs))
+        predictions = parse_predictions(
+            result=result, width=image.width, height=image.height, orientation=orientation
+        )
+        return predictions[: prompt.max_masks]
 
     def _get_thread_server(self) -> Server:
         if self._thread_servers.server is None:
@@ -115,76 +161,135 @@ def is_configured() -> bool:
     return _read_url() is not None
 
 
-def build_inputs(image: ProviderImage, prompt: SegmentationPrompt) -> SegmentationInputs:
+def check_prompt_limits(prompt: SegmentationPrompt) -> None:
+    """Raises ProviderNotCalledError if the server does not accept this many prompts."""
+    if prompt.max_masks == 1:
+        point_count = len(prompt.points) + _POINTS_PER_BOX * len(prompt.boxes)
+        if point_count > MAX_POINTS:
+            raise ProviderNotCalledError(
+                f"The SAM 3 server accepts at most {MAX_POINTS} clicks for each object. "
+                f"A box counts as {_POINTS_PER_BOX} clicks."
+            )
+    elif len(prompt.boxes) > MAX_BOXES:
+        raise ProviderNotCalledError(
+            f"The SAM 3 server accepts at most {MAX_BOXES} example boxes for each image."
+        )
+
+
+def build_inputs(
+    encoded: bytes, prompt: SegmentationPrompt, width: int, height: int, orientation: Orientation
+) -> SegmentationInputs:
     """Returns the `segment_images` inputs for one image and its prompts.
 
     With `max_masks == 1`, the points and the boxes mark one object, and go to the click head
     of the tracker. Otherwise the text finds every instance, and the boxes are exemplars.
     """
-    encoded = image.read_bytes()
     if prompt.max_masks == 1:
         points, labels = to_object_points(
-            points=prompt.points, boxes=prompt.boxes, width=image.width, height=image.height
+            points=prompt.points,
+            boxes=prompt.boxes,
+            width=width,
+            height=height,
+            orientation=orientation,
         )
         return {"images": [encoded], "points": [points], "point_labels": [labels]}
     inputs: SegmentationInputs = {"images": [encoded], "texts": [prompt.text or ""]}
     if prompt.boxes:
         inputs["box_prompts"] = [
-            to_exemplar_boxes(boxes=prompt.boxes, width=image.width, height=image.height)
+            to_exemplar_boxes(
+                boxes=prompt.boxes, width=width, height=height, orientation=orientation
+            )
         ]
     return inputs
 
 
 def to_object_points(
-    points: Sequence[PointPrompt], boxes: Sequence[BoxPrompt], width: int, height: int
+    points: Sequence[PointPrompt],
+    boxes: Sequence[BoxPrompt],
+    width: int,
+    height: int,
+    orientation: Orientation,
 ) -> tuple[list[list[float]], list[int]]:
-    """Returns normalized (x, y) points and their labels. A box becomes its two corners."""
-    coordinates = [[point.x / width, point.y / height] for point in points]
+    """Returns normalized upright (x, y) points and their labels. A box becomes two corners."""
+    coordinates = [
+        image_orientation.orient_point(
+            x=point.x / width, y=point.y / height, orientation=orientation
+        )
+        for point in points
+    ]
     labels = [
         _POSITIVE_POINT_LABEL if point.positive else _NEGATIVE_POINT_LABEL for point in points
     ]
     for box in boxes:
-        coordinates.append([box.x_min / width, box.y_min / height])
-        coordinates.append([box.x_max / width, box.y_max / height])
+        x_min, y_min, x_max, y_max = _orient_box(
+            box=box, width=width, height=height, orientation=orientation
+        )
+        coordinates.extend([[x_min, y_min], [x_max, y_max]])
         labels.extend([_BOX_TOP_LEFT_LABEL, _BOX_BOTTOM_RIGHT_LABEL])
     return coordinates, labels
 
 
-def to_exemplar_boxes(boxes: Sequence[BoxPrompt], width: int, height: int) -> list[list[float]]:
-    """Returns the boxes as normalized (cx, cy, w, h)."""
-    return [
-        [
-            (box.x_min + box.x_max) / 2 / width,
-            (box.y_min + box.y_max) / 2 / height,
-            (box.x_max - box.x_min) / width,
-            (box.y_max - box.y_min) / height,
-        ]
-        for box in boxes
-    ]
+def to_exemplar_boxes(
+    boxes: Sequence[BoxPrompt], width: int, height: int, orientation: Orientation
+) -> list[list[float]]:
+    """Returns the boxes as normalized upright (cx, cy, w, h)."""
+    exemplars = []
+    for box in boxes:
+        x_min, y_min, x_max, y_max = _orient_box(
+            box=box, width=width, height=height, orientation=orientation
+        )
+        exemplars.append([(x_min + x_max) / 2, (y_min + y_max) / 2, x_max - x_min, y_max - y_min])
+    return exemplars
 
 
-def parse_predictions(result: Result) -> list[Prediction]:
+def parse_predictions(
+    result: Result, width: int, height: int, orientation: Orientation
+) -> list[Prediction]:
     """Returns the instances of the one image of a `segment_images` result, best first.
 
-    The server pads every image to the same number of rows. `COUNTS` marks the real rows, and
-    the runs of the padding rows are empty.
+    The masks come back in the frame of the stored image, of shape (height, width). The server
+    pads every image to the same number of rows. `COUNTS` marks the real rows, and the runs of
+    the padding rows are empty.
     """
+    upright_size = image_orientation.orient_size(
+        width=width, height=height, orientation=orientation
+    )
+    server_size = tuple(int(size) for size in _read_output(result=result, name="SIZES")[0])
+    if server_size != upright_size:
+        raise ProviderError(
+            f"The SAM 3 server decoded the image to {server_size[1]}x{server_size[0]} pixels, "
+            f"expected {upright_size[1]}x{upright_size[0]}."
+        )
     count = int(_read_output(result=result, name="COUNTS")[0])
     run_counts = _read_output(result=result, name="MASK_RUN_COUNTS")[0, :count]
     scores = _read_output(result=result, name="SCORES")[0, :count]
-    height, width = (int(size) for size in _read_output(result=result, name="SIZES")[0])
     runs = _read_output(result=result, name="MASK_RUNS")
     ends = np.cumsum(run_counts)
     starts = ends - run_counts
     return [
         Prediction(
-            mask=RLEDecoderEncoder.decode_row_wise_rle(
-                rle=[int(run) for run in runs[start:end]], height=height, width=width
-            ).astype(np.bool_),
+            mask=image_orientation.restore_mask(
+                mask=RLEDecoderEncoder.decode_row_wise_rle(
+                    rle=[int(run) for run in runs[start:end]],
+                    height=upright_size[0],
+                    width=upright_size[1],
+                ).astype(np.bool_),
+                orientation=orientation,
+            ),
             score=float(score),
         )
         for start, end, score in zip(starts, ends, scores)
     ]
+
+
+def _orient_box(box: BoxPrompt, width: int, height: int, orientation: Orientation) -> list[float]:
+    return image_orientation.orient_box(
+        x_min=box.x_min / width,
+        y_min=box.y_min / height,
+        x_max=box.x_max / width,
+        y_max=box.y_max / height,
+        orientation=orientation,
+    )
 
 
 def _read_output(result: Result, name: str) -> np.ndarray:
@@ -208,21 +313,46 @@ def _connect(url: str, api_key: str | None) -> Server:
     return _transport.connect(url=url, transport=_transport.Transport.HTTP, headers=headers)
 
 
+def _infer(server: Server, call: Call) -> Result:
+    from geventhttpclient.response import HTTPConnectionClosed  # noqa: PLC0415
+
+    try:
+        return server.infer(call=call)
+    except (HTTPConnectionClosed, ConnectionResetError, BrokenPipeError):
+        # The server can close a connection that was idle. Inference changes nothing on the
+        # server, so one more try on a new connection is safe.
+        logger.info("The SAM 3 server closed the connection. Sending the request again.")
+        return server.infer(call=call)
+
+
 @contextlib.contextmanager
-def _triton_errors_as_provider_errors() -> Iterator[None]:
+def _triton_errors_as_provider_errors(url: str) -> Iterator[None]:
+    from geventhttpclient.response import HTTPParseError  # noqa: PLC0415
     from tritonclient.utils import InferenceServerException  # noqa: PLC0415
 
+    unreachable_message = f"Could not reach the SAM 3 server at {url}."
     try:
         yield
     except InferenceServerException as error:
-        logger.warning("Triton request failed. Details: %r", error)
-        if error.status() in _REFUSED_KEY_STATUSES:
-            raise ProviderError(
-                "The SAM 3 server refused the request: the API key is missing or wrong. "
-                f"Set {API_KEY_ENV_VAR}."
-            ) from error
-        # The server message tells the user which prompt limit the request broke
-        raise ProviderError(f"The SAM 3 server rejected the request: {error.message()}") from error
+        logger.warning(
+            "The SAM 3 server failed with status %s: %s", error.status(), error.message()
+        )
+        message = _STATUS_MESSAGES.get(error.status(), _UNKNOWN_STATUS_MESSAGE)
+        raise ProviderError(message) from error
+    except (ConnectionRefusedError, socket.gaierror) as error:
+        logger.warning("Could not connect to the SAM 3 server at %s: %s", url, error)
+        raise ProviderNotCalledError(unreachable_message) from error
+    except TimeoutError as error:
+        logger.warning("The SAM 3 server at %s did not answer: %s", url, error)
+        raise ProviderError(TIMEOUT_MESSAGE) from error
+    except (OSError, HTTPParseError) as error:
+        logger.warning("The connection to the SAM 3 server at %s failed: %r", url, error)
+        raise ProviderError(unreachable_message) from error
+
+
+def _has_supported_scheme(url: str) -> bool:
+    scheme, separator, _ = url.partition("://")
+    return not separator or scheme.lower() in _URL_SCHEMES
 
 
 def _read_url() -> str | None:
