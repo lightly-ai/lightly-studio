@@ -32,6 +32,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 TRITON_URL_ENV_VAR = "LIGHTLY_STUDIO_SAM3_TRITON_URL"
+API_KEY_ENV_VAR = "LIGHTLY_STUDIO_SAM3_TRITON_API_KEY"
+API_KEY_HEADER = "X-Gravitee-Api-Key"
 MISSING_URL_REASON = f"Set the {TRITON_URL_ENV_VAR} environment variable."
 MISSING_EXTRA_REASON = 'Install the triton extra: pip install "lightly-studio[triton]".'
 PIPELINE = "segment_images"
@@ -42,13 +44,20 @@ _POSITIVE_POINT_LABEL = 1
 _BOX_TOP_LEFT_LABEL = 2
 _BOX_BOTTOM_RIGHT_LABEL = 3
 
+# The API gateway answers these statuses for a missing or wrong API key.
+_REFUSED_KEY_STATUSES = {"401", "403"}
+
 
 class TritonSam3Provider:
     """Segments images with the `segment_images` pipeline of a lightly-modelrepo server.
 
     Needs the `triton` extra and the `LIGHTLY_STUDIO_SAM3_TRITON_URL` environment variable,
-    for example `localhost:8001`. The provider talks gRPC, because the gRPC client of
-    tritonclient is safe to share between threads.
+    for example `https://genai-api.lightly.ai/lightly-models` or `localhost:8000`. The provider
+    talks HTTP and sends `LIGHTLY_STUDIO_SAM3_TRITON_API_KEY`, if set, in the
+    `X-Gravitee-Api-Key` header.
+
+    The blocking HTTP client of tritonclient is not thread-safe. Each thread gets its own
+    client, which keeps its connection open between calls.
 
     The provider reads the outputs itself. The parser of lightly-modelrepo-client needs a
     labelformat with `SingleInstanceSegmentation.confidence`, which no release has.
@@ -59,8 +68,7 @@ class TritonSam3Provider:
 
     def __init__(self) -> None:
         """Creates the provider."""
-        self._server: Server | None = None
-        self._server_lock = threading.Lock()
+        self._thread_servers = _ThreadServers()
 
     def unavailable_reason(self) -> str | None:
         """Returns None if the triton extra is installed and the URL is set, else a reason."""
@@ -72,25 +80,33 @@ class TritonSam3Provider:
 
     def segment(self, image: ProviderImage, prompt: SegmentationPrompt) -> list[Prediction]:
         """Runs SAM 3 on the Triton server and returns the predicted masks."""
-        server = self._get_server()
+        server = self._get_thread_server()
         inputs = build_inputs(image=image, prompt=prompt)
         with _triton_errors_as_provider_errors():
             result = server.infer(call=_build_call(inputs=inputs))
         return parse_predictions(result=result)[: prompt.max_masks]
 
-    def _get_server(self) -> Server:
-        with self._server_lock:
-            if self._server is None:
-                reason = self.unavailable_reason()
-                if reason is not None:
-                    raise ProviderUnavailableError(reason)
-                self._server = _connect(url=os.environ[TRITON_URL_ENV_VAR])
-            return self._server
+    def _get_thread_server(self) -> Server:
+        if self._thread_servers.server is None:
+            reason = self.unavailable_reason()
+            if reason is not None:
+                raise ProviderUnavailableError(reason)
+            self._thread_servers.server = _connect(
+                url=os.environ[TRITON_URL_ENV_VAR], api_key=_read_api_key()
+            )
+        return self._thread_servers.server
+
+
+class _ThreadServers(threading.local):
+    """The Triton client of the current thread."""
+
+    def __init__(self) -> None:
+        self.server: Server | None = None
 
 
 @functools.cache
 def get_provider() -> TritonSam3Provider:
-    """Returns the shared provider, so that the gRPC connection persists."""
+    """Returns the shared provider, so that the connections persist."""
     return TritonSam3Provider()
 
 
@@ -185,10 +201,11 @@ def _build_call(inputs: SegmentationInputs) -> Call:
     return _requests.build_segmentation(model=PIPELINE, inputs=inputs)
 
 
-def _connect(url: str) -> Server:
+def _connect(url: str, api_key: str | None) -> Server:
     from lightly_modelrepo_client import _transport  # noqa: PLC0415
 
-    return _transport.connect(url=url, transport=_transport.Transport.GRPC)
+    headers = {} if api_key is None else {API_KEY_HEADER: api_key}
+    return _transport.connect(url=url, transport=_transport.Transport.HTTP, headers=headers)
 
 
 @contextlib.contextmanager
@@ -199,9 +216,18 @@ def _triton_errors_as_provider_errors() -> Iterator[None]:
         yield
     except InferenceServerException as error:
         logger.warning("Triton request failed. Details: %r", error)
+        if error.status() in _REFUSED_KEY_STATUSES:
+            raise ProviderError(
+                "The SAM 3 server refused the request: the API key is missing or wrong. "
+                f"Set {API_KEY_ENV_VAR}."
+            ) from error
         # The server message tells the user which prompt limit the request broke
         raise ProviderError(f"The SAM 3 server rejected the request: {error.message()}") from error
 
 
 def _read_url() -> str | None:
     return os.environ.get(TRITON_URL_ENV_VAR) or None
+
+
+def _read_api_key() -> str | None:
+    return os.environ.get(API_KEY_ENV_VAR) or None

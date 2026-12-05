@@ -2482,8 +2482,8 @@ wheels = [
 
 [[package]]
 name = "lightly-modelrepo-client"
-version = "0.10.0"
-source = { path = "../lightly-modelrepo/dist/lightly_modelrepo_client-0.10.0-py3-none-any.whl" }
+version = "0.12.0"
+source = { path = "../lightly-modelrepo/dist/lightly_modelrepo_client-0.12.0-py3-none-any.whl" }
 dependencies = [
     { name = "labelformat" },
     { name = "numpy", version = "2.4.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12' or python_full_version >= '3.15'" },
@@ -2492,7 +2492,7 @@ dependencies = [
     { name = "typing-extensions" },
 ]
 wheels = [
-    { filename = "lightly_modelrepo_client-0.10.0-py3-none-any.whl", hash = "sha256:bbce9c7205ddcaa58be3c1b9a78f747c6085fc49d21a660a040e656523f753de" },
+    { filename = "lightly_modelrepo_client-0.12.0-py3-none-any.whl", hash = "sha256:3f9f8d8a5bb510a1eedd09babdc197b092862d3c95253f926ac34c1ef85e472f" },
 ]
 
 [package.metadata]
@@ -2645,7 +2645,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27.2" },
     { name = "jinja2", specifier = ">=3.1.0" },
     { name = "labelformat", specifier = ">=0.1.18" },
-    { name = "lightly-modelrepo-client", marker = "python_full_version < '3.15' and extra == 'triton'", path = "../lightly-modelrepo/dist/lightly_modelrepo_client-0.10.0-py3-none-any.whl" },
+    { name = "lightly-modelrepo-client", marker = "python_full_version < '3.15' and extra == 'triton'", path = "../lightly-modelrepo/dist/lightly_modelrepo_client-0.12.0-py3-none-any.whl" },
     { name = "lightly-mundig", specifier = "==0.1.17" },
     { name = "lightly-studio-serve", editable = "lightly_studio_serve" },
     { name = "mcap", specifier = ">=1.6.0,<2.0" },

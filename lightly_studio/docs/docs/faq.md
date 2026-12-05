@@ -95,6 +95,17 @@ a segmentation mask, for both ground truth and model predictions.
 Yes. [Plugins](ecosystem/plugins.md) add model-assisted labeling, such as SAM autolabeling for
 segmentation. You can review and correct the annotations in the annotation editor.
 
+### Can I run Smart select on the SAM 3 that Lightly hosts?
+
+Yes. Install the `triton` extra and set two environment variables before you start LightlyStudio:
+
+- `LIGHTLY_STUDIO_SAM3_TRITON_URL=https://genai-api.lightly.ai/lightly-models`
+- `LIGHTLY_STUDIO_SAM3_TRITON_API_KEY=<your key>`
+
+Get a key in the Lightly API portal: subscribe to the API "Lightly Models". To use your own
+Triton server with SAM 3, set the URL to its HTTP address, for example `localhost:8000`, and do not
+set a key.
+
 ### Can LightlyStudio curate data to reduce labeling cost?
 
 Yes. [Sampling](workflows/sampling.md) selects a smaller, more useful subset of your dataset. For

@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import threading
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 import numpy as np
 import pytest
 from labelformat.model.binary_mask_segmentation import RLEDecoderEncoder
+from lightly_modelrepo_client import _transport
 from lightly_modelrepo_client._requests import Call
 from pytest_mock import MockerFixture
 from tritonclient.utils import InferenceServerException
@@ -20,7 +22,8 @@ from lightly_studio.assisted_labeling.provider import (
 from lightly_studio.assisted_labeling.triton_sam3_provider import TritonSam3Provider
 from tests.assisted_labeling import helpers
 
-URL = "localhost:8001"
+URL = "https://genai-api.lightly.ai/lightly-models"
+API_KEY = "test-api-key"
 # The number of rows the server pads every image to.
 ROWS = 4
 
@@ -76,13 +79,51 @@ class TestTritonSam3Provider:
             prompt=helpers.make_prompt(text="cat", max_masks=2),
         )
 
-        connect.assert_called_once_with(url=URL)
+        connect.assert_called_once_with(url=URL, api_key=None)
         [call] = server.calls
         assert call.model == "segment_images"
         assert [tensor.name for tensor in call.inputs] == ["ENCODED", "TEXT"]
         assert [prediction.score for prediction in predictions] == pytest.approx([0.9, 0.6])
         assert predictions[1].mask.dtype == np.bool_
         assert predictions[1].mask.tolist() == [[False, False, False], [False, True, True]]
+
+    def test_segment__sends_api_key(
+        self, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
+    ) -> None:
+        monkeypatch.setenv(triton_sam3_provider.TRITON_URL_ENV_VAR, URL)
+        monkeypatch.setenv(triton_sam3_provider.API_KEY_ENV_VAR, API_KEY)
+        server = FakeServer(result=_build_result(masks=[], scores=[]))
+        connect = mocker.patch.object(triton_sam3_provider, "_connect", return_value=server)
+
+        TritonSam3Provider().segment(
+            image=helpers.make_image(width=2, height=1),
+            prompt=helpers.make_prompt(text="cat", max_masks=2),
+        )
+
+        connect.assert_called_once_with(url=URL, api_key=API_KEY)
+
+    def test_segment__one_client_per_thread(
+        self, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
+    ) -> None:
+        monkeypatch.setenv(triton_sam3_provider.TRITON_URL_ENV_VAR, URL)
+        servers = [FakeServer(result=_build_result(masks=[], scores=[])) for _ in range(2)]
+        connect = mocker.patch.object(triton_sam3_provider, "_connect", side_effect=servers)
+        provider = TritonSam3Provider()
+
+        def segment_twice() -> None:
+            for _ in range(2):
+                provider.segment(
+                    image=helpers.make_image(width=2, height=1),
+                    prompt=helpers.make_prompt(text="cat", max_masks=2),
+                )
+
+        segment_twice()
+        thread = threading.Thread(target=segment_twice)
+        thread.start()
+        thread.join()
+
+        assert connect.call_count == 2
+        assert [len(server.calls) for server in servers] == [2, 2]
 
     def test_segment__keeps_at_most_max_masks(
         self, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
@@ -113,6 +154,23 @@ class TestTritonSam3Provider:
             TritonSam3Provider().segment(
                 image=helpers.make_image(width=2, height=1),
                 prompt=helpers.make_prompt(points=[PointPrompt(x=0, y=0, positive=True)]),
+            )
+
+    @pytest.mark.parametrize("status", ["401", "403"])
+    def test_segment__refused_api_key(
+        self, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture, status: str
+    ) -> None:
+        monkeypatch.setenv(triton_sam3_provider.TRITON_URL_ENV_VAR, URL)
+        server = FakeServer(
+            result=_build_result(masks=[], scores=[]),
+            error=InferenceServerException(msg="Unauthorized", status=status),
+        )
+        mocker.patch.object(triton_sam3_provider, "_connect", return_value=server)
+
+        with pytest.raises(ProviderError, match="the API key is missing or wrong"):
+            TritonSam3Provider().segment(
+                image=helpers.make_image(width=2, height=1),
+                prompt=helpers.make_prompt(text="cat", max_masks=2),
             )
 
     def test_segment__unavailable(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -180,6 +238,26 @@ def test_parse_predictions__no_instances() -> None:
     result = _build_result(masks=[], scores=[])
 
     assert triton_sam3_provider.parse_predictions(result=result) == []
+
+
+def test_connect(mocker: MockerFixture) -> None:
+    connect = mocker.patch.object(_transport, "connect")
+
+    triton_sam3_provider._connect(url=URL, api_key=API_KEY)
+
+    connect.assert_called_once_with(
+        url=URL, transport=_transport.Transport.HTTP, headers={"X-Gravitee-Api-Key": API_KEY}
+    )
+
+
+def test_connect__without_api_key(mocker: MockerFixture) -> None:
+    connect = mocker.patch.object(_transport, "connect")
+
+    triton_sam3_provider._connect(url="localhost:8000", api_key=None)
+
+    connect.assert_called_once_with(
+        url="localhost:8000", transport=_transport.Transport.HTTP, headers={}
+    )
 
 
 def _build_result(masks: Sequence[np.ndarray[Any, Any]], scores: Sequence[float]) -> FakeResult:
