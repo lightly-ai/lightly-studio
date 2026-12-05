@@ -85,6 +85,9 @@ default-groups = ["dev", "cpu"]
 
 [tool.uv.sources]
 lightly-studio-serve = { workspace = true }
+# A wheel built in a checkout of lightly-modelrepo next to this repository. A path to the
+# client source would apply the labelformat pin of the lightly-modelrepo workspace.
+lightly-modelrepo-client = { path = "../../lightly-modelrepo/dist/lightly_modelrepo_client-0.10.0-py3-none-any.whl" }
 # The CPU build of torch is much smaller than the CUDA build from PyPI. The sources are
 # local to this repo: they are not in the wheel metadata.
 torch = [{ index = "pytorch-cpu", group = "cpu", marker = "sys_platform == 'linux'" }]
@@ -103,6 +106,10 @@ cloud-storage = [
 ]
 fal = [
     "fal-client>=1.0.0",
+]
+# The client supports Python up to 3.14.
+triton = [
+    "lightly-modelrepo-client; python_version < '3.15'",
 ]
 
 [dependency-groups]
@@ -185,6 +192,10 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "pgvector.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "tritonclient.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
