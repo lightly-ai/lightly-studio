@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from labelformat.model.binary_mask_segmentation import RLEDecoderEncoder
 
-from lightly_studio.assisted_labeling import image_orientation
+from lightly_studio.assisted_labeling import image_downscale, image_orientation
 from lightly_studio.assisted_labeling.image_orientation import Orientation
 from lightly_studio.assisted_labeling.provider import (
     BoxPrompt,
@@ -87,8 +87,9 @@ class TritonSam3Provider:
     The blocking HTTP client of tritonclient is not thread-safe. Each thread gets its own
     client, which keeps its connection open between calls.
 
-    The server decodes the image upright by its EXIF orientation. The provider sends the
-    image bytes as they are, and maps the prompts and the masks between the two frames.
+    The server decodes the image upright by its EXIF orientation. The provider maps the
+    prompts and the masks between the two frames. An image with a short side above 1008
+    pixels goes as a smaller upright JPEG, because the server uses no more pixels.
 
     The provider reads the outputs itself. The parser of lightly-modelrepo-client needs a
     labelformat with `SingleInstanceSegmentation.confidence`, which no release has.
@@ -118,8 +119,11 @@ class TritonSam3Provider:
         check_prompt_limits(prompt=prompt)
         encoded = image.read_bytes()
         orientation = image_orientation.read_orientation(data=encoded)
+        upload = image_downscale.downscale_for_upload(
+            encoded=encoded, width=image.width, height=image.height, orientation=orientation
+        )
         inputs = build_inputs(
-            encoded=encoded,
+            encoded=upload.encoded,
             prompt=prompt,
             width=image.width,
             height=image.height,
@@ -128,7 +132,11 @@ class TritonSam3Provider:
         with _triton_errors_as_provider_errors(url=os.environ[TRITON_URL_ENV_VAR]):
             result = _infer(server=server, call=_build_call(inputs=inputs))
         predictions = parse_predictions(
-            result=result, width=image.width, height=image.height, orientation=orientation
+            result=result,
+            sent_size=(upload.height, upload.width),
+            width=image.width,
+            height=image.height,
+            orientation=orientation,
         )
         return predictions[: prompt.max_masks]
 
@@ -243,23 +251,30 @@ def to_exemplar_boxes(
 
 
 def parse_predictions(
-    result: Result, width: int, height: int, orientation: Orientation
+    result: Result, sent_size: tuple[int, int], width: int, height: int, orientation: Orientation
 ) -> list[Prediction]:
     """Returns the instances of the one image of a `segment_images` result, best first.
 
     The masks come back in the frame of the stored image, of shape (height, width). The server
     pads every image to the same number of rows. `COUNTS` marks the real rows, and the runs of
     the padding rows are empty.
+
+    Args:
+        result: The result of `segment_images` for one image.
+        sent_size: The (height, width) of the upright image that the provider sent.
+        width: Width of the stored image in pixels.
+        height: Height of the stored image in pixels.
+        orientation: The EXIF orientation of the stored image.
     """
-    upright_size = image_orientation.orient_size(
-        width=width, height=height, orientation=orientation
-    )
     server_size = tuple(int(size) for size in _read_output(result=result, name="SIZES")[0])
-    if server_size != upright_size:
+    if server_size != sent_size:
         raise ProviderError(
             f"The SAM 3 server decoded the image to {server_size[1]}x{server_size[0]} pixels, "
-            f"expected {upright_size[1]}x{upright_size[0]}."
+            f"expected {sent_size[1]}x{sent_size[0]}."
         )
+    upright_height, upright_width = image_orientation.orient_size(
+        width=width, height=height, orientation=orientation
+    )
     count = int(_read_output(result=result, name="COUNTS")[0])
     run_counts = _read_output(result=result, name="MASK_RUN_COUNTS")[0, :count]
     scores = _read_output(result=result, name="SCORES")[0, :count]
@@ -269,11 +284,15 @@ def parse_predictions(
     return [
         Prediction(
             mask=image_orientation.restore_mask(
-                mask=RLEDecoderEncoder.decode_row_wise_rle(
-                    rle=[int(run) for run in runs[start:end]],
-                    height=upright_size[0],
-                    width=upright_size[1],
-                ).astype(np.bool_),
+                mask=image_downscale.upscale_mask(
+                    mask=RLEDecoderEncoder.decode_row_wise_rle(
+                        rle=[int(run) for run in runs[start:end]],
+                        height=sent_size[0],
+                        width=sent_size[1],
+                    ).astype(np.bool_),
+                    height=upright_height,
+                    width=upright_width,
+                ),
                 orientation=orientation,
             ),
             score=float(score),

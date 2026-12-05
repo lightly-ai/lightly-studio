@@ -221,6 +221,34 @@ class TestTritonSam3Provider:
         assert points.data.reshape(-1).tolist() == pytest.approx([0.0, 0.5, 1.0, 1.0])
         assert prediction.mask.tolist() == [[True, False, False], [False, False, False]]
 
+    def test_segment__large_image(
+        self, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
+    ) -> None:
+        monkeypatch.setenv(triton_sam3_provider.TRITON_URL_ENV_VAR, URL)
+        # The provider sends the stored 2016 x 1512 image as 1344 x 1008. The mask covers the
+        # left half of the sent image.
+        sent_mask = np.zeros((1008, 1344), dtype=np.bool_)
+        sent_mask[:, :672] = True
+        server = FakeServer(
+            outcomes=[_build_result(masks=[sent_mask], scores=[0.9], size=(1008, 1344))]
+        )
+        mocker.patch.object(triton_sam3_provider, "_connect", return_value=server)
+
+        [prediction] = TritonSam3Provider().segment(
+            image=_make_image(width=2016, height=1512),
+            prompt=helpers.make_prompt(points=[PointPrompt(x=500, y=750, positive=True)]),
+        )
+
+        [call] = server.calls
+        encoded = next(tensor for tensor in call.inputs if tensor.name == "ENCODED")
+        with Image.open(io.BytesIO(encoded.data.reshape(-1)[0])) as sent:
+            assert sent.size == (1344, 1008)
+        points = next(tensor for tensor in call.inputs if tensor.name == "POINTS")
+        assert points.data.reshape(-1).tolist() == pytest.approx([500 / 2016, 750 / 1512])
+        assert prediction.mask.shape == (1512, 2016)
+        assert prediction.mask[:, :1008].all()
+        assert not prediction.mask[:, 1008:].any()
+
     def test_segment__unexpected_size(
         self, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
     ) -> None:
@@ -475,7 +503,7 @@ def test_parse_predictions__no_instances() -> None:
 
     assert (
         triton_sam3_provider.parse_predictions(
-            result=result, width=1, height=1, orientation=UPRIGHT
+            result=result, sent_size=(1, 1), width=1, height=1, orientation=UPRIGHT
         )
         == []
     )

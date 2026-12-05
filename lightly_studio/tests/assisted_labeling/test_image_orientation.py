@@ -67,6 +67,17 @@ def test_orient_size(tag: int) -> None:
 
 
 @pytest.mark.parametrize("tag", EXIF_ORIENTATIONS)
+def test_orient_image(tag: int) -> None:
+    stored = Image.fromarray(_stored_marked_mask().astype(np.uint8) * 255)
+
+    upright = image_orientation.orient_image(
+        image=stored, orientation=image_orientation._ORIENTATIONS[tag]
+    )
+
+    assert (np.asarray(upright) > 0).tolist() == _upright_marked_mask(tag=tag).tolist()
+
+
+@pytest.mark.parametrize("tag", EXIF_ORIENTATIONS)
 def test_restore_mask(tag: int) -> None:
     mask = image_orientation.restore_mask(
         mask=_upright_marked_mask(tag=tag), orientation=image_orientation._ORIENTATIONS[tag]

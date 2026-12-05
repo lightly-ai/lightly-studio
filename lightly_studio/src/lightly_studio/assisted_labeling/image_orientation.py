@@ -80,6 +80,17 @@ def orient_size(width: int, height: int, orientation: Orientation) -> tuple[int,
     return height, width
 
 
+def orient_image(image: Image.Image, orientation: Orientation) -> Image.Image:
+    """Returns the stored image as the upright image."""
+    if orientation.transpose:
+        image = image.transpose(method=Image.Transpose.TRANSPOSE)
+    if orientation.flip_x:
+        image = image.transpose(method=Image.Transpose.FLIP_LEFT_RIGHT)
+    if orientation.flip_y:
+        image = image.transpose(method=Image.Transpose.FLIP_TOP_BOTTOM)
+    return image
+
+
 def restore_mask(mask: NDArray[np.bool_], orientation: Orientation) -> NDArray[np.bool_]:
     """Returns the mask of the upright image as a mask of the stored image."""
     if orientation.flip_y:
