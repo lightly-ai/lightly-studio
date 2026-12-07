@@ -22,6 +22,7 @@ def test_job_definitions() -> None:
         "compute_typicality": Action.METADATA_WRITE,
         "compute_similarity": Action.METADATA_WRITE,
         "sampling": Action.SAMPLING_RUN,
+        "evaluate": Action.EVALUATION_WRITE,
     }
     assert all(name == definition.name for name, definition in job_registry.JOB_DEFINITIONS.items())
 

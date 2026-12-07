@@ -770,9 +770,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         """
         if query is None:
             query = self.query()
-        return TransportImageDatasetEvaluate(
-            session=db_manager.persistent_session(), collection_id=self.collection_id, query=query
-        )
+        return TransportImageDatasetEvaluate(collection_id=self.collection_id, query=query)
 
 
 def _postprocess_created_images(

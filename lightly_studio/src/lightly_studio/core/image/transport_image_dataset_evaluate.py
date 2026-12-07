@@ -5,10 +5,10 @@ from __future__ import annotations
 from collections.abc import Callable
 from uuid import UUID
 
-from sqlmodel import Session
 from typing_extensions import override  # typing.override needs Python 3.12.
 
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
+from lightly_studio.database import db_manager
 from lightly_studio.evaluation.image_dataset_evaluate import ImageDatasetEvaluate
 from lightly_studio.models.evaluation_confusion_matrix import ConfusionMatrix
 from lightly_studio.models.evaluation_metrics import EvaluationMetrics
@@ -29,18 +29,20 @@ from lightly_studio.transport import active_transport
 class TransportImageDatasetEvaluate(ImageDatasetEvaluate):
     """Evaluates the samples of a query through the active transport.
 
-    A query that the transport cannot send is evaluated with the database session. The runs,
-    confusion matrices, metrics and sample metrics are always read through the transport.
+    A query that the transport cannot send is evaluated with the database session. Remote mode
+    has no database session, so the class gets the session only for such a query and does not
+    call the parent constructor. The runs, confusion matrices, metrics and sample metrics are
+    always read through the transport.
+
+    Only the task methods, the read methods and `sample_ids` are supported. The other members
+    of the parent class need `session`, which this class does not set.
     """
 
-    def __init__(self, session: Session, collection_id: UUID, query: DatasetQuery) -> None:
+    def __init__(self, collection_id: UUID, query: DatasetQuery) -> None:
         """Create the evaluation of the samples of a query."""
-        super().__init__(
-            session=session,
-            collection_id=collection_id,
-            # A generator, so the dataset scan runs only when the SQL path reads sample_ids.
-            sample_ids=query.iter_sample_ids(),
-        )
+        self.collection_id = collection_id
+        # A generator, so the dataset scan runs only when the SQL path reads sample_ids.
+        self._sample_ids_source = query.iter_sample_ids()
         self._query = query
 
     @override
@@ -146,8 +148,15 @@ class TransportImageDatasetEvaluate(ImageDatasetEvaluate):
         """
         request = self._query.build_evaluation_request()
         if request is None:
-            # Each task method of the base class has the name of its task type.
-            evaluate_locally: Callable[..., EvaluationResult] = getattr(super(), task_type.value)
+            sql_evaluate = ImageDatasetEvaluate(
+                session=db_manager.persistent_session(),
+                collection_id=self.collection_id,
+                sample_ids=self.sample_ids,
+            )
+            # Each task method has the name of its task type.
+            evaluate_locally: Callable[..., EvaluationResult] = getattr(
+                sql_evaluate, task_type.value
+            )
             return evaluate_locally(
                 name=name,
                 gt_annotation_source=gt_annotation_source,

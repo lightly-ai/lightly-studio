@@ -12,7 +12,9 @@ from sqlmodel import Session
 from lightly_studio.database import db_manager
 from lightly_studio.errors import CollectionMismatchError, TagNotFoundError
 from lightly_studio.jobs import compute_jobs
+from lightly_studio.models.evaluation_task import EvaluationResult
 from lightly_studio.resolvers import metadata_resolver, tag_resolver
+from tests.api.routes.api.evaluation import helpers as evaluation_helpers
 from tests.helpers_resolvers import (
     ImageStub,
     create_collection,
@@ -120,6 +122,34 @@ def test_sampling__config_of_other_collection(job_session: Session) -> None:
             },
             _report_progress=_no_progress,
         )
+
+
+def test_evaluate(job_session: Session) -> None:
+    collection = evaluation_helpers.create_dataset_with_annotations(
+        db_session=job_session, image_widths=(10, 20)
+    )
+
+    result = compute_jobs.evaluate(
+        job_input={
+            "collection_id": str(collection.collection_id),
+            "request": {"offset": 1},
+            "limit": None,
+            "task": {
+                "task_type": "object_detection",
+                "name": "run",
+                "gt_annotation_source": "gt",
+                "pred_annotation_source": "pred",
+                "config": {},
+            },
+        },
+        _report_progress=_no_progress,
+    )
+
+    evaluation_result = EvaluationResult.model_validate(result)
+    # The offset skips the first of the two samples. Each sample has one GT and one prediction.
+    assert evaluation_result.sample_count == 1
+    assert evaluation_result.gt_annotation_count == 1
+    assert evaluation_result.pred_annotation_count == 1
 
 
 def _no_progress(current: int, total: int) -> None:

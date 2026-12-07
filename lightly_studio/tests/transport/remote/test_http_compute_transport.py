@@ -16,15 +16,28 @@ from lightly_studio.jobs import job_runner
 from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner
 from lightly_studio.jobs.job_function import JobInput, ProgressCallback
 from lightly_studio.models.collection import SampleType
-from lightly_studio.models.compute_job import SamplingBody
+from lightly_studio.models.compute_job import EvaluateBody, SamplingBody
 from lightly_studio.models.evaluation_run import EvaluationTaskType
-from lightly_studio.models.evaluation_task import ClassificationEvaluationConfig, EvaluationTask
+from lightly_studio.models.evaluation_task import (
+    EvaluationResult,
+    EvaluationTask,
+    ObjectDetectionEvaluationConfig,
+)
 from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.sampling.sampling_config import EmbeddingDiversityStrategy, SamplingConfig
 from lightly_studio.transport.remote.http_compute_transport import HttpComputeTransport
 from lightly_studio.transport.remote.http_job import JobFailedError
+from tests.api.routes.api.evaluation import helpers as evaluation_helpers
 from tests.helpers_resolvers import create_collection, create_embedding_model, create_tag
 from tests.jobs import helpers
+
+_OBJECT_DETECTION_TASK = EvaluationTask(
+    task_type=EvaluationTaskType.OBJECT_DETECTION,
+    name="run",
+    gt_annotation_source="gt",
+    pred_annotation_source="pred",
+    config=ObjectDetectionEvaluationConfig(),
+)
 
 
 @pytest.fixture
@@ -201,18 +214,51 @@ class TestHttpComputeTransport:
                 config=_sampling_config(collection_id=uuid.uuid4()), sample_ids=[uuid.uuid4()]
             )
 
-    def test_evaluate__not_implemented(self, transport: HttpComputeTransport) -> None:
-        task = EvaluationTask(
-            task_type=EvaluationTaskType.CLASSIFICATION,
-            name="run",
-            gt_annotation_source="gt",
-            pred_annotation_source="pred",
-            config=ClassificationEvaluationConfig(),
+    def test_evaluate(
+        self, transport: HttpComputeTransport, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        collection_id = evaluation_helpers.create_dataset_with_annotations(
+            db_session=db_session
+        ).collection_id
+        job_inputs: list[JobInput] = []
+        result = EvaluationResult(
+            evaluation_run_id=uuid.uuid4(),
+            sample_count=3,
+            gt_annotation_count=4,
+            pred_annotation_count=5,
         )
 
-        with pytest.raises(NotImplementedError, match=r"^Evaluation over HTTP"):
+        def evaluate(job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
+            job_inputs.append(job_input)
+            return result.model_dump(mode="json")
+
+        helpers.register_job(mocker=mocker, job_name="evaluate", function=evaluate)
+        request = SampleQueryRequest(offset=1)
+
+        evaluation_result = transport.evaluate(
+            collection_id=collection_id, request=request, limit=2, task=_OBJECT_DETECTION_TASK
+        )
+
+        assert evaluation_result == result
+        assert len(job_inputs) == 1
+        assert job_inputs[0]["collection_id"] == str(collection_id)
+        assert EvaluateBody.model_validate(job_inputs[0]) == EvaluateBody(
+            request=request, limit=2, task=_OBJECT_DETECTION_TASK
+        )
+
+    def test_evaluate__unknown_annotation_source(
+        self, transport: HttpComputeTransport, db_session: Session
+    ) -> None:
+        collection_id = evaluation_helpers.create_dataset_with_annotations(
+            db_session=db_session
+        ).collection_id
+
+        with pytest.raises(ValueError, match=r"^Annotation source 'unknown' not found\.$"):
             transport.evaluate(
-                collection_id=uuid.uuid4(), request=SampleQueryRequest(), limit=None, task=task
+                collection_id=collection_id,
+                request=SampleQueryRequest(),
+                limit=None,
+                task=_OBJECT_DETECTION_TASK.model_copy(update={"gt_annotation_source": "unknown"}),
             )
 
     @pytest.mark.parametrize(
