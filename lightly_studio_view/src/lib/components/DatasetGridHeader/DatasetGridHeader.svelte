@@ -7,6 +7,7 @@
         VideoOrderBy
     } from '$lib/components';
     import GridHeaderSelectAllButton from '$lib/components/GridHeaderSelectAllButton/GridHeaderSelectAllButton.svelte';
+    import { ImageTileFieldsMenu } from '$lib/components/TileFieldsMenu';
 
     type SearchImage = { name: string; previewUrl: string };
 
@@ -64,8 +65,9 @@
             />
         {/if}
     {/snippet}
-    {#snippet auxControls()}
+    {#snippet auxControls(compact)}
         {#if isImages}
+            <ImageTileFieldsMenu {collectionId} {compact} />
             <ImageOrderBy {collectionId} datasetId={collectionDatasetId} />
         {:else if isVideos}
             <VideoOrderBy {collectionId} />
