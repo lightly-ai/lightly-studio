@@ -425,7 +425,6 @@ class DatasetQuery(Generic[T]):
 
         Raises:
             ValueError: If the dataset has no such embedding model.
-            NotImplementedError: In remote mode, for an image query.
             UnsupportedQueryError: In remote mode, for a video query, a group query, or a query
                 with `filter_by_sample_ids`.
 
