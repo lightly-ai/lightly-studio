@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pydantic import ConfigDict, JsonValue, TypeAdapter
 
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.jobs import auto_label_job
 from lightly_studio.jobs.job_function import JobFunction, JobInput
 
 _JOB_INPUT_ADAPTER: TypeAdapter[JobInput] = TypeAdapter(
@@ -30,7 +31,13 @@ class JobDefinition:
     function: JobFunction
 
 
-JOB_DEFINITIONS: dict[str, JobDefinition] = {}
+JOB_DEFINITIONS: dict[str, JobDefinition] = {
+    auto_label_job.AUTO_LABEL_JOB_NAME: JobDefinition(
+        name=auto_label_job.AUTO_LABEL_JOB_NAME,
+        action=Action.ANNOTATION_WRITE,
+        function=auto_label_job.auto_label_job,
+    ),
+}
 
 
 def get_job_definition(job_name: str) -> JobDefinition:

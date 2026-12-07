@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from typing import Any
 from uuid import UUID
+
+from tqdm import tqdm
 
 from lightly_studio.database import db_manager
 from lightly_studio.evaluation.image_dataset_evaluate import ImageDatasetEvaluate
+from lightly_studio.models.auto_label import AutoLabelResult, Labeler
+from lightly_studio.models.auto_label_request import AutoLabelRequest
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.evaluation_confusion_matrix import ConfusionMatrix
 from lightly_studio.models.evaluation_metrics import EvaluationMetrics
@@ -15,9 +20,10 @@ from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetri
 from lightly_studio.models.evaluation_task import EvaluationResult, EvaluationTask
 from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.resolvers import collection_resolver, tag_resolver
+from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
 from lightly_studio.sampling import sampling_via_db
 from lightly_studio.sampling.sampling_config import SamplingConfig
-from lightly_studio.services import compute_metadata_service
+from lightly_studio.services import auto_label_service, compute_metadata_service
 from lightly_studio.services.sample_services import sample_query_service
 
 
@@ -139,9 +145,40 @@ class LocalComputeTransport:
         """Get the per-sample metrics of an evaluation run of the dataset of a collection."""
         return _evaluation_of_dataset(collection_id=collection_id).sample_metrics(run_id=run_id)
 
+    def auto_label(
+        self,
+        collection_id: UUID,
+        labeler: Labeler,
+        annotation_source: str,
+        sample_ids: Sequence[UUID] | None,
+    ) -> AutoLabelResult:
+        """Label the samples in this process and show the progress."""
+        request = AutoLabelRequest(
+            collection_id=collection_id,
+            context_filter=None
+            if sample_ids is None
+            else SampleFilter(sample_ids=list(sample_ids)),
+            annotation_source=annotation_source,
+            labeler=labeler,
+        )
+        with tqdm(unit="sample", desc="Auto-labeling") as progress_bar:
+
+            def report_progress(current: int, total: int) -> None:
+                _show_progress(progress_bar=progress_bar, current=current, total=total)
+
+            return auto_label_service.run_auto_label(
+                request=request, report_progress=report_progress
+            )
+
 
 def _evaluation_of_dataset(collection_id: UUID) -> ImageDatasetEvaluate:
     """Get the evaluation of the dataset of a collection, without samples to evaluate."""
     return ImageDatasetEvaluate(
         session=db_manager.persistent_session(), collection_id=collection_id, sample_ids=()
     )
+
+
+def _show_progress(progress_bar: tqdm[Any], current: int, total: int) -> None:
+    progress_bar.total = total
+    progress_bar.n = current
+    progress_bar.refresh()

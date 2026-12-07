@@ -83,3 +83,21 @@ class LabelingModel(ABC):
             The predicted annotations, in any order. Every ``class_name`` must be one
             of ``class_names``.
         """
+
+    def predict_batch(
+        self, images: list[Image], threshold: float
+    ) -> list[list[PredictedAnnotation]]:
+        """Predict the annotations of a batch of images.
+
+        Auto-labeling of many images calls this method. The default calls ``predict``
+        once for each image. Override it when the model can compute a batch faster,
+        for example on a GPU.
+
+        Args:
+            images: The images to label.
+            threshold: The minimum confidence score that the user selected, from 0 to 1.
+
+        Returns:
+            The predicted annotations of each image, in the order of ``images``.
+        """
+        return [self.predict(image=image, threshold=threshold) for image in images]

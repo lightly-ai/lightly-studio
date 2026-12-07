@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from typing import Protocol
 from uuid import UUID
 
+from lightly_studio.models.auto_label import AutoLabelResult, Labeler
 from lightly_studio.models.evaluation_confusion_matrix import ConfusionMatrix
 from lightly_studio.models.evaluation_metrics import EvaluationMetrics
 from lightly_studio.models.evaluation_run import EvaluationRunView
@@ -136,4 +137,27 @@ class ComputeTransport(Protocol):
 
         Raises:
             ValueError: If the collection does not exist, or the run does not exist in its dataset.
+        """
+
+    def auto_label(
+        self,
+        collection_id: UUID,
+        labeler: Labeler,
+        annotation_source: str,
+        sample_ids: Sequence[UUID] | None,
+    ) -> AutoLabelResult:
+        """Label the samples and save the annotations in the annotation source.
+
+        The samples that the annotation source already covers are skipped.
+
+        Args:
+            collection_id: The ID of the collection.
+            labeler: The model that labels the samples.
+            annotation_source: The annotation source of the new annotations.
+            sample_ids: The samples to label. None labels all samples of the collection.
+
+        Raises:
+            NotFoundError: If the collection or the labeling model does not exist.
+            ValueError: If the collection has no images or video frames.
+            ProviderUnavailableError: If the model or SAM3 cannot run now.
         """

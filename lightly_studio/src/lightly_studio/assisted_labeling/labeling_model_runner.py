@@ -58,6 +58,22 @@ class LabelingModelRunner(Protocol):
             ProviderError: If the model fails.
         """
 
+    def predict_batch(
+        self, images: list[ProviderImage], threshold: float
+    ) -> list[list[PredictedAnnotation]]:
+        """Predict the annotations of each image.
+
+        Args:
+            images: The images to label.
+            threshold: The minimum confidence score that the user selected, from 0 to 1.
+
+        Returns:
+            The predicted annotations of each image, in the order of `images`.
+
+        Raises:
+            The same errors as `predict`.
+        """
+
 
 class LocalLabelingModelRunner:
     """Runs a labeling model that is registered in this process."""
@@ -101,20 +117,51 @@ class LocalLabelingModelRunner:
             ProviderNotCalledError: If the image file cannot be decoded.
             ProviderError: If the model raises an error.
         """
-        if not self._model.ready:
-            raise ProviderUnavailableError(
-                f"The labeling model {self.model_id!r} is still loading. Try again later."
-            )
+        self._check_ready()
         pil_image = _decode(image=image)
         try:
             return self._model.predict(image=pil_image, threshold=threshold)
         except Exception as error:
-            # The message names the class alone. The text of an error can hold model output.
-            logger.exception("Labeling model %r failed.", self.model_id)
+            raise self._model_error(error=error) from error
+
+    def predict_batch(
+        self, images: list[ProviderImage], threshold: float
+    ) -> list[list[PredictedAnnotation]]:
+        """Decode the image files and predict their annotations with one model call.
+
+        Raises:
+            ProviderUnavailableError: If the model is still loading.
+            NotFoundError: If an image file cannot be read.
+            ProviderNotCalledError: If an image file cannot be decoded.
+            ProviderError: If the model raises an error, or returns a list with a wrong
+                length.
+        """
+        self._check_ready()
+        pil_images = [_decode(image=image) for image in images]
+        try:
+            predictions = self._model.predict_batch(images=pil_images, threshold=threshold)
+        except Exception as error:
+            raise self._model_error(error=error) from error
+        if len(predictions) != len(images):
             raise ProviderError(
-                f"The labeling model {self.model_id!r} raised {type(error).__name__}. "
-                "See the server log."
-            ) from error
+                f"The labeling model {self.model_id!r} returned {len(predictions)} results "
+                f"for {len(images)} images."
+            )
+        return predictions
+
+    def _check_ready(self) -> None:
+        if not self._model.ready:
+            raise ProviderUnavailableError(
+                f"The labeling model {self.model_id!r} is still loading. Try again later."
+            )
+
+    def _model_error(self, error: Exception) -> ProviderError:
+        # The message names the class alone. The text of an error can hold model output.
+        logger.exception("Labeling model %r failed.", self.model_id)
+        return ProviderError(
+            f"The labeling model {self.model_id!r} raised {type(error).__name__}. "
+            "See the server log."
+        )
 
 
 def _decode(image: ProviderImage) -> Image:
