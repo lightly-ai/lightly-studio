@@ -152,25 +152,23 @@ new registration.
 ## Step 3: Label images in the GUI
 
 1. Open an image and click `Edit annotations`.
-2. Select the `Auto-label` tool.
+2. In the toolbar, select the `Auto-label` tool.
 3. Select `ltdetrv2-s-coco` and a confidence threshold, then click `Run model`.
-4. Delete the wrong suggestions. Press `Escape` to delete all of them.
-5. Click `Save`. LightlyStudio adds the annotations, and creates each annotation class that
-   does not exist yet.
+4. To delete a wrong suggestion, click the delete button at the corner of its box. To delete all
+   of them, click `Reset` or press `Escape`.
+5. Click `Save`. The button shows the number of suggestions, for example `Save 4`.
+   LightlyStudio adds the annotations, and creates each annotation class that does not exist
+   yet.
 
-<!-- TODO: Add the video of the steps above.
 <video loop muted playsinline controls style="width: 100%;">
   <source src="https://storage.googleapis.com/lightly-public/studio/tutorials/labeling-with-your-own-model/auto-label-image.mp4" type="video/mp4">
 </video>
--->
 
 The `Auto-label` tool also works on video frames. Open a video frame and follow the same steps.
 
-<!-- TODO: Add the video of labeling a video frame.
 <video loop muted playsinline controls style="width: 100%;">
   <source src="https://storage.googleapis.com/lightly-public/studio/tutorials/labeling-with-your-own-model/auto-label-video-frame.mp4" type="video/mp4">
 </video>
--->
 
 ## Move the server to a GPU machine
 
