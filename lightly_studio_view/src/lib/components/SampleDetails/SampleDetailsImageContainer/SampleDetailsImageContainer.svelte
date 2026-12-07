@@ -21,7 +21,7 @@
         useStickyClassName
     } from '$lib/hooks';
     import { applyEditedPolygons } from '$lib/services/editedPolygon';
-    import { PolygonEditLayer } from '../PolygonEditLayer';
+    import { PolygonEditLayer } from '$lib/components/SampleDetails/PolygonEditLayer';
     import { throttle } from 'lodash-es';
     import BrushToolPopUp from '../BrushToolPopUp/BrushToolPopUp.svelte';
     import SlicToolPopUp from '../SlicToolPopUp/SlicToolPopUp.svelte';
@@ -506,6 +506,7 @@
                         bounds={sample}
                         colorStroke={editablePolygonColors.colorStroke}
                         colorFill={editablePolygonColors.colorFill}
+                        customAlpha={editablePolygonColors.customAlpha}
                         colorText={editablePolygonColors.colorText}
                         save={savePolygon}
                         {refetch}

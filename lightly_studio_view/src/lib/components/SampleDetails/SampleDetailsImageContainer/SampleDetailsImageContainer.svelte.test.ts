@@ -4,7 +4,12 @@ import { flushSync } from 'svelte';
 import { get, writable } from 'svelte/store';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import type { SampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
-import { useAnnotationCollectionsFilter, useGlobalStorage, usePolygonSelection } from '$lib/hooks';
+import {
+    useAnnotationCollectionsFilter,
+    useCustomLabelColors,
+    useGlobalStorage,
+    usePolygonSelection
+} from '$lib/hooks';
 import { getColorByLabel, type PolygonParts } from '$lib/utils';
 import SampleDetailsImageContainer from './SampleDetailsImageContainer.svelte';
 
@@ -238,6 +243,7 @@ describe('SampleDetailsImageContainer', () => {
         afterEach(() => {
             isEditingMode.set(false);
             clearReversibleActions();
+            useCustomLabelColors().clearCustomColors();
             Reflect.deleteProperty(SVGElement.prototype, 'getScreenCTM');
             Reflect.deleteProperty(SVGSVGElement.prototype, 'getBoundingClientRect');
         });
@@ -282,6 +288,21 @@ describe('SampleDetailsImageContainer', () => {
 
             expect(annotationLabelContext.annotationId).toBe('polygon-1');
             expect(get(selection)).toEqual(vertexSelection);
+        });
+
+        it("scales the other parts' fill by the custom alpha of the class", async () => {
+            useCustomLabelColors().setCustomColor('car', 'rgb(0, 0, 255)', 0.5);
+            renderEditor();
+
+            mouse('mousedown', screen.getAllByTestId('polygon-part-fill')[0], 20, 20);
+            mouse('mouseup', window, 20, 20);
+
+            await vi.waitFor(() =>
+                expect(screen.getAllByTestId('polygon-part-fill')[1]).toHaveAttribute(
+                    'fill-opacity',
+                    '0.075'
+                )
+            );
         });
 
         it('deselecting and selecting the polygon again starts at the annotation level', async () => {
