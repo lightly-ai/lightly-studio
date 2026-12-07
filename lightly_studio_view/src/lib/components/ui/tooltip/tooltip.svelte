@@ -28,7 +28,8 @@
 
     const tooltipId = $props.id();
     let showTooltip = $state(false);
-    // The wrapped control that has the focus, when it is not the wrapper itself.
+    // The wrapped control that has the keyboard focus, when it is not the wrapper itself.
+    // A mouse click also focuses a button, but then the tooltip must close on mouseleave.
     let focusedControl = $state<HTMLElement | null>(null);
     let triggerRect: DOMRect | null = $state(null);
     let triggerElement: HTMLElement;
@@ -125,9 +126,13 @@
 <div
     class={cn('relative inline-block', triggerClass)}
     onmouseenter={showTooltipHandler}
-    onmouseleave={hideTooltipHandler}
+    onmouseleave={() => {
+        if (!focusedControl) hideTooltipHandler();
+    }}
     onfocusin={(event) => {
-        focusedControl = event.target === triggerElement ? null : (event.target as HTMLElement);
+        const control = event.target as HTMLElement;
+        const hasKeyboardFocus = control !== triggerElement && control.matches(':focus-visible');
+        focusedControl = hasKeyboardFocus ? control : null;
         showTooltipHandler();
     }}
     onfocusout={() => {

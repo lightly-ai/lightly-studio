@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import TooltipTestWrapper from './TooltipTestWrapper.test.svelte';
@@ -34,4 +34,15 @@ describe('Tooltip', () => {
             CONTENT
         );
     });
+
+    it('keeps the description of a keyboard-focused control when the pointer leaves', async () => {
+        render(TooltipTestWrapper, { noTriggerRole: true, content: CONTENT });
+        await userEvent.tab();
+        const control = screen.getByRole('button', { name: 'Zoom in' });
+
+        await fireEvent.mouseLeave(control.parentElement!);
+
+        expect(control).toHaveAccessibleDescription(CONTENT);
+    });
+
 });
