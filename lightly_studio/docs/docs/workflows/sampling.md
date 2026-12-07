@@ -106,6 +106,7 @@ Metadata weighting simply prefers samples with a higher (or, with a negative `st
 
 ```py
 import lightly_studio as ls
+from lightly_studio.sampling.sampling_config import MetadataWeightingStrategy
 
 dataset = ls.ImageDataset.load_or_create()
 
@@ -117,11 +118,10 @@ dataset.query().sampling().metadata_weighting(
 )
 
 # Sample the 5 items with the lowest value of a custom "sharpness" metadata field.
-dataset.query().sampling().metadata_weighting(
+dataset.query().sampling().multi_strategies(
     n_samples_to_select=5,
     sampling_result_tag_name="blurriest_samples",
-    metadata_key="sharpness",
-    strength=-1
+    sampling_strategies=[MetadataWeightingStrategy(metadata_key="sharpness", strength=-1)],
 )
 ```
 
@@ -150,6 +150,7 @@ Typicality is a per-sample score derived from embeddings. Samples that are close
 
 ```py
 import lightly_studio as ls
+from lightly_studio.sampling.sampling_config import MetadataWeightingStrategy
 
 # Load your dataset
 dataset = ls.ImageDataset.load_or_create()
@@ -166,11 +167,10 @@ dataset.query().sampling().metadata_weighting(
 )
 
 # Sample 5 outliers.
-dataset.query().sampling().metadata_weighting(
+dataset.query().sampling().multi_strategies(
     n_samples_to_select=5,
     sampling_result_tag_name="outlier_sampling",
-    metadata_key="typicality",
-    strength=-1
+    sampling_strategies=[MetadataWeightingStrategy(metadata_key="typicality", strength=-1)],
 )
 ```
 
