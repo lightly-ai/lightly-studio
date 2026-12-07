@@ -34,6 +34,7 @@ class Action(str, Enum):
     COLLECTION_DELETE = "collection.delete"
     COLLECTION_UPDATE = "collection.update"
     DATASET_DELETE = "dataset.delete"
+    EMBEDDING_WRITE = "embedding.write"
     EVALUATION_WRITE = "evaluation.write"
     EXPORT_WRITE = "export.write"
     METADATA_WRITE = "metadata.write"
