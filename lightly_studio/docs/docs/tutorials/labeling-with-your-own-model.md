@@ -26,7 +26,7 @@ You will:
 
 ## Installation
 
-You need Python 3.11–3.15.
+You need Python 3.11–3.13. LightlyTrain does not support Python 3.14 or later yet.
 
 ```bash
 pip install lightly-studio lightly-train
@@ -125,7 +125,7 @@ import lightly_studio as ls
 
 dataset_path = ls.utils.download_example_dataset(download_dir="dataset_examples")
 
-# Deletes the data of earlier runs
+# Deletes lightly_studio.db in this folder, so that each run starts clean
 ls.db_manager.connect(cleanup_existing=True)
 dataset = ls.ImageDataset.create()
 dataset.add_images_from_path(path=f"{dataset_path}/coco_subset_128_images/images")
