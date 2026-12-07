@@ -4,7 +4,9 @@ import type { PolygonParts, PolygonSelection } from '$lib/utils';
 import { usePolygonDeleteKey } from './usePolygonDeleteKey';
 
 const { labelContext, setAnnotationId, deleteWithUndo } = vi.hoisted(() => {
-    const labelContext: { annotationId: string | null } = { annotationId: null };
+    const labelContext: { annotationId: string | null; isMovingAnnotation?: boolean } = {
+        annotationId: null
+    };
     return {
         labelContext,
         setAnnotationId: vi.fn((id: string | null) => {
@@ -54,6 +56,7 @@ const keyDown = (key: string, options: KeyboardEventInit = {}) =>
 describe('usePolygonDeleteKey', () => {
     beforeEach(() => {
         labelContext.annotationId = 'polygon-1';
+        labelContext.isMovingAnnotation = false;
         setAnnotationId.mockClear();
         deleteWithUndo.mockReset();
         deleteWithUndo.mockResolvedValue(true);
@@ -92,6 +95,16 @@ describe('usePolygonDeleteKey', () => {
 
         await flushPromises();
         expect(setAnnotationId).not.toHaveBeenCalled();
+    });
+
+    it('Delete during a drag is used but deletes nothing', () => {
+        labelContext.isMovingAnnotation = true;
+        const { params, handleKeyDown } = setUp({ level: 'annotation' });
+
+        expect(handleKeyDown(keyDown('Delete'))).toBe(true);
+
+        expect(params.save).not.toHaveBeenCalled();
+        expect(deleteWithUndo).not.toHaveBeenCalled();
     });
 
     it('a repeated press and other keys are not used', () => {

@@ -3,12 +3,10 @@
     import { SampleAnnotationLabel } from '$lib/components';
     import type { SavePolygon } from '$lib/hooks';
     import { getColorByLabel, getPartsBox, type ImageBounds } from '$lib/utils';
-    import PolygonEdgeSplitHandles from './PolygonEdgeSplitHandles/PolygonEdgeSplitHandles.svelte';
-    import PolygonPartFills from './PolygonPartFills/PolygonPartFills.svelte';
-    import PolygonVertexHandles from './PolygonVertexHandles/PolygonVertexHandles.svelte';
-    import { usePolygonDeleteKey } from './usePolygonDeleteKey';
-    import { usePolygonDragPreview } from './usePolygonDragPreview.svelte';
-    import { usePolygonEditSelection } from './usePolygonEditSelection.svelte';
+    import PolygonEditHandles from './PolygonEditHandles/PolygonEditHandles.svelte';
+    import { usePolygonDeleteKey } from './usePolygonDeleteKey/usePolygonDeleteKey';
+    import { usePolygonDragPreview } from './usePolygonDragPreview/usePolygonDragPreview.svelte';
+    import { usePolygonEditSelection } from './usePolygonEditSelection/usePolygonEditSelection.svelte';
 
     interface Props {
         annotation: AnnotationView;
@@ -54,27 +52,20 @@
         getParts: () => parts
     });
 
-    const selection = $derived(editSelection.selection);
-    const selectedPartIndex = $derived(
-        selection.level === 'annotation' ? null : selection.partIndex
-    );
-    const selectedVertex = $derived(selection.level === 'vertex' ? selection : null);
     const labelBox = $derived(getPartsBox(parts));
 
     const deleteKey = usePolygonDeleteKey({
         getAnnotation: () => annotation,
         getCollectionId: () => collectionId,
         getParts: () => parts,
-        getSelection: () => selection,
+        getSelection: () => editSelection.selection,
         save: (input) => save(input),
         refetch: () => refetch(),
         select: editSelection.select
     });
 
     /** Delete or Backspace deletes the selection. Returns whether the layer used the key. */
-    export function handleKeyDown(event: KeyboardEvent): boolean {
-        return deleteKey.handleKeyDown(event);
-    }
+    export const handleKeyDown = deleteKey.handleKeyDown;
 </script>
 
 <g
@@ -91,33 +82,16 @@
             confidence={annotation.confidence}
         />
     {/if}
-    <PolygonPartFills
+    <PolygonEditHandles
         {parts}
-        {selectedPartIndex}
+        selection={editSelection.selection}
+        {scale}
         {colorStroke}
         {colorFill}
         fillAlpha={customAlpha}
         {isInteractive}
         dragCallbacks={dragPreview.dragCallbacks}
         onSelectPart={editSelection.selectPart}
-    />
-    <PolygonEdgeSplitHandles
-        {parts}
-        {selectedPartIndex}
-        {scale}
-        {colorStroke}
-        {isInteractive}
-        dragCallbacks={dragPreview.dragCallbacks}
-        onInsertVertex={editSelection.selectVertex}
-    />
-    <PolygonVertexHandles
-        {parts}
-        {selectedPartIndex}
-        {selectedVertex}
-        {scale}
-        {colorStroke}
-        {isInteractive}
-        dragCallbacks={dragPreview.dragCallbacks}
         onSelectVertex={editSelection.selectVertex}
     />
 </g>
