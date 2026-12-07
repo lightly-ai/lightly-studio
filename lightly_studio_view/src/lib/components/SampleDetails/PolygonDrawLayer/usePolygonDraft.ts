@@ -1,4 +1,4 @@
-import { readonly, writable } from 'svelte/store';
+import { readonly, writable, type Readable } from 'svelte/store';
 import type { PolygonPoint } from '$lib/utils';
 
 export interface PolygonDraft {
@@ -12,7 +12,15 @@ export interface PolygonDraft {
 // lifetime: it cancels the draft when it unmounts.
 const draft = writable<PolygonDraft | null>(null);
 
-export function usePolygonDraft() {
+interface UsePolygonDraftReturn {
+    draft: Readable<PolygonDraft | null>;
+    start: (point: PolygonPoint, sampleId: string, addPartTo: string | null) => void;
+    addVertex: (point: PolygonPoint) => void;
+    removeLastVertex: () => void;
+    cancel: () => void;
+}
+
+export function usePolygonDraft(): UsePolygonDraftReturn {
     const start = (point: PolygonPoint, sampleId: string, addPartTo: string | null) =>
         draft.set({ sampleId, vertices: [point], addPartTo });
 
