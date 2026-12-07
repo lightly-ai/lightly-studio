@@ -8,6 +8,7 @@ from lightly_studio.transport.annotation_transport import AnnotationTransport
 from lightly_studio.transport.caption_transport import CaptionTransport
 from lightly_studio.transport.collection_transport import CollectionTransport
 from lightly_studio.transport.compute_transport import ComputeTransport
+from lightly_studio.transport.embedding_transport import EmbeddingTransport
 from lightly_studio.transport.export_transport import ExportTransport
 from lightly_studio.transport.ingestion_transport import IngestionTransport
 from lightly_studio.transport.metadata_transport import MetadataTransport
@@ -57,3 +58,7 @@ class StudioTransport(Protocol):
     @property
     def export(self) -> ExportTransport:
         """The transport for export."""
+
+    @property
+    def embeddings(self) -> EmbeddingTransport:
+        """The transport for embeddings."""

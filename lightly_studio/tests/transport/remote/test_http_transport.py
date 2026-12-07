@@ -36,3 +36,7 @@ class TestHttpTransport:
     def test_compute__not_implemented(self) -> None:
         with httpx.Client() as client, pytest.raises(AttributeError, match=r"does not exist yet"):
             _ = HttpTransport(client=client).compute
+
+    def test_embeddings__not_implemented(self) -> None:
+        with httpx.Client() as client, pytest.raises(AttributeError, match=r"does not exist yet"):
+            _ = HttpTransport(client=client).embeddings
