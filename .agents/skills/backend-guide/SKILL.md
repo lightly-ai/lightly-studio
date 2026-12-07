@@ -54,6 +54,10 @@ Use the layers with the following intent:
 
 Thin endpoints may call resolvers directly. Services are mainly for cross-entity operations, not as a mandatory wrapper around every route.
 
+When one update request changes several fields, check their required combinations before calling
+any resolver that writes. For example, reject an incomplete time span before saving a polygon
+change. This keeps input validation separate from guarantees about failures during the writes.
+
 ## Error handling
 
 - Raise a domain error from `errors.py`, for example `NotFoundError`. Add a new error class there
