@@ -4,9 +4,9 @@
     import { projectOntoSegment, type PolygonPoint } from '$lib/utils';
     import { attachDrag } from '../attachDrag';
     import { createSplitDrag, type PolygonDragCallbacks } from '../createPolygonEditDrags';
+    import { VERTEX_RADIUS_PX } from '../polygonHandleSizes';
 
     const EDGE_HOVER_WIDTH_PX = 12;
-    const VERTEX_RADIUS_PX = 5;
     const SPLIT_POINT_OPACITY = 0.7;
 
     interface Props {
