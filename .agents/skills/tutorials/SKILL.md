@@ -36,10 +36,16 @@ A tutorial PR must follow these rules.
       `ls.db_manager.connect(cleanup_existing=True)` and then `create` starts from an empty
       database. A comment above `cleanup_existing` says that it deletes the local database.
     - Do not call `create(name=...)` alone. It fails when the reader runs the script again.
-- **Captioned media.** Each image and video is a `<figure>` with alt text and a `figcaption`. The
-  alt text says what the image shows. The caption says what the reader must look at.
+    - A script that adds annotations, tags, or captions to samples that already exist adds
+      them again on each run. Make the script check first, or add
+      `!!! warning "Run this script one time only"` and say how to reset with
+      `cleanup_existing=True`.
+- **Captioned media.** Each image and video is a `<figure>` with a `figcaption`. An image also
+  has alt text that says what it shows. A video has no alt text, so its caption and its
+  `aria-label` say what it shows. The caption also says what the reader must look at.
 - **Registration.** The page is in `tutorials/index.md` and in both tutorial lists of
-  `mkdocs.yml`. The H1, the index card, and the nav entry use the same words.
+  `mkdocs.yml`. The H1 and the index card use the same title. The nav entry is
+  `Tutorial N: <the same title>`.
 
 ## Page structure
 
@@ -152,7 +158,7 @@ Video, for GUI actions that are hard to describe in text:
 
 ```html
 <figure markdown>
-  <video autoplay loop muted playsinline controls style="width: 100%; border-radius: 6px;">
+  <video autoplay loop muted playsinline controls aria-label="<What the video shows>" style="width: 100%; border-radius: 6px;">
     <source src="https://storage.googleapis.com/lightly-public/studio/tutorials/<slug>/<name>.mp4" type="video/mp4">
   </video>
   <figcaption><What the video shows.></figcaption>
@@ -219,8 +225,11 @@ Rules. Block the PR if one fails:
 - [ ] Each Python block is a complete file with `title=`, or the text says where it goes.
 - [ ] Downloads and dataset loading are safe to run again: `load_or_create`, or
       `cleanup_existing=True` with a warning comment.
-- [ ] Each image and video is a `<figure>` with alt text and a `figcaption`.
-- [ ] The page is in `index.md` and in both `mkdocs.yml` lists, with the same title.
+- [ ] Scripts that add to existing samples check first, or warn to run one time only.
+- [ ] Each image and video is a `<figure>` with a `figcaption`. Images have alt text. Videos
+      have an `aria-label` and a caption that says what they show.
+- [ ] The page is in `index.md` and in both `mkdocs.yml` lists. The nav entry is
+      `Tutorial N:` plus the same title.
 
 Recommendations. Comment if one is missing:
 
