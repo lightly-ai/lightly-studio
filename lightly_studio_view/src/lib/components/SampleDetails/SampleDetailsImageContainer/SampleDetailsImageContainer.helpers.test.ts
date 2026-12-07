@@ -128,4 +128,9 @@ describe('getEditablePolygon', () => {
         // The Drag tool, unlike a Space pan, interrupts no tool.
         expect(getEditablePolygon({ ...editParams, activeTool: undefined })).toBeUndefined();
     });
+
+    it('returns nothing outside Edit mode or for a selected ID that is not shown', () => {
+        expect(getEditablePolygon({ ...editParams, isEditingMode: false })).toBeUndefined();
+        expect(getEditablePolygon({ ...editParams, selectedId: 'hidden' })).toBeUndefined();
+    });
 });

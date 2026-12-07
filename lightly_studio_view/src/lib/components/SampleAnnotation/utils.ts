@@ -71,17 +71,18 @@ export const getAnnotationColors = (
     const stroke = customColor?.color ?? getColor(STROKE_ALPHA).color;
     const fill = customColor?.color ?? getColor(FILL_ALPHA).color;
     const isDisabled = settings.highlight === 'disabled';
-    const isActive = settings.highlight === 'active';
     return {
         colorText: getColor(STROKE_ALPHA),
         colorStroke: isDisabled ? withAlpha(stroke, DISABLED_ALPHA) : stroke,
-        colorFill: isDisabled
-            ? withAlpha(fill, DISABLED_ALPHA)
-            : isActive
-              ? withAlpha(fill, 0)
-              : fill,
+        colorFill: getHighlightedFill(fill, settings.highlight),
         customAlpha: customColor?.alpha
     };
+};
+
+const getHighlightedFill = (fill: string, highlight: AnnotationColorSettings['highlight']) => {
+    if (highlight === 'disabled') return withAlpha(fill, DISABLED_ALPHA);
+    if (highlight === 'active') return withAlpha(fill, 0);
+    return fill;
 };
 
 /*
