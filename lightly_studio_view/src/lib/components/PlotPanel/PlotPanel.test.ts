@@ -68,16 +68,17 @@ const IMAGES_ROUTE = '/datasets/[dataset_id]/[collection_type]/[collection_id]/i
 const VIDEOS_ROUTE = '/datasets/[dataset_id]/[collection_type]/[collection_id]/videos';
 const ANNOTATIONS_ROUTE = '/datasets/[dataset_id]/[collection_type]/[collection_id]/annotations';
 const SEQUENCES_ROUTE = '/datasets/[dataset_id]/[collection_type]/[collection_id]/mcap-sequences';
-// Route is read per-render, so tests set `routeState.id` before rendering to pick a grid type.
+// Route and params are read per-render, so tests set them before rendering to pick a grid type.
 const routeState = vi.hoisted(() => ({ id: '' }));
+const paramsState = vi.hoisted(() => ({
+    dataset_id: 'test-dataset-id',
+    collection_type: 'image',
+    collection_id: 'test-collection-id'
+}));
 
 vi.mock('$app/state', () => ({
     page: {
-        params: {
-            dataset_id: 'test-dataset-id',
-            collection_type: 'image',
-            collection_id: 'test-collection-id'
-        },
+        params: paramsState,
         route: routeState
     }
 }));
@@ -294,6 +295,7 @@ describe('PlotPanel.svelte', () => {
         vi.resetAllMocks();
         vi.stubGlobal('ResizeObserver', ResizeObserverMock);
         routeState.id = IMAGES_ROUTE;
+        paramsState.collection_type = 'image';
         actualVideoFilters = null;
         setGate(DEFAULT_GATE_STATE);
         clearAnnotationPlotSelection('test-collection-id');
@@ -1098,12 +1100,13 @@ describe('PlotPanel.svelte', () => {
     });
     describe('a click on a point', () => {
         it.each([
-            { route: IMAGES_ROUTE, itemType: 'image' },
-            { route: VIDEOS_ROUTE, itemType: 'video' },
-            { route: ANNOTATIONS_ROUTE, itemType: 'annotation' },
-            { route: SEQUENCES_ROUTE, itemType: 'sequence' }
-        ])('opens the $itemType details', async ({ route, itemType }) => {
+            { route: IMAGES_ROUTE, collectionType: 'image', itemType: 'image' },
+            { route: VIDEOS_ROUTE, collectionType: 'video', itemType: 'video' },
+            { route: ANNOTATIONS_ROUTE, collectionType: 'image', itemType: 'annotation' },
+            { route: SEQUENCES_ROUTE, collectionType: 'point_cloud', itemType: 'sequence' }
+        ])('opens the $itemType details', async ({ route, collectionType, itemType }) => {
             routeState.id = route;
+            paramsState.collection_type = collectionType;
             vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
                 () => new DOMRect(0, 0, PLOT_SIZE_PX, PLOT_SIZE_PX)
             );
@@ -1117,7 +1120,7 @@ describe('PlotPanel.svelte', () => {
 
             expect(mockOpenDetails).toHaveBeenCalledExactlyOnceWith(itemType, {
                 datasetId: 'test-dataset-id',
-                collectionType: 'image',
+                collectionType,
                 collectionId: 'test-collection-id',
                 itemId: 'sample-1'
             });
