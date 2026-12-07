@@ -172,7 +172,8 @@ function resolveViewedSampleFilter({
     sampleId,
     annotationId
 }: Pick<PageContext, 'routeId' | 'sampleId' | 'annotationId'>): OperatorContextFilter {
-    const viewedId = isAnnotationDetailsRoute(routeId) && annotationId ? annotationId : sampleId;
+    const isViewingAnnotation = isAnnotationDetailsRoute(routeId) && annotationId;
+    const viewedId = isViewingAnnotation ? annotationId : sampleId;
     if (!resolveIsDetailPage(routeId) || !viewedId) return undefined;
     return { filter_type: 'sample', sample_ids: [viewedId] } satisfies SampleFilter;
 }

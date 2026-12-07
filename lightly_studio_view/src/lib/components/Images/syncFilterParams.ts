@@ -25,7 +25,8 @@ export const mergeExternalFilters = (
         return baseParams;
     }
 
-    const externalFilters = readExternalFilters(currentParams);
+    const externalFilters =
+        currentParams.mode === 'normal' ? readExternalFilters(currentParams.filters) : {};
     if (baseParams.mode !== 'normal' || !hasExternalFilters(externalFilters)) {
         return baseParams;
     }
@@ -40,9 +41,7 @@ type ExternalFilters = Pick<
     'sample_ids' | 'embedding_region' | 'confusion_cell'
 >;
 
-const readExternalFilters = (params: ImagesInfiniteParams): ExternalFilters => {
-    if (params.mode !== 'normal') return {};
-    const filters = params.filters ?? {};
+const readExternalFilters = (filters: NormalModeFilters = {}): ExternalFilters => {
     const sampleIds = filters.sample_ids ?? [];
     return {
         sample_ids: sampleIds.length > 0 ? sampleIds : undefined,
