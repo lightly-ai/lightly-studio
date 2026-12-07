@@ -5,13 +5,13 @@ from __future__ import annotations
 import asyncio
 import functools
 from concurrent.futures import ThreadPoolExecutor
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends
 
 from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.dependencies.identity import IdentityDep
 from lightly_studio.assisted_labeling import (
     fal_sam3_provider,
     labeling_model_lookup,
@@ -58,19 +58,18 @@ def get_assisted_labeling_status() -> AssistedLabelingStatusView:
 )
 async def create_interactive_annotation_preview(
     request: InteractiveAnnotationRequest,
-    x_user_email: Annotated[str | None, Header()] = None,
+    identity: IdentityDep,
 ) -> InteractiveAnnotationResponse:
     """Returns a single-object preview from points or boxes. Saves nothing.
 
-    `X-User-Email` is set by the auth proxy of a hosted deployment and attributes the
-    usage to the user.
+    The usage report has the email of the user. The local user has no email.
     """
     return await asyncio.get_running_loop().run_in_executor(
         _get_provider_executor(),
         functools.partial(
             _create_interactive_preview,
             request=request,
-            user_email=_to_user_email(x_user_email=x_user_email),
+            user_email=identity.email,
         ),
     )
 
@@ -81,19 +80,18 @@ async def create_interactive_annotation_preview(
 )
 async def create_instances_annotation_preview(
     request: InstancesAnnotationRequest,
-    x_user_email: Annotated[str | None, Header()] = None,
+    identity: IdentityDep,
 ) -> InstancesAnnotationResponse:
     """Returns previews of all instances that match a text prompt. Saves nothing.
 
-    `X-User-Email` is set by the auth proxy of a hosted deployment and attributes the
-    usage to the user.
+    The usage report has the email of the user. The local user has no email.
     """
     return await asyncio.get_running_loop().run_in_executor(
         _get_provider_executor(),
         functools.partial(
             _create_instances_preview,
             request=request,
-            user_email=_to_user_email(x_user_email=x_user_email),
+            user_email=identity.email,
         ),
     )
 
@@ -199,10 +197,3 @@ def _load_image(collection_id: UUID, sample_id: UUID) -> ProviderImage:
         return assisted_labeling_service.load_provider_image(
             session=session, collection_id=collection_id, sample_id=sample_id
         )
-
-
-def _to_user_email(x_user_email: str | None) -> str | None:
-    """Returns the forwarded user email, or None if the header is missing or blank."""
-    if x_user_email is None:
-        return None
-    return x_user_email.strip() or None
