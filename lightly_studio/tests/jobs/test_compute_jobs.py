@@ -9,6 +9,7 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.database import db_manager
+from lightly_studio.errors import TagNotFoundError
 from lightly_studio.jobs import compute_jobs
 from lightly_studio.resolvers import metadata_resolver, tag_resolver
 from tests.helpers_resolvers import (
@@ -64,6 +65,8 @@ def test_compute_similarity(job_session: Session) -> None:
     values = _metadata_values(session=job_session, sample_ids=sample_ids, key="my_similarity")
     # The first sample is the query sample, so its similarity is the maximum.
     assert values[0] == 1.0
+    assert values[1] == pytest.approx(0.2596374)
+    assert values[2] == pytest.approx(0.1917562)
 
 
 def test_compute_similarity__unknown_tag(job_session: Session) -> None:
@@ -71,7 +74,7 @@ def test_compute_similarity__unknown_tag(job_session: Session) -> None:
         session=job_session, embeddings=[[1.0, 0.0, 0.0]]
     )
 
-    with pytest.raises(ValueError, match=r"^Query tag not found$"):
+    with pytest.raises(TagNotFoundError, match=r"^Query tag not found$"):
         compute_jobs.compute_similarity(
             job_input={"collection_id": str(collection_id), "query_tag_name": "unknown"},
             _report_progress=_no_progress,

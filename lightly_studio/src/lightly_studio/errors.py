@@ -5,8 +5,8 @@ class NotFoundError(Exception):
     """Exception signaling that a requested resource has not been found."""
 
 
-class TagNotFoundError(Exception):
-    """Exception signaling that a tag has not been found."""
+class TagNotFoundError(ValueError):
+    """Exception signaling that a tag has not been found. It is a ValueError."""
 
 
 class EmbeddingModelNotFoundError(ValueError):
