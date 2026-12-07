@@ -45,8 +45,8 @@
 
         updateConfusionCell({
             evaluation_run_id: evaluationRunId,
-            gt_label: toFilterLabel(cell.gtLabel, NO_GROUND_TRUTH_ROW_LABEL),
-            pred_label: toFilterLabel(cell.predLabel, NO_PREDICTION_COL_LABEL)
+            gt_label: cell.gtLabel === NO_GROUND_TRUTH_ROW_LABEL ? null : cell.gtLabel,
+            pred_label: cell.predLabel === NO_PREDICTION_COL_LABEL ? null : cell.predLabel
         });
     };
 
@@ -58,9 +58,6 @@
         if (rowIdx < 0 || colIdx < 0) return 0;
         return matrix.counts[rowIdx]?.[colIdx] ?? 0;
     };
-
-    const toFilterLabel = (label: string, syntheticLabel: string): string | null =>
-        label === syntheticLabel ? null : label;
 
     type MatrixExpandData = Parameters<
         NonNullable<ComponentProps<typeof ConfusionMatrixPanel>['onExpand']>
