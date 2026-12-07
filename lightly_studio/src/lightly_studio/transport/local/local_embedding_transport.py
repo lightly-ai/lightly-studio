@@ -11,6 +11,8 @@ from numpy.typing import NDArray
 
 from lightly_studio.database import db_manager
 from lightly_studio.embed import embedding_storage
+from lightly_studio.models.sample_query import SampleQueryRequest
+from lightly_studio.services.sample_services import sample_query_service
 
 
 class LocalEmbeddingTransport:
@@ -30,4 +32,36 @@ class LocalEmbeddingTransport:
             embedding_model_name=embedding_model_name,
             sample_ids=sample_ids,
             embeddings=embeddings,
+        )
+
+    def get(
+        self,
+        collection_id: UUID,
+        embedding_model_name: str | None,
+        request: SampleQueryRequest,
+        limit: int | None,
+    ) -> tuple[list[UUID], NDArray[np.float32]]:
+        """Get the embeddings of the matching image samples, in the order of the request."""
+        session = db_manager.persistent_session()
+        return embedding_storage.get_embeddings(
+            session=session,
+            collection_id=collection_id,
+            embedding_model_name=embedding_model_name,
+            sample_ids=sample_query_service.get_sample_ids(
+                session=session, collection_id=collection_id, request=request, limit=limit
+            ),
+        )
+
+    def get_by_sample_ids(
+        self,
+        collection_id: UUID,
+        embedding_model_name: str | None,
+        sample_ids: Sequence[UUID],
+    ) -> tuple[list[UUID], NDArray[np.float32]]:
+        """Get the embeddings of samples by ID, in the order of `sample_ids`."""
+        return embedding_storage.get_embeddings(
+            session=db_manager.persistent_session(),
+            collection_id=collection_id,
+            embedding_model_name=embedding_model_name,
+            sample_ids=sample_ids,
         )

@@ -13,7 +13,7 @@ from sqlmodel import Session
 from tqdm import tqdm
 
 from lightly_studio.embed import embedder_registry, embedding_validation
-from lightly_studio.errors import NotFoundError
+from lightly_studio.errors import EmbeddingModelNotFoundError, NotFoundError
 from lightly_studio.models.embedding_model import EmbeddingModelCreate, EmbeddingModelTable
 from lightly_studio.models.sample_embedding import SampleEmbeddingCreate
 from lightly_studio.resolvers import (
@@ -149,6 +149,64 @@ def add_embeddings(
     except Exception:
         session.rollback()
         raise
+
+
+def get_embedding_model(
+    session: Session, collection_id: UUID, embedding_model_name: str | None
+) -> EmbeddingModelTable:
+    """Get an embedding model of a collection by name. None gets the default model.
+
+    Raises:
+        EmbeddingModelNotFoundError: If the collection has no such embedding model.
+    """
+    embedding_model_id = collection_embedding_model_resolver.get_model_id_by_name(
+        session=session, collection_id=collection_id, embedding_model_name=embedding_model_name
+    )
+    embedding_model = embedding_model_resolver.get_by_id(
+        session=session, embedding_model_id=embedding_model_id
+    )
+    if embedding_model is None:
+        raise EmbeddingModelNotFoundError(f"Embedding model {embedding_model_id} not found.")
+    return embedding_model
+
+
+def get_embeddings(
+    session: Session,
+    collection_id: UUID,
+    embedding_model_name: str | None,
+    sample_ids: Sequence[UUID],
+) -> tuple[list[UUID], NDArray[np.float32]]:
+    """Get the embeddings of samples, in the order of `sample_ids`.
+
+    N is the number of samples with an embedding of the model and D is the dimension of the
+    model. A sample without an embedding of the model is left out. If no sample has one, the
+    shape is (0, D).
+
+    Returns:
+        The N sample IDs and their embeddings, a float32 array of shape (N, D).
+
+    Raises:
+        EmbeddingModelNotFoundError: If the collection has no such embedding model.
+        ValueError: If a stored embedding does not have the dimension of the model.
+    """
+    embedding_model = get_embedding_model(
+        session=session, collection_id=collection_id, embedding_model_name=embedding_model_name
+    )
+    rows = sample_embedding_resolver.get_by_sample_ids(
+        session=session,
+        sample_ids=list(sample_ids),
+        embedding_model_id=embedding_model.embedding_model_id,
+    )
+    if any(len(row.embedding) != embedding_model.embedding_dimension for row in rows):
+        raise ValueError(
+            f"A stored embedding of the embedding model '{embedding_model.name}' does not have "
+            f"the dimension {embedding_model.embedding_dimension} of the model."
+        )
+    embeddings = np.array([row.embedding for row in rows], dtype=np.float32)
+    return (
+        [row.sample_id for row in rows],
+        embeddings.reshape(len(rows), embedding_model.embedding_dimension),
+    )
 
 
 def _check_dimension(session: Session, model_id: UUID, embeddings: NDArray[np.float32]) -> None:
