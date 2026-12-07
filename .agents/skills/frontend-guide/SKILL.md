@@ -208,6 +208,10 @@ Ref: `lightly_studio_view/src/lib/hooks/useTags/useTags.ts`, `lightly_studio_vie
 
 Generic hooks go in `src/lib/hooks`; component-specific hooks go in the component's folder.
 
+When multiple tabs can save independent items to `localStorage`, give each item its own key
+and write only the changed item. Refresh local state on storage events without writing the
+loaded values back. Keep one key for settings that must be saved together.
+
 For data fetching and API work:
 
 - Use [TanStack Query](https://tanstack.com/query/latest/docs/framework/svelte/overview) for all data fetching.
