@@ -10,7 +10,6 @@
 
     interface Props {
         annotation: AnnotationView;
-        collectionId: string;
         scale: number;
         bounds: ImageBounds;
         colorStroke: string;

@@ -4,8 +4,7 @@ import { flushSync } from 'svelte';
 import { get, writable } from 'svelte/store';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import type { SampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
-import { useGlobalStorage, usePolygonSelection } from '$lib/hooks';
-import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
+import { useAnnotationCollectionsFilter, useGlobalStorage, usePolygonSelection } from '$lib/hooks';
 import { getColorByLabel, type PolygonParts } from '$lib/utils';
 import SampleDetailsImageContainer from './SampleDetailsImageContainer.svelte';
 

@@ -14,12 +14,12 @@
     import { select } from 'd3-selection';
     import { countVisibleSources, getLabelColor, resolveEffectiveColorBySource } from '$lib/utils';
     import {
+        useAnnotationCollectionsFilter,
         useCustomSourceColors,
         usePolygonSave,
         useSettings,
         useStickyClassName
     } from '$lib/hooks';
-    import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
     import { applyEditedPolygons } from '$lib/services/editedPolygon';
     import { PolygonEditLayer } from '../PolygonEditLayer';
     import { throttle } from 'lodash-es';
@@ -502,7 +502,6 @@
                 {#key editablePolygon.sample_id}
                     <PolygonEditLayer
                         annotation={editablePolygon}
-                        {collectionId}
                         {scale}
                         bounds={sample}
                         colorStroke={editablePolygonColors.colorStroke}

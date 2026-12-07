@@ -1,3 +1,4 @@
+import { isEqual } from 'lodash-es';
 import { onDestroy } from 'svelte';
 import { fromStore } from 'svelte/store';
 import { usePolygonSelection } from '$lib/hooks';
@@ -38,7 +39,7 @@ export function usePolygonEditSelection({
 
     // The card's Esc steps up from the stored selection, so it must match the shown one.
     $effect(() => {
-        if (JSON.stringify(selection) !== JSON.stringify(storedForAnnotation)) {
+        if (!isEqual(selection, storedForAnnotation)) {
             set(getAnnotationId(), selection);
         }
     });

@@ -35,7 +35,6 @@ const createAnnotation = (parts: PolygonParts) =>
 
 const createProps = (parts: PolygonParts = [SQUARE, TRIANGLE]) => ({
     annotation: createAnnotation(parts),
-    collectionId: 'collection-1',
     scale: 1,
     bounds: { width: 100, height: 100 },
     colorStroke: 'rgb(1, 2, 3)',
