@@ -77,19 +77,6 @@ describe('usePolygonDraft', () => {
         expect(get(polygonDraft.draft)).toBeNull();
     });
 
-    it('returns the draft from take and clears it', () => {
-        const polygonDraft = usePolygonDraft();
-        polygonDraft.start([1, 2], 'sample-1', null);
-
-        expect(polygonDraft.take()).toEqual({
-            sampleId: 'sample-1',
-            vertices: [[1, 2]],
-            addPartTo: null
-        });
-        expect(get(polygonDraft.draft)).toBeNull();
-        expect(polygonDraft.take()).toBeNull();
-    });
-
     it('shares the draft between callers', () => {
         usePolygonDraft().start([1, 2], 'sample-1', null);
 
