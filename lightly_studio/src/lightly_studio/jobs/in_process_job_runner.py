@@ -18,6 +18,8 @@ from lightly_studio.models.job import JobStatus, JobView
 
 logger = logging.getLogger(__name__)
 
+THREAD_NAME_PREFIX = "lightly-job"
+
 # A client reads the state of a finished job soon after the job ends.
 FINISHED_JOB_RETENTION_SECONDS = 60 * 60
 _FINISHED_STATUSES = frozenset({JobStatus.SUCCEEDED, JobStatus.FAILED})
@@ -33,7 +35,7 @@ class InProcessJobRunner:
 
     def __init__(self) -> None:
         """Create the runner."""
-        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="lightly-job")
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=THREAD_NAME_PREFIX)
         self._jobs: dict[UUID, JobView] = {}
         self._finish_times: dict[UUID, float] = {}
         self._jobs_lock = threading.Lock()
