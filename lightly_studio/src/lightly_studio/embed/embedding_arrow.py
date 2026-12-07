@@ -117,10 +117,21 @@ def read_batches(source: BinaryIO) -> tuple[list[UUID], NDArray[np.float32]]:
     stream without batches gives shape (0, D).
 
     Returns:
-        The N sample IDs and the embeddings of shape (N, D).
+        The N sample IDs and the embeddings of shape (N, D) as float32.
+
+    Raises:
+        ValueError: If the stream does not have the columns `sample_id` and `vector` with
+            float32 values.
     """
     reader = pa.ipc.open_stream(source)
-    embedding_dimension = reader.schema.field("vector").type.list_size
+    schema = reader.schema
+    vector_type = schema.field("vector").type if "vector" in schema.names else pa.null()
+    embedding_dimension = vector_type.list_size if pa.types.is_fixed_size_list(vector_type) else 0
+    if not _has_schema(schema=schema, embedding_dimension=embedding_dimension):
+        raise ValueError(
+            "The Arrow stream must have the columns `sample_id` (string) and `vector` "
+            "(fixed-size list of float32 values)."
+        )
     sample_ids: list[UUID] = []
     embeddings = [np.zeros((0, embedding_dimension), dtype=np.float32)]
     for batch in reader:

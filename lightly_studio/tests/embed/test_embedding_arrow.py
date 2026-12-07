@@ -234,6 +234,16 @@ def test_write_batches__read_batches__no_batches() -> None:
     assert embeddings.dtype == np.float32
 
 
+def test_read_batches__float64_values() -> None:
+    content = _stream(
+        sample_ids=pa.array([str(UUID(int=1))]),
+        vectors=pa.array([[1.0, 2.0]], type=pa.list_(pa.float64(), 2)),
+    )
+
+    with pytest.raises(ValueError, match=r"fixed-size list of float32 values"):
+        embedding_arrow.read_batches(source=io.BytesIO(content))
+
+
 def _stream(sample_ids: pa.Array, vectors: pa.Array) -> bytes:
     return _table_stream(table=pa.table({"sample_id": sample_ids, "vector": vectors}))
 
