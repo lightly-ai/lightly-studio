@@ -94,8 +94,11 @@ def create_sampling(
     Raises:
         HTTPException: 400 if sampling fails due to invalid parameters or other errors.
     """
-    config, input_sample_ids, metadata_embedding_model_names = _prepare_sampling(
+    config, input_sample_ids = _prepare_sampling(
         session=session, collection=collection, request=request
+    )
+    sampling_metadata.compute_metadata(
+        session=session, collection=collection, computations=request.metadata_computations
     )
     result = sampling_via_db.sampling_via_database(
         session=session,
@@ -103,7 +106,9 @@ def create_sampling(
             **config.model_dump(), sampling_result_tag_name=request.sampling_result_tag_name
         ),
         input_sample_ids=input_sample_ids,
-        required_embedding_model_names=metadata_embedding_model_names,
+        required_embedding_model_names=sampling_metadata.get_embedding_model_names(
+            computations=request.metadata_computations
+        ),
     )
     return SamplingResponse(
         n_samples_without_embedding=result.n_samples_without_embedding,
@@ -121,28 +126,21 @@ def preview_sampling(
     request: SamplingPreviewRequest,
 ) -> list[UUID]:
     """Return the sampled IDs without saving a tag or computed metadata."""
-    # Metadata resolvers commit their session. Keep those writes in the request transaction.
-    with Session(
-        bind=session.connection(), join_transaction_mode="rollback_only"
-    ) as preview_session:
-        try:
-            config, candidates, model_names = _prepare_sampling(
-                session=preview_session, collection=collection, request=request
-            )
-            selected, _ = sampling_via_db.select_sample_ids(
-                session=preview_session,
-                config=config,
-                input_sample_ids=candidates,
-                required_embedding_model_names=model_names,
-            )
-            return selected
-        finally:
-            session.rollback()
+    config, input_sample_ids = _prepare_sampling(
+        session=session, collection=collection, request=request
+    )
+    return sampling_service.preview_sampling(
+        session=session,
+        collection=collection,
+        config=config,
+        input_sample_ids=input_sample_ids,
+        computations=request.metadata_computations,
+    )
 
 
 def _prepare_sampling(
     session: Session, collection: CollectionTable, request: SamplingPreviewRequest
-) -> tuple[SampleSelectionConfig, list[UUID], list[str | None]]:
+) -> tuple[SampleSelectionConfig, list[UUID]]:
     input_sample_ids = list(
         _get_input_sample_ids(session=session, collection=collection, filters=request.filter)
     )
@@ -153,13 +151,6 @@ def _prepare_sampling(
         input_sample_ids=input_sample_ids,
         n_samples_to_select=request.n_samples_to_select,
     )
-    # Keep preparation and selection in one request so closing the browser cannot skip selection.
-    sampling_metadata.compute_metadata(
-        session=session, collection=collection, computations=request.metadata_computations
-    )
-    metadata_embedding_model_names = sampling_metadata.get_embedding_model_names(
-        computations=request.metadata_computations
-    )
     return (
         SampleSelectionConfig(
             collection_id=collection.collection_id,
@@ -168,7 +159,6 @@ def _prepare_sampling(
             preselected_tag_name=preselected_tag_name,
         ),
         input_sample_ids,
-        metadata_embedding_model_names,
     )
 
 
