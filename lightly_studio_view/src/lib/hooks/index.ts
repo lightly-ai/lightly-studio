@@ -77,7 +77,12 @@ export {
     type EditRequestOptions,
     type ReversibleAction
 } from '$lib/hooks/useReversibleActions';
-export { usePolygonSave, type PolygonEditKind } from '$lib/hooks/usePolygonSave/usePolygonSave';
+export {
+    usePolygonSave,
+    type PolygonEditKind,
+    type SavePolygon
+} from '$lib/hooks/usePolygonSave/usePolygonSave';
+export { usePolygonSelection } from '$lib/hooks/usePolygonSelection/usePolygonSelection';
 export { useUpdateTrackMutation } from '$lib/hooks/useUpdateTrackMutation/useUpdateTrackMutation.svelte';
 export {
     AnnotationClassNotAvailableError,
@@ -144,7 +149,7 @@ export { useTickCameraFrames } from '$lib/hooks/useTickData/useTickCameraFrames.
 export { useMcapTickDetailsPrefetch } from '$lib/hooks/useMcapTickDetailsPrefetch';
 export { useMcapTickPrefetchScheduler } from '$lib/hooks/useMcapTickDetailsPrefetch/useMcapTickPrefetchScheduler.svelte';
 export { useSaveAnnotationClassColor } from '$lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svelte';
-export { setAnnotationClasses } from '$lib/hooks/useCustomLabelColors';
+export { setAnnotationClasses, useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
 export { useCanCreateAnnotationClass } from '$lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass';
 export { useRecentClasses } from '$lib/hooks/useRecentClasses/useRecentClasses';
 export { useQueryHistory } from '$lib/hooks/useQueryHistory/useQueryHistory';
@@ -169,3 +174,4 @@ export { useInvalidateAnnotationSourceQueries } from '$lib/hooks/useInvalidateAn
 export { useLingeringValue } from '$lib/hooks/useLingeringValue/useLingeringValue.svelte';
 export { useTileFields } from '$lib/hooks/useTileFields/useTileFields';
 export type { ArrowData } from '$lib/hooks/useEmbeddings/parseEmbeddingsArrow';
+export type { ImageSortExpr } from '$lib/hooks/useImagesInfinite/types';

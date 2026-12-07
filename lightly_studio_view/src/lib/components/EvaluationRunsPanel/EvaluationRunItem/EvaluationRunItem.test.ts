@@ -186,6 +186,15 @@ describe('EvaluationRunItem', () => {
         expect(screen.getByTestId('evaluation-run-config')).toHaveTextContent('—');
     });
 
+    it('shows known settings with unexpected value types as text', () => {
+        render(EvaluationRunConfiguration, {
+            configuration: { classwise: 'yes', compute_average_precision: 1, iou_threshold: '0.5' }
+        });
+
+        const values = screen.getAllByRole('definition').map((value) => value.textContent);
+        expect(values).toEqual(['yes', '1', '0.5']);
+    });
+
     it('calls onToggle when the row is clicked', async () => {
         const onToggle = vi.fn();
         render(EvaluationRunItem, { props: { ...defaultProps, onToggle } });

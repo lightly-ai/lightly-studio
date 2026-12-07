@@ -220,8 +220,9 @@ class McapDataset:
         """Index every `.mcap` recording under a path into the dataset.
 
         One recording becomes one sequence of groups. Every message of the sync
-        component is a tick, and the other components are paired against the tick closest
-        in time. A component that cannot be paired to a tick is left out of that group:
+        component is a tick, and each other component is paired with its latest message at
+        or before the tick. A message after the tick is never used. A component that
+        cannot be paired to a tick is left out of that group:
 
         ```python
         dataset.add_mcaps_from_path(
