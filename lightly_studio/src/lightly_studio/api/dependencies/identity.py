@@ -7,7 +7,6 @@ default returns the local user. A deployment with an auth proxy replaces it with
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from typing import Annotated
@@ -15,7 +14,7 @@ from uuid import UUID
 
 from fastapi import Depends, Request
 
-from lightly_studio.errors import ForbiddenError, UnauthenticatedError
+from lightly_studio.errors import UnauthenticatedError
 
 _EMAIL_HEADER = "X-User-Email"
 _ROLE_HEADER = "X-User-Role"
@@ -24,20 +23,12 @@ _USER_HEADERS = (_EMAIL_HEADER, _ROLE_HEADER, _USER_ID_HEADER)
 
 
 class Role(str, Enum):
-    """The role of a user. Each role includes the permissions of the roles before it."""
+    """The role of a user."""
 
     VIEWER = "viewer"
     LABELER = "labeler"
     EDITOR = "editor"
     ADMIN = "admin"
-
-
-_ROLE_RANK: dict[Role, int] = {
-    Role.VIEWER: 0,
-    Role.LABELER: 1,
-    Role.EDITOR: 2,
-    Role.ADMIN: 3,
-}
 
 
 @dataclass(frozen=True)
@@ -98,20 +89,6 @@ def get_proxy_identity(request: Request) -> Identity:
 
 
 IdentityDep = Annotated[Identity, Depends(get_identity)]
-
-
-def require_role(min_role: Role) -> Callable[[Identity], Identity]:
-    """Returns a dependency that rejects users with a role lower than `min_role`.
-
-    Usage: `identity: Annotated[Identity, Depends(require_role(min_role=Role.EDITOR))]`.
-    """
-
-    def _check_role(identity: IdentityDep) -> Identity:
-        if _ROLE_RANK[identity.role] < _ROLE_RANK[min_role]:
-            raise ForbiddenError(f"Requires the {min_role.value} role or higher.")
-        return identity
-
-    return _check_role
 
 
 def _single_header(name: str, values: list[str]) -> str:
