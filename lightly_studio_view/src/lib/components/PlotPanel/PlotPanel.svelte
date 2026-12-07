@@ -557,9 +557,7 @@
     const pointHint = $derived(
         getPointHint({
             hoveredSampleId,
-            isHoveredOpenable:
-                tooltip?.category !== EXCLUDED_BY_FILTERS_CATEGORY &&
-                !embeddingsData.isPlaceholderData,
+            isHoveredOpenable: tooltip !== null && canOpenPoint(tooltip),
             pickedSampleIds,
             // Picking does not work on sequences.
             canPick: !isSequences

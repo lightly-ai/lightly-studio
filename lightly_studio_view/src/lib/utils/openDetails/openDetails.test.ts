@@ -7,7 +7,7 @@ const { goto, dispatchOpeningSample } = vi.hoisted(() => ({
 }));
 
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$lib/hooks/useOnboarding/useOnboarding', () => ({
+vi.mock('$lib/hooks', () => ({
     useOnboarding: () => ({ dispatchOpeningSample })
 }));
 

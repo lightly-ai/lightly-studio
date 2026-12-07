@@ -86,7 +86,12 @@
         const collectionId = (video.sample as SampleView).collection_id;
 
         if (datasetId && collectionId) {
-            openVideoDetails({ datasetId, collectionId, sampleId: video.sample_id });
+            openVideoDetails({
+                datasetId,
+                collectionType: 'video',
+                collectionId,
+                sampleId: video.sample_id
+            });
         }
     }
 

@@ -1,35 +1,35 @@
 import { goto } from '$app/navigation';
-import { useOnboarding } from '$lib/hooks/useOnboarding/useOnboarding';
+import { useOnboarding } from '$lib/hooks';
 import { routeHelpers } from '$lib/routes';
 
 export type DetailsItemType = 'image' | 'video' | 'annotation' | 'sequence';
 
-interface CollectionParams {
+type ImageDetailsParams = Parameters<typeof routeHelpers.toSample>[0];
+type VideoDetailsParams = Parameters<typeof routeHelpers.toVideosDetails>[0];
+type AnnotationDetailsParams = Parameters<typeof routeHelpers.toSampleWithAnnotation>[0];
+type SequenceDetailsParams = Parameters<typeof routeHelpers.toPointCloudLabeling>[0];
+
+interface OpenDetailsParams {
     datasetId: string;
     collectionType: string;
     collectionId: string;
-}
-
-interface OpenDetailsParams extends CollectionParams {
     itemId: string;
 }
 
-export function openImageDetails(params: CollectionParams & { sampleId: string }) {
+export function openImageDetails(params: ImageDetailsParams) {
     useOnboarding().dispatchOpeningSample(params.collectionId);
     void goto(routeHelpers.toSample(params));
 }
 
-export function openVideoDetails(
-    params: Omit<CollectionParams, 'collectionType'> & { sampleId: string }
-) {
-    void goto(routeHelpers.toVideosDetails({ ...params, collectionType: 'video' }));
+export function openVideoDetails(params: VideoDetailsParams) {
+    void goto(routeHelpers.toVideosDetails(params));
 }
 
-export function openAnnotationDetails(params: CollectionParams & { annotationId: string }) {
+export function openAnnotationDetails(params: AnnotationDetailsParams) {
     void goto(routeHelpers.toSampleWithAnnotation(params));
 }
 
-export function openSequenceDetails(params: CollectionParams & { sequenceId: string }) {
+export function openSequenceDetails(params: SequenceDetailsParams) {
     void goto(routeHelpers.toPointCloudLabeling(params));
 }
 

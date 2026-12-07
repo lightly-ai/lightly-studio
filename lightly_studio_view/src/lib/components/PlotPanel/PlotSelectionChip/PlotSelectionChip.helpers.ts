@@ -1,8 +1,8 @@
-export type PickHint = 'pick' | 'add' | 'remove';
+export type PickVerb = 'pick' | 'add' | 'remove';
 
 export interface PointHint {
     canOpen: boolean;
-    pickVerb: PickHint | null;
+    pickVerb: PickVerb | null;
 }
 
 interface GetPointHintParams {
@@ -27,7 +27,7 @@ export function getPointHint({
 
 // A Shift + click on a region replaces it with one pick, so only existing picks turn the verb
 // into add or remove.
-function getPickVerb(hoveredSampleId: string, pickedSampleIds: readonly string[]): PickHint {
+function getPickVerb(hoveredSampleId: string, pickedSampleIds: readonly string[]): PickVerb {
     if (pickedSampleIds.length === 0) return 'pick';
     return pickedSampleIds.includes(hoveredSampleId) ? 'remove' : 'add';
 }
