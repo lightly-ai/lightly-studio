@@ -1,28 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import { get, writable } from 'svelte/store';
 import { useOnboarding, type OnboardingState } from '$lib/hooks';
-import type { TourRef } from './Onboarding.steps';
 import Onboarding from './Onboarding.svelte';
 
-const { steps, stepsRef, tileElement, visible } = vi.hoisted(() => ({
-    steps: { highlightGrid: vi.fn(), highlightDetail: vi.fn(), cleanupMenuHighlight: vi.fn() },
-    stepsRef: { current: undefined as TourRef | undefined },
-    tileElement: vi.fn(),
-    visible: vi.fn()
-}));
-
-vi.mock('./Onboarding.steps', () => ({
-    DEFAULT_STEP_PLAN: { count: 5, indices: {} },
-    tileElement,
-    visible,
-    createTourSteps: (opts: { ref: TourRef }) => {
-        stepsRef.current = opts.ref;
-        return steps;
-    }
-}));
-vi.mock('driver.js', () => ({ driver: () => ({ destroy: vi.fn() }) }));
-vi.mock('driver.js/dist/driver.css', () => ({}));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$lib/hooks', async () => {
     const onboardingModule = await import('$lib/hooks/useOnboarding/useOnboarding');
@@ -36,6 +17,12 @@ vi.mock('$lib/hooks', async () => {
     };
 });
 
+const GRID_TITLE = 'Browse your collection';
+const DETAIL_TITLE = 'Inspect and annotate';
+const GRID_TILE_HTML =
+    '<div data-testid="images-grid"><div data-testid="sample-grid-item"></div></div>';
+const DETAIL_HTML = '<div data-onboarding-detail></div>';
+
 const defaultProps = {
     enabled: true,
     isImages: true,
@@ -46,56 +33,68 @@ const defaultProps = {
     sampleCount: 3
 };
 
-const { state } = useOnboarding();
+const onboarding = useOnboarding();
 
 const renderInState = (initialState: OnboardingState, props: Partial<typeof defaultProps> = {}) => {
-    state.set(initialState);
+    onboarding.state.set(initialState);
     return render(Onboarding, { props: { ...defaultProps, ...props } });
 };
 
+const showElements = (html: string) => {
+    const fixture = document.createElement('div');
+    fixture.dataset.fixture = '';
+    fixture.innerHTML = html;
+    document.body.appendChild(fixture);
+};
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
 describe('Onboarding', () => {
     beforeEach(() => {
-        vi.clearAllMocks();
         localStorage.clear();
-        tileElement.mockReturnValue(document.body);
-        visible.mockReturnValue(document.body);
+        // jsdom has no layout, so give every element a client rect to make it count as visible.
+        vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([
+            {}
+        ] as unknown as DOMRectList);
+    });
+
+    afterEach(() => {
+        document.querySelectorAll('[data-fixture]').forEach((fixture) => fixture.remove());
+        vi.restoreAllMocks();
     });
 
     it('shows the invitation for an unseen tour on the images grid', async () => {
+        showElements(GRID_TILE_HTML);
         renderInState('unseen');
 
         expect(await screen.findByText('Explore this collection')).toBeInTheDocument();
     });
 
-    it('highlights the grid while the tour runs on the images grid', async () => {
-        renderInState('running');
+    it('highlights the grid when the user replays the tour', async () => {
+        showElements(GRID_TILE_HTML);
+        renderInState('finished');
 
-        await waitFor(() => expect(steps.highlightGrid).toHaveBeenCalled());
+        onboarding.requestReplay();
+
+        expect(await screen.findByText(GRID_TITLE)).toBeInTheDocument();
     });
 
-    it('does not highlight the grid when no tile is visible', async () => {
-        tileElement.mockReturnValue(null);
-        renderInState('running');
+    it('waits for a grid tile before highlighting the grid', async () => {
+        renderInState('finished');
 
-        await Promise.resolve();
-        expect(steps.highlightGrid).not.toHaveBeenCalled();
+        onboarding.requestReplay();
+        await waitFor(() => expect(get(onboarding.state)).toBe('running'));
+        await settle();
+        expect(screen.queryByText(GRID_TITLE)).not.toBeInTheDocument();
+
+        showElements(GRID_TILE_HTML);
+        expect(await screen.findByText(GRID_TITLE)).toBeInTheDocument();
     });
 
     it('dismisses the running tour when the user leaves the images grid', async () => {
         renderInState('running', { isImages: false });
 
-        await waitFor(() => expect(get(state)).toBe('finished'));
-    });
-
-    it('keeps the running tour on the detail step outside the images grid', async () => {
-        state.set('running');
-        const { rerender } = render(Onboarding, { props: defaultProps });
-        stepsRef.current!.stage = 'detail';
-
-        await rerender({ ...defaultProps, isImages: false, isSampleDetails: true });
-
-        await Promise.resolve();
-        expect(get(state)).toBe('running');
+        await waitFor(() => expect(get(onboarding.state)).toBe('finished'));
     });
 
     it('dismisses the running tour when the collection changes', async () => {
@@ -103,20 +102,28 @@ describe('Onboarding', () => {
 
         await rerender({ ...defaultProps, collectionId: 'collection-2' });
 
-        await waitFor(() => expect(get(state)).toBe('finished'));
+        await waitFor(() => expect(get(onboarding.state)).toBe('finished'));
     });
 
-    it('highlights the detail view after the user opens a sample', async () => {
+    it('highlights the detail view and keeps the tour open after the user opens a sample', async () => {
+        showElements(DETAIL_HTML);
         renderInState('opening_sample', { isImages: false, isSampleDetails: true });
 
-        await waitFor(() => expect(steps.highlightDetail).toHaveBeenCalledOnce());
+        expect(await screen.findByText(DETAIL_TITLE)).toBeInTheDocument();
+
+        showElements('<div></div>');
+        await settle();
+        expect(get(onboarding.state)).toBe('running');
+        expect(screen.getByText(DETAIL_TITLE)).toBeInTheDocument();
     });
 
-    it('does not highlight the detail view before it is visible', async () => {
-        visible.mockReturnValue(null);
+    it('waits for the detail view before highlighting it', async () => {
         renderInState('opening_sample', { isImages: false, isSampleDetails: true });
 
-        await new Promise((resolve) => setTimeout(resolve));
-        expect(steps.highlightDetail).not.toHaveBeenCalled();
+        await settle();
+        expect(screen.queryByText(DETAIL_TITLE)).not.toBeInTheDocument();
+
+        showElements(DETAIL_HTML);
+        expect(await screen.findByText(DETAIL_TITLE)).toBeInTheDocument();
     });
 });
