@@ -20,7 +20,7 @@ from lightly_studio.resolvers import (
 )
 from lightly_studio.resolvers.image_filter import ImageFilter
 from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
-from lightly_studio.sampling import sampling_helpers
+from lightly_studio.sampling import sampling_helpers, sampling_via_db
 from lightly_studio.sampling.mundig import Mundig
 from lightly_studio.sampling.sampling_config import (
     AnnotationClassBalancingStrategy,
@@ -28,6 +28,7 @@ from lightly_studio.sampling.sampling_config import (
     EmbeddingDiversityStrategy,
     EmbeddingSimilarityStrategy,
     MetadataBalancingStrategy,
+    SampleSelectionConfig,
     SamplingConfig,
     SubpartDiversityStrategy,
 )
@@ -52,6 +53,40 @@ from tests.helpers_resolvers import (
     fill_db_with_samples_and_embeddings,
 )
 from tests.sampling import helpers_sampling
+
+
+def test_select_sample_ids__selects_from_candidates_without_tagging(db_session: Session) -> None:
+    collection_id, sample_ids = helpers_sampling.create_images_with_embeddings(
+        session=db_session,
+        embeddings_per_image=[{"model": [0.0]}, {}, {"model": [2.0]}, {"model": [10.0]}],
+    )
+    retained_id, missing_id, candidate_id, _ = sample_ids
+    retained_tag = create_tag(session=db_session, collection_id=collection_id, tag_name="retained")
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=retained_tag.tag_id, sample_ids=[retained_id]
+    )
+
+    selected_ids, missing_count = sampling_via_db.select_sample_ids(
+        session=db_session,
+        config=SampleSelectionConfig(
+            collection_id=collection_id,
+            n_samples_to_select=1,
+            preselected_tag_name=retained_tag.name,
+            strategies=[EmbeddingDiversityStrategy(embedding_model_name="model")],
+        ),
+        input_sample_ids=(retained_id, missing_id, candidate_id),
+        required_embedding_model_names=(),
+    )
+
+    assert selected_ids == [retained_id, candidate_id]
+    assert missing_count == 1
+    assert tag_resolver.get_all_by_collection_id(
+        session=db_session, collection_id=collection_id
+    ) == [retained_tag]
+    retained_members = tag_resolver.get_sample_ids_by_tag_id(
+        session=db_session, tag_id=retained_tag.tag_id
+    )
+    assert retained_members == [retained_id]
 
 
 def test_sampling_via_database__embedding_diversity(
