@@ -66,9 +66,10 @@ export class SampleDetailsPage {
 
     getAnnotationShapeByLabel(label: string) {
         // Match `data-annotation-label` (always rendered), not the `data-label` text overlay that
-        // only appears when the "show annotation text labels" setting is on.
+        // only appears when the "show annotation text labels" setting is on. The edit layer draws
+        // the selected polygon in place of its sample annotation.
         return this.page.locator(
-            `[data-testid="selectable-svg-group"] [data-annotation-label="${label}"] :is([data-testid="annotation_box"], [data-testid="annotation_polygon"])`
+            `[data-annotation-label="${label}"]:is([data-testid="sample-annotation"], [data-testid="polygon-edit-layer"])`
         );
     }
 
