@@ -120,6 +120,9 @@ type WithoutTitle = Omit<UseDataParams, "title">;
 
 ## Performance
 
+Use a loop or reduction for aggregations over arrays without a known small upper bound.
+Spreading them into a call such as `Math.max(...values)` can exceed the JavaScript argument limit.
+
 Keep JS chunk sizes **below 500KB**. Use dynamic imports for heavy components:
 
 ```svelte
