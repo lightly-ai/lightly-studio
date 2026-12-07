@@ -333,10 +333,11 @@ function getVisiblePoints(batch: PointBatch, projection: CameraProjectionView): 
     return visiblePoints;
 }
 
-function isInsideImage(point: ProjectedPoint, projection: CameraProjectionView): boolean {
-    return (
-        point.x >= 0 && point.x <= projection.width && point.y >= 0 && point.y <= projection.height
-    );
+function isInsideImage(
+    point: ProjectedPoint,
+    { width, height }: Pick<CameraProjectionView, 'width' | 'height'>
+): boolean {
+    return point.x >= 0 && point.x <= width && point.y >= 0 && point.y <= height;
 }
 
 function toProjectedPointData(
