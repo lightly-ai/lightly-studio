@@ -105,6 +105,16 @@ export const IMAGE_TILE_FIELD_GRID: Pick<TileFieldGrid, 'defaultFieldIds'> = {
     defaultFieldIds: []
 };
 
+export const ANNOTATION_TILE_FIELD_GRID: TileFieldGrid = {
+    groups: [
+        {
+            label: 'Annotation',
+            options: [{ id: TILE_FIELD_CLASSES, label: 'Class name', kind: 'class' }]
+        }
+    ],
+    defaultFieldIds: [TILE_FIELD_CLASSES]
+};
+
 export const MCAP_TILE_FIELD_GRID: TileFieldGrid = {
     groups: [{ label: 'Sequence', options: [FILENAME_OPTION] }],
     defaultFieldIds: []

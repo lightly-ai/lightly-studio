@@ -10,7 +10,7 @@
     import { onDestroy, onMount } from 'svelte';
     import { page } from '$app/state';
     import { useAnnotationsInfinite } from '$lib/hooks/useAnnotationsInfinite/useAnnotationsInfinite';
-    import { useAnnotationSortBy, useBulkRelabelAnnotations } from '$lib/hooks';
+    import { useAnnotationSortBy, useBulkRelabelAnnotations, useTileFields } from '$lib/hooks';
     import { afterNavigate, goto } from '$app/navigation';
     import SelectedAnnotations from './SelectedAnnotations/SelectedAnnotations.svelte';
     import { useScrollRestoration } from '$lib/hooks/useScrollRestoration/useScrollRestoration';
@@ -24,6 +24,7 @@
     import { useAnnotationCropPreview } from './useAnnotationCropPreview/useAnnotationCropPreview.svelte';
     import { useAnnotationTileSelection } from './useAnnotationTileSelection/useAnnotationTileSelection';
     import AnnotationTile from './AnnotationTile/AnnotationTile.svelte';
+    import { ANNOTATION_TILE_FIELD_GRID } from '$lib/components/TileFieldsMenu';
     import { get } from 'svelte/store';
     import { toast } from 'svelte-sonner';
 
@@ -51,6 +52,11 @@
 
     // Track the setting value
     let showLabels = $derived($showAnnotationTextLabelsStore);
+
+    const { shownTileFields } = useTileFields();
+    const tileFields = $derived(
+        $shownTileFields(collection_id, ANNOTATION_TILE_FIELD_GRID.defaultFieldIds)
+    );
 
     // Add collectionVersion state and preload it
     const {
@@ -275,6 +281,7 @@
                                     ann.annotation.sample_id
                                 ) ?? false}
                                 showLabel={showLabels}
+                                {tileFields}
                                 cachedCollectionVersion={collectionVersion}
                                 {canShowSelectionOverlay}
                                 cropWindow={cropWindowByAnnotationId[ann.annotation.sample_id]}

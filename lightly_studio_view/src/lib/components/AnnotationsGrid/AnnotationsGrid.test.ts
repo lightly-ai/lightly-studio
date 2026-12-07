@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom';
 import { type Writable } from 'svelte/store';
@@ -10,6 +10,7 @@ import {
     type AnnotationWithPayloadView,
     type ImageAnnotationView
 } from '$lib/api/lightly_studio_local';
+import { useTileFields } from '$lib/hooks';
 import { HISTORY_REQUEST } from '$lib/hooks/useReversibleActions';
 import AnnotationsGrid from './AnnotationsGrid.svelte';
 
@@ -262,6 +263,7 @@ describe('AnnotationsGrid', () => {
         mocks.textEmbeddingStore.set(undefined);
         mocks.sortBy = null;
         mocks.selectAllAnnotationSnapshot.set(null);
+        useTileFields().tileFields.set({});
         mocks.relabelAnnotations.mockResolvedValue({
             data: { previous_labels: [{ annotation_id: 'cls-1', label_name: 'cat' }] }
         });
@@ -296,6 +298,16 @@ describe('AnnotationsGrid', () => {
 
         expect(tiles[0]).toHaveAttribute('data-annotation-id', 'cls-1');
         expect(screen.getByTestId('mock-grid-scroll-reset-key')).not.toHaveTextContent('sort:');
+    });
+
+    it('shows the class name chip on the tiles by default', () => {
+        mocks.annotationsData = [buildClassificationAnnotation('cls-1', 'cat')];
+
+        renderGrid();
+
+        expect(
+            within(screen.getByTestId('tile-field-chips')).getByTestId('tile-field-chip')
+        ).toHaveTextContent('cat');
     });
 
     it('renders two separate tiles for two classification annotations', () => {

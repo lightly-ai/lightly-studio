@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { readable, writable } from 'svelte/store';
 import '@testing-library/jest-dom';
 
@@ -57,6 +57,11 @@ vi.mock('$lib/hooks/useVideoOrderBy/useVideoOrderBy', () => ({
         dispose: vi.fn()
     })
 }));
+
+vi.mock('$lib/components/OrderBy/AnnotationOrderBy.svelte', async () => {
+    const { default: Mock } = await import('../SampleImageGridItem/Empty.mock.svelte');
+    return { default: Mock };
+});
 
 import DatasetGridHeader from './DatasetGridHeader.svelte';
 
@@ -147,6 +152,15 @@ describe('DatasetGridHeader', () => {
         render(DatasetGridHeader, { props: { ...defaultProps, isImages: true } });
 
         expect(screen.getByTestId('tile-fields-trigger')).toBeInTheDocument();
+    });
+
+    it('renders the "Show on thumbnails" menu on annotations, showing the class name', async () => {
+        render(DatasetGridHeader, { props: { ...defaultProps, isAnnotations: true } });
+
+        await fireEvent.click(screen.getByTestId('tile-fields-trigger'));
+
+        const showing = await screen.findByTestId('tile-fields-showing');
+        expect(within(showing).getByText('Class name')).toBeInTheDocument();
     });
 
     it('renders the "Show on thumbnails" menu on MCAP sequences, offering the filename', async () => {
