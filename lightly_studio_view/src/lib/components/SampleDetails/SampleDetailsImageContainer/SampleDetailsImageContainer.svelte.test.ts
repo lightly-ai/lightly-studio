@@ -50,6 +50,9 @@ vi.mock('$lib/hooks/useAnnotation/useAnnotation', () => ({
         updateAnnotation: vi.fn()
     })
 }));
+vi.mock('$lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte', () => ({
+    useDeleteAnnotationWithUndo: () => ({ deleteWithUndo: vi.fn() })
+}));
 vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
     useAnnotationLabels: () => ({ data: undefined })
 }));
@@ -354,6 +357,21 @@ describe('SampleDetailsImageContainer', () => {
             await waitForSaves(3);
             await undo();
             expect(getLastSavedParts()).toEqual([SQUARE, TRIANGLE]);
+        });
+
+        it('Delete on a selected vertex is prevented, Backspace in a text input is not', async () => {
+            renderEditor();
+            mouse('mousedown', getHandles()[1], 30, 10);
+            mouse('mouseup', window, 30, 10);
+
+            expect(await fireEvent.keyDown(window, { key: 'Delete' })).toBe(false);
+            await waitForSaves(1);
+            expect(getLastSavedParts()).toEqual([[SQUARE[0], SQUARE[2], SQUARE[3]], TRIANGLE]);
+
+            const input = document.body.appendChild(document.createElement('input'));
+            expect(await fireEvent.keyDown(input, { key: 'Backspace' })).toBe(true);
+            input.remove();
+            expect(updateAnnotations).toHaveBeenCalledOnce();
         });
 
         it('the card follows a moved polygon before the refetch', async () => {

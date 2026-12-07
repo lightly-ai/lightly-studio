@@ -1,8 +1,14 @@
 <script lang="ts">
     import type { AnnotationView } from '$lib/api/lightly_studio_local';
     import { SampleAnnotationLabel } from '$lib/components';
-    import type { SavePolygon } from '$lib/hooks';
-    import { getColorByLabel, getPartsBox, type ImageBounds } from '$lib/utils';
+    import {
+        useAnnotationLabelContext,
+        useDeleteAnnotationWithUndo,
+        type SavePolygon
+    } from '$lib/hooks';
+    import { getColorByLabel, getPartsBox, isDeleteKey, type ImageBounds } from '$lib/utils';
+    import { getPolygonDeleteEdit } from './getPolygonDeleteEdit';
+    import PolygonEdgeSplitHandle from './PolygonEdgeSplitHandle/PolygonEdgeSplitHandle.svelte';
     import PolygonPartFills from './PolygonPartFills/PolygonPartFills.svelte';
     import PolygonVertexHandles from './PolygonVertexHandles/PolygonVertexHandles.svelte';
     import { usePolygonDragPreview } from './usePolygonDragPreview.svelte';
@@ -10,6 +16,7 @@
 
     interface Props {
         annotation: AnnotationView;
+        collectionId: string;
         scale: number;
         bounds: ImageBounds;
         colorStroke: string;
@@ -26,6 +33,7 @@
 
     const {
         annotation,
+        collectionId,
         scale,
         bounds,
         colorStroke,
@@ -33,6 +41,7 @@
         customAlpha = 1,
         colorText,
         save,
+        refetch,
         isInteractive,
         showLabel
     }: Props = $props();
@@ -55,6 +64,30 @@
     );
     const selectedVertex = $derived(selection.level === 'vertex' ? selection : null);
     const labelBox = $derived(getPartsBox(parts));
+
+    const { context: labelContext, setAnnotationId } = useAnnotationLabelContext();
+    const { deleteWithUndo } = useDeleteAnnotationWithUndo(() => collectionId);
+
+    // `annotation` is the displayed one, so the undo of the delete restores the shown parts.
+    const deleteAnnotation = async () => {
+        const annotationId = annotation.sample_id;
+        const isDeleted = await deleteWithUndo(annotation, refetch);
+        if (isDeleted && labelContext.annotationId === annotationId) setAnnotationId(null);
+    };
+
+    /** Delete or Backspace deletes the selection. Returns whether the layer used the key. */
+    export function handleKeyDown(event: KeyboardEvent): boolean {
+        if (!isDeleteKey(event)) return false;
+        const deleteEdit = getPolygonDeleteEdit(parts, selection);
+        if (deleteEdit === null) {
+            void deleteAnnotation();
+            return true;
+        }
+        const { next, edit } = deleteEdit;
+        void save({ annotationId: annotation.sample_id, previous: parts, next, edit });
+        editSelection.select(deleteEdit.selection);
+        return true;
+    }
 </script>
 
 <g
@@ -81,6 +114,23 @@
         dragCallbacks={dragPreview.dragCallbacks}
         onSelectPart={editSelection.selectPart}
     />
+    {#each parts as part, partIndex (partIndex)}
+        {#if selectedPartIndex === null || partIndex === selectedPartIndex}
+            {#each part as start, edgeStartIndex (edgeStartIndex)}
+                <PolygonEdgeSplitHandle
+                    {start}
+                    end={part[(edgeStartIndex + 1) % part.length]}
+                    {partIndex}
+                    {edgeStartIndex}
+                    {scale}
+                    {colorStroke}
+                    {isInteractive}
+                    dragCallbacks={dragPreview.dragCallbacks}
+                    onInsertVertex={editSelection.selectVertex}
+                />
+            {/each}
+        {/if}
+    {/each}
     <PolygonVertexHandles
         {parts}
         {selectedPartIndex}
