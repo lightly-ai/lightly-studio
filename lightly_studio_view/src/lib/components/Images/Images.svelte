@@ -4,6 +4,7 @@
     import {
         useAnnotationCollectionsFilter,
         useOnboarding,
+        useTileFields,
         useUnannotatedSamplesFilter
     } from '$lib/hooks';
     import { type TextEmbedding, useGlobalStorage } from '$lib/hooks/useGlobalStorage';
@@ -35,6 +36,7 @@
     import { selectRangeByAnchor } from '$lib/utils/selectRangeByAnchor';
     import { page } from '$app/state';
     import SampleImageGridItem from '../SampleImageGridItem/SampleImageGridItem.svelte';
+    import { IMAGE_TILE_FIELD_GRID } from '$lib/components/TileFieldsMenu';
     import BulkClassificationPanelContainer from '../BulkClassificationPanel/BulkClassificationPanelContainer.svelte';
 
     // Import the settings hook
@@ -75,6 +77,11 @@
         sampleSize
     } = useGlobalStorage();
     const columnCount = $derived($sampleSize.width);
+
+    const { shownTileFields } = useTileFields();
+    const tileFields = $derived(
+        $shownTileFields(collection_id, IMAGE_TILE_FIELD_GRID.defaultFieldIds)
+    );
 
     const samplesParams = $derived({
         collection_id,
@@ -350,6 +357,7 @@
                                         tileWidth={width}
                                         tileHeight={height}
                                         {displayTextOnImage}
+                                        {tileFields}
                                     />
                                 </GridItem>
                             {/key}
