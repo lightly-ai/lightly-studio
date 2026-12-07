@@ -19,6 +19,10 @@ unlabeled data to a trained and evaluated model.
     [![Evaluate YOLO26 on Your Dataset with LightlyStudio](https://storage.googleapis.com/lightly-public/studio/tutorials/detection-model-evaluation/confusion-matrix-overview-crop.jpg)](yolo26-model-evaluation.md)
 
     Compare predictions against ground truth, use the confusion matrix and embeddings to find failure patterns, and export issues for relabeling.
+
+-   **[Auto-label Images with Any Model, Locally or on a Remote Server](labeling-with-your-own-model.md)**
+
+    Serve a LightlyTrain detector, or any other model, and label images in the GUI with its suggestions. Run the model in LightlyStudio or on its own GPU server.
 </div>
 
 ## Embeddings
