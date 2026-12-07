@@ -20,7 +20,7 @@ Three rules keep the layers from conflicting (the "Polygon state" table below li
 
 ## PRs
 
-Nine stacked PRs. Each branch is based on the previous one. Lines are estimated added non-test lines, without the generated API client.
+Ten stacked PRs. Each branch is based on the previous one. Lines are estimated added non-test lines, without the generated API client.
 
 | PR | Branch | Tasks | Content | Non-test LOC |
 |----|--------|-------|---------|-------|
@@ -28,13 +28,14 @@ Nine stacked PRs. Each branch is based on the previous one. Lines are estimated 
 | 2 | `michal-stu-240-2-polygon-geometry` | 2.1 | Geometry and selection functions | ~160 |
 | 3 | `michal-stu-240-3-polygon-save` | 2.2–2.3 | Undo entry, save hook | ~80 |
 | 4 | `michal-stu-240-4-polygon-edit-drags` | 3.1–3.2 | Selection store, Esc in the card, edit drags | ~160 |
-| 5 | `michal-stu-240-5-polygon-edit-layer` | 3.3–3.4 | Edit layer, mounted in the detail view: drag vertices and parts | ~230 |
+| 5a | `michal-stu-240-5-polygon-edit-layer` | 3.3 | Edit layer | 374 |
+| 5b | `michal-stu-240-5b-polygon-edit-mount` | 3.4 | Mount the edit layer in the detail view: drag vertices and parts | 209 |
 | 6 | `michal-stu-240-6-polygon-insert-delete` | 3.5 | Insert a vertex on an edge, delete vertices and parts | ~110 |
 | 7 | `michal-stu-240-7-polygon-draft` | 4.1 | Generic pending shapes (refactor), draft store and draft geometry | ~110 |
 | 8 | `michal-stu-240-8-polygon-drawing` | 4.2–4.3 | Draw layer, Polygon tool | ~250 |
 | 9 | `michal-stu-240-9-polygon-add-part` | 5.1 | Shift + draw adds a part | ~80 |
 
-PR 5 and PR 8 are over the 200-line target. Each is one feature that works only as a whole, so they stay unsplit.
+PR 5a and PR 8 are over the 200-line target. PR 5a is one layer whose components work only together, and PR 8 is one feature that works only as a whole, so they stay unsplit. PR 5b is over the target but under the guardrail's 215-line limit. PRs 5a and 5b give measured guardrail counts.
 
 ## Global Constraints
 
@@ -425,7 +426,7 @@ Expected: FAIL, modules not found.
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Commit** — `feat: add the drags that edit polygon vertices and parts`
 
-### Task 3.3: Edit layer (PR 5)
+### Task 3.3: Edit layer (PR 5a)
 
 **Files:**
 - Create in `lightly_studio_view/src/lib/components/SampleDetails/PolygonEditLayer/`:
@@ -481,7 +482,7 @@ Expected: FAIL, modules not found.
 - [ ] **Step 4: Run to verify they pass**, then `make static-checks`.
 - [ ] **Step 5: Commit** — `feat: add the polygon edit layer`
 
-### Task 3.4: Mount the edit layer in the detail view
+### Task 3.4: Mount the edit layer in the detail view (PR 5b)
 
 **Files:**
 - Modify: `lightly_studio_view/src/lib/components/SampleDetails/SampleDetailsImageContainer/SampleDetailsImageContainer.svelte`

@@ -77,7 +77,11 @@ export {
     type EditRequestOptions,
     type ReversibleAction
 } from '$lib/hooks/useReversibleActions';
-export { usePolygonSave, type PolygonEditKind } from '$lib/hooks/usePolygonSave/usePolygonSave';
+export {
+    usePolygonSave,
+    type PolygonEditKind,
+    type SavePolygon
+} from '$lib/hooks/usePolygonSave/usePolygonSave';
 export { usePolygonSelection } from '$lib/hooks/usePolygonSelection/usePolygonSelection';
 export { useUpdateTrackMutation } from '$lib/hooks/useUpdateTrackMutation/useUpdateTrackMutation.svelte';
 export {
