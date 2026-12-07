@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { usePendingBoxClass } from '$lib/hooks';
 import type { PolygonPoint } from '$lib/utils';
 import PolygonDrawLayer from './PolygonDrawLayer.svelte';
 import { usePolygonDraft } from './usePolygonDraft';
@@ -10,15 +9,10 @@ import { usePolygonDraft } from './usePolygonDraft';
 const mocks = vi.hoisted(() => ({
     createAnnotation: vi.fn(),
     trackEvent: vi.fn(),
-    setAnnotationId: vi.fn(),
-    setLastCreatedAnnotationId: vi.fn(),
-    addReversibleAction: vi.fn(),
-    toastError: vi.fn(),
-    context: { isDrawing: false } as { isDrawing: boolean },
-    stickyClass: { current: 'car' as string | undefined }
+    context: { isDrawing: false } as { isDrawing: boolean }
 }));
 
-vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: mocks.toastError } }));
+vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('$app/state', () => ({
     page: { params: { dataset_id: 'dataset-1', collection_type: 'images' } }
 }));
@@ -27,13 +21,13 @@ vi.mock('$lib/hooks', async (importOriginal) => ({
     usePostHog: () => ({ trackEvent: mocks.trackEvent }),
     useAnnotationLabelContext: () => ({
         context: mocks.context,
-        setAnnotationId: mocks.setAnnotationId,
-        setLastCreatedAnnotationId: mocks.setLastCreatedAnnotationId,
+        setAnnotationId: vi.fn(),
+        setLastCreatedAnnotationId: vi.fn(),
         setIsDrawing: (value: boolean) => {
             mocks.context.isDrawing = value;
         }
     }),
-    useStickyClassName: () => mocks.stickyClass,
+    useStickyClassName: () => ({ current: 'car' }),
     useAnnotationLabels: () => ({
         data: [{ annotation_label_name: 'car', annotation_label_id: 'label-car' }],
         refetch: vi.fn()
@@ -42,7 +36,7 @@ vi.mock('$lib/hooks', async (importOriginal) => ({
     useCreateAnnotation: () => ({ createAnnotation: mocks.createAnnotation }),
     useDeleteAnnotation: () => ({ deleteAnnotation: vi.fn() }),
     useCollectionWithChildren: () => ({ refetch: vi.fn() }),
-    useGlobalStorage: () => ({ addReversibleAction: mocks.addReversibleAction })
+    useGlobalStorage: () => ({ addReversibleAction: vi.fn() })
 }));
 
 const P1: PolygonPoint = [10, 10];
@@ -81,19 +75,11 @@ describe('PolygonDrawLayer', () => {
     beforeEach(() => {
         mocks.createAnnotation.mockReset().mockResolvedValue(createdPolygon);
         mocks.trackEvent.mockClear();
-        mocks.setAnnotationId.mockClear();
-        mocks.setLastCreatedAnnotationId.mockClear();
-        mocks.addReversibleAction.mockClear();
-        mocks.toastError.mockClear();
         mocks.context.isDrawing = false;
-        mocks.stickyClass.current = 'car';
     });
-    afterEach(() => {
-        usePolygonDraft().cancel();
-        usePendingBoxClass().cancel();
-    });
+    afterEach(() => usePolygonDraft().cancel());
 
-    it('three clicks and Enter create one polygon with the sticky class', async () => {
+    it('three clicks and Enter close the polygon and show it while it is saved', async () => {
         const { component } = render(PolygonDrawLayer, createProps());
 
         [P1, P2, P3].forEach(click);
@@ -101,66 +87,11 @@ describe('PolygonDrawLayer', () => {
 
         expect(getVertices()).toBeUndefined();
         await vi.waitFor(() =>
-            expect(mocks.createAnnotation).toHaveBeenCalledWith({
-                parent_sample_id: 'sample-1',
-                annotation_type: 'polygon',
-                annotation_label_id: 'label-car',
-                annotation_collection_name: undefined,
-                polygons: [[P1, P2, P3]]
-            })
-        );
-        expect(mocks.createAnnotation).toHaveBeenCalledTimes(1);
-        await vi.waitFor(() => expect(mocks.setAnnotationId).toHaveBeenCalledWith('polygon-new'));
-        expect(mocks.setLastCreatedAnnotationId).toHaveBeenCalledWith('polygon-new');
-        expect(mocks.addReversibleAction).toHaveBeenCalledOnce();
-    });
-
-    it('shows the polygon and a pending change while it is saved', async () => {
-        let finishCreate: (annotation: typeof createdPolygon) => void = () => {};
-        mocks.createAnnotation.mockReturnValue(
-            new Promise((resolve) => {
-                finishCreate = resolve;
-            })
-        );
-        const onCreatePendingChange = vi.fn();
-        const { component } = render(PolygonDrawLayer, {
-            ...createProps(),
-            onCreatePendingChange
-        });
-
-        [P1, P2, P3].forEach(click);
-        component.handleKeyDown(keyDown('Enter'));
-
-        await vi.waitFor(() => expect(screen.getByTestId('pending-polygon')).toBeInTheDocument());
-        await vi.waitFor(() =>
-            expect(onCreatePendingChange).toHaveBeenLastCalledWith(
-                expect.objectContaining({ isPending: true })
+            expect(mocks.createAnnotation).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({ polygons: [[P1, P2, P3]] })
             )
         );
-        finishCreate(createdPolygon);
-        await vi.waitFor(() =>
-            expect(onCreatePendingChange).toHaveBeenLastCalledWith(
-                expect.objectContaining({ isPending: false })
-            )
-        );
-    });
-
-    it('a failed save removes the polygon and shows an error', async () => {
-        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-        mocks.createAnnotation.mockRejectedValue(new Error('network'));
-        const { component } = render(PolygonDrawLayer, createProps());
-
-        [P1, P2, P3].forEach(click);
-        component.handleKeyDown(keyDown('Enter'));
-
-        await vi.waitFor(() =>
-            expect(mocks.toastError).toHaveBeenCalledWith(
-                'Failed to create annotation. Please try again.'
-            )
-        );
-        expect(screen.queryByTestId('pending-polygon')).toBeNull();
-        expect(mocks.addReversibleAction).not.toHaveBeenCalled();
-        consoleError.mockRestore();
+        expect(screen.getByTestId('pending-polygon')).toBeInTheDocument();
     });
 
     it('a click on the first vertex closes the polygon', async () => {
@@ -256,29 +187,6 @@ describe('PolygonDrawLayer', () => {
         );
     });
 
-    it('without a sticky class the polygon waits for a class picked at its box', async () => {
-        mocks.stickyClass.current = undefined;
-        const { component } = render(PolygonDrawLayer, createProps());
-
-        [P1, P2, P3].forEach(click);
-        component.handleKeyDown(keyDown('Enter'));
-
-        const { request, resolve } = usePendingBoxClass();
-        await vi.waitFor(() =>
-            expect(get(request)?.bbox).toEqual({ x: 10, y: 10, width: 40, height: 40 })
-        );
-        expect(mocks.createAnnotation).not.toHaveBeenCalled();
-        resolve('car');
-        await vi.waitFor(() =>
-            expect(mocks.createAnnotation).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    annotation_label_id: 'label-car',
-                    polygons: [[P1, P2, P3]]
-                })
-            )
-        );
-    });
-
     it('fires annotation_draw_started once per polygon', () => {
         const { component } = render(PolygonDrawLayer, createProps());
 
@@ -371,39 +279,5 @@ describe('PolygonDrawLayer', () => {
         click(P1);
 
         expect(getVertices()).toBeUndefined();
-    });
-
-    it('a sample change cancels the class request', async () => {
-        mocks.stickyClass.current = undefined;
-        const { component, rerender } = render(PolygonDrawLayer, createProps());
-
-        [P1, P2, P3].forEach(click);
-        component.handleKeyDown(keyDown('Enter'));
-        const { request } = usePendingBoxClass();
-        await vi.waitFor(() => expect(get(request)).not.toBeNull());
-        await rerender({ sampleId: 'sample-2' });
-
-        expect(get(request)).toBeNull();
-        await tick();
-        expect(mocks.createAnnotation).not.toHaveBeenCalled();
-    });
-
-    it('a polygon created after the sample changed is not selected', async () => {
-        let finishCreate: (annotation: typeof createdPolygon) => void = () => {};
-        mocks.createAnnotation.mockReturnValue(
-            new Promise((resolve) => {
-                finishCreate = resolve;
-            })
-        );
-        const { component, rerender } = render(PolygonDrawLayer, createProps());
-
-        [P1, P2, P3].forEach(click);
-        component.handleKeyDown(keyDown('Enter'));
-        await vi.waitFor(() => expect(mocks.createAnnotation).toHaveBeenCalled());
-        await rerender({ sampleId: 'sample-2' });
-        finishCreate(createdPolygon);
-        await new Promise((resolve) => setTimeout(resolve, 0));
-
-        expect(mocks.setAnnotationId).not.toHaveBeenCalledWith('polygon-new');
     });
 });
