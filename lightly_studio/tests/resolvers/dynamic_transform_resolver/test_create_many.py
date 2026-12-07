@@ -5,7 +5,7 @@ import uuid
 import pytest
 from sqlmodel import Session
 
-from lightly_studio.models.dynamic_transform import DynamicTransformCreate
+from lightly_studio.models.dynamic_transform import DynamicTransformCreate, DynamicTransformEdge
 from lightly_studio.resolvers import dynamic_transform_resolver
 from tests.resolvers.static_transform_resolver.helpers import create_recording
 
@@ -28,8 +28,7 @@ def test_create_many__stores_repeated_edges(db_session: Session) -> None:
         start_ns=0,
         end_ns=200_000_000,
     )
-    assert {row.dynamic_transform_id for row in rows} == set(ids)
-    assert {row.timestamp_ns for row in rows} == {0, 200_000_000}
+    assert sorted(row.timestamp_ns for row in rows) == [0, 200_000_000]
 
 
 def test_get_near__keeps_the_window(db_session: Session) -> None:
@@ -50,6 +49,47 @@ def test_get_near__keeps_the_window(db_session: Session) -> None:
     )
 
     assert [row.timestamp_ns for row in rows] == [0]
+
+
+def test_get_near__returns_the_edge_fields(db_session: Session) -> None:
+    recording_id = create_recording(session=db_session)
+    dynamic_transform_resolver.create_many(
+        session=db_session,
+        rows=[
+            DynamicTransformCreate(
+                recording_id=recording_id,
+                parent="map",
+                child="base_link",
+                timestamp_ns=5,
+                qx=0.5,
+                qy=0.25,
+                qz=0.125,
+                qw=0.75,
+                tx=1.0,
+                ty=2.0,
+                tz=3.0,
+            )
+        ],
+    )
+
+    rows = dynamic_transform_resolver.get_near(
+        session=db_session, recording_id=recording_id, start_ns=0, end_ns=10
+    )
+
+    assert rows == [
+        DynamicTransformEdge(
+            parent="map",
+            child="base_link",
+            timestamp_ns=5,
+            qx=0.5,
+            qy=0.25,
+            qz=0.125,
+            qw=0.75,
+            tx=1.0,
+            ty=2.0,
+            tz=3.0,
+        )
+    ]
 
 
 def test_has_any(db_session: Session) -> None:

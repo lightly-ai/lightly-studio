@@ -4,10 +4,30 @@ One row per dynamic transform edge (child -> parent, ROS ``TransformStamped``) a
 capture time. The same parent and child repeat as the pose changes.
 """
 
+from typing import NamedTuple
 from uuid import UUID, uuid4
 
 from sqlalchemy import BigInteger, Index
 from sqlmodel import Field, SQLModel
+
+
+class DynamicTransformEdge(NamedTuple):
+    """The edge fields of one dynamic transform row.
+
+    A sequence can have tens of thousands of edges. A tuple is much faster to build
+    than a model object, so the resolvers return the rows as this type.
+    """
+
+    parent: str
+    child: str
+    timestamp_ns: int
+    qx: float
+    qy: float
+    qz: float
+    qw: float
+    tx: float
+    ty: float
+    tz: float
 
 
 class DynamicTransformBase(SQLModel):
