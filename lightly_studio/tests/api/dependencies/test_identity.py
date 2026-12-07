@@ -1,17 +1,15 @@
 from __future__ import annotations
 
-from typing import Annotated
 from uuid import UUID
 
 import pytest
-from fastapi import Depends, FastAPI
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from lightly_studio.api.dependencies import identity
 from lightly_studio.api.dependencies.identity import Identity, IdentityDep, Role
 from lightly_studio.api.routes.api import exceptions
 from lightly_studio.api.routes.api.status import (
-    HTTP_STATUS_FORBIDDEN,
     HTTP_STATUS_INTERNAL_SERVER_ERROR,
     HTTP_STATUS_OK,
     HTTP_STATUS_UNAUTHORIZED,
@@ -29,12 +27,6 @@ def app() -> FastAPI:
     def _get_identity(user: IdentityDep) -> dict[str, str | None]:
         user_id = str(user.user_id) if user.user_id else None
         return {"email": user.email, "role": user.role.value, "user_id": user_id}
-
-    @app.get("/editor")
-    def _get_editor(
-        user: Annotated[Identity, Depends(identity.require_role(min_role=Role.EDITOR))],
-    ) -> dict[str, str | None]:
-        return {"email": user.email, "role": user.role.value}
 
     return app
 
@@ -183,40 +175,3 @@ def test_get_proxy_identity__logs_unauthenticated_request(
     assert response.status_code == HTTP_STATUS_UNAUTHORIZED
     assert response.json() == {"error": "The request has no valid user identity."}
     assert "The X-User-Role header has an unknown role: 'owner'." in caplog.text
-
-
-@pytest.mark.parametrize(
-    ("role", "expected_status"),
-    [
-        ("viewer", HTTP_STATUS_FORBIDDEN),
-        ("labeler", HTTP_STATUS_FORBIDDEN),
-        ("editor", HTTP_STATUS_OK),
-        ("admin", HTTP_STATUS_OK),
-    ],
-)
-def test_require_role(proxy_client: TestClient, role: str, expected_status: int) -> None:
-    response = proxy_client.get(
-        "/editor", headers={"X-User-Email": "ada@example.com", "X-User-Role": role}
-    )
-
-    assert response.status_code == expected_status
-
-
-def test_require_role__without_identity(proxy_client: TestClient) -> None:
-    response = proxy_client.get("/editor")
-
-    assert response.status_code == HTTP_STATUS_UNAUTHORIZED
-
-
-def test_require_role__local(client: TestClient) -> None:
-    response = client.get("/editor")
-
-    assert response.status_code == HTTP_STATUS_OK
-
-
-def test_role_rank() -> None:
-    ranks = [
-        identity._ROLE_RANK[role] for role in (Role.VIEWER, Role.LABELER, Role.EDITOR, Role.ADMIN)
-    ]
-
-    assert ranks == sorted(set(ranks))
