@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Play videos slower or faster, from 0.25× to 2×, with the speed menu in the video player.
 - Python SDK: Label images in the GUI with your own model. Subclass `ls.LabelingModel`, register it with `ls.register_labeling_model`, and run it with the "Auto-label" tool.
 - Python SDK: Run your labeling model on a remote server. Serve it with `lightly_studio_serve.serve(labeling_model=...)` and connect a dataset with `ls.register_remote_labeling_model`.
+- Python SDK: Add embeddings from your own embedding model with `dataset.add_embeddings()`. Use them in sampling and similarity with `embedding_model_name`.
 
 ### Changed
 - Segmentation evaluation reports an error for annotation sources with polygons.
@@ -51,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Leaving edit mode in the detail view resets the tool to the selection tool.
+- In the sampling dialog, you can set the minimum deduplication distance to zero or any positive decimal value, such as 0.0001.
 - The video frame details page has the same spacing and background as the image details page.
 - Video annotations stay visible when you switch the video player to fullscreen.
 - Numeric metadata filters display up to three decimal places. Focus a minimum or maximum field to see and edit its exact value.

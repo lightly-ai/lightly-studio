@@ -22,6 +22,7 @@ def test_get_capabilities(test_client: TestClient) -> None:
             "collection.delete",
             "collection.update",
             "dataset.delete",
+            "embedding.write",
             "evaluation.write",
             "export.write",
             "metadata.write",

@@ -37,8 +37,8 @@ export const createPolygonDrawDrag = ({
     close,
     onMove
 }: PolygonDrawDragParams): DragBehavior<SVGRectElement, unknown, unknown> => {
-    // The pointer positions of the running drag, null when its click closed the polygon or a pan
-    // ended the trace.
+    // The pointer positions of the running drag from its start, so one move from the start back to
+    // the first vertex closes. null when its click closed the polygon or a pan ended the trace.
     let trace: PolygonPoint[] | null = null;
 
     const onStart = (event: DrawDragEvent) => {
@@ -51,7 +51,7 @@ export const createPolygonDrawDrag = ({
         }
         if (vertices) addVertex(point);
         else startDraft(point);
-        trace = [];
+        trace = [point];
     };
 
     const onDrag = (event: DrawDragEvent) => {
