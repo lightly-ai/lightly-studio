@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 from uuid import uuid4
 
 import numpy as np
@@ -11,11 +12,19 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_BAD_REQUEST,
     HTTP_STATUS_NO_CONTENT,
     HTTP_STATUS_NOT_FOUND,
+    HTTP_STATUS_OK,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
 from lightly_studio.embed import embedding_arrow
+from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import collection_embedding_model_resolver, sample_embedding_resolver
-from tests.helpers_resolvers import create_collection, create_embedding_model, create_image
+from tests.helpers_resolvers import (
+    ImageStub,
+    create_collection,
+    create_embedding_model,
+    create_image,
+    create_samples_with_embeddings,
+)
 
 _HEADERS = {"Content-Type": embedding_arrow.MEDIA_TYPE}
 
@@ -148,3 +157,56 @@ def test_v1_add_embeddings__dimension_out_of_range(
     )
 
     assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
+
+
+def test_v1_query_embeddings(media_test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    embedding_model = create_embedding_model(
+        session=db_session,
+        collection_id=collection_id,
+        embedding_model_name="my_model",
+        embedding_dimension=2,
+    )
+    images = create_samples_with_embeddings(
+        session=db_session,
+        collection_id=collection_id,
+        embedding_model_id=embedding_model.embedding_model_id,
+        images_and_embeddings=[
+            (ImageStub(path="a.jpg"), [1.0, 0.0]),
+            (ImageStub(path="b.jpg"), [0.0, 1.0]),
+        ],
+    )
+
+    response = media_test_client.post(
+        f"/api/v1/collections/{collection_id}/embeddings:query",
+        json={"request": {}, "limit": 1, "embedding_model_name": "my_model"},
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.headers["content-type"] == "application/vnd.apache.arrow.stream"
+    sample_ids, embeddings = embedding_arrow.read_batches(source=io.BytesIO(response.content))
+    assert sample_ids == [images[0].sample_id]
+    np.testing.assert_array_equal(embeddings, [[1.0, 0.0]])
+
+
+def test_v1_query_embeddings__not_image_collection(
+    media_test_client: TestClient, db_session: Session
+) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+
+    response = media_test_client.post(
+        f"/api/v1/collections/{collection_id}/embeddings:query", json={"request": {}}
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": "The embedding query supports only image collections."}
+
+
+def test_v1_query_embeddings__unknown_collection(media_test_client: TestClient) -> None:
+    response = media_test_client.post(
+        f"/api/v1/collections/{uuid4()}/embeddings:query", json={"request": {}}
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND

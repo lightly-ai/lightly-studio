@@ -14,16 +14,19 @@
     // Get the API URL from the client config
     const apiUrl = derived(page, () => client.getConfig().baseUrl || 'http://localhost:8001/');
 
-    // Check if error is related to API connection
-    const isApiError = derived([error, status], ([$error, $status]) => {
-        return (
-            $error?.message?.includes('fetch') ||
-            $error?.message?.includes('connection') ||
-            $error?.message?.includes('ECONNREFUSED') ||
-            $status === 500 ||
-            $status === 503
+    const CONNECTION_ERROR_KEYWORDS = ['fetch', 'connection', 'ECONNREFUSED'];
+    const SERVER_ERROR_STATUSES = [500, 503];
+
+    const isApiError = derived([error, status], ([$error, $status]) =>
+        isApiConnectionError($error?.message, $status)
+    );
+
+    function isApiConnectionError(message: string | undefined, status: number): boolean {
+        const mentionsConnection = CONNECTION_ERROR_KEYWORDS.some((keyword) =>
+            message?.includes(keyword)
         );
-    });
+        return mentionsConnection || SERVER_ERROR_STATUSES.includes(status);
+    }
 </script>
 
 <div class="flex min-h-screen items-center justify-center bg-background p-8">

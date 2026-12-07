@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: Add polygon annotations from COCO and YOLO with `annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION`.
 - Start an instance segmentation evaluation in the GUI and set its minimum overlap (IoU) and class matching.
 - The GUI shows the outline and fill of polygon annotations instead of their bounding boxes.
+- Edit polygons in the detail view: drag vertices, parts or the whole polygon.
 - Python SDK: Change the tags, metadata, captions, annotations and fields of many samples with few requests in a `with dataset.batch():` block. This makes loops over samples faster.
 - Python SDK: Log a warning when a loop sends many single sample writes to a remote server. The warning suggests a `with dataset.batch():` block.
 - Python SDK: Get the sample IDs of a query without the sample data with `query.iter_sample_ids()`.
@@ -28,8 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: Label images in the GUI with your own model. Subclass `ls.LabelingModel`, register it with `ls.register_labeling_model`, and run it with the "Auto-label" tool.
 - Python SDK: Run your labeling model on a remote server. Serve it with `lightly_studio_serve.serve(labeling_model=...)` and connect a dataset with `ls.register_remote_labeling_model`.
 - Python SDK: Add embeddings from your own embedding model with `dataset.add_embeddings()`. Use them in sampling and similarity with `embedding_model_name`.
+- Python SDK: Get the embeddings of the samples of a query as a NumPy array with `query.to_embeddings()`.
 
 ### Changed
+- In the point cloud workspace, the 3D scene and the orthographic views stop moving when you release the mouse button after you rotate or pan them.
 - Segmentation evaluation reports an error for annotation sources with polygons.
 - Python SDK: The progress bar for loading YouTube-VIS and ActivityNet video annotations shows the percentage and the remaining time.
 - BREAKING: Python SDK: A sample keeps the tags, metadata, captions and fields, such as `width`, that it read. To see changes from other sample objects or bulk methods, run a new query.
