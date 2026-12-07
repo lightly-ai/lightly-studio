@@ -3,6 +3,8 @@ import { render, screen } from '@testing-library/svelte';
 import GridContainer from './GridContainer.svelte';
 import GridContainerTestWrapper from './GridContainerTestWrapper.test.svelte';
 
+const defaultStatus = { loading: false, error: false, empty: false, success: false };
+
 class MockIntersectionObserver {
     callback: IntersectionObserverCallback;
     targets: Element[] = [];
@@ -118,24 +120,26 @@ describe('GridContainer', () => {
         expect(screen.getByText('Try a different filter')).toBeInTheDocument();
     });
 
-    it('renders default messages when no message is given', () => {
-        const { rerender } = render(GridContainer, {
-            props: { status: { loading: true, error: false, empty: false, success: false } }
-        });
-        expect(screen.getByText('Loading items...')).toBeInTheDocument();
+    it.each([
+        { state: 'loading', status: { loading: true }, texts: ['Loading items...'] },
+        { state: 'error', status: { error: true }, texts: ['Something went wrong.'] },
+        {
+            state: 'empty',
+            status: { empty: true },
+            texts: ['No items found', 'There are no items to display.']
+        }
+    ])('renders the default $state message when no message is given', ({ status, texts }) => {
+        render(GridContainer, { props: { status: { ...defaultStatus, ...status } } });
 
-        rerender({ status: { loading: false, error: true, empty: false, success: false } });
-        expect(screen.getByText('Something went wrong.')).toBeInTheDocument();
-
-        rerender({ status: { loading: false, error: false, empty: true, success: false } });
-        expect(screen.getByText('No items found')).toBeInTheDocument();
-        expect(screen.getByText('There are no items to display.')).toBeInTheDocument();
+        for (const text of texts) {
+            expect(screen.getByText(text)).toBeInTheDocument();
+        }
     });
 
     it('renders the default empty description when only the title is given', () => {
         render(GridContainer, {
             props: {
-                status: { loading: false, error: false, empty: true, success: false },
+                status: { ...defaultStatus, empty: true },
                 message: { empty: { title: 'Nothing here' } }
             }
         });
