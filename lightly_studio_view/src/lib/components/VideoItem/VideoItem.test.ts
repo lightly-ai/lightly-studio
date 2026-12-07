@@ -80,6 +80,23 @@ describe('VideoItem', () => {
             );
         });
 
+        it('retries the same page after a failed request', async () => {
+            vi.mocked(getAllFrames).mockRejectedValueOnce(new Error('Network error'));
+            mockFramePage(['frame-1']);
+            render(VideoItem, { props: { video: videoWithFrame, size: 100 } });
+
+            const failedRequest = catchNextUnhandledRejection();
+            await hoverVideo();
+            await expect(failedRequest).resolves.toHaveProperty('message', 'Network error');
+            await hoverVideo();
+
+            expect(getAllFrames).toHaveBeenCalledTimes(2);
+            expect(getAllFrames).toHaveBeenLastCalledWith(
+                expect.objectContaining({ query: { cursor: 0, limit: 50 } })
+            );
+            expect(screen.getByTestId('video')).toHaveAttribute('data-frame-count', '2');
+        });
+
         it('stops loading after an empty page', async () => {
             mockFramePage([]);
             render(VideoItem, { props: { video: videoWithFrame, size: 100 } });
@@ -99,3 +116,16 @@ describe('VideoItem', () => {
         });
     });
 });
+
+// No caller awaits the hover timer, so a failed frame request is an unhandled rejection.
+// Vitest fails the run on it. This helper replaces the Vitest listeners until the rejection arrives.
+const catchNextUnhandledRejection = (): Promise<unknown> => {
+    const vitestListeners = process.listeners('unhandledRejection');
+    process.removeAllListeners('unhandledRejection');
+    return new Promise((resolve) => {
+        process.once('unhandledRejection', (reason) => {
+            vitestListeners.forEach((listener) => process.on('unhandledRejection', listener));
+            resolve(reason);
+        });
+    });
+};
