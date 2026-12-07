@@ -6,8 +6,8 @@ import { usePendingShapes } from './usePendingShapes';
 const BOX_A = { x: 10, y: 20, width: 30, height: 40 };
 const BOX_B = { x: 50, y: 20, width: 30, height: 40 };
 
-const shownBoxes = (pending: ReturnType<typeof usePendingShapes<BoundingBox>>) =>
-    get(pending.shapes).map((shape) => shape.shape);
+const shownShapes = (pending: ReturnType<typeof usePendingShapes<BoundingBox>>) =>
+    get(pending.shapes).map((pendingShape) => pendingShape.shape);
 
 describe('usePendingShapes', () => {
     it('keeps the drawn box until the created annotation is in the sample data', () => {
@@ -16,14 +16,14 @@ describe('usePendingShapes', () => {
         const token = pending.start(BOX_A);
         // Sample data without the new annotation must not hide the box.
         pending.sync(['other']);
-        expect(shownBoxes(pending)).toEqual([BOX_A]);
+        expect(shownShapes(pending)).toEqual([BOX_A]);
 
         pending.created(token, 'new-annotation');
         pending.sync(['other']);
-        expect(shownBoxes(pending)).toEqual([BOX_A]);
+        expect(shownShapes(pending)).toEqual([BOX_A]);
 
         pending.sync(['other', 'new-annotation']);
-        expect(shownBoxes(pending)).toEqual([]);
+        expect(shownShapes(pending)).toEqual([]);
     });
 
     it('keeps two overlapping creations apart', () => {
@@ -32,13 +32,13 @@ describe('usePendingShapes', () => {
         const tokenB = pending.start(BOX_B);
 
         pending.created(tokenA, 'a');
-        expect(shownBoxes(pending)).toEqual([BOX_A, BOX_B]);
+        expect(shownShapes(pending)).toEqual([BOX_A, BOX_B]);
         pending.created(tokenB, 'b');
 
         pending.sync(['a']);
-        expect(shownBoxes(pending)).toEqual([BOX_B]);
+        expect(shownShapes(pending)).toEqual([BOX_B]);
         pending.sync(['a', 'b']);
-        expect(shownBoxes(pending)).toEqual([]);
+        expect(shownShapes(pending)).toEqual([]);
     });
 
     it('hides only the failed box when a creation fails while another is pending', () => {
@@ -48,10 +48,10 @@ describe('usePendingShapes', () => {
 
         pending.clear(tokenA);
 
-        expect(shownBoxes(pending)).toEqual([BOX_B]);
+        expect(shownShapes(pending)).toEqual([BOX_B]);
         pending.created(tokenB, 'b');
         pending.sync(['b']);
-        expect(shownBoxes(pending)).toEqual([]);
+        expect(shownShapes(pending)).toEqual([]);
     });
 
     it('tells whether a newer box was started', () => {
@@ -72,7 +72,7 @@ describe('usePendingShapes', () => {
 
         pending.clearAll();
 
-        expect(shownBoxes(pending)).toEqual([]);
+        expect(shownShapes(pending)).toEqual([]);
         expect(pending.isNewest(tokenB)).toBe(false);
     });
 });

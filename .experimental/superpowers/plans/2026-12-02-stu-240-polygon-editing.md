@@ -575,7 +575,7 @@ Expected: FAIL, modules not found.
 - Create: `lightly_studio_view/src/lib/components/SampleDetails/PolygonDrawLayer/polygonDraft.ts`, `.../PolygonDrawLayer/usePolygonDraft.ts`
 - Test: `polygonDraft.test.ts`, `usePolygonDraft.test.ts` next to them
 - Move: `SampleObjectDetectionRect/createLabelIdLookup.ts` (+ test) → `lightly_studio_view/src/lib/services/createLabelIdLookup.ts`; update the box import.
-- Modify: `SampleObjectDetectionRect/usePendingBbox.ts` → generic `usePendingShapes<TShape>()` (same API, `start(shape: TShape)`; rename file and test, update the box). The draw layer (Task 4.2) uses `usePendingShapes<PolygonPoint[]>()`. Commit this refactor on its own before the draft store.
+- Modify: `SampleObjectDetectionRect/usePendingBbox.ts` → generic `usePendingShapes<TShape>()` in `$lib/hooks/usePendingShapes/` (same API, `start(shape: TShape)`; move and rename file and test, update the box). It moves to `$lib/hooks` because the draw layer imports it too. The draw layer (Task 4.2) uses `usePendingShapes<PolygonPoint[]>()`. Commit this refactor on its own before the draft store.
 
 **Interfaces:**
 - Produces:

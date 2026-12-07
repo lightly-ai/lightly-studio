@@ -22,11 +22,11 @@
     import {
         isAnnotationSourceBlocked,
         usePendingBoxClass,
+        usePendingShapes,
         usePostHog,
         useStickyClassName
     } from '$lib/hooks';
     import { createLabelIdLookup } from '$lib/services/createLabelIdLookup';
-    import { usePendingShapes } from './usePendingShapes';
 
     type D3Event = D3DragEvent<SVGRectElement, unknown, unknown>;
 
