@@ -57,32 +57,38 @@
     const labelBox = $derived(getPartsBox(parts));
 </script>
 
-{#if showLabel}
-    <SampleAnnotationLabel
-        coordinates={[labelBox.x, labelBox.y]}
-        {colorText}
-        label={annotation.annotation_label.annotation_label_name}
-        trackId={annotation.object_track_number}
-        confidence={annotation.confidence}
+<g
+    data-testid="polygon-edit-layer"
+    data-annotation-label={annotation.annotation_label.annotation_label_name}
+    data-annotation-id={annotation.sample_id}
+>
+    {#if showLabel}
+        <SampleAnnotationLabel
+            coordinates={[labelBox.x, labelBox.y]}
+            {colorText}
+            label={annotation.annotation_label.annotation_label_name}
+            trackId={annotation.object_track_number}
+            confidence={annotation.confidence}
+        />
+    {/if}
+    <PolygonPartFills
+        {parts}
+        {selectedPartIndex}
+        {colorStroke}
+        {colorFill}
+        fillAlpha={customAlpha}
+        {isInteractive}
+        dragCallbacks={dragPreview.dragCallbacks}
+        onSelectPart={editSelection.selectPart}
     />
-{/if}
-<PolygonPartFills
-    {parts}
-    {selectedPartIndex}
-    {colorStroke}
-    {colorFill}
-    fillAlpha={customAlpha}
-    {isInteractive}
-    dragCallbacks={dragPreview.dragCallbacks}
-    onSelectPart={editSelection.selectPart}
-/>
-<PolygonVertexHandles
-    {parts}
-    {selectedPartIndex}
-    {selectedVertex}
-    {scale}
-    {colorStroke}
-    {isInteractive}
-    dragCallbacks={dragPreview.dragCallbacks}
-    onSelectVertex={editSelection.selectVertex}
-/>
+    <PolygonVertexHandles
+        {parts}
+        {selectedPartIndex}
+        {selectedVertex}
+        {scale}
+        {colorStroke}
+        {isInteractive}
+        dragCallbacks={dragPreview.dragCallbacks}
+        onSelectVertex={editSelection.selectVertex}
+    />
+</g>
