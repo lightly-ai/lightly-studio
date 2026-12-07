@@ -123,29 +123,32 @@ def interpolate_cuboids(
 def _load_track_cuboids(
     session: Session, object_track_id: UUID, interpolation_range: CuboidInterpolationRange
 ) -> list[_TrackCuboid]:
-    """Return the track's cuboids of the range's sequence and source, ordered by tick."""
-    annotations = [
-        annotation
-        for annotation in annotation_resolver.get_cuboids_by_object_track_ids(
-            session=session, object_track_ids=[object_track_id]
-        )
-        if annotation.annotation_collection_id == interpolation_range.annotation_source_id
-    ]
-    links = sequence_resolver.get_links_by_sample_ids(
-        session=session, sample_ids={a.parent_sample_id for a in annotations}
+    """Return the track's cuboids that the range needs, ordered by tick.
+
+    These are the cuboids from the manual cuboid at or before the range to the manual
+    cuboid at or after it. A pair of manual cuboids outside this span has no tick in
+    the range, so its cuboids are not needed.
+    """
+    manual_seq_numbers = annotation_resolver.get_manual_cuboid_seq_numbers(
+        session=session,
+        object_track_id=object_track_id,
+        annotation_source_id=interpolation_range.annotation_source_id,
+        sequence_id=interpolation_range.sequence_id,
     )
-    cuboids = []
-    for annotation in annotations:
-        link = links.get(annotation.parent_sample_id)
-        details = annotation.cuboid_3d_details
-        if link is None or details is None:
-            continue
-        if link.sequence_sample_id != interpolation_range.sequence_id:
-            continue
-        cuboids.append(
-            _TrackCuboid(annotation=annotation, details=details, seq_number=link.seq_number)
-        )
-    return sorted(cuboids, key=lambda cuboid: cuboid.seq_number)
+    start = interpolation_range.start_seq_number
+    end = interpolation_range.end_seq_number
+    rows = annotation_resolver.get_track_cuboids_in_sequence(
+        session=session,
+        object_track_id=object_track_id,
+        annotation_source_id=interpolation_range.annotation_source_id,
+        sequence_id=interpolation_range.sequence_id,
+        start_seq_number=max((n for n in manual_seq_numbers if n <= start), default=start),
+        end_seq_number=min((n for n in manual_seq_numbers if n >= end), default=end),
+    )
+    return [
+        _TrackCuboid(annotation=annotation, details=details, seq_number=seq_number)
+        for annotation, details, seq_number in rows
+    ]
 
 
 def _affected_ticks(
