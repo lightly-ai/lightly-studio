@@ -10,6 +10,9 @@
         onUpdate: (params: Partial<StrategyParams>) => void;
     }
     let { params, onUpdate }: Props = $props();
+    const distance = $derived(params.stopping_condition_minimum_distance);
+    // Svelte binds an unfinished number such as "1e" as null. Preserve it while typing.
+    const inputValue = $derived(Number.isNaN(distance) ? null : distance);
 </script>
 
 <div class="grid gap-3" data-testid="deduplication-form">
@@ -23,16 +26,13 @@
         <Input
             id="deduplication-min-distance"
             type="number"
-            step="0.001"
-            min={0.001}
-            value={params.stopping_condition_minimum_distance}
-            oninput={(event) => {
-                const raw = (event.currentTarget as HTMLInputElement).value;
-                const parsed = Number(raw);
-                if (raw !== '' && !Number.isNaN(parsed) && parsed >= 0.001) {
-                    onUpdate({ stopping_condition_minimum_distance: parsed });
-                }
-            }}
+            step="any"
+            min={0}
+            value={inputValue}
+            oninput={(event) =>
+                onUpdate({
+                    stopping_condition_minimum_distance: event.currentTarget.valueAsNumber
+                })}
             data-testid="strategy-deduplication-min-distance-input"
             class="[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
