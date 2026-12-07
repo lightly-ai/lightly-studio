@@ -17,7 +17,7 @@ from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.resolvers import collection_resolver
 from lightly_studio.sampling import sampling_via_db
 from lightly_studio.sampling.sampling_config import SamplingConfig
-from lightly_studio.services import compute_metadata_service
+from lightly_studio.services import compute_metadata_service, sampling_service
 from lightly_studio.services.sample_services import sample_query_service
 
 
@@ -62,21 +62,8 @@ class LocalComputeTransport:
         Raises:
             ValueError: If the collection is not an image collection.
         """
-        session = db_manager.persistent_session()
-        collection = collection_resolver.get_by_id(
-            session=session, collection_id=config.collection_id
-        )
-        if collection is None or collection.sample_type != SampleType.IMAGE:
-            raise ValueError(f"Collection {config.collection_id} is not an image collection.")
-        input_sample_ids = sample_query_service.get_sample_ids(
-            session=session,
-            collection_id=config.collection_id,
-            sample_type=SampleType.IMAGE,
-            request=request,
-            limit=limit,
-        )
-        sampling_via_db.sampling_via_database(
-            session=session, config=config, input_sample_ids=input_sample_ids
+        sampling_service.sample_matching_images(
+            session=db_manager.persistent_session(), config=config, request=request, limit=limit
         )
 
     def sampling_by_ids(self, config: SamplingConfig, sample_ids: Sequence[UUID]) -> None:

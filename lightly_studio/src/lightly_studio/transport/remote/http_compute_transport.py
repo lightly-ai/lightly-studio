@@ -8,7 +8,11 @@ from uuid import UUID
 import httpx
 from pydantic import BaseModel, JsonValue, TypeAdapter
 
-from lightly_studio.models.compute_job import ComputeSimilarityBody, ComputeTypicalityBody
+from lightly_studio.models.compute_job import (
+    ComputeSimilarityBody,
+    ComputeTypicalityBody,
+    SamplingBody,
+)
 from lightly_studio.models.evaluation_confusion_matrix import ConfusionMatrix
 from lightly_studio.models.evaluation_metrics import EvaluationMetrics
 from lightly_studio.models.evaluation_run import EvaluationRunView
@@ -74,8 +78,16 @@ class HttpComputeTransport:
     def sampling(
         self, config: SamplingConfig, request: SampleQueryRequest, limit: int | None
     ) -> None:
-        """Sample from the matching samples. Not supported over HTTP yet."""
-        raise NotImplementedError("Sampling over HTTP is not supported yet.")
+        """Sample from the matching image samples and tag the result with the tag of `config`.
+
+        Raises:
+            ValueError: If the collection is not an image collection.
+            JobFailedError: If the job fails.
+        """
+        self._run_job(
+            path=f"/collections/{config.collection_id}/samples:runSampling",
+            body=SamplingBody(config=config, request=request, limit=limit),
+        )
 
     def sampling_by_ids(self, config: SamplingConfig, sample_ids: Sequence[UUID]) -> None:
         """Sample from samples by ID. Only the local transport supports it."""

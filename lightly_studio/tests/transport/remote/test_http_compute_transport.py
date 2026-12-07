@@ -15,10 +15,12 @@ from lightly_studio.api.app import app
 from lightly_studio.jobs import job_runner
 from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner
 from lightly_studio.jobs.job_function import JobInput, ProgressCallback
+from lightly_studio.models.collection import SampleType
+from lightly_studio.models.compute_job import SamplingBody
 from lightly_studio.models.evaluation_run import EvaluationTaskType
 from lightly_studio.models.evaluation_task import ClassificationEvaluationConfig, EvaluationTask
 from lightly_studio.models.sample_query import SampleQueryRequest
-from lightly_studio.sampling.sampling_config import SamplingConfig
+from lightly_studio.sampling.sampling_config import EmbeddingDiversityStrategy, SamplingConfig
 from lightly_studio.transport.remote.http_compute_transport import HttpComputeTransport
 from lightly_studio.transport.remote.http_job import JobFailedError
 from tests.helpers_resolvers import create_collection, create_embedding_model, create_tag
@@ -159,13 +161,45 @@ class TestHttpComputeTransport:
                 metadata_name=None,
             )
 
-    def test_sampling__not_implemented(self, transport: HttpComputeTransport) -> None:
-        with pytest.raises(NotImplementedError, match=r"^Sampling over HTTP"):
-            transport.sampling(config=_sampling_config(), request=SampleQueryRequest(), limit=None)
+    def test_sampling(
+        self, transport: HttpComputeTransport, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        collection_id = create_collection(session=db_session).collection_id
+        job_inputs: list[JobInput] = []
+
+        def sampling(job_input: JobInput, _report_progress: ProgressCallback) -> None:
+            job_inputs.append(job_input)
+
+        helpers.register_job(mocker=mocker, job_name="sampling", function=sampling)
+        config = _sampling_config(collection_id=collection_id)
+
+        transport.sampling(config=config, request=SampleQueryRequest(offset=2), limit=5)
+
+        assert len(job_inputs) == 1
+        assert job_inputs[0]["collection_id"] == str(collection_id)
+        assert SamplingBody.model_validate(job_inputs[0]) == SamplingBody(
+            config=config, request=SampleQueryRequest(offset=2), limit=5
+        )
+
+    def test_sampling__video_collection(
+        self, transport: HttpComputeTransport, db_session: Session
+    ) -> None:
+        collection_id = create_collection(
+            session=db_session, sample_type=SampleType.VIDEO
+        ).collection_id
+
+        with pytest.raises(ValueError, match=r"is not an image collection\.$"):
+            transport.sampling(
+                config=_sampling_config(collection_id=collection_id),
+                request=SampleQueryRequest(),
+                limit=None,
+            )
 
     def test_sampling_by_ids__not_implemented(self, transport: HttpComputeTransport) -> None:
         with pytest.raises(NotImplementedError, match=r"^Sampling by sample IDs"):
-            transport.sampling_by_ids(config=_sampling_config(), sample_ids=[uuid.uuid4()])
+            transport.sampling_by_ids(
+                config=_sampling_config(collection_id=uuid.uuid4()), sample_ids=[uuid.uuid4()]
+            )
 
     def test_evaluate__not_implemented(self, transport: HttpComputeTransport) -> None:
         task = EvaluationTask(
@@ -211,10 +245,10 @@ def _create_collection_with_query_tag(session: Session) -> uuid.UUID:
     return collection_id
 
 
-def _sampling_config() -> SamplingConfig:
+def _sampling_config(collection_id: uuid.UUID) -> SamplingConfig:
     return SamplingConfig(
-        collection_id=uuid.uuid4(),
+        collection_id=collection_id,
         n_samples_to_select=1,
         sampling_result_tag_name="selected",
-        strategies=[],
+        strategies=[EmbeddingDiversityStrategy()],
     )

@@ -13,6 +13,10 @@ class EmbeddingModelNotFoundError(ValueError):
     """Exception signaling that an embedding model of a collection has not been found."""
 
 
+class CollectionMismatchError(ValueError):
+    """Exception signaling that a request body is for another collection than the path."""
+
+
 class QueryExprError(Exception):
     """Exception raised when a query expression cannot be translated."""
 

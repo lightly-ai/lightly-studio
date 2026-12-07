@@ -4,6 +4,7 @@ from collections.abc import Callable
 from uuid import UUID, uuid4
 
 import pytest
+from pytest_mock import MockerFixture
 
 from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
@@ -21,6 +22,7 @@ from lightly_studio.resolvers import image_resolver, tag_resolver
 from lightly_studio.resolvers.image_filter import ImageFilter
 from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
 from lightly_studio.sampling.sampling_config import EmbeddingDiversityStrategy, SamplingConfig
+from lightly_studio.services import sampling_service
 from lightly_studio.transport.compute_transport import ComputeTransport
 from lightly_studio.transport.local.local_compute_transport import LocalComputeTransport
 from tests.api.routes.api.evaluation import helpers as evaluation_helpers
@@ -55,68 +57,22 @@ class TestLocalComputeTransport:
                 metadata_name=None,
             )
 
-    def test_sampling(self) -> None:
-        session = db_manager.persistent_session()
-        collection_id = create_collection(session=session).collection_id
-        embedding_model = create_embedding_model(
-            session=session, collection_id=collection_id, set_as_default=True
+    def test_sampling(self, mocker: MockerFixture) -> None:
+        sample_matching_images = mocker.patch.object(sampling_service, "sample_matching_images")
+        config = SamplingConfig(
+            collection_id=uuid4(),
+            n_samples_to_select=1,
+            sampling_result_tag_name="selected",
+            strategies=[EmbeddingDiversityStrategy()],
         )
-        images = create_samples_with_embeddings(
-            session=session,
-            collection_id=collection_id,
-            embedding_model_id=embedding_model.embedding_model_id,
-            images_and_embeddings=[
-                (ImageStub(path="a.jpg", width=10), [1.0, 0.0]),
-                (ImageStub(path="b.jpg", width=20), [0.0, 1.0]),
-            ],
-        )
-        narrow = IntegerExpr(
-            field=FieldRef(table="image", name="width"),
-            operator=OrdinalComparisonOperator.LT,
-            value=15,
-        )
+        request = SampleQueryRequest(offset=1)
         transport: ComputeTransport = LocalComputeTransport()
 
-        transport.sampling(
-            config=SamplingConfig(
-                collection_id=collection_id,
-                n_samples_to_select=1,
-                sampling_result_tag_name="selected",
-                strategies=[EmbeddingDiversityStrategy()],
-            ),
-            request=SampleQueryRequest(query_expr=QueryExpr(match_expr=narrow)),
-            limit=None,
-        )
+        transport.sampling(config=config, request=request, limit=2)
 
-        tag = tag_resolver.get_by_name(
-            session=session, tag_name="selected", collection_id=collection_id
+        sample_matching_images.assert_called_once_with(
+            session=db_manager.persistent_session(), config=config, request=request, limit=2
         )
-        assert tag is not None
-        selected_ids = image_resolver.get_sample_ids(
-            session=session,
-            collection_id=collection_id,
-            filters=ImageFilter(sample_filter=SampleFilter(tag_ids=[tag.tag_id])),
-        )
-        assert selected_ids == {images[0].sample_id}
-
-    def test_sampling__video_collection(self) -> None:
-        session = db_manager.persistent_session()
-        collection_id = create_collection(
-            session=session, sample_type=SampleType.VIDEO
-        ).collection_id
-        transport: ComputeTransport = LocalComputeTransport()
-
-        with pytest.raises(ValueError, match=r"is not an image collection"):
-            transport.sampling(
-                config=SamplingConfig(
-                    collection_id=collection_id,
-                    n_samples_to_select=1,
-                    sampling_result_tag_name="selected",
-                    strategies=[EmbeddingDiversityStrategy()],
-                ),
-                request=SampleQueryRequest(),
-                limit=None,
-            )
 
     def test_sampling_by_ids(self) -> None:
         session = db_manager.persistent_session()
@@ -155,22 +111,6 @@ class TestLocalComputeTransport:
             filters=ImageFilter(sample_filter=SampleFilter(tag_ids=[tag.tag_id])),
         )
         assert selected_ids == {images[1].sample_id}
-
-    def test_sampling__unknown_collection(self) -> None:
-        collection_id = uuid4()
-        transport: ComputeTransport = LocalComputeTransport()
-
-        with pytest.raises(ValueError, match=r"is not an image collection"):
-            transport.sampling(
-                config=SamplingConfig(
-                    collection_id=collection_id,
-                    n_samples_to_select=1,
-                    sampling_result_tag_name="selected",
-                    strategies=[EmbeddingDiversityStrategy()],
-                ),
-                request=SampleQueryRequest(),
-                limit=None,
-            )
 
     @pytest.mark.parametrize(
         ("sample_query", "limit", "sample_count"),
