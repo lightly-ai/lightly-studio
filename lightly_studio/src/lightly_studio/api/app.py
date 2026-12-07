@@ -130,6 +130,8 @@ def create_app(
             r"/images/sample/",
             r"/videos/media/",
             r"/frames/media/",
+            # Float32 vectors do not compress well.
+            r"/embeddings:query",
         ],
     )
 

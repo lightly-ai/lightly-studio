@@ -2,6 +2,31 @@ import { defineConfig } from 'vitest/config';
 import { loadEnv } from 'vite';
 import { sveltekit } from '@sveltejs/kit/vite';
 
+interface VendorChunk {
+    chunkName: string;
+    idPatterns: string[];
+}
+
+// The first chunk with a matching pattern gets the module, so the catch-all `vendor` is last.
+const VENDOR_CHUNKS: VendorChunk[] = [
+    // Keep the preload helper in the base vendor chunk to avoid circular initialization.
+    { chunkName: 'vendor', idPatterns: ['vite/preload-helper'] },
+    { chunkName: 'vendor-embedding-atlas', idPatterns: ['node_modules/embedding-atlas'] },
+    { chunkName: 'vendor-apache-arrow', idPatterns: ['node_modules/apache-arrow'] },
+    // Monaco has its own chunk to stay lazy. Only the dynamically imported QueryEditorPanel
+    // loads it, while posthog-js keeps the `vendor` chunk on every route.
+    { chunkName: 'vendor-monaco', idPatterns: ['node_modules/monaco-editor'] },
+    { chunkName: 'vendor-d3', idPatterns: ['node_modules/d3-'] },
+    { chunkName: 'vendor-echarts', idPatterns: ['node_modules/echarts', 'node_modules/zrender'] },
+    { chunkName: 'vendor-tanstack', idPatterns: ['node_modules/@tanstack'] },
+    {
+        chunkName: 'vendor-svelte-ui',
+        idPatterns: ['node_modules/svelte-', 'node_modules/bits-ui', 'node_modules/paneforge']
+    },
+    { chunkName: 'vendor-lodash', idPatterns: ['node_modules/lodash'] },
+    { chunkName: 'vendor', idPatterns: ['node_modules'] }
+];
+
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, process.cwd(), 'PUBLIC_');
     return {
@@ -22,55 +47,9 @@ export default defineConfig(({ mode }) => {
             rollupOptions: {
                 output: {
                     manualChunks(id) {
-                        // Keep the preload helper in the base vendor chunk to avoid circular initialization.
-                        if (id.includes('vite/preload-helper')) {
-                            return 'vendor';
-                        }
-                        // Split embedding-atlas into its own chunk
-                        if (id.includes('node_modules/embedding-atlas')) {
-                            return 'vendor-embedding-atlas';
-                        }
-                        // Split apache-arrow into its own chunk
-                        if (id.includes('node_modules/apache-arrow')) {
-                            return 'vendor-apache-arrow';
-                        }
-                        // Split monaco-editor into its own chunk so it stays lazy (only the
-                        // dynamically imported QueryEditorPanel pulls it) instead of riding the
-                        // eager `vendor` chunk that posthog-js keeps on every route.
-                        if (id.includes('node_modules/monaco-editor')) {
-                            return 'vendor-monaco';
-                        }
-                        // Split d3 libraries
-                        if (id.includes('node_modules/d3-')) {
-                            return 'vendor-d3';
-                        }
-                        // Split echarts (and its zrender rendering engine)
-                        if (
-                            id.includes('node_modules/echarts') ||
-                            id.includes('node_modules/zrender')
-                        ) {
-                            return 'vendor-echarts';
-                        }
-                        // Split tanstack query
-                        if (id.includes('node_modules/@tanstack')) {
-                            return 'vendor-tanstack';
-                        }
-                        // Split svelte ecosystem
-                        if (
-                            id.includes('node_modules/svelte-') ||
-                            id.includes('node_modules/bits-ui') ||
-                            id.includes('node_modules/paneforge')
-                        ) {
-                            return 'vendor-svelte-ui';
-                        }
-                        // Split lodash
-                        if (id.includes('node_modules/lodash')) {
-                            return 'vendor-lodash';
-                        }
-                        // Group other large vendor libraries
-                        if (id.includes('node_modules')) {
-                            return 'vendor';
-                        }
+                        return VENDOR_CHUNKS.find(({ idPatterns }) =>
+                            idPatterns.some((pattern) => id.includes(pattern))
+                        )?.chunkName;
                     }
                 }
             },

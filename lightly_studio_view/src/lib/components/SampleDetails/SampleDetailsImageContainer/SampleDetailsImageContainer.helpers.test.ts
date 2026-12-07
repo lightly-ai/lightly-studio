@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
     canClearSelectionOnCanvasClick,
     getDrawerLabel,
+    getEditablePolygon,
     isPanEnabled,
     reuseUnchangedAnnotations
 } from './SampleDetailsImageContainer.helpers';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
 
 const params = {
     isDrawing: false,
@@ -94,5 +96,41 @@ describe('canClearSelectionOnCanvasClick', () => {
         expect(
             canClearSelectionOnCanvasClick({ ...clearParams, isOnAnnotationDetailsView: true })
         ).toBe(false);
+    });
+});
+
+describe('getEditablePolygon', () => {
+    const polygon = {
+        sample_id: 'polygon',
+        annotation_type: 'polygon',
+        polygon_details: { x: 0, y: 0, width: 1, height: 1, polygons: [] }
+    } as unknown as AnnotationView;
+    const box = { sample_id: 'box', annotation_type: 'object_detection' } as AnnotationView;
+    const editParams = {
+        annotations: [polygon, box],
+        selectedId: 'polygon',
+        isEditingMode: true,
+        activeTool: 'cursor' as ToolbarStatus | undefined,
+        isOnAnnotationDetailsView: false,
+        isLocked: () => false
+    };
+
+    it('returns the selected polygon with the selection tool in Edit mode', () => {
+        expect(getEditablePolygon(editParams)).toBe(polygon);
+    });
+
+    it('returns nothing for a box, a locked polygon, the annotation details view and the Drag tool', () => {
+        expect(getEditablePolygon({ ...editParams, selectedId: 'box' })).toBeUndefined();
+        expect(getEditablePolygon({ ...editParams, isLocked: () => true })).toBeUndefined();
+        expect(
+            getEditablePolygon({ ...editParams, isOnAnnotationDetailsView: true })
+        ).toBeUndefined();
+        // The Drag tool, unlike a Space pan, interrupts no tool.
+        expect(getEditablePolygon({ ...editParams, activeTool: undefined })).toBeUndefined();
+    });
+
+    it('returns nothing outside Edit mode or for a selected ID that is not shown', () => {
+        expect(getEditablePolygon({ ...editParams, isEditingMode: false })).toBeUndefined();
+        expect(getEditablePolygon({ ...editParams, selectedId: 'hidden' })).toBeUndefined();
     });
 });
