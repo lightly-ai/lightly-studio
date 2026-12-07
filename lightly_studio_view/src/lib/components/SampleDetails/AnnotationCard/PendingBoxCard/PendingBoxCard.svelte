@@ -51,7 +51,7 @@
     <AnnotationCardFrame
         bbox={$request.bbox}
         {getLayer}
-        label="Annotation class for the new box"
+        label="Annotation class for the new annotation"
         testId="pending-box-card"
         onShow={focusSearch}
         onPointerDownOutside={handlePointerDownOutside}

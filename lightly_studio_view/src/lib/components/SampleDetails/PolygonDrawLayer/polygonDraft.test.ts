@@ -3,6 +3,7 @@ import type { PolygonPoint } from '$lib/utils';
 import {
     canClosePolygon,
     doesTraceClose,
+    isClosingClick,
     isOnFirstVertex,
     shouldAddTracePoint
 } from './polygonDraft';
@@ -35,6 +36,14 @@ describe('isOnFirstVertex', () => {
 
     it('is false without vertices', () => {
         expect(isOnFirstVertex([], [0, 0], 1)).toBe(false);
+    });
+});
+
+describe('isClosingClick', () => {
+    it('needs three vertices and a point on the first vertex', () => {
+        expect(isClosingClick(TRIANGLE, [4, 0], 2)).toBe(true);
+        expect(isClosingClick(TRIANGLE.slice(0, 2), [4, 0], 2)).toBe(false);
+        expect(isClosingClick(TRIANGLE, [50, 50], 2)).toBe(false);
     });
 });
 
