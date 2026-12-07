@@ -8,7 +8,7 @@
     } from '$lib/hooks';
     import { getColorByLabel, getPartsBox, isDeleteKey, type ImageBounds } from '$lib/utils';
     import { getPolygonDeleteEdit } from './getPolygonDeleteEdit';
-    import PolygonEdgeSplitHandle from './PolygonEdgeSplitHandle/PolygonEdgeSplitHandle.svelte';
+    import PolygonEdgeSplitHandles from './PolygonEdgeSplitHandles/PolygonEdgeSplitHandles.svelte';
     import PolygonPartFills from './PolygonPartFills/PolygonPartFills.svelte';
     import PolygonVertexHandles from './PolygonVertexHandles/PolygonVertexHandles.svelte';
     import { usePolygonDragPreview } from './usePolygonDragPreview.svelte';
@@ -114,23 +114,15 @@
         dragCallbacks={dragPreview.dragCallbacks}
         onSelectPart={editSelection.selectPart}
     />
-    {#each parts as part, partIndex (partIndex)}
-        {#if selectedPartIndex === null || partIndex === selectedPartIndex}
-            {#each part as start, edgeStartIndex (edgeStartIndex)}
-                <PolygonEdgeSplitHandle
-                    {start}
-                    end={part[(edgeStartIndex + 1) % part.length]}
-                    {partIndex}
-                    {edgeStartIndex}
-                    {scale}
-                    {colorStroke}
-                    {isInteractive}
-                    dragCallbacks={dragPreview.dragCallbacks}
-                    onInsertVertex={editSelection.selectVertex}
-                />
-            {/each}
-        {/if}
-    {/each}
+    <PolygonEdgeSplitHandles
+        {parts}
+        {selectedPartIndex}
+        {scale}
+        {colorStroke}
+        {isInteractive}
+        dragCallbacks={dragPreview.dragCallbacks}
+        onInsertVertex={editSelection.selectVertex}
+    />
     <PolygonVertexHandles
         {parts}
         {selectedPartIndex}
