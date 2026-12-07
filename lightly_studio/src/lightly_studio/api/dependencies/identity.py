@@ -13,10 +13,7 @@ from uuid import UUID
 
 from fastapi import Depends, Request
 
-_EMAIL_HEADER = "X-User-Email"
-_ROLE_HEADER = "X-User-Role"
-_USER_ID_HEADER = "X-User-Id"
-_USER_HEADERS = (_EMAIL_HEADER, _ROLE_HEADER, _USER_ID_HEADER)
+_USER_HEADERS = ("X-User-Email", "X-User-Role", "X-User-Id")
 
 
 class Role(str, Enum):
