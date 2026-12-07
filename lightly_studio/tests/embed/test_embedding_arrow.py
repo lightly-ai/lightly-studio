@@ -131,6 +131,16 @@ def test_read_stream__null_value_in_vector() -> None:
         embedding_arrow.read_stream(content=content, embedding_dimension=2)
 
 
+def test_read_stream__null_vector() -> None:
+    content = _stream(
+        sample_ids=pa.array([str(UUID(int=1)), str(UUID(int=2))]),
+        vectors=pa.array([[1.0], None], type=pa.list_(pa.float32(), 1)),
+    )
+
+    with pytest.raises(ValueError, match=r"must not have null values"):
+        embedding_arrow.read_stream(content=content, embedding_dimension=1)
+
+
 def test_read_stream__sample_id_not_uuid() -> None:
     content = _stream(
         sample_ids=pa.array(["cat"]),
