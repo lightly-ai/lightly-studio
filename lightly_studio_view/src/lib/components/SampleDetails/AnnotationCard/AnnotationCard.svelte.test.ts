@@ -296,6 +296,7 @@ describe('AnnotationCard', () => {
 
         expect(screen.getByTestId('annotation-card-hints')).toBeInTheDocument();
         expect(mocks.escape).not.toHaveBeenCalled();
+        expect(mocks.close).not.toHaveBeenCalled();
     });
 
     it('leaves letters to the shortcuts', async () => {
@@ -327,6 +328,7 @@ describe('AnnotationCard', () => {
 
             expect(screen.getByTestId('annotation-card-hints')).toBeInTheDocument();
             expect(mocks.escape).not.toHaveBeenCalled();
+            expect(mocks.close).not.toHaveBeenCalled();
         }
     );
 
