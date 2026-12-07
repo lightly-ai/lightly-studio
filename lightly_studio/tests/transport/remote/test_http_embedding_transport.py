@@ -11,6 +11,7 @@ from sqlmodel import Session
 
 from lightly_studio.embed import embedding_arrow
 from lightly_studio.errors import NotFoundError
+from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.resolvers import collection_embedding_model_resolver, sample_embedding_resolver
 from lightly_studio.transport.embedding_transport import EmbeddingTransport
 from lightly_studio.transport.remote import http_embedding_transport, http_requests
@@ -132,6 +133,25 @@ class TestHttpEmbeddingTransport:
                 embedding_model_name="my_model",
                 sample_ids=[uuid4()],
                 embeddings=np.ones((1, 2)),
+            )
+
+    def test_get__not_implemented(self, test_client: TestClient) -> None:
+        transport: EmbeddingTransport = HttpEmbeddingTransport(client=test_client)
+
+        with pytest.raises(NotImplementedError, match=r"not supported yet"):
+            transport.get(
+                collection_id=uuid4(),
+                embedding_model_name=None,
+                request=SampleQueryRequest(),
+                limit=None,
+            )
+
+    def test_get_by_sample_ids__not_implemented(self, test_client: TestClient) -> None:
+        transport: EmbeddingTransport = HttpEmbeddingTransport(client=test_client)
+
+        with pytest.raises(NotImplementedError, match=r"not supported"):
+            transport.get_by_sample_ids(
+                collection_id=uuid4(), embedding_model_name=None, sample_ids=[uuid4()]
             )
 
 
