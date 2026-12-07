@@ -30,12 +30,14 @@ class SampleSelection:
     Attributes:
         dataset_id: The dataset of the collection.
         matched_sample_ids: The samples that match the filter.
-        sample_ids_to_label: The matching samples that the annotation source does not
-            cover yet, sorted.
+        covered_sample_ids: The matching samples that the annotation source covers.
+        sample_ids_to_label: The matching samples to label, sorted. Without `relabel`, the
+            covered samples are not in the list.
     """
 
     dataset_id: UUID
     matched_sample_ids: set[UUID]
+    covered_sample_ids: set[UUID]
     sample_ids_to_label: list[UUID]
 
 
@@ -53,20 +55,24 @@ def select_samples(session: Session, request: AutoLabelRequest) -> SampleSelecti
     matched_sample_ids = _get_matched_sample_ids(
         session=session, collection=collection, context_filter=request.context_filter
     )
-    covered_sample_ids = _get_covered_sample_ids(
+    covered_sample_ids = matched_sample_ids & _get_covered_sample_ids(
         session=session,
         collection_id=request.collection_id,
         annotation_source=request.annotation_source,
     )
+    sample_ids_to_label = (
+        matched_sample_ids if request.relabel else matched_sample_ids - covered_sample_ids
+    )
     return SampleSelection(
         dataset_id=collection.dataset_id,
         matched_sample_ids=matched_sample_ids,
-        sample_ids_to_label=sorted(matched_sample_ids - covered_sample_ids),
+        covered_sample_ids=covered_sample_ids,
+        sample_ids_to_label=sorted(sample_ids_to_label),
     )
 
 
 def estimate_auto_label(session: Session, request: AutoLabelRequest) -> AutoLabelEstimate:
-    """Return the number of samples that the request labels and skips.
+    """Return the number of matching, covered and to-be-labeled samples of the request.
 
     Raises:
         NotFoundError: If the collection does not exist.
@@ -74,11 +80,10 @@ def estimate_auto_label(session: Session, request: AutoLabelRequest) -> AutoLabe
             does not fit the collection.
     """
     selection = select_samples(session=session, request=request)
-    samples_to_label = len(selection.sample_ids_to_label)
     return AutoLabelEstimate(
         matched_samples=len(selection.matched_sample_ids),
-        skipped_samples=len(selection.matched_sample_ids) - samples_to_label,
-        samples_to_label=samples_to_label,
+        covered_samples=len(selection.covered_sample_ids),
+        samples_to_label=len(selection.sample_ids_to_label),
     )
 
 

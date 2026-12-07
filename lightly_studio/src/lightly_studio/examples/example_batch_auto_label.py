@@ -1,13 +1,14 @@
-"""Example of auto-labeling a full dataset with your own model and with SAM3.
+"""Example of auto-labeling a full dataset with your own model.
 
-The script labels all images with a LightlyTrain model, labels the first images again with
-SAM3 text prompts, and starts the GUI. Each run saves its annotations in its own annotation
-source. Run the script again on the same database and the covered images are skipped.
+The script labels all images with a LightlyTrain model and starts the GUI. The annotations
+are in the annotation source with the name of the model. Run the script again on the same
+database and the covered images are skipped. Use `relabel=True` to label them again.
 
-You can also start auto-labeling in the GUI: open the menu and select "Auto-label".
+To label with SAM3, start auto-labeling in the GUI (menu > "Auto-label"), or remove the
+comment marks from the SAM3 call below. Each SAM3 call is one paid request for each image
+and prompt.
 
-SAM3 needs the same setup as SAM3 assisted labeling in the GUI. Install LightlyTrain to
-run the example:
+Install LightlyTrain to run the example:
 
     pip install lightly-train lightly-studio
 """
@@ -21,12 +22,10 @@ from lightly_studio.database import db_manager
 from lightly_studio.examples.example_labeling_model import LightlyTrainLabelingModel
 
 MODEL = "ltdetrv2-s-coco"
-SAM3_PROMPTS = ["person", "car"]
-SAM3_SAMPLE_COUNT = 20
 
 
 def main() -> None:
-    """Create the dataset, auto-label it twice and start the GUI."""
+    """Create the dataset, auto-label it with the model and start the GUI."""
     env = Env()
     env.read_env()
 
@@ -38,11 +37,12 @@ def main() -> None:
     model_result = dataset.auto_label(model_id=MODEL, threshold=0.5)
     print(f"{MODEL}: {model_result}")
 
-    first_sample_ids = [sample.sample_id for sample in dataset.slice(limit=SAM3_SAMPLE_COUNT)]
-    sam3_result = dataset.auto_label_with_sam3(
-        prompts=SAM3_PROMPTS, sample_ids=first_sample_ids, threshold=0.5
-    )
-    print(f"SAM3: {sam3_result}")
+    # SAM3 costs one request for each image and prompt, so the call is off by default.
+    # first_sample_ids = [sample.sample_id for sample in dataset.slice(limit=20)]
+    # sam3_result = dataset.auto_label_with_sam3(
+    #     prompts=["person", "car"], sample_ids=first_sample_ids, relabel=True
+    # )
+    # print(f"SAM3: {sam3_result}")
 
     ls.start_gui()
 

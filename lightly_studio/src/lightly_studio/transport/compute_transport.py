@@ -145,16 +145,20 @@ class ComputeTransport(Protocol):
         labeler: Labeler,
         annotation_source: str,
         sample_ids: Sequence[UUID] | None,
+        relabel: bool,
     ) -> AutoLabelResult:
         """Label the samples and save the annotations in the annotation source.
 
-        The samples that the annotation source already covers are skipped.
+        The samples that the annotation source already covers are skipped, unless `relabel`
+        is True.
 
         Args:
             collection_id: The ID of the collection.
             labeler: The model that labels the samples.
             annotation_source: The annotation source of the new annotations.
             sample_ids: The samples to label. None labels all samples of the collection.
+            relabel: True labels the covered samples again and replaces their annotations
+                in the annotation source.
 
         Raises:
             NotFoundError: If the collection or the labeling model does not exist.

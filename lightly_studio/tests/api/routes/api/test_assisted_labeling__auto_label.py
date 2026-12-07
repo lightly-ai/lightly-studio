@@ -56,7 +56,7 @@ def test_estimate_auto_label(test_client: TestClient, db_session: Session) -> No
     )
 
     assert response.status_code == HTTP_STATUS_OK
-    assert response.json() == {"matched_samples": 1, "skipped_samples": 0, "samples_to_label": 1}
+    assert response.json() == {"matched_samples": 1, "covered_samples": 0, "samples_to_label": 1}
 
 
 def test_estimate_auto_label__videos_not_supported(
@@ -105,6 +105,7 @@ def test_start_auto_label(
                     "threshold": 0.4,
                     "class_names": None,
                 },
+                "relabel": False,
             },
         )
     ]

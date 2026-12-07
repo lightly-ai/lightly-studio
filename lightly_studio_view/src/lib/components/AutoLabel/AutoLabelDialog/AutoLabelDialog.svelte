@@ -1,16 +1,12 @@
 <script lang="ts">
     import type { AutoLabelEstimate, LabelingModelView } from '$lib/api/lightly_studio_local';
-    import { Select } from '$lib/components/Select';
     import { Button } from '$lib/components/ui/button';
     import * as Dialog from '$lib/components/ui/dialog';
     import { Input } from '$lib/components/ui/input';
-    import {
-        describeModel,
-        getDefaultAnnotationSource,
-        SAM3_CHOICE,
-        type AutoLabelFormValues
-    } from '../autoLabelForm';
+    import { getDefaultAnnotationSource, type AutoLabelFormValues } from '../autoLabelForm';
     import AutoLabelOptions from './AutoLabelOptions.svelte';
+    import CoveredSamplesNotice from './CoveredSamplesNotice.svelte';
+    import ModelSelect from './ModelSelect.svelte';
 
     interface Props {
         values: AutoLabelFormValues;
@@ -38,14 +34,10 @@
         onClose
     }: Props = $props();
 
-    const modelItems = $derived([
-        { value: SAM3_CHOICE, label: 'SAM3 · text prompts', disabled: !!sam3DisabledReason },
-        ...models.map((model) => ({ value: model.id, label: describeModel(model) }))
-    ]);
-
     function selectModel(choice: string) {
         values.choice = choice;
         values.annotationSource = getDefaultAnnotationSource(choice);
+        values.relabel = false;
     }
 
     function submit(event: SubmitEvent) {
@@ -65,23 +57,24 @@
         </Dialog.Header>
         <form onsubmit={submit} novalidate class="space-y-4">
             <fieldset disabled={pending} class="space-y-3">
-                <div class="space-y-1 text-sm">
-                    Model
-                    <Select items={modelItems} value={values.choice} onValueChange={selectModel} />
-                    {#if values.choice === SAM3_CHOICE && sam3DisabledReason}
-                        <p class="text-muted-foreground">{sam3DisabledReason}</p>
-                    {/if}
-                </div>
+                <ModelSelect
+                    choice={values.choice}
+                    {models}
+                    {sam3DisabledReason}
+                    onSelect={selectModel}
+                />
                 <AutoLabelOptions bind:values />
                 <label class="block space-y-1 text-sm">
                     Annotation source
                     <Input bind:value={values.annotationSource} data-testid="auto-label-source" />
                 </label>
-                {#if estimate && estimate.skipped_samples > 0}
-                    <p class="text-sm text-muted-foreground">
-                        {estimate.skipped_samples}
-                        {sampleNoun} already labeled in this annotation source are skipped.
-                    </p>
+                {#if estimate && estimate.covered_samples > 0}
+                    <CoveredSamplesNotice
+                        coveredSamples={estimate.covered_samples}
+                        {sampleNoun}
+                        annotationSource={values.annotationSource}
+                        bind:relabel={values.relabel}
+                    />
                 {/if}
             </fieldset>
             {#if error}

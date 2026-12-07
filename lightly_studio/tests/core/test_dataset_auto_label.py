@@ -50,3 +50,30 @@ def test_auto_label_with_sam3(mocker: MockerFixture) -> None:
         for annotation in sample.annotations
         if annotation.annotation_source == "sam3"
     ) == sorted(image.sample_id for image in images)
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_auto_label_with_sam3__relabel(mocker: MockerFixture) -> None:
+    dataset = ImageDataset.create(name="test_dataset")
+    create_images(
+        db_session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        images=[ImageStub(path="a.jpg", width=WIDTH, height=HEIGHT)],
+    )
+    mask = np.zeros((HEIGHT, WIDTH), dtype=np.bool_)
+    mask[0, 0] = True
+    mocker.patch.object(
+        fal_sam3_provider,
+        "get_provider",
+        return_value=StubProvider(predictions=[Prediction(mask=mask, score=0.75)]),
+    )
+    dataset.auto_label_with_sam3(prompts=["cat"])
+
+    result = dataset.auto_label_with_sam3(prompts=["cat"], relabel=True)
+
+    assert result == AutoLabelResult(
+        labeled_samples=1, failed_samples=0, skipped_samples=0, created_annotations=1
+    )
+    assert [
+        annotation.annotation_source for sample in dataset for annotation in sample.annotations
+    ] == ["sam3"]

@@ -15,6 +15,8 @@ export interface AutoLabelFormValues {
     maxInstances: number;
     boxesOnly: boolean;
     annotationSource: string;
+    /** Label the samples that the annotation source covers again and replace their annotations. */
+    relabel: boolean;
 }
 
 export function createDefaultValues(choice: string, prompts: string[]): AutoLabelFormValues {
@@ -25,7 +27,8 @@ export function createDefaultValues(choice: string, prompts: string[]): AutoLabe
         classNames: '',
         maxInstances: DEFAULT_MAX_INSTANCES,
         boxesOnly: false,
-        annotationSource: getDefaultAnnotationSource(choice)
+        annotationSource: getDefaultAnnotationSource(choice),
+        relabel: false
     };
 }
 

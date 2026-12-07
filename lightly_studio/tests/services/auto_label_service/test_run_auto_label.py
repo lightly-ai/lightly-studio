@@ -16,7 +16,12 @@ from lightly_studio.assisted_labeling.labeling_model_registry import LabelingMod
 from lightly_studio.assisted_labeling.provider import Prediction, ProviderError
 from lightly_studio.database import db_manager
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable, AnnotationType
-from lightly_studio.models.auto_label import AutoLabelResult, ModelLabeler, Sam3Labeler
+from lightly_studio.models.auto_label import (
+    AutoLabelEstimate,
+    AutoLabelResult,
+    ModelLabeler,
+    Sam3Labeler,
+)
 from lightly_studio.models.auto_label_request import AutoLabelRequest
 from lightly_studio.resolvers import annotation_resolver
 from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
@@ -228,6 +233,86 @@ def test_run_auto_label__failed_samples_stay_uncovered(
 
 
 @pytest.mark.usefixtures("shared_session")
+def test_run_auto_label__relabel_replaces_annotations_of_source(
+    db_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    collection_id, [sample_id] = _create_images(session=db_session, tmp_path=tmp_path, count=1)
+    mask = np.zeros((HEIGHT, WIDTH), dtype=np.bool_)
+    mask[0, 1:3] = True
+    provider = StubProvider(predictions=[Prediction(mask=mask, score=0.75)])
+    mocker.patch.object(fal_sam3_provider, "get_provider", return_value=provider)
+    _run_sam3(collection_id=collection_id, prompts=["cat", "dog"], relabel=False)
+
+    result = _run_sam3(collection_id=collection_id, prompts=["bird"], relabel=True)
+
+    assert result == AutoLabelResult(
+        labeled_samples=1, failed_samples=0, skipped_samples=0, created_annotations=1
+    )
+    annotations = _get_annotations(
+        session=db_session, collection_id=collection_id, annotation_source="sam3"
+    )
+    assert [
+        (a.parent_sample_id, a.annotation_label.annotation_label_name) for a in annotations
+    ] == [(sample_id, "bird")]
+
+
+@pytest.mark.usefixtures("shared_session")
+def test_run_auto_label__relabel_keeps_annotations_of_failed_samples(
+    db_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    collection_id, _ = _create_images(session=db_session, tmp_path=tmp_path, count=1)
+    mask = np.zeros((HEIGHT, WIDTH), dtype=np.bool_)
+    mask[0, 1:3] = True
+    mocker.patch.object(
+        fal_sam3_provider,
+        "get_provider",
+        return_value=StubProvider(predictions=[Prediction(mask=mask, score=0.75)]),
+    )
+    _run_sam3(collection_id=collection_id, prompts=["cat"], relabel=False)
+    mocker.patch.object(
+        fal_sam3_provider,
+        "get_provider",
+        return_value=StubProvider(error=ProviderError("SAM3 failed.")),
+    )
+
+    result = _run_sam3(collection_id=collection_id, prompts=["bird"], relabel=True)
+
+    assert result.failed_samples == 1
+    annotations = _get_annotations(
+        session=db_session, collection_id=collection_id, annotation_source="sam3"
+    )
+    assert [a.annotation_label.annotation_label_name for a in annotations] == ["cat"]
+
+
+@pytest.mark.usefixtures("shared_session")
+@pytest.mark.parametrize(("relabel", "samples_to_label"), [(False, 1), (True, 2)])
+def test_estimate_auto_label__covered_samples(
+    db_session: Session,
+    tmp_path: Path,
+    model_registry: LabelingModelRegistry,
+    relabel: bool,
+    samples_to_label: int,
+) -> None:
+    collection_id, sample_ids = _create_images(session=db_session, tmp_path=tmp_path, count=2)
+    model_registry.register(model=StubLabelingModel(model_id="detector", class_names=["cat"]))
+    _run_model(collection_id=collection_id, annotation_source="detector", sample_ids=sample_ids[:1])
+
+    estimate = auto_label_service.estimate_auto_label(
+        session=db_session,
+        request=AutoLabelRequest(
+            collection_id=collection_id,
+            annotation_source="detector",
+            labeler=ModelLabeler(model_id="detector"),
+            relabel=relabel,
+        ),
+    )
+
+    assert estimate == AutoLabelEstimate(
+        matched_samples=2, covered_samples=1, samples_to_label=samples_to_label
+    )
+
+
+@pytest.mark.usefixtures("shared_session")
 def test_run_auto_label__model_task_instance_segmentation(
     db_session: Session, tmp_path: Path, model_registry: LabelingModelRegistry
 ) -> None:
@@ -285,6 +370,18 @@ def _run_model(
             context_filter=None if sample_ids is None else SampleFilter(sample_ids=sample_ids),
             annotation_source=annotation_source,
             labeler=ModelLabeler(model_id=model_id, threshold=0.5),
+        ),
+        report_progress=_ignore_progress,
+    )
+
+
+def _run_sam3(collection_id: UUID, prompts: list[str], relabel: bool) -> AutoLabelResult:
+    return auto_label_service.run_auto_label(
+        request=AutoLabelRequest(
+            collection_id=collection_id,
+            annotation_source="sam3",
+            labeler=Sam3Labeler(prompts=prompts, threshold=0.5),
+            relabel=relabel,
         ),
         report_progress=_ignore_progress,
     )

@@ -8,7 +8,7 @@ const defaultProps = {
     models: [],
     sam3DisabledReason: null,
     sampleNoun: 'images',
-    estimate: { matched_samples: 12, skipped_samples: 4, samples_to_label: 8 },
+    estimate: { matched_samples: 12, covered_samples: 4, samples_to_label: 8 },
     canStart: true,
     pending: false,
     onStart: vi.fn(),
@@ -21,7 +21,7 @@ describe('AutoLabelDialog', () => {
         render(AutoLabelDialog, { ...defaultProps, onStart });
 
         expect(screen.getByText(/Label the 12 images/)).toBeInTheDocument();
-        expect(screen.getByText(/4 images already labeled/)).toBeInTheDocument();
+        expect(screen.getByText(/4 images are already labeled/)).toBeInTheDocument();
         expect(screen.getByTestId('auto-label-prompts')).toHaveValue('car');
         await fireEvent.click(screen.getByRole('button', { name: 'Start: 8 images' }));
         expect(onStart).toHaveBeenCalledOnce();
@@ -43,5 +43,24 @@ describe('AutoLabelDialog', () => {
         expect(screen.queryByTestId('auto-label-prompts')).not.toBeInTheDocument();
         expect(screen.getByLabelText('Annotation classes to keep (optional)')).toBeInTheDocument();
         expect(screen.getByTestId('auto-label-source')).toHaveValue('detector');
+    });
+
+    it('turns on relabeling of the covered samples', async () => {
+        const values = $state(createDefaultValues(SAM3_CHOICE, ['car']));
+        render(AutoLabelDialog, { ...defaultProps, values });
+
+        await fireEvent.click(screen.getByTestId('auto-label-relabel'));
+
+        expect(values.relabel).toBe(true);
+        expect(screen.getByText(/They are labeled again/)).toBeInTheDocument();
+    });
+
+    it('hides the relabel option if no sample is covered', () => {
+        render(AutoLabelDialog, {
+            ...defaultProps,
+            estimate: { matched_samples: 12, covered_samples: 0, samples_to_label: 12 }
+        });
+
+        expect(screen.queryByTestId('auto-label-covered')).not.toBeInTheDocument();
     });
 });

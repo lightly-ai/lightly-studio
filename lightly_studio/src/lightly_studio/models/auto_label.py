@@ -70,12 +70,12 @@ class AutoLabelEstimate(BaseModel):
 
     Attributes:
         matched_samples: The samples that match the filter.
-        skipped_samples: The matching samples that the annotation source already covers.
+        covered_samples: The matching samples that the annotation source already covers.
         samples_to_label: The matching samples that the request labels.
     """
 
     matched_samples: int
-    skipped_samples: int
+    covered_samples: int
     samples_to_label: int
 
 
@@ -96,7 +96,7 @@ class AutoLabelResult(BaseModel):
         labeled_samples: The samples that the job labeled, also the samples without results.
         failed_samples: The samples that the model could not label. They stay uncovered,
             so a new run with the same annotation source tries them again.
-        skipped_samples: The samples that the annotation source already covered.
+        skipped_samples: The covered samples that the job did not label again.
         created_annotations: The number of new annotations.
     """
 

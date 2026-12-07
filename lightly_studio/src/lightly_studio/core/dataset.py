@@ -302,20 +302,22 @@ class Dataset(Generic[T], ABC):
             },
         )
 
-    def auto_label(
+    def auto_label(  # noqa: PLR0913
         self,
         model_id: str,
         annotation_source: str | None = None,
         threshold: float = DEFAULT_MODEL_THRESHOLD,
         class_names: Sequence[str] | None = None,
         sample_ids: Sequence[UUID] | None = None,
+        relabel: bool = False,
     ) -> AutoLabelResult:
         """Label the images or video frames with a labeling model and save the annotations.
 
         Register the model first with `ls.register_labeling_model` or
         `ls.register_remote_labeling_model`. The model gets the images in batches through
         `LabelingModel.predict_batch`. If the annotation source exists, the samples that it
-        already covers are skipped, so a second call continues a stopped run.
+        already covers are skipped, so a second call continues a stopped run. Set `relabel` to
+        label them again.
 
         Args:
             model_id: The ID of the labeling model.
@@ -324,6 +326,8 @@ class Dataset(Generic[T], ABC):
             threshold: Minimum confidence score of an annotation, from 0 to 1.
             class_names: The annotation classes to keep. None keeps all classes.
             sample_ids: The samples to label. None labels all samples of the dataset.
+            relabel: True labels the covered samples again and replaces their annotations in
+                the annotation source.
 
         Returns:
             The number of labeled, failed and skipped samples and of new annotations.
@@ -344,6 +348,7 @@ class Dataset(Generic[T], ABC):
             labeler=labeler,
             annotation_source=annotation_source or model_id,
             sample_ids=sample_ids,
+            relabel=relabel,
         )
 
     def auto_label_with_sam3(  # noqa: PLR0913
@@ -354,12 +359,13 @@ class Dataset(Generic[T], ABC):
         max_instances: int = DEFAULT_MAX_INSTANCES,
         boxes_only: bool = False,
         sample_ids: Sequence[UUID] | None = None,
+        relabel: bool = False,
     ) -> AutoLabelResult:
         """Label the images or video frames with SAM3 text prompts and save the annotations.
 
         SAM3 finds all instances of each prompt. The prompt is the annotation class of its
         annotations. If the annotation source exists, the samples that it already covers are
-        skipped.
+        skipped. Set `relabel` to label them again, for example with other prompts.
 
         Args:
             prompts: The text prompts, for example `["car", "person"]`.
@@ -368,6 +374,8 @@ class Dataset(Generic[T], ABC):
             max_instances: Maximum number of annotations for each prompt and sample.
             boxes_only: True saves bounding boxes, False saves segmentation masks.
             sample_ids: The samples to label. None labels all samples of the dataset.
+            relabel: True labels the covered samples again and replaces their annotations in
+                the annotation source.
 
         Returns:
             The number of labeled, failed and skipped samples and of new annotations.
@@ -383,6 +391,7 @@ class Dataset(Generic[T], ABC):
             labeler=labeler,
             annotation_source=annotation_source,
             sample_ids=sample_ids,
+            relabel=relabel,
         )
 
     @contextlib.contextmanager

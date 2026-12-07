@@ -24,7 +24,12 @@ from lightly_studio.jobs.job_function import ProgressCallback
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
 from lightly_studio.models.auto_label import AutoLabelResult, ModelLabeler, Sam3Labeler
 from lightly_studio.models.auto_label_request import AutoLabelRequest
-from lightly_studio.resolvers import annotation_label_resolver, labeling_model_resolver
+from lightly_studio.resolvers import (
+    annotation_label_resolver,
+    annotation_resolver,
+    collection_resolver,
+    labeling_model_resolver,
+)
 from lightly_studio.services import annotations_service, assisted_labeling_service
 from lightly_studio.services.auto_label_service import select_samples
 from lightly_studio.services.auto_label_service.chunk_labelers import (
@@ -59,8 +64,9 @@ class _ChunkCounts:
 def run_auto_label(request: AutoLabelRequest, report_progress: ProgressCallback) -> AutoLabelResult:
     """Label the matching samples that the annotation source does not cover yet.
 
-    Each chunk of samples is saved before the next chunk starts. A sample that the model
-    cannot label stays uncovered.
+    With `request.relabel`, also label the covered samples again and replace their annotations
+    in the annotation source. Each chunk of samples is saved before the next chunk starts. A
+    sample that the model cannot label keeps its state: uncovered, or its old annotations.
 
     Args:
         request: The auto-labeling request.
@@ -149,6 +155,12 @@ def _label_chunk(
     created_annotations = 0
     if labeled_images:
         with db_manager.session() as session:
+            if request.relabel:
+                _delete_source_annotations(
+                    session=session,
+                    request=request,
+                    sample_ids=[image.sample_id for image, _ in labeled_images],
+                )
             created_annotations = _save(
                 session=session,
                 request=request,
@@ -209,6 +221,28 @@ def _save(
         covered_sample_ids=[image.sample_id for image, _ in labeled_images],
     )
     return len(annotation_ids)
+
+
+def _delete_source_annotations(
+    session: Session, request: AutoLabelRequest, sample_ids: Sequence[UUID]
+) -> None:
+    """Delete the annotations of the annotation source on the samples."""
+    source = collection_resolver.get_annotation_source_by_name(
+        session=session,
+        dataset_collection_id=request.collection_id,
+        name=request.annotation_source,
+    )
+    if source is None:
+        return
+    annotations = annotation_resolver.get_all_by_parent_sample_ids_and_annotation_collection_id(
+        session=session,
+        parent_sample_ids=sample_ids,
+        annotation_collection_id=source.collection_id,
+    )
+    if annotations:
+        annotations_service.delete_annotations(
+            session=session, annotation_ids=[annotation.sample_id for annotation in annotations]
+        )
 
 
 def _to_annotation_create(

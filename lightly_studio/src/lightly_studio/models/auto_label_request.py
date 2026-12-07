@@ -20,8 +20,10 @@ class AutoLabelRequest(BaseModel):
         collection_id: The collection of the samples. It must have images or video frames.
         context_filter: The filter of the samples. None selects all samples.
         annotation_source: The annotation source of the new annotations. If it exists, the
-            samples that it already covers are skipped.
+            samples that it already covers are skipped, unless `relabel` is True.
         labeler: The model that labels the samples.
+        relabel: True labels the covered samples again and replaces their annotations in the
+            annotation source.
     """
 
     collection_id: UUID
@@ -33,3 +35,4 @@ class AutoLabelRequest(BaseModel):
         ),
     ]
     labeler: Labeler
+    relabel: bool = False

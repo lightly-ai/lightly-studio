@@ -151,6 +151,7 @@ class LocalComputeTransport:
         labeler: Labeler,
         annotation_source: str,
         sample_ids: Sequence[UUID] | None,
+        relabel: bool,
     ) -> AutoLabelResult:
         """Label the samples in this process and show the progress."""
         request = AutoLabelRequest(
@@ -160,6 +161,7 @@ class LocalComputeTransport:
             else SampleFilter(sample_ids=list(sample_ids)),
             annotation_source=annotation_source,
             labeler=labeler,
+            relabel=relabel,
         )
         with tqdm(unit="sample", desc="Auto-labeling") as progress_bar:
 

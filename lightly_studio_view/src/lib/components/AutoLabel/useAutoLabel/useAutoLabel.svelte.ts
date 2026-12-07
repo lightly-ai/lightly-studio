@@ -118,6 +118,7 @@ function buildRequest(
         collection_id: collectionId,
         context_filter: contextFilter,
         annotation_source: annotationSource,
-        labeler
+        labeler,
+        relabel: values.relabel
     };
 }
