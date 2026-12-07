@@ -1,21 +1,26 @@
-import { AnnotationType, type ImageView } from '$lib/api/lightly_studio_local';
+import { AnnotationType, type ImageView, type ImageViewTag } from '$lib/api/lightly_studio_local';
 import {
     getSampleClassificationPills,
     getSourceName
 } from '$lib/components/SampleClassificationPills/getSampleClassificationPills';
 import type { CustomColor } from '$lib/hooks/useCustomLabelColors';
 import {
+    formatMetadataValue,
     getDefaultColor,
     getReadableTextColor,
     hexToRgb,
+    metadataTileField,
     parseTileField,
+    tagTileField,
     TILE_FIELD_CLASSES,
     TILE_FIELD_CLASSIFICATIONS,
     TILE_FIELD_PREFIX,
+    TILE_FIELD_TAGS,
     type TileFieldId,
     type TileFieldKind
 } from '$lib/utils';
 import { getColorPair } from '$lib/utils/getColorPair';
+import { uniqBy } from 'lodash-es';
 
 export interface TileChip {
     id: string;
@@ -33,8 +38,10 @@ export interface TileChip {
     textColor?: string;
 }
 
+type TileTag = Pick<ImageViewTag, 'tag_id' | 'name'>;
+
 type CustomColors = Record<string, CustomColor | undefined>;
-type ImageSample = Pick<ImageView, 'annotations'>;
+type ImageSample = Pick<ImageView, 'annotations' | 'tags' | 'metadata_dict'>;
 
 interface ImageTileChipContext {
     sample: ImageSample;
@@ -52,14 +59,16 @@ interface GetImageTileChipsParams extends ImageTileChipContext {
     fields: TileFieldId[];
 }
 
-/** Chips for an image tile: one per class or class of a source. */
+/** Chips for an image tile: one per tag, class, class of a source, or metadata value. */
 export const getImageTileChips = ({ fields, ...context }: GetImageTileChipsParams): TileChip[] => {
     const parsedFields = fields.map(parseTileField);
-    return Object.entries(FIELD_CHIPS).flatMap(([prefix, getChips]) =>
+    const chips = Object.entries(FIELD_CHIPS).flatMap(([prefix, getChips]) =>
         parsedFields
             .filter((field) => field.prefix === prefix)
             .flatMap((field) => getChips(field.key, context))
     );
+    // "All tags" and a single tag field can both give the same tag; it shows once.
+    return uniqBy(chips, 'id');
 };
 
 type FieldChipsHandler = (key: string, context: ImageTileChipContext) => TileChip[];
@@ -147,11 +156,32 @@ const sourceChips = (
     }));
 };
 
+const tagChip = (tag: TileTag): TileChip => ({
+    id: tagTileField(tag.tag_id),
+    kind: 'tag',
+    text: tag.name,
+    title: `Tag: ${tag.name}`,
+    color: getDefaultColor(tag.name, 1).color
+});
+
+const metadataChips = (key: string, metadata: ImageView['metadata_dict']): TileChip[] => {
+    const data = metadata?.data ?? {};
+    if (!Object.hasOwn(data, key) || data[key] == null) return [];
+    const text = formatMetadataValue(data[key]);
+    return [
+        { id: metadataTileField(key), kind: 'metadata', label: key, text, title: `${key}: ${text}` }
+    ];
+};
+
 // A field without a value draws no chip, so tiles without the field stay clean. Chips stack in the
 // order of these keys, whatever the order the fields were ticked in. Unknown fields and the
 // filename draw no chip.
 const FIELD_CHIPS: Record<string, FieldChipsHandler> = {
     [TILE_FIELD_CLASSIFICATIONS]: (_key, context) => classificationChips(context),
     [TILE_FIELD_CLASSES]: (_key, context) => classChips(context),
-    [TILE_FIELD_PREFIX.source]: sourceChips
+    [TILE_FIELD_PREFIX.source]: sourceChips,
+    [TILE_FIELD_TAGS]: (_key, { sample }) => sample.tags.map(tagChip),
+    [TILE_FIELD_PREFIX.tag]: (tagId, { sample }) =>
+        sample.tags.filter((tag) => tag.tag_id === tagId).map(tagChip),
+    [TILE_FIELD_PREFIX.metadata]: (key, { sample }) => metadataChips(key, sample.metadata_dict)
 };

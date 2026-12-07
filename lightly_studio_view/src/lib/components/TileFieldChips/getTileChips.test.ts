@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getDefaultColor, type TileFieldId } from '$lib/utils';
 import { getImageTileChips } from './getTileChips';
 
 type GetImageTileChipsParams = Parameters<typeof getImageTileChips>[0];
@@ -16,7 +17,12 @@ const sample = {
         annotation('car', 'gt'),
         annotation('car', 'pred'),
         annotation('cat', 'gt', 'classification')
-    ]
+    ],
+    tags: [
+        { tag_id: 't1', name: 'checked' },
+        { tag_id: 't3', name: 'fixed' }
+    ],
+    metadata_dict: { data: { camera: 'cam_03', lens: null, count: 0, night: false, gain: 1.23456 } }
 } as unknown as GetImageTileChipsParams['sample'];
 
 const defaultParams: GetImageTileChipsParams = {
@@ -29,6 +35,43 @@ const defaultParams: GetImageTileChipsParams = {
 };
 
 describe('getImageTileChips', () => {
+    it('gives one tag chip per tag for the tags field, in the default tag color', () => {
+        const chips = getImageTileChips({ ...defaultParams, fields: ['tags'] });
+        expect(chips.map((chip) => [chip.kind, chip.text])).toEqual([
+            ['tag', 'checked'],
+            ['tag', 'fixed']
+        ]);
+        expect(chips[0].color).toBe(getDefaultColor('checked', 1).color);
+    });
+
+    it('gives a chip for a single tag the image has, and nothing for one it lacks', () => {
+        const chips = getImageTileChips({ ...defaultParams, fields: ['tag:t3', 'tag:t2'] });
+        expect(chips.map((chip) => chip.text)).toEqual(['fixed']);
+    });
+
+    it('gives one chip for a tag ticked as all tags and as a single tag', () => {
+        const chips = getImageTileChips({ ...defaultParams, fields: ['tags', 'tag:t1'] });
+        expect(chips.map((chip) => chip.id)).toEqual(['tag:t1', 'tag:t3']);
+    });
+
+    it('gives the metadata key as label and the value as text', () => {
+        const [chip] = getImageTileChips({ ...defaultParams, fields: ['metadata:camera'] });
+        expect(chip).toMatchObject({ kind: 'metadata', label: 'camera', text: 'cam_03' });
+    });
+
+    it('formats zero, false and floats like the metadata filters do', () => {
+        const chips = getImageTileChips({
+            ...defaultParams,
+            fields: ['metadata:count', 'metadata:night', 'metadata:gain']
+        });
+        expect(chips.map((chip) => chip.text)).toEqual(['0', 'false', '1.235']);
+    });
+
+    it('gives nothing for missing or null metadata', () => {
+        const fields: TileFieldId[] = ['metadata:other', 'metadata:lens', 'metadata:constructor'];
+        expect(getImageTileChips({ ...defaultParams, fields })).toEqual([]);
+    });
+
     it('gives nothing for the filename, which is a bar of its own', () => {
         expect(getImageTileChips({ ...defaultParams, fields: ['filename'] })).toEqual([]);
     });
@@ -139,16 +182,18 @@ describe('getImageTileChips', () => {
         expect(getImageTileChips({ ...defaultParams, fields: ['source:other'] })).toEqual([]);
     });
 
-    it('stacks classifications, classes, then sources', () => {
+    it('stacks classifications, classes, sources, tags, then metadata', () => {
         const chips = getImageTileChips({
             ...defaultParams,
-            fields: ['source:pred', 'classes', 'classifications']
+            fields: ['metadata:camera', 'tag:t1', 'source:pred', 'classes', 'classifications']
         });
         expect(chips.map((chip) => chip.id)).toEqual([
             'classification:cat',
             'class:deer',
             'class:car',
-            'source:pred:car'
+            'source:pred:car',
+            'tag:t1',
+            'metadata:camera'
         ]);
     });
 });
