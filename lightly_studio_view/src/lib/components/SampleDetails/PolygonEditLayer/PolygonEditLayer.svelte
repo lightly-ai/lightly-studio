@@ -14,6 +14,8 @@
         bounds: ImageBounds;
         colorStroke: string;
         colorFill: string;
+        /** The custom alpha of the class, as `SampleAnnotation` applies it. */
+        customAlpha?: number;
         colorText: ReturnType<typeof getColorByLabel>;
         save: SavePolygon;
         refetch: () => void;
@@ -28,6 +30,7 @@
         bounds,
         colorStroke,
         colorFill,
+        customAlpha = 1,
         colorText,
         save,
         isInteractive,
@@ -68,6 +71,7 @@
     {selectedPartIndex}
     {colorStroke}
     {colorFill}
+    fillAlpha={customAlpha}
     {isInteractive}
     dragCallbacks={dragPreview.dragCallbacks}
     onSelectPart={editSelection.selectPart}

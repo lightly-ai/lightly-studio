@@ -107,6 +107,19 @@ describe('PolygonEditLayer', () => {
         });
     });
 
+    it('scales the fill of the other parts by the custom alpha of the class', async () => {
+        render(PolygonEditLayer, { ...createProps(), customAlpha: 0.5 });
+
+        click(getFills()[0]);
+
+        await vi.waitFor(() =>
+            expect(getFills().map((fill) => fill.getAttribute('fill-opacity'))).toEqual([
+                '0',
+                '0.075'
+            ])
+        );
+    });
+
     it('a drag saves the moved parts with the parts before it as previous', () => {
         const props = createProps();
         render(PolygonEditLayer, props);
