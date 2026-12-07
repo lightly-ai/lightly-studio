@@ -47,6 +47,7 @@ type CameraPoint = readonly [x: number, y: number, z: number];
 type ColorMetric = 'depth' | 'height' | 'intensity' | 'distance' | 'density';
 
 const NEAR_PLANE = 1e-6;
+const DEFAULT_ANNOTATION_COLOR = '#ff5c5c';
 
 const CUBOID_EDGES = [
     [0, 1],
@@ -72,57 +73,99 @@ export function drawProjectionOverlay(
     annotationClasses: readonly AnnotationClassColor[] = []
 ): void {
     context.clearRect(0, 0, projection.width, projection.height);
-    if (batch && settings.showPoints) {
-        const size = settings.pointSize;
-        const halfSize = size / 2;
-        context.globalAlpha = settings.pointOpacity;
-        const isRgb = settings.colorMode === 'rgb';
-        const metrics = isRgb ? [] : getColorMetrics(settings.colorMode);
-        const points = projectPointCloudData(batch, projection, 5000, metrics.includes('density'));
-        const ranges = metrics.map((metric) => {
-            const values = points.map((point) => getMetricValue(point, metric));
-            return [Math.min(...values), Math.max(...values)] as const;
-        });
-        for (const point of points) {
-            context.fillStyle = 'rgba(0, 0, 0, 0.8)';
-            context.fillRect(point.x - halfSize - 1, point.y - halfSize - 1, size + 2, size + 2);
-            context.fillStyle = isRgb
-                ? getRgbPointColor(point.rgb)
-                : getPointColor(normalizePoint(point, metrics, ranges));
-            context.fillRect(point.x - halfSize, point.y - halfSize, size, size);
-        }
-    }
+    if (batch && settings.showPoints) drawPoints(context, projection, batch, settings);
     if (settings.showAnnotations) {
-        context.globalAlpha = 1;
-        for (const annotation of annotations) {
-            const cuboid = annotation.cuboid_3d_details;
-            if (!cuboid) continue;
-            const color =
-                annotationClasses.find(
-                    ({ id }) => id === annotation.annotation_label.annotation_label_name
-                )?.color ?? '#ff5c5c';
-
-            context.fillStyle = color;
-            context.globalAlpha = 0.2;
-            for (const face of projectCuboidFaces(cuboid, projection)) {
-                context.beginPath();
-                context.moveTo(face[0].x, face[0].y);
-                for (const point of face.slice(1)) context.lineTo(point.x, point.y);
-                context.closePath();
-                context.fill();
-            }
-
-            context.globalAlpha = 1;
-            context.strokeStyle = color;
-            context.lineWidth = 2;
-            context.beginPath();
-            for (const segment of projectCuboidWireframe(cuboid, projection)) {
-                context.moveTo(segment.start.x, segment.start.y);
-                context.lineTo(segment.end.x, segment.end.y);
-            }
-            context.stroke();
-        }
+        drawAnnotations(context, projection, annotations, annotationClasses);
     }
+}
+
+function drawPoints(
+    context: CanvasRenderingContext2D,
+    projection: CameraProjectionView,
+    batch: PointBatch,
+    settings: ProjectionSettings
+): void {
+    const size = settings.pointSize;
+    const halfSize = size / 2;
+    context.globalAlpha = settings.pointOpacity;
+    const isRgb = settings.colorMode === 'rgb';
+    const metrics = isRgb ? [] : getColorMetrics(settings.colorMode);
+    const points = projectPointCloudData(batch, projection, 5000, metrics.includes('density'));
+    const ranges = metrics.map((metric) => {
+        const values = points.map((point) => getMetricValue(point, metric));
+        return [Math.min(...values), Math.max(...values)] as const;
+    });
+    for (const point of points) {
+        context.fillStyle = 'rgba(0, 0, 0, 0.8)';
+        context.fillRect(point.x - halfSize - 1, point.y - halfSize - 1, size + 2, size + 2);
+        context.fillStyle = isRgb
+            ? getRgbPointColor(point.rgb)
+            : getPointColor(normalizePoint(point, metrics, ranges));
+        context.fillRect(point.x - halfSize, point.y - halfSize, size, size);
+    }
+}
+
+function drawAnnotations(
+    context: CanvasRenderingContext2D,
+    projection: CameraProjectionView,
+    annotations: readonly AnnotationView[],
+    annotationClasses: readonly AnnotationClassColor[]
+): void {
+    context.globalAlpha = 1;
+    for (const annotation of annotations) {
+        const cuboid = annotation.cuboid_3d_details;
+        if (!cuboid) continue;
+        const color = getAnnotationColor(
+            annotation.annotation_label.annotation_label_name,
+            annotationClasses
+        );
+        drawCuboidFaces(context, projection, cuboid, color);
+        drawCuboidWireframe(context, projection, cuboid, color);
+    }
+}
+
+function getAnnotationColor(
+    annotationLabelName: string,
+    annotationClasses: readonly AnnotationClassColor[]
+): string {
+    return (
+        annotationClasses.find(({ id }) => id === annotationLabelName)?.color ??
+        DEFAULT_ANNOTATION_COLOR
+    );
+}
+
+function drawCuboidFaces(
+    context: CanvasRenderingContext2D,
+    projection: CameraProjectionView,
+    cuboid: Cuboid3dAnnotationView,
+    color: string
+): void {
+    context.fillStyle = color;
+    context.globalAlpha = 0.2;
+    for (const face of projectCuboidFaces(cuboid, projection)) {
+        context.beginPath();
+        context.moveTo(face[0].x, face[0].y);
+        for (const point of face.slice(1)) context.lineTo(point.x, point.y);
+        context.closePath();
+        context.fill();
+    }
+}
+
+function drawCuboidWireframe(
+    context: CanvasRenderingContext2D,
+    projection: CameraProjectionView,
+    cuboid: Cuboid3dAnnotationView,
+    color: string
+): void {
+    context.globalAlpha = 1;
+    context.strokeStyle = color;
+    context.lineWidth = 2;
+    context.beginPath();
+    for (const segment of projectCuboidWireframe(cuboid, projection)) {
+        context.moveTo(segment.start.x, segment.start.y);
+        context.lineTo(segment.end.x, segment.end.y);
+    }
+    context.stroke();
 }
 
 function getColorMetrics(mode: ProjectionColorMode): ColorMetric[] {
@@ -256,13 +299,25 @@ export function projectPointCloudData(
     maxPoints = 5000,
     includeDensity = false
 ): ProjectedPointData[] {
-    const { positions, intensities, colors } = batch;
     const densityByCell = includeDensity ? getDensityByCell(batch) : undefined;
-    const visiblePoints: Array<{
-        index: number;
-        position: readonly [number, number, number];
-        projected: ProjectedScenePoint;
-    }> = [];
+    const visiblePoints = getVisiblePoints(batch, projection);
+    const step = Math.max(1, Math.ceil(visiblePoints.length / maxPoints));
+    const points: ProjectedPointData[] = [];
+    for (let visibleIndex = 0; visibleIndex < visiblePoints.length; visibleIndex += step) {
+        points.push(toProjectedPointData(visiblePoints[visibleIndex], batch, densityByCell));
+    }
+    return points;
+}
+
+interface VisiblePoint {
+    index: number;
+    position: readonly [number, number, number];
+    projected: ProjectedScenePoint;
+}
+
+function getVisiblePoints(batch: PointBatch, projection: CameraProjectionView): VisiblePoint[] {
+    const { positions } = batch;
+    const visiblePoints: VisiblePoint[] = [];
     for (let index = 0; index < batch.count; index++) {
         const offset = index * 3;
         const position: [number, number, number] = [
@@ -271,34 +326,35 @@ export function projectPointCloudData(
             positions[offset + 2]
         ];
         const projected = projectScenePoint(position, projection);
-        if (
-            projected &&
-            projected.screenPoint.x >= 0 &&
-            projected.screenPoint.x <= projection.width &&
-            projected.screenPoint.y >= 0 &&
-            projected.screenPoint.y <= projection.height
-        ) {
+        if (projected && isInsideImage(projected.screenPoint, projection)) {
             visiblePoints.push({ index, position, projected });
         }
     }
+    return visiblePoints;
+}
 
-    const step = Math.max(1, Math.ceil(visiblePoints.length / maxPoints));
-    const points: ProjectedPointData[] = [];
-    for (let visibleIndex = 0; visibleIndex < visiblePoints.length; visibleIndex += step) {
-        const { index, position, projected } = visiblePoints[visibleIndex];
-        const offset = index * 3;
-        const { cameraPoint, screenPoint } = projected;
-        points.push({
-            ...screenPoint,
-            depth: cameraPoint[2],
-            height: position[2],
-            intensity: intensities[index],
-            distance: Math.hypot(...position),
-            density: densityByCell ? Math.log1p(densityByCell.get(getCellKey(position)) ?? 1) : 0,
-            rgb: colors ? [colors[offset], colors[offset + 1], colors[offset + 2]] : undefined
-        });
-    }
-    return points;
+function isInsideImage(point: ProjectedPoint, projection: CameraProjectionView): boolean {
+    return (
+        point.x >= 0 && point.x <= projection.width && point.y >= 0 && point.y <= projection.height
+    );
+}
+
+function toProjectedPointData(
+    { index, position, projected }: VisiblePoint,
+    { intensities, colors }: Pick<PointBatch, 'intensities' | 'colors'>,
+    densityByCell: Map<string, number> | undefined
+): ProjectedPointData {
+    const offset = index * 3;
+    const { cameraPoint, screenPoint } = projected;
+    return {
+        ...screenPoint,
+        depth: cameraPoint[2],
+        height: position[2],
+        intensity: intensities[index],
+        distance: Math.hypot(...position),
+        density: densityByCell ? Math.log1p(densityByCell.get(getCellKey(position)) ?? 1) : 0,
+        rgb: colors ? [colors[offset], colors[offset + 1], colors[offset + 2]] : undefined
+    };
 }
 
 function getDensityByCell(batch: PointBatch): Map<string, number> {
