@@ -33,7 +33,9 @@ export function usePendingShapes<TShape>() {
     /** Records the annotation created for the shape, so `sync` knows what to wait for. */
     const created = (token: number, annotationId: string) => {
         shapes.update((list) =>
-            list.map((shape) => (shape.token === token ? { ...shape, annotationId } : shape))
+            list.map((pending) =>
+                pending.token === token ? { ...pending, annotationId } : pending
+            )
         );
     };
 
@@ -41,13 +43,13 @@ export function usePendingShapes<TShape>() {
     const sync = (annotationIds: string[]) => {
         const ids = new Set(annotationIds);
         setShapes(
-            get(shapes).filter((shape) => !shape.annotationId || !ids.has(shape.annotationId))
+            get(shapes).filter((pending) => !pending.annotationId || !ids.has(pending.annotationId))
         );
     };
 
     /** Hides the shape, for example when its creation fails. */
     const clear = (token: number) =>
-        setShapes(get(shapes).filter((shape) => shape.token !== token));
+        setShapes(get(shapes).filter((pending) => pending.token !== token));
 
     /** Hides every shape, for example when the view moves to another sample. A shape started before
      *  is no longer the newest, so its creation does not select it on the next sample. */
