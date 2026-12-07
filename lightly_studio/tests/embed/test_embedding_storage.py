@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 from uuid import UUID, uuid4
 
@@ -10,6 +11,7 @@ import pytest
 from pytest_mock import MockerFixture
 from sqlmodel import Session, select
 
+from lightly_studio.database import db_manager
 from lightly_studio.embed import embedder_registry, embedding_storage
 from lightly_studio.embed.embedder_registry import EmbedderRegistry
 from lightly_studio.embed.random_embedder import RandomEmbedder
@@ -730,6 +732,76 @@ def test_get_embeddings__no_embeddings(db_session: Session, collection: Collecti
     assert sample_ids == []
     assert embeddings.shape == (0, 2)
     assert embeddings.dtype == np.float32
+
+
+def test_iter_embeddings__in_batches(
+    db_session: Session, collection: CollectionTable, mocker: MockerFixture
+) -> None:
+    mocker.patch.object(db_manager, "session", return_value=contextlib.nullcontext(db_session))
+    mocker.patch.object(embedding_storage, "EMBEDDING_READ_BATCH_SIZE", 2)
+    model = create_embedding_model(
+        session=db_session, collection_id=collection.collection_id, embedding_dimension=1
+    )
+    images = create_images(
+        db_session=db_session,
+        collection_id=collection.collection_id,
+        images=[ImageStub(path=f"{index}.png") for index in range(5)],
+    )
+    # The images 2 and 3 have no embedding, so the second batch is empty.
+    for index in [0, 1, 4]:
+        create_sample_embedding(
+            session=db_session,
+            sample_id=images[index].sample_id,
+            embedding_model_id=model.embedding_model_id,
+            embedding=[float(index)],
+        )
+
+    batches = list(
+        embedding_storage.iter_embeddings(
+            embedding_model_id=model.embedding_model_id,
+            embedding_model_name=model.name,
+            embedding_dimension=1,
+            sample_ids=[image.sample_id for image in images],
+        )
+    )
+
+    assert [batch_sample_ids for batch_sample_ids, _ in batches] == [
+        [images[0].sample_id, images[1].sample_id],
+        [images[4].sample_id],
+    ]
+    assert [batch_embeddings.tolist() for _, batch_embeddings in batches] == [
+        [[0.0], [1.0]],
+        [[4.0]],
+    ]
+
+
+def test_iter_embeddings__stored_embedding_of_other_dimension(
+    db_session: Session, collection: CollectionTable, mocker: MockerFixture
+) -> None:
+    mocker.patch.object(db_manager, "session", return_value=contextlib.nullcontext(db_session))
+    model = create_embedding_model(
+        session=db_session,
+        collection_id=collection.collection_id,
+        embedding_model_name="my_model",
+        embedding_dimension=2,
+    )
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    create_sample_embedding(
+        session=db_session,
+        sample_id=image.sample_id,
+        embedding_model_id=model.embedding_model_id,
+        embedding=[1.0, 0.0, 0.0],
+    )
+
+    with pytest.raises(ValueError, match=r"does not have the dimension 2 of the model\."):
+        list(
+            embedding_storage.iter_embeddings(
+                embedding_model_id=model.embedding_model_id,
+                embedding_model_name="my_model",
+                embedding_dimension=2,
+                sample_ids=[image.sample_id],
+            )
+        )
 
 
 def _create_model(session: Session, collection: CollectionTable) -> UUID:
