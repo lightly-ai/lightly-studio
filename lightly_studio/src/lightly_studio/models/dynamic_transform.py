@@ -30,6 +30,23 @@ class DynamicTransformEdge(NamedTuple):
     tz: float
 
 
+class DynamicTransformCoverage(SQLModel):
+    """The capture times of one dynamic edge (parent, child) in a time range."""
+
+    parent: str
+    """Parent frame name."""
+    child: str
+    """Child frame name."""
+    first_timestamp_ns: int
+    """The first capture time of the edge in the range."""
+    last_timestamp_ns: int
+    """The last capture time of the edge in the range."""
+    gap_starts_ns: list[int]
+    """The capture times that the next capture time follows after a gap, sorted."""
+    gap_ends_ns: list[int]
+    """The capture times that end the gaps, in the order of ``gap_starts_ns``."""
+
+
 class DynamicTransformBase(SQLModel):
     """Shared fields for one dynamic transform edge at one capture time."""
 
