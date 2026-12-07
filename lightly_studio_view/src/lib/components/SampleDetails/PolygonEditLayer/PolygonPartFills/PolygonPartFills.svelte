@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { untrack } from 'svelte';
     import type { PolygonParts } from '$lib/utils';
     import { polygonsToSvgPath } from '../../../SampleAnnotation/utils';
     import { attachDrag } from '../attachDrag';
@@ -29,25 +30,29 @@
 
     const isSelected = (partIndex: number) =>
         selectedPartIndex === null || partIndex === selectedPartIndex;
+    const isAnnotationLevel = $derived(selectedPartIndex === null);
 
     // At the annotation level a fill drag moves the whole polygon. At the part or vertex level it
     // moves its own part, and a drag on another part first selects that part, as a click would.
-    const createPartDrag = (partIndex: number) => {
-        const isOtherPart = selectedPartIndex !== null && partIndex !== selectedPartIndex;
-        return createFillDrag(
-            {
-                ...dragCallbacks,
-                onStart: () => {
-                    if (isOtherPart) onSelectPart(partIndex);
-                    dragCallbacks.onStart();
+    // The drag reads the selection when it starts: a new drag behavior on the element would drop
+    // the touch listeners of a running drag.
+    const createPartDrag = (partIndex: number, isWholePolygon: boolean) =>
+        untrack(() => {
+            const isOtherPart = () => selectedPartIndex !== null && partIndex !== selectedPartIndex;
+            return createFillDrag(
+                {
+                    ...dragCallbacks,
+                    onStart: () => {
+                        if (isOtherPart()) onSelectPart(partIndex);
+                        dragCallbacks.onStart();
+                    },
+                    onClick: () => {
+                        if (!isOtherPart()) onSelectPart(partIndex);
+                    }
                 },
-                onClick: () => {
-                    if (!isOtherPart) onSelectPart(partIndex);
-                }
-            },
-            selectedPartIndex === null ? null : partIndex
-        );
-    };
+                isWholePolygon ? null : partIndex
+            );
+        });
 </script>
 
 {#each parts as part, partIndex (partIndex)}
@@ -60,6 +65,6 @@
         vector-effect="non-scaling-stroke"
         pointer-events={isInteractive ? 'all' : 'none'}
         data-testid="polygon-part-fill"
-        {@attach attachDrag(createPartDrag(partIndex))}
+        {@attach attachDrag(createPartDrag(partIndex, isAnnotationLevel))}
     />
 {/each}

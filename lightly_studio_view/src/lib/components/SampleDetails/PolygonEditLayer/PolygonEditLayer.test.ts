@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
@@ -58,6 +59,16 @@ const click = (target: EventTarget) => {
     mouse('mouseup', window, 20, 20);
 };
 
+// d3-drag reads only the identifier and the client position of each changed touch.
+const touch = (type: string, target: EventTarget, clientX: number, clientY: number) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'changedTouches', {
+        value: [{ identifier: 1, clientX, clientY }]
+    });
+    Object.defineProperty(event, 'view', { value: window });
+    target.dispatchEvent(event);
+};
+
 const getFills = () => screen.getAllByTestId('polygon-part-fill');
 const getHandles = () => screen.getAllByTestId('polygon-vertex-handle');
 const { selection, set, clear } = usePolygonSelection();
@@ -72,7 +83,10 @@ describe('PolygonEditLayer', () => {
             value: () => ({ x: 0, y: 0, width: 30, height: 12 })
         });
     });
-    afterEach(() => Reflect.deleteProperty(SVGElement.prototype, 'getBBox'));
+    afterEach(() => {
+        Reflect.deleteProperty(SVGElement.prototype, 'getBBox');
+        Reflect.deleteProperty(navigator, 'maxTouchPoints');
+    });
 
     it('shows a handle for every vertex at the annotation level', () => {
         render(PolygonEditLayer, createProps());
@@ -175,6 +189,24 @@ describe('PolygonEditLayer', () => {
             edit: 'move_part'
         });
         expect(get(selection)?.selection).toEqual({ level: 'part', partIndex: 1 });
+    });
+
+    it('a touch drag on another part at the part level moves that part', async () => {
+        // d3-drag binds the touch listeners only on a touch device.
+        Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: 1 });
+        set('polygon-1', { level: 'part', partIndex: 0 });
+        const props = createProps();
+        render(PolygonEditLayer, props);
+        const fill = getFills()[1];
+
+        touch('touchstart', fill, 60, 55);
+        // The selection change must not rebind the drag, which owns the touch listeners.
+        await tick();
+        touch('touchmove', fill, 65, 60);
+        touch('touchend', fill, 65, 60);
+
+        expect(props.save).toHaveBeenCalledWith(expect.objectContaining({ edit: 'move_part' }));
+        expect(setIsMovingAnnotation).toHaveBeenLastCalledWith(false);
     });
 
     it('shows the new parts when the annotation prop changes', async () => {

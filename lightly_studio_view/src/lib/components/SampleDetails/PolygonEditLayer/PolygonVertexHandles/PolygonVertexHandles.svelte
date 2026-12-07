@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { untrack } from 'svelte';
     import type { PolygonParts } from '$lib/utils';
     import { attachDrag } from '../attachDrag';
     import { createVertexDrag, type PolygonDragCallbacks } from '../createPolygonEditDrags';
@@ -38,18 +39,21 @@
     const isSelected = (partIndex: number, vertexIndex: number) =>
         selectedVertex?.partIndex === partIndex && selectedVertex.vertexIndex === vertexIndex;
 
-    // The drag starts on pointer down, also for a click, so it selects the vertex.
+    // The drag starts on pointer down, also for a click, so it selects the vertex. Untracked: a
+    // new drag behavior on the element would drop the touch listeners of a running drag.
     const createHandleDrag = (partIndex: number, vertexIndex: number) =>
-        createVertexDrag(
-            {
-                ...dragCallbacks,
-                onStart: () => {
-                    onSelectVertex(partIndex, vertexIndex);
-                    dragCallbacks.onStart();
-                }
-            },
-            partIndex,
-            vertexIndex
+        untrack(() =>
+            createVertexDrag(
+                {
+                    ...dragCallbacks,
+                    onStart: () => {
+                        onSelectVertex(partIndex, vertexIndex);
+                        dragCallbacks.onStart();
+                    }
+                },
+                partIndex,
+                vertexIndex
+            )
         );
 </script>
 
