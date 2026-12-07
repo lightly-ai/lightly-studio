@@ -1,9 +1,13 @@
 import { fireEvent, render } from '@testing-library/svelte';
-import { createRawSnippet } from 'svelte';
+import { createRawSnippet, flushSync } from 'svelte';
 import { writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mockToolbarContext = { status: 'cursor', brush: { mode: 'brush', size: 100 } };
+const mockToolbarContext: {
+    status: string;
+    panFrom?: string;
+    brush: { mode: string; size: number };
+} = { status: 'cursor', brush: { mode: 'brush', size: 100 } };
 const lastAnnotationBrushDiameter = writable<Record<string, number>>({});
 
 const mockAnnotationLabelContext: Record<string, unknown> = {};
@@ -129,6 +133,7 @@ describe('SampleDetailsPanel keyboard shortcuts', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         mockToolbarContext.status = 'cursor';
+        mockToolbarContext.panFrom = undefined;
         mockToolbarContext.brush.size = 100;
         lastAnnotationBrushDiameter.set({});
         mockAnnotationLabelContext.annotationType = null;
@@ -239,6 +244,35 @@ describe('SampleDetailsPanel keyboard shortcuts', () => {
         await fireEvent.keyUp(input, { key: ' ' });
         expect(mockToolbarContext.status).toBe('bounding-box');
         expect(mockAnnotationLabelContext.annotationType).toBe('object_detection');
+    });
+
+    it.each(['polygon', 'bounding-box'])(
+        'leaving edit mode resets the %s tool to the cursor',
+        (status) => {
+            isEditingMode.set(true);
+            mockToolbarContext.status = status;
+            render(SampleDetailsPanel, { props: defaultProps });
+
+            isEditingMode.set(false);
+            flushSync();
+
+            expect(mockToolbarContext.status).toBe('cursor');
+        }
+    );
+
+    it('leaving edit mode during a Space pan does not restore the tool on Space release', async () => {
+        isEditingMode.set(true);
+        mockToolbarContext.status = 'polygon';
+        render(SampleDetailsPanel, { props: defaultProps });
+        await fireEvent.keyDown(window, { key: ' ' });
+        expect(mockToolbarContext.status).toBe('drag');
+
+        isEditingMode.set(false);
+        flushSync();
+        await fireEvent.keyUp(window, { key: ' ' });
+
+        expect(mockToolbarContext.status).toBe('cursor');
+        expect(mockToolbarContext.panFrom).toBeUndefined();
     });
 
     describe('delete shortcut', () => {
@@ -398,8 +432,8 @@ describe('SampleDetailsPanel keyboard shortcuts', () => {
             expect(deleteWithUndo).not.toHaveBeenCalled();
         });
 
-        it('deletes in drag toolbar state', async () => {
-            mockToolbarContext.status = 'drag';
+        it.each(['drag', 'polygon'])('deletes in %s toolbar state', async (status) => {
+            mockToolbarContext.status = status;
             renderWithSelectedAnnotation();
 
             await fireEvent.keyDown(window, { key: 'Delete' });

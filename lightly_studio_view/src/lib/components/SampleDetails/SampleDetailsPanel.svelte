@@ -174,12 +174,13 @@
         }
     };
 
-    /** Delete works while editing in the sample view, with the selection tool or the Drag tool. */
+    /** Delete works while editing in the sample view, with the selection, Polygon or Drag tool. */
     const canDeleteWithKey = () =>
         $isEditingMode &&
         canEdit &&
         !annotationLabelContext.isOnAnnotationDetailsView &&
         (sampleDetailsToolbarContext.status === 'cursor' ||
+            sampleDetailsToolbarContext.status === 'polygon' ||
             sampleDetailsToolbarContext.status === 'drag');
 
     /** Space toggles the selection, or starts pan mode while editing. */
@@ -278,10 +279,15 @@
     });
 
     $effect(() => {
-        if (!isEditingMode) {
-            sampleDetailsToolbarContext.status = 'cursor';
-            sampleDetailsToolbarContext.brush.mode = 'brush';
-            annotationLabelContext.lastCreatedAnnotationId = undefined;
+        if ($isEditingMode) return;
+        setStatus('cursor');
+        sampleDetailsToolbarContext.brush.mode = 'brush';
+        annotationLabelContext.lastCreatedAnnotationId = undefined;
+        // A running pan would restore its tool on the Space release and open the next edit
+        // session with it.
+        if (untrack(() => isPanModeEnabled)) {
+            isPanModeEnabled = false;
+            sampleDetailsToolbarContext.panFrom = undefined;
         }
     });
 

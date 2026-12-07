@@ -4,14 +4,23 @@ import type { ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
 import { isPolygonAnnotation } from '$lib/services/types';
 
 interface IsPanEnabledParams {
+    status: ToolbarStatus;
     isDrawing?: boolean;
     isErasing?: boolean;
     // Set by an assisted labeling tool that uses drags on the image.
     blocksPan: boolean;
 }
 
-export const isPanEnabled = ({ isDrawing, isErasing, blocksPan }: IsPanEnabledParams): boolean =>
-    !(isDrawing || isErasing || blocksPan);
+/**
+ * The Drag tool and a Space pan always pan: no tool draws in the 'drag' status, but the Polygon
+ * tool keeps its draft, and so `isDrawing`, during a Space pan.
+ */
+export const isPanEnabled = ({
+    status,
+    isDrawing,
+    isErasing,
+    blocksPan
+}: IsPanEnabledParams): boolean => status === 'drag' || !(isDrawing || isErasing || blocksPan);
 
 /**
  * Keeps the previous object for every annotation that did not change. TanStack cannot do
@@ -73,8 +82,8 @@ interface GetEditablePolygonParams {
 }
 
 /**
- * The selected polygon, when the selection tool can edit it. The annotation details view and
- * locked annotations stay read-only.
+ * The selected polygon, when the selection tool or the Polygon tool can edit it. The annotation
+ * details view and locked annotations stay read-only.
  */
 export const getEditablePolygon = ({
     annotations,
@@ -84,7 +93,8 @@ export const getEditablePolygon = ({
     isOnAnnotationDetailsView,
     isLocked
 }: GetEditablePolygonParams): AnnotationView | undefined => {
-    const canEdit = isEditingMode && activeTool === 'cursor' && !isOnAnnotationDetailsView;
+    const isEditTool = activeTool === 'cursor' || activeTool === 'polygon';
+    const canEdit = isEditingMode && isEditTool && !isOnAnnotationDetailsView;
     if (!canEdit || !selectedId || isLocked(selectedId)) return undefined;
     const selected = annotations.find((annotation) => annotation.sample_id === selectedId);
     return selected && isPolygonAnnotation(selected) ? selected : undefined;
