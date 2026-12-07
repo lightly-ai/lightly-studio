@@ -1,4 +1,4 @@
-"""v1 route to upload the embeddings of samples."""
+"""v1 routes to upload and to download the embeddings of samples."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Query
+from fastapi.responses import StreamingResponse
 
 from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
@@ -13,7 +14,9 @@ from lightly_studio.api.routes.api.status import HTTP_STATUS_NO_CONTENT
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.embed import embedding_arrow, embedding_storage
 from lightly_studio.errors import NotFoundError
+from lightly_studio.models.sample_query import EmbeddingQueryBody
 from lightly_studio.resolvers import collection_resolver
+from lightly_studio.services import embedding_query_service
 
 embeddings_router = APIRouter()
 # pgvector stores at most 16000 dimensions in a `vector` column.
@@ -51,4 +54,21 @@ def v1_add_embeddings(
         embedding_model_name=embedding_model_name,
         sample_ids=sample_ids,
         embeddings=embeddings,
+    )
+
+
+@embeddings_router.post(
+    "/collections/{collection_id}/embeddings:query", response_class=StreamingResponse
+)
+def v1_query_embeddings(collection_id: UUID, body: EmbeddingQueryBody) -> StreamingResponse:
+    """Stream the embeddings of the matching image samples, in the order of the request.
+
+    The response is an Arrow stream with the columns `sample_id` and `vector`. A collection that
+    does not exist gives status 404. A collection that is not an image collection, or an
+    embedding model that does not exist, gives status 400.
+    """
+    # Avoid SessionDep: it keeps a connection open until the download ends.
+    return StreamingResponse(
+        content=embedding_query_service.stream_embeddings(collection_id=collection_id, query=body),
+        media_type=embedding_arrow.MEDIA_TYPE,
     )
