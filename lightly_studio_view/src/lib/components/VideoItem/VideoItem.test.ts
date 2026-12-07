@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { getAllFrames, type VideoView } from '$lib/api/lightly_studio_local';
 import VideoItem from './VideoItem.svelte';
 
@@ -118,14 +118,13 @@ describe('VideoItem', () => {
 });
 
 // No caller awaits the hover timer, so a failed frame request is an unhandled rejection.
-// Vitest fails the run on it. This helper replaces the Vitest listeners until the rejection arrives.
+// Vitest fails the run on it. This helper replaces the Vitest listeners until the test ends.
 const catchNextUnhandledRejection = (): Promise<unknown> => {
     const vitestListeners = process.listeners('unhandledRejection');
     process.removeAllListeners('unhandledRejection');
-    return new Promise((resolve) => {
-        process.once('unhandledRejection', (reason) => {
-            vitestListeners.forEach((listener) => process.on('unhandledRejection', listener));
-            resolve(reason);
-        });
+    onTestFinished(() => {
+        process.removeAllListeners('unhandledRejection');
+        vitestListeners.forEach((listener) => process.on('unhandledRejection', listener));
     });
+    return new Promise((resolve) => process.once('unhandledRejection', resolve));
 };
