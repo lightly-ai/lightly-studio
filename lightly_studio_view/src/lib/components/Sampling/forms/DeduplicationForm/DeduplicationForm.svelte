@@ -23,16 +23,13 @@
         <Input
             id="deduplication-min-distance"
             type="number"
-            step="0.001"
-            min={0.001}
+            step="any"
+            min={0}
             value={params.stopping_condition_minimum_distance}
-            oninput={(event) => {
-                const raw = (event.currentTarget as HTMLInputElement).value;
-                const parsed = Number(raw);
-                if (raw !== '' && !Number.isNaN(parsed) && parsed >= 0.001) {
-                    onUpdate({ stopping_condition_minimum_distance: parsed });
-                }
-            }}
+            oninput={(event) =>
+                onUpdate({
+                    stopping_condition_minimum_distance: event.currentTarget.valueAsNumber
+                })}
             data-testid="strategy-deduplication-min-distance-input"
             class="[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />

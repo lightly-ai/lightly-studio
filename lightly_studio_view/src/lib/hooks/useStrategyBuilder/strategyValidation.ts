@@ -39,7 +39,8 @@ export function isStrategyInstanceValid(instance: StrategyInstance): boolean {
     }
 
     if (instance.type === 'deduplication') {
-        return isPositiveNumber(instance.params.stopping_condition_minimum_distance);
+        const distance = instance.params.stopping_condition_minimum_distance;
+        return Number.isFinite(distance) && distance >= 0;
     }
 
     if (instance.type === 'similarity') {
