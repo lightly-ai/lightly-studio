@@ -15,6 +15,7 @@ from sqlmodel import Session
 
 from lightly_studio.api.app import app
 from lightly_studio.api.dependencies import identity
+from lightly_studio.api.dependencies.identity import Identity, Role
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_BAD_GATEWAY,
     HTTP_STATUS_NOT_FOUND,
@@ -131,23 +132,16 @@ def test_create_interactive_annotation_preview__provider_thread(
 
 
 @pytest.mark.usefixtures("stub_provider")
-@pytest.mark.parametrize(
-    ("headers", "expected_user_email"),
-    [
-        ({"X-User-Email": "ada@example.com", "X-User-Role": "labeler"}, "ada@example.com"),
-        ({}, None),
-    ],
-)
+@pytest.mark.parametrize("user_email", ["ada@example.com", None])
 def test_create_interactive_annotation_preview__reports_usage(
-    headers: dict[str, str],
-    expected_user_email: str | None,
+    user_email: str | None,
     db_session: Session,
     media_test_client: TestClient,
     mocker: MockerFixture,
 ) -> None:
     report = mocker.patch.object(usage_reporter, "report")
-    if headers:
-        _use_proxy_identity(mocker=mocker)
+    if user_email is not None:
+        _use_identity(mocker=mocker, email=user_email)
     collection = create_collection(session=db_session)
     image = create_image(session=db_session, collection_id=collection.collection_id)
 
@@ -155,12 +149,11 @@ def test_create_interactive_annotation_preview__reports_usage(
         client=media_test_client,
         collection_id=collection.collection_id,
         sample_id=image.sample_id,
-        headers=headers,
     )
 
     assert response.status_code == HTTP_STATUS_OK
     (event,) = report.call_args.kwargs["events"]
-    assert event.user_email == expected_user_email
+    assert event.user_email == user_email
     assert event.operation == "segment_interactive"
     assert event.collection_id == collection.collection_id
 
@@ -326,7 +319,7 @@ def test_create_instances_annotation_preview__reports_usage(
     mocker: MockerFixture,
 ) -> None:
     report = mocker.patch.object(usage_reporter, "report")
-    _use_proxy_identity(mocker=mocker)
+    _use_identity(mocker=mocker, email="ada@example.com")
     collection = create_collection(session=db_session)
     image = create_image(session=db_session, collection_id=collection.collection_id)
 
@@ -334,7 +327,6 @@ def test_create_instances_annotation_preview__reports_usage(
         client=media_test_client,
         collection_id=collection.collection_id,
         sample_id=image.sample_id,
-        headers={"X-User-Email": "ada@example.com", "X-User-Role": "labeler"},
     )
 
     assert response.status_code == HTTP_STATUS_OK
@@ -405,7 +397,6 @@ def _post_interactive(
     collection_id: UUID,
     sample_id: UUID,
     boxes: list[dict[str, float]] | None = None,
-    headers: dict[str, str] | None = None,
 ) -> Response:
     response: Response = client.post(
         "/api/annotate/interactive",
@@ -415,7 +406,6 @@ def _post_interactive(
             "points": [POSITIVE_POINT],
             "boxes": boxes,
         },
-        headers=headers,
     )
     return response
 
@@ -424,7 +414,6 @@ def _post_instances(
     client: TestClient,
     collection_id: UUID,
     sample_id: UUID,
-    headers: dict[str, str] | None = None,
 ) -> Response:
     response: Response = client.post(
         "/api/annotate/instances",
@@ -433,13 +422,10 @@ def _post_instances(
             "sample_id": str(sample_id),
             "text_prompt": "dog",
         },
-        headers=headers,
     )
     return response
 
 
-def _use_proxy_identity(mocker: MockerFixture) -> None:
-    # The user headers are only valid behind an auth proxy. A local run rejects them.
-    mocker.patch.dict(
-        app.dependency_overrides, {identity.get_identity: identity.get_proxy_identity}
-    )
+def _use_identity(mocker: MockerFixture, email: str) -> None:
+    user = Identity(email=email, role=Role.LABELER, user_id=None)
+    mocker.patch.dict(app.dependency_overrides, {identity.get_identity: lambda: user})

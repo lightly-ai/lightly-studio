@@ -12,7 +12,7 @@ from fastapi.routing import APIRoute, APIWebSocketRoute
 from lightly_studio.api import app as app_module
 from lightly_studio.api.dependencies import authorization, identity
 from lightly_studio.api.dependencies.authorization import Action
-from lightly_studio.api.dependencies.identity import Identity, IdentityDep
+from lightly_studio.api.dependencies.identity import Identity, IdentityDep, Role
 from lightly_studio.api.replaceable import NOT_REPLACEABLE, Replaceable
 from lightly_studio.errors import ForbiddenError
 from lightly_studio.jobs import job_runner
@@ -28,9 +28,9 @@ class TestReplaceable:
         assert replace.get_policy is authorization.get_policy
 
     def test_init__replacement(self) -> None:
-        replace = Replaceable(get_identity=identity.get_proxy_identity)
+        replace = Replaceable(get_identity=_get_user)
 
-        assert replace.get_identity is identity.get_proxy_identity
+        assert replace.get_identity is _get_user
         assert replace.get_policy is authorization.get_policy
 
     def test_fields(self) -> None:
@@ -68,14 +68,12 @@ def test_not_replaceable__unlisted_function() -> None:
     router = APIRouter()
 
     @router.get("/thing")
-    def get_thing(user: Annotated[Identity, Depends(identity.get_proxy_identity)]) -> None:
+    def get_thing(user: Annotated[Identity, Depends(_get_user)]) -> None:
         pass
 
     app = app_module.create_app(routers=[router])
 
-    assert _unlisted_dependencies(app=app) == {
-        "lightly_studio.api.dependencies.identity.get_proxy_identity"
-    }
+    assert _unlisted_dependencies(app=app, package=__name__) == {f"{__name__}._get_user"}
 
 
 def test_not_replaceable__unlisted_factory() -> None:
@@ -88,6 +86,10 @@ def test_not_replaceable__unlisted_factory() -> None:
     app = app_module.create_app(routers=[router])
 
     assert _unlisted_dependencies(app=app, package=__name__) == {f"{__name__}._require_email"}
+
+
+def _get_user() -> Identity:
+    return Identity(email="ada@example.com", role=Role.LABELER, user_id=None)
 
 
 def _require_email() -> Callable[[IdentityDep], None]:
