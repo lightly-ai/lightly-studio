@@ -189,14 +189,14 @@
     const filterHash = $derived.by(() => {
         const parts = [
             $selectedAnnotationFilterIds.join(','),
-            $imageQueryExpression?.query_expr_str || '',
+            $imageQueryExpression?.query_expr_str,
             Array.from($tagsSelected).join(','),
             ...dimensionsHashParts($dimensions),
             // Hash the effective metadata filters, not the raw slider values, so
             // /metadata/info seeding full-range values does not change the scroll
             // key and yank the grid to the top.
             JSON.stringify(createMetadataFilters($metadataValues, $categoricalMetadataValues)),
-            $textEmbedding?.queryText || '',
+            $textEmbedding?.queryText,
             confusionCell ? JSON.stringify(confusionCell) : '',
             filtersUnannotatedImages ? `unannotated:${$selectedAnnotationSourceIds.join(',')}` : '',
             JSON.stringify($imageSortBy)
