@@ -332,10 +332,10 @@ def _read_recording(
 ) -> _LoadedRecording:
     """Pair every component to the sync_component, and read intrinsics and transforms.
 
-    Pairing uses capture timestamps first, then log times when the capture clocks do
-    not overlap. The topics, including `/tf_static` and `/tf`, are read in a single
-    pass, because a chunk holds the messages of every topic in a time span and reading
-    them one at a time fetches the shared chunks again for each of them.
+    Pairing uses capture timestamps only. The topics, including `/tf_static` and `/tf`,
+    are read in a single pass, because a chunk holds the messages of every topic in a
+    time span and reading them one at a time fetches the shared chunks again for each
+    of them.
     """
     with McapFileReader(mcap_path) as reader:
         _check_topics_present(reader=reader, components=components)
@@ -425,9 +425,10 @@ def _warn_unpaired_components(
     if not unpaired:
         return
     logger.warning(
-        "No message of component(s) %s in '%s' is within %d ns of a message of the sync "
-        "component '%s'. Ticks are indexed without that sensor. Check that the topics have "
-        "messages and increase `max_pairing_diff_ns` if their clocks differ.",
+        "No message of component(s) %s in '%s' is at most %d ns before a message of the "
+        "sync component '%s'. Ticks are indexed without that sensor. Check that the topics have "
+        "messages and that their capture clocks agree. Increase `max_pairing_diff_ns` only if "
+        "the component publishes less often than that.",
         ", ".join(repr(name) for name in unpaired),
         mcap_path,
         max_pairing_diff_ns,
@@ -441,12 +442,16 @@ def _pair_to_sync(
     sync_locators: Sequence[FrameLocator],
     max_pairing_diff_ns: int,
 ) -> list[FrameLocator | None]:
-    """Pair a topic to the sync component by capture time, then by log time for misses."""
+    """Pair a topic to the sync component by capture time.
+
+    Each tick gets the latest message of the topic at or before it. Log time is not a
+    fallback, because log order does not follow capture order: a message logged before
+    the tick can be captured after it.
+    """
     return reader.get_frame_locators(
         topic,
         sync_timestamps=[locator.capture_timestamp_ns for locator in sync_locators],
-        sync_rule=matching.closest(max_diff_ns=max_pairing_diff_ns),
-        fallback_timestamps=[locator.log_time_ns for locator in sync_locators],
+        sync_rule=matching.latest_at_or_before(max_diff_ns=max_pairing_diff_ns),
     )
 
 
