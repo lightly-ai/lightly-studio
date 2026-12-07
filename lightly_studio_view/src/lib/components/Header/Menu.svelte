@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { useAutoLabelDialog } from '$lib/components/AutoLabel/useAutoLabelDialog';
     import { useDatasetSplitDialog } from '$lib/components/DatasetSplit/useDatasetSplitDialog';
     import { page } from '$app/state';
     import { Select, type SelectItem } from '$lib/components/Select';
@@ -11,6 +12,7 @@
     import { useGlobalStorage } from '$lib/hooks';
     import SplitIcon from '@lucide/svelte/icons/split';
     import PuzzleIcon from '@lucide/svelte/icons/puzzle';
+    import SparklesIcon from '@lucide/svelte/icons/sparkles';
     import DownloadIcon from '@lucide/svelte/icons/download';
     import SettingsIcon from '@lucide/svelte/icons/settings';
     import BrainCircuitIcon from '@lucide/svelte/icons/brain-circuit';
@@ -45,6 +47,7 @@
     }: Props = $props();
 
     const { openDatasetSplitDialog } = useDatasetSplitDialog();
+    const { openAutoLabelDialog } = useAutoLabelDialog();
     const { openClassifiersMenu } = useClassifiersMenu();
     const { openSamplingDialog } = useSamplingDialog();
     const { filteredSampleCount } = useGlobalStorage();
@@ -103,6 +106,14 @@
                 onSelect: () => openDatasetSplitDialog(collection.collection_id)
             }
         );
+
+        addAction(items, isEditor && ['image', 'video_frame'].includes(collection.sample_type), {
+            value: 'menu-auto-label',
+            label: 'Auto-label',
+            icon: SparklesIcon,
+            testId: 'menu-auto-label',
+            onSelect: () => openAutoLabelDialog(collection.collection_id)
+        });
 
         addAction(items, isEditor, {
             value: 'menu-operators',
