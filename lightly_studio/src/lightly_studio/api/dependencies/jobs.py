@@ -22,7 +22,9 @@ JobRunnerDep = Annotated[JobRunner, Depends(job_runner.get_job_runner)]
 def require_job_action(job_name: str) -> Callable[[Identity, Policy], None]:
     """Return the dependency that rejects a user who may not do the action of a job.
 
-    The route that starts the job and a worker that runs it check the same action.
+    The dependency authorizes the submission of the job. The runner does not check the action
+    again. The action comes from the job definition, so that a runner that checks it later uses
+    the same action.
     Usage: `@router.post(..., dependencies=[Depends(require_job_action(job_name=...))])`.
 
     Raises:
