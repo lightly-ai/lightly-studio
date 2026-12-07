@@ -212,14 +212,16 @@ describe('SampleDetailsToolbar', () => {
     });
 
     it('P activates the Polygon tool', async () => {
+        render(SampleDetailsToolbar);
+        // Set after the render, because the mount effect of the selection tool clears both.
         mockAnnotationLabelContext.annotationId = 'box-1';
         mockAnnotationLabelContext.lastCreatedAnnotationId = 'id-2';
-        render(SampleDetailsToolbar);
 
         await fireEvent.keyDown(window, { key: 'p' });
 
         expect(mockSampleDetailsToolbarContext.status).toBe('polygon');
         expect(mockAnnotationLabelContext.annotationType).toBe(AnnotationType.POLYGON);
+        expect(mockAnnotationLabelContext.annotationId).toBeNull();
         expect(mockAnnotationLabelContext.lastCreatedAnnotationId).toBeNull();
     });
 
