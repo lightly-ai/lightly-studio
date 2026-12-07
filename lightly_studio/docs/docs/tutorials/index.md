@@ -22,6 +22,8 @@ unlabeled data to a trained and evaluated model.
 
 -   **[Auto-label Images with Any Model, Locally or on a Remote Server](labeling-with-your-own-model.md)**
 
+    [![Auto-label Images with Any Model, Locally or on a Remote Server](https://storage.googleapis.com/lightly-public/studio/tutorials/labeling-with-your-own-model/thumbnail.jpg)](labeling-with-your-own-model.md)
+
     Serve a LightlyTrain detector, or any other model, and label images in the GUI with its suggestions. Run the model in LightlyStudio or on its own GPU server.
 </div>
 
