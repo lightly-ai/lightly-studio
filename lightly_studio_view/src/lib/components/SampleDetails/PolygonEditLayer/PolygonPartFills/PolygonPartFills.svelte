@@ -36,21 +36,24 @@
     // moves its own part, and a drag on another part first selects that part, as a click would.
     // The drag reads the selection when it starts: a new drag behavior on the element would drop
     // the touch listeners of a running drag.
-    const createPartDrag = (partIndex: number, isWholePolygon: boolean) =>
+    const createPartDrag = (partIndex: number, movedPartIndex: number | null) =>
         untrack(() => {
-            const isOtherPart = () => selectedPartIndex !== null && partIndex !== selectedPartIndex;
+            // A click on another part ends with that part selected, not toggled back.
+            let hasSelectedOnStart = false;
             return createFillDrag(
                 {
                     ...dragCallbacks,
                     onStart: () => {
-                        if (isOtherPart()) onSelectPart(partIndex);
+                        hasSelectedOnStart =
+                            selectedPartIndex !== null && partIndex !== selectedPartIndex;
+                        if (hasSelectedOnStart) onSelectPart(partIndex);
                         dragCallbacks.onStart();
                     },
                     onClick: () => {
-                        if (!isOtherPart()) onSelectPart(partIndex);
+                        if (!hasSelectedOnStart) onSelectPart(partIndex);
                     }
                 },
-                isWholePolygon ? null : partIndex
+                movedPartIndex
             );
         });
 </script>
@@ -65,6 +68,6 @@
         vector-effect="non-scaling-stroke"
         pointer-events={isInteractive ? 'all' : 'none'}
         data-testid="polygon-part-fill"
-        {@attach attachDrag(createPartDrag(partIndex, isAnnotationLevel))}
+        {@attach attachDrag(createPartDrag(partIndex, isAnnotationLevel ? null : partIndex))}
     />
 {/each}
