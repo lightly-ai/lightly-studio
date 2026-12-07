@@ -180,7 +180,8 @@ def get_embeddings(
 
     N is the number of samples with an embedding of the model and D is the dimension of the
     model. A sample without an embedding of the model is left out. If no sample has one, the
-    shape is (0, D).
+    shape is (0, D). The collection selects the model. The function does not check that the
+    samples are in the collection.
 
     Returns:
         The N sample IDs and their embeddings, a float32 array of shape (N, D).

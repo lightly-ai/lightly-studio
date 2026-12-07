@@ -68,6 +68,7 @@ class EmbeddingTransport(Protocol):
 
         Raises:
             ValueError: If the collection has no such embedding model.
+            QueryExprError: If the filter or the sort uses an unknown field.
         """
 
     def get_by_sample_ids(
