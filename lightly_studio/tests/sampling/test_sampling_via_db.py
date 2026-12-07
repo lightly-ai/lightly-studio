@@ -74,7 +74,7 @@ def test_select_sample_ids__selects_from_candidates_without_tagging(db_session: 
             preselected_tag_name=retained_tag.name,
             strategies=[EmbeddingDiversityStrategy(embedding_model_name="model")],
         ),
-        input_sample_ids=[retained_id, missing_id, candidate_id],
+        input_sample_ids=(retained_id, missing_id, candidate_id),
         required_embedding_model_names=(),
     )
 

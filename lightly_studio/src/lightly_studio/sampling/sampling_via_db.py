@@ -319,7 +319,7 @@ def sampling_via_database(
 def select_sample_ids(
     session: Session,
     config: SampleSelectionConfig,
-    input_sample_ids: list[UUID],
+    input_sample_ids: Sequence[UUID],
     required_embedding_model_names: Sequence[str | None],
 ) -> tuple[list[UUID], int]:
     """Select samples and return their IDs and the number missing embeddings."""
