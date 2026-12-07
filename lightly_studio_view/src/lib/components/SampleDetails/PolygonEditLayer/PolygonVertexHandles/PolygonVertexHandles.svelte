@@ -1,15 +1,15 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import type { PolygonParts } from '$lib/utils';
+    import type { PolygonParts, PolygonSelection } from '$lib/utils';
     import { attachDrag } from '../attachDrag';
     import { createVertexDrag, type PolygonDragCallbacks } from '../createPolygonEditDrags';
 
     const VERTEX_RADIUS_PX = 5;
 
-    interface SelectedVertex {
-        partIndex: number;
-        vertexIndex: number;
-    }
+    type SelectedVertex = Pick<
+        Extract<PolygonSelection, { level: 'vertex' }>,
+        'partIndex' | 'vertexIndex'
+    >;
 
     interface Props {
         parts: PolygonParts;
