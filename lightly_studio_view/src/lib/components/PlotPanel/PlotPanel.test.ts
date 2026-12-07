@@ -1125,9 +1125,30 @@ describe('PlotPanel.svelte', () => {
                 collection_id: 'test-collection-id',
                 item_type: itemType
             });
-            expect(mockUpdatePlotSelection).not.toHaveBeenCalled();
-            expect(mockSetPlotSelectionCount).not.toHaveBeenCalled();
-            expect(mockSetRangeSelectionForCollection).not.toHaveBeenCalled();
+        });
+
+        it('keeps the plot filter', async () => {
+            vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+                () => new DOMRect(0, 0, PLOT_SIZE_PX, PLOT_SIZE_PX)
+            );
+            const point = new Float32Array([0]);
+            plotDataStore.set({ x: point, y: point, category: new Uint8Array([0]) });
+            mockSetPlotSelectionCount.mockImplementation((_collectionId: string, count: number) =>
+                plotSelectionCountStore.set(count)
+            );
+            mockClearPlotSelectionCount.mockImplementation(() => plotSelectionCountStore.set(0));
+            plotSelectionCountStore.set(3);
+            render(PlotPanel, { props: { collectionId: 'test-collection-id' } });
+            const plot = await screen.findByTestId('plot-viewport');
+            expect(await screen.findByTestId('plot-selection-chip')).toHaveTextContent(
+                /^3 images$/
+            );
+
+            plot.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+            await fireEvent.click(screen.getByRole('button', { name: 'Open point' }));
+
+            expect(mockOpenDetails).toHaveBeenCalledOnce();
+            expect(screen.getByTestId('plot-selection-chip')).toHaveTextContent(/^3 images$/);
         });
 
         it('does not open a grey point', async () => {

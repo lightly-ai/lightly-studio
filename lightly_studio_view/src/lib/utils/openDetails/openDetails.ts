@@ -9,12 +9,12 @@ type VideoDetailsParams = Parameters<typeof routeHelpers.toVideosDetails>[0];
 type AnnotationDetailsParams = Parameters<typeof routeHelpers.toSampleWithAnnotation>[0];
 type SequenceDetailsParams = Parameters<typeof routeHelpers.toPointCloudLabeling>[0];
 
-interface OpenDetailsParams {
-    datasetId: string;
-    collectionType: string;
-    collectionId: string;
+type OpenDetailsParams = Pick<
+    ImageDetailsParams,
+    'datasetId' | 'collectionType' | 'collectionId'
+> & {
     itemId: string;
-}
+};
 
 export function openImageDetails(params: ImageDetailsParams) {
     useOnboarding().dispatchOpeningSample(params.collectionId);
