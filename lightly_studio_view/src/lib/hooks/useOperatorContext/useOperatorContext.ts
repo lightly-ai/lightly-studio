@@ -63,38 +63,22 @@ export function resolveScopeLabel(
 }
 
 export function resolveContextFilter(
-    { routeId, sampleId, annotationId }: PageContext,
+    pageContext: PageContext,
     imageFilter: ImageFilter | null,
     videoFilter: VideoFilter | null,
     frameFilter: VideoFrameFilter | null,
     annotationFilterIds: Set<string>,
     tagsSelected: Set<string>
 ): OperatorContextFilter {
-    if (isAnnotationDetailsRoute(routeId) && annotationId) {
-        return { filter_type: 'sample', sample_ids: [annotationId] } satisfies SampleFilter;
-    }
-    if (resolveIsDetailPage(routeId) && sampleId) {
-        return { filter_type: 'sample', sample_ids: [sampleId] } satisfies SampleFilter;
-    }
+    const { routeId } = pageContext;
+    const viewedSampleFilter = resolveViewedSampleFilter(pageContext);
+    if (viewedSampleFilter) return viewedSampleFilter;
     if (isAnnotationsRoute(routeId)) {
-        const labelIds = Array.from(annotationFilterIds);
-        const tagIds = Array.from(tagsSelected);
-        if (labelIds.length === 0 && tagIds.length === 0) return undefined;
-        return {
-            filter_type: 'annotations',
-            ...(labelIds.length > 0 && { annotation_label_ids: labelIds }),
-            ...(tagIds.length > 0 && { tag_ids: tagIds })
-        } satisfies AnnotationsFilter;
+        return resolveAnnotationsFilter(annotationFilterIds, tagsSelected);
     }
     if (isCaptionsRoute(routeId))
         return { filter_type: 'sample', has_captions: true } satisfies SampleFilter;
-    if (isImagesRoute(routeId))
-        return imageFilter ? { ...imageFilter, filter_type: 'image' } : undefined;
-    if (isVideosRoute(routeId))
-        return videoFilter ? { ...videoFilter, filter_type: 'video' } : undefined;
-    if (isVideoFramesRoute(routeId))
-        return frameFilter ? { ...frameFilter, filter_type: 'video_frame' } : undefined;
-    return undefined;
+    return resolveGridFilter(routeId, imageFilter, videoFilter, frameFilter);
 }
 
 // True only when the user has applied explicit filters — excludes intrinsic route constraints
@@ -181,4 +165,43 @@ export function useOperatorContext(
         isOnDetailPage,
         contextFilter
     };
+}
+
+function resolveViewedSampleFilter({
+    routeId,
+    sampleId,
+    annotationId
+}: Pick<PageContext, 'routeId' | 'sampleId' | 'annotationId'>): OperatorContextFilter {
+    const viewedId = isAnnotationDetailsRoute(routeId) && annotationId ? annotationId : sampleId;
+    if (!resolveIsDetailPage(routeId) || !viewedId) return undefined;
+    return { filter_type: 'sample', sample_ids: [viewedId] } satisfies SampleFilter;
+}
+
+function resolveAnnotationsFilter(
+    annotationFilterIds: Set<string>,
+    tagsSelected: Set<string>
+): OperatorContextFilter {
+    const labelIds = Array.from(annotationFilterIds);
+    const tagIds = Array.from(tagsSelected);
+    if (labelIds.length === 0 && tagIds.length === 0) return undefined;
+    return {
+        filter_type: 'annotations',
+        ...(labelIds.length > 0 && { annotation_label_ids: labelIds }),
+        ...(tagIds.length > 0 && { tag_ids: tagIds })
+    } satisfies AnnotationsFilter;
+}
+
+function resolveGridFilter(
+    routeId: string | null,
+    imageFilter: ImageFilter | null,
+    videoFilter: VideoFilter | null,
+    frameFilter: VideoFrameFilter | null
+): OperatorContextFilter {
+    if (isImagesRoute(routeId))
+        return imageFilter ? { ...imageFilter, filter_type: 'image' } : undefined;
+    if (isVideosRoute(routeId))
+        return videoFilter ? { ...videoFilter, filter_type: 'video' } : undefined;
+    if (isVideoFramesRoute(routeId))
+        return frameFilter ? { ...frameFilter, filter_type: 'video_frame' } : undefined;
+    return undefined;
 }

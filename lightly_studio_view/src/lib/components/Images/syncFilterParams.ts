@@ -25,31 +25,31 @@ export const mergeExternalFilters = (
         return baseParams;
     }
 
-    let nextParams = baseParams;
-
-    let currentSampleIds: string[] = [];
-    let currentEmbeddingRegion: NormalModeFilters['embedding_region'];
-    let currentConfusionCell: NormalModeFilters['confusion_cell'];
-    if (currentParams.mode === 'normal') {
-        currentSampleIds = currentParams.filters?.sample_ids ?? [];
-        currentEmbeddingRegion = currentParams.filters?.embedding_region;
-        currentConfusionCell = currentParams.filters?.confusion_cell;
+    const externalFilters = readExternalFilters(currentParams);
+    if (baseParams.mode !== 'normal' || !hasExternalFilters(externalFilters)) {
+        return baseParams;
     }
-
-    if (
-        nextParams.mode === 'normal' &&
-        (currentSampleIds.length > 0 || currentEmbeddingRegion || currentConfusionCell)
-    ) {
-        nextParams = {
-            ...nextParams,
-            filters: {
-                ...(nextParams.filters ?? {}),
-                sample_ids: currentSampleIds.length > 0 ? currentSampleIds : undefined,
-                embedding_region: currentEmbeddingRegion,
-                confusion_cell: currentConfusionCell
-            }
-        };
-    }
-
-    return nextParams;
+    return {
+        ...baseParams,
+        filters: { ...(baseParams.filters ?? {}), ...externalFilters }
+    };
 };
+
+type ExternalFilters = Pick<
+    NormalModeFilters,
+    'sample_ids' | 'embedding_region' | 'confusion_cell'
+>;
+
+const readExternalFilters = (params: ImagesInfiniteParams): ExternalFilters => {
+    if (params.mode !== 'normal') return {};
+    const filters = params.filters ?? {};
+    const sampleIds = filters.sample_ids ?? [];
+    return {
+        sample_ids: sampleIds.length > 0 ? sampleIds : undefined,
+        embedding_region: filters.embedding_region,
+        confusion_cell: filters.confusion_cell
+    };
+};
+
+const hasExternalFilters = (filters: ExternalFilters): boolean =>
+    Boolean(filters.sample_ids || filters.embedding_region || filters.confusion_cell);
