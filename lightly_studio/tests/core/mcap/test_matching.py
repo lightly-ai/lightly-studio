@@ -41,6 +41,35 @@ def test_closest__outside_max_diff() -> None:
     assert match(0, CANDIDATES_NS) is None
 
 
+def test_latest_at_or_before() -> None:
+    match = matching.latest_at_or_before()
+    assert match(100, CANDIDATES_NS) == 0
+    assert match(199, CANDIDATES_NS) == 0
+    assert match(200, CANDIDATES_NS) == 1
+    assert match(500, CANDIDATES_NS) == 2
+
+
+def test_latest_at_or_before__before_first_candidate() -> None:
+    match = matching.latest_at_or_before()
+    assert match(99, CANDIDATES_NS) is None
+
+
+def test_latest_at_or_before__no_candidates() -> None:
+    match = matching.latest_at_or_before()
+    assert match(100, []) is None
+
+
+def test_latest_at_or_before__within_max_diff() -> None:
+    match = matching.latest_at_or_before(max_diff_ns=20)
+    assert match(220, CANDIDATES_NS) == 1
+
+
+def test_latest_at_or_before__outside_max_diff() -> None:
+    match = matching.latest_at_or_before(max_diff_ns=20)
+    assert match(221, CANDIDATES_NS) is None
+    assert match(1_000, CANDIDATES_NS) is None
+
+
 def test_match_all() -> None:
     assert matching.match_all(queries_ns=[100, 179, 500], candidates_ns=CANDIDATES_NS) == [0, 1, 2]
 
