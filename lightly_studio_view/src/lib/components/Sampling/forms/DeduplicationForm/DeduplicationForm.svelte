@@ -10,6 +10,9 @@
         onUpdate: (params: Partial<StrategyParams>) => void;
     }
     let { params, onUpdate }: Props = $props();
+    const distance = $derived(params.stopping_condition_minimum_distance);
+    // Svelte binds an unfinished number such as "1e" as null. Preserve it while typing.
+    const inputValue = $derived(Number.isNaN(distance) ? null : distance);
 </script>
 
 <div class="grid gap-3" data-testid="deduplication-form">
@@ -25,7 +28,7 @@
             type="number"
             step="any"
             min={0}
-            value={params.stopping_condition_minimum_distance}
+            value={inputValue}
             oninput={(event) =>
                 onUpdate({
                     stopping_condition_minimum_distance: event.currentTarget.valueAsNumber
