@@ -18,7 +18,7 @@ from lightly_studio.models.embedding_model import EmbeddingModelTable
 
 
 def get_or_add_collection_model(
-    session: Session, collection_id: UUID, embedding_model_id: UUID
+    session: Session, collection_id: UUID, embedding_model_id: UUID, commit: bool = True
 ) -> CollectionEmbeddingModelTable:
     """Link an embedding model to a collection, returning the existing or new link row.
 
@@ -28,6 +28,8 @@ def get_or_add_collection_model(
         session: The database session.
         collection_id: The collection to link the model to.
         embedding_model_id: The embedding model to link.
+        commit: Whether to commit a new link. Pass ``False`` to add it as part of a larger
+            transaction that the caller commits.
 
     Returns:
         The persisted link row.
@@ -41,7 +43,9 @@ def get_or_add_collection_model(
         embedding_model_id=embedding_model_id,
     )
     session.add(link)
-    session.commit()
+    session.flush()
+    if commit:
+        session.commit()
     session.refresh(link)
     return link
 
@@ -118,6 +122,17 @@ def has_default_by_collection_id(session: Session, collection_id: UUID) -> bool:
     stmt = select(
         exists().where(
             col(CollectionEmbeddingModelTable.collection_id) == collection_id,
+            col(CollectionEmbeddingModelTable.is_default).is_(True),
+        )
+    )
+    return session.exec(stmt).one()
+
+
+def is_default_of_any_collection(session: Session, embedding_model_id: UUID) -> bool:
+    """Return whether the embedding model is the default of a collection."""
+    stmt = select(
+        exists().where(
+            col(CollectionEmbeddingModelTable.embedding_model_id) == embedding_model_id,
             col(CollectionEmbeddingModelTable.is_default).is_(True),
         )
     )

@@ -1,6 +1,6 @@
 import { useThrelte } from '@threlte/core';
 import { untrack } from 'svelte';
-import { OrthographicCamera, type Box3 } from 'three';
+import { OrthographicCamera, type Box3, type Vector3 } from 'three';
 import type { PointCloudPointsProps } from '../pointCloudPointsProps';
 import {
     fitCameraToBounds,
@@ -46,10 +46,13 @@ export function usePointCloudCamera(
         return clientHeight > 0 ? clientWidth / clientHeight : 1;
     };
 
-    const fitCamera = () => {
+    const hasDrawableViewport = (): boolean => {
         const { clientWidth, clientHeight } = renderer.domElement;
-        if (!latestBounds || !camera || !controls || clientWidth <= 0 || clientHeight <= 0)
-            return false;
+        return clientWidth > 0 && clientHeight > 0;
+    };
+
+    const fitCamera = () => {
+        if (!latestBounds || !camera || !controls || !hasDrawableViewport()) return false;
         applyingViewState = true;
         try {
             if (
@@ -71,19 +74,20 @@ export function usePointCloudCamera(
     };
 
     const refitCameraToViewport = () => {
-        if (!latestBounds || !camera || !controls) return;
-        const { clientWidth, clientHeight } = renderer.domElement;
-        if (clientWidth <= 0 || clientHeight <= 0) return;
-        if ((fittedKey !== fitKey || fittedCuboidFrameKey !== cuboidFrameKey) && !fitCamera())
-            return;
+        if (!latestBounds || !camera || !controls || !hasDrawableViewport()) return;
+        const isFitOutdated = fittedKey !== fitKey || fittedCuboidFrameKey !== cuboidFrameKey;
+        if (isFitOutdated && !fitCamera()) return;
         if (viewState) applyViewState(viewState);
-        else {
-            const scale = getCameraWorldUnitsPerPixel(camera, controls.target, clientHeight);
-            if (scale)
-                applyViewState({ target: controls.target.toArray(), worldUnitsPerPixel: scale });
-            if (isScaleSource) publishViewState();
-        }
+        else keepCameraScale(camera, controls.target);
         invalidate();
+    };
+
+    // Without a shared view state, the camera keeps its own scale for the new viewport size.
+    const keepCameraScale = (currentCamera: NonNullable<typeof camera>, target: Vector3) => {
+        const { clientHeight } = renderer.domElement;
+        const scale = getCameraWorldUnitsPerPixel(currentCamera, target, clientHeight);
+        if (scale) applyViewState({ target: target.toArray(), worldUnitsPerPixel: scale });
+        if (isScaleSource) publishViewState();
     };
 
     const publishViewState = () => {

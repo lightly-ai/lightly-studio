@@ -54,16 +54,17 @@ describe('useSubmitCombinationSelection', () => {
         vi.mocked(createSampling).mockResolvedValue(samplingSuccess());
     });
 
-    it('submits metadata preparation and selection together', async () => {
+    it('submits metadata preparation and selection with separate source and example tags', async () => {
         const { submit } = useSubmitCombinationSelection({ ...defaultHookParams });
         const call = submit({
             ...defaultSubmitParams,
+            selectionFilter: { filter_type: 'image', sample_filter: { tag_ids: ['source-tag'] } },
             instances: [
                 { id: 'typ', type: 'typicality', params: { strength: 1 }, isExpanded: true },
                 {
                     id: 'sim',
                     type: 'similarity',
-                    params: { strength: 2, query_tag_id: 'query' },
+                    params: { strength: 2, query_tag_id: 'example-tag' },
                     isExpanded: true
                 }
             ]
@@ -73,12 +74,13 @@ describe('useSubmitCombinationSelection', () => {
             expect.objectContaining({
                 body: expect.objectContaining({
                     sampling_result_tag_name: 'my-tag',
+                    filter: { filter_type: 'image', sample_filter: { tag_ids: ['source-tag'] } },
                     metadata_computations: [
                         { kind: 'typicality', metadata_name: 'typicality-typ' },
                         {
                             kind: 'similarity',
                             metadata_name: 'similarity-sim',
-                            query_tag_id: 'query'
+                            query_tag_id: 'example-tag'
                         }
                     ],
                     strategies: [

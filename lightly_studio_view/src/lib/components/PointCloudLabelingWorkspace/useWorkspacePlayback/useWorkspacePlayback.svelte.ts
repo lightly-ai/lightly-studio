@@ -7,6 +7,8 @@ import { usePointCloudTickNavigation } from '../usePointCloudTickNavigation.svel
 import type { PointCloudWorkspaceContext } from '../provider/types';
 import type { WorkspaceOptions } from '../workspaceOptions';
 
+const CONTROL_SELECTOR = 'button, a, [role="button"], [role="option"], [role="menuitem"]';
+
 /** Manages buffered playback and seek interactions for one workspace. */
 export function useWorkspacePlayback(
     getWorkspace: () => PointCloudWorkspaceContext,
@@ -108,26 +110,7 @@ export function useWorkspacePlayback(
     };
     const handleWindowKeydown = (event: KeyboardEvent) => {
         if (event.code !== 'Space' || event.repeat) return;
-        const target = event.target;
-        const isTextEntry =
-            target instanceof Element &&
-            ((target instanceof HTMLElement && target.isContentEditable) ||
-                target.closest('input, select, textarea'));
-        if (isTextEntry) return;
-        if (target instanceof Element && target.closest('[role="dialog"]')) {
-            event.preventDefault();
-            togglePlayback();
-            return;
-        }
-        if (
-            target instanceof Element &&
-            ((target instanceof HTMLElement && target.isContentEditable) ||
-                target.closest(
-                    'button, a, input, select, textarea, [role="button"], [role="option"], [role="menuitem"]'
-                ))
-        ) {
-            return;
-        }
+        if (!isPlaybackShortcutTarget(event.target)) return;
         event.preventDefault();
         togglePlayback();
     };
@@ -156,4 +139,18 @@ export function useWorkspacePlayback(
         handleSeekEnd,
         handleWindowKeydown
     };
+}
+
+function isPlaybackShortcutTarget(target: EventTarget | null): boolean {
+    if (!(target instanceof Element)) return true;
+    if (isTextEntry(target)) return false;
+    // In a dialog, Space toggles playback even when a control has focus.
+    const isInDialog = target.closest('[role="dialog"]') !== null;
+    const isInControl = target.closest(CONTROL_SELECTOR) !== null;
+    return isInDialog || !isInControl;
+}
+
+function isTextEntry(element: Element): boolean {
+    const isContentEditable = element instanceof HTMLElement && element.isContentEditable;
+    return isContentEditable || element.closest('input, select, textarea') !== null;
 }

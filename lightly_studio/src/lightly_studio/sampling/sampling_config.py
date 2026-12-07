@@ -104,14 +104,19 @@ Strategy = Annotated[
 ]
 
 
-class SamplingConfig(BaseModel):
-    """Configuration for the sampling process."""
+class SampleSelectionConfig(BaseModel):
+    """Parameters for selecting sample IDs."""
 
     collection_id: UUID
     n_samples_to_select: int
-    sampling_result_tag_name: str
     preselected_tag_name: str | None = None
     strategies: Sequence[Strategy]
+
+
+class SamplingConfig(SampleSelectionConfig):
+    """Configuration for sampling into a result tag."""
+
+    sampling_result_tag_name: str
     selected_sequence_length: int | None = Field(
         default=None,
         ge=2,

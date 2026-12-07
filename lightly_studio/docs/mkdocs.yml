@@ -194,6 +194,7 @@ nav:
     - "Tutorial 3: Explore LightlyTrain Embeddings in LightlyStudio": tutorials/lightlytrain-embeddings.md
     - "Tutorial 4: Explore and Annotate Images with Embeddings": tutorials/imagenette-image-embeddings.md
     - "Tutorial 5: QA Egocentric Video Data with Epic-Kitchens-100": tutorials/epic-kitchens-100.md
+    - "Tutorial 6: Auto-label Images with Any Model, Locally or on a Remote Server": tutorials/labeling-with-your-own-model.md
   - Enterprise:
     - Overview: enterprise/index.md
     - Collaboration and Permissions: enterprise/collaboration.md
@@ -306,6 +307,7 @@ plugins:
           - tutorials/lightlytrain-embeddings.md
           - tutorials/imagenette-image-embeddings.md
           - tutorials/epic-kitchens-100.md
+          - tutorials/labeling-with-your-own-model.md
         Enterprise:
           - enterprise/index.md
           - enterprise/collaboration.md
