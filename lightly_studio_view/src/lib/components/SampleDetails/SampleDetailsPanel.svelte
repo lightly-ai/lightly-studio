@@ -160,6 +160,8 @@
 
     /** Delete or Backspace deletes the selected annotation while editing. */
     const handleDeleteKeyDown = async (event: KeyboardEvent) => {
+        // The polygon edit layer used the key.
+        if (event.defaultPrevented) return;
         if (!isDeleteKey(event) || !$isEditingMode || !canEdit) return;
         if (annotationLabelContext.isOnAnnotationDetailsView) return;
         if (
