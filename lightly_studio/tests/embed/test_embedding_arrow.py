@@ -111,6 +111,20 @@ def test_read_stream__too_many_rows(mocker: MockerFixture) -> None:
         embedding_arrow.read_stream(content=content, embedding_dimension=3)
 
 
+def test_read_stream__too_many_rows_across_batches(mocker: MockerFixture) -> None:
+    mocker.patch.object(embedding_arrow, "MAX_SAMPLES_PER_STREAM", 1)
+    table = pa.table(
+        {
+            "sample_id": pa.array([str(sample_id) for sample_id in _SAMPLE_IDS]),
+            "vector": pa.FixedSizeListArray.from_arrays(pa.array([1.0, 2.0], type=pa.float32()), 1),
+        }
+    )
+    content = _table_stream(table=pa.Table.from_batches(table.to_batches(max_chunksize=1)))
+
+    with pytest.raises(ValueError, match=r"must have at most 1 rows\."):
+        embedding_arrow.read_stream(content=content, embedding_dimension=1)
+
+
 def test_read_stream__null_value() -> None:
     content = _stream(
         sample_ids=pa.array([str(UUID(int=1)), None]),
