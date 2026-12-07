@@ -14,7 +14,7 @@ from lightly_studio.models.evaluation_run import EvaluationRunView
 from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricView
 from lightly_studio.models.evaluation_task import EvaluationResult, EvaluationTask
 from lightly_studio.models.sample_query import SampleQueryRequest
-from lightly_studio.resolvers import collection_resolver, tag_resolver
+from lightly_studio.resolvers import collection_resolver
 from lightly_studio.sampling import sampling_via_db
 from lightly_studio.sampling.sampling_config import SamplingConfig
 from lightly_studio.services import compute_metadata_service
@@ -44,15 +44,12 @@ class LocalComputeTransport:
     ) -> str:
         """Compute the similarity of each sample to the tagged samples and store it as metadata."""
         session = db_manager.persistent_session()
-        query_tag = tag_resolver.get_by_name(
-            session=session, tag_name=query_tag_name, collection_id=collection_id
-        )
-        if query_tag is None:
-            raise ValueError("Query tag not found")
         return compute_metadata_service.compute_similarity_metadata(
             session=session,
             collection_id=collection_id,
-            query_tag_id=query_tag.tag_id,
+            query_tag_id=compute_metadata_service.get_query_tag_id(
+                session=session, collection_id=collection_id, query_tag_name=query_tag_name
+            ),
             embedding_model_name=embedding_model_name,
             metadata_name=metadata_name,
         )
