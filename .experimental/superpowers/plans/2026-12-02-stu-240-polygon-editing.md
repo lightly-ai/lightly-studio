@@ -20,7 +20,7 @@ Three rules keep the layers from conflicting (the "Polygon state" table below li
 
 ## PRs
 
-Nine stacked PRs. Each branch is based on the previous one. Lines are estimated added non-test lines, without the generated API client.
+Ten stacked PRs. Each branch is based on the previous one. Lines are estimated added non-test lines, without the generated API client.
 
 | PR | Branch | Tasks | Content | Non-test LOC |
 |----|--------|-------|---------|-------|
@@ -28,13 +28,14 @@ Nine stacked PRs. Each branch is based on the previous one. Lines are estimated 
 | 2 | `michal-stu-240-2-polygon-geometry` | 2.1 | Geometry and selection functions | ~160 |
 | 3 | `michal-stu-240-3-polygon-save` | 2.2–2.3 | Undo entry, save hook | ~80 |
 | 4 | `michal-stu-240-4-polygon-edit-drags` | 3.1–3.2 | Selection store, Esc in the card, edit drags | ~160 |
-| 5 | `michal-stu-240-5-polygon-edit-layer` | 3.3–3.4 | Edit layer, mounted in the detail view: drag vertices and parts | ~230 |
+| 5a | `michal-stu-240-5-polygon-edit-layer` | 3.3 | Edit layer | 374 |
+| 5b | `michal-stu-240-5b-polygon-edit-mount` | 3.4 | Mount the edit layer in the detail view: drag vertices and parts | 209 |
 | 6 | `michal-stu-240-6-polygon-insert-delete` | 3.5 | Insert a vertex on an edge, delete vertices and parts | ~110 |
 | 7 | `michal-stu-240-7-polygon-draft` | 4.1 | Generic pending shapes (refactor), draft store and draft geometry | ~110 |
 | 8 | `michal-stu-240-8-polygon-drawing` | 4.2–4.3 | Draw layer, Polygon tool | ~250 |
 | 9 | `michal-stu-240-9-polygon-add-part` | 5.1 | Shift + draw adds a part | ~80 |
 
-PR 5 and PR 8 are over the 200-line target. Each is one feature that works only as a whole, so they stay unsplit.
+PR 5a and PR 8 are over the 200-line target. PR 5a is one layer whose components work only together, and PR 8 is one feature that works only as a whole, so they stay unsplit. PR 5b is over the target but under the guardrail's 215-line limit. PRs 5a and 5b give measured guardrail counts.
 
 ## Global Constraints
 
@@ -356,7 +357,7 @@ Expected: FAIL, modules not found.
 **Files:**
 - Create: `lightly_studio_view/src/lib/hooks/usePolygonSelection/usePolygonSelection.ts`
 - Modify: `lightly_studio_view/src/lib/hooks/index.ts`
-- Modify: `lightly_studio_view/src/lib/components/SampleDetails/AnnotationCard/useAnnotationCardActions.svelte.ts` (`close` steps up first)
+- Modify: `lightly_studio_view/src/lib/components/SampleDetails/AnnotationCard/useAnnotationCardActions.svelte.ts` (Esc steps up first, the close button still closes)
 - Modify: `lightly_studio_view/src/lib/components/SampleDetails/AnnotationCard/AnnotationCardLayer/AnnotationCardLayer.svelte` (`CARD_TYPES` gets `AnnotationType.POLYGON`)
 - Test: `lightly_studio_view/src/lib/hooks/usePolygonSelection/usePolygonSelection.test.ts`, `lightly_studio_view/src/lib/components/SampleDetails/AnnotationCard/useAnnotationCardActions.svelte.test.ts`
 
@@ -369,15 +370,17 @@ Expected: FAIL, modules not found.
       selection: Readable<{ annotationId: string; selection: PolygonSelection } | null>;
       set(annotationId: string, selection: PolygonSelection): void;
       /** false when `annotationId` is already at the annotation level. */
-      stepUp(annotationId: string): boolean;
+      canStepUp(annotationId: string): boolean;
+      /** Does nothing when `canStepUp` is false. */
+      stepUp(annotationId: string): void;
       clear(): void;
   }
   ```
-  `close` in the card actions: `if (stepUp(annotation.sample_id)) return; setAnnotationId(null);`.
+  Card actions: `escape` (the compact card's Esc) calls `stepUp` when `canStepUp`, else `close`. `close` (the header's close button) always deselects.
 
 - [ ] **Step 1: Write the failing tests**
-  - store: `stepUp returns false for another annotation`, `stepUp moves a part selection to the annotation level`.
-  - card actions: `close steps up from a selected part before it deselects` — after `set(id, { level: 'part', partIndex: 0 })`, first `close()` keeps `annotationId`, second sets it to `null`.
+  - store: `stepUp leaves the selection of another annotation unchanged`, `stepUp moves a part selection to the annotation level`.
+  - card actions: `escape steps up from a selected part before it deselects` — after `set(id, { level: 'part', partIndex: 0 })`, first `escape()` keeps `annotationId`, second sets it to `null`; `close deselects also when a polygon part is selected`.
   (The card showing for a polygon is pinned in Task 3.4's container test.)
 - [ ] **Step 2: Run to verify they fail.**
 - [ ] **Step 3: Implement.**
@@ -410,6 +413,7 @@ Expected: FAIL, modules not found.
   export const createFillDrag: (callbacks: PolygonDragCallbacks & { onClick: () => void }, partIndex: number | null) => DragBehavior<SVGPathElement, unknown, unknown>;
   ```
   Vertex and split points go through `clampPoint`; fill drags use `translateParts` from the parts at drag start. Edits: vertex → `move_vertex`, fill → `move_part` or `move_polygon`.
+  One gesture at a time: a second touch during a drag is ignored. The click distance reads the client position of the touch from `changedTouches` for a touch event. A fill drag that leaves the click distance is never a click, even if it ends at its start. `onEnd` runs in `finally`.
 
 - [ ] **Step 1: Write the failing tests** — call the behavior's `on('start'|'drag'|'end')` listeners directly with fake events (`{ x, y, subject: { x, y } }`):
   - `vertex drag clamps the vertex to the image and commits move_vertex`
@@ -417,11 +421,12 @@ Expected: FAIL, modules not found.
   - `fill drag without movement calls onClick and commits nothing`
   - `fill drag of the annotation moves all parts and commits move_polygon`
   - `a drag commits the parts from its start as previous` (`getParts` returns the preview after the first move: `previous` is still the start parts)
-  - `onEnd runs after onCommit`
+  - `onEnd runs after onCommit`, `onEnd runs when onCommit throws`
+  - `touch fill drag that stays within the click distance calls onClick`, `a second touch during a drag is ignored`
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Commit** — `feat: add the drags that edit polygon vertices and parts`
 
-### Task 3.3: Edit layer (PR 5)
+### Task 3.3: Edit layer (PR 5a)
 
 **Files:**
 - Create in `lightly_studio_view/src/lib/components/SampleDetails/PolygonEditLayer/`:
@@ -477,7 +482,7 @@ Expected: FAIL, modules not found.
 - [ ] **Step 4: Run to verify they pass**, then `make static-checks`.
 - [ ] **Step 5: Commit** — `feat: add the polygon edit layer`
 
-### Task 3.4: Mount the edit layer in the detail view
+### Task 3.4: Mount the edit layer in the detail view (PR 5b)
 
 **Files:**
 - Modify: `lightly_studio_view/src/lib/components/SampleDetails/SampleDetailsImageContainer/SampleDetailsImageContainer.svelte`

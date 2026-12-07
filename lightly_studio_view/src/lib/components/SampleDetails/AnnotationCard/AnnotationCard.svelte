@@ -72,7 +72,7 @@
             recentClasses={recentChips(classSearch.recent, className)}
             onPickClass={actions.changeClass}
             onSearch={() => view.show('search')}
-            onClose={actions.close}
+            onEscape={actions.escape}
         />
     {:else if view.current === 'search'}
         <ClassSearchList
