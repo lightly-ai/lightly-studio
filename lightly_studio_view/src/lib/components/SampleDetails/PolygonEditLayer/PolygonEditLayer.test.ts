@@ -470,7 +470,9 @@ describe('PolygonEditLayer', () => {
 
         component.handleKeyDown(keyDown('Delete'));
 
-        expect(deleteWithUndo).toHaveBeenCalledWith(props.annotation, props.refetch);
+        expect(deleteWithUndo).toHaveBeenCalledWith(props.annotation, expect.any(Function));
+        deleteWithUndo.mock.lastCall?.[1]();
+        expect(props.refetch).toHaveBeenCalledOnce();
         expect(props.save).not.toHaveBeenCalled();
     });
 
@@ -480,7 +482,9 @@ describe('PolygonEditLayer', () => {
 
         expect(component.handleKeyDown(keyDown('Delete'))).toBe(true);
 
-        expect(deleteWithUndo).toHaveBeenCalledWith(props.annotation, props.refetch);
+        expect(deleteWithUndo).toHaveBeenCalledWith(props.annotation, expect.any(Function));
+        deleteWithUndo.mock.lastCall?.[1]();
+        expect(props.refetch).toHaveBeenCalledOnce();
         expect(props.save).not.toHaveBeenCalled();
     });
 
