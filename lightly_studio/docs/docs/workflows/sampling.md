@@ -190,34 +190,29 @@ If your dataset has multiple embedding models, pass `embedding_model_name` to se
     `strength`, so you can pull *toward* one tag with a positive weight while pushing *away* from
     another tag with a negative weight (see below).
 
-Similarity-based sampling selects samples based on their embedding similarity to a reference set. First, tag the samples you want to use as the query, then compute per-sample similarity scores with `compute_similarity_metadata`, and finally pass those scores to `metadata_weighting`.
+Tag your reference samples and pass the tag to `EmbeddingSimilarityStrategy`. The sampler uses
+the references for scoring and excludes them from the result. If you also use a preselected tag,
+its samples must be separate from the references.
 
 ```py
 import lightly_studio as ls
+from lightly_studio.sampling.sampling_config import EmbeddingSimilarityStrategy
 
-# Load your dataset
 dataset = ls.ImageDataset.load_or_create()
 dataset.add_images_from_path(path="/path/to/image_dataset")
-
-# Define a query set by tagging some samples.
 dataset[:5].add_tag("my_query_samples")
 
-# Compute similarity to the tagged samples and store it as metadata.
-# The method returns the name under which the metadata was stored.
-metadata_name = dataset.compute_similarity_metadata(
-    query_tag_name="my_query_samples",
-    metadata_name="similarity_to_query", # optional. auto-generated when omitted.
-)
-
-# Sample the 10 items most similar to the query set.
-dataset.query().sampling().metadata_weighting(
+dataset.query().sampling().multi_strategies(
     n_samples_to_select=10,
     sampling_result_tag_name="similar_to_query_sampling",
-    metadata_key=metadata_name,
+    sampling_strategies=[EmbeddingSimilarityStrategy(query_tag_name="my_query_samples")],
 )
 ```
 
-`metadata_name` is optional. When omitted, a unique name is generated automatically and returned. See [`Dataset.compute_similarity_metadata`](../api/dataset.md#lightly_studio.core.dataset.Dataset.compute_similarity_metadata) for the full API reference.
+You can also store similarity scores for inspection with
+[`Dataset.compute_similarity_metadata`](../api/dataset.md#lightly_studio.core.dataset.Dataset.compute_similarity_metadata).
+When weighting a previously stored numeric field, filter the reference samples out of the input
+query yourself. The field alone does not identify the reference tag.
 
 #### Positive and negative examples
 

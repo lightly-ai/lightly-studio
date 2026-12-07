@@ -31,6 +31,9 @@ def preview_sampling(
                 session=preview_session,
                 config=config,
                 input_sample_ids=input_sample_ids,
+                similarity_query_tag_ids=sampling_metadata.get_similarity_query_tag_ids(
+                    computations=computations, strategies=config.strategies
+                ),
                 required_embedding_model_names=sampling_metadata.get_embedding_model_names(
                     computations=computations
                 ),

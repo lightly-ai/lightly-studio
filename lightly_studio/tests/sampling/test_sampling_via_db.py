@@ -195,7 +195,6 @@ def test_sampling_via_database__similarity__samples_without_embedding_left_out(
     assert set(
         _sample_ids_by_tag_name(session=db_session, collection_id=collection_id, tag_name="result")
     ) == {
-        sample_ids[0],
         sample_ids[2],
         sample_ids[4],
     }
@@ -548,9 +547,7 @@ def test_sampling_via_database__embedding_similarity(
         filters=ImageFilter(sample_filter=SampleFilter(tag_ids=[sampling_tag.tag_id])),
     ).samples
 
-    # Similarity returns the 2 samples that we compared against. Those are the most similar samples
-    # from the dataset.
-    expected_sample_paths = {"sample_0.jpg", "sample_1.jpg"}
+    expected_sample_paths = {"sample_2.jpg", "sample_3.jpg"}
     actual_sample_paths = {sample.file_path_abs for sample in samples_in_tag}
     assert actual_sample_paths == expected_sample_paths
 

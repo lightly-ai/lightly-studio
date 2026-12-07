@@ -106,6 +106,9 @@ def create_sampling(
             **config.model_dump(), sampling_result_tag_name=request.sampling_result_tag_name
         ),
         input_sample_ids=input_sample_ids,
+        similarity_query_tag_ids=sampling_metadata.get_similarity_query_tag_ids(
+            computations=request.metadata_computations, strategies=config.strategies
+        ),
         required_embedding_model_names=sampling_metadata.get_embedding_model_names(
             computations=request.metadata_computations
         ),

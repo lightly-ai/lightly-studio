@@ -674,7 +674,7 @@ def test_create_combination_sampling__embedding_similarity_success(
         session=db_session, collection_id=collection_id, filters=tag_filter
     )
     actual_sample_paths = {sample.file_path_abs for sample in result.samples}
-    assert actual_sample_paths == {"sample_0.jpg", "sample_1.jpg"}
+    assert actual_sample_paths == {"sample_2.jpg", "sample_3.jpg"}
 
 
 def test_create_combination_sampling__embedding_similarity_missing_query_tag(
@@ -1316,8 +1316,7 @@ def test_create_combination_sampling__sequence_collection_similarity(
         collection_id=collection.collection_id,
         filters=McapSequenceFilter(sample_filter=SampleFilter(tag_ids=[created_tag.tag_id])),
     )
-    # The first two sequences point in the direction of the tagged sequence.
-    assert selected == {sequence_ids[0], sequence_ids[1]}
+    assert selected == {sequence_ids[1], sequence_ids[2]}
 
 
 def test_create_combination_sampling__sequence_collection_rejects_image_filter(

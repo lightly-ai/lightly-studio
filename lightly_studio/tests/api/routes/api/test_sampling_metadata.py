@@ -55,28 +55,53 @@ def test_sampling_metadata__similarity_creates_result_tag(
     tag_resolver.add_sample_ids_to_tag_id(
         session=db_session, tag_id=query_tag.tag_id, sample_ids=sample_ids[:2]
     )
+    body = {
+        "n_samples_to_select": 3,
+        "strategies": [{"strategy_name": "weights", "metadata_key": "similarity"}],
+        "metadata_computations": [
+            {
+                "kind": "similarity",
+                "metadata_name": "similarity",
+                "query_tag_id": str(query_tag.tag_id),
+            }
+        ],
+    }
+    preview = test_client.post(f"/api/collections/{collection_id}/sampling/preview", json=body)
+    assert preview.status_code == 200
+    assert set(preview.json()) == {str(sample_id) for sample_id in sample_ids[2:]}
     response = test_client.post(
         f"/api/collections/{collection_id}/sampling",
-        json={
-            "n_samples_to_select": 3,
-            "sampling_result_tag_name": "result",
-            "strategies": [{"strategy_name": "weights", "metadata_key": "similarity"}],
-            "metadata_computations": [
-                {
-                    "kind": "similarity",
-                    "metadata_name": "similarity",
-                    "query_tag_id": str(query_tag.tag_id),
-                }
-            ],
-        },
+        json={**body, "sampling_result_tag_name": "result"},
     )
-
     assert response.status_code == 200, response.text
     tag = tag_resolver.get_by_name(
         session=db_session, collection_id=collection_id, tag_name="result"
     )
     assert tag is not None
-    assert len(tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=tag.tag_id)) == 3
+    assert set(tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=tag.tag_id)) == set(
+        sample_ids[2:]
+    )
+
+    overlap = test_client.post(
+        f"/api/collections/{collection_id}/sampling/preview",
+        json={**body, "preselected_tag_id": str(query_tag.tag_id), "n_samples_to_select": 1},
+    )
+    assert overlap.status_code == 400
+    assert "preselected tag contains similarity reference samples" in overlap.json()["error"]
+
+    only_examples = test_client.post(
+        f"/api/collections/{collection_id}/sampling/preview",
+        json={
+            **body,
+            "filter": {
+                "filter_type": "image",
+                "sample_filter": {"tag_ids": [str(query_tag.tag_id)]},
+            },
+            "n_samples_to_select": 1,
+        },
+    )
+    assert only_examples.status_code == 400
+    assert "No candidates remain" in only_examples.json()["error"]
 
 
 def test_sampling_metadata__similarity_leaves_out_samples_without_embedding(
@@ -119,7 +144,8 @@ def test_sampling_metadata__similarity_leaves_out_samples_without_embedding(
     )
     assert tag is not None
     tagged_sample_ids = tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=tag.tag_id)
-    assert set(tagged_sample_ids) == set(embedded_sample_ids)
+    assert set(tagged_sample_ids) == set(embedded_sample_ids[1:])
+    assert response.json()["n_samples_without_embedding"] == 1
 
 
 @pytest.mark.parametrize("foreign_tag", [False, True])

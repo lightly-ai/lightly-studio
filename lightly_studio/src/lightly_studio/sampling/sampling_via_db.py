@@ -74,6 +74,7 @@ class _SamplingContext:
     collection_id: UUID
     dataset_id: UUID
     input_sample_ids: list[UUID]
+    query_tag_ids: dict[str, UUID]
 
 
 def _aggregate_class_distributions(
@@ -247,6 +248,7 @@ def sampling_via_database(
     config: SamplingConfig,
     input_sample_ids: list[UUID],
     required_embedding_model_names: Sequence[str | None] = (),
+    similarity_query_tag_ids: Sequence[UUID] = (),
 ) -> SamplingResult:
     """Run sampling using the provided candidate sample ids.
 
@@ -270,6 +272,7 @@ def sampling_via_database(
         required_embedding_model_names: Embedding models that the strategies read
             indirectly, for example through precomputed metadata. ``None`` stands for
             the default embedding model of the collection.
+        similarity_query_tag_ids: Reference tags used to compute similarity weights.
 
     Returns:
         A result with the number of candidates left out for a missing embedding, and the
@@ -302,6 +305,7 @@ def sampling_via_database(
         config=config,
         input_sample_ids=input_sample_ids,
         required_embedding_model_names=required_embedding_model_names,
+        similarity_query_tag_ids=similarity_query_tag_ids,
     )
     if selected_sample_ids:
         sampling_helpers.create_result_tag(
@@ -321,6 +325,7 @@ def select_sample_ids(
     config: SampleSelectionConfig,
     input_sample_ids: Sequence[UUID],
     required_embedding_model_names: Sequence[str | None],
+    similarity_query_tag_ids: Sequence[UUID] = (),
 ) -> tuple[list[UUID], int]:
     """Select samples and return their IDs and the number missing embeddings."""
     preselected_sample_ids = _get_preselected_sample_ids(
@@ -332,6 +337,28 @@ def select_sample_ids(
     _check_preselection(
         input_sample_ids=input_sample_ids, preselected_sample_ids=preselected_sample_ids
     )
+    query_tag_ids = {
+        name: _get_query_tag_id(session=session, collection_id=config.collection_id, name=name)
+        for name in {
+            s.query_tag_name
+            for s in config.strategies
+            if isinstance(s, EmbeddingSimilarityStrategy)
+        }
+    }
+    reference_tag_ids = set(similarity_query_tag_ids).union(query_tag_ids.values())
+    if reference_tag_ids:
+        reference_ids = {
+            sample_id
+            for tag_id in reference_tag_ids
+            for sample_id in tag_resolver.get_sample_ids_by_tag_id(session=session, tag_id=tag_id)
+        }
+        if reference_ids.intersection(preselected_sample_ids):
+            raise ValueError("The preselected tag contains similarity reference samples.")
+        input_sample_ids = [
+            sample_id for sample_id in input_sample_ids if sample_id not in reference_ids
+        ]
+        if not input_sample_ids:
+            raise ValueError("No candidates remain after excluding similarity reference samples.")
     embedding_model_names = _get_strategy_embedding_model_names(strategies=config.strategies).union(
         required_embedding_model_names
     )
@@ -360,6 +387,7 @@ def select_sample_ids(
         collection_id=config.collection_id,
         dataset_id=dataset_id,
         input_sample_ids=input_sample_ids,
+        query_tag_ids=query_tag_ids,
     )
 
     mundig = Mundig()
@@ -776,32 +804,38 @@ def _add_similarity_to_mundig(
             session=session,
             collection_id=context.collection_id,
             strat=strat,
+            tag_id=context.query_tag_ids[strat.query_tag_name],
         ),
         strength=strat.strength,
     )
+
+
+def _get_query_tag_id(session: Session, collection_id: UUID, name: str) -> UUID:
+    query_tag = tag_resolver.get_by_name(
+        session=session,
+        tag_name=name,
+        collection_id=collection_id,
+    )
+    if query_tag is None:
+        raise ValueError(f"Query tag with name {name} not found.")
+    return query_tag.tag_id
 
 
 def _get_query_embeddings(
     session: Session,
     collection_id: UUID,
     strat: EmbeddingSimilarityStrategy,
+    tag_id: UUID,
 ) -> list[Embedding]:
     """Resolve the embeddings of the query sample tag of a similarity strategy.
 
     Raises:
-        ValueError: If the query tag does not exist or has no embeddings for the model.
+        ValueError: If the query tag has no embeddings for the model.
     """
-    query_tag = tag_resolver.get_by_name(
-        session=session,
-        tag_name=strat.query_tag_name,
-        collection_id=collection_id,
-    )
-    if query_tag is None:
-        raise ValueError(f"Query tag with name {strat.query_tag_name} not found.")
     query_embeddings = sampling_helpers.get_embeddings_by_tag_id(
         session=session,
         collection_id=collection_id,
-        tag_id=query_tag.tag_id,
+        tag_id=tag_id,
         embedding_model_name=strat.embedding_model_name,
     )
     if not query_embeddings:

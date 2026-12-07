@@ -12,6 +12,7 @@ from sqlmodel import Session
 from lightly_studio.metadata import compute_similarity, compute_typicality
 from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.resolvers import collection_embedding_model_resolver, tag_resolver
+from lightly_studio.sampling.sampling_config import MetadataWeightingStrategy, Strategy
 
 
 class TypicalityComputation(BaseModel):
@@ -62,6 +63,19 @@ def compute_metadata(
     except Exception:
         session.rollback()
         raise
+
+
+def get_similarity_query_tag_ids(
+    computations: Sequence[MetadataComputation], strategies: Sequence[Strategy]
+) -> list[UUID]:
+    """Return reference tags for similarity scores used as selection weights."""
+    weight_keys = {s.metadata_key for s in strategies if isinstance(s, MetadataWeightingStrategy)}
+    return [
+        computation.query_tag_id
+        for computation in computations
+        if isinstance(computation, SimilarityComputation)
+        and computation.metadata_name in weight_keys
+    ]
 
 
 def get_embedding_model_names(computations: Sequence[MetadataComputation]) -> list[str | None]:
