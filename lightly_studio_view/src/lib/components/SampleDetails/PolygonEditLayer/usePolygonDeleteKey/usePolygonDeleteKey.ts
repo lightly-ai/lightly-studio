@@ -5,7 +5,7 @@ import {
     type SavePolygon
 } from '$lib/hooks';
 import { isDeleteKey, type PolygonParts, type PolygonSelection } from '$lib/utils';
-import { getPolygonDeleteEdit } from './getPolygonDeleteEdit';
+import { getPolygonDeleteEdit } from '../getPolygonDeleteEdit';
 
 interface UsePolygonDeleteKeyParams {
     /** The displayed annotation, so the undo of its delete restores the shown parts. */
@@ -44,6 +44,8 @@ export function usePolygonDeleteKey({
 
     const handleKeyDown = (event: KeyboardEvent): boolean => {
         if (!isDeleteKey(event)) return false;
+        // The drag saves its parts on mouse up, which would undo the delete.
+        if (labelContext.isMovingAnnotation) return true;
         const parts = getParts();
         const deleteEdit = getPolygonDeleteEdit(parts, getSelection());
         if (deleteEdit === null) {

@@ -162,13 +162,7 @@
     const handleDeleteKeyDown = async (event: KeyboardEvent) => {
         // The polygon edit layer used the key.
         if (event.defaultPrevented) return;
-        if (!isDeleteKey(event) || !$isEditingMode || !canEdit) return;
-        if (annotationLabelContext.isOnAnnotationDetailsView) return;
-        if (
-            sampleDetailsToolbarContext.status !== 'cursor' &&
-            sampleDetailsToolbarContext.status !== 'drag'
-        )
-            return;
+        if (!isDeleteKey(event) || !canDeleteWithKey()) return;
         const annotationId = annotationLabelContext.annotationId;
         const annotation = sample.annotations?.find((a) => a.sample_id === annotationId);
         if (!annotation) return;
@@ -179,6 +173,14 @@
             annotationLabelContext.annotationId = null;
         }
     };
+
+    /** Delete works while editing in the sample view, with the selection tool or the Drag tool. */
+    const canDeleteWithKey = () =>
+        $isEditingMode &&
+        canEdit &&
+        !annotationLabelContext.isOnAnnotationDetailsView &&
+        (sampleDetailsToolbarContext.status === 'cursor' ||
+            sampleDetailsToolbarContext.status === 'drag');
 
     /** Space toggles the selection, or starts pan mode while editing. */
     const handleSpaceKeyDown = (event: KeyboardEvent) => {
