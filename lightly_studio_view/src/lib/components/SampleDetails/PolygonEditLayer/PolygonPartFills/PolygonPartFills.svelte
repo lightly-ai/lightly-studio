@@ -13,6 +13,8 @@
         selectedPartIndex: number | null;
         colorStroke: string;
         colorFill: string;
+        /** The custom alpha of the class, 1 without one. */
+        fillAlpha: number;
         isInteractive: boolean;
         dragCallbacks: PolygonDragCallbacks;
         onSelectPart: (partIndex: number) => void;
@@ -23,6 +25,7 @@
         selectedPartIndex,
         colorStroke,
         colorFill,
+        fillAlpha,
         isInteractive,
         dragCallbacks,
         onSelectPart
@@ -31,6 +34,7 @@
     const isSelected = (partIndex: number) =>
         selectedPartIndex === null || partIndex === selectedPartIndex;
     const isAnnotationLevel = $derived(selectedPartIndex === null);
+    const unselectedPartFillOpacity = $derived(UNSELECTED_PART_FILL_OPACITY * fillAlpha);
 
     // At the annotation level a fill drag moves the whole polygon. At the part or vertex level it
     // moves its own part, and a drag on another part first selects that part, as a click would.
@@ -62,7 +66,7 @@
     <path
         d={polygonsToSvgPath([part])}
         fill={colorFill}
-        fill-opacity={isSelected(partIndex) ? 0 : UNSELECTED_PART_FILL_OPACITY}
+        fill-opacity={isSelected(partIndex) ? 0 : unselectedPartFillOpacity}
         stroke={isSelected(partIndex) ? 'hsl(var(--primary))' : colorStroke}
         stroke-width="2"
         vector-effect="non-scaling-stroke"
