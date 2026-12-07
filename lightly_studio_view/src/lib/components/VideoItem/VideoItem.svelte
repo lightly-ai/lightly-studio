@@ -118,12 +118,12 @@
     }
 
     async function fetchFramePage(collectionId: string) {
-        const { data } = await getAllFrames({
+        const { data: framePage } = await getAllFrames({
             path: { video_frame_collection_id: collectionId },
             query: { cursor, limit: BATCH_SIZE },
             body: { filter: { video_id: video.sample_id } }
         });
-        return data;
+        return framePage;
     }
 
     function appendFrames(framePage: GetAllFramesResponse | undefined) {
