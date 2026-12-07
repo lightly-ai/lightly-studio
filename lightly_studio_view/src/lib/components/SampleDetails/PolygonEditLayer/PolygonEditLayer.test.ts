@@ -165,6 +165,15 @@ describe('PolygonEditLayer', () => {
         });
     });
 
+    it('a click on another part at the part level selects that part', () => {
+        set('polygon-1', { level: 'part', partIndex: 0 });
+        render(PolygonEditLayer, createProps());
+
+        click(getFills()[1]);
+
+        expect(get(selection)?.selection).toEqual({ level: 'part', partIndex: 1 });
+    });
+
     it('a fill drag on another part at the part level selects and moves only that part', () => {
         set('polygon-1', { level: 'part', partIndex: 0 });
         const props = createProps();
@@ -264,6 +273,16 @@ describe('PolygonEditLayer', () => {
         const { unmount } = render(PolygonEditLayer, createProps());
 
         unmount();
+
+        expect(get(selection)).toBeNull();
+    });
+
+    it('a click that the unmount interrupts keeps the selection cleared', () => {
+        const { unmount } = render(PolygonEditLayer, createProps());
+        mouse('mousedown', getFills()[0], 20, 20);
+
+        unmount();
+        mouse('mouseup', window, 20, 20);
 
         expect(get(selection)).toBeNull();
     });

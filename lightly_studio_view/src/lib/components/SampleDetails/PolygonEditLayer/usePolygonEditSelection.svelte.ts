@@ -43,15 +43,24 @@ export function usePolygonEditSelection({
             set(getAnnotationId(), selection);
         }
     });
-    onDestroy(clear);
+    // A mouse click outlives the layer: d3-drag ends it on the window after the unmount.
+    let isDestroyed = false;
+    onDestroy(() => {
+        isDestroyed = true;
+        clear();
+    });
 
     return {
         get selection() {
             return selection;
         },
-        selectPart: (partIndex) =>
-            set(getAnnotationId(), clickPolygonPart(selection, partIndex, getParts().length)),
-        selectVertex: (partIndex, vertexIndex) =>
-            set(getAnnotationId(), clickPolygonVertex(selection, partIndex, vertexIndex))
+        selectPart: (partIndex) => {
+            if (isDestroyed) return;
+            set(getAnnotationId(), clickPolygonPart(selection, partIndex, getParts().length));
+        },
+        selectVertex: (partIndex, vertexIndex) => {
+            if (isDestroyed) return;
+            set(getAnnotationId(), clickPolygonVertex(selection, partIndex, vertexIndex));
+        }
     };
 }

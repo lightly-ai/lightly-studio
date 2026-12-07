@@ -35,7 +35,7 @@ Ten stacked PRs. Each branch is based on the previous one. Lines are estimated a
 | 8 | `michal-stu-240-8-polygon-drawing` | 4.2–4.3 | Draw layer, Polygon tool | ~250 |
 | 9 | `michal-stu-240-9-polygon-add-part` | 5.1 | Shift + draw adds a part | ~80 |
 
-PR 5a and PR 8 are over the 200-line target. PR 5a is one layer whose components work only together, and PR 8 is one feature that works only as a whole, so they stay unsplit. PRs 5a and 5b give measured guardrail counts.
+PR 5a and PR 8 are over the 200-line target. PR 5a is one layer whose components work only together, and PR 8 is one feature that works only as a whole, so they stay unsplit. PR 5b is over the target but under the guardrail's 215-line limit. PRs 5a and 5b give measured guardrail counts.
 
 ## Global Constraints
 
