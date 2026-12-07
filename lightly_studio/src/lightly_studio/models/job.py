@@ -35,3 +35,10 @@ class JobView(BaseModel):
     """The return value of the job function. None until the job succeeds."""
     error: str | None = None
     """The error message of a failed job. None if the job did not fail."""
+
+
+class JobStartedView(BaseModel):
+    """The answer to a request that starts a job."""
+
+    job_id: UUID
+    """The ID of the job. Get its state from `GET /api/v1/jobs/{job_id}`."""
