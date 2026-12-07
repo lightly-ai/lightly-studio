@@ -187,6 +187,29 @@ def test_stream__retries(
     mock_sleep.assert_called_once_with(wait_seconds)
 
 
+def test_post_stream() -> None:
+    sent: list[httpx.Request] = []
+    client = _client(status_code=200, body=b"\x00\x01", sent=sent)
+
+    with http_requests.post_stream(
+        client=client, path="/collections/1/embeddings:query", body={"limit": 2}
+    ) as response:
+        assert response.read() == b"\x00\x01"
+    assert sent[0].method == "POST"
+    assert sent[0].url.path == "/api/v1/collections/1/embeddings:query"
+    assert json.loads(sent[0].content) == {"limit": 2}
+
+
+def test_post_stream__rejected__raises() -> None:
+    client = _client(status_code=400, body={"error": "bad model"})
+
+    with (
+        pytest.raises(ValueError, match="bad model"),
+        http_requests.post_stream(client=client, path="/x", body={}),
+    ):
+        pass
+
+
 @pytest.mark.parametrize(
     ("retry_after", "wait_seconds"),
     [
