@@ -26,7 +26,7 @@
         usePostHog,
         useStickyClassName
     } from '$lib/hooks';
-    import { createLabelIdLookup } from '$lib/services/createLabelIdLookup';
+    import { createLabelIdLookup } from '$lib/services';
 
     type D3Event = D3DragEvent<SVGRectElement, unknown, unknown>;
 

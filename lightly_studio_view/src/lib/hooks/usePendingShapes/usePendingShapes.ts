@@ -1,4 +1,4 @@
-import { get, readonly, writable } from 'svelte/store';
+import { get, readonly, writable, type Readable } from 'svelte/store';
 
 interface PendingShape<TShape> {
     token: number;
@@ -7,13 +7,23 @@ interface PendingShape<TShape> {
     annotationId: string | null;
 }
 
+interface UsePendingShapesReturn<TShape> {
+    shapes: Readable<PendingShape<TShape>[]>;
+    start: (drawn: TShape) => number;
+    created: (token: number, annotationId: string) => void;
+    sync: (annotationIds: string[]) => void;
+    clear: (token: number) => void;
+    clearAll: () => void;
+    isNewest: (token: number) => boolean;
+}
+
 /**
  * Keeps just-drawn shapes on screen while their annotations are created and the sample is
  * refetched. Without it a shape disappears between the end of the drag and the refetched data.
  * With a sticky class the next shape can be drawn before the last one is saved, so each shape has
  * its own entry, addressed by the token that `start` returns.
  */
-export function usePendingShapes<TShape>() {
+export function usePendingShapes<TShape>(): UsePendingShapesReturn<TShape> {
     const shapes = writable<PendingShape<TShape>[]>([]);
     let newestToken = 0;
 
