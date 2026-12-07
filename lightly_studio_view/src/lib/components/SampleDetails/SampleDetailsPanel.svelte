@@ -158,15 +158,20 @@
         handleKeyEvent(event);
     };
 
+    const isSelectToolActive = $derived(
+        sampleDetailsToolbarContext.status === 'cursor' ||
+            sampleDetailsToolbarContext.status === 'drag'
+    );
+    const canDeleteAnnotation = $derived(
+        $isEditingMode &&
+            canEdit &&
+            !annotationLabelContext.isOnAnnotationDetailsView &&
+            isSelectToolActive
+    );
+
     /** Delete or Backspace deletes the selected annotation while editing. */
     const handleDeleteKeyDown = async (event: KeyboardEvent) => {
-        if (!isDeleteKey(event) || !$isEditingMode || !canEdit) return;
-        if (annotationLabelContext.isOnAnnotationDetailsView) return;
-        if (
-            sampleDetailsToolbarContext.status !== 'cursor' &&
-            sampleDetailsToolbarContext.status !== 'drag'
-        )
-            return;
+        if (!isDeleteKey(event) || !canDeleteAnnotation) return;
         const annotationId = annotationLabelContext.annotationId;
         const annotation = sample.annotations?.find((a) => a.sample_id === annotationId);
         if (!annotation) return;
