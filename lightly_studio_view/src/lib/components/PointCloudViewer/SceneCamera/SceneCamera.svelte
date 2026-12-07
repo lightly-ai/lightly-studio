@@ -37,7 +37,6 @@
     >
         <OrbitControls
             bind:ref={controls}
-            enableDamping
             enableRotate={activeTool !== 'create-cuboid'}
             screenSpacePanning={false}
             mouseButtons={{
@@ -63,7 +62,6 @@
     >
         <OrbitControls
             bind:ref={controls}
-            enableDamping
             enableRotate={false}
             screenSpacePanning
             mouseButtons={{
