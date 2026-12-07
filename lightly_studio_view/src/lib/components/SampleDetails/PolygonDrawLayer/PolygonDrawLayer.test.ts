@@ -141,6 +141,22 @@ describe('PolygonDrawLayer', () => {
         );
     });
 
+    it('a trace closes with one move from its start to the first vertex', async () => {
+        render(PolygonDrawLayer, createProps());
+
+        [P1, P2].forEach(click);
+        mouse('mousedown', getRect(), P3);
+        mouse('mousemove', window, [11, 11]);
+        mouse('mouseup', window, [11, 11]);
+
+        expect(getVertices()).toBeUndefined();
+        await vi.waitFor(() =>
+            expect(mocks.createAnnotation).toHaveBeenCalledWith(
+                expect.objectContaining({ polygons: [[P1, P2, P3]] })
+            )
+        );
+    });
+
     it('Enter with two vertices does nothing', async () => {
         const { component } = render(PolygonDrawLayer, createProps());
 
