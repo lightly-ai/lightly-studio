@@ -25,11 +25,13 @@ const annotations: AnnotationView[] = ['reference', 'prediction'].map((source) =
     created_at: new Date()
 }));
 
-const { updateAnnotations, createAnnotation } = vi.hoisted(() => ({
+const { updateAnnotations, createAnnotation, toastError } = vi.hoisted(() => ({
     updateAnnotations: vi.fn(),
-    createAnnotation: vi.fn()
+    createAnnotation: vi.fn(),
+    toastError: vi.fn()
 }));
 
+vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: toastError } }));
 vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn() }));
 vi.mock('$app/state', () => ({
     page: { params: { dataset_id: 'dataset-1', collection_type: 'images' } }
@@ -405,6 +407,16 @@ describe('SampleDetailsImageContainer', () => {
                 points.slice(1).forEach(addVertex);
                 flushSync();
             };
+            const PART: PolygonPoint[] = [
+                [60, 60],
+                [80, 60],
+                [80, 80]
+            ];
+            const drawPart = () => {
+                start(PART[0], 'image', 'polygon-1');
+                PART.slice(1).forEach(addVertex);
+                flushSync();
+            };
             const getDraftVertices = () => get(draft)?.vertices;
             const getDrawRect = (container: Element) =>
                 container.querySelector('rect[role="button"]');
@@ -499,6 +511,73 @@ describe('SampleDetailsImageContainer', () => {
                 flushSync();
 
                 expect(get(draft)).toBeNull();
+            });
+
+            it('adding a part keeps the polygon selected at the annotation level', async () => {
+                const { annotationLabelContext } = renderPolygonTool();
+                selectVertex();
+
+                drawPart();
+                await fireEvent.keyDown(window, { key: 'Enter' });
+
+                await waitForSaves(1);
+                expect(getLastSavedParts()).toEqual([SQUARE, TRIANGLE, PART]);
+                expect(annotationLabelContext.annotationId).toBe('polygon-1');
+                expect(get(selection)?.selection.level).toBe('annotation');
+                expect(getHandles()).toHaveLength(10);
+            });
+
+            it('adding a part after a saved vertex move keeps the move while the refetch is pending', async () => {
+                renderPolygonTool();
+                drag(getHandles()[1], [30, 10], [40, 15]);
+                await waitForSaves(1);
+
+                drawPart();
+                await fireEvent.keyDown(window, { key: 'Enter' });
+
+                await waitForSaves(2);
+                expect(getLastSavedParts()).toEqual([MOVED_SQUARE, TRIANGLE, PART]);
+            });
+
+            it('a part whose polygon was deleted is dropped with the toast', async () => {
+                toastError.mockClear();
+                const { rerender } = renderPolygonTool();
+                drawPart();
+
+                await rerender({
+                    ...polygonProps(),
+                    sample: { ...defaultProps.sample, annotations: [] }
+                });
+                await fireEvent.keyDown(window, { key: 'Enter' });
+
+                expect(get(draft)).toBeNull();
+                expect(toastError).toHaveBeenCalledWith(
+                    'The polygon was deleted. Draw the part again.'
+                );
+                expect(updateAnnotations).not.toHaveBeenCalled();
+            });
+
+            it('the add-part target stays visible during a Space pan', () => {
+                const { toolbarContext } = renderPolygonTool();
+                drawPart();
+
+                startSpacePan(toolbarContext);
+
+                expect(screen.getByTestId('polygon-edit-layer')).toBeInTheDocument();
+                expect(screen.getAllByTestId('polygon-part-fill')).toHaveLength(2);
+            });
+
+            it('Shift held before the Polygon tool is active disables the edit layer on the first pointer move', () => {
+                renderPolygonTool();
+                const fill = screen.getAllByTestId('polygon-part-fill')[0];
+                expect(fill).toHaveAttribute('pointer-events', 'all');
+
+                fill.dispatchEvent(
+                    new MouseEvent('pointermove', { bubbles: true, shiftKey: true })
+                );
+                flushSync();
+
+                expect(fill).toHaveAttribute('pointer-events', 'none');
             });
 
             describe.each([false, true])(

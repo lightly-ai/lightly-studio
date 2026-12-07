@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     canClearSelectionOnCanvasClick,
+    getAnnotationHighlight,
     getDrawerLabel,
     getEditablePolygon,
     isPanEnabled,
@@ -142,5 +143,31 @@ describe('getEditablePolygon', () => {
     it('returns nothing outside Edit mode or for a selected ID that is not shown', () => {
         expect(getEditablePolygon({ ...editParams, isEditingMode: false })).toBeUndefined();
         expect(getEditablePolygon({ ...editParams, selectedId: 'hidden' })).toBeUndefined();
+    });
+});
+
+describe('getAnnotationHighlight', () => {
+    const highlightParams = {
+        annotationId: 'a',
+        selectedId: null,
+        isDrawing: false,
+        addPartTargetId: null
+    };
+
+    it('highlights the add-part target and disables the others', () => {
+        const withTarget = { ...highlightParams, selectedId: 'b', addPartTargetId: 'b' };
+
+        expect(getAnnotationHighlight({ ...withTarget, annotationId: 'b' })).toBe('active');
+        expect(getAnnotationHighlight(withTarget)).toBe('disabled');
+    });
+
+    it('disables every annotation while drawing', () => {
+        expect(getAnnotationHighlight({ ...highlightParams, isDrawing: true })).toBe('disabled');
+    });
+
+    it('highlights the selected annotation without a target and without a draft', () => {
+        expect(getAnnotationHighlight(highlightParams)).toBe('auto');
+        expect(getAnnotationHighlight({ ...highlightParams, selectedId: 'a' })).toBe('active');
+        expect(getAnnotationHighlight({ ...highlightParams, selectedId: 'b' })).toBe('disabled');
     });
 });

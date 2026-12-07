@@ -9,11 +9,14 @@ export interface PolygonDraft {
 }
 
 // Module level, so the container and the edit layer can read the draft. The draw layer owns its
-// lifetime: it cancels the draft when it unmounts.
+// lifetime: it cancels the draft and resets Shift when it unmounts.
 const draft = writable<PolygonDraft | null>(null);
+const isShiftHeld = writable(false);
 
 interface UsePolygonDraftReturn {
     draft: Readable<PolygonDraft | null>;
+    isShiftHeld: Readable<boolean>;
+    setShiftHeld: (value: boolean) => void;
     start: (point: PolygonPoint, sampleId: string, addPartTo: string | null) => void;
     addVertex: (point: PolygonPoint) => void;
     removeLastVertex: () => void;
@@ -39,5 +42,13 @@ export function usePolygonDraft(): UsePolygonDraftReturn {
                 : null
         );
 
-    return { draft: readonly(draft), start, addVertex, removeLastVertex, cancel };
+    return {
+        draft: readonly(draft),
+        isShiftHeld: readonly(isShiftHeld),
+        setShiftHeld: (value) => isShiftHeld.set(value),
+        start,
+        addVertex,
+        removeLastVertex,
+        cancel
+    };
 }

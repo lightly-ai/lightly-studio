@@ -15,7 +15,8 @@ interface PolygonDrawDragParams {
     isEnabled: () => boolean;
     /** Converts the drag position to a point in the image. */
     toImagePoint: (position: [number, number]) => PolygonPoint;
-    startDraft: (point: PolygonPoint) => void;
+    /** Gets whether Shift was held at the mouse down. */
+    startDraft: (point: PolygonPoint, isShiftHeld: boolean) => void;
     addVertex: (point: PolygonPoint) => void;
     close: () => void;
     onMove: (point: PolygonPoint) => void;
@@ -24,6 +25,7 @@ interface PolygonDrawDragParams {
 interface DrawDragEvent {
     x: number;
     y: number;
+    sourceEvent: MouseEvent;
 }
 
 /** A click places a vertex, a held drag traces vertices. Both can close the polygon. */
@@ -50,7 +52,7 @@ export const createPolygonDrawDrag = ({
             return;
         }
         if (vertices) addVertex(point);
-        else startDraft(point);
+        else startDraft(point, event.sourceEvent.shiftKey);
         trace = [point];
     };
 
