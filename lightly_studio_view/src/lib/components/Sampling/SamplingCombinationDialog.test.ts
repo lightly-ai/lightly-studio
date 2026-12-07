@@ -196,6 +196,37 @@ describe('SamplingCombinationDialog', () => {
         expect(screen.getByTestId('sampling-dialog-submit')).not.toBeDisabled();
     });
 
+    it.each([
+        { invalid: '', valid: 0 },
+        { invalid: '-1', valid: 0.0001 }
+    ])(
+        'blocks distance "$invalid" and submits the corrected distance $valid',
+        async ({ invalid, valid }) => {
+            filteredSampleCountStore.set(100);
+            render(SamplingCombinationDialog);
+            await fireEvent.keyDown(screen.getByTestId('add-strategy-button'), { key: 'Enter' });
+            await fireEvent.pointerUp(await screen.findByTestId('add-strategy-deduplication'));
+            await fireEvent.input(screen.getByTestId('sampling-dialog-tag-name-input'), {
+                target: { value: 'deduplicated' }
+            });
+
+            const distance = screen.getByLabelText('Minimum Distance');
+            const submit = screen.getByTestId('sampling-dialog-submit');
+            expect(submit).toBeEnabled();
+            await fireEvent.input(distance, { target: { value: invalid } });
+            expect(submit).toBeDisabled();
+
+            await fireEvent.input(distance, { target: { value: String(valid) } });
+            expect(distance).toBeValid();
+            await fireEvent.click(submit);
+            expect(submitMock).toHaveBeenCalledOnce();
+            expect(
+                submitMock.mock.lastCall?.[0].instances[0].params
+                    .stopping_condition_minimum_distance
+            ).toBe(valid);
+        }
+    );
+
     it('shows no samples warning when filteredSampleCount is 0', () => {
         render(SamplingCombinationDialog);
 

@@ -3,11 +3,15 @@ from __future__ import annotations
 from collections.abc import Callable
 from uuid import UUID
 
+import numpy as np
 import pytest
+import torch
+from numpy.typing import ArrayLike
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio import ImageDataset
+from lightly_studio.analytics import tracking
 from lightly_studio.core import sample_writes
 from lightly_studio.core.annotation import CreateClassification
 from lightly_studio.core.annotation.object_detection import ObjectDetectionAnnotation
@@ -25,8 +29,10 @@ from lightly_studio.models.collection import (
 )
 from lightly_studio.resolvers import (
     annotation_resolver,
+    collection_embedding_model_resolver,
     image_resolver,
     metadata_resolver,
+    sample_embedding_resolver,
     tag_resolver,
 )
 from lightly_studio.transport import active_transport
@@ -591,6 +597,168 @@ class TestDataset:
         # The query samples have the maximum similarity value of 1.0.
         assert enriched_samples[0].metadata[metadata_name] == 1.0
         assert enriched_samples[2].metadata[metadata_name] == 1.0
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_add_embeddings(self, db_session: Session, mocker: MockerFixture) -> None:
+        collection = create_collection(session=db_session, collection_name="test_dataset")
+        images = create_images(
+            db_session=db_session,
+            collection_id=collection.collection_id,
+            images=[ImageStub(path="a.jpg"), ImageStub(path="b.jpg")],
+        )
+        sample_ids = [image.sample_id for image in images]
+        dataset = ImageDataset.load(name="test_dataset")
+        track = mocker.patch.object(tracking, "track")
+
+        dataset.add_embeddings(
+            sample_ids=sample_ids,
+            embeddings=np.array([[1.0, 0.0], [0.0, 1.0]]),
+            embedding_model_name="my_model",
+        )
+
+        model_id = collection_embedding_model_resolver.get_model_id_by_name(
+            session=db_session,
+            collection_id=collection.collection_id,
+            embedding_model_name="my_model",
+        )
+        rows = sample_embedding_resolver.get_by_sample_ids(
+            session=db_session, sample_ids=sample_ids, embedding_model_id=model_id
+        )
+        assert [list(row.embedding) for row in rows] == [[1.0, 0.0], [0.0, 1.0]]
+        track.assert_called_once_with(
+            event=tracking.EMBEDDINGS_ADDED,
+            properties={
+                "source": "sdk",
+                "sample_count": 2,
+                "remote": active_transport.is_remote(),
+            },
+        )
+
+    def test_add_embeddings__compute_typicality_metadata(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        images = create_images(
+            db_session=db_manager.persistent_session(),
+            collection_id=dataset.collection_id,
+            images=[ImageStub(path="a.jpg"), ImageStub(path="b.jpg"), ImageStub(path="c.jpg")],
+        )
+        dataset.add_embeddings(
+            sample_ids=[image.sample_id for image in images],
+            embeddings=np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 1.0, 1.0]]),
+            embedding_model_name="my_model",
+        )
+
+        dataset.compute_typicality_metadata(embedding_model_name="my_model")
+
+        typicality = [
+            dataset.get_sample(sample_id=image.sample_id).metadata["typicality"] for image in images
+        ]
+        # The same values as for the stored embeddings in `test_compute_typicality_metadata`.
+        assert typicality == pytest.approx([0.3225063, 0.4222289, 0.3853082])
+
+    def test_add_embeddings__compute_similarity_metadata(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        images = create_images(
+            db_session=db_manager.persistent_session(),
+            collection_id=dataset.collection_id,
+            images=[ImageStub(path=f"img{index}.jpg") for index in range(4)],
+        )
+        dataset.add_embeddings(
+            sample_ids=[image.sample_id for image in images],
+            embeddings=np.array(
+                [[1.0, 0.0, 0.0], [0.9, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+            ),
+            embedding_model_name="my_model",
+        )
+        query_tag = create_tag(
+            session=db_manager.persistent_session(),
+            collection_id=dataset.collection_id,
+            tag_name="query",
+        )
+        tag_resolver.add_sample_ids_to_tag_id(
+            session=db_manager.persistent_session(),
+            tag_id=query_tag.tag_id,
+            sample_ids=[images[0].sample_id, images[2].sample_id],
+        )
+
+        metadata_name = dataset.compute_similarity_metadata(
+            query_tag_name="query", embedding_model_name="my_model"
+        )
+
+        similarity = [
+            dataset.get_sample(sample_id=image.sample_id).metadata[metadata_name]
+            for image in images
+        ]
+        # The same values as for the stored embeddings in `test_compute_similarity_metadata`.
+        assert similarity == pytest.approx([1.0, 0.7678481, 1.0, 0.023853203])
+
+    def test_add_embeddings__diverse_sampling(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        images = create_images(
+            db_session=db_manager.persistent_session(),
+            collection_id=dataset.collection_id,
+            images=[ImageStub(path=f"img{index}.jpg") for index in range(4)],
+        )
+        dataset.add_embeddings(
+            sample_ids=[image.sample_id for image in images],
+            embeddings=np.array(
+                [[1.0, 0.0, 0.0], [0.99, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+            ),
+            embedding_model_name="my_model",
+        )
+
+        dataset.query().sampling().diverse(
+            n_samples_to_select=3,
+            sampling_result_tag_name="diverse",
+            embedding_model_name="my_model",
+        )
+
+        selected = {sample.sample_id for sample in dataset if "diverse" in sample.tags}
+        # The first two embeddings are almost the same, so only one of them is selected.
+        assert len(selected) == 3
+        assert {images[2].sample_id, images[3].sample_id} <= selected
+
+    @pytest.mark.parametrize(
+        "embeddings",
+        [[[1, 0], [0, 1]], torch.tensor([[1.0, 0.0], [0.0, 1.0]])],
+        ids=["list", "tensor"],
+    )
+    def test_add_embeddings__array_like(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        embeddings: ArrayLike,
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        images = create_images(
+            db_session=db_manager.persistent_session(),
+            collection_id=dataset.collection_id,
+            images=[ImageStub(path="a.jpg"), ImageStub(path="b.jpg")],
+        )
+        sample_ids = [image.sample_id for image in images]
+
+        dataset.add_embeddings(
+            sample_ids=sample_ids, embeddings=embeddings, embedding_model_name="my_model"
+        )
+
+        model_id = collection_embedding_model_resolver.get_model_id_by_name(
+            session=db_manager.persistent_session(),
+            collection_id=dataset.collection_id,
+            embedding_model_name="my_model",
+        )
+        rows = sample_embedding_resolver.get_by_sample_ids(
+            session=db_manager.persistent_session(),
+            sample_ids=sample_ids,
+            embedding_model_id=model_id,
+        )
+        assert [list(row.embedding) for row in rows] == [[1.0, 0.0], [0.0, 1.0]]
 
     def test_batch(
         self,

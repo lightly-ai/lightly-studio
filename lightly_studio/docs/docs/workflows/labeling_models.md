@@ -99,7 +99,9 @@ If LightlyStudio cannot connect to the server, the GUI hides the model and tries
 gives an error. If a model from `register_labeling_model` has the same `model_id`, LightlyStudio
 uses that model.
 
-For a runnable example, see `examples/example_remote_labeling_model.py`.
+For a runnable example, see `examples/example_remote_labeling_model.py`. For a step-by-step
+walkthrough with a LightlyTrain model, see
+[Auto-label Images with Any Model](../tutorials/labeling-with-your-own-model.md).
 
 ## Label an image or a video frame
 

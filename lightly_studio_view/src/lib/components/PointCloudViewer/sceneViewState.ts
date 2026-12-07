@@ -1,5 +1,8 @@
 import { OrthographicCamera, PerspectiveCamera, Vector3 } from 'three';
 
+const MAX_SAME_TARGET_DISTANCE_SQUARED = 1e-12;
+const MAX_SAME_RATIO_ERROR = 1e-8;
+
 /** Camera-independent target and scale used to synchronize scene viewports. */
 export interface SceneViewState {
     /** Shared world-space point around which the cameras pan and zoom. */
@@ -40,43 +43,74 @@ export function applyCameraViewState(
     state: SceneViewState,
     viewport: ViewportSize
 ): boolean {
-    const { width, height } = viewport;
-    if (
-        width <= 0 ||
-        height <= 0 ||
-        !Number.isFinite(state.worldUnitsPerPixel) ||
-        state.worldUnitsPerPixel <= 0
-    )
-        return false;
+    if (!isDrawable(viewport) || !isValidScale(state.worldUnitsPerPixel)) return false;
     const nextTarget = new Vector3(...state.target);
-    const currentScale = getCameraWorldUnitsPerPixel(camera, target, height);
-    const aspect =
-        camera instanceof OrthographicCamera
-            ? (camera.right - camera.left) / (camera.top - camera.bottom)
-            : camera.aspect;
-    if (
-        target.distanceToSquared(nextTarget) < 1e-12 &&
-        currentScale !== undefined &&
-        Math.abs(currentScale / state.worldUnitsPerPixel - 1) < 1e-8 &&
-        Math.abs(aspect - width / height) < 1e-8
-    )
+    if (isCameraAtViewState(camera, target, nextTarget, state.worldUnitsPerPixel, viewport)) {
         return false;
+    }
     camera.position.add(nextTarget.clone().sub(target));
     target.copy(nextTarget);
-    const visibleHeight = state.worldUnitsPerPixel * height;
+    const visibleHeight = state.worldUnitsPerPixel * viewport.height;
     if (camera instanceof OrthographicCamera) {
-        camera.top = 1;
-        camera.bottom = -1;
-        camera.left = -width / height;
-        camera.right = width / height;
-        camera.zoom = 2 / visibleHeight;
+        setOrthographicView(camera, visibleHeight, viewport);
     } else {
-        const distance = visibleHeight / (2 * Math.tan((camera.getEffectiveFOV() * Math.PI) / 360));
-        const direction = camera.position.clone().sub(target);
-        if (direction.lengthSq() === 0) camera.getWorldDirection(direction).negate();
-        camera.position.copy(target).add(direction.normalize().multiplyScalar(distance));
-        camera.aspect = width / height;
+        setPerspectiveView(camera, target, visibleHeight, viewport);
     }
     camera.updateProjectionMatrix();
     return true;
+}
+
+function isDrawable({ width, height }: ViewportSize): boolean {
+    return width > 0 && height > 0;
+}
+
+function isValidScale(worldUnitsPerPixel: number): boolean {
+    return Number.isFinite(worldUnitsPerPixel) && worldUnitsPerPixel > 0;
+}
+
+function isCameraAtViewState(
+    camera: PerspectiveCamera | OrthographicCamera,
+    target: Vector3,
+    nextTarget: Vector3,
+    worldUnitsPerPixel: number,
+    { width, height }: ViewportSize
+): boolean {
+    const currentScale = getCameraWorldUnitsPerPixel(camera, target, height);
+    if (currentScale === undefined) return false;
+    const isSameTarget = target.distanceToSquared(nextTarget) < MAX_SAME_TARGET_DISTANCE_SQUARED;
+    const isSameScale = Math.abs(currentScale / worldUnitsPerPixel - 1) < MAX_SAME_RATIO_ERROR;
+    const isSameAspect = Math.abs(getCameraAspect(camera) - width / height) < MAX_SAME_RATIO_ERROR;
+    return isSameTarget && isSameScale && isSameAspect;
+}
+
+function getCameraAspect(camera: PerspectiveCamera | OrthographicCamera): number {
+    if (camera instanceof OrthographicCamera) {
+        return (camera.right - camera.left) / (camera.top - camera.bottom);
+    }
+    return camera.aspect;
+}
+
+function setOrthographicView(
+    camera: OrthographicCamera,
+    visibleHeight: number,
+    { width, height }: ViewportSize
+): void {
+    camera.top = 1;
+    camera.bottom = -1;
+    camera.left = -width / height;
+    camera.right = width / height;
+    camera.zoom = 2 / visibleHeight;
+}
+
+function setPerspectiveView(
+    camera: PerspectiveCamera,
+    target: Vector3,
+    visibleHeight: number,
+    { width, height }: ViewportSize
+): void {
+    const distance = visibleHeight / (2 * Math.tan((camera.getEffectiveFOV() * Math.PI) / 360));
+    const direction = camera.position.clone().sub(target);
+    if (direction.lengthSq() === 0) camera.getWorldDirection(direction).negate();
+    camera.position.copy(target).add(direction.normalize().multiplyScalar(distance));
+    camera.aspect = width / height;
 }
