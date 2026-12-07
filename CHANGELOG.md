@@ -24,9 +24,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Type the mask brush size in pixels, from 1 px up to 500 px.
 - Label video frames with the "Smart select", "Find all instances", and "Auto-label" tools in the frame details view, as you do on images.
 - Click outside the annotations on the sample details page to clear the selected annotation. In edit mode, this works with the Selection tool.
+- Play videos slower or faster, from 0.25× to 2×, with the speed menu in the video player.
+- Python SDK: Label images in the GUI with your own model. Subclass `ls.LabelingModel`, register it with `ls.register_labeling_model`, and run it with the "Auto-label" tool.
+- Python SDK: Run your labeling model on a remote server. Serve it with `lightly_studio_serve.serve(labeling_model=...)` and connect a dataset with `ls.register_remote_labeling_model`.
 
 ### Changed
 - Segmentation evaluation reports an error for annotation sources with polygons.
+- Python SDK: The progress bar for loading YouTube-VIS and ActivityNet video annotations shows the percentage and the remaining time.
 - BREAKING: Python SDK: A sample keeps the tags, metadata, captions and fields, such as `width`, that it read. To see changes from other sample objects or bulk methods, run a new query.
 - BREAKING: Python SDK: COCO instance segmentation loads polygons as polygon annotations with their vertices, not as segmentation masks with only a box. Query them with `PolygonQuery` instead of `SegmentationMaskQuery`.
 - BREAKING: Python SDK: `VideoFrameDataset.get_sample()` raises `IndexError` for an unknown sample ID, as the other datasets do. Catch `IndexError` instead of `NoResultFound`.
@@ -44,6 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - BREAKING: Python SDK: The annotations of `sample.annotations` no longer have `annotation_base`, `inner` and `get_object_session()`. Use `annotation.annotation_id` to get the annotation ID, and `annotation.start_time_s` and `annotation.end_time_s` to get the time range of a video annotation.
 
 ### Fixed
+- The video frame details page has the same spacing and background as the image details page.
+- Video annotations stay visible when you switch the video player to fullscreen.
 - Numeric metadata filters display up to three decimal places. Focus a minimum or maximum field to see and edit its exact value.
 - Numeric filters accept rounded limits outside the data range. Press Enter or leave the field to use the exact dataset boundary.
 - The API reference sidebar shows full method names. In narrow windows, the documentation menu indents pages under their group headings.
@@ -57,6 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Annotations on frames of a rotated video show in the correct place in all frame, video and annotation views, and in exports. Annotations that you drew on such frames with an earlier version can show at the wrong scale, so check them.
 - Python SDK: A query with an annotation field outside its annotation query, for example `dataset.match(PolygonField.width > 20)`, raises an error. Before, it matched every sample. Wrap the field in its query, for example `PolygonQuery(PolygonField.width > 20)`.
 - The mask brush and eraser paint exact pixels with hard edges, and no longer leave blurry or partly erased pixels in the mask.
+- Python SDK: `dataset.update_metadata()` no longer fails when a sample ID is in the list more than once. The metadata of all entries is merged.
+- Annotation source colors that you pick stay after a page refresh. Each browser keeps its own colors.
 
 ### Security
 - The GUI server no longer has an endpoint that sets cloud storage credentials without authentication.

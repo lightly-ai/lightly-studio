@@ -4,6 +4,7 @@ import math
 from uuid import UUID, uuid4
 
 import pytest
+from pytest_mock import MockerFixture
 from sqlmodel import Session, col, select
 
 from lightly_studio.models.caption import CaptionCreate, CaptionTable
@@ -440,6 +441,33 @@ def test_delete_caption__removes_temporal_span(db_session: Session) -> None:
     # The caption's temporal span must not be left orphaned.
     remaining_spans = db_session.exec(
         select(TemporalSpanTable).where(col(TemporalSpanTable.sample_id) == caption_ids[0])
+    ).all()
+    assert remaining_spans == []
+
+
+def test_delete_many(db_session: Session, mocker: MockerFixture) -> None:
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    a_id, b_id, c_id = caption_resolver.create_many(
+        session=db_session,
+        parent_collection_id=collection.collection_id,
+        captions=[
+            CaptionCreate(parent_sample_id=image.sample_id, text="a"),
+            CaptionCreate(
+                parent_sample_id=image.sample_id, text="b", start_time_s=1.0, end_time_s=2.5
+            ),
+            CaptionCreate(parent_sample_id=image.sample_id, text="c"),
+        ],
+    )
+    commit_spy = mocker.spy(db_session, "commit")
+
+    caption_resolver.delete_many(session=db_session, sample_ids=[a_id, b_id, uuid4()])
+
+    assert commit_spy.call_count == 1
+    remaining = caption_resolver.get_by_ids(session=db_session, sample_ids=[a_id, b_id, c_id])
+    assert [caption.sample_id for caption in remaining] == [c_id]
+    remaining_spans = db_session.exec(
+        select(TemporalSpanTable).where(col(TemporalSpanTable.sample_id) == b_id)
     ).all()
     assert remaining_spans == []
 

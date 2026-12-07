@@ -8,6 +8,7 @@ from sqlmodel import Session
 
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_BAD_REQUEST,
+    HTTP_STATUS_NO_CONTENT,
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
@@ -203,5 +204,50 @@ def test_v1_batch_get_samples__invalid_body(
     test_client: TestClient, body: dict[str, object]
 ) -> None:
     response = test_client.post("/api/v1/samples:batchGet", json=body)
+
+    assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
+
+
+def test_v1_update_metadata(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    metadata = {
+        "data": {"weather": "sunny", "location": {"lat": 1.5, "lon": 2.5}},
+        "metadata_schema": {"weather": "string", "location": "gps_coordinate"},
+    }
+    body = {"samples": [{"sample_id": str(image.sample_id), "metadata": metadata}]}
+
+    response = test_client.post("/api/v1/samples:updateMetadata", json=body)
+
+    assert response.status_code == HTTP_STATUS_NO_CONTENT
+    row = metadata_resolver.get_by_sample_id(session=db_session, sample_id=image.sample_id)
+    assert row is not None
+    assert row.get_value(key="weather") == "sunny"
+    location = row.get_value(key="location")
+    assert isinstance(location, GPSCoordinate)
+    assert (location.lat, location.lon) == (1.5, 2.5)
+
+
+def test_v1_update_metadata__type_mismatch(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    metadata_resolver.bulk_update_metadata(
+        session=db_session, sample_metadata=[(image.sample_id, {"score": 0.5})]
+    )
+    metadata = {"data": {"score": "high"}, "metadata_schema": {"score": "string"}}
+    body = {"samples": [{"sample_id": str(image.sample_id), "metadata": metadata}]}
+
+    response = test_client.post("/api/v1/samples:updateMetadata", json=body)
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    row = metadata_resolver.get_by_sample_id(session=db_session, sample_id=image.sample_id)
+    assert row is not None
+    assert row.get_value(key="score") == 0.5
+
+
+def test_v1_update_metadata__too_many_samples(test_client: TestClient) -> None:
+    samples = [{"sample_id": str(UUID(int=i)), "metadata": {}} for i in range(1001)]
+
+    response = test_client.post("/api/v1/samples:updateMetadata", json={"samples": samples})
 
     assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY

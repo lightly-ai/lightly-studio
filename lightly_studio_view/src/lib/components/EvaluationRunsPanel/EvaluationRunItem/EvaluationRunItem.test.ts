@@ -27,10 +27,18 @@ vi.mock('@tanstack/svelte-query', async (original) => ({
         return deletion;
     }
 }));
+const auth = vi.hoisted(() => ({ role: undefined as string | undefined }));
+vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+    default: () => ({
+        user: auth.role ? { role: auth.role, email: `${auth.role}@example.com` } : undefined,
+        isAuthenticated: !!auth.role
+    })
+}));
 const state = vi.hoisted(() => ({ pending: false, params: vi.fn(), recompute: vi.fn() }));
 beforeEach(() => {
     vi.clearAllMocks();
     state.pending = false;
+    auth.role = undefined;
 });
 vi.mock('$lib/hooks/useRecomputeEvaluationRun/useRecomputeEvaluationRun.svelte', () => ({
     useRecomputeEvaluationRun: (getParams: () => unknown) => {
@@ -316,3 +324,35 @@ it.each(['run-1', 'other-run'])(
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     }
 );
+
+describe('EvaluationRunItem roles', () => {
+    it.each([
+        ['viewer', false],
+        ['labeler', false],
+        ['editor', true]
+    ])('offers edit and delete to %s: %s', (role, shown) => {
+        auth.role = role;
+        render(EvaluationRunItem, { props: { ...defaultProps, expanded: true } });
+
+        const editButton = screen.queryByRole('button', { name: 'Edit' });
+        const deleteButton = screen.queryByRole('button', {
+            name: `Delete evaluation ${baseRun.name}`
+        });
+        expect(editButton !== null).toBe(shown);
+        expect(deleteButton !== null).toBe(shown);
+    });
+
+    it.each([
+        ['viewer', false],
+        ['labeler', false],
+        ['editor', true]
+    ])('shows the stale note to %s, with the rerun hint: %s', (role, hint) => {
+        auth.role = role;
+        const run = { ...baseRun, stale_since: new Date('2026-02-01T00:00:00Z') };
+        render(EvaluationRunItem, { props: { ...defaultProps, run, expanded: true } });
+
+        const staleSection = screen.getByTestId('evaluation-run-stale-section');
+        expect(staleSection).toHaveTextContent('Annotations changed.');
+        expect(staleSection.textContent?.includes('rerun')).toBe(hint);
+    });
+});

@@ -414,6 +414,7 @@ describe('SettingsDialog', () => {
             'previous-next-tick',
             'move-camera',
             'delete-cuboid',
+            'move-cuboid',
             'cancel-deselect',
             'confirm-geometry',
             'zoom-timeline'

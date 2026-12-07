@@ -17,6 +17,7 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
+from lightly_studio.core.mcap.errors import McapAccessError
 from lightly_studio.errors import NotFoundError
 
 
@@ -176,6 +177,23 @@ def test_register_exception_handlers__not_found_error_handler_reports_error(
     report_error_kwargs = mock_report_error.call_args.kwargs
     assert isinstance(report_error_kwargs["exc"], NotFoundError)
     assert report_error_kwargs["status_code"] == HTTP_STATUS_NOT_FOUND
+
+
+def test_register_exception_handlers__mcap_access_error_handler(
+    app_with_exception_handlers: FastAPI, client: TestClient
+) -> None:
+    """Test the MCAP access error handler."""
+    msg = "Cannot read 'recording.mcap'."
+    path = "/test-mcap-access-error"
+
+    @app_with_exception_handlers.get(path)
+    async def test_mcap_access_error() -> None:
+        raise McapAccessError(msg)
+
+    response = client.get(path)
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": msg}
 
 
 def test_register_exception_handlers__unhandled_exception_handler(

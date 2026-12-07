@@ -85,6 +85,11 @@ export const staticPointCloudShortcuts: readonly StaticShortcutConfig[] = [
     { id: 'previous-next-tick', label: 'Previous / next tick', displayValue: '← / →' },
     { id: 'move-camera', label: 'Move camera', displayValue: 'W / A / S / D' },
     { id: 'delete-cuboid', label: 'Delete selected cuboid', displayValue: 'Delete / Backspace' },
+    {
+        id: 'move-cuboid',
+        label: 'Move selected cuboid 0.1 m (top, side, front)',
+        displayValue: 'Ctrl/Cmd + ← / ↑ / → / ↓'
+    },
     { id: 'cancel-deselect', label: 'Cancel or deselect', displayValue: 'Escape' },
     { id: 'confirm-geometry', label: 'Confirm geometry field', displayValue: 'Enter' },
     { id: 'zoom-timeline', label: 'Zoom timeline', displayValue: 'Ctrl/Cmd + scroll' }

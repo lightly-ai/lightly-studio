@@ -3,15 +3,34 @@
     import { PointCloudScene } from '$lib/components/PointCloudViewer';
     import CuboidLayer from '../../CuboidLayer/CuboidLayer.svelte';
     import OriginAxes from '../../OriginAxes/OriginAxes.svelte';
+    import EgoRangeRing from '../../EgoRange/EgoRangeRing.svelte';
+    import EgoDistanceLine from '../../EgoRange/EgoDistanceLine.svelte';
+    import { showsEgoRangeOverlay } from '../../EgoRange/showsEgoRangeOverlay';
     import ReleaseWebGLContext from './ReleaseWebGLContext';
     import { useSceneViewportContext } from '../sceneViewportContext';
     import { getAnnotationPointClipping } from '../annotationPointClipping';
+    import type { CuboidAnnotation } from '../../domain';
     const { getProps, interaction } = useSceneViewportContext();
     const props = $derived(getProps());
     const selectedCuboid = $derived(
         props.cuboids.find((annotation) => annotation.id === props.selectedAnnotationId)
     );
+    // The annotations of a tick load after the tick changes. Until they load, the object views
+    // keep the last cuboid of the selection, so that they keep their zoom and pan.
+    let cameraCuboid = $state.raw<CuboidAnnotation>();
+    $effect.pre(() => {
+        if (!props.selectedAnnotationId) cameraCuboid = undefined;
+        else if (selectedCuboid) cameraCuboid = selectedCuboid;
+    });
     const clippingPlanes = $derived(getAnnotationPointClipping(props.cameraMode, selectedCuboid));
+    const rangeHighlight = $derived(
+        props.egoRange
+            ? {
+                  center: [props.egoRange.position[0], props.egoRange.position[1]] as const,
+                  radius: props.egoRange.radius
+              }
+            : undefined
+    );
     // While a cuboid is drawn, the points that it takes in are highlighted in every viewport.
     const draftHighlight = $derived(
         props.draftCuboid
@@ -34,9 +53,10 @@
     <ReleaseWebGLContext />
     <PointCloudScene
         batch={props.batch}
-        cameraCuboid={props.cameraMode === 'perspective' ? undefined : selectedCuboid}
+        cameraCuboid={props.cameraMode === 'perspective' ? undefined : cameraCuboid}
         {clippingPlanes}
         highlightCuboid={draftHighlight ?? selectedCuboid}
+        {rangeHighlight}
         colorMode={props.colorMode}
         pointSize={props.pointSize}
         intensityRange={props.intensityRange}
@@ -52,8 +72,15 @@
     {#if props.cameraMode === 'perspective'}
         <OriginAxes />
     {/if}
+    {#if props.egoRange && showsEgoRangeOverlay(props.cameraMode)}
+        <EgoRangeRing range={props.egoRange} />
+        {#if selectedCuboid}
+            <EgoDistanceLine egoPosition={props.egoRange.position} target={selectedCuboid.center} />
+        {/if}
+    {/if}
     <CuboidLayer
         cameraMode={props.cameraMode}
+        isActive={() => interaction.isActive}
         cuboids={props.cuboids}
         annotationClasses={props.annotationClasses}
         transforms={props.transforms}
