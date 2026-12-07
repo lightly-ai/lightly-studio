@@ -8,6 +8,7 @@ from lightly_studio.api.routes.api.v1 import (
     annotation_labels,
     captions,
     collections,
+    embeddings,
     exports,
     jobs,
     samples,
@@ -20,6 +21,7 @@ v1_router.include_router(annotation_labels.annotation_labels_router)
 v1_router.include_router(annotations_routes.annotations_router)
 v1_router.include_router(captions.captions_router)
 v1_router.include_router(collections.collections_router)
+v1_router.include_router(embeddings.embeddings_router)
 v1_router.include_router(exports.exports_router)
 v1_router.include_router(jobs.jobs_router)
 v1_router.include_router(samples.samples_router)

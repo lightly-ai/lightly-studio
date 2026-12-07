@@ -598,18 +598,16 @@ class TestDataset:
         assert enriched_samples[0].metadata[metadata_name] == 1.0
         assert enriched_samples[2].metadata[metadata_name] == 1.0
 
-    def test_add_embeddings(
-        self,
-        patch_collection: None,  # noqa: ARG002
-        mocker: MockerFixture,
-    ) -> None:
-        dataset = ImageDataset.create(name="test_dataset")
+    @pytest.mark.usefixtures("both_transports")
+    def test_add_embeddings(self, db_session: Session, mocker: MockerFixture) -> None:
+        collection = create_collection(session=db_session, collection_name="test_dataset")
         images = create_images(
-            db_session=db_manager.persistent_session(),
-            collection_id=dataset.collection_id,
+            db_session=db_session,
+            collection_id=collection.collection_id,
             images=[ImageStub(path="a.jpg"), ImageStub(path="b.jpg")],
         )
         sample_ids = [image.sample_id for image in images]
+        dataset = ImageDataset.load(name="test_dataset")
         track = mocker.patch.object(tracking, "track")
 
         dataset.add_embeddings(
@@ -619,19 +617,21 @@ class TestDataset:
         )
 
         model_id = collection_embedding_model_resolver.get_model_id_by_name(
-            session=db_manager.persistent_session(),
-            collection_id=dataset.collection_id,
+            session=db_session,
+            collection_id=collection.collection_id,
             embedding_model_name="my_model",
         )
         rows = sample_embedding_resolver.get_by_sample_ids(
-            session=db_manager.persistent_session(),
-            sample_ids=sample_ids,
-            embedding_model_id=model_id,
+            session=db_session, sample_ids=sample_ids, embedding_model_id=model_id
         )
         assert [list(row.embedding) for row in rows] == [[1.0, 0.0], [0.0, 1.0]]
         track.assert_called_once_with(
             event=tracking.EMBEDDINGS_ADDED,
-            properties={"source": "sdk", "sample_count": 2, "remote": False},
+            properties={
+                "source": "sdk",
+                "sample_count": 2,
+                "remote": active_transport.is_remote(),
+            },
         )
 
     def test_add_embeddings__compute_typicality_metadata(

@@ -5,10 +5,10 @@ from __future__ import annotations
 import httpx
 
 from lightly_studio.transport.compute_transport import ComputeTransport
-from lightly_studio.transport.embedding_transport import EmbeddingTransport
 from lightly_studio.transport.remote.http_annotation_transport import HttpAnnotationTransport
 from lightly_studio.transport.remote.http_caption_transport import HttpCaptionTransport
 from lightly_studio.transport.remote.http_collection_transport import HttpCollectionTransport
+from lightly_studio.transport.remote.http_embedding_transport import HttpEmbeddingTransport
 from lightly_studio.transport.remote.http_export_transport import HttpExportTransport
 from lightly_studio.transport.remote.http_ingestion_transport import HttpIngestionTransport
 from lightly_studio.transport.remote.http_metadata_transport import HttpMetadataTransport
@@ -38,6 +38,7 @@ class HttpTransport:
         self.tags = HttpTagTransport(client=client)
         self.ingestion = HttpIngestionTransport(client=client)
         self.export = HttpExportTransport(client=client)
+        self.embeddings = HttpEmbeddingTransport(client=client)
 
     @property
     def api_url(self) -> str:
@@ -48,8 +49,3 @@ class HttpTransport:
     def compute(self) -> ComputeTransport:
         """The transport for compute."""
         raise AttributeError("The HTTP compute transport does not exist yet.")
-
-    @property
-    def embeddings(self) -> EmbeddingTransport:
-        """The transport for embeddings."""
-        raise AttributeError("The HTTP embedding transport does not exist yet.")
