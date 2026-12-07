@@ -69,6 +69,15 @@ describe('usePointPicking', () => {
         expect(commitPickedSampleIds).not.toHaveBeenCalled();
     });
 
+    it('does not open the point on a right or middle click', () => {
+        const { onPointerDown, onSelection, openPoint } = setup();
+        onPointerDown(pointerDown({ button: 2 }));
+        onSelection(CLICKED_POINT);
+        onPointerDown(pointerDown({ button: 1 }));
+        onSelection(CLICKED_POINT);
+        expect(openPoint).not.toHaveBeenCalled();
+    });
+
     it('does nothing on a click on empty space', () => {
         const { onPointerDown, onSelection, openPoint, commitPickedSampleIds } = setup();
         onPointerDown(pointerDown({}));

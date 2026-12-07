@@ -5,6 +5,7 @@ import { togglePickedSampleId } from '../pickedSamples/pickedSamples';
 // The library starts a rectangle when a shift-press moves more than 2px. A shift-press that
 // moves less than this is still a click, because a hand moves a little during a click.
 const MAX_SHIFT_CLICK_DISTANCE_PX = 6;
+const PRIMARY_MOUSE_BUTTON = 0;
 
 interface UsePointPickingParams {
     getPickedSampleIds: () => string[];
@@ -45,7 +46,8 @@ export function usePointPicking(params: UsePointPickingParams) {
     };
 
     const onPointerDown = (event: PointerEvent) => {
-        isPlainPress = !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
+        const hasModifier = event.shiftKey || event.ctrlKey || event.metaKey || event.altKey;
+        isPlainPress = event.button === PRIMARY_MOUSE_BUTTON && !hasModifier;
         shiftPress = event.shiftKey
             ? {
                   clientX: event.clientX,
