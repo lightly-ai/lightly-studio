@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import { get, writable } from 'svelte/store';
+import { driver } from 'driver.js';
 import { useOnboarding, type OnboardingState } from '$lib/hooks';
 import Onboarding from './Onboarding.svelte';
 
+vi.mock('driver.js', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('driver.js')>();
+    return { ...actual, driver: vi.fn(actual.driver) };
+});
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$lib/hooks', async () => {
     const onboardingModule = await import('$lib/hooks/useOnboarding/useOnboarding');
@@ -47,11 +52,18 @@ const showElements = (html: string) => {
     document.body.appendChild(fixture);
 };
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+// Lets queued microtasks, such as `update()` after a render or a DOM change, run first.
+const flushUpdates = () => new Promise((resolve) => setTimeout(resolve));
+
+const waitForTourLoaded = async () => {
+    await waitFor(() => expect(driver).toHaveBeenCalled());
+    await flushUpdates();
+};
 
 describe('Onboarding', () => {
     beforeEach(() => {
         localStorage.clear();
+        vi.mocked(driver).mockClear();
         // jsdom has no layout, so give every element a client rect to make it count as visible.
         vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([
             {}
@@ -83,8 +95,7 @@ describe('Onboarding', () => {
         renderInState('finished');
 
         onboarding.requestReplay();
-        await waitFor(() => expect(get(onboarding.state)).toBe('running'));
-        await settle();
+        await waitForTourLoaded();
         expect(screen.queryByText(GRID_TITLE)).not.toBeInTheDocument();
 
         showElements(GRID_TILE_HTML);
@@ -112,7 +123,7 @@ describe('Onboarding', () => {
         expect(await screen.findByText(DETAIL_TITLE)).toBeInTheDocument();
 
         showElements('<div></div>');
-        await settle();
+        await flushUpdates();
         expect(get(onboarding.state)).toBe('running');
         expect(screen.getByText(DETAIL_TITLE)).toBeInTheDocument();
     });
@@ -120,7 +131,7 @@ describe('Onboarding', () => {
     it('waits for the detail view before highlighting it', async () => {
         renderInState('opening_sample', { isImages: false, isSampleDetails: true });
 
-        await settle();
+        await flushUpdates();
         expect(screen.queryByText(DETAIL_TITLE)).not.toBeInTheDocument();
 
         showElements(DETAIL_HTML);
