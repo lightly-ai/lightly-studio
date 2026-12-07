@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from uuid import UUID, uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
 from sqlmodel import Session
@@ -18,6 +19,7 @@ from lightly_studio.resolvers import (
     annotation_resolver,
     image_resolver,
     mcap_group_sequence_resolver,
+    metadata_resolver,
     recording_resolver,
     tag_resolver,
     video_resolver,
@@ -28,6 +30,7 @@ from lightly_studio.resolvers.mcap_group_sequence_resolver.mcap_sequence_filter 
 )
 from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
 from lightly_studio.resolvers.video_resolver.video_filter import VideoFilter
+from lightly_studio.sampling import sampling_via_db
 from lightly_studio.sampling.sampling_config import EmbeddingDiversityStrategy
 from lightly_studio.sampling.sampling_via_db import SamplingResult
 from tests import helpers_resolvers
@@ -256,7 +259,7 @@ def test_create_sampling__passes_request_to_sampling(
         collection_name="legacy-selection-test",
     )
     spy = mocker.patch.object(
-        sampling_api,
+        sampling_via_db,
         "sampling_via_database",
         return_value=SamplingResult(n_samples_without_embedding=0, n_samples_selected=3),
     )
@@ -351,6 +354,81 @@ def test_create_combination_sampling__deduplication_success(
     )
     # The stopping condition halts selection before reaching the requested 10 samples.
     assert 2 <= len(result.samples) < 10
+
+
+def test_preview_deduplication_uses_distance(test_client: TestClient, db_session: Session) -> None:
+    collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
+        session=db_session, n_samples=10, embedding_model_names=["test_embedding_model"]
+    )
+    candidates = list(
+        image_resolver.get_sample_ids(session=db_session, collection_id=collection_id)
+    )[:4]
+    tag = helpers_resolvers.create_tag(
+        session=db_session, collection_id=collection_id, tag_name="candidates"
+    )
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=tag.tag_id, sample_ids=candidates
+    )
+    for distance, expected_count in [(0, 4), (1000, 1)]:
+        response = test_client.post(
+            f"/api/collections/{collection_id}/sampling/preview",
+            json={
+                "n_samples_to_select": 4,
+                "filter": {"filter_type": "image", "sample_filter": {"tag_ids": [str(tag.tag_id)]}},
+                "strategies": [
+                    {
+                        "strategy_name": "deduplication",
+                        "embedding_model_name": "test_embedding_model",
+                        "stopping_condition_minimum_distance": distance,
+                    }
+                ],
+            },
+        )
+        assert response.status_code == 200
+        selected = [UUID(value) for value in response.json()]
+        assert len(selected) == expected_count
+        assert set(selected).issubset(candidates)
+
+
+@pytest.mark.parametrize("fail_selection", [False, True])
+def test_preview_rolls_back_computed_metadata(
+    test_client: TestClient, db_session: Session, fail_selection: bool
+) -> None:
+    collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
+        session=db_session, n_samples=10, embedding_model_names=["test_embedding_model"]
+    )
+    strategy = (
+        {"strategy_name": "similarity", "query_tag_name": "missing"}
+        if fail_selection
+        else {"strategy_name": "weights", "metadata_key": "preview_typicality"}
+    )
+    response = test_client.post(
+        f"/api/collections/{collection_id}/sampling/preview",
+        json={
+            "n_samples_to_select": 2,
+            "strategies": [strategy],
+            "metadata_computations": [
+                {"kind": "typicality", "metadata_name": "preview_typicality"}
+            ],
+        },
+    )
+    if fail_selection:
+        assert response.status_code == 400
+        assert "missing" in response.json()["error"]
+    else:
+        assert response.status_code == 200
+        assert len(response.json()) == 2
+    sample_ids = image_resolver.get_sample_ids(session=db_session, collection_id=collection_id)
+    assert all(
+        metadata_resolver.get_value_for_sample(
+            session=db_session, sample_id=sample_id, key="preview_typicality"
+        )
+        is None
+        for sample_id in sample_ids
+    )
+    assert (
+        tag_resolver.get_all_by_collection_id(session=db_session, collection_id=collection_id) == []
+    )
 
 
 def test_create_combination_sampling__insufficient_samples(

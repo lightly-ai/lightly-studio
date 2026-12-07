@@ -21,21 +21,21 @@ from lightly_studio.resolvers.mcap_group_sequence_resolver.mcap_sequence_filter 
     McapSequenceFilter,
 )
 from lightly_studio.resolvers.video_resolver.video_filter import VideoFilter
+from lightly_studio.sampling import sampling_via_db
 from lightly_studio.sampling.sampling_config import (
+    SampleSelectionConfig,
     SamplingConfig,
     Strategy,
 )
-from lightly_studio.sampling.sampling_via_db import sampling_via_database
 from lightly_studio.services import sampling_metadata, sampling_service
 
 sampling_router = APIRouter()
 
 
-class SamplingRequest(BaseModel):
+class SamplingPreviewRequest(BaseModel):
     """Request model for sampling."""
 
     n_samples_to_select: int = Field(gt=0, description="Number of samples to select")
-    sampling_result_tag_name: str = Field(min_length=1, description="Name for the result tag")
     strategies: list[Strategy]
     metadata_computations: list[sampling_metadata.MetadataComputation] = Field(default_factory=list)
     filter: SamplingFilter | None = None
@@ -46,6 +46,12 @@ class SamplingRequest(BaseModel):
             "result"
         ),
     )
+
+
+class SamplingRequest(SamplingPreviewRequest):
+    """Sampling parameters and destination tag."""
+
+    sampling_result_tag_name: str = Field(min_length=1, description="Name for the result tag")
 
 
 class SamplingResponse(BaseModel):
@@ -88,6 +94,55 @@ def create_sampling(
     Raises:
         HTTPException: 400 if sampling fails due to invalid parameters or other errors.
     """
+    config, input_sample_ids, metadata_embedding_model_names = _prepare_sampling(
+        session=session, collection=collection, request=request
+    )
+    result = sampling_via_db.sampling_via_database(
+        session=session,
+        config=SamplingConfig(
+            **config.model_dump(), sampling_result_tag_name=request.sampling_result_tag_name
+        ),
+        input_sample_ids=input_sample_ids,
+        required_embedding_model_names=metadata_embedding_model_names,
+    )
+    return SamplingResponse(
+        n_samples_without_embedding=result.n_samples_without_embedding,
+        n_samples_selected=result.n_samples_selected,
+    )
+
+
+@sampling_router.post(
+    "/collections/{collection_id}/sampling/preview",
+    dependencies=[Depends(authorization.require(action=Action.SAMPLING_RUN))],
+)
+def preview_sampling(
+    session: SessionDep,
+    collection: Annotated[CollectionTable, Depends(get_and_validate_collection_id)],
+    request: SamplingPreviewRequest,
+) -> list[UUID]:
+    """Return the sampled IDs without saving a tag or computed metadata."""
+    # Metadata resolvers commit their session. Keep those writes in the request transaction.
+    with Session(
+        bind=session.connection(), join_transaction_mode="rollback_only"
+    ) as preview_session:
+        try:
+            config, candidates, model_names = _prepare_sampling(
+                session=preview_session, collection=collection, request=request
+            )
+            selected, _ = sampling_via_db.select_sample_ids(
+                session=preview_session,
+                config=config,
+                input_sample_ids=candidates,
+                required_embedding_model_names=model_names,
+            )
+            return selected
+        finally:
+            session.rollback()
+
+
+def _prepare_sampling(
+    session: Session, collection: CollectionTable, request: SamplingPreviewRequest
+) -> tuple[SampleSelectionConfig, list[UUID], list[str | None]]:
     input_sample_ids = list(
         _get_input_sample_ids(session=session, collection=collection, filters=request.filter)
     )
@@ -98,14 +153,6 @@ def create_sampling(
         input_sample_ids=input_sample_ids,
         n_samples_to_select=request.n_samples_to_select,
     )
-    # Create SamplingConfig with diversity strategy.
-    config = SamplingConfig(
-        collection_id=collection.collection_id,
-        n_samples_to_select=request.n_samples_to_select,
-        sampling_result_tag_name=request.sampling_result_tag_name,
-        strategies=request.strategies,
-        preselected_tag_name=preselected_tag_name,
-    )
     # Keep preparation and selection in one request so closing the browser cannot skip selection.
     sampling_metadata.compute_metadata(
         session=session, collection=collection, computations=request.metadata_computations
@@ -113,15 +160,15 @@ def create_sampling(
     metadata_embedding_model_names = sampling_metadata.get_embedding_model_names(
         computations=request.metadata_computations
     )
-    result = sampling_via_database(
-        session=session,
-        config=config,
-        input_sample_ids=input_sample_ids,
-        required_embedding_model_names=metadata_embedding_model_names,
-    )
-    return SamplingResponse(
-        n_samples_without_embedding=result.n_samples_without_embedding,
-        n_samples_selected=result.n_samples_selected,
+    return (
+        SampleSelectionConfig(
+            collection_id=collection.collection_id,
+            n_samples_to_select=request.n_samples_to_select,
+            strategies=request.strategies,
+            preselected_tag_name=preselected_tag_name,
+        ),
+        input_sample_ids,
+        metadata_embedding_model_names,
     )
 
 
