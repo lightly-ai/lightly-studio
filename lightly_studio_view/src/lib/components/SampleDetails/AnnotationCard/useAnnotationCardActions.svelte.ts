@@ -26,7 +26,7 @@ export const useAnnotationCardActions = (getParams: () => Params) => {
     const moves = useMoveAnnotationByCopy(getCollectionId);
     const { deleteWithUndo } = useDeleteAnnotationWithUndo(getCollectionId);
     const { setAnnotationId } = useAnnotationLabelContext();
-    const { stepUp } = usePolygonSelection();
+    const { canStepUp, stepUp } = usePolygonSelection();
 
     // One card action at a time: a move must not copy an annotation that a class change or a
     // delete is still changing.
@@ -61,10 +61,16 @@ export const useAnnotationCardActions = (getParams: () => Params) => {
         if (await deleteWithUndo(annotation, refetch)) setAnnotationId(null);
     };
 
+    const close = () => setAnnotationId(null);
+
     // Esc leaves a selected polygon part or vertex first, then deselects the annotation.
-    const close = () => {
-        if (stepUp(getParams().annotation.sample_id)) return;
-        setAnnotationId(null);
+    const escape = () => {
+        const annotationId = getParams().annotation.sample_id;
+        if (!canStepUp(annotationId)) {
+            close();
+            return;
+        }
+        stepUp(annotationId);
     };
 
     return {
@@ -73,6 +79,7 @@ export const useAnnotationCardActions = (getParams: () => Params) => {
         moveTo: exclusive(moveTo, false),
         remove: exclusive(remove, undefined),
         close,
+        escape,
         get isMoving() {
             return moves.isMoving;
         }

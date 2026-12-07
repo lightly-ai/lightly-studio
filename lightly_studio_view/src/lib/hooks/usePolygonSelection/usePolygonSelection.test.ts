@@ -22,39 +22,42 @@ describe('usePolygonSelection', () => {
         });
     });
 
-    it('stepUp returns false when nothing is selected', () => {
-        expect(usePolygonSelection().stepUp('a1')).toBe(false);
+    it('canStepUp is false when nothing is selected', () => {
+        expect(usePolygonSelection().canStepUp('a1')).toBe(false);
     });
 
-    it('stepUp returns false at the annotation level', () => {
-        const { set, stepUp } = usePolygonSelection();
+    it('canStepUp is false at the annotation level', () => {
+        const { set, canStepUp } = usePolygonSelection();
         set('a1', { level: 'annotation' });
 
-        expect(stepUp('a1')).toBe(false);
+        expect(canStepUp('a1')).toBe(false);
     });
 
-    it('stepUp returns false for another annotation', () => {
-        const { selection, set, stepUp } = usePolygonSelection();
+    it('stepUp leaves the selection of another annotation unchanged', () => {
+        const { selection, set, canStepUp, stepUp } = usePolygonSelection();
         set('a1', { level: 'part', partIndex: 0 });
 
-        expect(stepUp('a2')).toBe(false);
+        expect(canStepUp('a2')).toBe(false);
+        stepUp('a2');
         expect(get(selection)?.selection).toEqual({ level: 'part', partIndex: 0 });
     });
 
     it('stepUp moves a part selection to the annotation level', () => {
-        const { selection, set, stepUp } = usePolygonSelection();
+        const { selection, set, canStepUp, stepUp } = usePolygonSelection();
         set('a1', { level: 'part', partIndex: 0 });
 
-        expect(stepUp('a1')).toBe(true);
+        expect(canStepUp('a1')).toBe(true);
+        stepUp('a1');
         expect(get(selection)).toEqual({ annotationId: 'a1', selection: { level: 'annotation' } });
-        expect(stepUp('a1')).toBe(false);
+        expect(canStepUp('a1')).toBe(false);
     });
 
     it('stepUp moves a vertex picked from a part back to the part', () => {
         const { selection, set, stepUp } = usePolygonSelection();
         set('a1', { level: 'vertex', partIndex: 2, vertexIndex: 1, fromPart: true });
 
-        expect(stepUp('a1')).toBe(true);
+        stepUp('a1');
+
         expect(get(selection)?.selection).toEqual({ level: 'part', partIndex: 2 });
     });
 
