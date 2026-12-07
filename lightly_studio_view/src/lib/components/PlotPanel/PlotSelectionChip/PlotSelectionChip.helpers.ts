@@ -1,17 +1,33 @@
 export type PickHint = 'pick' | 'add' | 'remove';
 
-interface GetPickHintParams {
-    hoveredSampleId: string | null;
-    pickedSampleIds: readonly string[];
+export interface PointHint {
+    canOpen: boolean;
+    pickVerb: PickHint | null;
 }
 
-// What a Shift + click on the hovered point does. A Shift + click on a region replaces it with
-// one pick, so only existing picks turn the verb into add or remove.
-export function getPickHint({
+interface GetPointHintParams {
+    hoveredSampleId: string | null;
+    isHoveredOpenable: boolean;
+    pickedSampleIds: readonly string[];
+    canPick: boolean;
+}
+
+// What a click and a Shift + click on the hovered point do.
+export function getPointHint({
     hoveredSampleId,
-    pickedSampleIds
-}: GetPickHintParams): PickHint | null {
+    isHoveredOpenable,
+    pickedSampleIds,
+    canPick
+}: GetPointHintParams): PointHint | null {
     if (hoveredSampleId === null) return null;
+    const pickVerb = canPick ? getPickVerb(hoveredSampleId, pickedSampleIds) : null;
+    if (!isHoveredOpenable && pickVerb === null) return null;
+    return { canOpen: isHoveredOpenable, pickVerb };
+}
+
+// A Shift + click on a region replaces it with one pick, so only existing picks turn the verb
+// into add or remove.
+function getPickVerb(hoveredSampleId: string, pickedSampleIds: readonly string[]): PickHint {
     if (pickedSampleIds.length === 0) return 'pick';
     return pickedSampleIds.includes(hoveredSampleId) ? 'remove' : 'add';
 }

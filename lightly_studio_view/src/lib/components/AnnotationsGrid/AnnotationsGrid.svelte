@@ -6,12 +6,12 @@
     import { useAnnotationPlotSelection } from '$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations';
     import { useSettings } from '$lib/hooks/useSettings';
     import { useTags } from '$lib/hooks/useTags/useTags';
-    import { routeHelpers } from '$lib/routes';
+    import { openAnnotationDetails } from '$lib/utils/openDetails';
     import { onDestroy, onMount } from 'svelte';
     import { page } from '$app/state';
     import { useAnnotationsInfinite } from '$lib/hooks/useAnnotationsInfinite/useAnnotationsInfinite';
     import { useAnnotationSortBy, useBulkRelabelAnnotations } from '$lib/hooks';
-    import { afterNavigate, goto } from '$app/navigation';
+    import { afterNavigate } from '$app/navigation';
     import SelectedAnnotations from './SelectedAnnotations/SelectedAnnotations.svelte';
     import { useScrollRestoration } from '$lib/hooks/useScrollRestoration/useScrollRestoration';
     import { addAnnotationLabelChangeToUndoStack } from '$lib/services/addAnnotationLabelChangeToUndoStack';
@@ -174,14 +174,12 @@
 
     function handleOnDoubleClick(annotationId: string) {
         if (datasetId && collectionType) {
-            goto(
-                routeHelpers.toSampleWithAnnotation({
-                    datasetId,
-                    collectionType,
-                    annotationId: annotationId,
-                    collectionId: collection_id
-                })
-            );
+            openAnnotationDetails({
+                datasetId,
+                collectionType,
+                annotationId,
+                collectionId: collection_id
+            });
         }
     }
 

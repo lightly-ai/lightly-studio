@@ -3,7 +3,7 @@
     import MousePointerClick from '@lucide/svelte/icons/mouse-pointer-click';
     import X from '@lucide/svelte/icons/x';
     import { Button } from '$lib/components/ui/button';
-    import type { PickHint } from './PlotSelectionChip.helpers';
+    import type { PointHint } from './PlotSelectionChip.helpers';
 
     interface Props {
         // null renders only the hint, for a plot with nothing selected.
@@ -11,10 +11,10 @@
         count: number;
         itemLabel: string;
         onClear: () => void;
-        pickHint: PickHint | null;
+        pointHint: PointHint | null;
     }
 
-    let { selectionKind, count, itemLabel, onClear, pickHint }: Props = $props();
+    let { selectionKind, count, itemLabel, onClear, pointHint }: Props = $props();
 
     const label = $derived(
         selectionKind === 'picks'
@@ -47,13 +47,21 @@
             <X />
         </Button>
     {/if}
-    {#if pickHint !== null}
+    {#if pointHint !== null}
         {#if selectionKind !== null}
             <span class="h-4 w-px shrink-0 bg-white/10"></span>
         {/if}
-        <span class="min-w-0 truncate text-[11.5px] text-white/60" data-testid="plot-pick-hint">
-            <kbd class="rounded border border-white/10 bg-white/10 px-1">Shift</kbd> + click to
-            <span class="text-white">{pickHint}</span>
+        <span class="min-w-0 truncate text-[11.5px] text-white/60" data-testid="plot-point-hint">
+            {#if pointHint.canOpen}
+                Click to <span class="text-white">open</span>
+            {/if}
+            {#if pointHint.canOpen && pointHint.pickVerb !== null}
+                ·
+            {/if}
+            {#if pointHint.pickVerb !== null}
+                <kbd class="rounded border border-white/10 bg-white/10 px-1">Shift</kbd> + click to
+                <span class="text-white">{pointHint.pickVerb}</span>
+            {/if}
         </span>
     {/if}
 </div>

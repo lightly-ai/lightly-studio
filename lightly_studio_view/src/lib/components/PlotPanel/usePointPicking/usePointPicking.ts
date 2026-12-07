@@ -10,6 +10,8 @@ interface UsePointPickingParams {
     getPickedSampleIds: () => string[];
     getHoveredSampleId: () => string | null;
     commitPickedSampleIds: (sampleIds: string[]) => void;
+    canOpenPoint: (point: DataPoint) => boolean;
+    openPoint: (sampleId: string) => void;
 }
 
 interface ShiftPress {
@@ -19,14 +21,21 @@ interface ShiftPress {
 }
 
 /**
- * Picks single points in the embedding plot with Shift + click. A click on a picked point
- * removes it.
+ * Handles clicks on single points in the embedding plot. A click opens the point. Shift + click
+ * picks the point, and a Shift + click on a picked point removes it.
  */
 export function usePointPicking(params: UsePointPickingParams) {
-    const { getPickedSampleIds, getHoveredSampleId, commitPickedSampleIds } = params;
-    // The library's selection callback does not give the click modifiers, so the shift state
-    // comes from the pointer down.
+    const {
+        getPickedSampleIds,
+        getHoveredSampleId,
+        commitPickedSampleIds,
+        canOpenPoint,
+        openPoint
+    } = params;
+    // The library's selection callback does not give the click modifiers, so the modifiers
+    // come from the pointer down.
     let shiftPress: ShiftPress | null = null;
+    let isPlainPress = false;
     // The library keeps its own point selection. A reset after each click makes the library
     // report only the clicked point and draw no selection of its own.
     const librarySelection = writable<DataPoint[]>([]);
@@ -36,6 +45,7 @@ export function usePointPicking(params: UsePointPickingParams) {
     };
 
     const onPointerDown = (event: PointerEvent) => {
+        isPlainPress = !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
         shiftPress = event.shiftKey
             ? {
                   clientX: event.clientX,
@@ -47,9 +57,14 @@ export function usePointPicking(params: UsePointPickingParams) {
 
     const onSelection = (points: DataPoint[] | null) => {
         librarySelection.set([]);
-        const clickedSampleId = points?.[0]?.identifier;
-        if (shiftPress === null || typeof clickedSampleId !== 'string') return;
-        togglePick(clickedSampleId);
+        const clickedPoint = points?.[0];
+        if (typeof clickedPoint?.identifier !== 'string') return;
+        const clickedSampleId = clickedPoint.identifier;
+        if (shiftPress !== null) {
+            togglePick(clickedSampleId);
+            return;
+        }
+        if (isPlainPress && canOpenPoint(clickedPoint)) openPoint(clickedSampleId);
     };
 
     const isShortShiftDrag = (event: MouseEvent) => {

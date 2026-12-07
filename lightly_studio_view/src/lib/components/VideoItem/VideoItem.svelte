@@ -12,10 +12,9 @@
     import SampleClassificationPills from '$lib/components/SampleClassificationPills/SampleClassificationPills.svelte';
     import SampleValueBadge from '$lib/components/SampleValueBadge/SampleValueBadge.svelte';
     import { hasValueBadge } from '$lib/components/SampleValueBadge/SampleValueBadge.helpers';
-    import { routeHelpers } from '$lib/routes';
+    import { openVideoDetails } from '$lib/utils/openDetails';
     import { isWholeVideoClassificationAnnotation } from '$lib/utils';
     import VideoFrameAnnotationItem from '../VideoFrameAnnotationItem/VideoFrameAnnotationItem.svelte';
-    import { goto } from '$app/navigation';
     import Video from '../Video/Video.svelte';
     import { page } from '$app/state';
 
@@ -87,14 +86,7 @@
         const collectionId = (video.sample as SampleView).collection_id;
 
         if (datasetId && collectionId) {
-            goto(
-                routeHelpers.toVideosDetails({
-                    datasetId,
-                    collectionType: 'video',
-                    collectionId,
-                    sampleId: video.sample_id
-                })
-            );
+            openVideoDetails({ datasetId, collectionId, sampleId: video.sample_id });
         }
     }
 
