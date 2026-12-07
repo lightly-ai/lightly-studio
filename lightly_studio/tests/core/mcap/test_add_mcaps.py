@@ -131,8 +131,11 @@ def test_index_recording__does_not_pair_by_log_time_when_capture_clocks_differ(
 
 def test_index_recording__pairs_the_latest_frame_at_or_before_the_tick(
     patch_collection: None,  # noqa: ARG001
-    mcap_path: Path,
+    tmp_path: Path,
 ) -> None:
+    # The sweeps are captured at 1.08 s and 1.28 s. The closest frames, at 1.1 s and
+    # 1.3 s, come after the sweeps.
+    mcap_path = helpers.write_mcap(tmp_path / "late_sweeps.mcap", lidar_stamp_offset_ns=30_000_000)
     dataset = McapDataset.create(components=COMPONENTS, name="perception")
 
     sequence_sample_id = add_mcaps.index_recording(
@@ -141,7 +144,7 @@ def test_index_recording__pairs_the_latest_frame_at_or_before_the_tick(
         mcap_path=str(mcap_path),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        max_pairing_diff_ns=100_000_000,
     )
 
     links = _get_sample_links(sequence_sample_id=sequence_sample_id)
@@ -152,8 +155,8 @@ def test_index_recording__pairs_the_latest_frame_at_or_before_the_tick(
         frame_sample = group_sample[VIDEO_COMPONENT]
         assert isinstance(frame_sample, McapSample)
         log_times_ns.append(frame_sample.log_time_ns)
-    # A frame after the sweep is never paired, so the sweep at 1.05 s pairs with the
-    # frame at 1.0 s and the sweep at 1.25 s with the frame at 1.2 s.
+    # A frame after the sweep is never paired, so the sweep at 1.08 s pairs with the
+    # frame at 1.0 s and the sweep at 1.28 s with the frame at 1.2 s.
     assert log_times_ns == [
         helpers.VIDEO_LOG_TIMES_NS[0],
         helpers.VIDEO_LOG_TIMES_NS[2],

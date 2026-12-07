@@ -427,7 +427,8 @@ def _warn_unpaired_components(
     logger.warning(
         "No message of component(s) %s in '%s' is at most %d ns before a message of the "
         "sync component '%s'. Ticks are indexed without that sensor. Check that the topics have "
-        "messages and increase `max_pairing_diff_ns` if their clocks differ.",
+        "messages and that their capture clocks agree. Increase `max_pairing_diff_ns` only if "
+        "the component publishes less often than that.",
         ", ".join(repr(name) for name in unpaired),
         mcap_path,
         max_pairing_diff_ns,
