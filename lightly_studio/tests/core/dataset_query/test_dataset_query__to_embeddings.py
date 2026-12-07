@@ -24,7 +24,6 @@ from tests.resolvers.video.helpers import VideoStub, create_video
 pytestmark = pytest.mark.usefixtures("both_transports")
 
 
-@pytest.mark.remote_unsupported(reason="The HTTP transport cannot get embeddings yet.")
 class TestDatasetQueryToEmbeddings:
     def test_to_embeddings(self, persistent_session: Session, mocker: MockerFixture) -> None:
         collection = create_collection(session=persistent_session)

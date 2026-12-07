@@ -26,5 +26,5 @@ def test_both_transports(request: pytest.FixtureRequest, db_session: Session) ->
 
 @pytest.mark.remote_unsupported("Remote mode blocks the local database.")
 def test_both_transports__remote_unsupported() -> None:
-    with db_manager.session():
-        pass
+    # The fixture gives `db_manager.session` to the app, so check the persistent session.
+    db_manager.persistent_session()

@@ -35,18 +35,12 @@
     // resolves the false-positive (no ground truth) and false-negative (no prediction)
     // margin buckets.
     const handleCellClick = (cell: ConfusionCellSelection) => {
-        const matrix = query.data;
-        const rowIdx = matrix?.row_labels.indexOf(cell.gtLabel) ?? -1;
-        const colIdx = matrix?.col_labels.indexOf(cell.predLabel) ?? -1;
-        const sampleCount =
-            rowIdx >= 0 && colIdx >= 0 ? (matrix?.counts[rowIdx]?.[colIdx] ?? 0) : 0;
-
         trackEvent('confusion_matrix_cell_clicked', {
             collection_id: collectionId,
             evaluation_run_id: evaluationRunId,
             actual_label: cell.gtLabel,
             predicted_label: cell.predLabel,
-            sample_count: sampleCount
+            sample_count: countCellSamples(cell)
         });
 
         updateConfusionCell({
@@ -54,6 +48,15 @@
             gt_label: cell.gtLabel === NO_GROUND_TRUTH_ROW_LABEL ? null : cell.gtLabel,
             pred_label: cell.predLabel === NO_PREDICTION_COL_LABEL ? null : cell.predLabel
         });
+    };
+
+    const countCellSamples = (cell: ConfusionCellSelection): number => {
+        const matrix = query.data;
+        if (!matrix) return 0;
+        const rowIdx = matrix.row_labels.indexOf(cell.gtLabel);
+        const colIdx = matrix.col_labels.indexOf(cell.predLabel);
+        if (rowIdx < 0 || colIdx < 0) return 0;
+        return matrix.counts[rowIdx]?.[colIdx] ?? 0;
     };
 
     type MatrixExpandData = Parameters<
