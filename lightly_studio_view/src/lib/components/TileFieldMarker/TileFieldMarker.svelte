@@ -1,4 +1,5 @@
 <script lang="ts">
+    import FileText from '@lucide/svelte/icons/file-text';
     import Layers from '@lucide/svelte/icons/layers';
     import Tag from '@lucide/svelte/icons/tag';
     import type { TileFieldKind } from '$lib/utils';
@@ -20,6 +21,8 @@
     <Layers class="size-3 shrink-0" aria-hidden="true" />
 {:else if kind === 'tag'}
     <Tag class="size-3 shrink-0" aria-hidden="true" />
+{:else if kind === 'filename'}
+    <FileText class="size-3 shrink-0" aria-hidden="true" />
 {:else}
     <span class="shrink-0 text-xs leading-none" aria-hidden="true">#</span>
 {/if}

@@ -7,6 +7,7 @@ import { useTileFields } from '$lib/hooks';
 import {
     getImageTileFieldGroups,
     IMAGE_TILE_FIELD_GRID,
+    MCAP_TILE_FIELD_GRID,
     type TileFieldGrid
 } from './tileFieldGroups';
 import TileFieldsMenu from './TileFieldsMenu.svelte';
@@ -160,6 +161,16 @@ describe('TileFieldsMenu', () => {
         await userEvent.keyboard('{Enter}');
 
         expect(get(useTileFields().tileFields)['c-clear-enter']).toEqual([]);
+    });
+
+    it('counts the stored filename and drops the count after Clear', async () => {
+        storeFields('c-mcap', ['filename']);
+        renderMenu('c-mcap', false, MCAP_TILE_FIELD_GRID);
+        expect(screen.getByTestId('tile-fields-count')).toHaveTextContent('1');
+
+        await openAndClear();
+
+        expect(screen.queryByTestId('tile-fields-count')).not.toBeInTheDocument();
     });
 
     it('hides the text but keeps the aria-label when compact', () => {

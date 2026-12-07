@@ -5,6 +5,7 @@ import {
     tagTileField,
     TILE_FIELD_CLASSES,
     TILE_FIELD_CLASSIFICATIONS,
+    TILE_FIELD_FILENAME,
     TILE_FIELD_TAGS,
     type TileFieldId,
     type TileFieldKind
@@ -27,6 +28,12 @@ export interface TileFieldGrid {
     defaultFieldIds: TileFieldId[];
 }
 
+const FILENAME_OPTION: TileFieldOption = {
+    id: TILE_FIELD_FILENAME,
+    label: 'Filename',
+    kind: 'filename'
+};
+
 interface GetImageTileFieldGroupsParams {
     tags: Pick<TagView, 'tag_id' | 'name'>[];
     /** Annotation source names by id. */
@@ -36,8 +43,8 @@ interface GetImageTileFieldGroupsParams {
 
 /**
  * The fields the "Show on thumbnails" menu offers on the images grid, grouped under a header each.
- * Everything a tile can show lives here, the classification pills included. The Metadata group is
- * left out when the collection has no metadata.
+ * Everything a tile can show lives here, the filename and the classification pills included. The
+ * Metadata group is left out when the collection has no metadata.
  */
 export const getImageTileFieldGroups = ({
     tags,
@@ -45,6 +52,10 @@ export const getImageTileFieldGroups = ({
     metadataKeys
 }: GetImageTileFieldGroupsParams): TileFieldGroup[] => {
     const groups: TileFieldGroup[] = [
+        {
+            label: 'Image',
+            options: [FILENAME_OPTION]
+        },
         {
             label: 'Tags',
             options: [
@@ -91,6 +102,11 @@ export const getImageTileFieldGroups = ({
  * getImageTileFieldGroups builds them.
  */
 export const IMAGE_TILE_FIELD_GRID: Pick<TileFieldGrid, 'defaultFieldIds'> = {
+    defaultFieldIds: []
+};
+
+export const MCAP_TILE_FIELD_GRID: TileFieldGrid = {
+    groups: [{ label: 'Sequence', options: [FILENAME_OPTION] }],
     defaultFieldIds: []
 };
 

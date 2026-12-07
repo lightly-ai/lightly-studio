@@ -31,7 +31,7 @@
     import { GridContainer } from '../GridContainer';
     import { Grid } from '../Grid';
     import { GridItem } from '../GridItem';
-    import { getGridImageURL } from '$lib/utils';
+    import { getGridImageURL, TILE_FIELD_FILENAME } from '$lib/utils';
     import { selectRangeByAnchor } from '$lib/utils/selectRangeByAnchor';
     import { page } from '$app/state';
     import SampleImageGridItem from '../SampleImageGridItem/SampleImageGridItem.svelte';
@@ -39,7 +39,7 @@
     import BulkClassificationPanelContainer from '../BulkClassificationPanel/BulkClassificationPanelContainer.svelte';
 
     // Import the settings hook
-    const { gridViewSampleRenderingStore, showSampleFilenamesStore } = useSettings();
+    const { gridViewSampleRenderingStore } = useSettings();
 
     type ImagesProps = {
         collection_id: string;
@@ -81,6 +81,7 @@
     const tileFields = $derived(
         $shownTileFields(collection_id, IMAGE_TILE_FIELD_GRID.defaultFieldIds)
     );
+    const showFilenames = $derived(tileFields.includes(TILE_FIELD_FILENAME));
 
     const samplesParams = $derived({
         collection_id,
@@ -317,7 +318,7 @@
                     {#snippet gridItem({ index, style, width, height })}
                         {#if samples[index]}
                             {#key samples[index].sample_id}
-                                {@const displayTextOnImage = $showSampleFilenamesStore
+                                {@const displayTextOnImage = showFilenames
                                     ? samples[index].file_name
                                     : samples[index].captions?.[0]?.text}
                                 <GridItem
