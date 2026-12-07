@@ -17,6 +17,7 @@ MEDIA_TYPE = "application/vnd.apache.arrow.stream"
 # The client splits an upload into streams of at most this many samples.
 MAX_SAMPLES_PER_STREAM = 10_000
 _READ_ERRORS = (pa.ArrowInvalid, pa.ArrowNotImplementedError, pa.ArrowTypeError, OSError)
+_END_OF_STREAM_MARKER = b"\xff\xff\xff\xff\x00\x00\x00\x00"
 
 
 def write_stream(sample_ids: Sequence[UUID], embeddings: NDArray[np.float32]) -> bytes:
@@ -60,8 +61,8 @@ def read_stream(content: bytes, embedding_dimension: int) -> tuple[list[UUID], N
 
     Raises:
         ValueError: If the stream is not valid, does not have the schema for the dimension, has
-            more than `MAX_SAMPLES_PER_STREAM` rows, or has a null value or a sample ID that is
-            not a UUID.
+            more than `MAX_SAMPLES_PER_STREAM` rows, does not end with the end-of-stream marker,
+            or has a null value or a sample ID that is not a UUID.
     """
     try:
         reader = pa.ipc.open_stream(content)
@@ -81,6 +82,9 @@ def read_stream(content: bytes, embedding_dimension: int) -> tuple[list[UUID], N
             batches.append(batch)
     except _READ_ERRORS as error:
         raise ValueError("The body is not a valid Arrow stream.") from error
+    # PyArrow reads a stream that ends between two batches as complete.
+    if not content.endswith(_END_OF_STREAM_MARKER):
+        raise ValueError("The Arrow stream must end with the end-of-stream marker.")
     table = pa.Table.from_batches(batches, schema=reader.schema)
     values = table.column("vector").combine_chunks().flatten()
     if any(column.null_count for column in table.columns) or values.null_count:

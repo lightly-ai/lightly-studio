@@ -155,6 +155,15 @@ def test_read_stream__truncated() -> None:
         embedding_arrow.read_stream(content=content[:-10], embedding_dimension=3)
 
 
+def test_read_stream__no_end_of_stream_marker() -> None:
+    content = embedding_arrow.write_stream(
+        sample_ids=_SAMPLE_IDS, embeddings=np.zeros((2, 3), dtype=np.float32)
+    )
+
+    with pytest.raises(ValueError, match=r"must end with the end-of-stream marker"):
+        embedding_arrow.read_stream(content=content[:-8], embedding_dimension=3)
+
+
 @pytest.mark.parametrize(
     "error",
     [pa.ArrowInvalid("bad"), pa.ArrowNotImplementedError("bad"), pa.ArrowTypeError("bad")],
