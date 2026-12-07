@@ -13,6 +13,7 @@ Load the skill that matches the path you edit:
 - `lightly_studio_view/**` (`.ts`, `.svelte`) → [frontend-guide](./.agents/skills/frontend-guide/SKILL.md): TypeScript and SvelteKit.
 - Each `.py`, `.ts`, and `.svelte` file in the repository → also [clean-code](./.agents/skills/clean-code/SKILL.md): names, function shape, errors, comments.
 - `CHANGELOG.md`, `lightly_studio_serve/CHANGELOG.md` → [changelog](./.agents/skills/changelog/SKILL.md): changelog entries.
+- `lightly_studio/docs/docs/tutorials/**` → [tutorials](./.agents/skills/tutorials/SKILL.md): tutorial structure, rules, and review checklist. Also load glossary.
 
 When the task matches, also load:
 
