@@ -684,6 +684,16 @@ class TestEmbedderRegistry:
         )
         build_remote.assert_called_once()
 
+    @pytest.mark.parametrize(
+        ("space_key", "expected"),
+        [("mobileclip_s0", True), ("PE-Core-T16-384", True), ("space-a", True), ("other", False)],
+    )
+    def test_has_space(self, space_key: str, expected: bool) -> None:
+        registry = EmbedderRegistry()
+        registry.register(embedder=_FakeTextImageEmbedder(space_key="space-a"))
+
+        assert registry.has_space(space_key=space_key) is expected
+
     def test_has_registered_bootstrap(self) -> None:
         registry = EmbedderRegistry()
         registry.register(embedder=_FakeImageEmbedder(space_key="image_model"))
