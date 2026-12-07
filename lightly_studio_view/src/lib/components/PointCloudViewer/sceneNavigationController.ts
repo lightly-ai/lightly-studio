@@ -103,7 +103,6 @@ export function createSceneNavigationController({
         controls.enableDamping = navigationDamping;
     }
 
-    // Damping stays off while a navigation animation runs, and gets its saved value back after.
     function takeOverAnimationFrame() {
         if (navigationFrame === undefined) navigationDamping = controls.enableDamping;
         else cancelAnimationFrame(navigationFrame);
@@ -111,10 +110,10 @@ export function createSceneNavigationController({
     }
 
     function canNavigate(action: SceneNavigationAction): boolean {
-        const isIgnoredViewport = isActive !== undefined && !isActive();
+        const isViewportActive = isActive?.() ?? true;
         const isOrthographicRotation =
             camera instanceof THREE.OrthographicCamera && action.startsWith('rotate-');
-        return !isIgnoredViewport && !isOrthographicRotation;
+        return isViewportActive && !isOrthographicRotation;
     }
 
     function startContinuousNavigation(action: SceneNavigationAction) {

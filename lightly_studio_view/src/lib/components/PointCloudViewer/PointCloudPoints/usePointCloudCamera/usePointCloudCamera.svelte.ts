@@ -1,6 +1,6 @@
 import { useThrelte } from '@threlte/core';
 import { untrack } from 'svelte';
-import { OrthographicCamera, type Box3 } from 'three';
+import { OrthographicCamera, type Box3, type Vector3 } from 'three';
 import type { PointCloudPointsProps } from '../pointCloudPointsProps';
 import {
     fitCameraToBounds,
@@ -78,17 +78,13 @@ export function usePointCloudCamera(
         const isFitOutdated = fittedKey !== fitKey || fittedCuboidFrameKey !== cuboidFrameKey;
         if (isFitOutdated && !fitCamera()) return;
         if (viewState) applyViewState(viewState);
-        else keepCameraScale(camera, controls);
+        else keepCameraScale(camera, controls.target);
         invalidate();
     };
 
     // Without a shared view state, the camera keeps its own scale for the new viewport size.
-    const keepCameraScale = (
-        currentCamera: NonNullable<typeof camera>,
-        currentControls: NonNullable<typeof controls>
-    ) => {
+    const keepCameraScale = (currentCamera: NonNullable<typeof camera>, target: Vector3) => {
         const { clientHeight } = renderer.domElement;
-        const target = currentControls.target;
         const scale = getCameraWorldUnitsPerPixel(currentCamera, target, clientHeight);
         if (scale) applyViewState({ target: target.toArray(), worldUnitsPerPixel: scale });
         if (isScaleSource) publishViewState();
