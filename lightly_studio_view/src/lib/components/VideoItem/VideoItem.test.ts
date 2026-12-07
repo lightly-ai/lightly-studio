@@ -1,10 +1,14 @@
-import { render, screen } from '@testing-library/svelte';
-import { describe, expect, it, vi } from 'vitest';
-import type { VideoView } from '$lib/api/lightly_studio_local';
+import { fireEvent, render, screen } from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { getAllFrames, type VideoView } from '$lib/api/lightly_studio_local';
 import VideoItem from './VideoItem.svelte';
 
+vi.mock('$lib/api/lightly_studio_local', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('$lib/api/lightly_studio_local')>()),
+    getAllFrames: vi.fn()
+}));
 vi.mock('../Video/Video.svelte', async () => ({
-    default: (await import('./Empty.mock.svelte')).default
+    default: (await import('./Video.mock.svelte')).default
 }));
 vi.mock('../VideoFrameAnnotationItem/VideoFrameAnnotationItem.svelte', async () => ({
     default: (await import('./Empty.mock.svelte')).default
@@ -35,4 +39,92 @@ describe('VideoItem', () => {
         });
         expect(screen.getByText('0.88')).toBeInTheDocument();
     });
+
+    describe('frame loading on hover', () => {
+        const HOVER_DELAY_MS = 200;
+        const videoWithFrame = {
+            ...baseVideo,
+            frame: { sample_id: 'frame-0', sample: { collection_id: 'frames-collection' } }
+        } as unknown as VideoView;
+
+        const mockFramePage = (frameIds: string[], nextCursor?: number) =>
+            vi.mocked(getAllFrames).mockResolvedValueOnce({
+                data: { data: frameIds.map((sample_id) => ({ sample_id })), nextCursor }
+            } as unknown as Awaited<ReturnType<typeof getAllFrames>>);
+
+        const hoverVideo = async () => {
+            await fireEvent.mouseEnter(screen.getByTestId('video'));
+            await vi.advanceTimersByTimeAsync(HOVER_DELAY_MS);
+        };
+
+        beforeEach(() => {
+            vi.useFakeTimers();
+            vi.mocked(getAllFrames).mockReset();
+        });
+
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        it('appends the loaded frames and continues from the next cursor', async () => {
+            mockFramePage(['frame-1', 'frame-2'], 7);
+            mockFramePage([]);
+            render(VideoItem, { props: { video: videoWithFrame, size: 100 } });
+
+            await hoverVideo();
+            expect(screen.getByTestId('video')).toHaveAttribute('data-frame-count', '3');
+
+            await hoverVideo();
+            expect(getAllFrames).toHaveBeenLastCalledWith(
+                expect.objectContaining({ query: { cursor: 7, limit: 50 } })
+            );
+        });
+
+        it('retries the same page after a failed request', async () => {
+            vi.mocked(getAllFrames).mockRejectedValueOnce(new Error('Network error'));
+            mockFramePage(['frame-1']);
+            render(VideoItem, { props: { video: videoWithFrame, size: 100 } });
+
+            const failedRequest = catchNextUnhandledRejection();
+            await hoverVideo();
+            await expect(failedRequest).resolves.toHaveProperty('message', 'Network error');
+            await hoverVideo();
+
+            expect(getAllFrames).toHaveBeenCalledTimes(2);
+            expect(getAllFrames).toHaveBeenLastCalledWith(
+                expect.objectContaining({ query: { cursor: 0, limit: 50 } })
+            );
+            expect(screen.getByTestId('video')).toHaveAttribute('data-frame-count', '2');
+        });
+
+        it('stops loading after an empty page', async () => {
+            mockFramePage([]);
+            render(VideoItem, { props: { video: videoWithFrame, size: 100 } });
+
+            await hoverVideo();
+            await hoverVideo();
+
+            expect(getAllFrames).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not load frames for a video without a first frame', async () => {
+            render(VideoItem, { props: { video: baseVideo, size: 100 } });
+
+            await hoverVideo();
+
+            expect(getAllFrames).not.toHaveBeenCalled();
+        });
+    });
 });
+
+// No caller awaits the hover timer, so a failed frame request is an unhandled rejection.
+// Vitest fails the run on it. This helper replaces the Vitest listeners until the test ends.
+const catchNextUnhandledRejection = (): Promise<unknown> => {
+    const vitestListeners = process.listeners('unhandledRejection');
+    process.removeAllListeners('unhandledRejection');
+    onTestFinished(() => {
+        process.removeAllListeners('unhandledRejection');
+        vitestListeners.forEach((listener) => process.on('unhandledRejection', listener));
+    });
+    return new Promise((resolve) => process.once('unhandledRejection', resolve));
+};

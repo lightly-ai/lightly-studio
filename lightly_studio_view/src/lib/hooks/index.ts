@@ -174,3 +174,4 @@ export { usePendingShapes } from '$lib/hooks/usePendingShapes/usePendingShapes';
 export { useInvalidateAnnotationSourceQueries } from '$lib/hooks/useInvalidateAnnotationSourceQueries';
 export { useLingeringValue } from '$lib/hooks/useLingeringValue/useLingeringValue.svelte';
 export type { ArrowData } from '$lib/hooks/useEmbeddings/parseEmbeddingsArrow';
+export type { ImageSortExpr } from '$lib/hooks/useImagesInfinite/types';
