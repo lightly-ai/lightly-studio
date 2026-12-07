@@ -23,7 +23,8 @@ export const getPolygonDeleteEdit = (
     const { partIndex } = selection;
     if (selection.level === 'part') {
         const next = deletePart(parts, partIndex);
-        return next && { next, edit: 'delete_part', selection: ANNOTATION_LEVEL };
+        if (next === null) return null;
+        return { next, edit: 'delete_part', selection: ANNOTATION_LEVEL };
     }
     const next = deleteVertex(parts, partIndex, selection.vertexIndex);
     if (next === null) return null;
