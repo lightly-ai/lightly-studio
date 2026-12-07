@@ -34,12 +34,15 @@ A tutorial PR must follow these rules.
       completes, not before.
     - Load the dataset in one of two ways. `load_or_create` keeps the earlier work.
       `ls.db_manager.connect(cleanup_existing=True)` and then `create` starts from an empty
-      database. A comment above `cleanup_existing` says that it deletes the local database.
+      database. A comment above `cleanup_existing` says that it deletes all LightlyStudio data
+      in the database. By default that is the local DuckDB file. If
+      `LIGHTLY_STUDIO_DATABASE_URL` points to PostgreSQL, it drops all LightlyStudio tables
+      there.
     - Do not call `create(name=...)` alone. It fails when the reader runs the script again.
-    - A script that adds annotations, tags, or captions to samples that already exist adds
-      them again on each run. Make the script check first, or add
-      `!!! warning "Run this script one time only"` and say how to reset with
-      `cleanup_existing=True`.
+    - Adding annotations or captions to samples that already exist adds them again on each
+      run. `add_tag` is safe to run again. For a script that is not safe to run again, make it
+      check first, or add `!!! warning "Run this script one time only"` with a reset path: run
+      the tutorial again from the ingest step, with `cleanup_existing=True`.
 - **Captioned media.** Each image and video is a `<figure>` with a `figcaption`. An image also
   has alt text that says what it shows. A video has no alt text, so its caption and its
   `aria-label` say what it shows. The caption also says what the reader must look at.
@@ -225,9 +228,10 @@ Rules. Block the PR if one fails:
 - [ ] Each Python block is a complete file with `title=`, or the text says where it goes.
 - [ ] Downloads and dataset loading are safe to run again: `load_or_create`, or
       `cleanup_existing=True` with a warning comment.
-- [ ] Scripts that add to existing samples check first, or warn to run one time only.
-- [ ] Each image and video is a `<figure>` with a `figcaption`. Images have alt text. Videos
-      have an `aria-label` and a caption that says what they show.
+- [ ] Scripts that are not safe to run again check first, or warn to run one time only and
+      give a reset path from the ingest step.
+- [ ] Each image and video is a `<figure>`. Its `figcaption` says what the reader must look
+      at. Images have alt text. Videos have an `aria-label` that says what they show.
 - [ ] The page is in `index.md` and in both `mkdocs.yml` lists. The nav entry is
       `Tutorial N:` plus the same title.
 
