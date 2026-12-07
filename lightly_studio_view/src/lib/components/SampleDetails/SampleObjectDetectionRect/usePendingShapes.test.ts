@@ -1,16 +1,17 @@
 import { get } from 'svelte/store';
 import { describe, expect, it } from 'vitest';
-import { usePendingBbox } from './usePendingBbox';
+import type { BoundingBox } from '$lib/types';
+import { usePendingShapes } from './usePendingShapes';
 
 const BOX_A = { x: 10, y: 20, width: 30, height: 40 };
 const BOX_B = { x: 50, y: 20, width: 30, height: 40 };
 
-const shownBoxes = (pending: ReturnType<typeof usePendingBbox>) =>
-    get(pending.boxes).map((box) => box.bbox);
+const shownBoxes = (pending: ReturnType<typeof usePendingShapes<BoundingBox>>) =>
+    get(pending.shapes).map((shape) => shape.shape);
 
-describe('usePendingBbox', () => {
+describe('usePendingShapes', () => {
     it('keeps the drawn box until the created annotation is in the sample data', () => {
-        const pending = usePendingBbox();
+        const pending = usePendingShapes<BoundingBox>();
 
         const token = pending.start(BOX_A);
         // Sample data without the new annotation must not hide the box.
@@ -26,7 +27,7 @@ describe('usePendingBbox', () => {
     });
 
     it('keeps two overlapping creations apart', () => {
-        const pending = usePendingBbox();
+        const pending = usePendingShapes<BoundingBox>();
         const tokenA = pending.start(BOX_A);
         const tokenB = pending.start(BOX_B);
 
@@ -41,7 +42,7 @@ describe('usePendingBbox', () => {
     });
 
     it('hides only the failed box when a creation fails while another is pending', () => {
-        const pending = usePendingBbox();
+        const pending = usePendingShapes<BoundingBox>();
         const tokenA = pending.start(BOX_A);
         const tokenB = pending.start(BOX_B);
 
@@ -54,7 +55,7 @@ describe('usePendingBbox', () => {
     });
 
     it('tells whether a newer box was started', () => {
-        const pending = usePendingBbox();
+        const pending = usePendingShapes<BoundingBox>();
         const tokenA = pending.start(BOX_A);
         expect(pending.isNewest(tokenA)).toBe(true);
 
@@ -65,7 +66,7 @@ describe('usePendingBbox', () => {
     });
 
     it('hides every box on clearAll, and none of them is the newest', () => {
-        const pending = usePendingBbox();
+        const pending = usePendingShapes<BoundingBox>();
         pending.start(BOX_A);
         const tokenB = pending.start(BOX_B);
 
