@@ -18,7 +18,7 @@
     import { DRAWN_SHAPE_FILL } from '../drawnShape';
     import PolygonDraftPreview from './PolygonDraftPreview/PolygonDraftPreview.svelte';
     import { createPolygonDrawDrag } from './createPolygonDrawDrag';
-    import { canClosePolygon, getAddPartTarget, isClosingClick } from './polygonDraft';
+    import { canClosePolygon, isClosingClick } from './polygonDraft';
     import { usePolygonCreate } from './usePolygonCreate/usePolygonCreate.svelte';
     import { usePolygonDraft } from './usePolygonDraft';
 
@@ -28,7 +28,9 @@
         collectionId: string;
         scale: number;
         drawerStrokeColor: string;
-        /** The shown annotations with their saved polygon edits. */
+        /** The polygon that gets the next drawn polygon as a part. */
+        addPartTargetId: string | null;
+        /** The annotations with their saved polygon edits, also the hidden ones. */
         annotations: AnnotationView[];
         save: SavePolygon;
         refetch: () => void;
@@ -44,6 +46,7 @@
         collectionId,
         scale,
         drawerStrokeColor,
+        addPartTargetId,
         annotations,
         save,
         refetch,
@@ -54,10 +57,8 @@
 
     const PART_TARGET_DELETED_MESSAGE = 'The polygon was deleted. Draw the part again.';
 
-    const { draft, isShiftHeld, setShiftHeld, start, addVertex, removeLastVertex, cancel } =
-        usePolygonDraft();
-    const { context, setAnnotationId, setIsDrawing, isAnnotationLocked } =
-        useAnnotationLabelContext();
+    const { draft, setShiftHeld, start, addVertex, removeLastVertex, cancel } = usePolygonDraft();
+    const { setAnnotationId, setIsDrawing } = useAnnotationLabelContext();
     const { set: setPolygonSelection } = usePolygonSelection();
     const { cancel: cancelClassRequest } = usePendingBoxClass();
     const { trackEvent } = usePostHog();
@@ -75,16 +76,6 @@
         !isPanning && hoverPoint !== null && isClosingClick(vertices, hoverPoint, scale)
     );
     const edgeEnd = $derived(isPanning ? null : wouldClose ? vertices[0] : hoverPoint);
-    const addPartTargetId = $derived(
-        getAddPartTarget({
-            draft: $draft,
-            isShiftHeld: $isShiftHeld,
-            selected: annotations.find(
-                (annotation) => annotation.sample_id === context.annotationId
-            ),
-            isLocked: isAnnotationLocked
-        })
-    );
     const cursor = $derived.by(() => {
         if (wouldClose) return 'pointer';
         return addPartTargetId ? 'copy' : 'crosshair';

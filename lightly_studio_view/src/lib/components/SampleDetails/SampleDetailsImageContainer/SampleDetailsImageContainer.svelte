@@ -253,8 +253,7 @@
         getAddPartTarget({
             draft: $polygonDraft,
             isShiftHeld: $isShiftHeld,
-            selected: editablePolygon,
-            isLocked: isAnnotationLocked
+            editablePolygonId: editablePolygon?.sample_id
         })
     );
     const isPolygonSelected = $derived(
@@ -550,7 +549,8 @@
                     {collectionId}
                     {scale}
                     drawerStrokeColor={polygonDrawerColor}
-                    annotations={actualAnnotationsToShow}
+                    {addPartTargetId}
+                    annotations={displayedAnnotations}
                     save={savePolygon}
                     {refetch}
                     isPanning={sampleDetailsToolbarContext.status === 'drag'}

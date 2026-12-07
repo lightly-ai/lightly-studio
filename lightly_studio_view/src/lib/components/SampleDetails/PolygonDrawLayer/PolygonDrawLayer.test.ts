@@ -10,7 +10,8 @@ import { usePolygonDraft } from './usePolygonDraft';
 const mocks = vi.hoisted(() => ({
     createAnnotation: vi.fn(),
     trackEvent: vi.fn(),
-    context: { isDrawing: false } as { isDrawing: boolean; annotationId?: string | null }
+    setAnnotationId: vi.fn(),
+    context: { isDrawing: false }
 }));
 
 vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -22,12 +23,11 @@ vi.mock('$lib/hooks', async (importOriginal) => ({
     usePostHog: () => ({ trackEvent: mocks.trackEvent }),
     useAnnotationLabelContext: () => ({
         context: mocks.context,
-        setAnnotationId: vi.fn(),
+        setAnnotationId: mocks.setAnnotationId,
         setLastCreatedAnnotationId: vi.fn(),
         setIsDrawing: (value: boolean) => {
             mocks.context.isDrawing = value;
-        },
-        isAnnotationLocked: () => false
+        }
     }),
     useStickyClassName: () => ({ current: 'car' }),
     useAnnotationLabels: () => ({
@@ -63,6 +63,7 @@ const createProps = () => ({
     collectionId: 'collection-1',
     scale: 1,
     drawerStrokeColor: 'rgb(1, 2, 3)',
+    addPartTargetId: null as string | null,
     annotations: [selectedPolygon],
     save: vi.fn().mockResolvedValue(true),
     refetch: vi.fn(),
@@ -98,8 +99,8 @@ describe('PolygonDrawLayer', () => {
     beforeEach(() => {
         mocks.createAnnotation.mockReset().mockResolvedValue(createdPolygon);
         mocks.trackEvent.mockClear();
+        mocks.setAnnotationId.mockClear();
         mocks.context.isDrawing = false;
-        mocks.context.annotationId = null;
     });
     afterEach(() => usePolygonDraft().cancel());
 
@@ -322,18 +323,12 @@ describe('PolygonDrawLayer', () => {
     });
 
     describe('adding a part', () => {
-        const pressShift = () =>
-            window.dispatchEvent(new KeyboardEvent('keydown', { shiftKey: true }));
+        const createPartProps = () => ({ ...createProps(), addPartTargetId: 'polygon-1' });
 
-        beforeEach(() => {
-            mocks.context.annotationId = 'polygon-1';
-        });
-
-        it('Shift + three clicks + Enter saves the polygon with one more part', async () => {
-            const props = createProps();
+        it('three clicks + Enter save the polygon with one more part', async () => {
+            const props = createPartProps();
             const { component } = render(PolygonDrawLayer, props);
 
-            pressShift();
             [P1, P2, P3].forEach(shiftClick);
             component.handleKeyDown(keyDown('Enter'));
 
@@ -343,35 +338,28 @@ describe('PolygonDrawLayer', () => {
                 next: [SQUARE, [P1, P2, P3]],
                 edit: 'add_part'
             });
-            expect(mocks.context.annotationId).toBe('polygon-1');
+            expect(mocks.setAnnotationId).not.toHaveBeenCalled();
             expect(mocks.trackEvent).not.toHaveBeenCalled();
             await tick();
             expect(mocks.createAnnotation).not.toHaveBeenCalled();
         });
 
-        it('Shift held before the layer mounts adds a part', () => {
-            const props = createProps();
-            const { component } = render(PolygonDrawLayer, props);
+        it('the cursor is copy while there is a target', () => {
+            render(PolygonDrawLayer, createPartProps());
 
-            shiftClick(P1);
-            [P2, P3].forEach(click);
-            component.handleKeyDown(keyDown('Enter'));
-
-            expect(props.save).toHaveBeenCalledWith(
-                expect.objectContaining({ annotationId: 'polygon-1', edit: 'add_part' })
-            );
+            expect(getRect().style.cursor).toBe('copy');
         });
 
-        it('the cursor is copy while Shift is held over a selected polygon', async () => {
+        it('reads Shift from window keys and the mouse down', () => {
+            const { isShiftHeld } = usePolygonDraft();
             render(PolygonDrawLayer, createProps());
 
-            pressShift();
-            await tick();
-            expect(getRect().style.cursor).toBe('copy');
-
+            window.dispatchEvent(new KeyboardEvent('keydown', { shiftKey: true }));
+            expect(get(isShiftHeld)).toBe(true);
             window.dispatchEvent(new KeyboardEvent('keyup', { shiftKey: false }));
-            await tick();
-            expect(getRect().style.cursor).toBe('crosshair');
+            expect(get(isShiftHeld)).toBe(false);
+            shiftClick(P1);
+            expect(get(isShiftHeld)).toBe(true);
         });
     });
 });

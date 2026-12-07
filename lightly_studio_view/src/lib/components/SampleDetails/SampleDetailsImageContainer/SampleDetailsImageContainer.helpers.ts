@@ -1,6 +1,6 @@
 import { isEqual } from 'lodash-es';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { getAnnotationColors } from '$lib/components/SampleAnnotation/utils';
+import type { AnnotationHighlight } from '$lib/components/SampleAnnotation/utils';
 import type { ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
 import { isPolygonAnnotation } from '$lib/services/types';
 
@@ -103,8 +103,6 @@ export const getEditablePolygon = ({
     const selected = annotations.find((annotation) => annotation.sample_id === selectedId);
     return selected && isPolygonAnnotation(selected) ? selected : undefined;
 };
-
-type AnnotationHighlight = Parameters<typeof getAnnotationColors>[1]['highlight'];
 
 interface GetAnnotationHighlightParams {
     annotationId: string;

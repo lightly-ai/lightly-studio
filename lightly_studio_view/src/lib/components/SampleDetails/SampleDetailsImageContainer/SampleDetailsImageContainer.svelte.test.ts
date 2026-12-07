@@ -222,8 +222,20 @@ describe('SampleDetailsImageContainer', () => {
         const { selection } = usePolygonSelection();
 
         // d3-drag reads `event.view`, which jsdom does not fill in for dispatched events.
-        const mouse = (type: string, target: EventTarget, clientX: number, clientY: number) => {
-            const event = new MouseEvent(type, { bubbles: true, button: 0, clientX, clientY });
+        const mouse = (
+            type: string,
+            target: EventTarget,
+            clientX: number,
+            clientY: number,
+            shiftKey = false
+        ) => {
+            const event = new MouseEvent(type, {
+                bubbles: true,
+                button: 0,
+                clientX,
+                clientY,
+                shiftKey
+            });
             Object.defineProperty(event, 'view', { value: window });
             target.dispatchEvent(event);
         };
@@ -555,6 +567,26 @@ describe('SampleDetailsImageContainer', () => {
                     'The polygon was deleted. Draw the part again.'
                 );
                 expect(updateAnnotations).not.toHaveBeenCalled();
+            });
+
+            it('a part whose polygon is hidden during the draft is added', async () => {
+                const { rerender } = renderPolygonTool();
+                drawPart();
+
+                await rerender({ ...polygonProps(), hideAnnotationsIds: new Set(['polygon-1']) });
+                await fireEvent.keyDown(window, { key: 'Enter' });
+
+                await waitForSaves(1);
+                expect(getLastSavedParts()).toEqual([SQUARE, TRIANGLE, PART]);
+            });
+
+            it('Shift held before the Polygon tool is active adds a part on the first mouse down', () => {
+                const { container } = renderPolygonTool();
+
+                mouse('mousedown', getDrawRect(container)!, 60, 60, true);
+                mouse('mouseup', window, 60, 60, true);
+
+                expect(get(draft)?.addPartTo).toBe('polygon-1');
             });
 
             it('the add-part target stays visible during a Space pan', () => {

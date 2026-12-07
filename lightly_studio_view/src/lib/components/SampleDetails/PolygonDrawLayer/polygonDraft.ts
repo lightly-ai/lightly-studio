@@ -1,5 +1,3 @@
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { isPolygonAnnotation } from '$lib/services/types';
 import { MIN_POLYGON_PART_VERTICES, type PolygonPoint } from '$lib/utils';
 import type { PolygonDraft } from './usePolygonDraft';
 
@@ -47,23 +45,21 @@ export const doesTraceClose = (
 };
 
 interface GetAddPartTargetParams {
-    draft: PolygonDraft | null;
+    draft: Pick<PolygonDraft, 'addPartTo'> | null;
     isShiftHeld: boolean;
-    selected: AnnotationView | undefined;
-    isLocked: (annotationId: string) => boolean;
+    /** The selected polygon that can be edited: not locked, in Edit mode. */
+    editablePolygonId: string | undefined;
 }
 
 /**
  * The ID of the polygon that gets the drawn polygon as a new part. A draft keeps the target that
- * it started with. Before a draft, Shift makes the selected unlocked polygon the target.
+ * it started with. Before a draft, Shift makes the editable polygon the target.
  */
 export const getAddPartTarget = ({
     draft,
     isShiftHeld,
-    selected,
-    isLocked
+    editablePolygonId
 }: GetAddPartTargetParams): string | null => {
     if (draft) return draft.addPartTo;
-    if (!isShiftHeld || !selected || !isPolygonAnnotation(selected)) return null;
-    return isLocked(selected.sample_id) ? null : selected.sample_id;
+    return isShiftHeld ? (editablePolygonId ?? null) : null;
 };

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import type { PolygonPoint } from '$lib/utils';
 import {
     canClosePolygon,
@@ -97,24 +96,18 @@ describe('doesTraceClose', () => {
 });
 
 describe('getAddPartTarget', () => {
-    const polygon = { sample_id: 'polygon', annotation_type: 'polygon' } as AnnotationView;
-    const box = { sample_id: 'box', annotation_type: 'object_detection' } as AnnotationView;
-    const params = { draft: null, isShiftHeld: true, selected: polygon, isLocked: () => false };
+    const params = { draft: null, isShiftHeld: true, editablePolygonId: 'polygon' };
 
-    it('is the selected polygon while Shift is held', () => {
+    it('is the editable polygon while Shift is held', () => {
         expect(getAddPartTarget(params)).toBe('polygon');
         expect(getAddPartTarget({ ...params, isShiftHeld: false })).toBeNull();
-    });
-
-    it('is null for a selected box or a locked polygon', () => {
-        expect(getAddPartTarget({ ...params, selected: box })).toBeNull();
-        expect(getAddPartTarget({ ...params, isLocked: () => true })).toBeNull();
+        expect(getAddPartTarget({ ...params, editablePolygonId: undefined })).toBeNull();
     });
 
     it("is the draft's polygon after Shift is released", () => {
-        const draft = { sampleId: 'sample-1', vertices: TRIANGLE, addPartTo: 'polygon' };
+        const draft = { addPartTo: 'polygon' };
 
         expect(getAddPartTarget({ ...params, draft, isShiftHeld: false })).toBe('polygon');
-        expect(getAddPartTarget({ ...params, draft: { ...draft, addPartTo: null } })).toBeNull();
+        expect(getAddPartTarget({ ...params, draft: { addPartTo: null } })).toBeNull();
     });
 });

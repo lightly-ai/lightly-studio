@@ -734,9 +734,9 @@ Expected: FAIL, modules not found.
 
   // polygonDraft.ts
   export const getAddPartTarget: (params: {
-      draft: PolygonDraft | null; isShiftHeld: boolean; selected: AnnotationView | undefined;
-      isLocked: (id: string) => boolean;
-  }) => string | null;   // draft.addPartTo while drawing; else the selected polygon's ID while Shift is held, unless it is locked
+      draft: Pick<PolygonDraft, 'addPartTo'> | null; isShiftHeld: boolean;
+      editablePolygonId: string | undefined;
+  }) => string | null;   // draft.addPartTo while drawing; else the editable polygon's ID (getEditablePolygon: selected, unlocked, Edit mode) while Shift is held
 
   // SampleDetailsImageContainer.helpers.ts
   export const getAnnotationHighlight: (params: {
@@ -745,15 +745,15 @@ Expected: FAIL, modules not found.
   }) => 'active' | 'disabled' | 'auto';
   ```
   `getAnnotationHighlight`: the add-part target → `'active'`; else drawing or a target exists → `'disabled'`; else today's rule. It replaces the inline highlight expression and `determineHighlightForAnnotation`.
-  Draw layer: a draft started while the target exists stores `addPartTo` and doesn't deselect. Preview and cursor: the target's class color (`getAnnotationColors` from Task 3.4), cursor `copy` while a target exists (before the first click too). The draft's start reads Shift from the mouse down's `shiftKey`. The layer gets two new props from the container: `annotations` (the displayed list) and `save` (Task 2.3). Close with `addPartTo`: target still in `annotations` → `previous` = its parts, then `save({ annotationId: target.sample_id, previous, next: [...previous, vertices], edit: 'add_part' })`, and keep it selected at the annotation level; target gone (undo deleted it) → drop the draft with `toast.error('The polygon was deleted. Draw the part again.')`. No `annotation_draw_started` for parts.
+  Draw layer: a draft started while the target exists stores `addPartTo` and doesn't deselect. Preview and cursor: the target's class color (`getAnnotationColors` from Task 3.4), cursor `copy` while a target exists (before the first click too). The draft's start reads Shift from the mouse down's `shiftKey`. The layer gets three new props from the container: `addPartTargetId` (the container derives it once), `annotations` (the displayed list with edits, also the hidden annotations, so a target hidden during the draft still gets its part) and `save` (Task 2.3). Close with `addPartTo`: target still in `annotations` → `previous` = its parts, then `save({ annotationId: target.sample_id, previous, next: [...previous, vertices], edit: 'add_part' })`, and keep it selected at the annotation level; target gone (undo deleted it) → drop the draft with `toast.error('The polygon was deleted. Draw the part again.')`. No `annotation_draw_started` for parts.
   The edit layer's `isInteractive` becomes `!$draft && !addPartTargetId && context.status !== 'drag'`.
   The container's rule that hides the selected annotation while `isDrawing` (for the mask preview) stays as it is: the edit layer draws the target, also during a pan (Task 3.4).
   Changelog: `- Hold Shift and draw on a selected polygon to add a part to it.`
 
 - [ ] **Step 1: Write the failing tests**
-  - `getAddPartTarget`: Shift + selected polygon → its ID; Shift + selected box → `null`; Shift + selected locked polygon → `null`; a draft's `addPartTo` wins after Shift is released.
+  - `getAddPartTarget`: Shift + editable polygon → its ID; no editable polygon → `null`; a draft's `addPartTo` wins after Shift is released.
   - `getAnnotationHighlight`: target `'active'`, others `'disabled'`; no target and not drawing → today's rule.
-  - draw layer: `Shift + three clicks + Enter saves the polygon with one more part` (`save` with `edit: 'add_part'`, `next.length === previous.length + 1`, `createAnnotation` not called); `adding a part after a saved vertex move keeps the move while the refetch is pending` (container test, the refetch held back: `previous` has the moved vertex); `the cursor is copy while Shift is held over a selected polygon`; `Shift held before the layer mounts adds a part` (mouse down with `shiftKey: true`, no Shift keydown). Container: `Shift held before the Polygon tool is active disables the edit layer on the first pointer move` (pointer move with `shiftKey: true` on a fill of the selected polygon: the fill has `pointer-events="none"`).
+  - draw layer: `Shift + three clicks + Enter saves the polygon with one more part` (`save` with `edit: 'add_part'`, `next.length === previous.length + 1`, `createAnnotation` not called); `adding a part after a saved vertex move keeps the move while the refetch is pending` (container test, the refetch held back: `previous` has the moved vertex); `the cursor is copy while there is a target`; `reads Shift from window keys and the mouse down`. Container: `Shift held before the Polygon tool is active adds a part on the first mouse down` (mouse down with `shiftKey: true`, no Shift keydown); `a part whose polygon is hidden during the draft is added`; `Shift held before the Polygon tool is active disables the edit layer on the first pointer move` (pointer move with `shiftKey: true` on a fill of the selected polygon: the fill has `pointer-events="none"`).
   - container: `adding a part keeps the polygon selected`; `a part whose polygon was deleted is dropped with the toast`; `the add-part target stays visible during a Space pan`.
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Check in the app**: Shift-hover fades the others before the first click, add a part, undo removes only that part, redo adds it again.
