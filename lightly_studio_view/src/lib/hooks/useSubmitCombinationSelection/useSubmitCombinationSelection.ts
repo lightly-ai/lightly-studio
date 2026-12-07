@@ -64,7 +64,9 @@ export function useSubmitCombinationSelection(params: UseSubmitCombinationSelect
             isVideoCollection,
             instances,
             nSamplesToSelect,
-            selectionResultTagName
+            selectionResultTagName,
+            selectionFilter,
+            preselectedTagId
         } = submitParams;
 
         const filteredCount = get(filteredSampleCount);
@@ -98,7 +100,12 @@ export function useSubmitCombinationSelection(params: UseSubmitCombinationSelect
             const response = await createSampling({
                 path: { collection_id: collectionId },
                 body: {
-                    ...buildSamplingRequest(submitParams),
+                    ...buildSamplingRequest({
+                        instances,
+                        nSamplesToSelect,
+                        selectionFilter,
+                        preselectedTagId
+                    }),
                     sampling_result_tag_name: selectionResultTagName
                 }
             });
