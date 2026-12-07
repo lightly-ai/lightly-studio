@@ -221,21 +221,11 @@
         if (CREATE_TOOLS.includes(sampleDetailsToolbarContext.status)) setStatus('cursor');
     });
 
-    // The status that the effect saw last, and the status before the last change to 'drag'.
-    let previousStatus: ToolbarStatus | undefined;
-    let statusBeforeDrag: ToolbarStatus | undefined;
-
     $effect(() => {
         const { status } = sampleDetailsToolbarContext;
-        // A pan between two uses of the selection tool keeps the selection.
-        const isPanEndToCursor = previousStatus === 'drag' && statusBeforeDrag === 'cursor';
-        if (status === 'drag' && previousStatus !== 'drag') statusBeforeDrag = previousStatus;
-        previousStatus = status;
         // Reset annotation label and type when switching to cursor tool
         if (status === 'cursor') {
-            const keepsSelection =
-                annotationLabelContext.isOnAnnotationDetailsView || isPanEndToCursor;
-            if (!keepsSelection) setAnnotationId(null);
+            if (!annotationLabelContext.isOnAnnotationDetailsView) setAnnotationId(null);
             resetDrawing();
             setBrushMode('brush');
         } else if (status === 'bounding-box' || status === 'brush' || status === 'slic') {

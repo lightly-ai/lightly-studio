@@ -2,7 +2,6 @@ import { untrack } from 'svelte';
 import { fromStore } from 'svelte/store';
 import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
 import {
-    getActiveTool,
     isAssistedLabelingStatus,
     useSampleDetailsToolbarContext
 } from '$lib/contexts/SampleDetailsToolbar.svelte';
@@ -50,8 +49,8 @@ export const useAssistedLabelingTools = (getParams: () => UseAssistedLabelingToo
     const state = new AssistedLabelingToolState();
     const stickyClass = useStickyClassName(() => getParams().collectionId);
 
-    // Its prompts survive a Space pan.
-    const tool = $derived(getActiveTool(context));
+    // A Space pan keeps the tool it interrupts active, so its prompts survive the pan.
+    const tool = $derived(context.status === 'drag' ? context.panFrom : context.status);
     const activeTool = $derived(tool && isAssistedLabelingStatus(tool) ? tool : null);
     const isPanning = $derived(context.status === 'drag' && activeTool !== null);
     // Smart select uses drags for its boxes, find instances only while drawing a box.

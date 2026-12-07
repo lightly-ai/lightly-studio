@@ -1,7 +1,6 @@
 import { isEqual } from 'lodash-es';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import type { ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
-import { isPolygonAnnotation } from '$lib/services/types';
 
 interface IsPanEnabledParams {
     isDrawing?: boolean;
@@ -62,30 +61,3 @@ export const canClearSelectionOnCanvasClick = ({
     isOnAnnotationDetailsView
 }: CanClearSelectionOnCanvasClickParams): boolean =>
     !isOnAnnotationDetailsView && (!isEditingMode || toolbarStatus === 'cursor');
-
-interface GetEditablePolygonParams {
-    annotations: AnnotationView[];
-    selectedId: string | null | undefined;
-    isEditingMode: boolean;
-    activeTool: ToolbarStatus | undefined;
-    isOnAnnotationDetailsView: boolean;
-    isLocked: (annotationId: string) => boolean;
-}
-
-/**
- * The selected polygon, when the selection tool can edit it. The annotation details view and
- * locked annotations stay read-only.
- */
-export const getEditablePolygon = ({
-    annotations,
-    selectedId,
-    isEditingMode,
-    activeTool,
-    isOnAnnotationDetailsView,
-    isLocked
-}: GetEditablePolygonParams): AnnotationView | undefined => {
-    const canEdit = isEditingMode && activeTool === 'cursor' && !isOnAnnotationDetailsView;
-    if (!canEdit || !selectedId || isLocked(selectedId)) return undefined;
-    const selected = annotations.find((annotation) => annotation.sample_id === selectedId);
-    return selected && isPolygonAnnotation(selected) ? selected : undefined;
-};

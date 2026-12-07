@@ -5,15 +5,8 @@ import {
     isSegmentationMaskAnnotation,
     type Annotation
 } from '$lib/services/types';
-import type { CustomColor } from '$lib/hooks/createCustomColorStore';
 import type { BoundingBox } from '$lib/types';
-import {
-    getColorByLabel,
-    getColorBySource,
-    MIN_POLYGON_PART_VERTICES,
-    normalizePolygonWinding,
-    withAlpha
-} from '$lib/utils';
+import { MIN_POLYGON_PART_VERTICES, normalizePolygonWinding } from '$lib/utils';
 
 export function getBoundingBox(annotation: Annotation): BoundingBox {
     let boundingBox: BoundingBox | null | undefined;
@@ -37,53 +30,6 @@ export function getBoundingBox(annotation: Annotation): BoundingBox {
         height: Math.round(boundingBox.height)
     };
 }
-
-const STROKE_ALPHA = 1;
-const FILL_ALPHA = 0.4;
-const DISABLED_ALPHA = 0.1;
-
-interface AnnotationColorSettings {
-    colorBySource: boolean;
-    collectionIdToName: Record<string, string>;
-    customLabelColors: Record<string, CustomColor>;
-    customSourceColors: Record<string, CustomColor>;
-    highlight: 'active' | 'disabled' | 'auto';
-}
-
-/** The colors of an annotation: by its source or by its class, a custom color first. */
-export const getAnnotationColors = (
-    annotation: Pick<Annotation, 'annotation_label' | 'annotation_collection_id'>,
-    settings: AnnotationColorSettings
-) => {
-    const label = annotation.annotation_label.annotation_label_name;
-    const colorSource = settings.colorBySource
-        ? settings.collectionIdToName[annotation.annotation_collection_id]
-        : undefined;
-    const customColor =
-        colorSource !== undefined
-            ? settings.customSourceColors[colorSource]
-            : settings.customLabelColors[label];
-    const getColor = (alpha: number) =>
-        colorSource !== undefined
-            ? getColorBySource(colorSource, alpha)
-            : getColorByLabel(label, alpha);
-
-    const stroke = customColor?.color ?? getColor(STROKE_ALPHA).color;
-    const fill = customColor?.color ?? getColor(FILL_ALPHA).color;
-    const isDisabled = settings.highlight === 'disabled';
-    return {
-        colorText: getColor(STROKE_ALPHA),
-        colorStroke: isDisabled ? withAlpha(stroke, DISABLED_ALPHA) : stroke,
-        colorFill: getHighlightedFill(fill, settings.highlight),
-        customAlpha: customColor?.alpha
-    };
-};
-
-const getHighlightedFill = (fill: string, highlight: AnnotationColorSettings['highlight']) => {
-    if (highlight === 'disabled') return withAlpha(fill, DISABLED_ALPHA);
-    if (highlight === 'active') return withAlpha(fill, 0);
-    return fill;
-};
 
 /*
 We do have situations when smaller annotations can be covered by bigger one, 

@@ -1,16 +1,14 @@
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
-import { flushSync } from 'svelte';
 import { writable } from 'svelte/store';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import SampleDetailsToolbar from './SampleDetailsToolbar.svelte';
 import { AnnotationType } from '$lib/api/lightly_studio_local';
-import type { BrushMode, ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import { BrushMode, ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
 
 const { initializeSlic } = vi.hoisted(() => ({ initializeSlic: vi.fn(async () => ({})) }));
 vi.mock('@lightly-ai/slic', () => ({ getSlicEngine: initializeSlic }));
 
-// $state, so a status change runs the toolbar's status effect again.
-const mockSampleDetailsToolbarContext = $state({
+const mockSampleDetailsToolbarContext = {
     status: 'cursor' as ToolbarStatus,
     brush: {
         mode: 'brush' as 'brush' | 'eraser'
@@ -19,7 +17,7 @@ const mockSampleDetailsToolbarContext = $state({
         level: 'medium' as 'coarse' | 'medium' | 'fine',
         status: 'idle' as 'idle' | 'computing' | 'ready' | 'error'
     }
-});
+};
 
 const mockAnnotationLabelContext = {
     annotationType: null as AnnotationType | null,
@@ -364,29 +362,6 @@ describe('SampleDetailsToolbar', () => {
         expect(mockAnnotationLabelContext.annotationId).toBeNull();
     });
 
-    it('a Space pan from the selection tool keeps the selected annotation', () => {
-        render(SampleDetailsToolbar);
-        mockAnnotationLabelContext.annotationId = 'ann-1';
-
-        mockSampleDetailsToolbarContext.status = 'drag';
-        flushSync();
-        mockSampleDetailsToolbarContext.status = 'cursor';
-        flushSync();
-
-        expect(mockAnnotationLabelContext.annotationId).toBe('ann-1');
-    });
-
-    it('switching to the selection tool from another tool deselects', () => {
-        mockSampleDetailsToolbarContext.status = 'smart-select';
-        render(SampleDetailsToolbar);
-        mockAnnotationLabelContext.annotationId = 'ann-1';
-
-        mockSampleDetailsToolbarContext.status = 'cursor';
-        flushSync();
-
-        expect(mockAnnotationLabelContext.annotationId).toBeNull();
-    });
-
     it('switching to cursor resets drawing and erasing flags', async () => {
         mockSampleDetailsToolbarContext.status = 'brush';
         mockAnnotationLabelContext.isDrawing = true;
@@ -453,7 +428,6 @@ describe('SampleDetailsToolbar', () => {
     it('hides segmentation brush tool when disabled via props', () => {
         const { queryByLabelText } = render(SampleDetailsToolbar, {
             props: {
-                collectionId: 'collection-1',
                 showSegmentationTool: false
             }
         });
