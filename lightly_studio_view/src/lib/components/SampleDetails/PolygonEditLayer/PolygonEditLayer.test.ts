@@ -94,6 +94,14 @@ describe('PolygonEditLayer', () => {
         expect(getFills().map((fill) => fill.getAttribute('fill-opacity'))).toEqual(['0', '0']);
     });
 
+    it('marks the layer with the label and the id of the annotation', () => {
+        render(PolygonEditLayer, createProps());
+
+        const layer = screen.getByTestId('polygon-edit-layer');
+        expect(layer).toHaveAttribute('data-annotation-label', 'car');
+        expect(layer).toHaveAttribute('data-annotation-id', 'polygon-1');
+    });
+
     it("a click on a part of a two-part polygon selects the part and restores the other part's fill", async () => {
         render(PolygonEditLayer, createProps());
 
