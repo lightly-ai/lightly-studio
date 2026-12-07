@@ -51,6 +51,8 @@ _STREAM_CHUNK_SIZE_BYTES = 64 * 1024
 _SCENE_UPDATE_DIR_NAME = "scene_update_mcaps"
 # An `s3://` URI with a bucket, e.g. `s3://bucket` or `s3://bucket/prefix`.
 _S3_URI_PATTERN = re.compile(r"^s3://[^/]+")
+# The SceneUpdate files keep the recording's file name, unless the user adds a suffix.
+_SCENE_UPDATE_DEFAULT_SUFFIX = ""
 logger = logging.getLogger(__name__)
 
 
@@ -111,7 +113,7 @@ class ExportSceneUpdatePrepareBody(ExportSceneUpdateScopeBody):
     # Only file name characters, so the suffix cannot add a folder to the file name. An empty
     # suffix keeps the recording's file name.
     suffix: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.-]*$")] = (
-        annotation_mcap.DEFAULT_ANNOTATION_MCAP_SUFFIX
+        _SCENE_UPDATE_DEFAULT_SUFFIX
     )
     """Inserted before the `.mcap` extension of each recording's file name."""
 
@@ -119,7 +121,12 @@ class ExportSceneUpdatePrepareBody(ExportSceneUpdateScopeBody):
 class ExportSceneUpdateWriteBody(ExportSceneUpdatePrepareBody):
     """Request body for the SceneUpdate write endpoint."""
 
-    output_uri: str
+    output_uri: str | None = None
+    """The `s3://` prefix to write all files into.
+
+    With no prefix, each file mirrors its recording's path in the `labels` folder of the
+    same bucket: `s3://bucket/recordings/run_1/foo.mcap` gives `s3://bucket/labels/run_1/`.
+    """
 
 
 class AnnotationCollectionOption(BaseModel):
@@ -310,7 +317,7 @@ def export_collection_scene_update_options(
             )
         ],
         topic=annotation_mcap.DEFAULT_SCENE_UPDATE_TOPIC,
-        suffix=annotation_mcap.DEFAULT_ANNOTATION_MCAP_SUFFIX,
+        suffix=_SCENE_UPDATE_DEFAULT_SUFFIX,
     )
 
 
@@ -369,8 +376,8 @@ def export_collection_scene_update_write(
     session: SessionDep,
     body: ExportSceneUpdateWriteBody,
 ) -> ExportSceneUpdateWriteResponse:
-    """Write the SceneUpdate annotation files to an `s3://` prefix."""
-    if _S3_URI_PATTERN.match(body.output_uri) is None:
+    """Write the SceneUpdate annotation files to an `s3://` prefix or to the recordings' paths."""
+    if body.output_uri is not None and _S3_URI_PATTERN.match(body.output_uri) is None:
         raise ExportError(
             "The output location must be an S3 URI with a bucket, e.g. 's3://bucket'."
         )
@@ -379,6 +386,15 @@ def export_collection_scene_update_write(
         session=session,
         collection=collection,
         annotation_collection_id=body.annotation_collection_id,
+    )
+    # Found before the files are written, so a recording outside a `recordings` folder
+    # fails fast.
+    label_uris = (
+        mcap_scene_update_export.label_uris(
+            session=session, sequence_ids=sequence_ids, suffix=body.suffix
+        )
+        if body.output_uri is None
+        else []
     )
     temp_dir = PathlibPath(tempfile.mkdtemp())
     try:
@@ -391,7 +407,13 @@ def export_collection_scene_update_write(
             topic=body.topic,
             suffix=body.suffix,
         )
-        uris = mcap_scene_update_export.upload(local_paths=paths, output_dir=body.output_uri)
+        if body.output_uri is None:
+            mcap_scene_update_export.upload_to_destinations(
+                local_paths=paths, destinations=label_uris
+            )
+            uris = label_uris
+        else:
+            uris = mcap_scene_update_export.upload(local_paths=paths, output_dir=body.output_uri)
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
     return ExportSceneUpdateWriteResponse(uris=uris)

@@ -1075,7 +1075,7 @@ def test_scene_update_options(
         }
     ]
     assert result["topic"] == "/platform/perception/visualization/detections_3d_ground_truth"
-    assert result["suffix"] == "_labeled"
+    assert result["suffix"] == ""
 
 
 def test_scene_update_options__frames_per_annotation_collection(
@@ -1133,7 +1133,7 @@ def test_scene_update_prepare_and_download__single_file(
         f"/api/collections/{dataset.collection_id}/export/download/{response.json()['export_key']}"
     )
     assert download.status_code == HTTP_STATUS_OK
-    assert download.headers["content-disposition"].endswith("recording_labeled.mcap")
+    assert download.headers["content-disposition"].endswith("filename=recording.mcap")
     assert (
         len(list(make_reader(io.BytesIO(download.content)).iter_messages())) == 2
     )  # One per tick.
@@ -1240,7 +1240,7 @@ def test_scene_update_prepare__sequence_id_scope(
         f"/api/collections/{dataset.collection_id}/export/download/{response.json()['export_key']}"
     )
     assert download.status_code == HTTP_STATUS_OK
-    assert download.headers["content-disposition"].endswith("second_labeled.mcap")
+    assert download.headers["content-disposition"].endswith("filename=second.mcap")
 
 
 def test_scene_update_prepare__unknown_sequence_id(
@@ -1360,6 +1360,47 @@ def test_scene_update_write__s3(
     assert response.status_code == HTTP_STATUS_OK
     assert response.json() == {"uris": ["s3://bucket/out/recording_labeled.mcap"]}
     assert mock_upload.call_args.kwargs["output_dir"] == "s3://bucket/out"
+
+
+def test_scene_update_write__recording_path(
+    scene_update_client: TestClient,
+    tmp_path: Path,
+    mocker: MockerFixture,
+) -> None:
+    dataset = _index_scene_update_recording(tmp_path=tmp_path)
+    _write_cuboid_labels(dataset=dataset, sequence=dataset.get_sequences()[0])
+    label_uri = "s3://bucket/labels/run_1/recording.mcap"
+    mocker.patch.object(mcap_scene_update_export, "label_uris", return_value=[label_uri])
+    mock_upload = mocker.patch.object(mcap_scene_update_export, "upload_to_destinations")
+
+    response = scene_update_client.post(
+        f"/api/collections/{dataset.collection_id}/export/scene-update/write",
+        json=_prepare_body(dataset=dataset),
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.json() == {"uris": [label_uri]}
+    assert mock_upload.call_args.kwargs["destinations"] == [label_uri]
+
+
+def test_scene_update_write__recording_path_outside_recordings_folder(
+    scene_update_client: TestClient,
+    tmp_path: Path,
+    mocker: MockerFixture,
+) -> None:
+    # The indexed recording is a local file, not in the `recordings` folder of a bucket.
+    dataset = _index_scene_update_recording(tmp_path=tmp_path)
+    _write_cuboid_labels(dataset=dataset, sequence=dataset.get_sequences()[0])
+    mock_upload = mocker.patch.object(mcap_scene_update_export, "upload_to_destinations")
+
+    response = scene_update_client.post(
+        f"/api/collections/{dataset.collection_id}/export/scene-update/write",
+        json=_prepare_body(dataset=dataset),
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert "'recordings' folder" in response.json()["error"]
+    mock_upload.assert_not_called()
 
 
 def _index_scene_update_recording(tmp_path: Path) -> McapDataset:
