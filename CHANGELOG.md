@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Start an instance segmentation evaluation in the GUI and set its minimum overlap (IoU) and class matching.
 - The GUI shows the outline and fill of polygon annotations instead of their bounding boxes.
 - Edit polygons in the detail view: drag vertices, parts or the whole polygon, insert a vertex on an edge, and delete vertices or parts.
-- Draw polygons with the new Polygon tool (P): click to place vertices or drag to trace, Enter or a click on the first vertex to close, Backspace to remove the last vertex.
+- Draw polygons with the new Polygon tool (`P`): click to place vertices or drag to trace, Enter or a click on the first vertex to close, Backspace to remove the last vertex.
 - Python SDK: Change the tags, metadata, captions, annotations and fields of many samples with few requests in a `with dataset.batch():` block. This makes loops over samples faster.
 - Python SDK: Log a warning when a loop sends many single sample writes to a remote server. The warning suggests a `with dataset.batch():` block.
 - Python SDK: Get the sample IDs of a query without the sample data with `query.iter_sample_ids()`.

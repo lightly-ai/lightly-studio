@@ -8,6 +8,7 @@
     import { clampPoint, type PolygonPoint } from '$lib/utils';
     import SampleAnnotationRect from '../SampleAnnotationRect/SampleAnnotationRect.svelte';
     import type { PendingChange } from '../pendingChange';
+    import { DRAWN_SHAPE_FILL } from '../drawnShape';
     import PolygonDraftPreview from './PolygonDraftPreview/PolygonDraftPreview.svelte';
     import { createPolygonDrawDrag } from './createPolygonDrawDrag';
     import { canClosePolygon, isClosingClick } from './polygonDraft';
@@ -92,7 +93,8 @@
     $effect(() => {
         if (!interactionRect) return;
         const rect = select(interactionRect);
-        rect.call(dragBehavior);
+        // Drag positions are relative to the rect, as the hover position is.
+        rect.call(dragBehavior.container(interactionRect));
         return () => {
             rect.on('.drag', null);
         };
@@ -134,8 +136,9 @@
 
 {#each $pendingPolygons as pending (pending.token)}
     <path
+        data-testid="pending-polygon"
         d={polygonsToSvgPath([pending.shape])}
-        fill="rgba(0, 123, 255, 0.1)"
+        fill={DRAWN_SHAPE_FILL}
         stroke={drawerStrokeColor}
         stroke-width="2"
         vector-effect="non-scaling-stroke"

@@ -3,6 +3,9 @@ import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import type { ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
 import { isPolygonAnnotation } from '$lib/services/types';
 
+/** The tools that show a crosshair at the pointer while editing. */
+export const CROSSHAIR_TOOLS: ToolbarStatus[] = ['brush', 'bounding-box', 'polygon', 'slic'];
+
 interface IsPanEnabledParams {
     status: ToolbarStatus;
     isDrawing?: boolean;

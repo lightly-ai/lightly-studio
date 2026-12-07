@@ -12,10 +12,13 @@ const mocks = vi.hoisted(() => ({
     trackEvent: vi.fn(),
     setAnnotationId: vi.fn(),
     setLastCreatedAnnotationId: vi.fn(),
+    addReversibleAction: vi.fn(),
+    toastError: vi.fn(),
     context: { isDrawing: false } as { isDrawing: boolean },
     stickyClass: { current: 'car' as string | undefined }
 }));
 
+vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: mocks.toastError } }));
 vi.mock('$app/state', () => ({
     page: { params: { dataset_id: 'dataset-1', collection_type: 'images' } }
 }));
@@ -39,7 +42,7 @@ vi.mock('$lib/hooks', async (importOriginal) => ({
     useCreateAnnotation: () => ({ createAnnotation: mocks.createAnnotation }),
     useDeleteAnnotation: () => ({ deleteAnnotation: vi.fn() }),
     useCollectionWithChildren: () => ({ refetch: vi.fn() }),
-    useGlobalStorage: () => ({ addReversibleAction: vi.fn() })
+    useGlobalStorage: () => ({ addReversibleAction: mocks.addReversibleAction })
 }));
 
 const P1: PolygonPoint = [10, 10];
@@ -80,6 +83,8 @@ describe('PolygonDrawLayer', () => {
         mocks.trackEvent.mockClear();
         mocks.setAnnotationId.mockClear();
         mocks.setLastCreatedAnnotationId.mockClear();
+        mocks.addReversibleAction.mockClear();
+        mocks.toastError.mockClear();
         mocks.context.isDrawing = false;
         mocks.stickyClass.current = 'car';
     });
@@ -107,6 +112,55 @@ describe('PolygonDrawLayer', () => {
         expect(mocks.createAnnotation).toHaveBeenCalledTimes(1);
         await vi.waitFor(() => expect(mocks.setAnnotationId).toHaveBeenCalledWith('polygon-new'));
         expect(mocks.setLastCreatedAnnotationId).toHaveBeenCalledWith('polygon-new');
+        expect(mocks.addReversibleAction).toHaveBeenCalledOnce();
+    });
+
+    it('shows the polygon and a pending change while it is saved', async () => {
+        let finishCreate: (annotation: typeof createdPolygon) => void = () => {};
+        mocks.createAnnotation.mockReturnValue(
+            new Promise((resolve) => {
+                finishCreate = resolve;
+            })
+        );
+        const onCreatePendingChange = vi.fn();
+        const { component } = render(PolygonDrawLayer, {
+            ...createProps(),
+            onCreatePendingChange
+        });
+
+        [P1, P2, P3].forEach(click);
+        component.handleKeyDown(keyDown('Enter'));
+
+        await vi.waitFor(() => expect(screen.getByTestId('pending-polygon')).toBeInTheDocument());
+        await vi.waitFor(() =>
+            expect(onCreatePendingChange).toHaveBeenLastCalledWith(
+                expect.objectContaining({ isPending: true })
+            )
+        );
+        finishCreate(createdPolygon);
+        await vi.waitFor(() =>
+            expect(onCreatePendingChange).toHaveBeenLastCalledWith(
+                expect.objectContaining({ isPending: false })
+            )
+        );
+    });
+
+    it('a failed save removes the polygon and shows an error', async () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+        mocks.createAnnotation.mockRejectedValue(new Error('network'));
+        const { component } = render(PolygonDrawLayer, createProps());
+
+        [P1, P2, P3].forEach(click);
+        component.handleKeyDown(keyDown('Enter'));
+
+        await vi.waitFor(() =>
+            expect(mocks.toastError).toHaveBeenCalledWith(
+                'Failed to create annotation. Please try again.'
+            )
+        );
+        expect(screen.queryByTestId('pending-polygon')).toBeNull();
+        expect(mocks.addReversibleAction).not.toHaveBeenCalled();
+        consoleError.mockRestore();
     });
 
     it('a click on the first vertex closes the polygon', async () => {
@@ -296,6 +350,18 @@ describe('PolygonDrawLayer', () => {
         expect(getVertices()).toEqual([P1, P2]);
         expect(mocks.context.isDrawing).toBe(true);
         expect(getRect()).toHaveAttribute('pointer-events', 'none');
+    });
+
+    it('a pan that starts during a trace ends the trace', async () => {
+        const { rerender } = render(PolygonDrawLayer, createProps());
+
+        mouse('mousedown', getRect(), P1);
+        mouse('mousemove', window, P2);
+        await rerender({ isPanning: true });
+        [P3, [11, 11] as PolygonPoint].forEach((point) => mouse('mousemove', window, point));
+        mouse('mouseup', window, [11, 11]);
+
+        expect(getVertices()).toEqual([P1, P2]);
     });
 
     // A rerender drops the unbound interaction rect, so this test starts in a pan.

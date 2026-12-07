@@ -21,8 +21,7 @@ import {
     usePendingShapes,
     useStickyClassName
 } from '$lib/hooks';
-import { createLabelIdLookup } from '$lib/services';
-import { addAnnotationCreateToUndoStack } from '$lib/services/addAnnotationCreateToUndoStack';
+import { addAnnotationCreateToUndoStack, createLabelIdLookup } from '$lib/services';
 import { getPartsBox, type PolygonPoint } from '$lib/utils';
 import type { PendingChange } from '../../pendingChange';
 
@@ -113,6 +112,7 @@ export function usePolygonCreate({
             toast.error(
                 getCreateLabelErrorMessage(error, 'Failed to create annotation. Please try again.')
             );
+            console.error('Error creating annotation:', error);
         } finally {
             pendingOperations.endPending(pendingOperation);
         }

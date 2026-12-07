@@ -49,6 +49,7 @@
     import AssistedLabelingOverlays from '$lib/components/SampleDetails/AssistedLabelingOverlays/AssistedLabelingOverlays.svelte';
     import { useAssistedLabelingTools } from '$lib/hooks/useAssistedLabelingTools';
     import {
+        CROSSHAIR_TOOLS,
         canClearSelectionOnCanvasClick,
         getDrawerLabel,
         getEditablePolygon,
@@ -260,6 +261,12 @@
                 isPolygonAnnotation(annotation)
         )
     );
+    const showsCrosshair = $derived(
+        $isEditingMode &&
+            CROSSHAIR_TOOLS.includes(sampleDetailsToolbarContext.status) &&
+            !annotationLabelContext.isDrawing &&
+            !isHoveringBoundingBox
+    );
     const isPolygonToolActive = $derived(
         getActiveTool(sampleDetailsToolbarContext) === 'polygon' &&
             !annotationLabelContext.isOnAnnotationDetailsView
@@ -446,7 +453,7 @@
                     </g>
                 {/if}
             {/each}
-            {#if mousePosition && $isEditingMode && (sampleDetailsToolbarContext.status === 'brush' || sampleDetailsToolbarContext.status === 'bounding-box' || sampleDetailsToolbarContext.status === 'polygon' || sampleDetailsToolbarContext.status === 'slic') && !annotationLabelContext.isDrawing && !isHoveringBoundingBox}
+            {#if mousePosition && showsCrosshair}
                 <!-- Horizontal crosshair line -->
                 <line
                     x1="0"
