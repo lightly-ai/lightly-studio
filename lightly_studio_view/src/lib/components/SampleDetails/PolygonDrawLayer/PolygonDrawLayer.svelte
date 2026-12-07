@@ -31,7 +31,7 @@
         /** The polygon that gets the next drawn polygon as a part. */
         addPartTargetId: string | null;
         /** The annotations with their saved polygon edits, also the hidden ones. */
-        annotations: AnnotationView[];
+        annotations: Pick<AnnotationView, 'sample_id' | 'polygon_details'>[];
         save: SavePolygon;
         refetch: () => void;
         interactionRect?: SVGRectElement | null;

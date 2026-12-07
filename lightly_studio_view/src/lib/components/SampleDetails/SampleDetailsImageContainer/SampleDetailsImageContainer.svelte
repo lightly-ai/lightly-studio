@@ -274,20 +274,24 @@
             !annotationLabelContext.isOnAnnotationDetailsView
     );
     // 'auto', because the edit layer sets the fill opacity of each part.
+    const polygonColorOptions = $derived({
+        colorBySource,
+        collectionIdToName: $collectionIdToName,
+        customLabelColors: $customLabelColorsStore,
+        customSourceColors: $customSourceColorsStore,
+        highlight: 'auto' as const
+    });
     const editablePolygonColors = $derived(
-        editablePolygon &&
-            getAnnotationColors(editablePolygon, {
-                colorBySource,
-                collectionIdToName: $collectionIdToName,
-                customLabelColors: $customLabelColorsStore,
-                customSourceColors: $customSourceColorsStore,
-                highlight: 'auto'
-            })
+        editablePolygon && getAnnotationColors(editablePolygon, polygonColorOptions)
+    );
+    // From the displayed list, so a target hidden or locked during the draft keeps its color.
+    const addPartTarget = $derived(
+        displayedAnnotations.find((annotation) => annotation.sample_id === addPartTargetId)
     );
     // A part takes the color of its polygon.
     const polygonDrawerColor = $derived(
-        addPartTargetId && editablePolygonColors
-            ? editablePolygonColors.colorStroke
+        addPartTarget
+            ? getAnnotationColors(addPartTarget, polygonColorOptions).colorStroke
             : drawerStrokeColor
     );
     const annotationTypeInCurrentView = $derived(

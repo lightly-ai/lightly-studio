@@ -161,8 +161,20 @@ describe('getAnnotationHighlight', () => {
         expect(getAnnotationHighlight(withTarget)).toBe('disabled');
     });
 
-    it('disables every annotation while drawing', () => {
+    it('disables every annotation while drawing without an add-part target', () => {
         expect(getAnnotationHighlight({ ...highlightParams, isDrawing: true })).toBe('disabled');
+    });
+
+    it('keeps the add-part target active and disables the others while drawing', () => {
+        const withTarget = {
+            ...highlightParams,
+            selectedId: 'b',
+            addPartTargetId: 'b',
+            isDrawing: true
+        };
+
+        expect(getAnnotationHighlight({ ...withTarget, annotationId: 'b' })).toBe('active');
+        expect(getAnnotationHighlight(withTarget)).toBe('disabled');
     });
 
     it('highlights the selected annotation without a target and without a draft', () => {

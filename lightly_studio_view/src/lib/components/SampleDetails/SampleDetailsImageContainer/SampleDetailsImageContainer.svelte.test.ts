@@ -580,7 +580,29 @@ describe('SampleDetailsImageContainer', () => {
                 expect(getLastSavedParts()).toEqual([SQUARE, TRIANGLE, PART]);
             });
 
-            it('Shift held before the Polygon tool is active adds a part on the first mouse down', () => {
+            it('a part keeps the source color of its polygon when the polygon is hidden', async () => {
+                enforceColoringByClassStore.set(false);
+                // With boxes of two sources, hiding the polygon keeps the colors by source.
+                const props = {
+                    ...polygonProps(),
+                    sample: {
+                        ...defaultProps.sample,
+                        annotations: [createPolygon(), ...annotations]
+                    }
+                };
+                const { rerender, toolbarContext } = renderEditor(props);
+                toolbarContext.status = 'polygon';
+                flushSync();
+                drawPart();
+
+                await rerender({ ...props, hideAnnotationsIds: new Set(['polygon-1']) });
+
+                expect(
+                    screen.getByTestId('polygon-draft-preview').querySelector('polyline')
+                ).toHaveAttribute('stroke', getColorByLabel('Reference', 1).color);
+            });
+
+            it('Shift held before the draw layer mounts adds a part on the first mouse down', () => {
                 const { container } = renderPolygonTool();
 
                 mouse('mousedown', getDrawRect(container)!, 60, 60, true);
@@ -599,7 +621,7 @@ describe('SampleDetailsImageContainer', () => {
                 expect(screen.getAllByTestId('polygon-part-fill')).toHaveLength(2);
             });
 
-            it('Shift held before the Polygon tool is active disables the edit layer on the first pointer move', () => {
+            it('Shift held before the draw layer mounts disables the edit layer on the first pointer move', () => {
                 renderPolygonTool();
                 const fill = screen.getAllByTestId('polygon-part-fill')[0];
                 expect(fill).toHaveAttribute('pointer-events', 'all');
