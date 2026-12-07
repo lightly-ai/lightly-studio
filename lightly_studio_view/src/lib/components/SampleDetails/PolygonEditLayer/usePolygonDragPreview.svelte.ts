@@ -31,7 +31,11 @@ export function usePolygonDragPreview({
         isDragging = value;
         setIsMovingAnnotation(value);
     };
+    // A mouse drag outlives the layer: d3-drag listens on the window until the mouse button is up.
+    // A drag that the unmount interrupts does not save.
+    let isDestroyed = false;
     onDestroy(() => {
+        isDestroyed = true;
         if (isDragging) setIsMovingAnnotation(false);
     });
 
@@ -41,9 +45,14 @@ export function usePolygonDragPreview({
             return getBounds();
         },
         onStart: () => setDragging(true),
-        onPreview: (next) => (preview = next),
-        onCommit,
+        onPreview: (next) => {
+            if (!isDestroyed) preview = next;
+        },
+        onCommit: (previous, next, edit) => {
+            if (!isDestroyed) onCommit(previous, next, edit);
+        },
         onEnd: () => {
+            if (isDestroyed) return;
             preview = null;
             setDragging(false);
         }

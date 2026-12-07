@@ -207,6 +207,19 @@ describe('PolygonEditLayer', () => {
         expect(setIsMovingAnnotation).toHaveBeenLastCalledWith(false);
     });
 
+    it('a drag that the unmount interrupts does not save', () => {
+        const props = createProps();
+        const { unmount } = render(PolygonEditLayer, props);
+        mouse('mousedown', getFills()[0], 20, 20);
+        mouse('mousemove', window, 30, 30);
+
+        unmount();
+        mouse('mouseup', window, 30, 30);
+
+        expect(props.save).not.toHaveBeenCalled();
+        expect(setIsMovingAnnotation).toHaveBeenLastCalledWith(false);
+    });
+
     it('the layer ignores pointer input while isInteractive is false', () => {
         render(PolygonEditLayer, { ...createProps(), isInteractive: false });
 
