@@ -26,7 +26,7 @@
 <!-- Styled like the plot tool pill. Only the clear button takes the pointer, so the chip never
      blocks hovering the points under it. -->
 <div
-    class="pointer-events-none flex h-[30px] w-fit max-w-full items-center gap-2 rounded-lg border border-white/10 bg-black/60 px-2 text-xs text-white backdrop-blur-sm"
+    class="pointer-events-none flex min-h-[30px] w-fit max-w-full items-center gap-2 rounded-lg border border-white/10 bg-black/60 px-2 py-1 text-xs text-white backdrop-blur-sm"
     data-testid="plot-selection-chip"
 >
     {#if selectionKind !== null}
@@ -51,7 +51,8 @@
         {#if selectionKind !== null}
             <span class="h-4 w-px shrink-0 bg-white/10"></span>
         {/if}
-        <span class="min-w-0 truncate text-[11.5px] text-white/60" data-testid="plot-point-hint">
+        <!-- The hint wraps instead of cutting off when a selection leaves it little room. -->
+        <span class="min-w-0 text-[11.5px] leading-5 text-white/60" data-testid="plot-point-hint">
             {#if pointHint.canOpen}
                 Click to <span class="text-white">open</span>
             {/if}
