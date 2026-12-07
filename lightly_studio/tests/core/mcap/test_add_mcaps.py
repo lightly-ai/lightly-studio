@@ -102,10 +102,11 @@ def test_index_recording__sequence_uses_capture_timestamp(
     ]
 
 
-def test_index_recording__falls_back_to_log_time_when_capture_clocks_differ(
+def test_index_recording__does_not_pair_by_log_time_when_capture_clocks_differ(
     patch_collection: None,  # noqa: ARG001
     tmp_path: Path,
 ) -> None:
+    # The camera capture timestamps are 10 s after the lidar ones. The log times match.
     mcap_path = helpers.write_mcap(
         tmp_path / "bad_camera_stamp.mcap", video_stamp_offset_ns=10_000_000_000
     )
@@ -123,9 +124,12 @@ def test_index_recording__falls_back_to_log_time_when_capture_clocks_differ(
     links = _get_sample_links(sequence_sample_id=sequence_sample_id)
     assert [link.timestamp_ns for link in links] == list(helpers.LIDAR_LOG_TIMES_NS)
     assert [link.seq_number for link in links] == [0, 1]
+    for link in links:
+        group_sample = dataset.group_dataset.get_sample(sample_id=link.sample_id)
+        assert group_sample[VIDEO_COMPONENT] is None
 
 
-def test_index_recording__pairs_the_closest_frame(
+def test_index_recording__pairs_the_latest_frame_at_or_before_the_tick(
     patch_collection: None,  # noqa: ARG001
     mcap_path: Path,
 ) -> None:
@@ -148,8 +152,8 @@ def test_index_recording__pairs_the_closest_frame(
         frame_sample = group_sample[VIDEO_COMPONENT]
         assert isinstance(frame_sample, McapSample)
         log_times_ns.append(frame_sample.log_time_ns)
-    # A tie is resolved in favour of the earlier frame, so the sweep at 1.05 s pairs
-    # with the frame at 1.0 s and the sweep at 1.25 s with the frame at 1.2 s.
+    # A frame after the sweep is never paired, so the sweep at 1.05 s pairs with the
+    # frame at 1.0 s and the sweep at 1.25 s with the frame at 1.2 s.
     assert log_times_ns == [
         helpers.VIDEO_LOG_TIMES_NS[0],
         helpers.VIDEO_LOG_TIMES_NS[2],
@@ -528,7 +532,7 @@ def test_index_recording__warns_when_no_component_pairs_to_sync(
     links = _get_sample_links(sequence_sample_id=sequence_sample_id)
     assert [link.timestamp_ns for link in links] == list(helpers.LIDAR_LOG_TIMES_NS)
     assert "No message of component(s) 'front'" in caplog.text
-    assert "within 1 ns" in caplog.text
+    assert "at most 1 ns before" in caplog.text
 
 
 def test_index_recordings__logs_reason_of_not_an_mcap_file(
