@@ -16,7 +16,8 @@ from lightly_studio.database import db_manager
 from lightly_studio.embed import embedding_arrow, embedding_storage
 from lightly_studio.errors import EmbeddingModelNotFoundError, NotFoundError
 from lightly_studio.models.collection import SampleType
-from lightly_studio.models.sample_query import EmbeddingQueryBody, SampleQueryRequest
+from lightly_studio.models.query_expr import FieldRef
+from lightly_studio.models.sample_query import EmbeddingQueryBody, SampleQueryRequest, SortKey
 from lightly_studio.services import embedding_query_service
 from tests.helpers_resolvers import (
     ImageStub,
@@ -70,7 +71,10 @@ def test_stream_embeddings(
     }
     query = EmbeddingQueryBody.model_validate(
         {
-            "request": {"query_expr": {"match_expr": narrower_than_25}},
+            "request": {
+                "query_expr": {"match_expr": narrower_than_25},
+                "sort": [{"field": {"table": "image", "name": "width"}, "direction": "desc"}],
+            },
             "limit": None,
             "embedding_model_name": "my_model",
         }
@@ -84,8 +88,8 @@ def test_stream_embeddings(
     # The batch size is 1, so each sample is one record batch.
     assert len(pa.ipc.open_stream(content).read_all().to_batches()) == 2
     sample_ids, embeddings = embedding_arrow.read_batches(source=io.BytesIO(content))
-    assert sample_ids == [images[0].sample_id, images[1].sample_id]
-    np.testing.assert_array_equal(embeddings, [[1.0, 0.0], [0.0, 1.0]])
+    assert sample_ids == [images[1].sample_id, images[0].sample_id]
+    np.testing.assert_array_equal(embeddings, [[0.0, 1.0], [1.0, 0.0]])
     # One session before the return and one for each batch, each closed before a batch is written.
     assert session_events == [
         "open",
@@ -107,8 +111,8 @@ def test_stream_embeddings(
 def test_stream_embeddings__limit(
     db_session: Session,
     limit: int,
-    expected_indices: list[int],
-    expected_embeddings: list[list[float]],
+    expected_indices: Sequence[int],
+    expected_embeddings: Sequence[Sequence[float]],
 ) -> None:
     collection_id = create_collection(session=db_session).collection_id
     embedding_model = create_embedding_model(
@@ -130,7 +134,11 @@ def test_stream_embeddings__limit(
     stream = embedding_query_service.stream_embeddings(
         collection_id=collection_id,
         query=EmbeddingQueryBody(
-            request=SampleQueryRequest(), limit=limit, embedding_model_name="my_model"
+            request=SampleQueryRequest(
+                sort=[SortKey(field=FieldRef(table="image", name="file_name"))]
+            ),
+            limit=limit,
+            embedding_model_name="my_model",
         ),
     )
 
