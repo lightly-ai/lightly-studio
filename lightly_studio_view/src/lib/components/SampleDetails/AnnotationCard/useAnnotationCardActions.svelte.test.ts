@@ -73,20 +73,28 @@ describe('useAnnotationCardActions', () => {
         usePolygonSelection().clear();
     });
 
-    it('close deselects when no polygon part is selected', () => {
-        setup().close();
+    it('escape deselects when no polygon part is selected', () => {
+        setup().escape();
 
         expect(mocks.setAnnotationId).toHaveBeenCalledWith(null);
     });
 
-    it('close steps up from a selected part before it deselects', () => {
+    it('escape steps up from a selected part before it deselects', () => {
         usePolygonSelection().set('a1', { level: 'part', partIndex: 0 });
-        const { close } = setup();
+        const { escape } = setup();
 
-        close();
+        escape();
         expect(mocks.setAnnotationId).not.toHaveBeenCalled();
 
-        close();
+        escape();
+        expect(mocks.setAnnotationId).toHaveBeenCalledWith(null);
+    });
+
+    it('close deselects also when a polygon part is selected', () => {
+        usePolygonSelection().set('a1', { level: 'part', partIndex: 0 });
+
+        setup().close();
+
         expect(mocks.setAnnotationId).toHaveBeenCalledWith(null);
     });
 

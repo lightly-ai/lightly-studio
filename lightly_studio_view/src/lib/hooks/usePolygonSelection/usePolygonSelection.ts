@@ -14,7 +14,9 @@ interface UsePolygonSelectionReturn {
     selection: Readable<AnnotationPolygonSelection | null>;
     set: (annotationId: string, selection: PolygonSelection) => void;
     /** false when `annotationId` is already at the annotation level. */
-    stepUp: (annotationId: string) => boolean;
+    canStepUp: (annotationId: string) => boolean;
+    /** Does nothing when `canStepUp` is false. */
+    stepUp: (annotationId: string) => void;
     clear: () => void;
 }
 
@@ -23,14 +25,18 @@ export function usePolygonSelection(): UsePolygonSelectionReturn {
     return {
         selection: readonly(current),
         set: (annotationId, selection) => current.set({ annotationId, selection }),
+        canStepUp: (annotationId) => getSteppedUp(annotationId) !== null,
         stepUp: (annotationId) => {
-            const value = get(current);
-            if (value === null || value.annotationId !== annotationId) return false;
-            const next = stepUpPolygonSelection(value.selection);
-            if (next === null) return false;
+            const next = getSteppedUp(annotationId);
+            if (next === null) return;
             current.set({ annotationId, selection: next });
-            return true;
         },
         clear: () => current.set(null)
     };
 }
+
+const getSteppedUp = (annotationId: string): PolygonSelection | null => {
+    const value = get(current);
+    if (value === null || value.annotationId !== annotationId) return null;
+    return stepUpPolygonSelection(value.selection);
+};

@@ -34,7 +34,9 @@ interface PolygonDragEvent {
     x: number;
     y: number;
     subject: { x: number; y: number };
-    sourceEvent: ScreenPosition;
+    /** "mouse", or the identifier of the touch. */
+    identifier: 'mouse' | number;
+    sourceEvent: MouseEvent | TouchEvent;
 }
 
 interface DragGesture {
@@ -55,35 +57,47 @@ const createEditDrag = <HandleElement extends SVGElement>({
     ignoredDistancePx,
     callbacks
 }: DragGesture): DragBehavior<HandleElement, unknown, unknown> => {
+    // One gesture at a time: a second touch would start from the first touch's preview.
+    let activeGesture: PolygonDragEvent['identifier'] | null = null;
     let startParts: PolygonParts;
     let latestParts: PolygonParts | null = null;
     let startPosition: ScreenPosition;
     let hasLeftStart = false;
 
+    const finish = () => {
+        if (latestParts && !arePartsEqual(startParts, latestParts)) {
+            callbacks.onCommit(startParts, latestParts, edit);
+        } else if (!hasLeftStart) {
+            onUnchanged?.();
+        }
+    };
+
     return drag<HandleElement, unknown>()
         .on('start', (event: PolygonDragEvent) => {
+            if (activeGesture !== null) return;
+            activeGesture = event.identifier;
             startParts = callbacks.getParts();
             latestParts = null;
-            startPosition = event.sourceEvent;
+            startPosition = getScreenPosition(event);
             hasLeftStart = false;
             callbacks.onStart();
         })
         .on('drag', (event: PolygonDragEvent) => {
-            const distance = getScreenDistance(startPosition, event.sourceEvent);
-            // A touch event has no client coordinates: its NaN distance counts as a move.
-            const isWithinIgnoredDistance = distance <= ignoredDistancePx;
-            hasLeftStart ||= !isWithinIgnoredDistance;
+            if (event.identifier !== activeGesture) return;
+            const distance = getScreenDistance(startPosition, getScreenPosition(event));
+            hasLeftStart ||= distance > ignoredDistancePx;
             if (!hasLeftStart) return;
             latestParts = computeParts(startParts, event);
             callbacks.onPreview(latestParts);
         })
-        .on('end', () => {
-            if (latestParts && !arePartsEqual(startParts, latestParts)) {
-                callbacks.onCommit(startParts, latestParts, edit);
-            } else {
-                onUnchanged?.();
+        .on('end', (event: PolygonDragEvent) => {
+            if (event.identifier !== activeGesture) return;
+            activeGesture = null;
+            try {
+                finish();
+            } finally {
+                callbacks.onEnd();
             }
-            callbacks.onEnd();
         });
 };
 
@@ -144,6 +158,16 @@ const getDragOffset = (event: PolygonDragEvent): PolygonPoint => [
     event.x - event.subject.x,
     event.y - event.subject.y
 ];
+
+// A touch event has no client position of its own: it lists the touches that changed.
+const getScreenPosition = ({ sourceEvent, identifier }: PolygonDragEvent): ScreenPosition => {
+    if (!('changedTouches' in sourceEvent)) return sourceEvent;
+    const touch = Array.from(sourceEvent.changedTouches).find(
+        (changed) => changed.identifier === identifier
+    );
+    if (touch === undefined) throw new Error(`The event does not list touch ${identifier}.`);
+    return touch;
+};
 
 const getScreenDistance = (start: ScreenPosition, end: ScreenPosition): number =>
     Math.hypot(end.clientX - start.clientX, end.clientY - start.clientY);

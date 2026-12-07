@@ -357,7 +357,7 @@ Expected: FAIL, modules not found.
 **Files:**
 - Create: `lightly_studio_view/src/lib/hooks/usePolygonSelection/usePolygonSelection.ts`
 - Modify: `lightly_studio_view/src/lib/hooks/index.ts`
-- Modify: `lightly_studio_view/src/lib/components/SampleDetails/AnnotationCard/useAnnotationCardActions.svelte.ts` (`close` steps up first)
+- Modify: `lightly_studio_view/src/lib/components/SampleDetails/AnnotationCard/useAnnotationCardActions.svelte.ts` (Esc steps up first, the close button still closes)
 - Modify: `lightly_studio_view/src/lib/components/SampleDetails/AnnotationCard/AnnotationCardLayer/AnnotationCardLayer.svelte` (`CARD_TYPES` gets `AnnotationType.POLYGON`)
 - Test: `lightly_studio_view/src/lib/hooks/usePolygonSelection/usePolygonSelection.test.ts`, `lightly_studio_view/src/lib/components/SampleDetails/AnnotationCard/useAnnotationCardActions.svelte.test.ts`
 
@@ -370,15 +370,17 @@ Expected: FAIL, modules not found.
       selection: Readable<{ annotationId: string; selection: PolygonSelection } | null>;
       set(annotationId: string, selection: PolygonSelection): void;
       /** false when `annotationId` is already at the annotation level. */
-      stepUp(annotationId: string): boolean;
+      canStepUp(annotationId: string): boolean;
+      /** Does nothing when `canStepUp` is false. */
+      stepUp(annotationId: string): void;
       clear(): void;
   }
   ```
-  `close` in the card actions: `if (stepUp(annotation.sample_id)) return; setAnnotationId(null);`.
+  Card actions: `escape` (the compact card's Esc) calls `stepUp` when `canStepUp`, else `close`. `close` (the header's close button) always deselects.
 
 - [ ] **Step 1: Write the failing tests**
-  - store: `stepUp returns false for another annotation`, `stepUp moves a part selection to the annotation level`.
-  - card actions: `close steps up from a selected part before it deselects` — after `set(id, { level: 'part', partIndex: 0 })`, first `close()` keeps `annotationId`, second sets it to `null`.
+  - store: `stepUp leaves the selection of another annotation unchanged`, `stepUp moves a part selection to the annotation level`.
+  - card actions: `escape steps up from a selected part before it deselects` — after `set(id, { level: 'part', partIndex: 0 })`, first `escape()` keeps `annotationId`, second sets it to `null`; `close deselects also when a polygon part is selected`.
   (The card showing for a polygon is pinned in Task 3.4's container test.)
 - [ ] **Step 2: Run to verify they fail.**
 - [ ] **Step 3: Implement.**
@@ -411,6 +413,7 @@ Expected: FAIL, modules not found.
   export const createFillDrag: (callbacks: PolygonDragCallbacks & { onClick: () => void }, partIndex: number | null) => DragBehavior<SVGPathElement, unknown, unknown>;
   ```
   Vertex and split points go through `clampPoint`; fill drags use `translateParts` from the parts at drag start. Edits: vertex → `move_vertex`, fill → `move_part` or `move_polygon`.
+  One gesture at a time: a second touch during a drag is ignored. The click distance reads the client position of the touch from `changedTouches` for a touch event. A fill drag that leaves the click distance is never a click, even if it ends at its start. `onEnd` runs in `finally`.
 
 - [ ] **Step 1: Write the failing tests** — call the behavior's `on('start'|'drag'|'end')` listeners directly with fake events (`{ x, y, subject: { x, y } }`):
   - `vertex drag clamps the vertex to the image and commits move_vertex`
@@ -418,7 +421,8 @@ Expected: FAIL, modules not found.
   - `fill drag without movement calls onClick and commits nothing`
   - `fill drag of the annotation moves all parts and commits move_polygon`
   - `a drag commits the parts from its start as previous` (`getParts` returns the preview after the first move: `previous` is still the start parts)
-  - `onEnd runs after onCommit`
+  - `onEnd runs after onCommit`, `onEnd runs when onCommit throws`
+  - `touch fill drag that stays within the click distance calls onClick`, `a second touch during a drag is ignored`
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Commit** — `feat: add the drags that edit polygon vertices and parts`
 

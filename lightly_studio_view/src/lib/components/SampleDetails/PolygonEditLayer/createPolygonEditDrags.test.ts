@@ -34,8 +34,25 @@ const fire = <HandleElement extends SVGElement>(
         x,
         y,
         subject: { x: 10, y: 10 },
+        identifier: 'mouse',
         // The tests use a zoom of 1: screen pixels equal image pixels.
         sourceEvent: { clientX: x, clientY: y }
+    });
+
+// d3 sends a touch event, which lists the changed touches instead of a client position.
+const fireTouch = <HandleElement extends SVGElement>(
+    behavior: DragBehavior<HandleElement, unknown, unknown>,
+    type: string,
+    identifier: number,
+    x: number,
+    y: number
+) =>
+    (behavior.on(type) as Listener)({
+        x,
+        y,
+        subject: { x: 10, y: 10 },
+        identifier,
+        sourceEvent: { changedTouches: [{ identifier, clientX: x, clientY: y }] }
     });
 
 const runDrag = <HandleElement extends SVGElement>(
@@ -124,6 +141,50 @@ describe('createPolygonEditDrags', () => {
         expect(onClick).toHaveBeenCalledOnce();
         expect(callbacks.onPreview).not.toHaveBeenCalled();
         expect(callbacks.onCommit).not.toHaveBeenCalled();
+    });
+
+    it('touch fill drag that stays within the click distance calls onClick', () => {
+        const onClick = vi.fn();
+        const callbacks = { ...createCallbacks(), onClick };
+        const behavior = createFillDrag(callbacks, 0);
+
+        fireTouch(behavior, 'start', 1, 10, 10);
+        fireTouch(behavior, 'drag', 1, 11, 11);
+        fireTouch(behavior, 'end', 1, 11, 11);
+
+        expect(onClick).toHaveBeenCalledOnce();
+        expect(callbacks.onCommit).not.toHaveBeenCalled();
+    });
+
+    it('fill drag that leaves the click distance and comes back calls neither onClick nor onCommit', () => {
+        const onClick = vi.fn();
+        const callbacks = { ...createCallbacks(), onClick };
+
+        runDrag(createFillDrag(callbacks, 0), [
+            [20, 10],
+            [10, 10]
+        ]);
+
+        expect(onClick).not.toHaveBeenCalled();
+        expect(callbacks.onCommit).not.toHaveBeenCalled();
+        expect(callbacks.onEnd).toHaveBeenCalledOnce();
+    });
+
+    it('a second touch during a drag is ignored', () => {
+        const callbacks = createCallbacks();
+        const behavior = createVertexDrag(callbacks, 0, 0);
+
+        fireTouch(behavior, 'start', 1, 10, 10);
+        fireTouch(behavior, 'start', 2, 50, 50);
+        fireTouch(behavior, 'drag', 2, 60, 60);
+        fireTouch(behavior, 'end', 2, 60, 60);
+        fireTouch(behavior, 'drag', 1, 20, 20);
+        fireTouch(behavior, 'end', 1, 20, 20);
+
+        expect(callbacks.onStart).toHaveBeenCalledOnce();
+        expect(callbacks.onEnd).toHaveBeenCalledOnce();
+        expect(callbacks.onCommit).toHaveBeenCalledOnce();
+        expect(callbacks.onCommit.mock.calls[0][1][0][0]).toEqual([20, 20]);
     });
 
     it('fill drag keeps moving after it leaves the click distance', () => {
@@ -217,6 +278,18 @@ describe('createPolygonEditDrags', () => {
         expect(callbacks.onCommit.mock.invocationCallOrder[0]).toBeLessThan(
             callbacks.onEnd.mock.invocationCallOrder[0]
         );
+    });
+
+    it('onEnd runs when onCommit throws', () => {
+        const callbacks = createCallbacks();
+        callbacks.onCommit.mockImplementation(() => {
+            throw new Error('commit failed');
+        });
+
+        expect(() => runDrag(createVertexDrag(callbacks, 0, 0), [[20, 20]])).toThrow(
+            'commit failed'
+        );
+        expect(callbacks.onEnd).toHaveBeenCalledOnce();
     });
 
     it('a vertex drag that ends where it began commits nothing', () => {
