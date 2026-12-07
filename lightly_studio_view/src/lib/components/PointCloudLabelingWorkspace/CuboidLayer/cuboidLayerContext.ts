@@ -17,6 +17,8 @@ interface CuboidLayerState {
     cameraMode: CameraMode;
     /** Tracks overlapping hover and selection hits. */
     hoverTracker: ReturnType<typeof createCuboidHoverTracker>;
+    /** Whether this viewport receives the keyboard shortcuts. */
+    isActive: () => boolean;
     /** Selected annotation, or null. */
     selectedAnnotationId: string | null;
     /** Hovered annotation, or null. */

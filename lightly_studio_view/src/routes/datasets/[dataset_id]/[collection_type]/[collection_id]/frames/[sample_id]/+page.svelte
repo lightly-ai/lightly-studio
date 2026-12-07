@@ -8,6 +8,7 @@
     import { useFrame } from '$lib/hooks/useFrame/useFrame';
     import FrameDetailsSegment from '$lib/components/frames/FrameDetailsSegment/FrameDetailsSegment.svelte';
     import SampleDetailsPanel from '$lib/components/SampleDetails/SampleDetailsPanel.svelte';
+    import { SampleDetailsPageContainer } from '$lib/components';
     import MetadataSegment from '$lib/components/MetadataSegment/MetadataSegment.svelte';
     import { page } from '$app/state';
     import ViewVideoButton from '$lib/components/ViewVideoButton/ViewVideoButton.svelte';
@@ -37,31 +38,33 @@
     );
 </script>
 
-{#if sample && sampleItem}
-    <SampleDetailsPanel
-        dataTestId="video-frame-details"
-        collectionId={collection_id}
-        {sampleId}
-        sampleURL={`${PUBLIC_VIDEOS_FRAMES_MEDIA_URL}/${sample.sample_id}`}
-        sample={sampleItem}
-        {refetch}
-        {handleEscape}
-    >
-        {#snippet breadcrumb({ collection: rootCollection })}
-            <FrameDetailsBreadcrumb {rootCollection} {sampleId} collectionId={collection_id} />
-        {/snippet}
+<SampleDetailsPageContainer>
+    {#if sample && sampleItem}
+        <SampleDetailsPanel
+            dataTestId="video-frame-details"
+            collectionId={collection_id}
+            {sampleId}
+            sampleURL={`${PUBLIC_VIDEOS_FRAMES_MEDIA_URL}/${sample.sample_id}`}
+            sample={sampleItem}
+            {refetch}
+            {handleEscape}
+        >
+            {#snippet breadcrumb({ collection: rootCollection })}
+                <FrameDetailsBreadcrumb {rootCollection} {sampleId} collectionId={collection_id} />
+            {/snippet}
 
-        {#snippet metadataValue()}
-            {#if videoFrame.data}
-                <FrameDetailsSegment sample={videoFrame.data} />
-                <MetadataSegment
-                    metadata_dict={(videoFrame.data.sample as SampleView).metadata_dict}
-                />
-                <ViewVideoButton {datasetId} frame={sample} />
-            {/if}
-        {/snippet}
-        {#snippet children()}
-            <FrameDetailsNavigation />
-        {/snippet}
-    </SampleDetailsPanel>
-{/if}
+            {#snippet metadataValue()}
+                {#if videoFrame.data}
+                    <FrameDetailsSegment sample={videoFrame.data} />
+                    <MetadataSegment
+                        metadata_dict={(videoFrame.data.sample as SampleView).metadata_dict}
+                    />
+                    <ViewVideoButton {datasetId} frame={sample} />
+                {/if}
+            {/snippet}
+            {#snippet children()}
+                <FrameDetailsNavigation />
+            {/snippet}
+        </SampleDetailsPanel>
+    {/if}
+</SampleDetailsPageContainer>

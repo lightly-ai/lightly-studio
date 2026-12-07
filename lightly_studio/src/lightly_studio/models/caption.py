@@ -8,6 +8,7 @@ from sqlalchemy.orm import Mapped
 from sqlmodel import Field, Relationship, SQLModel
 
 from lightly_studio.models.sample import SampleTable
+from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 from lightly_studio.models.temporal_span import TemporalSpanTable, TemporalSpanView
 
 
@@ -64,3 +65,33 @@ class CaptionView(SQLModel):
     sample_id: UUID
     text: str
     temporal_span_details: TemporalSpanView | None = None
+
+
+class CaptionBatchGetRequest(SQLModel):
+    """Request body to get the captions of samples."""
+
+    parent_sample_ids: list[UUID] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
+
+
+class CaptionBatchGetResponse(SQLModel):
+    """Response body with the captions of samples."""
+
+    captions: list[CaptionView]
+
+
+class CaptionAddRequest(SQLModel):
+    """Request body to add captions to samples of one collection."""
+
+    captions: list[CaptionCreate] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
+
+
+class CaptionAddResponse(SQLModel):
+    """Response body with the IDs of the new captions, in the order of the request."""
+
+    caption_ids: list[UUID]
+
+
+class CaptionDeleteRequest(SQLModel):
+    """Request body to delete captions by ID."""
+
+    caption_ids: list[UUID] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)

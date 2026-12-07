@@ -14,12 +14,11 @@ from lightly_studio.core import deprecated_sample_access, sample_writes
 from lightly_studio.core.annotation import CreateAnnotation
 from lightly_studio.core.page_annotations import PageAnnotations
 from lightly_studio.core.sample_writes import WriteBatch
-from lightly_studio.metadata import complex_metadata
 from lightly_studio.models.annotation.annotation_base import AnnotationType, AnnotationView
 from lightly_studio.models.caption import CaptionCreate, CaptionView
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleTable
-from lightly_studio.models.sample_query import MetadataRecord, SampleRecord
+from lightly_studio.models.sample_query import SampleRecord
 from lightly_studio.transport import active_transport
 
 from .annotation import Annotation
@@ -91,7 +90,7 @@ class Sample(ABC):
         self._page_annotations = page_annotations
         self._metadata = SampleMetadata(
             sample=self,
-            values=None if record.metadata is None else _metadata_values(record=record.metadata),
+            values=None if record.metadata is None else record.metadata.to_values(),
         )
 
     @property
@@ -457,13 +456,3 @@ def _annotation_from_view(view: AnnotationView) -> Annotation:
     # TODO(lukas, 01/2026): Implement more annotation types
     annotation_class = _ANNOTATION_CLASSES.get(view.annotation_type, Annotation)
     return annotation_class(view=view)
-
-
-def _metadata_values(record: MetadataRecord) -> dict[str, Any]:
-    """Get the metadata values, with objects for the values of a complex type."""
-    return {
-        key: complex_metadata.deserialize_complex_metadata(
-            value=value, expected_type=record.metadata_schema.get(key, "")
-        )
-        for key, value in record.data.items()
-    }

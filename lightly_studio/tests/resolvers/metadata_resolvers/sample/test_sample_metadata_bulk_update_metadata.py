@@ -60,6 +60,23 @@ def test_bulk_update_metadata(
     assert sample2["location"] == "rural"
 
 
+def test_bulk_update_metadata__duplicate_sample_id(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    sample_id = create_image(session=db_session, collection_id=collection_id).sample_id
+
+    metadata_resolver.bulk_update_metadata(
+        session=db_session,
+        sample_metadata=[(sample_id, {"location": "city"}), (sample_id, {"temperature": 25})],
+    )
+
+    rows = db_session.exec(
+        select(SampleMetadataTable).where(SampleMetadataTable.sample_id == sample_id)
+    ).all()
+    assert len(rows) == 1
+    assert rows[0].get_value(key="location") == "city"
+    assert rows[0].get_value(key="temperature") == 25
+
+
 def test_bulk_update_metadata__existing_metadata(
     db_session: Session,
 ) -> None:
