@@ -57,6 +57,16 @@ describe('TileFieldChips', () => {
         expect(tooltip).toHaveTextContent('camera: cam_03');
     });
 
+    it('lists the hidden chips when +N gets the keyboard focus', async () => {
+        const { row } = renderTile();
+
+        const moreChip = within(row).getByText('+1').closest<HTMLElement>('[tabindex="0"]');
+        moreChip?.focus();
+
+        const tooltip = await screen.findByRole('tooltip');
+        expect(tooltip).toHaveTextContent('camera: cam_03');
+    });
+
     it('lets a click on +N select the tile', async () => {
         const { onSelect, row } = renderTile();
 
