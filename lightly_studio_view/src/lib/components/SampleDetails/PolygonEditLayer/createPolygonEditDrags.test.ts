@@ -121,6 +121,26 @@ describe('createPolygonEditDrags', () => {
         expect(callbacks.onCommit).toHaveBeenCalledWith(START_PARTS, expected, 'insert_vertex');
     });
 
+    it('split click inserts the vertex on the edge under the pointer and commits insert_vertex', () => {
+        const callbacks = createCallbacks();
+        const behavior = createSplitDrag(callbacks, 0, 0);
+
+        fire(behavior, 'start', 20, 13);
+        fire(behavior, 'end', 20, 13);
+
+        const expected = [
+            [
+                [10, 10],
+                [20, 10],
+                [30, 10],
+                [30, 30]
+            ]
+        ];
+        expect(callbacks.onCommit).toHaveBeenCalledOnce();
+        expect(callbacks.onCommit).toHaveBeenCalledWith(START_PARTS, expected, 'insert_vertex');
+        expect(callbacks.onEnd).toHaveBeenCalledOnce();
+    });
+
     it('fill drag without movement calls onClick and commits nothing', () => {
         const onClick = vi.fn();
         const callbacks = { ...createCallbacks(), onClick };

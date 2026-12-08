@@ -71,6 +71,10 @@ class ComputeTransport(Protocol):
             request: The filter, the sort and the offset of the samples to sample from. The
                 `cursor` and the `limit` of the request are not used.
             limit: The maximum number of samples to sample from. None uses all.
+
+        Raises:
+            ValueError: If the collection is not an image collection.
+            JobFailedError: If the background job of a remote transport fails.
         """
 
     def sampling_by_ids(self, config: SamplingConfig, sample_ids: Sequence[UUID]) -> None:
@@ -106,6 +110,7 @@ class ComputeTransport(Protocol):
         Raises:
             ValueError: If the collection does not exist or is not an image collection, or an
                 annotation source is not valid for the task.
+            JobFailedError: If the background job of a remote transport fails.
         """
 
     def list_evaluation_runs(self, collection_id: UUID) -> list[EvaluationRunView]:

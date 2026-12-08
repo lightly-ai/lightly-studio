@@ -68,6 +68,7 @@
                 stroke-width="2"
                 vector-effect="non-scaling-stroke"
                 pointer-events={isInteractive ? 'all' : 'none'}
+                style:cursor="pointer"
                 data-testid="polygon-vertex-handle"
                 {@attach attachDrag(createHandleDrag(partIndex, vertexIndex))}
             />
