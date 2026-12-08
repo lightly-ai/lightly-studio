@@ -4,6 +4,7 @@ from uuid import UUID
 
 from sqlmodel import Session
 
+from lightly_studio.models.annotation.cuboid_interpolation import CuboidInterpolationRange
 from lightly_studio.resolvers import annotation_resolver, sequence_resolver
 from tests.services.object_track_service import helpers
 
@@ -32,16 +33,47 @@ def test_get_track_cuboids_in_sequence(db_session: Session) -> None:
     result = annotation_resolver.get_track_cuboids_in_sequence(
         session=db_session,
         object_track_id=track.object_track_id,
-        annotation_source_id=_source_id(session=db_session, annotation_id=manual_id),
-        sequence_id=_sequence_id(session=db_session, tick_id=ticks[0]),
-        start_seq_number=1,
-        end_seq_number=3,
+        seq_number_range=CuboidInterpolationRange(
+            sequence_id=_sequence_id(session=db_session, tick_id=ticks[0]),
+            annotation_source_id=_source_id(session=db_session, annotation_id=manual_id),
+            start_seq_number=1,
+            end_seq_number=3,
+        ),
     )
 
     assert [
         (annotation.sample_id, cuboid.interpolated, cuboid.px, seq_number)
         for annotation, cuboid, seq_number in result
     ] == [(interpolated_id, True, 0.0, 1), (manual_id, False, 5.0, 3)]
+
+
+def test_get_track_cuboids_in_sequence__same_tick(db_session: Session) -> None:
+    scene = helpers.create_scene(session=db_session)
+    ticks = helpers.add_sequence(session=db_session, scene=scene, timestamps=[0, 10])
+    track = helpers.create_track(session=db_session, scene=scene, number=1)
+    cuboid_ids = [
+        helpers.add_cuboid(session=db_session, scene=scene, tick_id=ticks[1], track=track)
+        for _ in range(3)
+    ]
+    first_tick_id = helpers.add_cuboid(
+        session=db_session, scene=scene, tick_id=ticks[0], track=track
+    )
+
+    result = annotation_resolver.get_track_cuboids_in_sequence(
+        session=db_session,
+        object_track_id=track.object_track_id,
+        seq_number_range=CuboidInterpolationRange(
+            sequence_id=_sequence_id(session=db_session, tick_id=ticks[0]),
+            annotation_source_id=_source_id(session=db_session, annotation_id=first_tick_id),
+            start_seq_number=0,
+            end_seq_number=1,
+        ),
+    )
+
+    assert [(annotation.sample_id, seq_number) for annotation, _, seq_number in result] == [
+        (first_tick_id, 0),
+        *((cuboid_id, 1) for cuboid_id in sorted(cuboid_ids)),
+    ]
 
 
 def _source_id(session: Session, annotation_id: UUID) -> UUID:

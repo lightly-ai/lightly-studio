@@ -140,10 +140,14 @@ def _load_track_cuboids(
     rows = annotation_resolver.get_track_cuboids_in_sequence(
         session=session,
         object_track_id=object_track_id,
-        annotation_source_id=interpolation_range.annotation_source_id,
-        sequence_id=interpolation_range.sequence_id,
-        start_seq_number=max((n for n in manual_seq_numbers if n <= start), default=start),
-        end_seq_number=min((n for n in manual_seq_numbers if n >= end), default=end),
+        seq_number_range=interpolation_range.model_copy(
+            update={
+                "start_seq_number": max(
+                    (n for n in manual_seq_numbers if n <= start), default=start
+                ),
+                "end_seq_number": min((n for n in manual_seq_numbers if n >= end), default=end),
+            }
+        ),
     )
     return [
         _TrackCuboid(annotation=annotation, details=details, seq_number=seq_number)
