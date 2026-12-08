@@ -133,3 +133,16 @@ export const getOptionsForFieldIds = (
     groups: TileFieldGroup[]
 ): TileFieldOption[] =>
     groups.flatMap((group) => group.options).filter((option) => fieldIds.includes(option.id));
+
+/** Tells if the grid shows other fields than its default. Ids without an option are skipped. */
+export const isChangedFromDefault = (
+    fieldIds: TileFieldId[],
+    { groups, defaultFieldIds }: TileFieldGrid
+): boolean => {
+    const shownIds = getOptionsForFieldIds(fieldIds, groups).map((option) => option.id);
+    const defaultIds = getOptionsForFieldIds(defaultFieldIds, groups).map((option) => option.id);
+    return (
+        shownIds.length !== defaultIds.length ||
+        shownIds.some((fieldId, index) => fieldId !== defaultIds[index])
+    );
+};
