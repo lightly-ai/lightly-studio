@@ -297,10 +297,12 @@ describe('SampleDetailsImageContainer', () => {
             expect(screen.getByTestId('annotation-card')).toBeInTheDocument();
         });
 
-        it('a click on a vertex handle keeps the selection', async () => {
+        it('a click on a vertex handle or an edge keeps the selection', async () => {
             const { container, annotationLabelContext } = renderEditor();
 
             await fireEvent.click(getHandles()[0]);
+            expect(annotationLabelContext.annotationId).toBe('polygon-1');
+            await fireEvent.click(screen.getAllByTestId('polygon-edge-split-target')[0]);
             expect(annotationLabelContext.annotationId).toBe('polygon-1');
 
             await fireEvent.click(container.querySelector('img')!);
