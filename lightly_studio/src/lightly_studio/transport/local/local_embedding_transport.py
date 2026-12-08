@@ -11,6 +11,7 @@ from numpy.typing import NDArray
 
 from lightly_studio.database import db_manager
 from lightly_studio.embed import embedding_storage
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.services.sample_services import sample_query_service
 
@@ -48,7 +49,11 @@ class LocalEmbeddingTransport:
             collection_id=collection_id,
             embedding_model_name=embedding_model_name,
             sample_ids=sample_query_service.get_sample_ids(
-                session=session, collection_id=collection_id, request=request, limit=limit
+                session=session,
+                collection_id=collection_id,
+                sample_type=SampleType.IMAGE,
+                request=request,
+                limit=limit,
             ),
         )
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from uuid import UUID
 
 import pytest
@@ -9,12 +10,18 @@ from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.dataset_query.order_by import OrderByMetadataField
 from lightly_studio.errors import QueryExprError
 from lightly_studio.metadata.gps_coordinate import GPSCoordinate
+from lightly_studio.models.annotation.annotation_base import AnnotationType
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.query_expr import (
+    EqualityComparisonOperator,
     FieldRef,
     IntegerExpr,
     ObjectDetectionMatchExpr,
     OrdinalComparisonOperator,
     QueryExpr,
+    StringExpr,
+    VideoEventMatchExpr,
+    VideoFrameMatchExpr,
 )
 from lightly_studio.models.sample_query import (
     EvaluationMetricSortKey,
@@ -28,8 +35,10 @@ from lightly_studio.models.sort_direction import SortDirection
 from lightly_studio.resolvers import metadata_resolver, tag_resolver
 from lightly_studio.services.sample_services import sample_query_cursor, sample_query_service
 from tests.helpers_resolvers import (
+    AnnotationDetails,
     create_annotation,
     create_annotation_label,
+    create_annotations,
     create_caption,
     create_collection,
     create_image,
@@ -39,6 +48,12 @@ from tests.resolvers.evaluation_sample_metric_resolver.helpers import (
     SampleMetricStub,
     create_run,
     create_sample_metrics,
+)
+from tests.resolvers.video.helpers import (
+    VideoStub,
+    create_video,
+    create_video_with_frames,
+    create_video_with_sample_id,
 )
 
 WIDTH = FieldRef(table="image", name="width")
@@ -396,10 +411,263 @@ def test_get_sample_ids(db_session: Session) -> None:
     )
 
     sample_ids = sample_query_service.get_sample_ids(
-        session=db_session, collection_id=collection_id, request=request, limit=1
+        session=db_session,
+        collection_id=collection_id,
+        sample_type=SampleType.IMAGE,
+        request=request,
+        limit=1,
     )
 
     assert sample_ids == [images[2].sample_id]
+
+
+def test_get_sample_ids__videos(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    videos = [
+        create_video(
+            session=db_session, collection_id=collection_id, video=VideoStub(path=p, width=w)
+        )
+        for p, w in [("/a.mp4", 100), ("/b.mp4", 300), ("/c.mp4", 200)]
+    ]
+    video_width = FieldRef(table="video", name="width")
+    request = SampleQueryRequest(
+        query_expr=QueryExpr(
+            match_expr=IntegerExpr(
+                field=video_width, operator=OrdinalComparisonOperator.GT, value=150
+            )
+        ),
+        sort=[SortKey(field=video_width, direction=SortDirection.desc)],
+    )
+
+    sample_ids = sample_query_service.get_sample_ids(
+        session=db_session,
+        collection_id=collection_id,
+        sample_type=SampleType.VIDEO,
+        request=request,
+        limit=None,
+    )
+
+    assert sample_ids == [videos[1].sample_id, videos[2].sample_id]
+
+
+def test_get_sample_ids__videos__default_order(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    # The insertion order and the sample ID order are not the order of creation time.
+    for sample_id, day in ((2, 2), (1, 3), (3, 1)):
+        create_video_with_sample_id(
+            session=db_session,
+            collection_id=collection_id,
+            sample_id=UUID(int=sample_id),
+            created_at=datetime(2024, 1, day, tzinfo=timezone.utc),
+        )
+
+    sample_ids = sample_query_service.get_sample_ids(
+        session=db_session,
+        collection_id=collection_id,
+        sample_type=SampleType.VIDEO,
+        request=SampleQueryRequest(),
+        limit=None,
+    )
+
+    assert sample_ids == [UUID(int=3), UUID(int=2), UUID(int=1)]
+
+
+def test_get_sample_ids__videos__frame_filter(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    # The videos have 1 and 5 frames.
+    create_video_with_frames(
+        session=db_session,
+        collection_id=collection_id,
+        video=VideoStub(path="/a.mp4", duration_s=0.1, fps=10.0),
+    )
+    long_video = create_video_with_frames(
+        session=db_session,
+        collection_id=collection_id,
+        video=VideoStub(path="/b.mp4", duration_s=0.5, fps=10.0),
+    )
+    frame_number = FieldRef(table="video_frame", name="frame_number")
+    request = SampleQueryRequest(
+        query_expr=QueryExpr(
+            match_expr=VideoFrameMatchExpr(
+                subexpr=IntegerExpr(
+                    field=frame_number, operator=OrdinalComparisonOperator.GTE, value=3
+                )
+            )
+        )
+    )
+
+    sample_ids = sample_query_service.get_sample_ids(
+        session=db_session,
+        collection_id=collection_id,
+        sample_type=SampleType.VIDEO,
+        request=request,
+        limit=None,
+    )
+
+    assert sample_ids == [long_video.video_sample_id]
+
+
+def test_get_sample_ids__videos__event_filter(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    run_video = create_video(
+        session=db_session, collection_id=collection_id, video=VideoStub(path="/a.mp4")
+    )
+    create_video(session=db_session, collection_id=collection_id, video=VideoStub(path="/b.mp4"))
+    run_label = create_annotation_label(
+        session=db_session, root_collection_id=collection_id, label_name="run"
+    )
+    create_annotations(
+        session=db_session,
+        collection_id=collection_id,
+        annotations=[
+            AnnotationDetails(
+                sample_id=run_video.sample_id,
+                annotation_label_id=run_label.annotation_label_id,
+                annotation_type=AnnotationType.CLASSIFICATION,
+                start_time_s=1,
+                end_time_s=2,
+            )
+        ],
+    )
+    request = SampleQueryRequest(
+        query_expr=QueryExpr(
+            match_expr=VideoEventMatchExpr(
+                subexpr=StringExpr(
+                    field=FieldRef(table="event", name="class_name"),
+                    operator=EqualityComparisonOperator.EQ,
+                    value="run",
+                )
+            )
+        )
+    )
+
+    sample_ids = sample_query_service.get_sample_ids(
+        session=db_session,
+        collection_id=collection_id,
+        sample_type=SampleType.VIDEO,
+        request=request,
+        limit=None,
+    )
+
+    assert sample_ids == [run_video.sample_id]
+
+
+def test_get_sample_ids__video_frames__default_order(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    # The videos have 2 frames each. The default order is by video path, then frame number.
+    video_b = create_video_with_frames(
+        session=db_session,
+        collection_id=collection_id,
+        video=VideoStub(path="/b.mp4", duration_s=0.2, fps=10.0),
+    )
+    video_a = create_video_with_frames(
+        session=db_session,
+        collection_id=collection_id,
+        video=VideoStub(path="/a.mp4", duration_s=0.2, fps=10.0),
+    )
+
+    sample_ids = sample_query_service.get_sample_ids(
+        session=db_session,
+        collection_id=video_a.video_frames_collection_id,
+        sample_type=SampleType.VIDEO_FRAME,
+        request=SampleQueryRequest(offset=1),
+        limit=2,
+    )
+
+    assert sample_ids == [video_a.frame_sample_ids[1], video_b.frame_sample_ids[0]]
+
+
+def test_get_sample_ids__video_frames__parent_video_filter(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    create_video_with_frames(
+        session=db_session,
+        collection_id=collection_id,
+        video=VideoStub(path="/a.mp4", width=100, duration_s=0.1, fps=10.0),
+    )
+    wide_video = create_video_with_frames(
+        session=db_session,
+        collection_id=collection_id,
+        video=VideoStub(path="/b.mp4", width=300, duration_s=0.1, fps=10.0),
+    )
+    parent_width = FieldRef(table="parent_video", name="width")
+    request = SampleQueryRequest(
+        query_expr=QueryExpr(
+            match_expr=IntegerExpr(
+                field=parent_width, operator=OrdinalComparisonOperator.GT, value=200
+            )
+        )
+    )
+
+    sample_ids = sample_query_service.get_sample_ids(
+        session=db_session,
+        collection_id=wide_video.video_frames_collection_id,
+        sample_type=SampleType.VIDEO_FRAME,
+        request=request,
+        limit=None,
+    )
+
+    assert sample_ids == wide_video.frame_sample_ids
+
+
+def test_get_sample_ids__filter_field_of_other_table__raises(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    request = SampleQueryRequest(query_expr=QueryExpr(match_expr=_width_filter(table="image")))
+
+    with pytest.raises(QueryExprError, match=r"The field image\.width is not valid here\."):
+        sample_query_service.get_sample_ids(
+            session=db_session,
+            collection_id=collection_id,
+            sample_type=SampleType.VIDEO,
+            request=request,
+            limit=None,
+        )
+
+
+def test_get_sample_ids__sort_field_of_other_table__raises(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    request = SampleQueryRequest(sort=[SortKey(field=WIDTH)])
+
+    with pytest.raises(QueryExprError, match=r"Unknown sort field: image\.width"):
+        sample_query_service.get_sample_ids(
+            session=db_session,
+            collection_id=collection_id,
+            sample_type=SampleType.VIDEO,
+            request=request,
+            limit=None,
+        )
+
+
+def test_get_sample_ids__unsupported_sample_type(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.GROUP
+    ).collection_id
+
+    with pytest.raises(
+        ValueError, match=r"^The sample query does not support samples of type group\.$"
+    ):
+        sample_query_service.get_sample_ids(
+            session=db_session,
+            collection_id=collection_id,
+            sample_type=SampleType.GROUP,
+            request=SampleQueryRequest(),
+            limit=None,
+        )
 
 
 def test_get_images(db_session: Session) -> None:
