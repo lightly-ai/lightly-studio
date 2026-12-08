@@ -181,7 +181,7 @@ describe('AnnotationTile', () => {
         expect(chips[0]).toHaveTextContent('cat');
     });
 
-    it('draws the class name of an object detection as a chip instead of on the box', () => {
+    it('draws the class name of an object detection as a chip instead of on the box', async () => {
         const { rerender } = render(AnnotationTile, {
             props: { ...defaultProps, annotation: buildOdAnnotation('od-1') }
         });
@@ -189,7 +189,7 @@ describe('AnnotationTile', () => {
         expect(box).toHaveAttribute('data-show-label', 'true');
         expect(screen.queryByTestId('tile-field-chips')).not.toBeInTheDocument();
 
-        rerender({ tileFields: ['classes'] });
+        await rerender({ tileFields: ['classes'] });
 
         expect(box).toHaveAttribute('data-show-label', 'false');
         expect(within(screen.getByTestId('tile-field-chips')).getByText('dog')).toBeInTheDocument();

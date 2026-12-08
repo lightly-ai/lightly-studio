@@ -310,6 +310,17 @@ describe('AnnotationsGrid', () => {
         ).toHaveTextContent('cat');
     });
 
+    it('keeps the class name chip when the images grid of the collection shows other fields', () => {
+        mocks.annotationsData = [buildClassificationAnnotation('cls-1', 'cat')];
+        useTileFields().tileFields.set({ 'col-1': ['filename'] });
+
+        renderGrid();
+
+        expect(
+            within(screen.getByTestId('tile-field-chips')).getByTestId('tile-field-chip')
+        ).toHaveTextContent('cat');
+    });
+
     it('renders two separate tiles for two classification annotations', () => {
         mocks.annotationsData = [
             buildClassificationAnnotation('cls-1', 'cat'),
