@@ -79,6 +79,14 @@ describe('SampleImageGridItem', () => {
         expect(screen.queryByText('cat')).not.toBeInTheDocument();
     });
 
+    it('draws a chip for each ticked tag', () => {
+        render(SampleImageGridItem, { props: { ...defaultProps, tileFields: ['tags'] } });
+
+        expect(
+            within(screen.getByTestId('tile-field-chips')).getByText('checked')
+        ).toBeInTheDocument();
+    });
+
     it('draws the classes of the classifications as chips', () => {
         render(SampleImageGridItem, {
             props: { ...defaultProps, tileFields: ['classifications'] }

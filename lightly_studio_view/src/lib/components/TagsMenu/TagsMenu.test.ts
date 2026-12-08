@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
     selectAllSnapshotByCollection: {} as Record<string, SelectAllSnapshot | null>,
     selectAllAnnotationSnapshotByCollection: {} as Record<string, SelectAllSnapshot | null>,
     loadTags: vi.fn(),
+    invalidateGridQueries: vi.fn(),
     tagSelectionToggle: vi.fn(),
     setTagsSelected: vi.fn(),
     clearTagSelected: vi.fn()
@@ -50,6 +51,10 @@ vi.mock('$lib/hooks/useTags/useTags.js', () => ({
         loadTags: mocks.loadTags,
         clearTagSelected: mocks.clearTagSelected
     }))
+}));
+
+vi.mock('$lib/hooks/useInvalidateAnnotationGridQueries', () => ({
+    useInvalidateAnnotationGridQueries: () => mocks.invalidateGridQueries
 }));
 
 vi.mock('$lib/hooks/useGlobalStorage', () => ({
@@ -233,6 +238,7 @@ describe('TagsMenu', () => {
 
         expect(createTag).not.toHaveBeenCalled();
         expect(mocks.loadTags).toHaveBeenCalled();
+        expect(mocks.invalidateGridQueries).toHaveBeenCalledWith('collection-1');
     });
 
     it('hides the assign input when allowAssign is false', () => {
@@ -480,6 +486,7 @@ describe('TagsMenu', () => {
 
         expect(mocks.clearTagSelected).toHaveBeenCalledWith('tag-1');
         expect(mocks.loadTags).toHaveBeenCalled();
+        expect(mocks.invalidateGridQueries).toHaveBeenCalledWith('collection-1');
         expect(toast.success).toHaveBeenCalledWith('Tag deleted successfully');
     });
 
@@ -539,6 +546,7 @@ describe('TagsMenu', () => {
                 }
             });
             expect(mocks.loadTags).toHaveBeenCalled();
+            expect(mocks.invalidateGridQueries).toHaveBeenCalledWith('collection-1');
             expect(mocks.clearTagSelected).not.toHaveBeenCalled();
             expect(screen.queryByTestId('rename-tag-form-tag-1')).not.toBeInTheDocument();
             expect(toast.success).not.toHaveBeenCalled();
