@@ -69,6 +69,7 @@ def get(client: httpx.Client, path: str, params: Mapping[str, Any] | None = None
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
+        NotImplementedError: If the server does not support the request, with status 501.
     """
     query = {key: value for key, value in (params or {}).items() if value is not None}
     request = client.build_request(method="GET", url=API_PREFIX + path, params=query)
@@ -87,6 +88,7 @@ def post(client: httpx.Client, path: str, body: Any, timeout: httpx.Timeout | No
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
+        NotImplementedError: If the server does not support the request, with status 501.
     """
     timeout_or_default = httpx.USE_CLIENT_DEFAULT if timeout is None else timeout
     request = client.build_request(
@@ -105,6 +107,7 @@ def post_content(
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
+        NotImplementedError: If the server does not support the request, with status 501.
     """
     request = client.build_request(
         method="POST",
@@ -128,6 +131,7 @@ def stream(
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
+        NotImplementedError: If the server does not support the request, with status 501.
     """
     timeout_or_default = httpx.USE_CLIENT_DEFAULT if timeout is None else timeout
     request = client.build_request(method="GET", url=API_PREFIX + path, timeout=timeout_or_default)
@@ -141,6 +145,7 @@ def post_stream(client: httpx.Client, path: str, body: Any) -> Iterator[httpx.Re
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
+        NotImplementedError: If the server does not support the request, with status 501.
     """
     request = client.build_request(method="POST", url=API_PREFIX + path, json=body)
     with _stream(client=client, request=request) as response:
@@ -179,6 +184,8 @@ def _send(client: httpx.Client, request: httpx.Request) -> httpx.Response:
 def _check_status(response: httpx.Response) -> None:
     if response.status_code in (httpx.codes.BAD_REQUEST, httpx.codes.UNPROCESSABLE_ENTITY):
         raise ValueError(_error_message(response=response))
+    if response.status_code == httpx.codes.NOT_IMPLEMENTED:
+        raise NotImplementedError(_error_message(response=response))
     response.raise_for_status()
 
 

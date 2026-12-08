@@ -20,6 +20,18 @@ class CollectionMismatchError(ValueError):
     """
 
 
+class EvaluationNotFoundError(NotFoundError, ValueError):
+    """Exception signaling that a collection or an evaluation run of an evaluation does not exist.
+
+    The NotFoundError handler of the routes gives status 404. It is also a ValueError, the error
+    of the Python API for this case.
+    """
+
+
+class EvaluationTaskTypeNotSupportedError(NotImplementedError):
+    """Exception signaling that the task type of an evaluation run does not support a read."""
+
+
 class QueryExprError(Exception):
     """Exception raised when a query expression cannot be translated."""
 

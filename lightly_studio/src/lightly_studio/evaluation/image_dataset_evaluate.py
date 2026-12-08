@@ -9,6 +9,7 @@ from uuid import UUID
 
 from sqlmodel import Session
 
+from lightly_studio.errors import EvaluationNotFoundError, EvaluationTaskTypeNotSupportedError
 from lightly_studio.evaluation import (
     aggregate_metrics,
     average_precision,
@@ -319,7 +320,7 @@ class ImageDatasetEvaluate:
         """
         run = evaluation_run_resolver.get_by_id(session=self.session, evaluation_id=run_id)
         if run is None or run.dataset_id != self._dataset_id():
-            raise ValueError(f"Evaluation run {run_id} not found in this dataset.")
+            raise EvaluationNotFoundError(f"Evaluation run {run_id} not found in this dataset.")
         sample_metrics = evaluation_sample_metric_resolver.get_all_by_evaluation_run_id(
             session=self.session, evaluation_run_id=run_id
         )
@@ -335,13 +336,14 @@ class ImageDatasetEvaluate:
 
         Raises:
             ValueError: If no run with ``run_id`` exists in this dataset.
-            NotImplementedError: If the run's task type has no confusion matrix.
+            EvaluationTaskTypeNotSupportedError: If the run's task type has no confusion
+                matrix. It is a NotImplementedError.
         """
         run = evaluation_run_resolver.get_by_id(session=self.session, evaluation_id=run_id)
         if run is None or run.dataset_id != self._dataset_id():
-            raise ValueError(f"Evaluation run {run_id} not found in this dataset.")
+            raise EvaluationNotFoundError(f"Evaluation run {run_id} not found in this dataset.")
         if not evaluation_annotation_metric_resolver.supports_confusion_matrix(run.task_type):
-            raise NotImplementedError(
+            raise EvaluationTaskTypeNotSupportedError(
                 f"Evaluation task type {run.task_type.value!r} has no confusion matrix."
             )
         matrix = evaluation_annotation_metric_resolver.get_confusion_matrix(
@@ -356,7 +358,7 @@ class ImageDatasetEvaluate:
             session=self.session, collection_id=self.collection_id
         )
         if collection is None:
-            raise ValueError(f"Collection {self.collection_id} not found.")
+            raise EvaluationNotFoundError(f"Collection {self.collection_id} not found.")
         return collection.dataset_id
 
     def _prepare_evaluation_data(

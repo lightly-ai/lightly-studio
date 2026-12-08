@@ -95,25 +95,24 @@ class LocalComputeTransport:
 
     def list_evaluation_runs(self, collection_id: UUID) -> list[EvaluationRunView]:
         """List the evaluation runs of the dataset of a collection, newest first."""
-        return _evaluation_of_dataset(collection_id=collection_id).list_runs()
+        return _dataset_evaluation(collection_id=collection_id).list_runs()
 
     def get_evaluation_confusion_matrix(self, collection_id: UUID, run_id: UUID) -> ConfusionMatrix:
         """Get the confusion matrix of an evaluation run of the dataset of a collection."""
-        return _evaluation_of_dataset(collection_id=collection_id).confusion_matrix(run_id=run_id)
+        return _dataset_evaluation(collection_id=collection_id).confusion_matrix(run_id=run_id)
 
     def get_evaluation_metrics(self, collection_id: UUID, run_id: UUID) -> EvaluationMetrics:
         """Get the aggregate metrics of an evaluation run of the dataset of a collection."""
-        return _evaluation_of_dataset(collection_id=collection_id).metrics(run_id=run_id)
+        return _dataset_evaluation(collection_id=collection_id).metrics(run_id=run_id)
 
     def get_evaluation_sample_metrics(
         self, collection_id: UUID, run_id: UUID
     ) -> list[EvaluationSampleMetricView]:
         """Get the per-sample metrics of an evaluation run of the dataset of a collection."""
-        return _evaluation_of_dataset(collection_id=collection_id).sample_metrics(run_id=run_id)
+        return _dataset_evaluation(collection_id=collection_id).sample_metrics(run_id=run_id)
 
 
-def _evaluation_of_dataset(collection_id: UUID) -> ImageDatasetEvaluate:
-    """Get the evaluation of the dataset of a collection, without samples to evaluate."""
-    return ImageDatasetEvaluate(
-        session=db_manager.persistent_session(), collection_id=collection_id, sample_ids=()
+def _dataset_evaluation(collection_id: UUID) -> ImageDatasetEvaluate:
+    return evaluation_service.get_dataset_evaluation(
+        session=db_manager.persistent_session(), collection_id=collection_id
     )
