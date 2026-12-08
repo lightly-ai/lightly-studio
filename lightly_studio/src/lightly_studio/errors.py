@@ -14,7 +14,10 @@ class EmbeddingModelNotFoundError(ValueError):
 
 
 class CollectionMismatchError(ValueError):
-    """Exception signaling that a request body is for another collection than the path."""
+    """Exception signaling that a request body is for another collection than the path.
+
+    It is a ValueError, so the ValueError handler of the routes gives status 400.
+    """
 
 
 class QueryExprError(Exception):

@@ -81,8 +81,9 @@ class HttpComputeTransport:
         """Sample from the matching image samples and tag the result with the tag of `config`.
 
         Raises:
-            ValueError: If the collection is not an image collection.
-            JobFailedError: If the job fails.
+            ValueError: If the collection is not an image collection, or the config or the query
+                is not valid.
+            JobFailedError: If the job fails for a different reason.
         """
         self._run_job(
             path=f"/collections/{config.collection_id}/samples:runSampling",
