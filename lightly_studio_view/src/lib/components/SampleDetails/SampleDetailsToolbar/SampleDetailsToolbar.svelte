@@ -200,7 +200,20 @@
         setIsErasing(false);
     };
 
-    const applyDrawingTool = (status: 'bounding-box' | 'brush' | 'slic') => {
+    type DrawingToolStatus = 'bounding-box' | 'brush' | 'slic';
+
+    const isDrawingToolStatus = (status: ToolbarStatus): status is DrawingToolStatus =>
+        status === 'bounding-box' || status === 'brush' || status === 'slic';
+
+    const keepsSelectionOnCursor = (isPanEndToCursor: boolean) =>
+        annotationLabelContext.isOnAnnotationDetailsView || isPanEndToCursor;
+
+    const applyCursorTool = () => {
+        resetDrawing();
+        setBrushMode('brush');
+    };
+
+    const applyDrawingTool = (status: DrawingToolStatus) => {
         setLastCreatedAnnotationId(null);
         if (status === 'brush') {
             setAnnotationType(AnnotationType.SEGMENTATION_MASK);
@@ -231,14 +244,10 @@
         const isPanEndToCursor = previousStatus === 'drag' && statusBeforeDrag === 'cursor';
         if (status === 'drag' && previousStatus !== 'drag') statusBeforeDrag = previousStatus;
         previousStatus = status;
-        // Reset annotation label and type when switching to cursor tool
         if (status === 'cursor') {
-            const keepsSelection =
-                annotationLabelContext.isOnAnnotationDetailsView || isPanEndToCursor;
-            if (!keepsSelection) setAnnotationId(null);
-            resetDrawing();
-            setBrushMode('brush');
-        } else if (status === 'bounding-box' || status === 'brush' || status === 'slic') {
+            if (!keepsSelectionOnCursor(isPanEndToCursor)) setAnnotationId(null);
+            applyCursorTool();
+        } else if (isDrawingToolStatus(status)) {
             applyDrawingTool(status);
         } else if (status === 'drag') {
             setAnnotationType(null);
