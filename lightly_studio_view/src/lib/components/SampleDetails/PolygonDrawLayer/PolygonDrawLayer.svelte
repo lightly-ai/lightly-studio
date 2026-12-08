@@ -1,11 +1,18 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
     import { pointer, select } from 'd3-selection';
+    import { toast } from 'svelte-sonner';
     import { page } from '$app/state';
     import type { AnnotationView } from '$lib/api/lightly_studio_local';
     import { polygonsToSvgPath } from '$lib/components/SampleAnnotation/utils';
-    import { useAnnotationLabelContext, usePendingBoxClass, usePostHog } from '$lib/hooks';
-    import { clampPoint, type PolygonPoint } from '$lib/utils';
+    import {
+        useAnnotationLabelContext,
+        usePendingBoxClass,
+        usePolygonSelection,
+        usePostHog,
+        type SavePolygon
+    } from '$lib/hooks';
+    import { ANNOTATION_LEVEL, clampPoint, type PolygonPoint } from '$lib/utils';
     import SampleAnnotationRect from '../SampleAnnotationRect/SampleAnnotationRect.svelte';
     import type { PendingChange } from '../pendingChange';
     import { DRAWN_SHAPE_FILL } from '../drawnShape';
@@ -21,6 +28,11 @@
         collectionId: string;
         scale: number;
         drawerStrokeColor: string;
+        /** The polygon that gets the next drawn polygon as a part. */
+        addPartTargetId: string | null;
+        /** The annotations with their saved polygon edits, also the hidden ones. */
+        annotations: Pick<AnnotationView, 'sample_id' | 'polygon_details'>[];
+        save: SavePolygon;
         refetch: () => void;
         interactionRect?: SVGRectElement | null;
         /** During a Space pan the pointer input goes to the zoomable container. */
@@ -34,14 +46,20 @@
         collectionId,
         scale,
         drawerStrokeColor,
+        addPartTargetId,
+        annotations,
+        save,
         refetch,
         interactionRect = $bindable(),
         isPanning,
         onCreatePendingChange
     }: Props = $props();
 
-    const { draft, start, addVertex, removeLastVertex, cancel } = usePolygonDraft();
+    const PART_TARGET_DELETED_MESSAGE = 'The polygon was deleted. Draw the part again.';
+
+    const { draft, setShiftHeld, start, addVertex, removeLastVertex, cancel } = usePolygonDraft();
     const { setAnnotationId, setIsDrawing } = useAnnotationLabelContext();
+    const { set: setPolygonSelection } = usePolygonSelection();
     const { cancel: cancelClassRequest } = usePendingBoxClass();
     const { trackEvent } = usePostHog();
     const { pendingPolygons, createPolygon } = usePolygonCreate({
@@ -58,20 +76,45 @@
         !isPanning && hoverPoint !== null && isClosingClick(vertices, hoverPoint, scale)
     );
     const edgeEnd = $derived(isPanning ? null : wouldClose ? vertices[0] : hoverPoint);
+    const cursor = $derived.by(() => {
+        if (wouldClose) return 'pointer';
+        return addPartTargetId ? 'copy' : 'crosshair';
+    });
 
     const toImagePoint = ([x, y]: [number, number]) => clampPoint([x, y], sample);
 
-    const close = () => {
-        if (!$draft || !canClosePolygon($draft.vertices)) return;
-        const closedVertices = $draft.vertices;
-        cancel();
-        void createPolygon(closedVertices);
+    const addPart = (annotationId: string, part: PolygonPoint[]) => {
+        const target = annotations.find((annotation) => annotation.sample_id === annotationId);
+        // An undo can delete the polygon while its part is drawn.
+        if (!target) {
+            toast.error(PART_TARGET_DELETED_MESSAGE);
+            return;
+        }
+        const previous = target.polygon_details?.polygons ?? [];
+        setPolygonSelection(target.sample_id, ANNOTATION_LEVEL);
+        void save({
+            annotationId: target.sample_id,
+            previous,
+            next: [...previous, part],
+            edit: 'add_part'
+        });
     };
 
-    const startDraft = (point: PolygonPoint) => {
-        start(point, sampleId, null);
-        setAnnotationId(null);
+    const close = () => {
+        if (!$draft || !canClosePolygon($draft.vertices)) return;
+        const { vertices: closedVertices, addPartTo } = $draft;
+        cancel();
+        if (addPartTo) addPart(addPartTo, closedVertices);
+        else void createPolygon(closedVertices);
+    };
+
+    const startDraft = (point: PolygonPoint, isShiftKeyDown: boolean) => {
+        setShiftHeld(isShiftKeyDown);
+        start(point, sampleId, addPartTargetId);
         cancelClassRequest();
+        // A part keeps its polygon selected.
+        if (addPartTargetId) return;
+        setAnnotationId(null);
         trackEvent('annotation_draw_started', {
             collection_id: collectionId,
             tool: 'polygon',
@@ -121,8 +164,15 @@
         }
     };
 
+    // On the window, because Shift can be held before the layer mounts, and the edit layer above
+    // the rect takes the pointer events. Only reads the modifier, so the key routing stays as is.
+    const readShiftKey = (event: KeyboardEvent | PointerEvent) => setShiftHeld(event.shiftKey);
+
     $effect(() => setIsDrawing($draft !== null));
-    onDestroy(() => setIsDrawing(false));
+    onDestroy(() => {
+        setIsDrawing(false);
+        setShiftHeld(false);
+    });
 
     // A derived changes only with the value, so a new props object with the same sample keeps the
     // draft.
@@ -134,6 +184,13 @@
     });
 </script>
 
+<svelte:window
+    onkeydowncapture={readShiftKey}
+    onkeyupcapture={readShiftKey}
+    onpointermovecapture={readShiftKey}
+    onpointerdowncapture={readShiftKey}
+    onblur={() => setShiftHeld(false)}
+/>
 {#each $pendingPolygons as pending (pending.token)}
     <path
         data-testid="pending-polygon"
@@ -157,7 +214,7 @@
 <SampleAnnotationRect
     bind:interactionRect
     {sample}
-    cursor={wouldClose ? 'pointer' : 'crosshair'}
+    {cursor}
     pointerEvents={isPanning ? 'none' : 'all'}
     onpointermove={(event) => (hoverPoint = toImagePoint(pointer(event, interactionRect)))}
     onpointerleave={() => (hoverPoint = null)}

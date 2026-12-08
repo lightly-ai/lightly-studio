@@ -3,6 +3,7 @@ import type { PolygonPoint } from '$lib/utils';
 import {
     canClosePolygon,
     doesTraceClose,
+    getAddPartTarget,
     isClosingClick,
     isOnFirstVertex,
     shouldAddTracePoint
@@ -91,5 +92,22 @@ describe('doesTraceClose', () => {
 
     it('does not close an empty trace', () => {
         expect(doesTraceClose([], TRIANGLE, 1)).toBe(false);
+    });
+});
+
+describe('getAddPartTarget', () => {
+    const params = { draft: null, isShiftHeld: true, editablePolygonId: 'polygon' };
+
+    it('is the editable polygon while Shift is held', () => {
+        expect(getAddPartTarget(params)).toBe('polygon');
+        expect(getAddPartTarget({ ...params, isShiftHeld: false })).toBeNull();
+        expect(getAddPartTarget({ ...params, editablePolygonId: undefined })).toBeNull();
+    });
+
+    it("is the draft's polygon after Shift is released", () => {
+        const draft = { addPartTo: 'polygon' };
+
+        expect(getAddPartTarget({ ...params, draft, isShiftHeld: false })).toBe('polygon');
+        expect(getAddPartTarget({ ...params, draft: { addPartTo: null } })).toBeNull();
     });
 });

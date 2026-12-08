@@ -29,6 +29,7 @@
     import { applyEditedPolygons } from '$lib/services/editedPolygon';
     import { PolygonEditLayer } from '$lib/components/SampleDetails/PolygonEditLayer';
     import {
+        getAddPartTarget,
         PolygonDrawLayer,
         usePolygonDraft
     } from '$lib/components/SampleDetails/PolygonDrawLayer';
@@ -51,6 +52,7 @@
     import {
         CROSSHAIR_TOOLS,
         canClearSelectionOnCanvasClick,
+        getAnnotationHighlight,
         getDrawerLabel,
         getEditablePolygon,
         isPanEnabled,
@@ -113,7 +115,7 @@
     let polygonEditGroup: SVGGElement | null = $state(null);
     let polygonEditLayer: ReturnType<typeof PolygonEditLayer> | null = $state(null);
     let polygonDrawLayer: ReturnType<typeof PolygonDrawLayer> | null = $state(null);
-    const { draft: polygonDraft } = usePolygonDraft();
+    const { draft: polygonDraft, isShiftHeld } = usePolygonDraft();
     const { isPending, handlePendingChange } = usePendingState();
 
     let sampleId = $derived(sample.sampleId);
@@ -228,13 +230,6 @@
         window.addEventListener('pointermove', handleGlobalPointerMove, { passive: true });
     });
 
-    function determineHighlightForAnnotation(annotationId: string) {
-        if (!selectedAnnotationId) return 'auto';
-
-        if (selectedAnnotationId === annotationId) return 'active';
-
-        return 'disabled';
-    }
     const {
         context: annotationLabelContext,
         setIsErasing,
@@ -252,6 +247,13 @@
             activeTool: getActiveTool(sampleDetailsToolbarContext),
             isOnAnnotationDetailsView: annotationLabelContext.isOnAnnotationDetailsView ?? false,
             isLocked: isAnnotationLocked
+        })
+    );
+    const addPartTargetId = $derived(
+        getAddPartTarget({
+            draft: $polygonDraft,
+            isShiftHeld: $isShiftHeld,
+            editablePolygonId: editablePolygon?.sample_id
         })
     );
     const isPolygonSelected = $derived(
@@ -272,15 +274,25 @@
             !annotationLabelContext.isOnAnnotationDetailsView
     );
     // 'auto', because the edit layer sets the fill opacity of each part.
+    const polygonColorOptions = $derived({
+        colorBySource,
+        collectionIdToName: $collectionIdToName,
+        customLabelColors: $customLabelColorsStore,
+        customSourceColors: $customSourceColorsStore,
+        highlight: 'auto' as const
+    });
     const editablePolygonColors = $derived(
-        editablePolygon &&
-            getAnnotationColors(editablePolygon, {
-                colorBySource,
-                collectionIdToName: $collectionIdToName,
-                customLabelColors: $customLabelColorsStore,
-                customSourceColors: $customSourceColorsStore,
-                highlight: 'auto'
-            })
+        editablePolygon && getAnnotationColors(editablePolygon, polygonColorOptions)
+    );
+    // From the displayed list, so a target hidden or locked during the draft keeps its color.
+    const addPartTarget = $derived(
+        displayedAnnotations.find((annotation) => annotation.sample_id === addPartTargetId)
+    );
+    // A part takes the color of its polygon.
+    const polygonDrawerColor = $derived(
+        addPartTarget
+            ? getAnnotationColors(addPartTarget, polygonColorOptions).colorStroke
+            : drawerStrokeColor
     );
     const annotationTypeInCurrentView = $derived(
         annotationLabelContext.isOnAnnotationDetailsView
@@ -446,9 +458,12 @@
                             {scale}
                             {colorBySource}
                             {showSourceLabels}
-                            highlight={annotationLabelContext.isDrawing
-                                ? 'disabled'
-                                : determineHighlightForAnnotation(annotation.sample_id)}
+                            highlight={getAnnotationHighlight({
+                                annotationId: annotation.sample_id,
+                                selectedId: selectedAnnotationId,
+                                isDrawing: annotationLabelContext.isDrawing ?? false,
+                                addPartTargetId
+                            })}
                         />
                     </g>
                 {/if}
@@ -460,7 +475,7 @@
                     y1={mousePosition.y}
                     x2={sample.width}
                     y2={mousePosition.y}
-                    stroke={drawerStrokeColor}
+                    stroke={polygonDrawerColor}
                     stroke-width="1"
                     vector-effect="non-scaling-stroke"
                     stroke-dasharray="5,5"
@@ -472,7 +487,7 @@
                     y1="0"
                     x2={mousePosition.x}
                     y2={sample.height}
-                    stroke={drawerStrokeColor}
+                    stroke={polygonDrawerColor}
                     stroke-width="1"
                     vector-effect="non-scaling-stroke"
                     stroke-dasharray="5,5"
@@ -537,7 +552,10 @@
                     {sampleId}
                     {collectionId}
                     {scale}
-                    {drawerStrokeColor}
+                    drawerStrokeColor={polygonDrawerColor}
+                    {addPartTargetId}
+                    annotations={displayedAnnotations}
+                    save={savePolygon}
                     {refetch}
                     isPanning={sampleDetailsToolbarContext.status === 'drag'}
                     onCreatePendingChange={handlePendingChange}
@@ -570,6 +588,7 @@
                         save={savePolygon}
                         {refetch}
                         isInteractive={!$polygonDraft &&
+                            !addPartTargetId &&
                             sampleDetailsToolbarContext.status !== 'drag'}
                         showLabel={$showAnnotationTextLabelsStore || showSourceLabels}
                     />

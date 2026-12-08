@@ -25,11 +25,13 @@ const annotations: AnnotationView[] = ['reference', 'prediction'].map((source) =
     created_at: new Date()
 }));
 
-const { updateAnnotations, createAnnotation } = vi.hoisted(() => ({
+const { updateAnnotations, createAnnotation, toastError } = vi.hoisted(() => ({
     updateAnnotations: vi.fn(),
-    createAnnotation: vi.fn()
+    createAnnotation: vi.fn(),
+    toastError: vi.fn()
 }));
 
+vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: toastError } }));
 vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn() }));
 vi.mock('$app/state', () => ({
     page: { params: { dataset_id: 'dataset-1', collection_type: 'images' } }
@@ -220,8 +222,20 @@ describe('SampleDetailsImageContainer', () => {
         const { selection } = usePolygonSelection();
 
         // d3-drag reads `event.view`, which jsdom does not fill in for dispatched events.
-        const mouse = (type: string, target: EventTarget, clientX: number, clientY: number) => {
-            const event = new MouseEvent(type, { bubbles: true, button: 0, clientX, clientY });
+        const mouse = (
+            type: string,
+            target: EventTarget,
+            clientX: number,
+            clientY: number,
+            shiftKey = false
+        ) => {
+            const event = new MouseEvent(type, {
+                bubbles: true,
+                button: 0,
+                clientX,
+                clientY,
+                shiftKey
+            });
             Object.defineProperty(event, 'view', { value: window });
             target.dispatchEvent(event);
         };
@@ -405,6 +419,16 @@ describe('SampleDetailsImageContainer', () => {
                 points.slice(1).forEach(addVertex);
                 flushSync();
             };
+            const PART: PolygonPoint[] = [
+                [60, 60],
+                [80, 60],
+                [80, 80]
+            ];
+            const drawPart = () => {
+                start(PART[0], 'image', 'polygon-1');
+                PART.slice(1).forEach(addVertex);
+                flushSync();
+            };
             const getDraftVertices = () => get(draft)?.vertices;
             const getDrawRect = (container: Element) =>
                 container.querySelector('rect[role="button"]');
@@ -499,6 +523,115 @@ describe('SampleDetailsImageContainer', () => {
                 flushSync();
 
                 expect(get(draft)).toBeNull();
+            });
+
+            it('adding a part keeps the polygon selected at the annotation level', async () => {
+                const { annotationLabelContext } = renderPolygonTool();
+                selectVertex();
+
+                drawPart();
+                await fireEvent.keyDown(window, { key: 'Enter' });
+
+                await waitForSaves(1);
+                expect(getLastSavedParts()).toEqual([SQUARE, TRIANGLE, PART]);
+                expect(annotationLabelContext.annotationId).toBe('polygon-1');
+                expect(get(selection)?.selection.level).toBe('annotation');
+                expect(getHandles()).toHaveLength(10);
+            });
+
+            it('adding a part after a saved vertex move keeps the move while the refetch is pending', async () => {
+                renderPolygonTool();
+                drag(getHandles()[1], [30, 10], [40, 15]);
+                await waitForSaves(1);
+
+                drawPart();
+                await fireEvent.keyDown(window, { key: 'Enter' });
+
+                await waitForSaves(2);
+                expect(getLastSavedParts()).toEqual([MOVED_SQUARE, TRIANGLE, PART]);
+            });
+
+            it('a part whose polygon was deleted is dropped with the toast', async () => {
+                toastError.mockClear();
+                const { rerender } = renderPolygonTool();
+                drawPart();
+
+                await rerender({
+                    ...polygonProps(),
+                    sample: { ...defaultProps.sample, annotations: [] }
+                });
+                await fireEvent.keyDown(window, { key: 'Enter' });
+
+                expect(get(draft)).toBeNull();
+                expect(toastError).toHaveBeenCalledWith(
+                    'The polygon was deleted. Draw the part again.'
+                );
+                expect(updateAnnotations).not.toHaveBeenCalled();
+            });
+
+            it('a part whose polygon is hidden during the draft is added', async () => {
+                const { rerender } = renderPolygonTool();
+                drawPart();
+
+                await rerender({ ...polygonProps(), hideAnnotationsIds: new Set(['polygon-1']) });
+                await fireEvent.keyDown(window, { key: 'Enter' });
+
+                await waitForSaves(1);
+                expect(getLastSavedParts()).toEqual([SQUARE, TRIANGLE, PART]);
+            });
+
+            it('a part keeps the source color of its polygon when the polygon is hidden', async () => {
+                enforceColoringByClassStore.set(false);
+                // With boxes of two sources, hiding the polygon keeps the colors by source.
+                const props = {
+                    ...polygonProps(),
+                    sample: {
+                        ...defaultProps.sample,
+                        annotations: [createPolygon(), ...annotations]
+                    }
+                };
+                const { rerender, toolbarContext } = renderEditor(props);
+                toolbarContext.status = 'polygon';
+                flushSync();
+                drawPart();
+
+                await rerender({ ...props, hideAnnotationsIds: new Set(['polygon-1']) });
+
+                expect(
+                    screen.getByTestId('polygon-draft-preview').querySelector('polyline')
+                ).toHaveAttribute('stroke', getColorByLabel('Reference', 1).color);
+            });
+
+            it('Shift held before the draw layer mounts adds a part on the first mouse down', () => {
+                const { container } = renderPolygonTool();
+
+                mouse('mousedown', getDrawRect(container)!, 60, 60, true);
+                mouse('mouseup', window, 60, 60, true);
+
+                expect(get(draft)?.addPartTo).toBe('polygon-1');
+            });
+
+            it('the add-part target stays visible during a Space pan', () => {
+                const { toolbarContext } = renderPolygonTool();
+                drawPart();
+
+                startSpacePan(toolbarContext);
+
+                expect(screen.getByTestId('polygon-edit-layer')).toBeInTheDocument();
+                expect(screen.getAllByTestId('polygon-part-fill')).toHaveLength(2);
+            });
+
+            it('Shift held before the draw layer mounts disables the edit layer on the first pointer move', () => {
+                renderPolygonTool();
+                const fill = screen.getAllByTestId('polygon-part-fill')[0];
+                expect(fill).toHaveAttribute('pointer-events', 'all');
+
+                fill.dispatchEvent(
+                    new MouseEvent('pointermove', { bubbles: true, shiftKey: true })
+                );
+                flushSync();
+
+                expect(fill).toHaveAttribute('pointer-events', 'none');
             });
 
             describe.each([false, true])(

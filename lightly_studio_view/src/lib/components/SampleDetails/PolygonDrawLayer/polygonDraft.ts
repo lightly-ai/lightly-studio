@@ -1,4 +1,5 @@
 import { MIN_POLYGON_PART_VERTICES, type PolygonPoint } from '$lib/utils';
+import type { PolygonDraft } from './usePolygonDraft';
 
 /** Screen distance between two points added while tracing. */
 export const TRACE_SPACING_PX = 12;
@@ -41,4 +42,24 @@ export const doesTraceClose = (
 ): boolean => {
     const hasLeft = trace.some((point) => !isOnFirstVertex(vertices, point, scale));
     return hasLeft && isOnFirstVertex(vertices, trace[trace.length - 1], scale);
+};
+
+interface GetAddPartTargetParams {
+    draft: Pick<PolygonDraft, 'addPartTo'> | null;
+    isShiftHeld: boolean;
+    /** The selected polygon that can be edited: not locked, in Edit mode. */
+    editablePolygonId: string | undefined;
+}
+
+/**
+ * The ID of the polygon that gets the drawn polygon as a new part. A draft keeps the target that
+ * it started with. Before a draft, Shift makes the editable polygon the target.
+ */
+export const getAddPartTarget = ({
+    draft,
+    isShiftHeld,
+    editablePolygonId
+}: GetAddPartTargetParams): string | null => {
+    if (draft) return draft.addPartTo;
+    return isShiftHeld ? (editablePolygonId ?? null) : null;
 };

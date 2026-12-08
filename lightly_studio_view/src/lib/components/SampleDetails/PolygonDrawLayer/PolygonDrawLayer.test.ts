@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import type { PolygonPoint } from '$lib/utils';
 import PolygonDrawLayer from './PolygonDrawLayer.svelte';
 import { usePolygonDraft } from './usePolygonDraft';
@@ -9,7 +10,8 @@ import { usePolygonDraft } from './usePolygonDraft';
 const mocks = vi.hoisted(() => ({
     createAnnotation: vi.fn(),
     trackEvent: vi.fn(),
-    context: { isDrawing: false } as { isDrawing: boolean }
+    setAnnotationId: vi.fn(),
+    context: { isDrawing: false }
 }));
 
 vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -21,7 +23,7 @@ vi.mock('$lib/hooks', async (importOriginal) => ({
     usePostHog: () => ({ trackEvent: mocks.trackEvent }),
     useAnnotationLabelContext: () => ({
         context: mocks.context,
-        setAnnotationId: vi.fn(),
+        setAnnotationId: mocks.setAnnotationId,
         setLastCreatedAnnotationId: vi.fn(),
         setIsDrawing: (value: boolean) => {
             mocks.context.isDrawing = value;
@@ -42,6 +44,18 @@ vi.mock('$lib/hooks', async (importOriginal) => ({
 const P1: PolygonPoint = [10, 10];
 const P2: PolygonPoint = [50, 10];
 const P3: PolygonPoint = [50, 50];
+const SQUARE: PolygonPoint[] = [
+    [60, 60],
+    [90, 60],
+    [90, 90],
+    [60, 90]
+];
+
+const selectedPolygon = {
+    sample_id: 'polygon-1',
+    annotation_type: 'polygon',
+    polygon_details: { x: 60, y: 60, width: 30, height: 30, polygons: [SQUARE] }
+} as AnnotationView;
 
 const createProps = () => ({
     sample: { width: 100, height: 100, annotations: [] },
@@ -49,22 +63,32 @@ const createProps = () => ({
     collectionId: 'collection-1',
     scale: 1,
     drawerStrokeColor: 'rgb(1, 2, 3)',
+    addPartTargetId: null as string | null,
+    annotations: [selectedPolygon],
+    save: vi.fn().mockResolvedValue(true),
     refetch: vi.fn(),
     isPanning: false
 });
 
 // d3-drag reads `event.view`, which jsdom does not fill in for dispatched events.
-const mouse = (type: string, target: EventTarget, [clientX, clientY]: PolygonPoint) => {
-    const event = new MouseEvent(type, { bubbles: true, button: 0, clientX, clientY });
+const mouse = (
+    type: string,
+    target: EventTarget,
+    [clientX, clientY]: PolygonPoint,
+    shiftKey = false
+) => {
+    const event = new MouseEvent(type, { bubbles: true, button: 0, clientX, clientY, shiftKey });
     Object.defineProperty(event, 'view', { value: window });
     target.dispatchEvent(event);
 };
 
 const getRect = () => screen.getByRole('button');
-const click = (point: PolygonPoint) => {
-    mouse('mousedown', getRect(), point);
-    mouse('mouseup', window, point);
+const press = (point: PolygonPoint, shiftKey: boolean) => {
+    mouse('mousedown', getRect(), point, shiftKey);
+    mouse('mouseup', window, point, shiftKey);
 };
+const click = (point: PolygonPoint) => press(point, false);
+const shiftClick = (point: PolygonPoint) => press(point, true);
 const hover = (point: PolygonPoint) => mouse('pointermove', getRect(), point);
 const keyDown = (key: string) => new KeyboardEvent('keydown', { key, cancelable: true });
 const getVertices = () => get(usePolygonDraft().draft)?.vertices;
@@ -75,6 +99,7 @@ describe('PolygonDrawLayer', () => {
     beforeEach(() => {
         mocks.createAnnotation.mockReset().mockResolvedValue(createdPolygon);
         mocks.trackEvent.mockClear();
+        mocks.setAnnotationId.mockClear();
         mocks.context.isDrawing = false;
     });
     afterEach(() => usePolygonDraft().cancel());
@@ -295,5 +320,46 @@ describe('PolygonDrawLayer', () => {
         click(P1);
 
         expect(getVertices()).toBeUndefined();
+    });
+
+    describe('adding a part', () => {
+        const createPartProps = () => ({ ...createProps(), addPartTargetId: 'polygon-1' });
+
+        it('three clicks + Enter save the polygon with one more part', async () => {
+            const props = createPartProps();
+            const { component } = render(PolygonDrawLayer, props);
+
+            [P1, P2, P3].forEach(shiftClick);
+            component.handleKeyDown(keyDown('Enter'));
+
+            expect(props.save).toHaveBeenCalledExactlyOnceWith({
+                annotationId: 'polygon-1',
+                previous: [SQUARE],
+                next: [SQUARE, [P1, P2, P3]],
+                edit: 'add_part'
+            });
+            expect(mocks.setAnnotationId).not.toHaveBeenCalled();
+            expect(mocks.trackEvent).not.toHaveBeenCalled();
+            await tick();
+            expect(mocks.createAnnotation).not.toHaveBeenCalled();
+        });
+
+        it('the cursor is copy while there is a target', () => {
+            render(PolygonDrawLayer, createPartProps());
+
+            expect(getRect().style.cursor).toBe('copy');
+        });
+
+        it('reads Shift from window keys and the mouse down', () => {
+            const { isShiftHeld } = usePolygonDraft();
+            render(PolygonDrawLayer, createProps());
+
+            window.dispatchEvent(new KeyboardEvent('keydown', { shiftKey: true }));
+            expect(get(isShiftHeld)).toBe(true);
+            window.dispatchEvent(new KeyboardEvent('keyup', { shiftKey: false }));
+            expect(get(isShiftHeld)).toBe(false);
+            shiftClick(P1);
+            expect(get(isShiftHeld)).toBe(true);
+        });
     });
 });

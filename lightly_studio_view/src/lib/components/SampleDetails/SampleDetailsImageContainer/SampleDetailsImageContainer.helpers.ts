@@ -1,5 +1,6 @@
 import { isEqual } from 'lodash-es';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationHighlight } from '$lib/components/SampleAnnotation/utils';
 import type { ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
 import { isPolygonAnnotation } from '$lib/services/types';
 
@@ -101,4 +102,27 @@ export const getEditablePolygon = ({
     if (!canEdit || !selectedId || isLocked(selectedId)) return undefined;
     const selected = annotations.find((annotation) => annotation.sample_id === selectedId);
     return selected && isPolygonAnnotation(selected) ? selected : undefined;
+};
+
+interface GetAnnotationHighlightParams {
+    annotationId: string;
+    selectedId: string | null | undefined;
+    isDrawing: boolean;
+    addPartTargetId: string | null;
+}
+
+/**
+ * The polygon that gets a new part stays highlighted. Drawing or adding a part fades the other
+ * annotations. Otherwise a selection fades the other annotations.
+ */
+export const getAnnotationHighlight = ({
+    annotationId,
+    selectedId,
+    isDrawing,
+    addPartTargetId
+}: GetAnnotationHighlightParams): AnnotationHighlight => {
+    if (annotationId === addPartTargetId) return 'active';
+    if (isDrawing || addPartTargetId) return 'disabled';
+    if (!selectedId) return 'auto';
+    return annotationId === selectedId ? 'active' : 'disabled';
 };
