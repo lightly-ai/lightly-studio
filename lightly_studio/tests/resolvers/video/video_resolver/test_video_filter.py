@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from uuid import UUID
 
 import pytest
@@ -172,15 +173,71 @@ def test_query__annotation_filter__include_unannotated_samples(
     )
 
 
-@pytest.mark.postgres_only
-def test_query__annotation_filter__include_unannotated_samples__plans_anti_join(
+def test_query__annotation_filter__include_unannotated_samples_in_sources(
     db_session: Session,
+) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    in_source_a, in_source_b = [
+        create_video_with_frames(
+            session=db_session,
+            collection_id=collection.collection_id,
+            video=VideoStub(path=path, duration_s=1.0, fps=2.0),
+        )
+        for path in ["in_source_a.mp4", "in_source_b.mp4"]
+    ]
+    car_label = create_annotation_label(
+        session=db_session,
+        root_collection_id=in_source_a.video_frames_collection_id,
+        label_name="car",
+    )
+    source_a = create_annotations(
+        session=db_session,
+        collection_id=in_source_a.video_frames_collection_id,
+        annotations=[
+            AnnotationDetails(
+                sample_id=in_source_a.frame_sample_ids[0],
+                annotation_label_id=car_label.annotation_label_id,
+            )
+        ],
+        collection_name="source_a",
+    )
+    create_annotations(
+        session=db_session,
+        collection_id=in_source_b.video_frames_collection_id,
+        annotations=[
+            AnnotationDetails(
+                sample_id=in_source_b.frame_sample_ids[0],
+                annotation_label_id=car_label.annotation_label_id,
+            )
+        ],
+        collection_name="source_b",
+    )
+
+    video_filter = VideoFilter(
+        frame_annotation_filter=AnnotationsFilter(
+            collection_ids=[source_a[0].annotation_collection_id],
+            include_unannotated_samples=True,
+        )
+    )
+
+    assert _filter_video_names(
+        session=db_session, video_filter=video_filter, collection_id=collection.collection_id
+    ) == ["in_source_b.mp4"]
+
+
+@pytest.mark.postgres_only
+@pytest.mark.parametrize("with_sources", [False, True])
+def test_query__annotation_filter__include_unannotated_samples__plans_anti_join(
+    db_session: Session, with_sources: bool
 ) -> None:
     # NOT IN over the annotation table is never planned as an anti-join, see the
     # AnnotationsFilter test of the same name.
     collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
     video_filter = VideoFilter(
-        frame_annotation_filter=AnnotationsFilter(include_unannotated_samples=True)
+        frame_annotation_filter=AnnotationsFilter(
+            collection_ids=[uuid.uuid4()] if with_sources else None,
+            include_unannotated_samples=True,
+        )
     )
     query = (
         select(VideoTable)

@@ -10,6 +10,7 @@ from typing import Any, TypeVar
 from uuid import UUID
 
 import numpy as np
+from sqlalchemy import Select
 from sqlmodel import Session, col, func, select
 
 from lightly_studio.core.image.image_sample import ImageSample
@@ -678,8 +679,10 @@ def create_saved_plot(
     return sample_ids
 
 
-def explain_query(session: Session, query: Any) -> str:
+def explain_query(session: Session, query: Select[Any]) -> str:
     """Return the PostgreSQL plan of a query as text. PostgreSQL only."""
-    compiled = query.compile(dialect=session.get_bind().dialect)
+    compiled = query.compile(
+        dialect=session.get_bind().dialect, compile_kwargs={"render_postcompile": True}
+    )
     rows = session.connection().exec_driver_sql(f"EXPLAIN {compiled}", compiled.params)
     return "\n".join(row[0] for row in rows)

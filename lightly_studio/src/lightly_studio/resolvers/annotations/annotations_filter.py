@@ -67,6 +67,7 @@ class AnnotationsFilter(GridFilterBase, RegionSampleIdsFilter):
         query = query.join(annotation_sample, AnnotationBaseTable.sample)
         return self._apply_annotation_filters(
             query=query,
+            annotation=AnnotationBaseTable,
             annotation_sample=annotation_sample,
         )
 
@@ -85,7 +86,7 @@ class AnnotationsFilter(GridFilterBase, RegionSampleIdsFilter):
         the selected annotation sources also match. Without annotation predicates other
         than the sources, only these parent samples match.
         """
-        is_matching = sample_id_column.in_(self.select_matching_parent_sample_ids())
+        is_matching = self.has_matching_annotation(parent_sample_id=sample_id_column)
         if not self.include_unannotated_samples:
             return query.where(is_matching)
         is_unannotated = ~self.has_annotation_in_sources(parent_sample_id=sample_id_column)
@@ -93,18 +94,27 @@ class AnnotationsFilter(GridFilterBase, RegionSampleIdsFilter):
             return query.where(is_unannotated)
         return query.where(or_(is_matching, is_unannotated))
 
-    def select_matching_parent_sample_ids(self) -> SelectOfScalar[UUID]:
-        """Select the distinct parent sample ids of annotations that match this filter."""
+    def has_matching_annotation(self, parent_sample_id: Mapped[UUID]) -> Exists:
+        """Whether the parent sample has an annotation that matches this filter.
+
+        The check is a correlated EXISTS. Under OR, PostgreSQL probes the index for each
+        row. It does not rescan all matching ids for each row, as it does for IN.
+        The outer query must select from the table of `parent_sample_id`.
+        """
+        # Aliases keep the subquery from correlating with tables of the outer query.
+        annotation = aliased(AnnotationBaseTable)
         annotation_sample = aliased(SampleTable)
-        query = select(AnnotationBaseTable.parent_sample_id).join(
-            annotation_sample,
-            AnnotationBaseTable.sample,
+        query = (
+            select(annotation.sample_id)
+            .join(annotation_sample, annotation.sample)
+            .where(col(annotation.parent_sample_id) == parent_sample_id)
         )
         query = self._apply_annotation_filters(
             query=query,
+            annotation=annotation,
             annotation_sample=annotation_sample,
         )
-        return query.distinct()
+        return query.exists()
 
     def has_annotation_in_sources(self, parent_sample_id: Mapped[UUID]) -> Exists:
         """Whether the parent sample has an annotation in the selected annotation sources.
@@ -112,6 +122,7 @@ class AnnotationsFilter(GridFilterBase, RegionSampleIdsFilter):
         The check is a correlated EXISTS, so its negation plans as an anti-join on
         PostgreSQL. NOT IN over the annotation table never does, and once the ids don't
         fit in work_mem, PostgreSQL rescans them for every parent sample.
+        The outer query must select from the table of `parent_sample_id`.
         """
         # Aliases keep the subquery from correlating with tables of the outer query.
         annotation = aliased(AnnotationBaseTable)
@@ -150,6 +161,7 @@ class AnnotationsFilter(GridFilterBase, RegionSampleIdsFilter):
     def _apply_annotation_filters(
         self,
         query: QueryType,
+        annotation: type[AnnotationBaseTable],
         annotation_sample: type[SampleTable],
     ) -> QueryType:
         """Apply the shared annotation predicates to a joined query.
@@ -184,7 +196,7 @@ class AnnotationsFilter(GridFilterBase, RegionSampleIdsFilter):
         if self.annotation_label_ids:
             query = query.where(
                 db_array.in_array(
-                    column=col(AnnotationBaseTable.annotation_label_id),
+                    column=col(annotation.annotation_label_id),
                     values=self.annotation_label_ids,
                 )
             )
@@ -199,7 +211,7 @@ class AnnotationsFilter(GridFilterBase, RegionSampleIdsFilter):
 
         # Filter by annotation type
         if self.annotation_types:
-            query = query.where(col(AnnotationBaseTable.annotation_type).in_(self.annotation_types))
+            query = query.where(col(annotation.annotation_type).in_(self.annotation_types))
 
         return query
 

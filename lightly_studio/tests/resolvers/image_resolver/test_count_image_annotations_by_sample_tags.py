@@ -312,7 +312,7 @@ def test_count_image_annotations_by_sample_tags__parent_in_only_when_needed(
             image_filter=build_filter(data),
         )
 
-    has_parent_in = any(annotation_count_cases.PARENT_IN_MARKER in s for s in statements)
+    has_parent_in = any(annotation_count_cases.PARENT_CHECK_PATTERN.search(s) for s in statements)
     assert has_parent_in == (group == "keep")
 
 
