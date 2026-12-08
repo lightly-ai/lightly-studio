@@ -33,7 +33,12 @@ def test_get_with_class_name_by_id(db_session: Session) -> None:
             ObjectTrackCreate(object_track_number=3, dataset_id=collection.dataset_id),
         ],
     )
-    for label_name, object_track_id in [("dog", track_id), ("cat", other_track_id)]:
+    # The class name of a track is its lowest label name: "dog" before "zebra".
+    for label_name, object_track_id in [
+        ("zebra", track_id),
+        ("dog", track_id),
+        ("cat", other_track_id),
+    ]:
         label = create_annotation_label(
             session=db_session,
             root_collection_id=collection.collection_id,

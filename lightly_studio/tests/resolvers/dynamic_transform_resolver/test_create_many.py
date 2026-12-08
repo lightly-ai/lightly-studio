@@ -3,9 +3,13 @@
 import uuid
 
 import pytest
-from sqlmodel import Session
+from sqlmodel import Session, col, select
 
-from lightly_studio.models.dynamic_transform import DynamicTransformCreate, DynamicTransformEdge
+from lightly_studio.models.dynamic_transform import (
+    DynamicTransformCreate,
+    DynamicTransformEdge,
+    DynamicTransformTable,
+)
 from lightly_studio.resolvers import dynamic_transform_resolver
 from tests.resolvers.static_transform_resolver.helpers import create_recording
 
@@ -21,13 +25,10 @@ def test_create_many__stores_repeated_edges(db_session: Session) -> None:
         ],
     )
 
-    assert len(ids) == 2
-    rows = dynamic_transform_resolver.get_near(
-        session=db_session,
-        recording_id=recording_id,
-        start_ns=0,
-        end_ns=200_000_000,
-    )
+    rows = db_session.exec(
+        select(DynamicTransformTable).where(col(DynamicTransformTable.recording_id) == recording_id)
+    ).all()
+    assert {row.dynamic_transform_id for row in rows} == set(ids)
     assert sorted(row.timestamp_ns for row in rows) == [0, 200_000_000]
 
 
