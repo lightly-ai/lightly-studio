@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import threading
+import time
 import uuid
 from collections.abc import Generator
 from pathlib import Path
@@ -16,6 +17,7 @@ from lightly_studio.api.app import app
 from lightly_studio.api.routes.api.status import HTTP_STATUS_OK
 from lightly_studio.database import db_manager
 from lightly_studio.database.db_manager import DatabaseEngine
+from lightly_studio.jobs import in_process_job_runner
 from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner
 from lightly_studio.jobs.job_function import JobInput, ProgressCallback
 from lightly_studio.models.collection import CollectionTable, SampleType
@@ -244,3 +246,20 @@ class TestInProcessJobRunner:
 
     def test_get__unknown_job(self, runner: InProcessJobRunner) -> None:
         assert runner.get(job_id=uuid.uuid4()) is None
+
+    def test_get__removes_old_finished_job(
+        self, runner: InProcessJobRunner, mocker: MockerFixture
+    ) -> None:
+        clock = mocker.patch.object(time, "monotonic", return_value=1000.0)
+        job_name = helpers.register_job(mocker=mocker, job_name="noop", function=_noop)
+        job_id = runner.submit(job_name=job_name, job_input={})
+        runner.shutdown()
+
+        clock.return_value = 1000.0 + in_process_job_runner.FINISHED_JOB_RETENTION_SECONDS
+        assert runner.get(job_id=job_id) == JobView(job_id=job_id, status=JobStatus.SUCCEEDED)
+        clock.return_value = 1000.0 + in_process_job_runner.FINISHED_JOB_RETENTION_SECONDS + 1
+        assert runner.get(job_id=job_id) is None
+
+
+def _noop(_job_input: JobInput, _report_progress: ProgressCallback) -> None:
+    pass
