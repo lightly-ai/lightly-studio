@@ -9,11 +9,13 @@ it processed the request, so a POST is not sent again after a 503.
 from __future__ import annotations
 
 import contextlib
+import io
 import time
 from collections.abc import Iterator, Mapping
 from typing import Any
 
 import httpx
+from typing_extensions import Buffer  # collections.abc.Buffer needs Python 3.12.
 
 API_PREFIX = "/api/v1"
 
@@ -31,6 +33,32 @@ _GET_RETRY_STATUSES = _RETRY_STATUSES | {httpx.codes.SERVICE_UNAVAILABLE}
 
 # Errors that occur before the request reaches the server.
 _NOT_SENT_ERRORS = (httpx.ConnectError, httpx.ConnectTimeout)
+
+
+class ResponseBody(io.RawIOBase):
+    """A raw readable file of the body of a streamed response.
+
+    Wrap it in `io.BufferedReader`, because pyarrow needs reads that fill the buffer.
+    """
+
+    def __init__(self, response: httpx.Response) -> None:
+        """Create the file. The response must not be read yet."""
+        self._chunks = (memoryview(chunk) for chunk in response.iter_bytes() if chunk)
+        self._pending = memoryview(b"")
+
+    def readable(self) -> bool:
+        """Return True: the file is readable."""
+        return True
+
+    def readinto(self, buffer: Buffer) -> int:
+        """Read the next bytes of the body into `buffer`. Return 0 at the end of the body."""
+        if not self._pending:
+            self._pending = next(self._chunks, memoryview(b""))
+        target = memoryview(buffer).cast("B")
+        size = min(len(target), len(self._pending))
+        target[:size] = self._pending[:size]
+        self._pending = self._pending[size:]
+        return size
 
 
 def get(client: httpx.Client, path: str, params: Mapping[str, Any] | None = None) -> Any:
