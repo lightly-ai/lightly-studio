@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After each undo or redo, a message in the corner names the action that was undone or redone.
 - Python SDK: Get the metric values of each sample of an evaluation run with `dataset.evaluate().sample_metrics(run_id=...)`.
 - Type the mask brush size in pixels, from 1 px up to 500 px.
+- Select all MCAP sequences that match the filters with the Select all checkbox or Cmd/Ctrl+A, as in the image grid.
 - Label video frames with the "Smart select", "Find all instances", and "Auto-label" tools in the frame details view, as you do on images.
 - Click outside the annotations on the sample details page to clear the selected annotation. In edit mode, this works with the Selection tool.
 - Play videos slower or faster, from 0.25× to 2×, with the speed menu in the video player.

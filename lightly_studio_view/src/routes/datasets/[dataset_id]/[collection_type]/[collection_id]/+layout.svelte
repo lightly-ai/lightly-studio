@@ -175,7 +175,9 @@
     // The distribution panel is available on the images and videos grids.
     const supportsDistribution = $derived(isImages || isVideos);
     const supportsQuery = $derived(isImages || isVideos);
-    const canSelectAll = $derived(isImages || isVideos || isVideoFrames || isAnnotations);
+    const canSelectAll = $derived(
+        isImages || isVideos || isVideoFrames || isAnnotations || isPointClouds
+    );
     const showAnnotationVisibilityToggle = $derived(
         isAnnotations || isImages || isVideos || isVideoFrames
     );
@@ -188,7 +190,7 @@
 
     function handleSelectAllKeydown(event: KeyboardEvent) {
         if (isEditableTarget(event.target) || !isSelectAllShortcut(event)) return;
-        if (!isImages && !isVideos && !isVideoFrames && !isAnnotations) return;
+        if (!canSelectAll) return;
 
         event.preventDefault();
         selectAllHandle.handleSelectAll();
@@ -307,6 +309,8 @@
             nextGridType = 'videos';
         } else if (isGroups) {
             nextGridType = 'groups';
+        } else if (isPointClouds) {
+            nextGridType = 'mcap_sequences';
         }
 
         if (!nextGridType) {
