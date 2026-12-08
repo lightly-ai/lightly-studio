@@ -1,10 +1,13 @@
 <script lang="ts">
     import type { ImageView } from '$lib/api/lightly_studio_local';
-    import SampleClassificationPills from '$lib/components/SampleClassificationPills/SampleClassificationPills.svelte';
     import SampleValueBadge from '$lib/components/SampleValueBadge/SampleValueBadge.svelte';
     import { hasValueBadge } from '$lib/components/SampleValueBadge/SampleValueBadge.helpers';
+    import { getImageTileChips, TileFieldChips } from '$lib/components/TileFieldChips';
+    import { useAnnotationCollectionsFilter, useCustomSourceColors } from '$lib/hooks';
+    import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
     import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
     import { useSettings } from '$lib/hooks/useSettings';
+    import type { TileFieldId } from '$lib/utils';
     import { SampleAnnotations, SampleImage } from '..';
     import type { SampleImageObjectFit } from '../SampleImage/types';
 
@@ -13,22 +16,42 @@
         objectFit,
         tileWidth,
         tileHeight,
-        displayTextOnImage
+        displayTextOnImage,
+        tileFields
     }: {
         sample: ImageView;
         objectFit?: SampleImageObjectFit;
         tileWidth: number;
         tileHeight: number;
         displayTextOnImage?: string;
+        /** Ids of the fields shown as chips. */
+        tileFields: TileFieldId[];
     } = $props();
 
     const { gridViewThumbnailQualityStore } = useSettings();
     const { imageSortBy } = useImageFilters();
+    const { isSourceVisible, collectionIdToName } = useAnnotationCollectionsFilter();
+    const { customLabelColorsStore } = useCustomLabelColors();
+    const { customSourceColorsStore } = useCustomSourceColors();
     // Missing metrics mean the image has no result for this evaluation, not a measured zero.
     const showMissingValue = $derived(
         $imageSortBy?.[0]?.source === 'evaluation_metric' &&
             sample.order_value == null &&
             sample.similarity_score == null
+    );
+    const hasBottomOverlay = $derived(Boolean(displayTextOnImage));
+    const hasRightOverlay = $derived(
+        showMissingValue || hasValueBadge(sample.order_value, sample.similarity_score)
+    );
+    const chips = $derived(
+        getImageTileChips({
+            fields: tileFields,
+            sample,
+            isSourceVisible: $isSourceVisible,
+            collectionIdToName: $collectionIdToName,
+            customColors: $customLabelColorsStore,
+            customSourceColors: $customSourceColorsStore
+        })
     );
 </script>
 
@@ -39,18 +62,14 @@
     thumbnailWidth={tileWidth}
     thumbnailHeight={tileHeight}
 />
-<SampleClassificationPills
-    {sample}
-    hasBottomOverlay={Boolean(displayTextOnImage)}
-    hasRightOverlay={showMissingValue || hasValueBadge(sample.order_value, sample.similarity_score)}
-/>
+<TileFieldChips {chips} {tileWidth} {hasBottomOverlay} {hasRightOverlay} />
 <SampleAnnotations {sample} {objectFit} outputWidth={tileWidth} outputHeight={tileHeight} />
 
 <SampleValueBadge
     {showMissingValue}
     orderValue={sample.order_value}
     similarityScore={sample.similarity_score}
-    hasBottomOverlay={Boolean(displayTextOnImage)}
+    {hasBottomOverlay}
 />
 {#if displayTextOnImage}
     <div
