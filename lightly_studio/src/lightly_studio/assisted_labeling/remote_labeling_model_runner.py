@@ -214,6 +214,17 @@ class RemoteLabelingModelRunner:
                 f"The labeling server answered a mask that is not valid: {error}"
             ) from error
 
+    def predict_batch(
+        self, images: list[ProviderImage], threshold: float
+    ) -> list[list[PredictedAnnotation]]:
+        """Send one request for each image and return the predictions in order.
+
+        Raises:
+            The same errors as `predict`.
+        """
+        # TODO(Nauryzbay, 12/2026): Send a batch in one request when the protocol allows it.
+        return [self.predict(image=image, threshold=threshold) for image in images]
+
 
 def _url(base_url: httpx.URL, path: str) -> httpx.URL:
     """Join a path of the protocol to the server address that ``connect`` checked.

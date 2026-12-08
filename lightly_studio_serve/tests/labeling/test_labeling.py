@@ -58,3 +58,14 @@ class TestLabelingModel:
     def test_predict__not_implemented(self) -> None:
         with pytest.raises(TypeError, match="predict"):
             _ModelWithoutPredict()  # type: ignore[abstract]
+
+    def test_predict_batch__default(self) -> None:
+        wide_image = PILImage.new(mode="RGB", size=(4, 2))
+        tall_image = PILImage.new(mode="RGB", size=(2, 4))
+
+        predictions = _CarDetector().predict_batch(images=[wide_image, tall_image], threshold=0.5)
+
+        assert predictions == [
+            [PredictedAnnotation(class_name="car", box=(0.0, 0.0, 4, 2), score=0.5, mask=None)],
+            [PredictedAnnotation(class_name="car", box=(0.0, 0.0, 2, 4), score=0.5, mask=None)],
+        ]

@@ -21,6 +21,8 @@ from lightly_studio.core.dataset_query.match_expression import MatchExpression
 from lightly_studio.core.dataset_query.order_by import OrderByExpression
 from lightly_studio.core.sample import Sample
 from lightly_studio.database import db_manager
+from lightly_studio.models.assisted_labeling import DEFAULT_MAX_INSTANCES, DEFAULT_MODEL_THRESHOLD
+from lightly_studio.models.auto_label import AutoLabelResult, ModelLabeler, Sam3Labeler
 from lightly_studio.models.collection import (
     CollectionCreate,
     CollectionWithoutChildrenView,
@@ -298,6 +300,98 @@ class Dataset(Generic[T], ABC):
                 "sample_count": len(sample_ids),
                 "remote": active_transport.is_remote(),
             },
+        )
+
+    def auto_label(  # noqa: PLR0913
+        self,
+        model_id: str,
+        annotation_source: str | None = None,
+        threshold: float = DEFAULT_MODEL_THRESHOLD,
+        class_names: Sequence[str] | None = None,
+        sample_ids: Sequence[UUID] | None = None,
+        relabel: bool = False,
+    ) -> AutoLabelResult:
+        """Label the images or video frames with a labeling model and save the annotations.
+
+        Register the model first with `ls.register_labeling_model` or
+        `ls.register_remote_labeling_model`. The model gets the images in batches through
+        `LabelingModel.predict_batch`. If the annotation source exists, the samples that it
+        already covers are skipped, so a second call continues a stopped run. Set `relabel` to
+        label them again.
+
+        Args:
+            model_id: The ID of the labeling model.
+            annotation_source: The annotation source of the new annotations. None uses
+                `model_id`.
+            threshold: Minimum confidence score of an annotation, from 0 to 1.
+            class_names: The annotation classes to keep. None keeps all classes.
+            sample_ids: The samples to label. None labels all samples of the dataset.
+            relabel: True labels the covered samples again and replaces their annotations in
+                the annotation source.
+
+        Returns:
+            The number of labeled, failed and skipped samples and of new annotations.
+
+        Example:
+            ```python
+            ls.register_labeling_model(model=MyDetector())
+            dataset.auto_label(model_id="my-detector", threshold=0.4)
+            ```
+        """
+        labeler = ModelLabeler(
+            model_id=model_id,
+            threshold=threshold,
+            class_names=None if class_names is None else list(class_names),
+        )
+        return active_transport.get_transport().compute.auto_label(
+            collection_id=self.collection_id,
+            labeler=labeler,
+            annotation_source=annotation_source or model_id,
+            sample_ids=sample_ids,
+            relabel=relabel,
+        )
+
+    def auto_label_with_sam3(  # noqa: PLR0913
+        self,
+        prompts: Sequence[str],
+        annotation_source: str = "sam3",
+        threshold: float = DEFAULT_MODEL_THRESHOLD,
+        max_instances: int = DEFAULT_MAX_INSTANCES,
+        boxes_only: bool = False,
+        sample_ids: Sequence[UUID] | None = None,
+        relabel: bool = False,
+    ) -> AutoLabelResult:
+        """Label the images or video frames with SAM3 text prompts and save the annotations.
+
+        SAM3 finds all instances of each prompt. The prompt is the annotation class of its
+        annotations. If the annotation source exists, the samples that it already covers are
+        skipped. Set `relabel` to label them again, for example with other prompts.
+
+        Args:
+            prompts: The text prompts, for example `["car", "person"]`.
+            annotation_source: The annotation source of the new annotations.
+            threshold: Minimum confidence score of an annotation, from 0 to 1.
+            max_instances: Maximum number of annotations for each prompt and sample.
+            boxes_only: True saves bounding boxes, False saves segmentation masks.
+            sample_ids: The samples to label. None labels all samples of the dataset.
+            relabel: True labels the covered samples again and replaces their annotations in
+                the annotation source.
+
+        Returns:
+            The number of labeled, failed and skipped samples and of new annotations.
+        """
+        labeler = Sam3Labeler(
+            prompts=list(prompts),
+            threshold=threshold,
+            max_instances=max_instances,
+            boxes_only=boxes_only,
+        )
+        return active_transport.get_transport().compute.auto_label(
+            collection_id=self.collection_id,
+            labeler=labeler,
+            annotation_source=annotation_source,
+            sample_ids=sample_ids,
+            relabel=relabel,
         )
 
     @contextlib.contextmanager

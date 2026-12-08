@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import functools
 from concurrent.futures import ThreadPoolExecutor
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
@@ -20,7 +21,10 @@ from lightly_studio.assisted_labeling import (
 from lightly_studio.assisted_labeling.provider import ProviderImage
 from lightly_studio.assisted_labeling.remote_runner_cache import RemoteLabelingModelConfig
 from lightly_studio.database import db_manager
+from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
+from lightly_studio.jobs import auto_label_job, job_runner
+from lightly_studio.jobs.job_runner import JobRunner
 from lightly_studio.models.assisted_labeling import (
     AssistedLabelingStatusView,
     InstancesAnnotationRequest,
@@ -32,8 +36,10 @@ from lightly_studio.models.assisted_labeling import (
     ModelAnnotationRequest,
     ModelAnnotationResponse,
 )
+from lightly_studio.models.auto_label import AutoLabelEstimate, AutoLabelJobView
+from lightly_studio.models.auto_label_request import AutoLabelRequest
 from lightly_studio.resolvers import collection_resolver, labeling_model_resolver
-from lightly_studio.services import assisted_labeling_service
+from lightly_studio.services import assisted_labeling_service, auto_label_service
 from lightly_studio.utils import executor
 
 assisted_labeling_router = APIRouter(prefix="/annotate", tags=["annotate"])
@@ -122,6 +128,36 @@ async def create_model_annotation_preview(
     return await asyncio.get_running_loop().run_in_executor(
         _get_model_executor(), functools.partial(_create_model_preview, request=request)
     )
+
+
+@assisted_labeling_router.post(
+    "/auto_label/estimate",
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
+)
+def estimate_auto_label(session: SessionDep, request: AutoLabelRequest) -> AutoLabelEstimate:
+    """Returns the number of samples that an auto-labeling request labels and skips."""
+    return auto_label_service.estimate_auto_label(session=session, request=request)
+
+
+@assisted_labeling_router.post(
+    "/auto_label",
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
+)
+def start_auto_label(
+    session: SessionDep,
+    request: AutoLabelRequest,
+    runner: Annotated[JobRunner, Depends(job_runner.get_job_runner)],
+) -> AutoLabelJobView:
+    """Starts a background job that labels the matching samples and saves the annotations.
+
+    Get the progress and the result from `GET /api/v1/jobs/{job_id}`.
+    """
+    # The estimate fails fast for a missing collection or a filter that does not fit
+    auto_label_service.estimate_auto_label(session=session, request=request)
+    job_id = runner.submit(
+        job_name=auto_label_job.AUTO_LABEL_JOB_NAME, job_input=request.model_dump(mode="json")
+    )
+    return AutoLabelJobView(job_id=job_id)
 
 
 def _get_provider_executor() -> ThreadPoolExecutor:

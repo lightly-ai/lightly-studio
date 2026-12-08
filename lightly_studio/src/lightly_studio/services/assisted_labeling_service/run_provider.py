@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 OPERATION_INTERACTIVE = "segment_interactive"
 OPERATION_INSTANCES = "segment_instances"
+OPERATION_AUTO_LABEL = "segment_auto_label"
 
 
 def segment(  # noqa: PLR0913
@@ -31,6 +32,7 @@ def segment(  # noqa: PLR0913
     operation: str,
     collection_id: uuid.UUID,
     user_email: str | None,
+    mode: usage_reporter.UsageMode = usage_reporter.UsageMode.REALTIME,
 ) -> list[Prediction]:
     """Returns the predictions of the provider for the image and the prompt.
 
@@ -41,9 +43,10 @@ def segment(  # noqa: PLR0913
         provider: The provider to call.
         image: The image to segment.
         prompt: The prompts for the image.
-        operation: `OPERATION_INTERACTIVE` or `OPERATION_INSTANCES`.
+        operation: `OPERATION_INTERACTIVE`, `OPERATION_INSTANCES` or `OPERATION_AUTO_LABEL`.
         collection_id: Collection of the image, for the usage report.
         user_email: Email of the user who triggered the call, if known.
+        mode: `UsageMode.BATCH` if a background job makes the call.
 
     Raises:
         ProviderUnavailableError: If the provider is not configured.
@@ -71,7 +74,7 @@ def segment(  # noqa: PLR0913
                 user_email=user_email,
                 service=usage_reporter.UsageService.AUTOLABELING,
                 operation=operation,
-                mode=usage_reporter.UsageMode.REALTIME,
+                mode=mode,
                 vendor=provider.vendor,
                 model=provider.model,
                 # The vendor bills per request, failed or not
