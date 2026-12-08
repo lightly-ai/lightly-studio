@@ -88,14 +88,11 @@ export const getAnnotationTileChips = ({
 
 type FieldChipsHandler = (key: string, context: ImageTileChipContext) => TileChip[];
 
-const countClasses = (annotations: ImageView['annotations']): Map<string, number> => {
-    const counts = new Map<string, number>();
-    for (const annotation of annotations) {
-        const name = annotation.annotation_label.annotation_label_name;
-        counts.set(name, (counts.get(name) ?? 0) + 1);
-    }
-    return counts;
-};
+const countClasses = (annotations: ImageView['annotations']): Map<string, number> =>
+    annotations.reduce((counts, { annotation_label }) => {
+        const name = annotation_label.annotation_label_name;
+        return counts.set(name, (counts.get(name) ?? 0) + 1);
+    }, new Map<string, number>());
 
 const classText = (name: string, count: number): string => (count > 1 ? `${name} ×${count}` : name);
 
@@ -183,9 +180,9 @@ const tagChip = (tag: TileTag): TileChip => ({
 });
 
 const metadataChips = (key: string, metadata: ImageView['metadata_dict']): TileChip[] => {
-    const data = metadata?.data ?? {};
-    if (!Object.hasOwn(data, key) || data[key] == null) return [];
-    const text = formatMetadataValue(data[key]);
+    const metadataValues = metadata?.data ?? {};
+    if (!Object.hasOwn(metadataValues, key) || metadataValues[key] == null) return [];
+    const text = formatMetadataValue(metadataValues[key]);
     return [
         { id: metadataTileField(key), kind: 'metadata', label: key, text, title: `${key}: ${text}` }
     ];

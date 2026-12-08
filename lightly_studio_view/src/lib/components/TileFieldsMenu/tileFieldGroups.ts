@@ -98,11 +98,11 @@ export const getImageTileFieldGroups = ({
 };
 
 /**
- * The images grid shows no fields until the user picks some. Its groups depend on the collection, so
- * getImageTileFieldGroups builds them.
+ * The images grid shows the classifications until the user picks fields, as tiles did before. Its
+ * groups depend on the collection, so getImageTileFieldGroups builds them.
  */
 export const IMAGE_TILE_FIELD_GRID: Pick<TileFieldGrid, 'defaultFieldIds'> = {
-    defaultFieldIds: []
+    defaultFieldIds: [TILE_FIELD_CLASSIFICATIONS]
 };
 
 export const ANNOTATION_TILE_FIELD_GRID: TileFieldGrid = {

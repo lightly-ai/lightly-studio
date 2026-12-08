@@ -43,11 +43,13 @@ export const sourceTileField = (sourceId: string): TileFieldId =>
 export const metadataTileField = (key: string): TileFieldId =>
     `${TILE_FIELD_PREFIX.metadata}:${key}`;
 
-/** Whether a value, for example one read from localStorage, is a known tile field id. */
+/** Whether a value, for example one read from localStorage, is a known tile field id with its key. */
 export const isTileFieldId = (value: unknown): value is TileFieldId =>
     typeof value === 'string' &&
     (FIELD_IDS_WITHOUT_KEY.includes(value) ||
-        Object.values(TILE_FIELD_PREFIX).some((prefix) => value.startsWith(`${prefix}:`)));
+        Object.values(TILE_FIELD_PREFIX).some(
+            (prefix) => value.startsWith(`${prefix}:`) && value.length > prefix.length + 1
+        ));
 
 interface ParsedTileField {
     /** The text before the first colon, or the whole id when it has no colon. */
