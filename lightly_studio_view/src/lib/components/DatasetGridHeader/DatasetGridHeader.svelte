@@ -8,6 +8,8 @@
     } from '$lib/components';
     import GridHeaderSelectAllButton from '$lib/components/GridHeaderSelectAllButton/GridHeaderSelectAllButton.svelte';
     import {
+        ANNOTATION_TILE_FIELD_GRID,
+        annotationTileFieldsKey,
         ImageTileFieldsMenu,
         MCAP_TILE_FIELD_GRID,
         TileFieldsMenu
@@ -78,6 +80,11 @@
         {:else if isVideos}
             <VideoOrderBy {collectionId} />
         {:else if isAnnotations}
+            <TileFieldsMenu
+                collectionId={annotationTileFieldsKey(collectionId)}
+                grid={ANNOTATION_TILE_FIELD_GRID}
+                {compact}
+            />
             <AnnotationOrderBy {collectionId} datasetId={collectionDatasetId} />
         {:else if isMcapSequences}
             <TileFieldsMenu {collectionId} grid={MCAP_TILE_FIELD_GRID} {compact} />
