@@ -26,6 +26,9 @@ vi.mock('./fetchSampleIdsForVideoFrames', () => ({
 vi.mock('./fetchSampleIdsForAnnotations', () => ({
     fetchSampleIdsForAnnotations: vi.fn(() => Promise.resolve(fetchState.ids))
 }));
+vi.mock('./fetchSampleIdsForMcapSequences', () => ({
+    fetchSampleIdsForMcapSequences: vi.fn(() => Promise.resolve(fetchState.ids))
+}));
 
 // Filter hooks are mocked with writable stores the tests drive directly; `getFrameFilter`
 // is identity so the store value is the filter.
@@ -59,11 +62,13 @@ import { useSelectAll } from './useSelectAll';
 import { fetchSampleIdsForImages } from './fetchSampleIdsForImages';
 import { fetchSampleIdsForVideos } from './fetchSampleIdsForVideos';
 import { fetchSampleIdsForAnnotations } from './fetchSampleIdsForAnnotations';
+import { fetchSampleIdsForMcapSequences } from './fetchSampleIdsForMcapSequences';
 import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
 import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
 import { useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
 import { useFramesFilter } from '$lib/hooks/useFramesFilter/useFramesFilter';
 import { useSelectedAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
+import { useMcapSequenceFilters } from '$lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters';
 import {
     clearAnnotationPlotSelection,
     useAnnotationPlotSelection
@@ -145,6 +150,21 @@ describe('useSelectAll', () => {
         await useSelectAll(collectionId, 'video_frames').handleSelectAll();
 
         expect(sampleSnapshot()).toEqual({ filter: frameFilter, size: 3 });
+    });
+
+    it('uses the MCAP sequence filter for selection and the bulk action snapshot', async () => {
+        const { setCollectionId, updateTagIds } = useMcapSequenceFilters();
+        setCollectionId(collectionId);
+        updateTagIds(['tag-1']);
+        const mcapFilter = { filter_type: 'mcap_sequence', sample_filter: { tag_ids: ['tag-1'] } };
+
+        await useSelectAll(collectionId, 'mcap_sequences').handleSelectAll();
+
+        expect(fetchSampleIdsForMcapSequences).toHaveBeenCalledWith(collectionId, mcapFilter);
+        expect(get(storage.getSelectedSampleIds(collectionId))).toEqual(
+            new Set(['s1', 's2', 's3'])
+        );
+        expect(sampleSnapshot()).toEqual({ filter: mcapFilter, size: 3 });
     });
 
     it('records the snapshot into the annotation store for the annotations grid', async () => {

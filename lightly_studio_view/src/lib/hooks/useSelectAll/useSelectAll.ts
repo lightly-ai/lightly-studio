@@ -9,10 +9,12 @@ import { useFramesFilter } from '$lib/hooks/useFramesFilter/useFramesFilter';
 import { getFrameFilter } from '$lib/hooks/useFramesFilter/frameFilter';
 import { useSelectedAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
 import { useAnnotationPlotSelection } from '$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations';
+import { useMcapSequenceFilters } from '$lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters';
 import { fetchSampleIdsForImages } from './fetchSampleIdsForImages';
 import { fetchSampleIdsForVideos } from './fetchSampleIdsForVideos';
 import { fetchSampleIdsForVideoFrames } from './fetchSampleIdsForVideoFrames';
 import { fetchSampleIdsForAnnotations } from './fetchSampleIdsForAnnotations';
+import { fetchSampleIdsForMcapSequences } from './fetchSampleIdsForMcapSequences';
 
 type SnapshotFilter = TagByFilterBody['filter'];
 
@@ -21,7 +23,8 @@ const GRID_FILTER_TYPE = {
     images: 'image',
     videos: 'video',
     video_frames: 'video_frame',
-    annotations: 'annotations'
+    annotations: 'annotations',
+    mcap_sequences: 'mcap_sequence'
 } as const satisfies Partial<Record<GridType, SnapshotFilter['filter_type']>>;
 
 export function useSelectAll(collectionId: string, gridType: GridType) {
@@ -38,8 +41,26 @@ export function useSelectAll(collectionId: string, gridType: GridType) {
     const { filterParams: frameFilterParams } = useFramesFilter();
     const { annotationFilter } = useSelectedAnnotationsFilter(collectionId);
     const { annotationPlotRegion, annotationPlotPickedSampleIds } = useAnnotationPlotSelection();
+    const { mcapSequenceFilter } = useMcapSequenceFilters();
 
     let isLoading = false;
+
+    // A lasso is geometry; the backend resolves it to sample ids when fetching /
+    // tagging, so select-all carries the region, not a list. Picks are a list.
+    const getAnnotationFilterWithPlotSelection = () => {
+        const plotRegion = get(annotationPlotRegion);
+        const pickedSampleIds = get(annotationPlotPickedSampleIds);
+        const hasPickedSampleIds = pickedSampleIds.length > 0;
+        if (plotRegion === null && !hasPickedSampleIds) {
+            return get(annotationFilter);
+        }
+        return {
+            ...get(annotationFilter),
+            filter_type: GRID_FILTER_TYPE.annotations,
+            embedding_region: plotRegion ?? undefined,
+            sample_ids: hasPickedSampleIds ? pickedSampleIds : undefined
+        };
+    };
 
     /**
      * Resolve this grid's filter once, returning both the ID fetch and the filter to snapshot. The
@@ -81,22 +102,17 @@ export function useSelectAll(collectionId: string, gridType: GridType) {
                 };
             }
             case 'annotations': {
-                // A lasso is geometry; the backend resolves it to sample ids when fetching /
-                // tagging, so select-all carries the region, not a list. Picks are a list.
-                const plotRegion = get(annotationPlotRegion);
-                const pickedSampleIds = get(annotationPlotPickedSampleIds);
-                const filter =
-                    plotRegion !== null || pickedSampleIds.length > 0
-                        ? {
-                              ...get(annotationFilter),
-                              filter_type: GRID_FILTER_TYPE.annotations,
-                              embedding_region: plotRegion ?? undefined,
-                              sample_ids: pickedSampleIds.length > 0 ? pickedSampleIds : undefined
-                          }
-                        : get(annotationFilter);
+                const filter = getAnnotationFilterWithPlotSelection();
                 return {
                     snapshotFilter: { ...filter, filter_type: GRID_FILTER_TYPE.annotations },
                     fetchIds: () => fetchSampleIdsForAnnotations(collectionId, filter)
+                };
+            }
+            case 'mcap_sequences': {
+                const filter = get(mcapSequenceFilter);
+                return {
+                    snapshotFilter: { ...filter, filter_type: GRID_FILTER_TYPE.mcap_sequences },
+                    fetchIds: () => fetchSampleIdsForMcapSequences(collectionId, filter)
                 };
             }
             default:

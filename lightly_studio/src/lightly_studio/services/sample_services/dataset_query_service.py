@@ -14,6 +14,7 @@ from sqlmodel.sql.expression import SelectOfScalar
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
 from lightly_studio.core.dataset_query.match_expression import MatchExpression
 from lightly_studio.core.dataset_query.order_by import OrderByExpression, OrderByField
+from lightly_studio.core.dataset_query.video_sample_field import VideoSampleField
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.group import GroupTable
 from lightly_studio.models.image import ImageTable
@@ -70,9 +71,10 @@ def get_images(session: Session, collection_id: UUID, query: SqlSampleQuery) -> 
 
 
 def get_videos(session: Session, collection_id: UUID, query: SqlSampleQuery) -> list[VideoTable]:
-    """Get the videos of a collection that match a query. Without an order, any order is used."""
+    """Get the videos of a collection that match a query. The default order is by creation."""
+    order_by = query.order_by or [OrderByField(VideoSampleField.created_at)]
     statement = _select(table=VideoTable, collection_id=collection_id)
-    return _get(session=session, statement=statement, query=query)
+    return _get(session=session, statement=statement, query=replace(query, order_by=order_by))
 
 
 def _get_groups(session: Session, collection_id: UUID, query: SqlSampleQuery) -> list[GroupTable]:
@@ -86,7 +88,9 @@ def _get_video_frames(
     statement = _select(table=VideoFrameTable, collection_id=collection_id)
     if not query.order_by:
         statement = statement.join(VideoFrameTable.video).order_by(
-            col(VideoTable.file_path_abs), col(VideoFrameTable.frame_number)
+            col(VideoTable.file_path_abs),
+            col(VideoFrameTable.frame_number),
+            col(SampleTable.sample_id),
         )
     return _get(session=session, statement=statement, query=query)
 

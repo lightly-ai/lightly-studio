@@ -21,6 +21,7 @@ from lightly_studio.core.mcap import (
 )
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
 from lightly_studio.core.mcap.group_dataset import McapGroupDataset
+from lightly_studio.core.mcap.matching import MatchFunction
 from lightly_studio.core.mcap.recording import Recording
 from lightly_studio.core.mcap.sequence import McapSequence
 from lightly_studio.database import db_manager
@@ -212,7 +213,7 @@ class McapDataset:
         path: PathLike,
         sync_component: str,
         components: Sequence[McapComponentSpec],
-        max_pairing_diff_ns: int = add_mcaps.DEFAULT_MAX_PAIRING_DIFF_NS,
+        sync_rule: MatchFunction = add_mcaps.DEFAULT_SYNC_RULE,
         limit: int | None = None,
         reference_frame_ids: Sequence[str] | None = None,
         embed: bool = True,
@@ -220,9 +221,9 @@ class McapDataset:
         """Index every `.mcap` recording under a path into the dataset.
 
         One recording becomes one sequence of groups. Every message of the sync
-        component is a tick, and each other component is paired with its latest message at
-        or before the tick. A message after the tick is never used. A component that
-        cannot be paired to a tick is left out of that group:
+        component is a tick, and `sync_rule` selects the message of each other component
+        for the tick. A component that cannot be paired to a tick is left out of that
+        group:
 
         ```python
         dataset.add_mcaps_from_path(
@@ -246,8 +247,11 @@ class McapDataset:
                 working directory changes.
             sync_component: The name of the component whose messages are the ticks.
             components: The specs the recordings are read through.
-            max_pairing_diff_ns: The largest time difference that still pairs a
-                component with an anchor tick.
+            sync_rule: Selects the message of each component that pairs with a tick.
+                By default, the latest message at or before the tick, at most 50 ms
+                earlier. Use `ls.matching.latest_at_or_before(max_diff_ns=...)` for a
+                different limit, or `ls.matching.closest(max_diff_ns=...)` to also pair
+                a message captured after the tick.
             limit: Maximum number of recordings to index. By default, all are indexed.
             reference_frame_ids: The coordinate frames shown in the viewer, in menu
                 order. The first is the default. Each id is the frame string from the
@@ -269,7 +273,7 @@ class McapDataset:
             path=str(path),
             sync_component=sync_component,
             components=components,
-            max_pairing_diff_ns=max_pairing_diff_ns,
+            sync_rule=sync_rule,
             limit=limit,
             reference_frame_ids=reference_frame_ids,
             embed=embed,

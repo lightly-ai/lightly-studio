@@ -5,11 +5,13 @@ interface EgoPositionKey {
     egoFrameId: string;
 }
 
+interface PreviousQueryKey {
+    path?: { dataset_id?: string; sequence_id?: string };
+    query?: { target_frame_id?: string; ego_frame_id?: string };
+}
+
 interface PreviousQuery {
-    queryKey: readonly {
-        path?: { dataset_id?: string; sequence_id?: string };
-        query?: { target_frame_id?: string; ego_frame_id?: string };
-    }[];
+    queryKey: readonly PreviousQueryKey[];
 }
 
 /**
@@ -22,11 +24,23 @@ export function keepPreviousTickPosition<T>(
     key: EgoPositionKey
 ): T | undefined {
     const previousKey = previousQuery?.queryKey[0];
-    const isSameSequence =
-        previousKey?.path?.dataset_id === key.datasetId &&
-        previousKey?.path?.sequence_id === key.sequenceId;
-    const isSameFrames =
-        previousKey?.query?.target_frame_id === key.referenceFrameId &&
-        previousKey?.query?.ego_frame_id === key.egoFrameId;
-    return isSameSequence && isSameFrames ? previous : undefined;
+    const isSameSequenceAndFrames =
+        isSameSequence(previousKey?.path, key) && isSameFrames(previousKey?.query, key);
+    return isSameSequenceAndFrames ? previous : undefined;
+}
+
+function isSameSequence(
+    path: PreviousQueryKey['path'],
+    key: Pick<EgoPositionKey, 'datasetId' | 'sequenceId'>
+): boolean {
+    return path?.dataset_id === key.datasetId && path?.sequence_id === key.sequenceId;
+}
+
+function isSameFrames(
+    query: PreviousQueryKey['query'],
+    key: Pick<EgoPositionKey, 'referenceFrameId' | 'egoFrameId'>
+): boolean {
+    return (
+        query?.target_frame_id === key.referenceFrameId && query?.ego_frame_id === key.egoFrameId
+    );
 }

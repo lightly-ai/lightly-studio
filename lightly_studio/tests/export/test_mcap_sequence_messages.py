@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from lightly_studio.core.mcap import add_labels, add_mcaps
+from lightly_studio.core.mcap import add_labels, add_mcaps, matching
 from lightly_studio.core.mcap.mcap_dataset import McapDataset
 from lightly_studio.core.mcap.type_definitions import FrameTags, SceneUpdateLabels
 from lightly_studio.database import db_manager
@@ -339,7 +339,7 @@ def test_build_sequence_messages__log_time_falls_back_to_sweep_timestamp(
         mcap_path=str(mcap_path),
         sync_component="front",
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
     )
     sequence = dataset.get_sequences()[0]
     sweep_timestamp_ns = helpers.VIDEO_LOG_TIMES_NS[0]
