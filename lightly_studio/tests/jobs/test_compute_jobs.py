@@ -9,13 +9,15 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.database import db_manager
+from lightly_studio.errors import TagNotFoundError
 from lightly_studio.jobs import compute_jobs
-from lightly_studio.resolvers import metadata_resolver
+from lightly_studio.resolvers import metadata_resolver, tag_resolver
 from tests.helpers_resolvers import (
     ImageStub,
     create_collection,
     create_embedding_model,
     create_samples_with_embeddings,
+    create_tag,
 )
 
 
@@ -39,6 +41,44 @@ def test_compute_typicality(job_session: Session) -> None:
     assert result is None
     values = _metadata_values(session=job_session, sample_ids=sample_ids, key="my_typicality")
     assert values == pytest.approx([0.3225063, 0.4222289, 0.3853082])
+
+
+def test_compute_similarity(job_session: Session) -> None:
+    collection_id, sample_ids = _create_samples_with_embeddings(
+        session=job_session, embeddings=[[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 1.0, 1.0]]
+    )
+    query_tag = create_tag(session=job_session, collection_id=collection_id, tag_name="query")
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=job_session, tag_id=query_tag.tag_id, sample_ids=[sample_ids[0]]
+    )
+
+    result = compute_jobs.compute_similarity(
+        job_input={
+            "collection_id": str(collection_id),
+            "query_tag_name": "query",
+            "metadata_name": "my_similarity",
+        },
+        _report_progress=_no_progress,
+    )
+
+    assert result == "my_similarity"
+    values = _metadata_values(session=job_session, sample_ids=sample_ids, key="my_similarity")
+    # The first sample is the query sample, so its similarity is the maximum.
+    assert values[0] == 1.0
+    assert values[1] == pytest.approx(0.2596374)
+    assert values[2] == pytest.approx(0.1917562)
+
+
+def test_compute_similarity__unknown_tag(job_session: Session) -> None:
+    collection_id, _ = _create_samples_with_embeddings(
+        session=job_session, embeddings=[[1.0, 0.0, 0.0]]
+    )
+
+    with pytest.raises(TagNotFoundError, match=r"^Query tag not found$"):
+        compute_jobs.compute_similarity(
+            job_input={"collection_id": str(collection_id), "query_tag_name": "unknown"},
+            _report_progress=_no_progress,
+        )
 
 
 def _no_progress(current: int, total: int) -> None:
