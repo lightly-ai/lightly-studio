@@ -2,13 +2,12 @@
     import { GridItem } from '$lib/components/GridItem';
     import { TileFieldChips, type TileChip } from './index';
 
-    let {
-        chips,
-        onSelect
-    }: {
+    interface Props {
         chips: TileChip[];
         onSelect: (event: MouseEvent | KeyboardEvent) => void;
-    } = $props();
+    }
+
+    let { chips, onSelect }: Props = $props();
 </script>
 
 <GridItem {onSelect}>
