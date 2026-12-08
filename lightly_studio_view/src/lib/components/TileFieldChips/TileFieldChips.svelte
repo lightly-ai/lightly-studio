@@ -58,13 +58,14 @@
             <TileFieldChip {chip} {size} />
         {/each}
         {#if hiddenChips.length > 0}
-            <!-- Takes the pointer for the tooltip only. Clicks and drags reach the tile. -->
+            <!-- Takes the pointer and the keyboard focus for the tooltip only. Clicks and drags reach the tile. -->
             <Tooltip
                 content={hiddenChips.map((chip) => chip.title).join('\n')}
                 position="top"
                 class="whitespace-pre-line"
                 triggerClass="pointer-events-auto shrink-0"
                 noTriggerRole
+                triggerTabIndex={0}
             >
                 <TileFieldChip chip={{ kind: 'more', text: `+${hiddenChips.length}` }} {size} />
             </Tooltip>
