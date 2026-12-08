@@ -4,10 +4,47 @@ One row per dynamic transform edge (child -> parent, ROS ``TransformStamped``) a
 capture time. The same parent and child repeat as the pose changes.
 """
 
+from typing import NamedTuple
 from uuid import UUID, uuid4
 
 from sqlalchemy import BigInteger, Index
 from sqlmodel import Field, SQLModel
+
+
+class DynamicTransformEdge(NamedTuple):
+    """The edge fields of one dynamic transform row.
+
+    A sequence can have tens of thousands of edges. A tuple is much faster to build
+    than a model object, so the resolvers return the rows as this type.
+    """
+
+    parent: str
+    child: str
+    timestamp_ns: int
+    qx: float
+    qy: float
+    qz: float
+    qw: float
+    tx: float
+    ty: float
+    tz: float
+
+
+class DynamicTransformCoverage(SQLModel):
+    """The capture times of one dynamic edge (parent, child) in a time range."""
+
+    parent: str
+    """Parent frame name."""
+    child: str
+    """Child frame name."""
+    first_timestamp_ns: int
+    """The first capture time of the edge in the range."""
+    last_timestamp_ns: int
+    """The last capture time of the edge in the range."""
+    gap_starts_ns: list[int]
+    """The capture times that the next capture time follows after a gap, sorted."""
+    gap_ends_ns: list[int]
+    """The capture times that end the gaps, in the order of ``gap_starts_ns``."""
 
 
 class DynamicTransformBase(SQLModel):
