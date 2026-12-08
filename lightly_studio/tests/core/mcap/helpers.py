@@ -10,12 +10,14 @@ import io
 import json
 import struct
 from collections.abc import Sequence
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
 import av
 import numpy as np
 from av import VideoStream
+from av.video.codeccontext import VideoCodecContext
 from mcap.writer import Writer as RawWriter
 from mcap_ros2.writer import Writer
 from PIL import Image
@@ -40,6 +42,13 @@ VIDEO_KEYFRAME_LOG_TIMES_NS = (1_000_000_000, 1_200_000_000)
 LIDAR_LOG_TIMES_NS = (1_050_000_000, 1_250_000_000)
 CAMERA_INFO_LOG_TIME_NS = 1_000_000_000
 STATIC_TRANSFORM_LOG_TIME_NS = 900_000_000
+
+# The AV1 OBU types, and the header bit that says an OBU size follows the header.
+AV1_OBU_SEQUENCE_HEADER = 1
+AV1_OBU_TEMPORAL_DELIMITER = 2
+AV1_OBU_FRAME_HEADER = 3
+AV1_OBU_FRAME = 6
+_AV1_OBU_HAS_SIZE_FIELD = 0b10
 
 CAMERA_MATRIX = (600.0, 0.0, 320.0, 0.0, 600.0, 240.0, 0.0, 0.0, 1.0)
 IMAGE_WIDTH = 640
@@ -607,6 +616,71 @@ def h264_keyframe(payload: bytes = b"\x00\x01\x02") -> bytes:
 def h264_delta_frame(payload: bytes = b"\x00\x01\x02") -> bytes:
     """Returns an Annex B H.264 frame holding a non-IDR picture."""
     return b"\x00\x00\x00\x01\x41" + payload
+
+
+def av1_keyframe(sequence_header: bytes = b"\x00\x00\x00") -> bytes:
+    """Returns an AV1 temporal unit with a sequence header and a shown key frame.
+
+    Args:
+        sequence_header: The payload of the sequence header OBU. Its first byte holds
+            the `reduced_still_picture_header` flag in bit 3.
+    """
+    return av1_temporal_unit(
+        obus=[(AV1_OBU_SEQUENCE_HEADER, sequence_header), (AV1_OBU_FRAME, b"\x10\x00")]
+    )
+
+
+def av1_delta_frame() -> bytes:
+    """Returns an AV1 temporal unit with a sequence header and a shown inter frame."""
+    return av1_temporal_unit(
+        obus=[(AV1_OBU_SEQUENCE_HEADER, b"\x00\x00\x00"), (AV1_OBU_FRAME, b"\x30\x00")]
+    )
+
+
+def av1_temporal_unit(obus: Sequence[tuple[int, bytes]]) -> bytes:
+    """Returns a temporal delimiter and the OBUs in the low overhead bitstream format.
+
+    Args:
+        obus: The type and the payload of each OBU after the temporal delimiter. A
+            payload must be shorter than 128 bytes.
+    """
+    temporal_unit = bytes([AV1_OBU_TEMPORAL_DELIMITER << 3 | _AV1_OBU_HAS_SIZE_FIELD, 0])
+    for obu_type, payload in obus:
+        header = obu_type << 3 | _AV1_OBU_HAS_SIZE_FIELD
+        temporal_unit += bytes([header, len(payload)]) + payload
+    return temporal_unit
+
+
+def av1_access_units(gray_levels: Sequence[int], width: int = 64, height: int = 64) -> list[bytes]:
+    """Encodes one solid gray frame per gray level as real, decodable AV1.
+
+    The first frame is a keyframe and the others are inter frames. The stream uses low
+    delay prediction, so the decoder outputs each frame as soon as it gets its temporal
+    unit. SVT-AV1 needs a frame size of at least 64x64 pixels.
+
+    Args:
+        gray_levels: The gray level (0-255) of each frame.
+        width: The frame width in pixels.
+        height: The frame height in pixels.
+
+    Returns:
+        One temporal unit per frame, in decoding order.
+    """
+    encoder = av.CodecContext.create("libsvtav1", "w")
+    assert isinstance(encoder, VideoCodecContext)
+    encoder.width = width
+    encoder.height = height
+    encoder.pix_fmt = "yuv420p"
+    encoder.time_base = Fraction(1, 25)
+    encoder.options = {"preset": "12", "svtav1-params": "lookahead=0:pred-struct=1"}
+    access_units: list[bytes] = []
+    for pts, gray_level in enumerate(gray_levels):
+        pixels = np.full((height, width, 3), gray_level, dtype=np.uint8)
+        frame = av.VideoFrame.from_ndarray(pixels, format="rgb24").reformat(format="yuv420p")
+        frame.pts = pts
+        access_units.extend(bytes(packet) for packet in encoder.encode(frame))
+    access_units.extend(bytes(packet) for packet in encoder.encode(None))
+    return access_units
 
 
 def h264_access_units(gray_levels: Sequence[int], width: int = 16, height: int = 16) -> list[bytes]:

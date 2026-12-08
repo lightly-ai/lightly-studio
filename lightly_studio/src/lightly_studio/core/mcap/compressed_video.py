@@ -1,7 +1,8 @@
 """Decoding displayable frames from compressed video messages.
 
 Handles `foxglove_msgs/msg/CompressedVideo` (and the equivalent Foxglove schema),
-which carry Annex B H.264 or H.265 bitstreams. A single message may be a keyframe or
+which carry Annex B H.264 or H.265 bitstreams, or AV1 bitstreams in the low overhead
+bitstream format. A single message may be a keyframe or
 a delta frame. A delta frame can only be decoded after the frames it depends on, so
 `VideoDecoder` is fed every message from the preceding keyframe up to the target
 frame, e.g. as read by `McapFileReader.get_decoded_messages_in_range`.
@@ -30,8 +31,8 @@ JPEG_QUALITY = 85
 class VideoDecoder:
     """Decodes the messages of one video channel in order, starting at a keyframe.
 
-    The codec uses slice threading with one thread, so each picture is emitted as
-    its access unit is fed. The decoder keeps that state. A later call continues
+    The codec uses one thread, so each picture is emitted as its access unit is
+    fed. The decoder keeps that state. A later call continues
     with the next message instead of decoding from the keyframe again.
 
     Attributes:
@@ -104,7 +105,7 @@ class VideoDecoder:
 
         Args:
             decoded_message: A decoded compressed video message with `data` (bytes,
-                Annex B) and `format` (str, e.g. ``"h265"``) fields.
+                one access unit) and `format` (str, e.g. ``"h265"``) fields.
             log_time_ns: The log time of the message. Must be later than the log
                 time of the last message.
             retain_log_time_ns: The earliest picture log time to keep. Defaults to
@@ -114,8 +115,8 @@ class VideoDecoder:
             ValueError: If the decoder was flushed, or `log_time_ns` is not later
                 than the log time of the last message.
             McapAccessError: If the message fields are missing, the video format is
-                not supported (not H.264 or H.265), or PyAV cannot decode the payload.
-                The decoder cannot decode further after PyAV fails.
+                not supported (not H.264, H.265, or AV1), or PyAV cannot decode the
+                payload. The decoder cannot decode further after PyAV fails.
         """
         if self._is_flushed:
             raise ValueError("Cannot decode with a flushed decoder.")
@@ -129,7 +130,7 @@ class VideoDecoder:
             self._codec_name = _codec_name(video_format=video_format)
             self._codec = _open_decoder(codec_name=self._codec_name)
         retain_from_ns = log_time_ns if retain_log_time_ns is None else retain_log_time_ns
-        # Each MCAP message is one complete Annex B access unit, so wrap it directly
+        # Each MCAP message is one complete access unit, so wrap it directly
         # as a packet rather than using codec.parse(), which buffers across calls and
         # returns nothing for a single isolated payload. The packet time identifies
         # the picture of each message.
@@ -202,7 +203,7 @@ def from_decoded_message(
 
     Args:
         decoded_message: A decoded compressed video message with `data` (bytes,
-            Annex B) and `format` (str, e.g. ``"h265"``) fields.
+            one access unit) and `format` (str, e.g. ``"h265"``) fields.
         width: If set, resize the output to this width in pixels. Aspect ratio is
             preserved when only one of `width` / `height` is given.
         height: If set, resize the output to this height in pixels. Aspect ratio is
@@ -214,7 +215,7 @@ def from_decoded_message(
 
     Raises:
         McapAccessError: If the message fields are missing, the video format is not
-            supported (not H.264 or H.265), or PyAV cannot decode the payload.
+            supported (not H.264, H.265, or AV1), or PyAV cannot decode the payload.
     """
     frame = _decode_single_message(decoded_message=decoded_message)
     return to_jpeg(frame=frame, width=width, height=height, quality=quality)
@@ -232,7 +233,7 @@ def to_image(
 
     Args:
         decoded_message: A decoded compressed video message with `data` (bytes,
-            Annex B) and `format` (str, e.g. ``"h265"``) fields.
+            one access unit) and `format` (str, e.g. ``"h265"``) fields.
         width: If set, resize the output to this width in pixels. Aspect ratio is
             preserved when only one of `width` / `height` is given.
         height: If set, resize the output to this height in pixels. Aspect ratio is
@@ -244,7 +245,7 @@ def to_image(
 
     Raises:
         McapAccessError: If the message fields are missing, the video format is not
-            supported (not H.264 or H.265), or PyAV cannot decode the payload.
+            supported (not H.264, H.265, or AV1), or PyAV cannot decode the payload.
     """
     frame = _decode_single_message(decoded_message=decoded_message)
     picture = _scaled_rgb_frame(frame=frame, width=width, height=height)
@@ -292,7 +293,7 @@ def _decode_single_message(decoded_message: Any) -> VideoFrame:
 
     Raises:
         McapAccessError: If the message fields are missing, the video format is not
-            supported (not H.264 or H.265), or PyAV cannot decode the payload.
+            supported (not H.264, H.265, or AV1), or PyAV cannot decode the payload.
     """
     decoder = VideoDecoder(keyframe_log_time_ns=0)
     decoder.decode(decoded_message=decoded_message, log_time_ns=0)
@@ -307,8 +308,9 @@ def _open_decoder(codec_name: str) -> CodecContext:
     """Opens a decoder that emits each picture as its access unit is fed.
 
     Frame threading delays output by several access units, which forces a flush
-    to see the picture and drops the reference frames. Slice threading with one
-    thread emits each picture as its access unit is fed.
+    to see the picture and drops the reference frames. One thread emits each picture
+    as its access unit is fed. dav1d ignores the thread type and needs the single
+    thread.
     """
     codec = av.CodecContext.create(codec_name, "r")
     codec.thread_type = ThreadType.SLICE
@@ -331,7 +333,7 @@ def _retain_frames(
 
 
 def _payload(decoded_message: Any) -> tuple[bytes, str]:
-    """Returns the Annex B data and the format string of a compressed video message.
+    """Returns the access unit and the format string of a compressed video message.
 
     Raises:
         McapAccessError: If a field is missing or has the wrong type.
@@ -353,17 +355,21 @@ def _payload(decoded_message: Any) -> tuple[bytes, str]:
 def _codec_name(video_format: str) -> str:
     """Returns the libav codec name for a recorded format string.
 
+    AV1 uses dav1d, because the native libav AV1 decoder needs hardware acceleration.
+
     Raises:
-        McapAccessError: If the format is not H.264 or H.265.
+        McapAccessError: If the format is not H.264, H.265, or AV1.
     """
     normalized = _video_formats.normalize_format(video_format)
     if normalized in _video_formats.H264_FORMATS:
         return "h264"
     if normalized in _video_formats.H265_FORMATS:
         return "hevc"
+    if normalized in _video_formats.AV1_FORMATS:
+        return "libdav1d"
     raise McapAccessError(
         f"Unsupported compressed video format: '{video_format}'. "
-        f"Only H.264 and H.265 are supported."
+        f"Only H.264, H.265, and AV1 are supported."
     )
 
 

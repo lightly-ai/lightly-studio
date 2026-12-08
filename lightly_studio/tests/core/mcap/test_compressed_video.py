@@ -118,6 +118,26 @@ class TestVideoDecoder:
         assert decoder.last_log_time_ns == 200
         assert decoder.can_continue_to(keyframe_log_time_ns=100, log_time_ns=300)
 
+    def test_decode__av1_steps_forward(self) -> None:
+        keyframe, delta_frame = helpers.av1_access_units(gray_levels=[0, 255])
+        decoder = VideoDecoder(keyframe_log_time_ns=100)
+
+        decoder.decode(
+            decoded_message=SimpleNamespace(data=keyframe, format="av1"), log_time_ns=100
+        )
+        keyframe_picture = decoder.frame(log_time_ns=100)
+        assert keyframe_picture is not None
+        keyframe_jpeg = compressed_video.to_jpeg(frame=keyframe_picture)
+        decoder.decode(
+            decoded_message=SimpleNamespace(data=delta_frame, format="av1"), log_time_ns=200
+        )
+        delta_frame_picture = decoder.frame(log_time_ns=200)
+        assert delta_frame_picture is not None
+        delta_frame_jpeg = compressed_video.to_jpeg(frame=delta_frame_picture)
+
+        assert helpers.jpeg_mean_gray_level(keyframe_jpeg) < 32
+        assert helpers.jpeg_mean_gray_level(delta_frame_jpeg) > 223
+
     def test_decode__non_bytes_data(self) -> None:
         decoder = VideoDecoder(keyframe_log_time_ns=100)
         with pytest.raises(McapAccessError, match="non-byte"):
@@ -270,6 +290,18 @@ def test_codec_name__h264_variants() -> None:
 def test_codec_name__h265_variants() -> None:
     for fmt in ("h265", "H265", "hevc", "HEVC"):
         assert compressed_video._codec_name(fmt) == "hevc"
+
+
+def test_codec_name__av1_variants() -> None:
+    for fmt in ("av1", "AV1", "av01"):
+        assert compressed_video._codec_name(fmt) == "libdav1d"
+
+
+def test_from_decoded_message__av1() -> None:
+    (keyframe,) = helpers.av1_access_units(gray_levels=[0], width=64, height=32)
+    message = SimpleNamespace(data=keyframe, format="av1")
+    result = compressed_video.from_decoded_message(message)
+    assert _jpeg_size(result) == (64, 32)
 
 
 def test_codec_name__unsupported() -> None:

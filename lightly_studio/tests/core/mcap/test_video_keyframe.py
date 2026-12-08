@@ -35,7 +35,7 @@ def test_is_keyframe_message__no_payload() -> None:
 
 @pytest.mark.parametrize(
     ("video_format", "expected"),
-    [("h265", True), ("HEVC", True), ("h264", True), ("vp9", False), ("av1", False)],
+    [("h265", True), ("HEVC", True), ("h264", True), ("vp9", False), ("av1", True), ("AV01", True)],
 )
 def test_is_format_supported(video_format: str, expected: bool) -> None:
     assert video_keyframe.is_format_supported(video_format) == expected
@@ -62,6 +62,73 @@ def test_is_keyframe__h265_three_byte_start_code() -> None:
 def test_is_keyframe__h264() -> None:
     assert video_keyframe.is_keyframe(data=helpers.h264_keyframe(), video_format="h264")
     assert not video_keyframe.is_keyframe(data=helpers.h264_delta_frame(), video_format="h264")
+
+
+def test_is_keyframe__av1() -> None:
+    assert video_keyframe.is_keyframe(data=helpers.av1_keyframe(), video_format="av1")
+    assert not video_keyframe.is_keyframe(data=helpers.av1_delta_frame(), video_format="av1")
+
+
+def test_is_keyframe__av1_encoded() -> None:
+    keyframe, delta_frame = helpers.av1_access_units(gray_levels=[0, 255])
+    assert video_keyframe.is_keyframe(data=keyframe, video_format="av1")
+    assert not video_keyframe.is_keyframe(data=delta_frame, video_format="av1")
+
+
+def test_is_keyframe__av1_frame_header_obu() -> None:
+    data = helpers.av1_temporal_unit(
+        obus=[
+            (helpers.AV1_OBU_SEQUENCE_HEADER, b"\x00\x00\x00"),
+            (helpers.AV1_OBU_FRAME_HEADER, b"\x10\x00"),
+        ]
+    )
+    assert video_keyframe.is_keyframe(data=data, video_format="av1")
+
+
+def test_is_keyframe__av1_no_sequence_header() -> None:
+    data = helpers.av1_temporal_unit(obus=[(helpers.AV1_OBU_FRAME, b"\x10\x00")])
+    assert not video_keyframe.is_keyframe(data=data, video_format="av1")
+
+
+@pytest.mark.parametrize(
+    "frame_header",
+    [
+        b"\x00\x00",  # A hidden key frame.
+        b"\x80\x00",  # A frame that shows an earlier frame again.
+    ],
+)
+def test_is_keyframe__av1_not_shown_key_frame(frame_header: bytes) -> None:
+    data = helpers.av1_temporal_unit(
+        obus=[
+            (helpers.AV1_OBU_SEQUENCE_HEADER, b"\x00\x00\x00"),
+            (helpers.AV1_OBU_FRAME, frame_header),
+        ]
+    )
+    assert not video_keyframe.is_keyframe(data=data, video_format="av1")
+
+
+def test_is_keyframe__av1_reduced_still_picture_header() -> None:
+    # Every frame of a still picture stream is a key frame, so its header has no frame type.
+    data = helpers.av1_temporal_unit(
+        obus=[
+            (helpers.AV1_OBU_SEQUENCE_HEADER, b"\x08\x00\x00"),
+            (helpers.AV1_OBU_FRAME, b"\xff\x00"),
+        ]
+    )
+    assert video_keyframe.is_keyframe(data=data, video_format="av1")
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"",
+        b"\x12",  # A header without its size.
+        b"\x0a\x05\x00",  # A sequence header shorter than its size.
+        b"\x0a\x80",  # A size whose last byte is missing.
+    ],
+)
+def test_is_keyframe__av1_truncated(data: bytes) -> None:
+    assert not video_keyframe.is_keyframe(data=data, video_format="av1")
 
 
 def test_is_keyframe__no_start_code() -> None:
