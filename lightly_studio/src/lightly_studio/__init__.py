@@ -19,6 +19,7 @@ from lightly_studio.core.group.group_dataset import GroupDataset
 from lightly_studio.core.annotation_file_task import AnnotationFileTask
 from lightly_studio.core.image.create_image import CreateImage
 from lightly_studio.core.mcap.create_mcap import CreateMcap
+from lightly_studio.core.mcap import matching
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
 from lightly_studio.core.mcap.mcap_dataset import McapDataset
 from lightly_studio.models.mcap_group_component_definition import McapDataType
@@ -70,6 +71,7 @@ __all__ = [
     "VideoFrameSample",
     "connect",
     "lt_train_script",
+    "matching",
     "register_default_embedder",
     "register_labeling_model",
     "register_remote_embedder",

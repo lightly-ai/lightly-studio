@@ -1,14 +1,16 @@
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
+import { flushSync } from 'svelte';
 import { writable } from 'svelte/store';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import SampleDetailsToolbar from './SampleDetailsToolbar.svelte';
 import { AnnotationType } from '$lib/api/lightly_studio_local';
-import { BrushMode, ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import type { BrushMode, ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
 
 const { initializeSlic } = vi.hoisted(() => ({ initializeSlic: vi.fn(async () => ({})) }));
 vi.mock('@lightly-ai/slic', () => ({ getSlicEngine: initializeSlic }));
 
-const mockSampleDetailsToolbarContext = {
+// $state, so a status change runs the toolbar's status effect again.
+const mockSampleDetailsToolbarContext = $state({
     status: 'cursor' as ToolbarStatus,
     brush: {
         mode: 'brush' as 'brush' | 'eraser'
@@ -17,7 +19,7 @@ const mockSampleDetailsToolbarContext = {
         level: 'medium' as 'coarse' | 'medium' | 'fine',
         status: 'idle' as 'idle' | 'computing' | 'ready' | 'error'
     }
-};
+});
 
 const mockAnnotationLabelContext = {
     annotationType: null as AnnotationType | null,
@@ -35,7 +37,8 @@ const settingsStore = writable({
     key_toolbar_drag: 'd',
     key_toolbar_bounding_box: 'b',
     key_toolbar_segmentation_mask: 'm',
-    key_toolbar_slic: 'a'
+    key_toolbar_slic: 'a',
+    key_toolbar_polygon: 'p'
 });
 
 vi.mock('$lib/hooks/useSettings', () => ({
@@ -122,6 +125,7 @@ describe('SampleDetailsToolbar', () => {
 
             for (const label of [
                 'Bounding Box Tool',
+                'Polygon tool',
                 'Mask brush',
                 'Smart select',
                 'Find all instances',
@@ -204,6 +208,41 @@ describe('SampleDetailsToolbar', () => {
         expect(mockSampleDetailsToolbarContext.status).toBe('bounding-box');
         expect(mockAnnotationLabelContext.annotationType).toBe(AnnotationType.OBJECT_DETECTION);
         expect(mockAnnotationLabelContext.annotationLabel).toBe('car');
+        expect(mockAnnotationLabelContext.annotationId).toBeNull();
+    });
+
+    it('P activates the Polygon tool', async () => {
+        render(SampleDetailsToolbar);
+        // Set after the render, because the mount effect of the selection tool clears both.
+        mockAnnotationLabelContext.annotationId = 'box-1';
+        mockAnnotationLabelContext.lastCreatedAnnotationId = 'id-2';
+
+        await fireEvent.keyDown(window, { key: 'p' });
+
+        expect(mockSampleDetailsToolbarContext.status).toBe('polygon');
+        expect(mockAnnotationLabelContext.annotationType).toBe(AnnotationType.POLYGON);
+        expect(mockAnnotationLabelContext.annotationId).toBeNull();
+        expect(mockAnnotationLabelContext.lastCreatedAnnotationId).toBeNull();
+    });
+
+    it('the Polygon tool keeps a selected polygon', async () => {
+        const { getByLabelText } = render(SampleDetailsToolbar, {
+            props: { collectionId: 'collection-1', isPolygonSelected: true }
+        });
+        mockAnnotationLabelContext.annotationId = 'polygon-1';
+
+        await fireEvent.click(getByLabelText('Polygon tool'));
+
+        expect(mockSampleDetailsToolbarContext.status).toBe('polygon');
+        expect(mockAnnotationLabelContext.annotationId).toBe('polygon-1');
+    });
+
+    it('the Polygon tool clears a selected box', async () => {
+        const { getByLabelText } = render(SampleDetailsToolbar);
+        mockAnnotationLabelContext.annotationId = 'box-1';
+
+        await fireEvent.click(getByLabelText('Polygon tool'));
+
         expect(mockAnnotationLabelContext.annotationId).toBeNull();
     });
 
@@ -362,6 +401,29 @@ describe('SampleDetailsToolbar', () => {
         expect(mockAnnotationLabelContext.annotationId).toBeNull();
     });
 
+    it('a Space pan from the selection tool keeps the selected annotation', () => {
+        render(SampleDetailsToolbar);
+        mockAnnotationLabelContext.annotationId = 'ann-1';
+
+        mockSampleDetailsToolbarContext.status = 'drag';
+        flushSync();
+        mockSampleDetailsToolbarContext.status = 'cursor';
+        flushSync();
+
+        expect(mockAnnotationLabelContext.annotationId).toBe('ann-1');
+    });
+
+    it('switching to the selection tool from another tool deselects', () => {
+        mockSampleDetailsToolbarContext.status = 'smart-select';
+        render(SampleDetailsToolbar);
+        mockAnnotationLabelContext.annotationId = 'ann-1';
+
+        mockSampleDetailsToolbarContext.status = 'cursor';
+        flushSync();
+
+        expect(mockAnnotationLabelContext.annotationId).toBeNull();
+    });
+
     it('switching to cursor resets drawing and erasing flags', async () => {
         mockSampleDetailsToolbarContext.status = 'brush';
         mockAnnotationLabelContext.isDrawing = true;
@@ -428,6 +490,7 @@ describe('SampleDetailsToolbar', () => {
     it('hides segmentation brush tool when disabled via props', () => {
         const { queryByLabelText } = render(SampleDetailsToolbar, {
             props: {
+                collectionId: 'collection-1',
                 showSegmentationTool: false
             }
         });

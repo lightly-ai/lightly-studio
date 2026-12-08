@@ -7,6 +7,8 @@ from collections.abc import Iterator, Mapping, Sequence
 from typing import TYPE_CHECKING, Generic, Self, cast
 from uuid import UUID
 
+import numpy as np
+from numpy.typing import NDArray
 from typing_extensions import TypeVar  # default= needs Python 3.13.
 
 from lightly_studio.core.dataset_query import annotation_scope_validation, transport_query
@@ -383,6 +385,20 @@ class DatasetQuery(Generic[T]):
             offset=self._offset,
         )
 
+    def _build_embedding_request(self) -> SampleQueryRequest | None:
+        """Build the request of an embedding download through the transport. None means SQL.
+
+        Raises:
+            UnsupportedQueryError: If the transport is remote and cannot send the query.
+        """
+        return transport_query.build_embedding_request(
+            sample_type=self.dataset.sample_type,
+            match_expression=self.match_expression,
+            order_by=self.order_by_expressions or [],
+            filters_sample_ids=self._sample_ids_subquery is not None,
+            offset=self._offset,
+        )
+
     @property
     def _offset(self) -> int:
         """The number of samples that the slice skips."""
@@ -405,6 +421,37 @@ class DatasetQuery(Generic[T]):
             List of Sample objects from the database.
         """
         return list(self)
+
+    def to_embeddings(
+        self, embedding_model_name: str | None = None
+    ) -> tuple[list[UUID], NDArray[np.float32]]:
+        """Get the embeddings of the matching samples as a NumPy array, in the order of the query.
+
+        N is the number of matching samples with an embedding of the model and D is the
+        dimension of the model. A sample without an embedding of the model is left out.
+
+        Args:
+            embedding_model_name: The name of the embedding model. None uses the default
+                embedding model of the dataset.
+
+        Returns:
+            The N sample IDs and their embeddings, a float32 array of shape (N, D).
+
+        Raises:
+            ValueError: If the dataset has no such embedding model.
+            UnsupportedQueryError: In remote mode, for a group query or a query with
+                `filter_by_sample_ids`.
+
+        Example:
+            ```python
+            sample_ids, embeddings = dataset.match(ImageSampleField.width > 100).to_embeddings()
+            ```
+        """
+        return transport_query.get_embeddings(
+            query=self,
+            request=self._build_embedding_request(),
+            embedding_model_name=embedding_model_name,
+        )
 
     def add_tag(self, tag_name: str) -> None:
         """Add a tag to all samples returned by this query.

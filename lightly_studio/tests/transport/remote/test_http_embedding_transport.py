@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 from uuid import uuid4
 
 import httpx
@@ -11,11 +12,18 @@ from sqlmodel import Session
 
 from lightly_studio.embed import embedding_arrow
 from lightly_studio.errors import NotFoundError
+from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.resolvers import collection_embedding_model_resolver, sample_embedding_resolver
 from lightly_studio.transport.embedding_transport import EmbeddingTransport
 from lightly_studio.transport.remote import http_embedding_transport, http_requests
 from lightly_studio.transport.remote.http_embedding_transport import HttpEmbeddingTransport
-from tests.helpers_resolvers import ImageStub, create_collection, create_images
+from tests.helpers_resolvers import (
+    ImageStub,
+    create_collection,
+    create_embedding_model,
+    create_images,
+    create_samples_with_embeddings,
+)
 
 
 class TestHttpEmbeddingTransport:
@@ -133,6 +141,72 @@ class TestHttpEmbeddingTransport:
                 sample_ids=[uuid4()],
                 embeddings=np.ones((1, 2)),
             )
+
+    def test_get(self, media_test_client: TestClient, db_session: Session) -> None:
+        collection_id = create_collection(session=db_session).collection_id
+        embedding_model = create_embedding_model(
+            session=db_session, collection_id=collection_id, embedding_dimension=2
+        )
+        images = create_samples_with_embeddings(
+            session=db_session,
+            collection_id=collection_id,
+            embedding_model_id=embedding_model.embedding_model_id,
+            images_and_embeddings=[
+                (ImageStub(path="a.jpg"), [1.0, 0.0]),
+                (ImageStub(path="b.jpg"), [0.0, 1.0]),
+                (ImageStub(path="c.jpg"), [1.0, 1.0]),
+            ],
+        )
+        transport: EmbeddingTransport = HttpEmbeddingTransport(client=media_test_client)
+
+        sample_ids, embeddings = transport.get(
+            collection_id=collection_id,
+            embedding_model_name=embedding_model.name,
+            request=SampleQueryRequest(offset=1),
+            limit=1,
+        )
+
+        assert sample_ids == [images[1].sample_id]
+        assert embeddings.dtype == np.float32
+        np.testing.assert_array_equal(embeddings, [[0.0, 1.0]])
+
+    def test_get__unknown_model(self, media_test_client: TestClient, db_session: Session) -> None:
+        collection_id = create_collection(session=db_session).collection_id
+        transport: EmbeddingTransport = HttpEmbeddingTransport(client=media_test_client)
+
+        with pytest.raises(ValueError, match=r"`my_model` not found"):
+            transport.get(
+                collection_id=collection_id,
+                embedding_model_name="my_model",
+                request=SampleQueryRequest(),
+                limit=None,
+            )
+
+    def test_get_by_sample_ids__not_implemented(self, test_client: TestClient) -> None:
+        transport: EmbeddingTransport = HttpEmbeddingTransport(client=test_client)
+
+        with pytest.raises(NotImplementedError, match=r"not supported"):
+            transport.get_by_sample_ids(
+                collection_id=uuid4(), embedding_model_name=None, sample_ids=[uuid4()]
+            )
+
+
+class TestResponseBody:
+    def test_readinto__across_chunks(self) -> None:
+        response = httpx.Response(status_code=200, content=iter([b"abc", b"", b"defg"]))
+        body = http_embedding_transport._ResponseBody(response=response)
+        buffer = bytearray(2)
+
+        sizes = [body.readinto(buffer) for _ in range(5)]
+
+        assert sizes == [2, 1, 2, 2, 0]
+
+    def test_readinto__buffered_reader(self) -> None:
+        response = httpx.Response(status_code=200, content=iter([b"abc", b"defg"]))
+
+        content = io.BufferedReader(http_embedding_transport._ResponseBody(response=response))
+
+        assert content.read() == b"abcdefg"
 
 
 @pytest.mark.parametrize(

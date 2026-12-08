@@ -14,7 +14,7 @@
         onPickClass: (className: string) => void;
         /** Opens the class search. */
         onSearch: () => void;
-        onClose: () => void;
+        onEscape: () => void;
     }
 
     const {
@@ -24,7 +24,7 @@
         recentClasses,
         onPickClass,
         onSearch,
-        onClose
+        onEscape
     }: Props = $props();
 
     // Mounted only in the compact view, so the keys act only there. Capture phase, so Esc
@@ -36,7 +36,7 @@
         if (event.key === 'Escape' && !inFieldOrMenu) {
             event.preventDefault();
             event.stopPropagation();
-            onClose();
+            onEscape();
         } else if (isRelabelKey(event)) {
             event.preventDefault();
             onSearch();

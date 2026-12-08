@@ -10,7 +10,7 @@ from sqlmodel import Session
 
 from lightly_studio.core.mcap.reader import calibration
 from lightly_studio.core.mcap.type_definitions import StaticTransform
-from lightly_studio.models.dynamic_transform import DynamicTransformTable
+from lightly_studio.models.dynamic_transform import DynamicTransformBase, DynamicTransformEdge
 from lightly_studio.resolvers import dynamic_transform_resolver
 
 
@@ -138,7 +138,7 @@ def load_dynamic_transforms_around(
     return [*edges_in_range, *(_dynamic_transform(row=row) for row in closest_outside)]
 
 
-def _dynamic_transform(row: DynamicTransformTable) -> StaticTransform:
+def _dynamic_transform(row: DynamicTransformBase | DynamicTransformEdge) -> StaticTransform:
     """Build a transform edge from a stored row."""
     return StaticTransform(
         parent_frame_id=row.parent,
