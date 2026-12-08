@@ -31,13 +31,13 @@ const openMenu = () => fireEvent.click(screen.getByTestId('tile-fields-trigger')
 const rowOf = (label: string) => screen.getByText(label).closest('[aria-checked]');
 
 describe('TileFieldsMenu', () => {
-    it('labels the trigger "Show", without a count, while the grid shows its default', async () => {
+    it('labels the trigger "Show" with the count of the default fields', async () => {
         renderMenu('c-default', false, { ...imageGrid, defaultFieldIds: ['classifications'] });
 
         const trigger = screen.getByTestId('tile-fields-trigger');
         expect(trigger).toHaveTextContent('Show');
-        expect(screen.queryByTestId('tile-fields-count')).not.toBeInTheDocument();
-        expect(trigger).toHaveAttribute('aria-label', 'Show on thumbnails');
+        expect(screen.getByTestId('tile-fields-count')).toHaveTextContent('1');
+        expect(trigger).toHaveAttribute('aria-label', 'Show on thumbnails, 1 field shown');
 
         await openMenu();
         expect(screen.getByText('Show on thumbnails')).toBeInTheDocument();
@@ -58,7 +58,7 @@ describe('TileFieldsMenu', () => {
         );
     });
 
-    it('shows no count for the default fields stored in another order', () => {
+    it('shows no Reset for the default fields stored in another order', async () => {
         storeFields('c-order', ['tags', 'classifications']);
 
         renderMenu('c-order', false, {
@@ -66,7 +66,8 @@ describe('TileFieldsMenu', () => {
             defaultFieldIds: ['classifications', 'tags']
         });
 
-        expect(screen.queryByTestId('tile-fields-count')).not.toBeInTheDocument();
+        await openMenu();
+        expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
     });
 
     it('counts zero fields when the user unticks the default fields', async () => {
@@ -164,11 +165,7 @@ describe('TileFieldsMenu', () => {
         expect(rowOf('train')).toHaveAttribute('aria-checked', 'false');
         expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
         expect(screen.getByLabelText('Search fields')).toHaveFocus();
-        expect(screen.queryByTestId('tile-fields-count')).not.toBeInTheDocument();
-        expect(screen.getByTestId('tile-fields-trigger')).toHaveAttribute(
-            'aria-label',
-            'Show on thumbnails'
-        );
+        expect(screen.getByTestId('tile-fields-count')).toHaveTextContent('1');
     });
 
     it('resets the stored filename of a grid without default fields', async () => {
@@ -179,23 +176,16 @@ describe('TileFieldsMenu', () => {
         await openMenu();
         await fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
 
-        expect(screen.queryByTestId('tile-fields-count')).not.toBeInTheDocument();
+        expect(screen.getByTestId('tile-fields-count')).toHaveTextContent('0');
     });
 
-    it('shows a dot instead of the text and count when compact', () => {
+    it('shows the icon and the count without the text when compact', () => {
         storeFields('c-compact', ['tag:t1']);
         renderMenu('c-compact', true);
 
         const trigger = screen.getByTestId('tile-fields-trigger');
-        expect(trigger.textContent?.trim()).toBe('');
-        expect(screen.getByTestId('tile-fields-changed-dot')).toBeInTheDocument();
-        expect(screen.queryByTestId('tile-fields-count')).not.toBeInTheDocument();
+        expect(trigger).not.toHaveTextContent('Show');
+        expect(screen.getByTestId('tile-fields-count')).toHaveTextContent('1');
         expect(trigger).toHaveAttribute('aria-label', 'Show on thumbnails, 1 field shown');
-    });
-
-    it('shows no dot when compact and the grid shows its default', () => {
-        renderMenu('c-compact-default', true);
-
-        expect(screen.queryByTestId('tile-fields-changed-dot')).not.toBeInTheDocument();
     });
 });

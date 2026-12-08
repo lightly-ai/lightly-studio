@@ -29,9 +29,7 @@
     // Counts the fields with a row only: a stored field can lose its row, a deleted tag for example.
     const shownCount = $derived(getOptionsForFieldIds(selectedFieldIds, grid.groups).length);
     const triggerLabel = $derived(
-        isChanged
-            ? `Show on thumbnails, ${shownCount} ${shownCount === 1 ? 'field' : 'fields'} shown`
-            : 'Show on thumbnails'
+        `Show on thumbnails, ${shownCount} ${shownCount === 1 ? 'field' : 'fields'} shown`
     );
     const hasSearch = $derived(
         grid.groups.flatMap((group) => group.options).length >= SEARCH_MIN_OPTIONS
@@ -75,7 +73,7 @@
                     'data-testid': 'tile-fields-trigger'
                 }}
             >
-                <TileFieldsTriggerContent {compact} {isChanged} {shownCount} />
+                <TileFieldsTriggerContent {compact} {shownCount} />
             </Button>
         {/snippet}
     </Popover.Trigger>
