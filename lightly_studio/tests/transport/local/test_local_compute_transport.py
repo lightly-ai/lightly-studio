@@ -7,22 +7,15 @@ import pytest
 from pytest_mock import MockerFixture
 
 from lightly_studio.database import db_manager
-from lightly_studio.models.collection import SampleType
 from lightly_studio.models.evaluation_confusion_matrix import NO_GROUND_TRUTH_ROW_LABEL
 from lightly_studio.models.evaluation_run import EvaluationTaskType
 from lightly_studio.models.evaluation_task import EvaluationTask, ObjectDetectionEvaluationConfig
-from lightly_studio.models.query_expr import (
-    FieldRef,
-    IntegerExpr,
-    OrdinalComparisonOperator,
-    QueryExpr,
-)
 from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.resolvers import image_resolver, tag_resolver
 from lightly_studio.resolvers.image_filter import ImageFilter
 from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
 from lightly_studio.sampling.sampling_config import EmbeddingDiversityStrategy, SamplingConfig
-from lightly_studio.services import sampling_service
+from lightly_studio.services import evaluation_service, sampling_service
 from lightly_studio.transport.compute_transport import ComputeTransport
 from lightly_studio.transport.local.local_compute_transport import LocalComputeTransport
 from tests.api.routes.api.evaluation import helpers as evaluation_helpers
@@ -112,86 +105,26 @@ class TestLocalComputeTransport:
         )
         assert selected_ids == {images[1].sample_id}
 
-    @pytest.mark.parametrize(
-        ("sample_query", "limit", "sample_count"),
-        [
-            (SampleQueryRequest(), None, 2),
-            (
-                SampleQueryRequest(
-                    query_expr=QueryExpr(
-                        match_expr=IntegerExpr(
-                            field=FieldRef(table="image", name="width"),
-                            operator=OrdinalComparisonOperator.LT,
-                            value=15,
-                        )
-                    )
-                ),
-                None,
-                1,
-            ),
-            (SampleQueryRequest(offset=1), None, 1),
-            (SampleQueryRequest(), 0, 0),
-        ],
-    )
-    def test_evaluate(
-        self, sample_query: SampleQueryRequest, limit: int | None, sample_count: int
-    ) -> None:
-        collection = evaluation_helpers.create_dataset_with_annotations(
-            db_session=db_manager.persistent_session(), image_widths=(10, 20)
+    def test_evaluate(self, mocker: MockerFixture) -> None:
+        evaluate_matching_images = mocker.patch.object(
+            evaluation_service, "evaluate_matching_images"
         )
+        collection_id = uuid4()
+        request = SampleQueryRequest(offset=1)
         transport: ComputeTransport = LocalComputeTransport()
 
         result = transport.evaluate(
-            collection_id=collection.collection_id,
-            request=sample_query,
-            limit=limit,
+            collection_id=collection_id, request=request, limit=2, task=OBJECT_DETECTION_TASK
+        )
+
+        evaluate_matching_images.assert_called_once_with(
+            session=db_manager.persistent_session(),
+            collection_id=collection_id,
+            request=request,
+            limit=2,
             task=OBJECT_DETECTION_TASK,
         )
-
-        assert result.sample_count == sample_count
-        assert result.gt_annotation_count == sample_count
-
-    def test_evaluate__empty_name(self) -> None:
-        collection = evaluation_helpers.create_dataset_with_annotations(
-            db_session=db_manager.persistent_session()
-        )
-        transport: ComputeTransport = LocalComputeTransport()
-
-        transport.evaluate(
-            collection_id=collection.collection_id,
-            request=SampleQueryRequest(),
-            limit=None,
-            task=OBJECT_DETECTION_TASK.model_copy(update={"name": ""}),
-        )
-
-        runs = transport.list_evaluation_runs(collection_id=collection.collection_id)
-        assert [run.name for run in runs] == [""]
-
-    def test_evaluate__unknown_collection(self) -> None:
-        transport: ComputeTransport = LocalComputeTransport()
-
-        with pytest.raises(ValueError, match=r"is not an image collection"):
-            transport.evaluate(
-                collection_id=uuid4(),
-                request=SampleQueryRequest(),
-                limit=None,
-                task=OBJECT_DETECTION_TASK,
-            )
-
-    def test_evaluate__video_collection(self) -> None:
-        session = db_manager.persistent_session()
-        collection_id = create_collection(
-            session=session, sample_type=SampleType.VIDEO
-        ).collection_id
-        transport: ComputeTransport = LocalComputeTransport()
-
-        with pytest.raises(ValueError, match=r"is not an image collection"):
-            transport.evaluate(
-                collection_id=collection_id,
-                request=SampleQueryRequest(),
-                limit=None,
-                task=OBJECT_DETECTION_TASK,
-            )
+        assert result == evaluate_matching_images.return_value
 
     def test_list_evaluation_runs(self) -> None:
         collection_id, run_id = _create_evaluation_run(image_widths=(10,), label_name="dog")
