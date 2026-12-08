@@ -37,7 +37,8 @@ const settingsStore = writable({
     key_toolbar_drag: 'd',
     key_toolbar_bounding_box: 'b',
     key_toolbar_segmentation_mask: 'm',
-    key_toolbar_slic: 'a'
+    key_toolbar_slic: 'a',
+    key_toolbar_polygon: 'p'
 });
 
 vi.mock('$lib/hooks/useSettings', () => ({
@@ -124,6 +125,7 @@ describe('SampleDetailsToolbar', () => {
 
             for (const label of [
                 'Bounding Box Tool',
+                'Polygon tool',
                 'Mask brush',
                 'Smart select',
                 'Find all instances',
@@ -206,6 +208,41 @@ describe('SampleDetailsToolbar', () => {
         expect(mockSampleDetailsToolbarContext.status).toBe('bounding-box');
         expect(mockAnnotationLabelContext.annotationType).toBe(AnnotationType.OBJECT_DETECTION);
         expect(mockAnnotationLabelContext.annotationLabel).toBe('car');
+        expect(mockAnnotationLabelContext.annotationId).toBeNull();
+    });
+
+    it('P activates the Polygon tool', async () => {
+        render(SampleDetailsToolbar);
+        // Set after the render, because the mount effect of the selection tool clears both.
+        mockAnnotationLabelContext.annotationId = 'box-1';
+        mockAnnotationLabelContext.lastCreatedAnnotationId = 'id-2';
+
+        await fireEvent.keyDown(window, { key: 'p' });
+
+        expect(mockSampleDetailsToolbarContext.status).toBe('polygon');
+        expect(mockAnnotationLabelContext.annotationType).toBe(AnnotationType.POLYGON);
+        expect(mockAnnotationLabelContext.annotationId).toBeNull();
+        expect(mockAnnotationLabelContext.lastCreatedAnnotationId).toBeNull();
+    });
+
+    it('the Polygon tool keeps a selected polygon', async () => {
+        const { getByLabelText } = render(SampleDetailsToolbar, {
+            props: { collectionId: 'collection-1', isPolygonSelected: true }
+        });
+        mockAnnotationLabelContext.annotationId = 'polygon-1';
+
+        await fireEvent.click(getByLabelText('Polygon tool'));
+
+        expect(mockSampleDetailsToolbarContext.status).toBe('polygon');
+        expect(mockAnnotationLabelContext.annotationId).toBe('polygon-1');
+    });
+
+    it('the Polygon tool clears a selected box', async () => {
+        const { getByLabelText } = render(SampleDetailsToolbar);
+        mockAnnotationLabelContext.annotationId = 'box-1';
+
+        await fireEvent.click(getByLabelText('Polygon tool'));
+
         expect(mockAnnotationLabelContext.annotationId).toBeNull();
     });
 

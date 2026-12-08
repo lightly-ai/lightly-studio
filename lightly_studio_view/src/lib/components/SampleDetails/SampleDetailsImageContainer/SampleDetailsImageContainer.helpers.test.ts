@@ -10,6 +10,7 @@ import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import type { ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
 
 const params = {
+    status: 'cursor' as ToolbarStatus,
     isDrawing: false,
     isErasing: false,
     blocksPan: false
@@ -27,6 +28,11 @@ describe('isPanEnabled', () => {
 
     it('disables panning for an assisted labeling tool that blocks it', () => {
         expect(isPanEnabled({ ...params, blocksPan: true })).toBe(false);
+    });
+
+    it('enables panning in the drag status while drawing, but not for the Polygon tool', () => {
+        expect(isPanEnabled({ ...params, status: 'drag', isDrawing: true })).toBe(true);
+        expect(isPanEnabled({ ...params, status: 'polygon', isDrawing: true })).toBe(false);
     });
 });
 
@@ -117,6 +123,10 @@ describe('getEditablePolygon', () => {
 
     it('returns the selected polygon with the selection tool in Edit mode', () => {
         expect(getEditablePolygon(editParams)).toBe(polygon);
+    });
+
+    it('returns the selected polygon with the Polygon tool', () => {
+        expect(getEditablePolygon({ ...editParams, activeTool: 'polygon' })).toBe(polygon);
     });
 
     it('returns nothing for a box, a locked polygon, the annotation details view and the Drag tool', () => {

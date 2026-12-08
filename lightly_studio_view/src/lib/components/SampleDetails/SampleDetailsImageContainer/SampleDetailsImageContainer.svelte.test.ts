@@ -10,7 +10,8 @@ import {
     useGlobalStorage,
     usePolygonSelection
 } from '$lib/hooks';
-import { getColorByLabel, type PolygonParts } from '$lib/utils';
+import { getColorByLabel, type PolygonParts, type PolygonPoint } from '$lib/utils';
+import { usePolygonDraft } from '$lib/components/SampleDetails/PolygonDrawLayer';
 import SampleDetailsImageContainer from './SampleDetailsImageContainer.svelte';
 
 const enforceColoringByClassStore = writable(false);
@@ -24,9 +25,28 @@ const annotations: AnnotationView[] = ['reference', 'prediction'].map((source) =
     created_at: new Date()
 }));
 
-const { updateAnnotations } = vi.hoisted(() => ({ updateAnnotations: vi.fn() }));
+const { updateAnnotations, createAnnotation } = vi.hoisted(() => ({
+    updateAnnotations: vi.fn(),
+    createAnnotation: vi.fn()
+}));
 
 vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn() }));
+vi.mock('$app/state', () => ({
+    page: { params: { dataset_id: 'dataset-1', collection_type: 'images' } }
+}));
+// The Polygon tool creates annotations with the sticky class.
+vi.mock('$lib/hooks', async (importOriginal) => ({
+    ...((await importOriginal()) as object),
+    useStickyClassName: () => ({ current: 'car' }),
+    useAnnotationLabels: () => ({
+        data: [{ annotation_label_name: 'car', annotation_label_id: 'label-car' }],
+        refetch: vi.fn()
+    }),
+    useCreateLabel: () => ({ createLabel: vi.fn() }),
+    useCreateAnnotation: () => ({ createAnnotation }),
+    useDeleteAnnotation: () => ({ deleteAnnotation: vi.fn() }),
+    useCollectionWithChildren: () => ({ refetch: vi.fn() })
+}));
 vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
     useUpdateAnnotationsMutation: () => ({ updateAnnotations })
 }));
@@ -39,7 +59,11 @@ vi.mock('$lib/components/SampleDetails/AnnotationCard/useAnnotationCardActions.s
 vi.mock('$lib/hooks/useSettings', () => ({
     useSettings: () => ({
         enforceColoringByClassStore,
-        settingsStore: writable({ key_hide_annotations: 'v' }),
+        settingsStore: writable({
+            key_hide_annotations: 'v',
+            key_toolbar_drag: 'd',
+            key_toolbar_polygon: 'p'
+        }),
         showAnnotationTextLabelsStore: writable(false),
         showBoundingBoxesForSegmentationStore: writable(true)
     })
@@ -372,6 +396,159 @@ describe('SampleDetailsImageContainer', () => {
             expect(await fireEvent.keyDown(input, { key: 'Backspace' })).toBe(true);
             input.remove();
             expect(updateAnnotations).toHaveBeenCalledOnce();
+        });
+
+        describe('Polygon tool', () => {
+            const { draft, start, addVertex, cancel } = usePolygonDraft();
+            const startDraft = (...points: PolygonPoint[]) => {
+                start(points[0], 'image', null);
+                points.slice(1).forEach(addVertex);
+                flushSync();
+            };
+            const getDraftVertices = () => get(draft)?.vertices;
+            const getDrawRect = (container: Element) =>
+                container.querySelector('rect[role="button"]');
+            const selectVertex = () => {
+                mouse('mousedown', getHandles()[1], 30, 10);
+                mouse('mouseup', window, 30, 10);
+            };
+            const renderPolygonTool = () => {
+                const view = renderEditor();
+                view.toolbarContext.status = 'polygon';
+                flushSync();
+                return view;
+            };
+            const startSpacePan = (toolbarContext: SampleDetailsToolbarContext) => {
+                toolbarContext.panFrom = 'polygon';
+                toolbarContext.status = 'drag';
+                flushSync();
+            };
+
+            beforeEach(async () => {
+                // d3-drag drops the next click until a timeout after a drag of an earlier test.
+                await new Promise((resolve) => setTimeout(resolve));
+                createAnnotation.mockReset();
+                createAnnotation.mockResolvedValue({
+                    sample_id: 'polygon-new',
+                    annotation_type: 'polygon'
+                });
+            });
+            afterEach(() => cancel());
+
+            it('selecting a polygon with the selection tool and pressing P keeps it selected', async () => {
+                let annotationLabelContext: Record<string, unknown> = {};
+                const view = renderEditor({
+                    ...polygonProps(),
+                    toggleAnnotationSelection: vi.fn((annotationId: string) => {
+                        annotationLabelContext.annotationId = annotationId;
+                    })
+                });
+                annotationLabelContext = view.annotationLabelContext;
+                view.select(null);
+
+                await fireEvent.click(screen.getByTestId('annotation_polygon'));
+                await fireEvent.keyDown(window, { key: 'p' });
+
+                expect(view.toolbarContext.status).toBe('polygon');
+                expect(annotationLabelContext.annotationId).toBe('polygon-1');
+                expect(getHandles()).toHaveLength(7);
+            });
+
+            it('with a selected polygon, shows the draw rect and the vertex handles', () => {
+                const { container } = renderPolygonTool();
+
+                expect(getDrawRect(container)).toBeInTheDocument();
+                expect(getHandles()).toHaveLength(7);
+                expect(getHandles()[0]).toHaveAttribute('pointer-events', 'all');
+
+                startDraft([60, 60]);
+
+                for (const handle of getHandles()) {
+                    expect(handle).toHaveAttribute('pointer-events', 'none');
+                }
+            });
+
+            it('switching to the Drag button cancels the draft', async () => {
+                const { toolbarContext } = renderPolygonTool();
+                startDraft([60, 60], [80, 60]);
+
+                await fireEvent.click(screen.getByLabelText('Drag'));
+
+                expect(toolbarContext.status).toBe('drag');
+                expect(get(draft)).toBeNull();
+            });
+
+            it('a Space pan keeps the draw layer and the draft', () => {
+                const { container, toolbarContext } = renderPolygonTool();
+                startDraft([60, 60], [80, 60]);
+
+                startSpacePan(toolbarContext);
+
+                expect(getDrawRect(container)).toBeInTheDocument();
+                expect(getDraftVertices()).toEqual([
+                    [60, 60],
+                    [80, 60]
+                ]);
+            });
+
+            it('leaving edit mode cancels the draft', () => {
+                renderPolygonTool();
+                startDraft([60, 60], [80, 60]);
+
+                isEditingMode.set(false);
+                flushSync();
+
+                expect(get(draft)).toBeNull();
+            });
+
+            describe.each([false, true])(
+                'with a selected vertex and a draft, during a Space pan: %s',
+                (isPanning) => {
+                    const renderWithDraft = () => {
+                        const view = renderPolygonTool();
+                        selectVertex();
+                        expect(get(selection)?.selection.level).toBe('vertex');
+                        startDraft([60, 60], [80, 60], [80, 80]);
+                        if (isPanning) startSpacePan(view.toolbarContext);
+                        return view;
+                    };
+
+                    it('Backspace removes the last draft vertex, not the selected vertex', async () => {
+                        renderWithDraft();
+
+                        expect(await fireEvent.keyDown(window, { key: 'Backspace' })).toBe(false);
+
+                        expect(getDraftVertices()).toEqual([
+                            [60, 60],
+                            [80, 60]
+                        ]);
+                        expect(updateAnnotations).not.toHaveBeenCalled();
+                        expect(get(selection)?.selection.level).toBe('vertex');
+                    });
+
+                    it("Enter closes the draft and doesn't open the class search", async () => {
+                        renderWithDraft();
+
+                        await fireEvent.keyDown(window, { key: 'Enter' });
+
+                        expect(get(draft)).toBeNull();
+                        await vi.waitFor(() =>
+                            expect(createAnnotation).toHaveBeenCalledWith(
+                                expect.objectContaining({
+                                    polygons: [
+                                        [
+                                            [60, 60],
+                                            [80, 60],
+                                            [80, 80]
+                                        ]
+                                    ]
+                                })
+                            )
+                        );
+                        expect(screen.queryByPlaceholderText('Pick a class')).toBeNull();
+                    });
+                }
+            );
         });
 
         it('the card follows a moved polygon before the refetch', async () => {
