@@ -267,11 +267,12 @@
     const isPolygonEditInteractive = $derived(
         !$polygonDraft && !addPartTargetId && sampleDetailsToolbarContext.status !== 'drag'
     );
-    // Over the editable polygon a click edits it, so the crosshair of a drawing tool hides. The
-    // layer can unmount under the pointer without a pointerleave, hence the check for the polygon.
-    const isEditingHoveredPolygon = $derived(
-        isHoveringEditablePolygon && editablePolygon !== undefined && isPolygonEditInteractive
-    );
+    // Over the editable polygon a click edits it, so the crosshair of a drawing tool hides.
+    const isEditingHoveredPolygon = $derived(isHoveringEditablePolygon && isPolygonEditInteractive);
+    // The group can unmount under the pointer, and then it gets no pointerleave.
+    const resetHoverOnUnmount = () => () => {
+        isHoveringEditablePolygon = false;
+    };
     const showsCrosshair = $derived(
         $isEditingMode &&
             CROSSHAIR_TOOLS.includes(sampleDetailsToolbarContext.status) &&
@@ -490,6 +491,7 @@
                     vector-effect="non-scaling-stroke"
                     stroke-dasharray="5,5"
                     opacity="0.6"
+                    data-testid="crosshair-line"
                 />
                 <!-- Vertical crosshair line -->
                 <line
@@ -502,6 +504,7 @@
                     vector-effect="non-scaling-stroke"
                     stroke-dasharray="5,5"
                     opacity="0.6"
+                    data-testid="crosshair-line"
                 />
             {/if}
         </g>
@@ -588,6 +591,7 @@
                 role="presentation"
                 onpointerenter={() => (isHoveringEditablePolygon = true)}
                 onpointerleave={() => (isHoveringEditablePolygon = false)}
+                {@attach resetHoverOnUnmount}
             >
                 <!-- One layer per annotation, so that a selection never carries over. -->
                 {#key editablePolygon.sample_id}

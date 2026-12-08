@@ -297,16 +297,30 @@ describe('SampleDetailsImageContainer', () => {
             expect(screen.getByTestId('annotation-card')).toBeInTheDocument();
         });
 
-        it('a click on a vertex handle or an edge keeps the selection', async () => {
+        it('a click on a vertex handle keeps the selection', async () => {
             const { container, annotationLabelContext } = renderEditor();
 
             await fireEvent.click(getHandles()[0]);
             expect(annotationLabelContext.annotationId).toBe('polygon-1');
-            await fireEvent.click(screen.getAllByTestId('polygon-edge-split-target')[0]);
-            expect(annotationLabelContext.annotationId).toBe('polygon-1');
 
             await fireEvent.click(container.querySelector('img')!);
             expect(annotationLabelContext.annotationId).toBeNull();
+        });
+
+        it('a click on an edge inserts a vertex and keeps the selection', async () => {
+            const { annotationLabelContext } = renderEditor();
+            const edge = screen.getAllByTestId('polygon-edge-split-target')[0];
+
+            mouse('mousedown', edge, 20, 12);
+            mouse('mouseup', window, 20, 12);
+            await fireEvent.click(edge);
+
+            await waitForSaves(1);
+            expect(getLastSavedParts()).toEqual([
+                [SQUARE[0], [20, 10], ...SQUARE.slice(1)],
+                TRIANGLE
+            ]);
+            expect(annotationLabelContext.annotationId).toBe('polygon-1');
         });
 
         it('a Space pan keeps the vertex selection', () => {
@@ -434,6 +448,7 @@ describe('SampleDetailsImageContainer', () => {
             const getDraftVertices = () => get(draft)?.vertices;
             const getDrawRect = (container: Element) =>
                 container.querySelector('rect[role="button"]');
+            const getCrosshairLines = () => screen.queryAllByTestId('crosshair-line');
             const selectVertex = () => {
                 mouse('mousedown', getHandles()[1], 30, 10);
                 mouse('mouseup', window, 30, 10);
@@ -496,8 +511,6 @@ describe('SampleDetailsImageContainer', () => {
 
             it('hides the crosshair while the pointer is over the selected polygon', async () => {
                 const { container } = renderPolygonTool();
-                const getCrosshairLines = () =>
-                    container.querySelectorAll('line[stroke-dasharray="5,5"]');
                 await fireEvent.mouseMove(getDrawRect(container)!, { clientX: 5, clientY: 5 });
                 expect(getCrosshairLines()).toHaveLength(2);
 
@@ -506,6 +519,19 @@ describe('SampleDetailsImageContainer', () => {
                 expect(getCrosshairLines()).toHaveLength(0);
 
                 await fireEvent.pointerLeave(editLayerGroup);
+                expect(getCrosshairLines()).toHaveLength(2);
+            });
+
+            it('shows the crosshair after the polygon is deselected under the pointer and selected again', async () => {
+                const { container, select } = renderPolygonTool();
+                await fireEvent.pointerEnter(
+                    screen.getByTestId('polygon-edit-layer').parentElement!
+                );
+
+                select(null);
+                select('polygon-1');
+                await fireEvent.mouseMove(getDrawRect(container)!, { clientX: 5, clientY: 5 });
+
                 expect(getCrosshairLines()).toHaveLength(2);
             });
 
