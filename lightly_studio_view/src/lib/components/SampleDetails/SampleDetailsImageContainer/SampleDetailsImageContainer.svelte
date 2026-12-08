@@ -12,7 +12,13 @@
     import SampleObjectDetectionRect from '../SampleObjectDetectionRect/SampleObjectDetectionRect.svelte';
     import SampleSlicRect from '../SampleSlicRect/SampleSlicRect.svelte';
     import { select } from 'd3-selection';
-    import { countVisibleSources, getLabelColor, resolveEffectiveColorBySource } from '$lib/utils';
+    import {
+        countVisibleSources,
+        getLabelColor,
+        isOverlayTarget,
+        isTextInputTarget,
+        resolveEffectiveColorBySource
+    } from '$lib/utils';
     import {
         useAnnotationCollectionsFilter,
         useCustomSourceColors,
@@ -99,6 +105,7 @@
     let interactionRect: SVGRectElement | null = $state(null);
     let annotationLayer: SVGGElement | null = $state(null);
     let polygonEditGroup: SVGGElement | null = $state(null);
+    let polygonEditLayer: ReturnType<typeof PolygonEditLayer> | null = $state(null);
     const { isPending, handlePendingChange } = usePendingState();
 
     let sampleId = $derived(sample.sampleId);
@@ -279,6 +286,15 @@
             return;
         setAnnotationId(null);
     };
+    // The only window key listener for polygons. The capture phase runs before the panel, which
+    // skips the keys that a layer used.
+    const handlePolygonKeyDown = (event: KeyboardEvent) => {
+        if (isTextInputTarget(event.target) || isOverlayTarget(event.target)) return;
+        if (polygonEditLayer?.handleKeyDown(event)) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+    };
     const isSegmentationType = (type: string | null | undefined) =>
         type === AnnotationType.SEGMENTATION_MASK;
 
@@ -316,6 +332,7 @@
     });
 </script>
 
+<svelte:window onkeydowncapture={handlePolygonKeyDown} />
 <ZoomableContainer
     width={sample.width}
     height={sample.height}
@@ -501,7 +518,9 @@
                 <!-- One layer per annotation, so that a selection never carries over. -->
                 {#key editablePolygon.sample_id}
                     <PolygonEditLayer
+                        bind:this={polygonEditLayer}
                         annotation={editablePolygon}
+                        {collectionId}
                         {scale}
                         bounds={sample}
                         colorStroke={editablePolygonColors.colorStroke}

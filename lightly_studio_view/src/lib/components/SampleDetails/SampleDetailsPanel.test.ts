@@ -273,6 +273,17 @@ describe('SampleDetailsPanel keyboard shortcuts', () => {
             expect(deleteWithUndo).toHaveBeenCalledWith(annotationA1, defaultProps.refetch);
         });
 
+        it('Delete that the edit layer handled does not delete the annotation', async () => {
+            renderWithSelectedAnnotation();
+            const preventDefault = (event: Event) => event.preventDefault();
+            window.addEventListener('keydown', preventDefault, { capture: true });
+
+            await fireEvent.keyDown(window, { key: 'Delete' });
+            window.removeEventListener('keydown', preventDefault, { capture: true });
+
+            expect(deleteWithUndo).not.toHaveBeenCalled();
+        });
+
         it('deletes the selected annotation on Backspace key', async () => {
             renderWithSelectedAnnotation();
 

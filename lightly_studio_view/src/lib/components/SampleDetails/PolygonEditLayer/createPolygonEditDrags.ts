@@ -124,8 +124,8 @@ export const createSplitDrag = (
     callbacks: PolygonDragCallbacks,
     partIndex: number,
     edgeStartIndex: number
-): DragBehavior<SVGCircleElement, unknown, unknown> =>
-    createEditDrag<SVGCircleElement>({
+): DragBehavior<SVGLineElement, unknown, unknown> =>
+    createEditDrag<SVGLineElement>({
         callbacks,
         edit: 'insert_vertex',
         ignoredDistancePx: 0,
