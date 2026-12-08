@@ -84,12 +84,12 @@ describe('Images', () => {
         useTileFields().tileFields.set({});
     });
 
-    it('passes no fields to each tile until the user picks some', () => {
+    it('passes the classifications to each tile until the user picks fields', () => {
         renderImages();
 
         expect(screen.getByTestId('mock-sample-image-grid-item')).toHaveAttribute(
             'data-tile-fields',
-            ''
+            'classifications'
         );
     });
 
