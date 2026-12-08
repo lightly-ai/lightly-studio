@@ -23,6 +23,8 @@ describe('tileFieldIds', () => {
 
     it('tells a known field id from another value', () => {
         expect(['tags', 'filename', 'tag:t1', 'metadata:a:b'].every(isTileFieldId)).toBe(true);
-        expect(['bogus', 'tag', 'label:x', 7, null].some(isTileFieldId)).toBe(false);
+        expect(['bogus', 'tag', 'tag:', 'metadata:', 'label:x', 7, null].some(isTileFieldId)).toBe(
+            false
+        );
     });
 });
