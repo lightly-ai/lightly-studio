@@ -1,5 +1,6 @@
 <script lang="ts">
     import { useDimensions } from '$lib/hooks/useDimensions/useDimensions';
+    import type { DimensionBounds } from '$lib/services/loadDimensionBounds';
     import {
         useAnnotationCollectionsFilter,
         useOnboarding,
@@ -183,8 +184,7 @@
             $selectedAnnotationFilterIds.join(','),
             $imageQueryExpression?.query_expr_str || '',
             Array.from($tagsSelected).join(','),
-            `${$dimensions?.min_width}-${$dimensions?.max_width}`,
-            `${$dimensions?.min_height}-${$dimensions?.max_height}`,
+            ...dimensionsHashParts($dimensions),
             // Hash the effective metadata filters, not the raw slider values, so
             // /metadata/info seeding full-range values does not change the scroll
             // key and yank the grid to the top.
@@ -197,6 +197,13 @@
 
         return parts.filter(Boolean).join('|');
     });
+
+    function dimensionsHashParts(dimensions: DimensionBounds | null) {
+        return [
+            `${dimensions?.min_width}-${dimensions?.max_width}`,
+            `${dimensions?.min_height}-${dimensions?.max_height}`
+        ];
+    }
 
     const initialScrollPosition = $derived(getRestoredPosition(filterHash));
 
