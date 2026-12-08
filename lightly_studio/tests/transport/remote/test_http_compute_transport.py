@@ -2,8 +2,7 @@ from __future__ import annotations
 
 import time
 import uuid
-from collections.abc import Callable, Generator
-from typing import Any
+from collections.abc import Generator
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,11 +11,13 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.api.app import app
+from lightly_studio.errors import EvaluationNotFoundError
 from lightly_studio.jobs import job_runner
 from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner
 from lightly_studio.jobs.job_function import JobInput, ProgressCallback
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.compute_job import EvaluateBody, SamplingBody
+from lightly_studio.models.evaluation_confusion_matrix import NO_GROUND_TRUTH_ROW_LABEL
 from lightly_studio.models.evaluation_run import EvaluationTaskType
 from lightly_studio.models.evaluation_task import (
     EvaluationResult,
@@ -261,27 +262,75 @@ class TestHttpComputeTransport:
                 task=_OBJECT_DETECTION_TASK.model_copy(update={"gt_annotation_source": "unknown"}),
             )
 
-    @pytest.mark.parametrize(
-        "read",
-        [
-            lambda transport: transport.list_evaluation_runs(collection_id=uuid.uuid4()),
-            lambda transport: transport.get_evaluation_confusion_matrix(
-                collection_id=uuid.uuid4(), run_id=uuid.uuid4()
-            ),
-            lambda transport: transport.get_evaluation_metrics(
-                collection_id=uuid.uuid4(), run_id=uuid.uuid4()
-            ),
-            lambda transport: transport.get_evaluation_sample_metrics(
-                collection_id=uuid.uuid4(), run_id=uuid.uuid4()
-            ),
-        ],
-        ids=["list_runs", "confusion_matrix", "metrics", "sample_metrics"],
-    )
-    def test_evaluation_reads__not_implemented(
-        self, transport: HttpComputeTransport, read: Callable[[HttpComputeTransport], Any]
+    def test_list_evaluation_runs(
+        self, transport: HttpComputeTransport, db_session: Session
     ) -> None:
-        with pytest.raises(NotImplementedError, match=r"^Reading evaluation runs over HTTP"):
-            read(transport)
+        collection_id, run_id = evaluation_helpers.create_object_detection_run(
+            db_session=db_session, image_widths=(10,), run_name="run", label_name="cat"
+        )
+
+        runs = transport.list_evaluation_runs(collection_id=collection_id)
+
+        assert [(run.id, run.name) for run in runs] == [(run_id, "run")]
+
+    def test_list_evaluation_runs__unknown_collection(
+        self, transport: HttpComputeTransport
+    ) -> None:
+        with pytest.raises(ValueError, match=r"^Collection .* not found\.$"):
+            transport.list_evaluation_runs(collection_id=uuid.uuid4())
+
+    def test_get_evaluation_metrics__unknown_run(
+        self, transport: HttpComputeTransport, db_session: Session
+    ) -> None:
+        collection_id, _ = evaluation_helpers.create_object_detection_run(
+            db_session=db_session, image_widths=(10,), run_name="run", label_name="cat"
+        )
+
+        with pytest.raises(EvaluationNotFoundError, match=r"^Collection .* not found\.$"):
+            transport.get_evaluation_metrics(collection_id=collection_id, run_id=uuid.uuid4())
+
+    def test_get_evaluation_confusion_matrix(
+        self, transport: HttpComputeTransport, db_session: Session
+    ) -> None:
+        collection_id, run_id = evaluation_helpers.create_object_detection_run(
+            db_session=db_session, image_widths=(10, 20), run_name="run", label_name="cat"
+        )
+
+        matrix = transport.get_evaluation_confusion_matrix(
+            collection_id=collection_id, run_id=run_id
+        )
+
+        assert matrix.row_labels == ["cat", NO_GROUND_TRUTH_ROW_LABEL]
+        assert matrix.counts == [[2, 0], [0, 0]]
+
+    def test_get_evaluation_metrics(
+        self, transport: HttpComputeTransport, db_session: Session
+    ) -> None:
+        collection_id, run_id = evaluation_helpers.create_object_detection_run(
+            db_session=db_session, image_widths=(10,), run_name="run", label_name="cat"
+        )
+
+        metrics = transport.get_evaluation_metrics(collection_id=collection_id, run_id=run_id)
+
+        assert metrics.precision == 1.0
+        assert metrics.recall == 1.0
+
+    def test_get_evaluation_sample_metrics(
+        self, transport: HttpComputeTransport, db_session: Session
+    ) -> None:
+        collection_id, run_id = evaluation_helpers.create_object_detection_run(
+            db_session=db_session, image_widths=(10,), run_name="run", label_name="cat"
+        )
+
+        sample_metrics = transport.get_evaluation_sample_metrics(
+            collection_id=collection_id, run_id=run_id
+        )
+
+        assert [(metric.metric_name, metric.value) for metric in sample_metrics] == [
+            ("fn", 0.0),
+            ("fp", 0.0),
+            ("tp", 1.0),
+        ]
 
 
 def _create_collection_with_query_tag(session: Session) -> uuid.UUID:
