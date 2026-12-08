@@ -19,6 +19,7 @@
     import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
     import { getBoundingBox } from '$lib/components/SampleAnnotation/utils';
     import type { PendingChange } from '../pendingChange';
+    import { DRAWN_SHAPE_FILL } from '../drawnShape';
     import {
         isAnnotationSourceBlocked,
         usePendingBoxClass,
@@ -367,7 +368,7 @@
     <ResizableRectangle
         bbox={temporaryBbox}
         colorStroke={drawerStrokeColor}
-        colorFill="rgba(0, 123, 255, 0.1)"
+        colorFill={DRAWN_SHAPE_FILL}
         opacity={0.8}
         scale={1}
     />
@@ -376,7 +377,7 @@
     <ResizableRectangle
         bbox={pending.shape}
         colorStroke={drawerStrokeColor}
-        colorFill="rgba(0, 123, 255, 0.1)"
+        colorFill={DRAWN_SHAPE_FILL}
         opacity={0.8}
         scale={1}
     />
