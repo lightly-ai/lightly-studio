@@ -15,6 +15,7 @@ from lightly_studio.models.sample_query import (
     MetadataRecord,
     MetadataUpdateRequest,
     SampleMetadataUpdate,
+    SampleQueryRequest,
 )
 from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 from lightly_studio.transport.remote import http_requests
@@ -31,6 +32,12 @@ class HttpMetadataTransport:
     def get(self, sample_ids: Sequence[UUID]) -> dict[UUID, dict[str, Any]]:
         """Get the metadata of samples. Not supported over HTTP yet."""
         raise NotImplementedError("Getting metadata over HTTP is not supported yet.")
+
+    def query(
+        self, collection_id: UUID, request: SampleQueryRequest, limit: int | None
+    ) -> dict[UUID, dict[str, Any]]:
+        """Get the metadata of the matching image samples. Not supported over HTTP yet."""
+        raise NotImplementedError("Querying metadata over HTTP is not supported yet.")
 
     def update(self, sample_metadata: Sequence[tuple[UUID, Mapping[str, Any]]]) -> None:
         """Merge new metadata into the metadata of samples.

@@ -194,15 +194,33 @@ def get_embeddings(
             request=request,
             limit=query.slice_limit,
         )
+    _track_export(export_format="embeddings")
+    return sample_ids, embeddings
+
+
+def get_metadata(query: DatasetQuery[Any]) -> dict[UUID, dict[str, Any]]:
+    """Get the metadata of the matching samples. See `DatasetQuery.to_metadata`."""
+    transport = active_transport.get_transport()
+    request = query.build_export_request()
+    if request is None:
+        metadata = transport.metadata.get(sample_ids=list(query.iter_sample_ids()))
+    else:
+        metadata = transport.metadata.query(
+            collection_id=query.dataset.collection_id, request=request, limit=query.slice_limit
+        )
+    _track_export(export_format="metadata")
+    return metadata
+
+
+def _track_export(export_format: str) -> None:
     tracking.track(
         event=tracking.EXPORT_TRIGGERED,
         properties={
             "source": "sdk",
-            "export_format": "embeddings",
+            "export_format": export_format,
             "remote": active_transport.is_remote(),
         },
     )
-    return sample_ids, embeddings
 
 
 def _is_field_sort(key: SortKey | EvaluationMetricSortKey, table: str) -> bool:
