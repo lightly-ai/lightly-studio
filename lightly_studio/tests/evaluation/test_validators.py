@@ -17,6 +17,19 @@ from lightly_studio.resolvers import collection_resolver
 from tests.helpers_resolvers import create_annotation, create_annotation_label, create_image
 
 
+def test_validate_different_annotation_sources__passes() -> None:
+    validators.validate_different_annotation_sources(
+        gt_annotation_source="gt", pred_annotation_source="pred"
+    )
+
+
+def test_validate_different_annotation_sources__raises_for_same_source() -> None:
+    with pytest.raises(ValueError, match=r"must be different, got 'gt' for both\.$"):
+        validators.validate_different_annotation_sources(
+            gt_annotation_source="gt", pred_annotation_source="gt"
+        )
+
+
 def test_validate_no_polygons__passes_without_polygons() -> None:
     validators._validate_no_polygons(
         annotation_types=[AnnotationType.SEGMENTATION_MASK.value],

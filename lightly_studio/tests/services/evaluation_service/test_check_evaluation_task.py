@@ -32,6 +32,17 @@ def test_check_evaluation_task__unknown_annotation_source(db_session: Session) -
         )
 
 
+def test_check_evaluation_task__same_annotation_source(db_session: Session) -> None:
+    collection = evaluation_helpers.create_dataset_with_annotations(db_session=db_session)
+
+    with pytest.raises(ValueError, match=r"must be different, got 'gt' for both\.$"):
+        evaluation_service.check_evaluation_task(
+            session=db_session,
+            collection_id=collection.collection_id,
+            task=_object_detection_task(pred_annotation_source="gt"),
+        )
+
+
 def test_check_evaluation_task__video_collection(db_session: Session) -> None:
     collection_id = create_collection(
         session=db_session, sample_type=SampleType.VIDEO
