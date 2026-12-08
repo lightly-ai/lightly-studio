@@ -1,6 +1,102 @@
-import { TILE_FIELD_CLASSIFICATIONS, type TileFieldId } from '$lib/utils';
+import type { TagView } from '$lib/api/lightly_studio_local';
+import {
+    metadataTileField,
+    sourceTileField,
+    tagTileField,
+    TILE_FIELD_CLASSES,
+    TILE_FIELD_CLASSIFICATIONS,
+    TILE_FIELD_TAGS,
+    type TileFieldId,
+    type TileFieldKind
+} from '$lib/utils';
 
-/** The images grid shows the classifications until the user picks fields, as tiles did before. */
-export const IMAGE_TILE_FIELD_GRID: { defaultFieldIds: TileFieldId[] } = {
+export interface TileFieldOption {
+    id: TileFieldId;
+    label: string;
+    kind: TileFieldKind;
+}
+
+export interface TileFieldGroup {
+    label: string;
+    options: TileFieldOption[];
+}
+
+/** What the "Show on thumbnails" menu offers on one grid, and what it shows until the user picks. */
+export interface TileFieldGrid {
+    groups: TileFieldGroup[];
+    defaultFieldIds: TileFieldId[];
+}
+
+interface GetImageTileFieldGroupsParams {
+    tags: Pick<TagView, 'tag_id' | 'name'>[];
+    /** Annotation source names by id. */
+    collectionIdToName: Record<string, string>;
+    metadataKeys: string[];
+}
+
+/**
+ * The fields the "Show on thumbnails" menu offers on the images grid, grouped under a header each.
+ * Everything a tile can show lives here, the classification pills included. The Metadata group is
+ * left out when the collection has no metadata.
+ */
+export const getImageTileFieldGroups = ({
+    tags,
+    collectionIdToName,
+    metadataKeys
+}: GetImageTileFieldGroupsParams): TileFieldGroup[] => {
+    const groups: TileFieldGroup[] = [
+        {
+            label: 'Tags',
+            options: [
+                { id: TILE_FIELD_TAGS, label: 'All tags', kind: 'tag' },
+                ...tags.map(
+                    (tag): TileFieldOption => ({
+                        id: tagTileField(tag.tag_id),
+                        label: tag.name,
+                        kind: 'tag'
+                    })
+                )
+            ]
+        },
+        {
+            label: 'Annotations',
+            options: [
+                { id: TILE_FIELD_CLASSIFICATIONS, label: 'Classifications', kind: 'class' },
+                { id: TILE_FIELD_CLASSES, label: 'Object classes', kind: 'class' },
+                ...Object.entries(collectionIdToName).map(
+                    ([sourceId, name]): TileFieldOption => ({
+                        id: sourceTileField(sourceId),
+                        label: name,
+                        kind: 'source'
+                    })
+                )
+            ]
+        },
+        {
+            label: 'Metadata',
+            options: metadataKeys.map(
+                (key): TileFieldOption => ({
+                    id: metadataTileField(key),
+                    label: key,
+                    kind: 'metadata'
+                })
+            )
+        }
+    ];
+    return groups.filter((group) => group.options.length > 0);
+};
+
+/**
+ * The images grid shows the classifications until the user picks fields, as tiles did before. Its
+ * groups depend on the collection, so getImageTileFieldGroups builds them.
+ */
+export const IMAGE_TILE_FIELD_GRID: Pick<TileFieldGrid, 'defaultFieldIds'> = {
     defaultFieldIds: [TILE_FIELD_CLASSIFICATIONS]
 };
+
+/** Returns the options of the given field ids, in option order. Ids without an option are skipped. */
+export const getOptionsForFieldIds = (
+    fieldIds: TileFieldId[],
+    groups: TileFieldGroup[]
+): TileFieldOption[] =>
+    groups.flatMap((group) => group.options).filter((option) => fieldIds.includes(option.id));
