@@ -13,6 +13,7 @@ import type {
 import type { createCuboidTransformState } from '../CuboidLayer/cuboidTransformState';
 import type { CuboidLayerProps } from '../CuboidLayer/cuboidLayerProps';
 import type { EgoRange } from '../EgoRange';
+import type { SceneLines } from '../tickAnnotationsToLines';
 /** Rendering inputs and interaction callbacks for a reusable scene viewport. */
 export interface SceneViewportProps {
     /** Optional header rendered inside the viewport focus boundary. */
@@ -31,6 +32,8 @@ export interface SceneViewportProps {
     intensityRange?: [number, number];
     /** Cuboid annotations rendered over the point cloud (typically the transform overlay). */
     cuboids?: readonly CuboidAnnotation[];
+    /** Line annotations, e.g. skeletons, rendered over the point cloud. */
+    lines?: readonly SceneLines[];
     /** Annotation classes and colors used to render cuboids. */
     annotationClasses?: readonly AnnotationClass[];
     /** Available annotation sources for the active sequence. */

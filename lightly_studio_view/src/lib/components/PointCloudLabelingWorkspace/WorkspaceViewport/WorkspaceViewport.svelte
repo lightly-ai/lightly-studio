@@ -36,6 +36,7 @@
     pointCloudBounds={layout.sceneFrame?.bounds ?? undefined}
     fitKey={layout.fitKey}
     cuboids={visibleCuboids}
+    lines={layout.sceneLines}
     annotationClasses={layout.annotationClasses}
     annotationSources={layout.annotationSources}
     transforms={layout.transforms}

@@ -34,6 +34,8 @@ export interface PointCloudWorkspaceLayoutState {
     fitKey?: string;
     /** Cuboids filtered to the visible cloud coordinate frame. */
     sceneCuboids: readonly CuboidAnnotation[];
+    /** Line annotations filtered to the visible cloud coordinate frame. */
+    sceneLines: readonly import('./tickAnnotationsToLines').SceneLines[];
     /** Annotations belonging to the current complete tick snapshot. */
     snapshotAnnotations: readonly TickDetailView['annotations'][number][];
     /** Annotation classes and colors used to render cuboids. */

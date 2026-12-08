@@ -3,6 +3,7 @@ import { useAnnotationCollections } from '$lib/hooks';
 import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
 import { getColorByLabel } from '$lib/utils';
 import { tickAnnotationsToClasses, tickAnnotationsToCuboids } from '../tickAnnotationsToCuboids';
+import { tickAnnotationsToLines } from '../tickAnnotationsToLines';
 import type { PointCloudWorkspaceContext } from '../provider/types';
 import type { WorkspaceOptions } from '../workspaceOptions';
 
@@ -78,6 +79,11 @@ export function useWorkspaceSceneData(
         const frameIds = new Set(sceneSnapshot?.frame.channels.map((c) => c.frameId));
         return cuboids.filter((c) => frameIds.has(c.frameId));
     });
+    // Lines follow the same rule as the cuboids.
+    const sceneLines = $derived.by(() => {
+        const frameIds = new Set(sceneSnapshot?.frame.channels.map((c) => c.frameId));
+        return tickAnnotationsToLines(snapshotAnnotations).filter((l) => frameIds.has(l.frameId));
+    });
 
     const tick = $derived.by(() => {
         const details = getWorkspace().tickDetails.data;
@@ -104,6 +110,9 @@ export function useWorkspaceSceneData(
         },
         get cuboids() {
             return sceneCuboids;
+        },
+        get lines() {
+            return sceneLines;
         },
         get annotationClasses() {
             return annotationClasses;

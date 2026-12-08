@@ -91,6 +91,7 @@ def _view_relationship_options() -> list[LoaderOption]:
         selectinload(AnnotationBaseTable.annotation_label),
         selectinload(AnnotationBaseTable.object_detection_details),
         selectinload(AnnotationBaseTable.cuboid_3d_details),
+        selectinload(AnnotationBaseTable.lines_3d_details),
         selectinload(AnnotationBaseTable.segmentation_details),
         selectinload(AnnotationBaseTable.polygon_details),
     ]

@@ -1,7 +1,8 @@
 import type {
     AnnotationView,
     CameraProjectionView,
-    Cuboid3dAnnotationView
+    Cuboid3dAnnotationView,
+    Lines3dAnnotationView
 } from '$lib/api/lightly_studio_local/types.gen';
 import type { PointBatch } from '$lib/components/PointCloudViewer/types';
 import {
@@ -122,7 +123,45 @@ export function drawProjectionOverlay(
             }
             context.stroke();
         }
+        drawLines(context, projection, annotations, annotationClasses);
     }
+}
+
+/** Draws the segments of the line annotations, e.g. skeletons. */
+function drawLines(
+    context: CanvasRenderingContext2D,
+    projection: CameraProjectionView,
+    annotations: readonly AnnotationView[],
+    annotationClasses: readonly AnnotationClassColor[]
+): void {
+    context.globalAlpha = 1;
+    context.lineWidth = 2;
+    for (const annotation of annotations) {
+        const lines = annotation.lines_3d_details;
+        if (!lines) continue;
+        context.strokeStyle =
+            annotationClasses.find(
+                ({ id }) => id === annotation.annotation_label.annotation_label_name
+            )?.color ?? '#22d3ee';
+        context.beginPath();
+        for (const segment of projectLineSegments(lines, projection)) {
+            context.moveTo(segment.start.x, segment.start.y);
+            context.lineTo(segment.end.x, segment.end.y);
+        }
+        context.stroke();
+    }
+}
+
+/** Projects the segments of a line annotation. A segment with an end behind the camera is left out. */
+export function projectLineSegments(
+    lines: Lines3dAnnotationView,
+    projection: CameraProjectionView
+): ProjectedSegment[] {
+    return lines.segments.flatMap(([start, end]) => {
+        const projectedStart = projectPoint(start, projection);
+        const projectedEnd = projectPoint(end, projection);
+        return projectedStart && projectedEnd ? [{ start: projectedStart, end: projectedEnd }] : [];
+    });
 }
 
 function getColorMetrics(mode: ProjectionColorMode): ColorMetric[] {

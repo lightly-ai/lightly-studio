@@ -2,6 +2,7 @@
     import { Canvas } from '@threlte/core';
     import { PointCloudScene } from '$lib/components/PointCloudViewer';
     import CuboidLayer from '../../CuboidLayer/CuboidLayer.svelte';
+    import LinesLayer from '../../LinesLayer/LinesLayer.svelte';
     import OriginAxes from '../../OriginAxes/OriginAxes.svelte';
     import EgoRangeRing from '../../EgoRange/EgoRangeRing.svelte';
     import EgoDistanceLine from '../../EgoRange/EgoDistanceLine.svelte';
@@ -78,6 +79,7 @@
             <EgoDistanceLine egoPosition={props.egoRange.position} target={selectedCuboid.center} />
         {/if}
     {/if}
+    <LinesLayer lines={props.lines} annotationClasses={props.annotationClasses} />
     <CuboidLayer
         cameraMode={props.cameraMode}
         isActive={() => interaction.isActive}

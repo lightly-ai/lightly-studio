@@ -33,6 +33,7 @@ from sqlmodel import Session, SQLModel, col, select
 from lightly_studio.database import db_manager
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DAnnotationTable
+from lightly_studio.models.annotation.lines_3d import Lines3DAnnotationTable
 from lightly_studio.models.annotation.object_detection import (
     ObjectDetectionAnnotationTable,
 )
@@ -157,6 +158,7 @@ def deep_copy(
     _copy_annotation_details(session=session, detail_table=SegmentationAnnotationTable)
     _copy_annotation_details(session=session, detail_table=PolygonAnnotationTable)
     _copy_annotation_details(session=session, detail_table=Cuboid3DAnnotationTable)
+    _copy_annotation_details(session=session, detail_table=Lines3DAnnotationTable)
     _copy_annotation_details(session=session, detail_table=TemporalSpanTable)
 
     _copy_sample_embeddings(session=session)

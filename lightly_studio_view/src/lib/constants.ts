@@ -7,7 +7,8 @@ export const ANNOTATION_TYPES: Record<Annotation['annotation_type'], string> = {
     segmentation_mask: 'Segmentation Mask',
     classification: 'Classification',
     cuboid_3d: 'Cuboid 3D',
-    polygon: 'Polygon'
+    polygon: 'Polygon',
+    lines_3d: 'Lines 3D'
 } as const;
 
 export const AUTHENTICATION_SESSION_STORAGE_KEY = 'lightlyEnterprise';

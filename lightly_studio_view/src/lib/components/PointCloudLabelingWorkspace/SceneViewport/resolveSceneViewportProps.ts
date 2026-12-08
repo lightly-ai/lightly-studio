@@ -14,6 +14,7 @@ const DEFAULTS = {
     colorMode: 'none',
     pointSize: 2,
     cuboids: [],
+    lines: [],
     annotationClasses: [],
     annotationSources: [],
     pointCloudBounds: EMPTY_BOUNDS,

@@ -7,6 +7,7 @@ import {
     projectCuboid,
     projectCuboidFaces,
     projectCuboidWireframe,
+    projectLineSegments,
     projectPoint,
     projectPointCloud,
     projectPointCloudData
@@ -20,6 +21,27 @@ const projection: CameraProjectionView = {
 };
 
 describe('projectionOverlay', () => {
+    it('projects line segments and leaves out a segment with an end behind the camera', () => {
+        const segments = projectLineSegments(
+            {
+                frame_id: 'camera',
+                segments: [
+                    [
+                        [0, 0, 2],
+                        [2, 0, 2]
+                    ],
+                    [
+                        [0, 0, 2],
+                        [0, 0, -1]
+                    ]
+                ]
+            },
+            projection
+        );
+
+        expect(segments).toEqual([{ start: { x: 50, y: 40 }, end: { x: 60, y: 40 } }]);
+    });
+
     it('keeps camera projections identical when the scene retains separate sensor batches', () => {
         const segments = [
             {

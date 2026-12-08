@@ -14,6 +14,7 @@
         WorkspaceTool
     } from '../domain';
     import type { createCuboidTransformState } from '../CuboidLayer/cuboidTransformState';
+    import type { SceneLines } from '../tickAnnotationsToLines';
     interface Props {
         header?: Snippet;
         tools?: Snippet;
@@ -23,6 +24,7 @@
         pointSize?: number;
         intensityRange?: [number, number];
         cuboids?: readonly CuboidAnnotation[];
+        lines?: readonly SceneLines[];
         annotationClasses?: readonly AnnotationClass[];
         annotationSources?: readonly AnnotationSource[];
         transforms: ReturnType<typeof createCuboidTransformState>;

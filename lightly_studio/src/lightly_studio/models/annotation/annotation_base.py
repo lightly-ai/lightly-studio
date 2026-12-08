@@ -18,6 +18,11 @@ from lightly_studio.models.annotation.cuboid_3d import (
     Cuboid3DAnnotationView,
     Cuboid3DCreate,
 )
+from lightly_studio.models.annotation.lines_3d import (
+    Lines3DAnnotationTable,
+    Lines3DAnnotationView,
+    Lines3DCreate,
+)
 from lightly_studio.models.annotation.object_detection import (
     ObjectDetectionAnnotationTable,
     ObjectDetectionAnnotationView,
@@ -58,6 +63,7 @@ class AnnotationType(str, Enum):
     OBJECT_DETECTION = "object_detection"
     CUBOID_3D = "cuboid_3d"
     POLYGON = "polygon"
+    LINES_3D = "lines_3d"
 
 
 # Annotation types that have a bounding box and can be cropped for embedding.
@@ -128,6 +134,12 @@ class AnnotationBaseTable(SQLModel, table=True):
         sa_relationship_kwargs={"lazy": "select"},
     )
 
+    # Details about 3D lines.
+    lines_3d_details: Mapped[Optional["Lines3DAnnotationTable"]] = Relationship(
+        back_populates="annotation_base",
+        sa_relationship_kwargs={"lazy": "select"},
+    )
+
     # Details about segmentation.
     segmentation_details: Mapped[Optional["SegmentationAnnotationTable"]] = Relationship(
         back_populates="annotation_base",
@@ -192,6 +204,9 @@ class AnnotationCreate(ABC, SQLModel):
     # Optional properties for cuboid_3d.
     cuboid_3d: Cuboid3DCreate | None = None
 
+    # Optional properties for lines_3d.
+    lines_3d: Lines3DCreate | None = None
+
 
 class AnnotationView(BaseModel):
     """Response model for bounding box annotation."""
@@ -220,6 +235,7 @@ class AnnotationView(BaseModel):
 
     object_detection_details: ObjectDetectionAnnotationView | None = None
     cuboid_3d_details: Cuboid3DAnnotationView | None = None
+    lines_3d_details: Lines3DAnnotationView | None = None
     segmentation_details: SegmentationAnnotationView | None = None
     polygon_details: PolygonAnnotationView | None = None
     temporal_span_details: TemporalSpanView | None = None
@@ -319,6 +335,9 @@ class AnnotationView(BaseModel):
             else None,
             polygon_details=PolygonAnnotationView.model_validate(annotation.polygon_details)
             if annotation_type == AnnotationType.POLYGON and annotation.polygon_details
+            else None,
+            lines_3d_details=Lines3DAnnotationView.model_validate(annotation.lines_3d_details)
+            if annotation_type == AnnotationType.LINES_3D and annotation.lines_3d_details
             else None,
             tags=[
                 cls.AnnotationViewTag(tag_id=t.tag_id, name=t.name) for t in annotation.sample.tags

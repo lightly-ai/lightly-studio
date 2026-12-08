@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from uuid import UUID
 
 from sqlmodel import Session
@@ -13,6 +14,7 @@ from lightly_studio.models.annotation.annotation_base import (
     AnnotationType,
 )
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DAnnotationTable
+from lightly_studio.models.annotation.lines_3d import Lines3DAnnotationTable
 from lightly_studio.models.annotation.object_detection import (
     ObjectDetectionAnnotationTable,
 )
@@ -63,8 +65,9 @@ def create_many(
     base_annotations = []
     object_detection_annotations = []
     segmentation_annotations = []
-    polygon_annotations = []
-    cuboid_annotations = []
+    shape_details: list[
+        PolygonAnnotationTable | Cuboid3DAnnotationTable | Lines3DAnnotationTable
+    ] = []
     temporal_spans = []
     annotation_collection_id = collection_resolver.get_or_create_child_collection(
         session=session,
@@ -93,6 +96,7 @@ def create_many(
         db_base_annotation.polygon_details = None
         db_base_annotation.object_detection_details = None
         db_base_annotation.cuboid_3d_details = None
+        db_base_annotation.lines_3d_details = None
 
         base_annotations.append(db_base_annotation)
 
@@ -129,15 +133,10 @@ def create_many(
             )
             segmentation_annotations.append(db_segmentation_mask)
 
-        elif annotation_type == AnnotationType.POLYGON:
-            db_polygon = _polygon_details(annotation=annotation_create)
-            db_polygon.sample_id = base_annotations[i].sample_id
-            polygon_annotations.append(db_polygon)
-
-        elif annotation_type == AnnotationType.CUBOID_3D:
-            cuboid = _cuboid_details(annotation=annotation_create)
-            cuboid.sample_id = base_annotations[i].sample_id
-            cuboid_annotations.append(cuboid)
+        elif annotation_type in _SHAPE_DETAILS_BY_TYPE:
+            shape = _SHAPE_DETAILS_BY_TYPE[annotation_type](annotation_create)
+            shape.sample_id = base_annotations[i].sample_id
+            shape_details.append(shape)
 
         temporal_span = _validate_optional_temporal_span(
             annotation=annotation_create, annotation_type=annotation_type
@@ -155,8 +154,7 @@ def create_many(
     # Bulk save object detection annotations
     session.bulk_save_objects(object_detection_annotations)
     session.bulk_save_objects(segmentation_annotations)
-    session.bulk_save_objects(polygon_annotations)
-    session.bulk_save_objects(cuboid_annotations)
+    session.bulk_save_objects(shape_details)
     session.bulk_save_objects(temporal_spans)
 
     # Bulk add annotation collection coverage entries.
@@ -248,6 +246,16 @@ def _cuboid_details(annotation: AnnotationCreate) -> Cuboid3DAnnotationTable:
     )
 
 
+def _lines_details(annotation: AnnotationCreate) -> Lines3DAnnotationTable:
+    lines = annotation.lines_3d
+    if lines is None:
+        raise ValueError("lines_3d is required for lines_3d annotations.")
+    return Lines3DAnnotationTable(
+        frame_id=lines.frame_id,
+        segments=[[list(start), list(end)] for start, end in lines.segments],
+    )
+
+
 def _polygon_details(annotation: AnnotationCreate) -> PolygonAnnotationTable:
     if annotation.polygons is None:
         raise ValueError("Polygon annotations require polygons.")
@@ -259,3 +267,17 @@ def _polygon_details(annotation: AnnotationCreate) -> PolygonAnnotationTable:
         height=validated.height,
         polygons=validated.polygons,
     )
+
+
+# Builds the details row of each annotation type that has one table of shape details.
+_SHAPE_DETAILS_BY_TYPE: dict[
+    AnnotationType,
+    Callable[
+        [AnnotationCreate],
+        PolygonAnnotationTable | Cuboid3DAnnotationTable | Lines3DAnnotationTable,
+    ],
+] = {
+    AnnotationType.POLYGON: lambda annotation: _polygon_details(annotation=annotation),
+    AnnotationType.CUBOID_3D: lambda annotation: _cuboid_details(annotation=annotation),
+    AnnotationType.LINES_3D: lambda annotation: _lines_details(annotation=annotation),
+}

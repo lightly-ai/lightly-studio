@@ -10,6 +10,9 @@ from lightly_studio.models.annotation.annotation_base import (
 from lightly_studio.models.annotation.cuboid_3d import (
     Cuboid3DAnnotationTable,  # noqa: F401, required for SQLModel to work properly
 )
+from lightly_studio.models.annotation.lines_3d import (
+    Lines3DAnnotationTable,  # noqa: F401, required for SQLModel to work properly
+)
 from lightly_studio.models.annotation_collection_coverage import (
     AnnotationCollectionCoverageTable,  # noqa: F401, required for SQLModel to work properly
 )

@@ -14,6 +14,7 @@ from lightly_studio.core.mcap.reader import McapFileReader
 from lightly_studio.core.mcap.type_definitions import StaticTransform
 from lightly_studio.models.annotation.annotation_base import AnnotationType, AnnotationView
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DAnnotationView
+from lightly_studio.models.annotation.lines_3d import Lines3DAnnotationView
 from lightly_studio.models.annotation.object_detection import ObjectDetectionAnnotationView
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.recording import RecordingFormat
@@ -207,6 +208,43 @@ def test_map_cuboids(tmp_path: Path) -> None:
     # (-9, 0, 0.5) m from the base.
     assert (cuboid.px, cuboid.py, cuboid.pz) == pytest.approx((-9.0, 0.0, 0.5))
     assert result[1] == bounding_box
+
+
+def test_map_cuboids__lines(tmp_path: Path) -> None:
+    mcap_path = mcap_helpers.write_mcap(path=tmp_path / "recording.mcap")
+    # The odom frame is 1 m ahead of the map frame.
+    odom_in_map = StaticTransform(
+        parent_frame_id=mcap_helpers.WORLD_FRAME_ID,
+        child_frame_id="odom",
+        translation=(1.0, 0.0, 0.0),
+        rotation=(0.0, 0.0, 0.0, 1.0),
+        timestamp_ns=0,
+    )
+    lines = AnnotationView(
+        parent_sample_id=uuid.uuid4(),
+        sample_id=uuid.uuid4(),
+        annotation_collection_id=uuid.uuid4(),
+        annotation_type=AnnotationType.LINES_3D,
+        annotation_label=AnnotationView.AnnotationLabel(annotation_label_name="body"),
+        created_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        lines_3d_details=Lines3DAnnotationView(
+            frame_id="odom", segments=[((0.0, 0.0, 0.0), (0.0, 2.0, 0.0))]
+        ),
+    )
+
+    with McapFileReader(mcap_path) as reader:
+        (result,) = cuboids_in_frame.map_cuboids(
+            reader=reader,
+            annotations=[lines],
+            target_frame_id=mcap_helpers.WORLD_FRAME_ID,
+            timestamp_ns=1_000_000_000,
+            static_transforms=[odom_in_map],
+            dynamic_transforms=[],
+        )
+
+    assert result.lines_3d_details == Lines3DAnnotationView(
+        frame_id=mcap_helpers.WORLD_FRAME_ID, segments=[((1.0, 0.0, 0.0), (1.0, 2.0, 0.0))]
+    )
 
 
 def test_map_cuboids__not_connected(tmp_path: Path) -> None:

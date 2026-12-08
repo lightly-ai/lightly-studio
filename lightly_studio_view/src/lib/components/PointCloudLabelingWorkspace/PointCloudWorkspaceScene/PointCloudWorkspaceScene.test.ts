@@ -20,6 +20,7 @@ const defaultProps: Props = {
         bounds: null
     } as Props['sceneFrame'],
     sceneCuboids: [],
+    sceneLines: [],
     datasetId: 'dataset',
     sequenceId: 'sequence',
     snapshotAnnotations: [],

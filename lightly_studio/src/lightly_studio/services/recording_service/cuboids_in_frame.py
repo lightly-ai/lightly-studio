@@ -1,4 +1,4 @@
-"""Maps the 3D cuboids of a tick to a target coordinate frame."""
+"""Maps the 3D cuboids and the 3D lines of a tick to a target coordinate frame."""
 
 from __future__ import annotations
 
@@ -124,8 +124,12 @@ def map_cuboids(  # noqa: PLR0913
         for frame_id in source_frame_ids(annotations=annotations, target_frame_id=target_frame_id)
     }
     return [
-        _cuboid_in_frame(
-            annotation=annotation,
+        _lines_in_frame(
+            annotation=_cuboid_in_frame(
+                annotation=annotation,
+                matrix_by_frame_id=matrix_by_frame_id,
+                target_frame_id=target_frame_id,
+            ),
             matrix_by_frame_id=matrix_by_frame_id,
             target_frame_id=target_frame_id,
         )
@@ -134,21 +138,27 @@ def map_cuboids(  # noqa: PLR0913
 
 
 def source_frame_ids(annotations: Sequence[AnnotationView], target_frame_id: str) -> set[str]:
-    """Returns the frames of the cuboids that must be mapped to the target frame.
+    """Returns the frames of the cuboids and lines that must be mapped to the target frame.
 
     Args:
         annotations: The annotations of a tick.
-        target_frame_id: The coordinate frame to map the cuboids to.
+        target_frame_id: The coordinate frame to map the cuboids and lines to.
 
     Returns:
-        The frames of the cuboids that are not in `target_frame_id`. Empty if no
-        cuboid must be mapped.
+        The frames of the cuboids and lines that are not in `target_frame_id`. Empty if
+        nothing must be mapped.
     """
-    return {
+    cuboid_frame_ids = {
         annotation.cuboid_3d_details.frame_id
         for annotation in annotations
         if annotation.cuboid_3d_details is not None
-    } - {target_frame_id}
+    }
+    lines_frame_ids = {
+        annotation.lines_3d_details.frame_id
+        for annotation in annotations
+        if annotation.lines_3d_details is not None
+    }
+    return (cuboid_frame_ids | lines_frame_ids) - {target_frame_id}
 
 
 def _cuboid_in_frame(
@@ -183,3 +193,28 @@ def _cuboid_in_frame(
         }
     )
     return annotation.model_copy(update={"cuboid_3d_details": mapped_cuboid})
+
+
+def _lines_in_frame(
+    annotation: AnnotationView,
+    matrix_by_frame_id: Mapping[str, NDArray[np.float64] | None],
+    target_frame_id: str,
+) -> AnnotationView:
+    """Maps the line segments of an annotation with the transform of their frame.
+
+    An annotation without lines, or with lines that are already in the target frame,
+    stays unchanged.
+    """
+    lines = annotation.lines_3d_details
+    matrix = None if lines is None else matrix_by_frame_id.get(lines.frame_id)
+    if lines is None or matrix is None:
+        return annotation
+    points = np.asarray(lines.segments, dtype=np.float64).reshape(-1, 3)
+    mapped = (points @ matrix[:3, :3].T + matrix[:3, 3]).reshape(-1, 2, 3)
+    mapped_lines = lines.model_copy(
+        update={
+            "frame_id": target_frame_id,
+            "segments": [(tuple(start.tolist()), tuple(end.tolist())) for start, end in mapped],
+        }
+    )
+    return annotation.model_copy(update={"lines_3d_details": mapped_lines})

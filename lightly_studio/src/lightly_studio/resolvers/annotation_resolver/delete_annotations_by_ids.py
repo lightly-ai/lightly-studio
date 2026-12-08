@@ -13,6 +13,7 @@ from sqlmodel import Session, SQLModel, col, delete, select
 
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DAnnotationTable
+from lightly_studio.models.annotation.lines_3d import Lines3DAnnotationTable
 from lightly_studio.models.annotation.object_detection import ObjectDetectionAnnotationTable
 from lightly_studio.models.annotation.polygon import PolygonAnnotationTable
 from lightly_studio.models.annotation.segmentation import SegmentationAnnotationTable
@@ -93,6 +94,7 @@ def delete_annotations_by_ids(
             SegmentationAnnotationTable,
             PolygonAnnotationTable,
             Cuboid3DAnnotationTable,
+            Lines3DAnnotationTable,
             TemporalSpanTable,
         ),
         sample_ids=existing_annotation_ids,

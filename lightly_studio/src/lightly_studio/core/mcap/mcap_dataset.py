@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Self
 from uuid import UUID
@@ -14,6 +14,7 @@ from lightly_studio.core import dataset
 from lightly_studio.core.dataset import DEFAULT_DATASET_NAME
 from lightly_studio.core.mcap import (
     add_labels,
+    add_lines,
     add_mcaps,
     annotation_mcap,
     dataset_schema,
@@ -314,6 +315,33 @@ class McapDataset:
             annotation_source=annotation_source,
             overwrite=overwrite,
         )
+
+    def add_lines_from_recordings(
+        self, topics_by_label: Mapping[str, str], annotation_source: str = "lines"
+    ) -> None:
+        """Store the lines of SceneUpdate topics in the indexed recordings as annotations.
+
+        Each SceneEntity with line primitives becomes one 3D line annotation on the tick
+        whose timestamp equals the entity timestamp, e.g. one skeleton per tick:
+
+        ```python
+        dataset.add_lines_from_recordings(
+            topics_by_label={"body": "/scene/body/skeleton"},
+        )
+        ```
+
+        Args:
+            topics_by_label: The annotation class name and the SceneUpdate topic of each
+                kind of lines.
+            annotation_source: The name of the annotation source that stores the lines.
+        """
+        for sequence in self.get_sequences():
+            add_lines.add_lines_to_sequence(
+                dataset=self,
+                sequence=sequence,
+                topics_by_label=topics_by_label,
+                annotation_source=annotation_source,
+            )
 
     def export_annotations_to_folder(  # noqa: PLR0913
         self,

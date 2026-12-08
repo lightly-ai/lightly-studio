@@ -24,6 +24,7 @@ from lightly_studio.database import db_manager
 from lightly_studio.export import export_artifact
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DAnnotationTable
+from lightly_studio.models.annotation.lines_3d import Lines3DAnnotationTable
 from lightly_studio.models.annotation.object_detection import (
     ObjectDetectionAnnotationTable,
 )
@@ -109,6 +110,7 @@ def delete_dataset(
     _delete_segmentation_annotations(session=session, dataset_id=dataset_id)
     _delete_polygon_annotations(session=session, dataset_id=dataset_id)
     _delete_cuboid_3d_annotations(session=session, dataset_id=dataset_id)
+    _delete_lines_3d_annotations(session=session, dataset_id=dataset_id)
     _delete_temporal_spans(session=session, dataset_id=dataset_id)
     _delete_evaluation_sample_metrics(session=session, dataset_id=dataset_id)
     _delete_evaluation_annotation_metrics(session=session, dataset_id=dataset_id)
@@ -281,6 +283,16 @@ def _delete_cuboid_3d_annotations(session: Session, dataset_id: UUID) -> None:
     session.exec(
         delete(Cuboid3DAnnotationTable).where(
             col(Cuboid3DAnnotationTable.sample_id).in_(_sample_ids_subquery(dataset_id))
+        ),
+        execution_options=_DELETE_EXECUTION_OPTIONS,
+    )
+
+
+def _delete_lines_3d_annotations(session: Session, dataset_id: UUID) -> None:
+    """Delete 3D line annotation details for the dataset's samples."""
+    session.exec(
+        delete(Lines3DAnnotationTable).where(
+            col(Lines3DAnnotationTable.sample_id).in_(_sample_ids_subquery(dataset_id))
         ),
         execution_options=_DELETE_EXECUTION_OPTIONS,
     )

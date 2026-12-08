@@ -112,6 +112,7 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         cameraBatch: data.currentSnapshot?.frame.batch,
         fitKey: data.snapshot?.fitKey,
         sceneCuboids: data.cuboids,
+        sceneLines: data.lines,
         snapshotAnnotations: data.snapshotAnnotations,
         annotationClasses: data.annotationClasses,
         annotationSources: data.annotationSources,

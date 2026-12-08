@@ -27,7 +27,7 @@ export function tickAnnotationsToCuboids(annotations: Readonly<TickDetailView['a
     });
 }
 
-/** Builds the distinct annotation classes used by the cuboids in a tick response. */
+/** Builds the distinct annotation classes used by the cuboids and lines in a tick response. */
 export function tickAnnotationsToClasses(
     annotations: Readonly<TickDetailView['annotations']>,
     getColor: (name: string) => string
@@ -35,8 +35,7 @@ export function tickAnnotationsToClasses(
     const classes = new Map<string, { id: string; name: string; color: string }>();
 
     for (const annotation of annotations) {
-        const details = annotation.cuboid_3d_details;
-        if (!details) continue;
+        if (!annotation.cuboid_3d_details && !annotation.lines_3d_details) continue;
 
         const name = annotation.annotation_label.annotation_label_name;
         if (!classes.has(name)) classes.set(name, { id: name, name, color: getColor(name) });
