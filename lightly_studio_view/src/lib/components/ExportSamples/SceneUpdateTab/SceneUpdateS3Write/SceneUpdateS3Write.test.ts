@@ -20,6 +20,13 @@ const requestBody = {
 };
 const defaultProps = { collectionId: 'c1', canExport: true, requestBody: () => requestBody };
 
+async function enterBucket(bucketUri: string) {
+    await fireEvent.click(screen.getByTestId('scene-update-recording-path-checkbox'));
+    await fireEvent.input(screen.getByPlaceholderText('s3://bucket'), {
+        target: { value: bucketUri }
+    });
+}
+
 describe('SceneUpdateS3Write', () => {
     beforeEach(() => {
         vi.resetAllMocks();
@@ -28,19 +35,18 @@ describe('SceneUpdateS3Write', () => {
     it('write is disabled until an s3 bucket is entered', async () => {
         render(SceneUpdateS3Write, { props: defaultProps });
         const button = screen.getByTestId('scene-update-write-button');
-        const input = screen.getByPlaceholderText('s3://bucket');
+        await enterBucket('s3://');
         expect(button).toBeDisabled();
-        await fireEvent.input(input, { target: { value: 's3://' } });
-        expect(button).toBeDisabled();
-        await fireEvent.input(input, { target: { value: 's3://b/p' } });
+        await fireEvent.input(screen.getByPlaceholderText('s3://bucket'), {
+            target: { value: 's3://b/p' }
+        });
         expect(button).toBeEnabled();
     });
 
     it('write is disabled when the export fields are invalid', async () => {
         render(SceneUpdateS3Write, { props: { ...defaultProps, canExport: false } });
-        await fireEvent.input(screen.getByPlaceholderText('s3://bucket'), {
-            target: { value: 's3://b/p' }
-        });
+        expect(screen.getByTestId('scene-update-write-button')).toBeDisabled();
+        await enterBucket('s3://b/p');
         expect(screen.getByTestId('scene-update-write-button')).toBeDisabled();
     });
 
@@ -49,9 +55,7 @@ describe('SceneUpdateS3Write', () => {
             data: { uris: ['s3://b/p/x_labeled.mcap'] }
         });
         render(SceneUpdateS3Write, { props: defaultProps });
-        await fireEvent.input(screen.getByPlaceholderText('s3://bucket'), {
-            target: { value: 's3://b/p' }
-        });
+        await enterBucket('s3://b/p');
         await fireEvent.click(screen.getByTestId('scene-update-write-button'));
         await waitFor(() => {
             expect(screen.getByText('s3://b/p/x_labeled.mcap')).toBeInTheDocument();
@@ -62,12 +66,26 @@ describe('SceneUpdateS3Write', () => {
         });
     });
 
+    it('write uses the recording path by default and sends no bucket', async () => {
+        mocks.exportCollectionSceneUpdateWrite.mockResolvedValue({
+            data: { uris: ['s3://b/labels/run/x.mcap'] }
+        });
+        render(SceneUpdateS3Write, { props: defaultProps });
+        expect(screen.queryByPlaceholderText('s3://bucket')).not.toBeInTheDocument();
+        await fireEvent.click(screen.getByTestId('scene-update-write-button'));
+        await waitFor(() => {
+            expect(screen.getByText('s3://b/labels/run/x.mcap')).toBeInTheDocument();
+        });
+        expect(mocks.exportCollectionSceneUpdateWrite).toHaveBeenCalledWith({
+            path: { collection_id: 'c1' },
+            body: { ...requestBody, output_uri: null }
+        });
+    });
+
     it('write shows the error when the request fails', async () => {
         mocks.exportCollectionSceneUpdateWrite.mockResolvedValue({ error: 'exists' });
         render(SceneUpdateS3Write, { props: defaultProps });
-        await fireEvent.input(screen.getByPlaceholderText('s3://bucket'), {
-            target: { value: 's3://b/p' }
-        });
+        await enterBucket('s3://b/p');
         await fireEvent.click(screen.getByTestId('scene-update-write-button'));
         await waitFor(() => {
             expect(screen.getByText(/Export failed/)).toBeInTheDocument();

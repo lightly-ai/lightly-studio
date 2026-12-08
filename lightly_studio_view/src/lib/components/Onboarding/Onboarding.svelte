@@ -163,27 +163,44 @@
     }
 
     function update() {
-        if (activeCollectionId !== null && collectionId !== activeCollectionId) {
-            dismiss(ref.stage ?? 'navigation');
-        }
-        activeCollectionId = collectionId;
+        dismissOnCollectionChange();
         if (get(state) === 'unseen') void offerInvitation();
-        if (get(state) === 'running' && !ref.stage && isImages && tileElement())
-            steps.highlightGrid();
-        if (
+        if (canHighlightGrid()) steps.highlightGrid();
+        if (canHighlightDetail()) highlightDetail();
+        if (hasLeftImagesDuringTour()) dismiss('navigation');
+    }
+
+    function dismissOnCollectionChange() {
+        const collectionChanged =
+            activeCollectionId !== null && collectionId !== activeCollectionId;
+        if (collectionChanged) dismiss(ref.stage ?? 'navigation');
+        activeCollectionId = collectionId;
+    }
+
+    function canHighlightGrid(): boolean {
+        return get(state) === 'running' && !ref.stage && isImages && !!tileElement();
+    }
+
+    function canHighlightDetail(): boolean {
+        return (
             get(state) === 'opening_sample' &&
             isSampleDetails &&
-            visible('[data-onboarding-detail]') &&
+            !!visible('[data-onboarding-detail]') &&
             !loadingDetail
-        ) {
-            loadingDetail = true;
-            void loadTour()
-                .then(steps.highlightDetail)
-                .finally(() => {
-                    loadingDetail = false;
-                });
-        }
-        if (get(state) === 'running' && !isImages && ref.stage !== 'detail') dismiss('navigation');
+        );
+    }
+
+    function highlightDetail() {
+        loadingDetail = true;
+        void loadTour()
+            .then(steps.highlightDetail)
+            .finally(() => {
+                loadingDetail = false;
+            });
+    }
+
+    function hasLeftImagesDuringTour(): boolean {
+        return get(state) === 'running' && !isImages && ref.stage !== 'detail';
     }
 
     let replaySeen = get(onboarding.replayRequested);

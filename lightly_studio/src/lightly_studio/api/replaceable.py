@@ -23,7 +23,7 @@ class Replaceable:
 
     Attributes:
         get_identity: Returns the user that sends a request. The default returns the local
-            user. A deployment behind an auth proxy uses `identity.get_proxy_identity`.
+            user. A deployment behind an auth proxy replaces it.
         get_policy: Returns the policy that decides which actions a user may do. The default
             allows every action.
         get_job_runner: Returns the runner of background jobs. The default runs the jobs in

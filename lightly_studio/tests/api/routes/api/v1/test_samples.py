@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import io
+import uuid
 from uuid import UUID
 
 import pytest
@@ -10,8 +12,10 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_BAD_REQUEST,
     HTTP_STATUS_NO_CONTENT,
     HTTP_STATUS_NOT_FOUND,
+    HTTP_STATUS_OK,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
+from lightly_studio.metadata import metadata_arrow
 from lightly_studio.metadata.gps_coordinate import GPSCoordinate
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample_query import (
@@ -251,3 +255,54 @@ def test_v1_update_metadata__too_many_samples(test_client: TestClient) -> None:
     response = test_client.post("/api/v1/samples:updateMetadata", json={"samples": samples})
 
     assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
+
+
+def test_v1_query_metadata(media_test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image_a = create_image(session=db_session, collection_id=collection_id, file_path_abs="/a")
+    image_b = create_image(session=db_session, collection_id=collection_id, file_path_abs="/b")
+    metadata_resolver.bulk_update_metadata(
+        session=db_session,
+        sample_metadata=[
+            (image_a.sample_id, {"gps": GPSCoordinate(lat=1.0, lon=2.0)}),
+            (image_b.sample_id, {"weather": "sunny"}),
+        ],
+    )
+    sort_by_file_name = {"field": {"table": "image", "name": "file_name"}, "direction": "desc"}
+
+    response = media_test_client.post(
+        f"/api/v1/collections/{collection_id}/metadata:query",
+        json={"request": {"sort": [sort_by_file_name]}, "limit": None},
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.headers["content-type"] == "application/vnd.apache.arrow.stream"
+    metadata = metadata_arrow.read_batches(source=io.BytesIO(response.content))
+    assert list(metadata) == [image_b.sample_id, image_a.sample_id]
+    assert metadata[image_b.sample_id] == {"weather": "sunny"}
+    gps = metadata[image_a.sample_id]["gps"]
+    assert isinstance(gps, GPSCoordinate)
+    assert gps.as_dict() == {"lat": 1.0, "lon": 2.0}
+
+
+def test_v1_query_metadata__not_image_collection(
+    media_test_client: TestClient, db_session: Session
+) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+
+    response = media_test_client.post(
+        f"/api/v1/collections/{collection_id}/metadata:query", json={"request": {}}
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": "The metadata query supports only image collections."}
+
+
+def test_v1_query_metadata__unknown_collection(media_test_client: TestClient) -> None:
+    response = media_test_client.post(
+        f"/api/v1/collections/{uuid.uuid4()}/metadata:query", json={"request": {}}
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND

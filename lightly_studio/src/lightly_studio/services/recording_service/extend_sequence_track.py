@@ -170,10 +170,10 @@ def find_sequence_track(
         dataset_id=dataset_id,
         sequence_id=sequence_id,
         annotation_source_id=annotation_source_id,
-    )
-    for track in tracks.tracks:
-        if track.object_track_id == track_id:
-            return track
+        object_track_id=track_id,
+    ).tracks
+    if tracks:
+        return tracks[0]
     raise ValueError(f"Track {track_id} has no annotations from this source in the sequence.")
 
 

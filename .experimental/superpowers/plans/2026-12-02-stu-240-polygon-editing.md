@@ -20,7 +20,7 @@ Three rules keep the layers from conflicting (the "Polygon state" table below li
 
 ## PRs
 
-Nine stacked PRs. Each branch is based on the previous one. Lines are estimated added non-test lines, without the generated API client.
+Twelve stacked PRs. Each branch is based on the previous one. Lines are estimated added non-test lines, without the generated API client.
 
 | PR | Branch | Tasks | Content | Non-test LOC |
 |----|--------|-------|---------|-------|
@@ -28,13 +28,16 @@ Nine stacked PRs. Each branch is based on the previous one. Lines are estimated 
 | 2 | `michal-stu-240-2-polygon-geometry` | 2.1 | Geometry and selection functions | ~160 |
 | 3 | `michal-stu-240-3-polygon-save` | 2.2–2.3 | Undo entry, save hook | ~80 |
 | 4 | `michal-stu-240-4-polygon-edit-drags` | 3.1–3.2 | Selection store, Esc in the card, edit drags | ~160 |
-| 5 | `michal-stu-240-5-polygon-edit-layer` | 3.3–3.4 | Edit layer, mounted in the detail view: drag vertices and parts | ~230 |
+| 5a | `michal-stu-240-5-polygon-edit-layer` | 3.3 | Edit layer | 374 |
+| 5b | `michal-stu-240-5b-polygon-edit-mount` | 3.4 | Mount the edit layer in the detail view: drag vertices and parts | 209 |
 | 6 | `michal-stu-240-6-polygon-insert-delete` | 3.5 | Insert a vertex on an edge, delete vertices and parts | ~110 |
 | 7 | `michal-stu-240-7-polygon-draft` | 4.1 | Generic pending shapes (refactor), draft store and draft geometry | ~110 |
-| 8 | `michal-stu-240-8-polygon-drawing` | 4.2–4.3 | Draw layer, Polygon tool | ~250 |
+| 8a | `michal-stu-240-8a-polygon-create` | 4.2a | Create a polygon: create hook | 170 (224 with this plan edit) |
+| 8b | `michal-stu-240-8b-polygon-draw-layer` | 4.2 | Draw layer, not mounted | 312 |
+| 8c | `michal-stu-240-8-polygon-drawing` | 4.3 | Polygon tool | 102 |
 | 9 | `michal-stu-240-9-polygon-add-part` | 5.1 | Shift + draw adds a part | ~80 |
 
-PR 5 and PR 8 are over the 200-line target. Each is one feature that works only as a whole, so they stay unsplit.
+PR 5a and PR 8b are over the 200-line target. PR 5a is one layer whose components work only together. In PR 8b the drag, the preview and the layer are one input flow, the same case as 5a. So they stay unsplit. PR 5b is over the target but under the guardrail's 215-line limit. PRs 5a, 5b and 8a–8c give measured guardrail counts.
 
 ## Global Constraints
 
@@ -76,7 +79,7 @@ Every piece of state the plan adds, with its owner and lifetime. Checked against
 | Edited parts | The container's `usePolygonSave` instance; store `editedPolygons`, one `{ base, parts }` entry per annotation ID | A write (save, undo, redo) → the next write for that ID, a new server object for it (`reuseUnchangedAnnotations` keeps the object while the data is unchanged, and then the entry equals the last write), a failed write (the entry it replaced comes back, or that entry's fallback if its write failed too), container unmount | Deselect, reselect, Space pan, tool switch | The container only, through `applyEditedPolygons`; everyone else reads the displayed list | `SampleAnnotation.boundingBox`: local in an always-mounted component, reset by `{#key selectionBox}` when the server box changes |
 | Drag preview | Edit layer, local | Drag start → end | — | Edit layer | Box `onMove`, local |
 | `isMovingAnnotation` | Edit layer, through the context | Drag start → end, edit layer unmount | — | Card | `SampleDetailsAnnotation`, reset on destroy |
-| Created polygon before the refetch | Draw layer; `usePendingShapes`, per instance | Close → the annotation is in the data, sample change, draw layer unmount | Space pan | Draw layer preview | `usePendingBbox` |
+| Created polygon before the refetch | Draw layer's `usePolygonCreate`; `usePendingShapes`, per instance | Close → the annotation is in the data, sample change, draw layer unmount | Space pan | Draw layer preview | `usePendingBbox` |
 | Class request | `usePendingBoxClass`, module store | Close without a sticky class → pick or cancel, draw layer unmount, sample change | Space pan | `PendingBoxCard` | The same store |
 | `isDrawing` | Draw layer, through the context | = a draft exists; `false` on unmount | Space pan | Frame arrows, card, highlight, hide rule, `isPanEnabled` (always true for `'drag'`), SLIC toolbar | Box: during its drag |
 | Status, `panFrom` | Existing toolbar context | — | — | Both layers through `getActiveTool` | AI-assisted labeling overlays |
@@ -356,7 +359,7 @@ Expected: FAIL, modules not found.
 **Files:**
 - Create: `lightly_studio_view/src/lib/hooks/usePolygonSelection/usePolygonSelection.ts`
 - Modify: `lightly_studio_view/src/lib/hooks/index.ts`
-- Modify: `lightly_studio_view/src/lib/components/SampleDetails/AnnotationCard/useAnnotationCardActions.svelte.ts` (`close` steps up first)
+- Modify: `lightly_studio_view/src/lib/components/SampleDetails/AnnotationCard/useAnnotationCardActions.svelte.ts` (Esc steps up first, the close button still closes)
 - Modify: `lightly_studio_view/src/lib/components/SampleDetails/AnnotationCard/AnnotationCardLayer/AnnotationCardLayer.svelte` (`CARD_TYPES` gets `AnnotationType.POLYGON`)
 - Test: `lightly_studio_view/src/lib/hooks/usePolygonSelection/usePolygonSelection.test.ts`, `lightly_studio_view/src/lib/components/SampleDetails/AnnotationCard/useAnnotationCardActions.svelte.test.ts`
 
@@ -369,15 +372,17 @@ Expected: FAIL, modules not found.
       selection: Readable<{ annotationId: string; selection: PolygonSelection } | null>;
       set(annotationId: string, selection: PolygonSelection): void;
       /** false when `annotationId` is already at the annotation level. */
-      stepUp(annotationId: string): boolean;
+      canStepUp(annotationId: string): boolean;
+      /** Does nothing when `canStepUp` is false. */
+      stepUp(annotationId: string): void;
       clear(): void;
   }
   ```
-  `close` in the card actions: `if (stepUp(annotation.sample_id)) return; setAnnotationId(null);`.
+  Card actions: `escape` (the compact card's Esc) calls `stepUp` when `canStepUp`, else `close`. `close` (the header's close button) always deselects.
 
 - [ ] **Step 1: Write the failing tests**
-  - store: `stepUp returns false for another annotation`, `stepUp moves a part selection to the annotation level`.
-  - card actions: `close steps up from a selected part before it deselects` — after `set(id, { level: 'part', partIndex: 0 })`, first `close()` keeps `annotationId`, second sets it to `null`.
+  - store: `stepUp leaves the selection of another annotation unchanged`, `stepUp moves a part selection to the annotation level`.
+  - card actions: `escape steps up from a selected part before it deselects` — after `set(id, { level: 'part', partIndex: 0 })`, first `escape()` keeps `annotationId`, second sets it to `null`; `close deselects also when a polygon part is selected`.
   (The card showing for a polygon is pinned in Task 3.4's container test.)
 - [ ] **Step 2: Run to verify they fail.**
 - [ ] **Step 3: Implement.**
@@ -410,6 +415,7 @@ Expected: FAIL, modules not found.
   export const createFillDrag: (callbacks: PolygonDragCallbacks & { onClick: () => void }, partIndex: number | null) => DragBehavior<SVGPathElement, unknown, unknown>;
   ```
   Vertex and split points go through `clampPoint`; fill drags use `translateParts` from the parts at drag start. Edits: vertex → `move_vertex`, fill → `move_part` or `move_polygon`.
+  One gesture at a time: a second touch during a drag is ignored. The click distance reads the client position of the touch from `changedTouches` for a touch event. A fill drag that leaves the click distance is never a click, even if it ends at its start. `onEnd` runs in `finally`.
 
 - [ ] **Step 1: Write the failing tests** — call the behavior's `on('start'|'drag'|'end')` listeners directly with fake events (`{ x, y, subject: { x, y } }`):
   - `vertex drag clamps the vertex to the image and commits move_vertex`
@@ -417,11 +423,12 @@ Expected: FAIL, modules not found.
   - `fill drag without movement calls onClick and commits nothing`
   - `fill drag of the annotation moves all parts and commits move_polygon`
   - `a drag commits the parts from its start as previous` (`getParts` returns the preview after the first move: `previous` is still the start parts)
-  - `onEnd runs after onCommit`
+  - `onEnd runs after onCommit`, `onEnd runs when onCommit throws`
+  - `touch fill drag that stays within the click distance calls onClick`, `a second touch during a drag is ignored`
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Commit** — `feat: add the drags that edit polygon vertices and parts`
 
-### Task 3.3: Edit layer (PR 5)
+### Task 3.3: Edit layer (PR 5a)
 
 **Files:**
 - Create in `lightly_studio_view/src/lib/components/SampleDetails/PolygonEditLayer/`:
@@ -477,7 +484,7 @@ Expected: FAIL, modules not found.
 - [ ] **Step 4: Run to verify they pass**, then `make static-checks`.
 - [ ] **Step 5: Commit** — `feat: add the polygon edit layer`
 
-### Task 3.4: Mount the edit layer in the detail view
+### Task 3.4: Mount the edit layer in the detail view (PR 5b)
 
 **Files:**
 - Modify: `lightly_studio_view/src/lib/components/SampleDetails/SampleDetailsImageContainer/SampleDetailsImageContainer.svelte`
@@ -562,7 +569,7 @@ Expected: FAIL, modules not found.
 
 ---
 
-## Part 4 (PRs 7–8): Drawing
+## Part 4 (PRs 7–8c): Drawing
 
 ### Task 4.1: Draft store and draft geometry (PR 7)
 
@@ -570,7 +577,7 @@ Expected: FAIL, modules not found.
 - Create: `lightly_studio_view/src/lib/components/SampleDetails/PolygonDrawLayer/polygonDraft.ts`, `.../PolygonDrawLayer/usePolygonDraft.ts`
 - Test: `polygonDraft.test.ts`, `usePolygonDraft.test.ts` next to them
 - Move: `SampleObjectDetectionRect/createLabelIdLookup.ts` (+ test) → `lightly_studio_view/src/lib/services/createLabelIdLookup.ts`; update the box import.
-- Modify: `SampleObjectDetectionRect/usePendingBbox.ts` → generic `usePendingShapes<TShape>()` (same API, `start(shape: TShape)`; rename file and test, update the box). The draw layer (Task 4.2) uses `usePendingShapes<PolygonPoint[]>()`. Commit this refactor on its own before the draft store.
+- Modify: `SampleObjectDetectionRect/usePendingBbox.ts` → generic `usePendingShapes<TShape>()` in `$lib/hooks/usePendingShapes/` (same API, `start(shape: TShape)`; move and rename file and test, update the box). It moves to `$lib/hooks` because the draw layer imports it too. The create hook (Task 4.2a) uses `usePendingShapes<PolygonPoint[]>()`. Commit this refactor on its own before the draft store.
 
 **Interfaces:**
 - Produces:
@@ -593,36 +600,71 @@ Expected: FAIL, modules not found.
       addVertex(point: PolygonPoint): void;
       removeLastVertex(): void;   // removing the only vertex cancels
       cancel(): void;
-      /** Returns the draft and clears it. */
-      take(): PolygonDraft | null;
   }
   ```
-- [ ] **Step 1: Write the failing tests** — screen distance is image distance × `scale`: `shouldAddTracePoint([0,0],[24,0],0.5)` → true, `([0,0],[23,0],0.5)` → false; `isOnFirstVertex` at 8 and 9 screen px; `doesTraceClose` false for a trace that never left the radius; `removeLastVertex` on one vertex leaves `draft === null`; `take` clears; `start` stores the `sampleId`.
+- [ ] **Step 1: Write the failing tests** — screen distance is image distance × `scale`: `shouldAddTracePoint([0,0],[24,0],0.5)` → true, `([0,0],[23,0],0.5)` → false; `isOnFirstVertex` at 8 and 9 screen px; `doesTraceClose` false for a trace that never left the radius; `removeLastVertex` on one vertex leaves `draft === null`; `cancel` clears; `start` stores the `sampleId`.
 - [ ] **Step 2–4: Run failing, implement, run passing** (including the moved `createLabelIdLookup` and `usePendingShapes` tests), then `make static-checks`.
 - [ ] **Step 5: Commit** — `refactor: make the pending box store generic` (refactor first), then `feat: add the polygon draft store and draft geometry`
 
-### Task 4.2: Draw layer (PR 8)
+### Task 4.2a: Create hook (PR 8a)
 
 **Files:**
-- Create in `lightly_studio_view/src/lib/components/SampleDetails/PolygonDrawLayer/`: `PolygonDrawLayer.svelte` (input, keys, create), `PolygonDraftPreview/PolygonDraftPreview.svelte` (polyline, preview edge, vertex dots), `index.ts`
-- Modify: `SampleAnnotationRect/SampleAnnotationRect.svelte` (`cursor` also accepts `'pointer'` and `'copy'`)
+- Create: `lightly_studio_view/src/lib/components/SampleDetails/PolygonDrawLayer/usePolygonCreate/usePolygonCreate.svelte.ts`
+- Create: `SampleDetails/drawnShape.ts` (`DRAWN_SHAPE_FILL`, the fill of a box or polygon until its annotation is saved; the box in `SampleObjectDetectionRect.svelte` uses it too)
+- Modify: `lightly_studio_view/src/lib/services/index.ts` (export `addAnnotationCreateToUndoStack`)
 - Modify: `AnnotationCard/PendingBoxCard/PendingBoxCard.svelte` (label → `Annotation class for the new annotation`; it now serves polygons too)
+- Test: `usePolygonCreate.svelte.test.ts`, with the harness `UsePolygonCreateHarness.test.svelte`
+
+**Interfaces:**
+- Consumes: `usePendingShapes` (Task 4.1), `usePendingBoxClass().requestClass(bbox)`, `useStickyClassName`, `createLabelIdLookup`, `useCreateAnnotation`, `addAnnotationCreateToUndoStack` (with `redoWith`), `isAnnotationSourceBlocked`, `getPartsBox`.
+- Produces:
+  ```ts
+  // Call during component init.
+  export function usePolygonCreate(params: {
+      getSampleId: () => string; getCollectionId: () => string;
+      getAnnotations: () => AnnotationView[]; refetch: () => void;
+      onPendingChange?: (change: PendingChange) => void;
+  }): {
+      pendingPolygons: Readable<PendingShape<PolygonPoint[]>[]>; // until the refetch has the annotation
+      createPolygon(vertices: PolygonPoint[]): Promise<void>;
+  }
+  ```
+  Behaviour:
+  - Class = sticky class, else `requestClass(getPartsBox([vertices]))`; `null` → drop. Create `{ parent_sample_id, annotation_type: AnnotationType.POLYGON, annotation_label_id, annotation_collection_name: annotationSource ?? undefined, polygons: [vertices] }`. Keep the pending shape until the refetch has the annotation; then select it (`setAnnotationId`, `setLastCreatedAnnotationId`) unless a newer draft started or `sampleId` changed since the close (the user can navigate while the create request is pending). Error: the box's toast text and `getCreateLabelErrorMessage`.
+  - Lifetime: an `$effect` on `sampleId` drops the pending polygons and the class request, as the box tool does. Navigation is free again after the close, so the effect is what drops a waiting class request.
+
+- [ ] **Step 1: Write the failing tests** (mock the create hooks; render a harness, call `createPolygon(vertices)`).
+  - `creates a polygon with the sticky class, selects it and adds an undo entry` — `createAnnotation` input `polygons: [[p1, p2, p3]]`, `annotation_type: 'polygon'`.
+  - `keeps the polygon pending and reports a pending change while it is saved`
+  - `a failed save removes the pending polygon and shows an error` — no undo entry.
+  - `without a sticky class the polygon waits for a class picked at its box` — `requestClass` called with the vertices' box.
+  - `a sample change cancels the class request` — `createAnnotation` not called.
+  - `a polygon created after the sample changed is not selected` — change `sampleId`, resolve the create: `setAnnotationId` not called with the new ID.
+- [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
+- [ ] **Step 5: Commit** — `feat: add the polygon create hook`
+
+### Task 4.2: Draw layer (PR 8b)
+
+**Files:**
+- Create in `lightly_studio_view/src/lib/components/SampleDetails/PolygonDrawLayer/`: `PolygonDrawLayer.svelte` (keys, lifetime, pending polygons), `createPolygonDrawDrag.ts` (the `d3-drag` input), `PolygonDraftPreview/PolygonDraftPreview.svelte` (polyline, preview edge, vertex dots), `index.ts`
+- Modify: `polygonDraft.ts` (`DRAFT_VERTEX_RADIUS_PX`, `isClosingClick`)
+- Modify: `SampleAnnotationRect/SampleAnnotationRect.svelte` (`cursor` also accepts `'pointer'` and `'copy'`)
 - Test: `PolygonDrawLayer.test.ts`
 
 **Interfaces:**
-- Consumes: Task 4.1, `usePendingBoxClass().requestClass(bbox)`, `useStickyClassName`, `createLabelIdLookup`, `useCreateAnnotation`, `addAnnotationCreateToUndoStack` (with `redoWith`), `isAnnotationSourceBlocked`, `SampleAnnotationRect` (interaction rect), `getPartsBox`, `clampPoint`.
+- Consumes: Task 4.1, `usePolygonCreate` (Task 4.2a), `SampleAnnotationRect` (interaction rect), `clampPoint`, `DRAWN_SHAPE_FILL`.
 - Produces: `PolygonDrawLayer` props `{ sample: { width; height; annotations }; sampleId; collectionId; scale; drawerStrokeColor; refetch; interactionRect (bindable); isPanning: boolean; onCreatePendingChange?: (change: PendingChange) => void }`.
   Behaviour:
   - Space pan: the container keeps the layer mounted and passes `isPanning` (Task 4.3). While panning, the interaction rect gets `pointerEvents="none"`, as in `SmartSelectOverlay`, so the pan reaches `ZoomableContainer`, and the preview edge to the mouse is hidden. Keys keep working.
   - `d3-drag` on the interaction rect. Start: no draft → `start(clampPoint(p), sampleId, null)`, `setAnnotationId(null)`, `cancelPendingBoxClass()`, fire `annotation_draw_started` (tool `'polygon'`). Draft and `isOnFirstVertex && canClosePolygon` → close. Else `addVertex`. Drag: `addVertex` when `shouldAddTracePoint`. End: close if `doesTraceClose`.
   - The layer sets `context.isDrawing` to `$draft !== null` (also during a pan), and `false` on destroy. While drawing, the navigation arrows block, the card hides (so its Enter and Esc keys are off) and other annotations fade. The pan still works through the `isPanEnabled` rule in Task 4.3.
   - Exported `handleKeyDown(event): boolean`, called by the container's key handler (Task 4.3), no window listener. Only while a draft exists, also while panning: Enter → close if `canClosePolygon`; Backspace → `removeLastVertex`; Esc → `cancel`; Delete → nothing; each returns `true`, so no key deletes the selected polygon or one of its vertices while a part is drawn. Other keys → `false`.
-  - Close: `take()`; class = sticky class, else `requestClass(getPartsBox([vertices]))`; `null` → drop. Create `{ parent_sample_id, annotation_type: AnnotationType.POLYGON, annotation_label_id, annotation_collection_name: annotationSource ?? undefined, polygons: [vertices] }`. Keep the pending shape until the refetch has the annotation; then select it (`setAnnotationId`, `setLastCreatedAnnotationId`) unless a newer draft started or `sampleId` changed since the close (the user can navigate while the create request is pending). Error: the box's toast text and `getCreateLabelErrorMessage`.
+  - Close: read `$draft`, then `cancel()` (the store has no read-and-clear function: a function that returns a value does not change state), then `createPolygon(vertices)` (Task 4.2a). The layer draws `pendingPolygons` with `DRAWN_SHAPE_FILL`.
   - Preview: `pointer-events="none"` on the whole preview, so a mouse down on a vertex dot or an edge reaches the interaction rect (the close click on the first vertex needs it). Closed edges in `drawerStrokeColor`, width 2, non-scaling; edge to the mouse, snapped to the first vertex when a click would close; vertex dots `r = DRAFT_VERTEX_RADIUS_PX / scale`; first vertex white when a click would close, else filled. Cursor: `pointer` when a click would close, else `crosshair`.
-  - Lifetime: `cancel()` and `cancelPendingBoxClass()` on destroy and in an `$effect` on `sampleId`, as the box tool does. Switching tools and leaving edit mode unmount the layer, so they cancel the draft without other code. Navigation is blocked while drawing, also during a pan; for the draft, the `sampleId` effect is a safety net for other ways to change the sample. Navigation is free again after the close, so the effect is what drops a waiting class request.
+  - Lifetime: `cancel()` on destroy and in an `$effect` on `sampleId`, as the box tool does. Switching tools and leaving edit mode unmount the layer, so they cancel the draft without other code. Navigation is blocked while drawing, also during a pan; for the draft, the `sampleId` effect is a safety net for other ways to change the sample.
 
-- [ ] **Step 1: Write the failing tests** (mock create hooks). `d3-drag` 3 listens to `mousedown` on the rect, then `mousemove`/`mouseup` on the window, not to pointer events: fire `mouseDown` on the interaction rect and `mouseMove`/`mouseUp` on `window`, with `view: window`. Keys: call the component's exported `handleKeyDown`.
-  - `three clicks and Enter create one polygon with the sticky class` — `createAnnotation` input `polygons: [[p1, p2, p3]]`, `annotation_type: 'polygon'`.
+- [ ] **Step 1: Write the failing tests** (mock the create hooks, keep `usePolygonCreate` real). `d3-drag` 3 listens to `mousedown` on the rect, then `mousemove`/`mouseup` on the window, not to pointer events: fire `mouseDown` on the interaction rect and `mouseMove`/`mouseUp` on `window`, with `view: window`. Keys: call the component's exported `handleKeyDown`.
+  - `three clicks and Enter close the polygon and show it while it is saved` — `createAnnotation` input `polygons: [[p1, p2, p3]]`.
   - `a click on the first vertex closes the polygon` (the preview has `pointer-events="none"`)
   - `a drag traces a vertex every 12 screen pixels`
   - `a trace that ends back on the first vertex closes the polygon`
@@ -631,19 +673,16 @@ Expected: FAIL, modules not found.
   - `Esc cancels the draft`
   - `Delete with a draft is used and changes nothing` (`handleKeyDown` returns `true`, the vertices stay)
   - `keys without a draft are not used` (`handleKeyDown` returns `false`)
-  - `without a sticky class the polygon waits for a class picked at its box` — `requestClass` called with the vertices' box.
   - `fires annotation_draw_started once per polygon`
   - `the first vertex turns white when a click would close`
   - `a vertex placed outside the image is clamped`
   - `unmounting cancels the draft and sets isDrawing to false`
   - `a sample change cancels the draft` — rerender with another `sampleId`: `draft === null`.
   - `while panning, the draft stays and pointer input is ignored` — rerender with `isPanning: true`: vertices unchanged, `isDrawing` still true, interaction rect `pointer-events="none"`.
-  - `a sample change cancels the class request` — close without a sticky class, change `sampleId`: `createAnnotation` not called.
-  - `a polygon created after the sample changed is not selected` — close with a sticky class, change `sampleId`, resolve the create: `setAnnotationId` not called with the new ID.
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Commit** — `feat: add the polygon draw layer`
 
-### Task 4.3: Polygon tool in the toolbar and container
+### Task 4.3: Polygon tool in the toolbar and container (PR 8c)
 
 **Files:**
 - Modify: `lightly_studio_view/src/lib/contexts/SampleDetailsToolbar.svelte.ts` (`ToolbarStatus` gets `'polygon'`)
@@ -695,9 +734,9 @@ Expected: FAIL, modules not found.
 
   // polygonDraft.ts
   export const getAddPartTarget: (params: {
-      draft: PolygonDraft | null; isShiftHeld: boolean; selected: AnnotationView | undefined;
-      isLocked: (id: string) => boolean;
-  }) => string | null;   // draft.addPartTo while drawing; else the selected polygon's ID while Shift is held, unless it is locked
+      draft: Pick<PolygonDraft, 'addPartTo'> | null; isShiftHeld: boolean;
+      editablePolygonId: string | undefined;
+  }) => string | null;   // draft.addPartTo while drawing; else the editable polygon's ID (getEditablePolygon: selected, unlocked, Edit mode) while Shift is held
 
   // SampleDetailsImageContainer.helpers.ts
   export const getAnnotationHighlight: (params: {
@@ -706,15 +745,15 @@ Expected: FAIL, modules not found.
   }) => 'active' | 'disabled' | 'auto';
   ```
   `getAnnotationHighlight`: the add-part target → `'active'`; else drawing or a target exists → `'disabled'`; else today's rule. It replaces the inline highlight expression and `determineHighlightForAnnotation`.
-  Draw layer: a draft started while the target exists stores `addPartTo` and doesn't deselect. Preview and cursor: the target's class color (`getAnnotationColors` from Task 3.4), cursor `copy` while a target exists (before the first click too). The draft's start reads Shift from the mouse down's `shiftKey`. The layer gets two new props from the container: `annotations` (the displayed list) and `save` (Task 2.3). Close with `addPartTo`: target still in `annotations` → `previous` = its parts, then `save({ annotationId: target.sample_id, previous, next: [...previous, vertices], edit: 'add_part' })`, and keep it selected at the annotation level; target gone (undo deleted it) → drop the draft with `toast.error('The polygon was deleted. Draw the part again.')`. No `annotation_draw_started` for parts.
+  Draw layer: a draft started while the target exists stores `addPartTo` and doesn't deselect. Preview and cursor: the target's class color (`getAnnotationColors` from Task 3.4), cursor `copy` while a target exists (before the first click too). The draft's start reads Shift from the mouse down's `shiftKey`. The layer gets three new props from the container: `addPartTargetId` (the container derives it once), `annotations` (the displayed list with edits, also the hidden annotations, so a target hidden during the draft still gets its part) and `save` (Task 2.3). Close with `addPartTo`: target still in `annotations` → `previous` = its parts, then `save({ annotationId: target.sample_id, previous, next: [...previous, vertices], edit: 'add_part' })`, and keep it selected at the annotation level; target gone (undo deleted it) → drop the draft with `toast.error('The polygon was deleted. Draw the part again.')`. No `annotation_draw_started` for parts.
   The edit layer's `isInteractive` becomes `!$draft && !addPartTargetId && context.status !== 'drag'`.
   The container's rule that hides the selected annotation while `isDrawing` (for the mask preview) stays as it is: the edit layer draws the target, also during a pan (Task 3.4).
   Changelog: `- Hold Shift and draw on a selected polygon to add a part to it.`
 
 - [ ] **Step 1: Write the failing tests**
-  - `getAddPartTarget`: Shift + selected polygon → its ID; Shift + selected box → `null`; Shift + selected locked polygon → `null`; a draft's `addPartTo` wins after Shift is released.
+  - `getAddPartTarget`: Shift + editable polygon → its ID; no editable polygon → `null`; a draft's `addPartTo` wins after Shift is released.
   - `getAnnotationHighlight`: target `'active'`, others `'disabled'`; no target and not drawing → today's rule.
-  - draw layer: `Shift + three clicks + Enter saves the polygon with one more part` (`save` with `edit: 'add_part'`, `next.length === previous.length + 1`, `createAnnotation` not called); `adding a part after a saved vertex move keeps the move while the refetch is pending` (container test, the refetch held back: `previous` has the moved vertex); `the cursor is copy while Shift is held over a selected polygon`; `Shift held before the layer mounts adds a part` (mouse down with `shiftKey: true`, no Shift keydown). Container: `Shift held before the Polygon tool is active disables the edit layer on the first pointer move` (pointer move with `shiftKey: true` on a fill of the selected polygon: the fill has `pointer-events="none"`).
+  - draw layer: `Shift + three clicks + Enter saves the polygon with one more part` (`save` with `edit: 'add_part'`, `next.length === previous.length + 1`, `createAnnotation` not called); `adding a part after a saved vertex move keeps the move while the refetch is pending` (container test, the refetch held back: `previous` has the moved vertex); `the cursor is copy while there is a target`; `reads Shift from window keys and the mouse down`. Container: `Shift held before the Polygon tool is active adds a part on the first mouse down` (mouse down with `shiftKey: true`, no Shift keydown); `a part whose polygon is hidden during the draft is added`; `Shift held before the Polygon tool is active disables the edit layer on the first pointer move` (pointer move with `shiftKey: true` on a fill of the selected polygon: the fill has `pointer-events="none"`).
   - container: `adding a part keeps the polygon selected`; `a part whose polygon was deleted is dropped with the toast`; `the add-part target stays visible during a Space pan`.
 - [ ] **Step 2–4: Run failing, implement, run passing**, then `make static-checks`.
 - [ ] **Step 5: Check in the app**: Shift-hover fades the others before the first click, add a part, undo removes only that part, redo adds it again.

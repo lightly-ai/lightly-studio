@@ -38,6 +38,7 @@ from lightly_studio.sampling.sampling_config import (
     EmbeddingSimilarityStrategy,
     MetadataBalancingStrategy,
     MetadataWeightingStrategy,
+    SampleSelectionConfig,
     SamplingConfig,
     Strategy,
     SubpartDiversityStrategy,
@@ -280,15 +281,14 @@ def sampling_via_database(
             input sample lacks an embedding of a needed model, or if the result tag
             name is taken by a tag other than the preselected one.
     """
-    preselected_sample_ids = _get_preselected_sample_ids(
-        session=session,
-        collection_id=config.collection_id,
-        preselected_tag_name=config.preselected_tag_name,
-    )
-
     _check_result_tag_name_free(session=session, config=config)
 
     if config.selected_sequence_length is not None:
+        preselected_sample_ids = _get_preselected_sample_ids(
+            session=session,
+            collection_id=config.collection_id,
+            preselected_tag_name=config.preselected_tag_name,
+        )
         n_samples_selected = sequence_sampling.sampling_via_database_sequences(
             session=session,
             config=config,
@@ -296,6 +296,38 @@ def sampling_via_database(
             preselected_sample_ids=preselected_sample_ids,
         )
         return SamplingResult(n_samples_without_embedding=0, n_samples_selected=n_samples_selected)
+
+    selected_sample_ids, n_samples_without_embedding = select_sample_ids(
+        session=session,
+        config=config,
+        input_sample_ids=input_sample_ids,
+        required_embedding_model_names=required_embedding_model_names,
+    )
+    if selected_sample_ids:
+        sampling_helpers.create_result_tag(
+            session=session,
+            collection_id=config.collection_id,
+            tag_name=config.sampling_result_tag_name,
+            selected_sample_ids=selected_sample_ids,
+        )
+    return SamplingResult(
+        n_samples_without_embedding=n_samples_without_embedding,
+        n_samples_selected=len(selected_sample_ids),
+    )
+
+
+def select_sample_ids(
+    session: Session,
+    config: SampleSelectionConfig,
+    input_sample_ids: Sequence[UUID],
+    required_embedding_model_names: Sequence[str | None],
+) -> tuple[list[UUID], int]:
+    """Select samples and return their IDs and the number missing embeddings."""
+    preselected_sample_ids = _get_preselected_sample_ids(
+        session=session,
+        collection_id=config.collection_id,
+        preselected_tag_name=config.preselected_tag_name,
+    )
 
     _check_preselection(
         input_sample_ids=input_sample_ids, preselected_sample_ids=preselected_sample_ids
@@ -317,17 +349,7 @@ def sampling_via_database(
     )
     if n_samples_to_select == 0:
         logger.warning("No samples available for sampling.")
-        if preselected_sample_ids:
-            sampling_helpers.create_result_tag(
-                session=session,
-                collection_id=config.collection_id,
-                tag_name=config.sampling_result_tag_name,
-                selected_sample_ids=preselected_sample_ids,
-            )
-        return SamplingResult(
-            n_samples_without_embedding=n_samples_without_embedding,
-            n_samples_selected=len(preselected_sample_ids),
-        )
+        return preselected_sample_ids, n_samples_without_embedding
 
     # Get root dataset id for balancing strategies
     root_collection = collection_resolver.get_root_collection(
@@ -354,16 +376,7 @@ def sampling_via_database(
         preselected_indices=preselected_indices,
     )
     selected_sample_ids = [input_sample_ids[index] for index in selected_indices]
-    sampling_helpers.create_result_tag(
-        session=session,
-        collection_id=config.collection_id,
-        tag_name=config.sampling_result_tag_name,
-        selected_sample_ids=selected_sample_ids,
-    )
-    return SamplingResult(
-        n_samples_without_embedding=n_samples_without_embedding,
-        n_samples_selected=len(selected_sample_ids),
-    )
+    return selected_sample_ids, n_samples_without_embedding
 
 
 def _get_preselected_sample_ids(

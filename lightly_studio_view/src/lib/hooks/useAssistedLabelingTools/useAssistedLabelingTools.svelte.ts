@@ -2,6 +2,7 @@ import { untrack } from 'svelte';
 import { fromStore } from 'svelte/store';
 import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
 import {
+    getActiveTool,
     isAssistedLabelingStatus,
     useSampleDetailsToolbarContext
 } from '$lib/contexts/SampleDetailsToolbar.svelte';
@@ -13,6 +14,11 @@ import { useSmartSelect } from '$lib/components/SampleDetails/SmartSelectOverlay
 import { DEFAULT_MAX_INSTANCES } from '$lib/components/SampleDetails/FindInstancesOverlay/FindInstancesOverlay.helpers';
 import { useFindInstances } from '$lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte';
 import { useLabelWithModel } from '$lib/components/SampleDetails/LabelWithModelOverlay';
+import {
+    findSelectedModel,
+    getModelSaveAs,
+    toAssistedLabelingTool
+} from './useAssistedLabelingTools.helpers';
 
 const DEFAULT_MODEL_THRESHOLD = 0.5;
 
@@ -49,9 +55,8 @@ export const useAssistedLabelingTools = (getParams: () => UseAssistedLabelingToo
     const state = new AssistedLabelingToolState();
     const stickyClass = useStickyClassName(() => getParams().collectionId);
 
-    // A Space pan keeps the tool it interrupts active, so its prompts survive the pan.
-    const tool = $derived(context.status === 'drag' ? context.panFrom : context.status);
-    const activeTool = $derived(tool && isAssistedLabelingStatus(tool) ? tool : null);
+    // Its prompts survive a Space pan.
+    const activeTool = $derived(toAssistedLabelingTool(getActiveTool(context)));
     const isPanning = $derived(context.status === 'drag' && activeTool !== null);
     // Smart select uses drags for its boxes, find instances only while drawing a box.
     const blocksPan = $derived(
@@ -61,15 +66,8 @@ export const useAssistedLabelingTools = (getParams: () => UseAssistedLabelingToo
     // A class picked in the tool's pop-up wins, else new annotations get the sticky class.
     const smartSelectClass = $derived(state.smartSelectClass ?? stickyClass.current ?? null);
     const instancesClass = $derived(state.instancesClass ?? stickyClass.current ?? null);
-    const selectedModel = $derived(
-        labelingModels.models.find((model) => model.id === state.modelId) ??
-            labelingModels.models[0] ??
-            null
-    );
-    // Object detection models return no masks.
-    const modelSaveAs = $derived(
-        selectedModel?.task === 'instance_segmentation' ? state.saveAs : 'box'
-    );
+    const selectedModel = $derived(findSelectedModel(labelingModels.models, state.modelId));
+    const modelSaveAs = $derived(getModelSaveAs(selectedModel, state.saveAs));
     const smartSelect = useSmartSelect(() => {
         const { collectionId, sampleId, refetch } = getParams();
         return {

@@ -234,42 +234,44 @@ export function useCuboidDraft({
 
     /** Fixes the current step with a release or a click and moves to the next one. */
     function confirmStep(active: Draft, event: PointerEvent): void {
-        if (active.step === 'rectangle') {
-            // A drag whose rays never hit the plane has no rectangle to create.
-            if (!hasExtent(active) || !previewBox) return finish(null);
-            const rectangle = getDraftRectangle(
-                active.cameraMode,
-                active.startWorld,
-                active.currentWorld
-            );
-            return finish(
-                getDraftBox(
-                    rectangle,
-                    getRectangleOnly() ? undefined : fitMissingAxis(rectangle, active.batch)
-                )
-            );
-        }
-        if (active.step === 'side') {
-            // Without a side yet, the next click sets its end.
-            if (hasExtent(active) && previewBox) active.step = 'width';
-            return;
-        }
+        if (active.step === 'rectangle') confirmRectangle(active);
+        else if (active.step === 'side') confirmSide(active);
+        else if (active.step === 'width') confirmWidth(active, event);
+        else finish(previewBox);
+    }
+
+    function confirmRectangle(active: Draft): void {
+        // A drag whose rays never hit the plane has no rectangle to create.
+        if (!hasExtent(active) || !previewBox) return finish(null);
+        const rectangle = getDraftRectangle(
+            active.cameraMode,
+            active.startWorld,
+            active.currentWorld
+        );
+        finish(
+            getDraftBox(
+                rectangle,
+                getRectangleOnly() ? undefined : fitMissingAxis(rectangle, active.batch)
+            )
+        );
+    }
+
+    function confirmSide(active: Draft): void {
+        // Without a side yet, the next click sets its end.
+        if (hasExtent(active) && previewBox) active.step = 'width';
+    }
+
+    function confirmWidth(active: Draft, event: PointerEvent): void {
         const footprint = getFootprint(active);
-        if (active.step === 'width') {
-            active.groundZ =
-                estimateFootprintGround(footprint, active.batch) ?? active.startWorld[2];
-        }
-        if (active.step === 'width' && active.cameraMode === 'perspective') {
+        active.groundZ = estimateFootprintGround(footprint, active.batch) ?? active.startWorld[2];
+        if (active.cameraMode === 'perspective') {
             active.step = 'height';
             // Show a height at once, so that the next click never saves the flat footprint.
             updateHeight(active, event);
             return;
         }
-        if (active.step === 'width') {
-            const height = fitFootprintHeight(footprint, active.groundZ, active.batch);
-            return finish(getFootprintBox(footprint, height));
-        }
-        finish(previewBox);
+        const height = fitFootprintHeight(footprint, active.groundZ, active.batch);
+        finish(getFootprintBox(footprint, height));
     }
 
     function onPointerMove(event: PointerEvent): void {

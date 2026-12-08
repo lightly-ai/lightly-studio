@@ -70,6 +70,26 @@ def post(client: httpx.Client, path: str, body: Any, timeout: httpx.Timeout | No
     return None if response.status_code == httpx.codes.NO_CONTENT else response.json()
 
 
+def post_content(
+    client: httpx.Client, path: str, content: bytes, media_type: str, params: Mapping[str, Any]
+) -> None:
+    """Send a POST request with a binary body to a v1 path. The response has no body.
+
+    Raises:
+        ValueError: If the server rejects the request with status 400 or 422.
+    """
+    request = client.build_request(
+        method="POST",
+        url=API_PREFIX + path,
+        params=params,
+        content=content,
+        headers={"Content-Type": media_type},
+    )
+    response = _send(client=client, request=request)
+    response.read()
+    _check_status(response=response)
+
+
 @contextlib.contextmanager
 def stream(
     client: httpx.Client, path: str, timeout: httpx.Timeout | None = None
@@ -83,6 +103,24 @@ def stream(
     """
     timeout_or_default = httpx.USE_CLIENT_DEFAULT if timeout is None else timeout
     request = client.build_request(method="GET", url=API_PREFIX + path, timeout=timeout_or_default)
+    with _stream(client=client, request=request) as response:
+        yield response
+
+
+@contextlib.contextmanager
+def post_stream(client: httpx.Client, path: str, body: Any) -> Iterator[httpx.Response]:
+    """Send a POST request to a v1 path and give the response before the client reads the body.
+
+    Raises:
+        ValueError: If the server rejects the request with status 400 or 422.
+    """
+    request = client.build_request(method="POST", url=API_PREFIX + path, json=body)
+    with _stream(client=client, request=request) as response:
+        yield response
+
+
+@contextlib.contextmanager
+def _stream(client: httpx.Client, request: httpx.Request) -> Iterator[httpx.Response]:
     response = _send(client=client, request=request)
     try:
         if response.is_error:

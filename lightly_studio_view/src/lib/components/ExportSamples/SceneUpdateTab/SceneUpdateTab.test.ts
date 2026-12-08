@@ -176,15 +176,12 @@ describe('SceneUpdateTab', () => {
         expect(screen.getByTestId('scene-update-write-button')).toBeVisible();
     });
 
-    it('write sends the shared export fields with the s3 bucket', async () => {
+    it('write sends the shared export fields to the recording path', async () => {
         mocks.exportCollectionSceneUpdateWrite.mockResolvedValue({
-            data: { uris: ['s3://b/p/x_labeled.mcap'] }
+            data: { uris: ['s3://b/labels/run/x_labeled.mcap'] }
         });
         render(SceneUpdateTab, { props: defaultProps });
         await fireEvent.click(screen.getByTestId('scene-update-cloud-tab'));
-        await fireEvent.input(screen.getByPlaceholderText('s3://bucket'), {
-            target: { value: 's3://b/p' }
-        });
         await fireEvent.click(screen.getByTestId('scene-update-write-button'));
         await waitFor(() => {
             expect(mocks.exportCollectionSceneUpdateWrite).toHaveBeenCalledWith({
@@ -195,7 +192,7 @@ describe('SceneUpdateTab', () => {
                     target_frame_id: 'odom',
                     topic: '/perception/detections_3d',
                     suffix: '_labeled',
-                    output_uri: 's3://b/p'
+                    output_uri: null
                 }
             });
         });
@@ -212,9 +209,6 @@ describe('SceneUpdateTab', () => {
         });
         render(SceneUpdateTab, { props: defaultProps });
         await fireEvent.click(screen.getByTestId('scene-update-cloud-tab'));
-        await fireEvent.input(screen.getByPlaceholderText('s3://bucket'), {
-            target: { value: 's3://b/p' }
-        });
         expect(
             screen.getByText('The selected recordings share no coordinate frame.')
         ).toBeInTheDocument();

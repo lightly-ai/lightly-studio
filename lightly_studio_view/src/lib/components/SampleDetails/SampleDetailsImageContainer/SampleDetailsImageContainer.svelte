@@ -12,23 +12,49 @@
     import SampleObjectDetectionRect from '../SampleObjectDetectionRect/SampleObjectDetectionRect.svelte';
     import SampleSlicRect from '../SampleSlicRect/SampleSlicRect.svelte';
     import { select } from 'd3-selection';
-    import { countVisibleSources, getLabelColor, resolveEffectiveColorBySource } from '$lib/utils';
-    import { useSettings, useStickyClassName } from '$lib/hooks';
+    import {
+        countVisibleSources,
+        getLabelColor,
+        isOverlayTarget,
+        isTextInputTarget,
+        resolveEffectiveColorBySource
+    } from '$lib/utils';
+    import {
+        useAnnotationCollectionsFilter,
+        useCustomSourceColors,
+        usePolygonSave,
+        useSettings,
+        useStickyClassName
+    } from '$lib/hooks';
+    import { applyEditedPolygons } from '$lib/services/editedPolygon';
+    import { PolygonEditLayer } from '$lib/components/SampleDetails/PolygonEditLayer';
+    import {
+        getAddPartTarget,
+        PolygonDrawLayer,
+        usePolygonDraft
+    } from '$lib/components/SampleDetails/PolygonDrawLayer';
+    import { isPolygonAnnotation } from '$lib/services/types';
     import { throttle } from 'lodash-es';
     import BrushToolPopUp from '../BrushToolPopUp/BrushToolPopUp.svelte';
     import SlicToolPopUp from '../SlicToolPopUp/SlicToolPopUp.svelte';
     import SampleDetailsToolbar from '../SampleDetailsToolbar/SampleDetailsToolbar.svelte';
     import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-    import { useSampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
-    import { getBoundingBox } from '$lib/components/SampleAnnotation/utils';
+    import {
+        getActiveTool,
+        useSampleDetailsToolbarContext
+    } from '$lib/contexts/SampleDetailsToolbar.svelte';
+    import { getAnnotationColors, getBoundingBox } from '$lib/components/SampleAnnotation/utils';
     import { onDestroy, onMount } from 'svelte';
     import { usePendingState } from '../usePendingState';
     import AssistedLabelingPopUps from '$lib/components/SampleDetails/AssistedLabelingPopUps/AssistedLabelingPopUps.svelte';
     import AssistedLabelingOverlays from '$lib/components/SampleDetails/AssistedLabelingOverlays/AssistedLabelingOverlays.svelte';
     import { useAssistedLabelingTools } from '$lib/hooks/useAssistedLabelingTools';
     import {
+        CROSSHAIR_TOOLS,
         canClearSelectionOnCanvasClick,
+        getAnnotationHighlight,
         getDrawerLabel,
+        getEditablePolygon,
         isPanEnabled,
         reuseUnchangedAnnotations
     } from './SampleDetailsImageContainer.helpers';
@@ -73,17 +99,23 @@
 
     const { isEditingMode, imageBrightness, imageContrast, maskOpacity } = useGlobalStorage();
     const { customLabelColorsStore } = useCustomLabelColors();
+    const { customSourceColorsStore } = useCustomSourceColors();
+    const { collectionIdToName } = useAnnotationCollectionsFilter();
     // Same as the CSS filter `brightness(b) contrast(c)`.
     const filterSlope = $derived($imageBrightness * $imageContrast);
     const filterIntercept = $derived(0.5 - 0.5 * $imageContrast);
     const { isHidden } = useHideAnnotations();
-    const { enforceColoringByClassStore } = useSettings();
+    const { enforceColoringByClassStore, showAnnotationTextLabelsStore } = useSettings();
 
     let resetZoomTransform: (() => void) | undefined = $state();
     let mousePosition = $state<{ x: number; y: number } | null>(null);
     let isHoveringBoundingBox = $state(false);
     let interactionRect: SVGRectElement | null = $state(null);
     let annotationLayer: SVGGElement | null = $state(null);
+    let polygonEditGroup: SVGGElement | null = $state(null);
+    let polygonEditLayer: ReturnType<typeof PolygonEditLayer> | null = $state(null);
+    let polygonDrawLayer: ReturnType<typeof PolygonDrawLayer> | null = $state(null);
+    const { draft: polygonDraft, isShiftHeld } = usePolygonDraft();
     const { isPending, handlePendingChange } = usePendingState();
 
     let sampleId = $derived(sample.sampleId);
@@ -101,10 +133,18 @@
         previousAnnotations = reuseUnchangedAnnotations(previousAnnotations, sample.annotations);
         return previousAnnotations;
     });
+    // Only the save hook reads the server's `annotations`. The rest shows saved polygon edits
+    // before the refetch.
+    const { editedPolygons, save: savePolygon } = usePolygonSave({
+        getCollectionId: () => collectionId,
+        getAnnotations: () => annotations,
+        refetch: () => refetch()
+    });
+    const displayedAnnotations = $derived(applyEditedPolygons(annotations, $editedPolygons));
     // The local hidden set is the single source of truth for visibility on the
     // details page; the grid's annotation source filter only seeds it.
     const actualAnnotationsToShow = $derived.by(() => {
-        return annotations
+        return displayedAnnotations
             .filter((annotation) => !hideAnnotationsIds.has(annotation.sample_id))
             .sort((a, b) => {
                 if (a.sample_id === annotationLabelContext.annotationId) return 1;
@@ -190,20 +230,70 @@
         window.addEventListener('pointermove', handleGlobalPointerMove, { passive: true });
     });
 
-    function determineHighlightForAnnotation(annotationId: string) {
-        if (!selectedAnnotationId) return 'auto';
-
-        if (selectedAnnotationId === annotationId) return 'active';
-
-        return 'disabled';
-    }
     const {
         context: annotationLabelContext,
         setIsErasing,
         setIsDrawing,
-        setAnnotationId
+        setAnnotationId,
+        isAnnotationLocked
     } = useAnnotationLabelContext();
     const { context: sampleDetailsToolbarContext } = useSampleDetailsToolbarContext();
+    // The edit layer draws this polygon instead of its SampleDetailsAnnotation.
+    const editablePolygon = $derived(
+        getEditablePolygon({
+            annotations: actualAnnotationsToShow,
+            selectedId: annotationLabelContext.annotationId,
+            isEditingMode: $isEditingMode,
+            activeTool: getActiveTool(sampleDetailsToolbarContext),
+            isOnAnnotationDetailsView: annotationLabelContext.isOnAnnotationDetailsView ?? false,
+            isLocked: isAnnotationLocked
+        })
+    );
+    const addPartTargetId = $derived(
+        getAddPartTarget({
+            draft: $polygonDraft,
+            isShiftHeld: $isShiftHeld,
+            editablePolygonId: editablePolygon?.sample_id
+        })
+    );
+    const isPolygonSelected = $derived(
+        sample.annotations.some(
+            (annotation) =>
+                annotation.sample_id === annotationLabelContext.annotationId &&
+                isPolygonAnnotation(annotation)
+        )
+    );
+    const showsCrosshair = $derived(
+        $isEditingMode &&
+            CROSSHAIR_TOOLS.includes(sampleDetailsToolbarContext.status) &&
+            !annotationLabelContext.isDrawing &&
+            !isHoveringBoundingBox
+    );
+    const isPolygonToolActive = $derived(
+        getActiveTool(sampleDetailsToolbarContext) === 'polygon' &&
+            !annotationLabelContext.isOnAnnotationDetailsView
+    );
+    // 'auto', because the edit layer sets the fill opacity of each part.
+    const polygonColorOptions = $derived({
+        colorBySource,
+        collectionIdToName: $collectionIdToName,
+        customLabelColors: $customLabelColorsStore,
+        customSourceColors: $customSourceColorsStore,
+        highlight: 'auto' as const
+    });
+    const editablePolygonColors = $derived(
+        editablePolygon && getAnnotationColors(editablePolygon, polygonColorOptions)
+    );
+    // From the displayed list, so a target hidden or locked during the draft keeps its color.
+    const addPartTarget = $derived(
+        displayedAnnotations.find((annotation) => annotation.sample_id === addPartTargetId)
+    );
+    // A part takes the color of its polygon.
+    const polygonDrawerColor = $derived(
+        addPartTarget
+            ? getAnnotationColors(addPartTarget, polygonColorOptions).colorStroke
+            : drawerStrokeColor
+    );
     const annotationTypeInCurrentView = $derived(
         annotationLabelContext.isOnAnnotationDetailsView
             ? sample.annotations[0]?.annotation_type
@@ -222,6 +312,7 @@
     );
     const handleCanvasClick = (event: MouseEvent) => {
         if (annotationLayer?.contains(event.target as Node)) return;
+        if (polygonEditGroup?.contains(event.target as Node)) return;
         if (
             !canClearSelectionOnCanvasClick({
                 isEditingMode: $isEditingMode,
@@ -231,6 +322,15 @@
         )
             return;
         setAnnotationId(null);
+    };
+    // The only window key listener for polygons. The capture phase runs before the panel, which
+    // skips the keys that a layer used. A draft takes its keys before the selected polygon.
+    const handlePolygonKeyDown = (event: KeyboardEvent) => {
+        if (isTextInputTarget(event.target) || isOverlayTarget(event.target)) return;
+        if (polygonDrawLayer?.handleKeyDown(event) || polygonEditLayer?.handleKeyDown(event)) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
     };
     const isSegmentationType = (type: string | null | undefined) =>
         type === AnnotationType.SEGMENTATION_MASK;
@@ -269,10 +369,12 @@
     });
 </script>
 
+<svelte:window onkeydowncapture={handlePolygonKeyDown} />
 <ZoomableContainer
     width={sample.width}
     height={sample.height}
     panEnabled={isPanEnabled({
+        status: sampleDetailsToolbarContext.status,
         isDrawing: annotationLabelContext.isDrawing,
         isErasing: annotationLabelContext.isErasing,
         blocksPan: assistedLabeling.blocksPan
@@ -291,6 +393,7 @@
                 {collectionId}
                 showSegmentationTool={shouldShowSegmentationToolInToolbar}
                 isPending={$isPending}
+                {isPolygonSelected}
             />
         {/if}
     {/snippet}
@@ -338,36 +441,41 @@
 
         <g bind:this={annotationLayer} class:invisible={$isHidden}>
             {#each actualAnnotationsToShow as annotation (annotation.sample_id)}
-                <!-- The SampleSegmentationMaskRect or SampleEraserRect component will render the preview while drawing a segmentation mask-->
-                <g
-                    class:hidden={annotationLabelContext.isDrawing &&
-                        annotation.sample_id === annotationLabelContext.annotationId}
-                >
-                    <SampleDetailsAnnotation
-                        {annotation}
-                        {sampleId}
-                        {collectionId}
-                        {isResizable}
-                        onAnnotationUpdated={refetch}
-                        {toggleAnnotationSelection}
-                        {sample}
-                        {scale}
-                        {colorBySource}
-                        {showSourceLabels}
-                        highlight={annotationLabelContext.isDrawing
-                            ? 'disabled'
-                            : determineHighlightForAnnotation(annotation.sample_id)}
-                    />
-                </g>
+                {#if annotation.sample_id !== editablePolygon?.sample_id}
+                    <!-- The SampleSegmentationMaskRect or SampleEraserRect component will render the preview while drawing a segmentation mask-->
+                    <g
+                        class:hidden={annotationLabelContext.isDrawing &&
+                            annotation.sample_id === annotationLabelContext.annotationId}
+                    >
+                        <SampleDetailsAnnotation
+                            {annotation}
+                            {sampleId}
+                            {collectionId}
+                            {isResizable}
+                            onAnnotationUpdated={refetch}
+                            {toggleAnnotationSelection}
+                            {sample}
+                            {scale}
+                            {colorBySource}
+                            {showSourceLabels}
+                            highlight={getAnnotationHighlight({
+                                annotationId: annotation.sample_id,
+                                selectedId: selectedAnnotationId,
+                                isDrawing: annotationLabelContext.isDrawing ?? false,
+                                addPartTargetId
+                            })}
+                        />
+                    </g>
+                {/if}
             {/each}
-            {#if mousePosition && $isEditingMode && (sampleDetailsToolbarContext.status === 'brush' || sampleDetailsToolbarContext.status === 'bounding-box' || sampleDetailsToolbarContext.status === 'slic') && !annotationLabelContext.isDrawing && !isHoveringBoundingBox}
+            {#if mousePosition && showsCrosshair}
                 <!-- Horizontal crosshair line -->
                 <line
                     x1="0"
                     y1={mousePosition.y}
                     x2={sample.width}
                     y2={mousePosition.y}
-                    stroke={drawerStrokeColor}
+                    stroke={polygonDrawerColor}
                     stroke-width="1"
                     vector-effect="non-scaling-stroke"
                     stroke-dasharray="5,5"
@@ -379,7 +487,7 @@
                     y1="0"
                     x2={mousePosition.x}
                     y2={sample.height}
-                    stroke={drawerStrokeColor}
+                    stroke={polygonDrawerColor}
                     stroke-width="1"
                     vector-effect="non-scaling-stroke"
                     stroke-dasharray="5,5"
@@ -436,6 +544,22 @@
                     {refetch}
                     onCreateBoundingBoxPendingChange={handlePendingChange}
                 />
+            {:else if isPolygonToolActive}
+                <PolygonDrawLayer
+                    bind:this={polygonDrawLayer}
+                    bind:interactionRect
+                    {sample}
+                    {sampleId}
+                    {collectionId}
+                    {scale}
+                    drawerStrokeColor={polygonDrawerColor}
+                    {addPartTargetId}
+                    annotations={displayedAnnotations}
+                    save={savePolygon}
+                    {refetch}
+                    isPanning={sampleDetailsToolbarContext.status === 'drag'}
+                    onCreatePendingChange={handlePendingChange}
+                />
             {:else if assistedLabeling.activeTool}
                 <AssistedLabelingOverlays
                     bind:interactionRect
@@ -445,6 +569,31 @@
                     {assistedLabeling}
                 />
             {/if}
+        {/if}
+        <!-- After the tool layers, so that it is above each interaction rect. -->
+        {#if editablePolygon && editablePolygonColors}
+            <g bind:this={polygonEditGroup} class:invisible={$isHidden}>
+                <!-- One layer per annotation, so that a selection never carries over. -->
+                {#key editablePolygon.sample_id}
+                    <PolygonEditLayer
+                        bind:this={polygonEditLayer}
+                        annotation={editablePolygon}
+                        {collectionId}
+                        {scale}
+                        bounds={sample}
+                        colorStroke={editablePolygonColors.colorStroke}
+                        colorFill={editablePolygonColors.colorFill}
+                        customAlpha={editablePolygonColors.customAlpha}
+                        colorText={editablePolygonColors.colorText}
+                        save={savePolygon}
+                        {refetch}
+                        isInteractive={!$polygonDraft &&
+                            !addPartTargetId &&
+                            sampleDetailsToolbarContext.status !== 'drag'}
+                        showLabel={$showAnnotationTextLabelsStore || showSourceLabels}
+                    />
+                {/key}
+            </g>
         {/if}
     {/snippet}
 </ZoomableContainer>
