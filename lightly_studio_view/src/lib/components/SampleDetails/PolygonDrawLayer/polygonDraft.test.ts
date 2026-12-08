@@ -17,8 +17,8 @@ const TRIANGLE: PolygonPoint[] = [
 
 describe('shouldAddTracePoint', () => {
     it('measures the spacing in screen pixels', () => {
-        expect(shouldAddTracePoint([0, 0], [24, 0], 0.5)).toBe(true);
-        expect(shouldAddTracePoint([0, 0], [23, 0], 0.5)).toBe(false);
+        expect(shouldAddTracePoint([0, 0], [32, 0], 0.5)).toBe(true);
+        expect(shouldAddTracePoint([0, 0], [31, 0], 0.5)).toBe(false);
     });
 });
 

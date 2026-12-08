@@ -187,6 +187,7 @@ class TestSampling:
             input_sample_ids=expected_sample_ids,
         )
 
+    @pytest.mark.usefixtures("both_transports")
     def test_diverse__preselected_tag_name(self, persistent_session: Session) -> None:
         collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
             session=persistent_session, n_samples=10, embedding_model_names=["embedding_model_1"]

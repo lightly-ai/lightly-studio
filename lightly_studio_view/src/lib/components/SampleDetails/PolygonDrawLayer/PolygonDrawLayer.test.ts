@@ -137,17 +137,17 @@ describe('PolygonDrawLayer', () => {
         );
     });
 
-    it('a drag traces a vertex every 12 screen pixels', () => {
+    it('a drag traces a vertex every 16 screen pixels', () => {
         render(PolygonDrawLayer, { ...createProps(), scale: 2 });
 
         mouse('mousedown', getRect(), [10, 10]);
-        [13, 16, 20, 22].forEach((x) => mouse('mousemove', window, [x, 10]));
-        mouse('mouseup', window, [22, 10]);
+        [13, 17, 18, 22, 26].forEach((x) => mouse('mousemove', window, [x, 10]));
+        mouse('mouseup', window, [26, 10]);
 
         expect(getVertices()).toEqual([
             [10, 10],
-            [16, 10],
-            [22, 10]
+            [18, 10],
+            [26, 10]
         ]);
     });
 

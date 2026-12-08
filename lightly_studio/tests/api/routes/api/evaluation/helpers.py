@@ -11,6 +11,9 @@ from sqlmodel import Session
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.models.evaluation_run import EvaluationRunTable, EvaluationTaskType
+from lightly_studio.models.evaluation_task import EvaluationTask, ObjectDetectionEvaluationConfig
+from lightly_studio.models.sample_query import SampleQueryRequest
+from lightly_studio.services import evaluation_service
 from tests.helpers_resolvers import (
     create_annotation,
     create_annotation_label,
@@ -56,6 +59,35 @@ def create_dataset_with_annotations(
                 annotation_collection_name=source_name,
             )
     return root
+
+
+def create_object_detection_run(
+    db_session: Session, image_widths: tuple[int, ...], run_name: str, label_name: str
+) -> tuple[UUID, UUID]:
+    """Create an object detection run on a new dataset with annotations of one class.
+
+    The GT and the prediction of each image have the same box.
+
+    Returns:
+        The ID of the root collection and the ID of the run.
+    """
+    collection = create_dataset_with_annotations(
+        db_session=db_session, image_widths=image_widths, label_name=label_name
+    )
+    result = evaluation_service.evaluate_matching_images(
+        session=db_session,
+        collection_id=collection.collection_id,
+        request=SampleQueryRequest(),
+        limit=None,
+        task=EvaluationTask(
+            task_type=EvaluationTaskType.OBJECT_DETECTION,
+            name=run_name,
+            gt_annotation_source="gt",
+            pred_annotation_source="pred",
+            config=ObjectDetectionEvaluationConfig(),
+        ),
+    )
+    return collection.collection_id, result.evaluation_run_id
 
 
 def make_evaluation_run(  # noqa: PLR0913

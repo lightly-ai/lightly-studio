@@ -307,6 +307,22 @@ describe('SampleDetailsImageContainer', () => {
             expect(annotationLabelContext.annotationId).toBeNull();
         });
 
+        it('a click on an edge inserts a vertex and keeps the selection', async () => {
+            const { annotationLabelContext } = renderEditor();
+            const edge = screen.getAllByTestId('polygon-edge-split-target')[0];
+
+            mouse('mousedown', edge, 20, 12);
+            mouse('mouseup', window, 20, 12);
+            await fireEvent.click(edge);
+
+            await waitForSaves(1);
+            expect(getLastSavedParts()).toEqual([
+                [SQUARE[0], [20, 10], ...SQUARE.slice(1)],
+                TRIANGLE
+            ]);
+            expect(annotationLabelContext.annotationId).toBe('polygon-1');
+        });
+
         it('a Space pan keeps the vertex selection', () => {
             const { toolbarContext, annotationLabelContext } = renderEditor();
             mouse('mousedown', getHandles()[1], 30, 10);
@@ -432,6 +448,7 @@ describe('SampleDetailsImageContainer', () => {
             const getDraftVertices = () => get(draft)?.vertices;
             const getDrawRect = (container: Element) =>
                 container.querySelector('rect[role="button"]');
+            const getCrosshairLines = () => screen.queryAllByTestId('crosshair-line');
             const selectVertex = () => {
                 mouse('mousedown', getHandles()[1], 30, 10);
                 mouse('mouseup', window, 30, 10);
@@ -490,6 +507,32 @@ describe('SampleDetailsImageContainer', () => {
                 for (const handle of getHandles()) {
                     expect(handle).toHaveAttribute('pointer-events', 'none');
                 }
+            });
+
+            it('hides the crosshair while the pointer is over the selected polygon', async () => {
+                const { container } = renderPolygonTool();
+                await fireEvent.mouseMove(getDrawRect(container)!, { clientX: 5, clientY: 5 });
+                expect(getCrosshairLines()).toHaveLength(2);
+
+                const editLayerGroup = screen.getByTestId('polygon-edit-layer').parentElement!;
+                await fireEvent.pointerEnter(editLayerGroup);
+                expect(getCrosshairLines()).toHaveLength(0);
+
+                await fireEvent.pointerLeave(editLayerGroup);
+                expect(getCrosshairLines()).toHaveLength(2);
+            });
+
+            it('shows the crosshair after the polygon is deselected under the pointer and selected again', async () => {
+                const { container, select } = renderPolygonTool();
+                await fireEvent.pointerEnter(
+                    screen.getByTestId('polygon-edit-layer').parentElement!
+                );
+
+                select(null);
+                select('polygon-1');
+                await fireEvent.mouseMove(getDrawRect(container)!, { clientX: 5, clientY: 5 });
+
+                expect(getCrosshairLines()).toHaveLength(2);
             });
 
             it('switching to the Drag button cancels the draft', async () => {
