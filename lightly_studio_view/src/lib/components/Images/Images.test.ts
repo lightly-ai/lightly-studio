@@ -1,14 +1,14 @@
 import { render, screen } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { readable, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { IMAGE_TILE_FIELD_GRID } from '$lib/components/TileFieldsMenu';
 import { useTileFields } from '$lib/hooks';
+import { TILE_FIELD_FILENAME } from '$lib/utils';
 import Images from './Images.svelte';
 
 vi.mock('$lib/hooks/useSettings', () => ({
-    useSettings: () => ({
-        gridViewSampleRenderingStore: readable('contain'),
-        showSampleFilenamesStore: readable(false)
-    })
+    useSettings: () => ({ gridViewSampleRenderingStore: readable('contain') })
 }));
 
 vi.mock('$lib/hooks/useImagesInfinite/useImagesInfinite', () => ({
@@ -101,6 +101,24 @@ describe('Images', () => {
         expect(screen.getByTestId('mock-sample-image-grid-item')).toHaveAttribute(
             'data-tile-fields',
             'tags,classes'
+        );
+    });
+
+    it('shows the filename on the tiles only while the filename field is ticked', async () => {
+        renderImages();
+        const tile = screen.getByTestId('mock-sample-image-grid-item');
+        expect(tile).not.toHaveAttribute('data-display-text');
+
+        useTileFields().toggleTileField(
+            'col-1',
+            TILE_FIELD_FILENAME,
+            IMAGE_TILE_FIELD_GRID.defaultFieldIds
+        );
+        await tick();
+
+        expect(screen.getByTestId('mock-sample-image-grid-item')).toHaveAttribute(
+            'data-display-text',
+            'cat.jpg'
         );
     });
 });

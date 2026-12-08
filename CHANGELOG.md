@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - BREAKING: Python SDK: COCO instance segmentation loads polygons as polygon annotations with their vertices, not as segmentation masks with only a box. Query them with `PolygonQuery` instead of `SegmentationMaskQuery`.
 - BREAKING: Python SDK: `VideoFrameDataset.get_sample()` raises `IndexError` for an unknown sample ID, as the other datasets do. Catch `IndexError` instead of `NoResultFound`.
 - BREAKING: Python SDK: `McapDataset.add_mcaps_from_path()` takes a `sync_rule` that selects how other sensors are paired with each sync tick, for example `ls.matching.closest(max_diff_ns=...)`. Replace `max_pairing_diff_ns=N` with `sync_rule=ls.matching.latest_at_or_before(max_diff_ns=N)`.
+- The "Show filenames" setting moved from Settings to the "Show on thumbnails" menu of the images and MCAP sequences grids, and is now set per collection. Tick "Filename" there to show filenames again.
 
 ### Deprecated
 - Python SDK: `annotation_type` in the COCO methods. Use `annotation_task` instead.

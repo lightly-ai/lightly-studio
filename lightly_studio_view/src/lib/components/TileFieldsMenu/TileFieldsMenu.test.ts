@@ -4,7 +4,11 @@ import { get } from 'svelte/store';
 import '@testing-library/jest-dom';
 import userEvent from '@testing-library/user-event';
 import { useTileFields } from '$lib/hooks';
-import { getImageTileFieldGroups, type TileFieldGrid } from './tileFieldGroups';
+import {
+    getImageTileFieldGroups,
+    MCAP_TILE_FIELD_GRID,
+    type TileFieldGrid
+} from './tileFieldGroups';
 import TileFieldsMenu from './TileFieldsMenu.svelte';
 
 // No default fields, so each test starts from an empty choice.
@@ -173,6 +177,16 @@ describe('TileFieldsMenu', () => {
         await userEvent.keyboard('{Enter}');
 
         expect(screen.queryByTestId('tile-fields-showing')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('tile-fields-count')).not.toBeInTheDocument();
+    });
+
+    it('counts the stored filename and drops the count after Clear', async () => {
+        storeFields('c-mcap', ['filename']);
+        renderMenu('c-mcap', false, MCAP_TILE_FIELD_GRID);
+        expect(screen.getByTestId('tile-fields-count')).toHaveTextContent('1');
+
+        await openAndClear();
+
         expect(screen.queryByTestId('tile-fields-count')).not.toBeInTheDocument();
     });
 

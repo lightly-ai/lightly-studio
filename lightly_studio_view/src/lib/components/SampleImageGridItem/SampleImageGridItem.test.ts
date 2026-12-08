@@ -72,6 +72,14 @@ describe('SampleImageGridItem', () => {
         expect(annotations).toHaveAttribute('data-object-fit', 'cover');
     });
 
+    it('shows the filename it gets at the bottom of the tile', () => {
+        render(SampleImageGridItem, {
+            props: { ...defaultProps, displayTextOnImage: 'cat_01.jpg' }
+        });
+
+        expect(screen.getByText('cat_01.jpg')).toHaveAttribute('title', 'cat_01.jpg');
+    });
+
     it('draws no chips and no class label when no field is ticked', () => {
         render(SampleImageGridItem, { props: defaultProps });
 

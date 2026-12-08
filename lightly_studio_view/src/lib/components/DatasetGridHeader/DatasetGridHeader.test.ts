@@ -67,6 +67,7 @@ const defaultProps = {
     isImages: false,
     isVideos: false,
     isAnnotations: false,
+    isMcapSequences: false,
     hasMediaWithEmbeddings: false,
     collectionDatasetId: 'dataset-1',
     onSelectAll: vi.fn().mockResolvedValue(undefined),
@@ -146,6 +147,14 @@ describe('DatasetGridHeader', () => {
         render(DatasetGridHeader, { props: { ...defaultProps, isImages: true } });
 
         expect(screen.getByTestId('tile-fields-trigger')).toBeInTheDocument();
+    });
+
+    it('renders the "Show on thumbnails" menu on MCAP sequences, offering the filename', async () => {
+        render(DatasetGridHeader, { props: { ...defaultProps, isMcapSequences: true } });
+
+        await fireEvent.click(screen.getByTestId('tile-fields-trigger'));
+
+        expect(await screen.findByText('Filename')).toBeInTheDocument();
     });
 
     it('hides the "Show on thumbnails" menu on videos', () => {
