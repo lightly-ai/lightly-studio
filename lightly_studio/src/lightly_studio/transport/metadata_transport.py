@@ -39,7 +39,9 @@ class MetadataTransport(Protocol):
             The metadata for each sample ID.
 
         Raises:
-            QueryExprError: If the filter or the sort uses an unknown field.
+            ValueError: In remote mode, if the collection is not an image collection or the
+                filter or the sort uses an unknown field.
+            QueryExprError: In local mode, if the filter or the sort uses an unknown field.
         """
 
     def update(self, sample_metadata: Sequence[tuple[UUID, Mapping[str, Any]]]) -> None:
