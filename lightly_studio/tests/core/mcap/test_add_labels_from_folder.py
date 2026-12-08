@@ -8,7 +8,7 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.core.file_outcome_report import MissingInputFileError
-from lightly_studio.core.mcap import add_mcaps, annotation_mcap
+from lightly_studio.core.mcap import add_mcaps, annotation_mcap, matching
 from lightly_studio.core.mcap.folder_labels import (
     _IndexedSequence,
     annotation_mcap_uris,
@@ -239,7 +239,7 @@ def _index(tmp_path: Path) -> tuple[McapDataset, list[UUID]]:
         mcap_path=str(path),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
     )
     sequence = dataset.get_sequences()[0]
     return dataset, [entry.sample_id for entry in sequence.get_samples()]

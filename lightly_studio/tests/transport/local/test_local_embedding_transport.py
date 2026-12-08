@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+from uuid import uuid4
+
 import numpy as np
 import pytest
 
 from lightly_studio.database import db_manager
+from lightly_studio.errors import NotFoundError
 from lightly_studio.models.query_expr import (
     FieldRef,
     IntegerExpr,
@@ -85,6 +88,20 @@ class TestLocalEmbeddingTransport:
 
         assert sample_ids == [images[1].sample_id]
         np.testing.assert_array_equal(embeddings, [[0.0, 1.0]])
+
+    def test_get__unknown_collection(self) -> None:
+        collection_id = uuid4()
+        transport: EmbeddingTransport = LocalEmbeddingTransport()
+
+        with pytest.raises(
+            NotFoundError, match=rf"^Collection with ID {collection_id} not found\.$"
+        ):
+            transport.get(
+                collection_id=collection_id,
+                embedding_model_name=None,
+                request=SampleQueryRequest(),
+                limit=None,
+            )
 
     def test_get_by_sample_ids(self) -> None:
         session = db_manager.persistent_session()

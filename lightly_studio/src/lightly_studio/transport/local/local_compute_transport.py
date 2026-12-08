@@ -72,7 +72,11 @@ class LocalComputeTransport:
         if collection is None or collection.sample_type != SampleType.IMAGE:
             raise ValueError(f"Collection {config.collection_id} is not an image collection.")
         input_sample_ids = sample_query_service.get_sample_ids(
-            session=session, collection_id=config.collection_id, request=request, limit=limit
+            session=session,
+            collection_id=config.collection_id,
+            sample_type=SampleType.IMAGE,
+            request=request,
+            limit=limit,
         )
         sampling_via_db.sampling_via_database(
             session=session, config=config, input_sample_ids=input_sample_ids
@@ -109,7 +113,11 @@ class LocalComputeTransport:
             session=session,
             collection_id=root.collection_id,
             sample_ids=sample_query_service.get_sample_ids(
-                session=session, collection_id=collection_id, request=request, limit=limit
+                session=session,
+                collection_id=collection_id,
+                sample_type=SampleType.IMAGE,
+                request=request,
+                limit=limit,
             ),
         )
         # Each task method has the name of its task type.
