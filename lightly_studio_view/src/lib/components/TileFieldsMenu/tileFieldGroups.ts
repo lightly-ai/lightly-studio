@@ -134,6 +134,9 @@ export const getOptionsForFieldIds = (
 ): TileFieldOption[] =>
     groups.flatMap((group) => group.options).filter((option) => fieldIds.includes(option.id));
 
+/** The DOM id of a field's row in the menu, so the list can name its highlighted row. */
+export const tileFieldRowId = (fieldId: string): string => `tile-field-row-${fieldId}`;
+
 /** Tells if the grid shows other fields than its default. Ids without an option are skipped. */
 export const isChangedFromDefault = (
     fieldIds: TileFieldId[],

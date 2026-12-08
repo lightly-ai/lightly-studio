@@ -84,6 +84,7 @@ describe('TileFieldsMenu', () => {
 
         await openMenu();
         const search = screen.getByLabelText('Search fields');
+        expect(search).toHaveFocus();
         // Matches "Classifications", "camera" and "location", in this order.
         await fireEvent.input(search, { target: { value: 'ca' } });
         await fireEvent.keyDown(search, { key: 'ArrowDown' });
@@ -131,6 +132,11 @@ describe('TileFieldsMenu', () => {
         renderMenu('c-short-keys', false, MCAP_TILE_FIELD_GRID);
 
         await openMenu();
+        // Screen readers hear the highlighted row from the focused list.
+        expect(document.activeElement).toHaveAttribute(
+            'aria-activedescendant',
+            rowOf('Filename')?.id
+        );
         await fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Enter' });
 
         expect(rowOf('Filename')).toHaveAttribute('aria-checked', 'true');
@@ -177,6 +183,8 @@ describe('TileFieldsMenu', () => {
         await fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
 
         expect(screen.getByTestId('tile-fields-count')).toHaveTextContent('0');
+        // Back on the list, so the arrow keys and Enter work again.
+        expect(document.activeElement).toHaveAttribute('aria-activedescendant');
     });
 
     it('shows the icon and the count without the text when compact', () => {

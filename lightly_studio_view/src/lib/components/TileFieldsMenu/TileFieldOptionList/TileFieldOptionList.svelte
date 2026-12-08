@@ -3,7 +3,7 @@
     import { Checkbox } from '$lib/components/ui/checkbox';
     import * as Command from '$lib/components/ui/command';
     import type { TileFieldId } from '$lib/utils';
-    import type { TileFieldGroup } from '../tileFieldGroups';
+    import { tileFieldRowId, type TileFieldGroup } from '../tileFieldGroups';
 
     interface Props {
         groups: TileFieldGroup[];
@@ -20,6 +20,7 @@
         {#each group.options as option (option.id)}
             {@const checked = selectedFieldIds.includes(option.id)}
             <Command.Item
+                id={tileFieldRowId(option.id)}
                 value={option.id}
                 keywords={[option.label]}
                 onSelect={() => onToggle(option.id)}

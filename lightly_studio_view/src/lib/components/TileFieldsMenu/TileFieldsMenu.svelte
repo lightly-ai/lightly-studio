@@ -1,16 +1,16 @@
 <script lang="ts">
-    import { Button } from '$lib/components';
     import * as Command from '$lib/components/ui/command';
     import * as Popover from '$lib/components/ui/popover';
     import { useTileFields } from '$lib/hooks';
     import {
         getOptionsForFieldIds,
         isChangedFromDefault,
+        tileFieldRowId,
         type TileFieldGrid
     } from './tileFieldGroups';
     import TileFieldOptionList from './TileFieldOptionList/TileFieldOptionList.svelte';
     import TileFieldsMenuTitle from './TileFieldsMenuTitle/TileFieldsMenuTitle.svelte';
-    import TileFieldsTriggerContent from './TileFieldsTriggerContent/TileFieldsTriggerContent.svelte';
+    import TileFieldsTrigger from './TileFieldsTrigger/TileFieldsTrigger.svelte';
 
     interface Props {
         collectionId: string;
@@ -28,15 +28,14 @@
     const isChanged = $derived(isChangedFromDefault(selectedFieldIds, grid));
     // Counts the fields with a row only: a stored field can lose its row, a deleted tag for example.
     const shownCount = $derived(getOptionsForFieldIds(selectedFieldIds, grid.groups).length);
-    const triggerLabel = $derived(
-        `Show on thumbnails, ${shownCount} ${shownCount === 1 ? 'field' : 'fields'} shown`
-    );
     const hasSearch = $derived(
         grid.groups.flatMap((group) => group.options).length >= SEARCH_MIN_OPTIONS
     );
     let search = $state('');
     let searchInput = $state<HTMLInputElement | null>(null);
     let commandRoot = $state<HTMLDivElement | null>(null);
+    // The value of the highlighted row. Without search, the list itself names it to screen readers.
+    let highlighted = $state('');
 
     // Matches the label only: the ids of all tag rows contain "tag", for example.
     const matchLabel = (_value: string, query: string, keywords: string[] = []): number =>
@@ -63,23 +62,20 @@
 <Popover.Root onOpenChange={handleOpenChange}>
     <Popover.Trigger>
         {#snippet child({ props })}
-            <Button
-                variant="ghost"
-                ariaLabel={triggerLabel}
-                buttonProps={{
-                    ...props,
-                    size: 'sm',
-                    class: 'text-diffuse-foreground hover:text-foreground',
-                    'data-testid': 'tile-fields-trigger'
-                }}
-            >
-                <TileFieldsTriggerContent {compact} {shownCount} />
-            </Button>
+            <TileFieldsTrigger triggerProps={props} {compact} {shownCount} />
         {/snippet}
     </Popover.Trigger>
     <Popover.Content class="w-64 p-0" align="end" onOpenAutoFocus={focusFieldsOnOpen}>
         <TileFieldsMenuTitle {isChanged} onReset={resetFields} />
-        <Command.Root filter={matchLabel} bind:ref={commandRoot} class="outline-none">
+        <Command.Root
+            filter={matchLabel}
+            bind:ref={commandRoot}
+            bind:value={highlighted}
+            aria-activedescendant={hasSearch || !highlighted
+                ? undefined
+                : tileFieldRowId(highlighted)}
+            class="outline-none"
+        >
             {#if hasSearch}
                 <Command.Input
                     bind:value={search}
