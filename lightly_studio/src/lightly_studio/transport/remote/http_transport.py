@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import httpx
 
-from lightly_studio.transport.compute_transport import ComputeTransport
 from lightly_studio.transport.remote.http_annotation_transport import HttpAnnotationTransport
 from lightly_studio.transport.remote.http_caption_transport import HttpCaptionTransport
 from lightly_studio.transport.remote.http_collection_transport import HttpCollectionTransport
+from lightly_studio.transport.remote.http_compute_transport import HttpComputeTransport
 from lightly_studio.transport.remote.http_embedding_transport import HttpEmbeddingTransport
 from lightly_studio.transport.remote.http_export_transport import HttpExportTransport
 from lightly_studio.transport.remote.http_ingestion_transport import HttpIngestionTransport
@@ -17,10 +17,7 @@ from lightly_studio.transport.remote.http_tag_transport import HttpTagTransport
 
 
 class HttpTransport:
-    """Implements `StudioTransport` over HTTP.
-
-    Areas without an HTTP implementation raise `AttributeError`, so `hasattr` is False.
-    """
+    """Implements `StudioTransport` over HTTP."""
 
     def __init__(self, client: httpx.Client) -> None:
         """Create the transports for each area.
@@ -39,13 +36,9 @@ class HttpTransport:
         self.ingestion = HttpIngestionTransport(client=client)
         self.export = HttpExportTransport(client=client)
         self.embeddings = HttpEmbeddingTransport(client=client)
+        self.compute = HttpComputeTransport(client=client)
 
     @property
     def api_url(self) -> str:
         """The URL of the Studio backend."""
         return str(self._client.base_url)
-
-    @property
-    def compute(self) -> ComputeTransport:
-        """The transport for compute."""
-        raise AttributeError("The HTTP compute transport does not exist yet.")

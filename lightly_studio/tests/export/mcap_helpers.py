@@ -8,7 +8,7 @@ from uuid import UUID
 
 from sqlmodel import Session
 
-from lightly_studio.core.mcap import add_labels, add_mcaps
+from lightly_studio.core.mcap import add_labels, add_mcaps, matching
 from lightly_studio.core.mcap.mcap_dataset import McapDataset
 from lightly_studio.core.mcap.sequence import McapSequence
 from lightly_studio.core.mcap.type_definitions import CuboidLabel
@@ -48,7 +48,7 @@ def index_recording(
         mcap_path=str(mcap_path),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
         reference_frame_ids=reference_frame_ids,
     )
     sequence = dataset.get_sequences()[0]

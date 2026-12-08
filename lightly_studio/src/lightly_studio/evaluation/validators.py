@@ -36,6 +36,21 @@ def get_annotation_type_for_task(task_type: EvaluationTaskType) -> AnnotationTyp
     return TASK_TO_ANNOTATION_TYPE[task_type]
 
 
+def validate_different_annotation_sources(
+    gt_annotation_source: str, pred_annotation_source: str
+) -> None:
+    """Make sure that ground truth and predictions come from different annotation sources.
+
+    Raises:
+        ValueError: If both annotation sources have the same name.
+    """
+    if gt_annotation_source == pred_annotation_source:
+        raise ValueError(
+            "Ground truth and prediction annotation sources must be different, "
+            f"got {gt_annotation_source!r} for both."
+        )
+
+
 def resolve_and_validate_collection(
     session: Session,
     collection_id: UUID,

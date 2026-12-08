@@ -3,7 +3,8 @@
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, not_, or_
+from sqlalchemy import ColumnElement, and_, or_
+from sqlalchemy.orm import aliased
 from sqlmodel import col, select
 from sqlmodel.sql.expression import SelectOfScalar
 
@@ -93,15 +94,11 @@ class VideoFilter(GridFilterBase):
         if annotations_filter is None:
             raise RuntimeError("Expected `self.frame_annotation_filter` to be set.")
 
-        is_matching = _has_video_or_frame_parent_in(
-            parent_sample_ids=annotations_filter.select_matching_parent_sample_ids()
-        )
+        is_matching = _has_matching_video_or_frame_annotation(annotations_filter=annotations_filter)
         if not annotations_filter.include_unannotated_samples:
             return query.where(is_matching)
-        is_unannotated = not_(
-            _has_video_or_frame_parent_in(
-                parent_sample_ids=annotations_filter.select_annotated_parent_sample_ids()
-            )
+        is_unannotated = _has_no_video_or_frame_annotation_in_sources(
+            annotations_filter=annotations_filter
         )
         if not annotations_filter.has_annotation_predicates():
             return query.where(is_unannotated)
@@ -111,14 +108,39 @@ class VideoFilter(GridFilterBase):
         return select(VideoTable.sample_id).join(VideoTable.sample)
 
 
-def _has_video_or_frame_parent_in(
-    parent_sample_ids: SelectOfScalar[UUID],
+def _has_matching_video_or_frame_annotation(
+    annotations_filter: AnnotationsFilter,
 ) -> ColumnElement[bool]:
-    """Whether the video or one of its frames is in the given parent sample ids."""
-    frame_video_ids = select(VideoFrameTable.parent_sample_id).where(
-        col(VideoFrameTable.sample_id).in_(parent_sample_ids)
+    """Whether the video or one of its frames has an annotation that matches the filter."""
+    frame = aliased(VideoFrameTable)
+    has_matching_frame = (
+        select(frame.sample_id)
+        .where(col(frame.parent_sample_id) == col(VideoTable.sample_id))
+        .where(annotations_filter.has_matching_annotation(parent_sample_id=col(frame.sample_id)))
+        .exists()
     )
     return or_(
-        col(VideoTable.sample_id).in_(frame_video_ids),
-        col(VideoTable.sample_id).in_(parent_sample_ids),
+        annotations_filter.has_matching_annotation(parent_sample_id=col(VideoTable.sample_id)),
+        has_matching_frame,
+    )
+
+
+def _has_no_video_or_frame_annotation_in_sources(
+    annotations_filter: AnnotationsFilter,
+) -> ColumnElement[bool]:
+    """Whether neither the video nor its frames have an annotation in the selected sources.
+
+    Written as NOT EXISTS AND NOT EXISTS, so that PostgreSQL plans each as an anti-join.
+    It does not for NOT (EXISTS OR EXISTS).
+    """
+    frame = aliased(VideoFrameTable)
+    has_annotated_frame = (
+        select(frame.sample_id)
+        .where(col(frame.parent_sample_id) == col(VideoTable.sample_id))
+        .where(annotations_filter.has_annotation_in_sources(parent_sample_id=col(frame.sample_id)))
+        .exists()
+    )
+    return and_(
+        ~annotations_filter.has_annotation_in_sources(parent_sample_id=col(VideoTable.sample_id)),
+        ~has_annotated_frame,
     )

@@ -158,19 +158,23 @@
         handleKeyEvent(event);
     };
 
-    const isSelectToolActive = $derived(
+    /** Delete works with the selection, Polygon or Drag tool. */
+    const isDeleteToolActive = $derived(
         sampleDetailsToolbarContext.status === 'cursor' ||
+            sampleDetailsToolbarContext.status === 'polygon' ||
             sampleDetailsToolbarContext.status === 'drag'
     );
     const canDeleteAnnotation = $derived(
         $isEditingMode &&
             canEdit &&
             !annotationLabelContext.isOnAnnotationDetailsView &&
-            isSelectToolActive
+            isDeleteToolActive
     );
 
     /** Delete or Backspace deletes the selected annotation while editing. */
     const handleDeleteKeyDown = async (event: KeyboardEvent) => {
+        // The polygon edit layer used the key.
+        if (event.defaultPrevented) return;
         if (!isDeleteKey(event) || !canDeleteAnnotation) return;
         const annotationId = annotationLabelContext.annotationId;
         const annotation = sample.annotations?.find((a) => a.sample_id === annotationId);
@@ -279,10 +283,15 @@
     });
 
     $effect(() => {
-        if (!isEditingMode) {
-            sampleDetailsToolbarContext.status = 'cursor';
-            sampleDetailsToolbarContext.brush.mode = 'brush';
-            annotationLabelContext.lastCreatedAnnotationId = undefined;
+        if ($isEditingMode) return;
+        setStatus('cursor');
+        sampleDetailsToolbarContext.brush.mode = 'brush';
+        annotationLabelContext.lastCreatedAnnotationId = undefined;
+        // A running pan would restore its tool on the Space release and open the next edit
+        // session with it.
+        if (untrack(() => isPanModeEnabled)) {
+            isPanModeEnabled = false;
+            sampleDetailsToolbarContext.panFrom = undefined;
         }
     });
 

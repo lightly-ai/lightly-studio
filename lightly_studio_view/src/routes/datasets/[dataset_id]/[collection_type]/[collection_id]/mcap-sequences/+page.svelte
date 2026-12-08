@@ -97,6 +97,7 @@
 </script>
 
 <McapSequencesGrid
+    {collectionId}
     {sequences}
     selectedSampleIds={$selectedSampleIds}
     {isLoading}

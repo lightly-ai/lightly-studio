@@ -3,6 +3,7 @@
     import McapSequencesGrid from './McapSequencesGrid.svelte';
 
     let {
+        collectionId,
         sequences,
         isLoading,
         isEmpty,
@@ -15,6 +16,7 @@
 </script>
 
 <McapSequencesGrid
+    {collectionId}
     {sequences}
     {isLoading}
     {isEmpty}
