@@ -492,6 +492,21 @@ describe('SampleDetailsImageContainer', () => {
                 }
             });
 
+            it('hides the crosshair while the pointer is over the selected polygon', async () => {
+                const { container } = renderPolygonTool();
+                const getCrosshairLines = () =>
+                    container.querySelectorAll('line[stroke-dasharray="5,5"]');
+                await fireEvent.mouseMove(getDrawRect(container)!, { clientX: 5, clientY: 5 });
+                expect(getCrosshairLines()).toHaveLength(2);
+
+                const editLayerGroup = screen.getByTestId('polygon-edit-layer').parentElement!;
+                await fireEvent.pointerEnter(editLayerGroup);
+                expect(getCrosshairLines()).toHaveLength(0);
+
+                await fireEvent.pointerLeave(editLayerGroup);
+                expect(getCrosshairLines()).toHaveLength(2);
+            });
+
             it('switching to the Drag button cancels the draft', async () => {
                 const { toolbarContext } = renderPolygonTool();
                 startDraft([60, 60], [80, 60]);
