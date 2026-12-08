@@ -72,7 +72,9 @@ def test_post__rejected__raises(status_code: int, body: object, message: str) ->
 
 
 def test_post__not_implemented__raises() -> None:
-    client = _client(status_code=501, body={"error": "No confusion matrix."})
+    client = _client(
+        status_code=httpx.codes.NOT_IMPLEMENTED, body={"error": "No confusion matrix."}
+    )
 
     with pytest.raises(NotImplementedError, match=r"^No confusion matrix\.$"):
         http_requests.post(client=client, path="/x", body={})

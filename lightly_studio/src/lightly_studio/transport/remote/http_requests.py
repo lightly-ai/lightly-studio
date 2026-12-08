@@ -117,6 +117,7 @@ def post_stream(client: httpx.Client, path: str, body: Any) -> Iterator[httpx.Re
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
+        NotImplementedError: If the server does not support the request, with status 501.
     """
     request = client.build_request(method="POST", url=API_PREFIX + path, json=body)
     with _stream(client=client, request=request) as response:
