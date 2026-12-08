@@ -7,6 +7,11 @@
         VideoOrderBy
     } from '$lib/components';
     import GridHeaderSelectAllButton from '$lib/components/GridHeaderSelectAllButton/GridHeaderSelectAllButton.svelte';
+    import {
+        ImageTileFieldsMenu,
+        MCAP_TILE_FIELD_GRID,
+        TileFieldsMenu
+    } from '$lib/components/TileFieldsMenu';
 
     type SearchImage = { name: string; previewUrl: string };
 
@@ -17,6 +22,7 @@
         isImages: boolean;
         isVideos: boolean;
         isAnnotations: boolean;
+        isMcapSequences: boolean;
         hasMediaWithEmbeddings: boolean;
         collectionDatasetId: string;
         onSelectAll: () => Promise<void>;
@@ -38,6 +44,7 @@
         isImages,
         isVideos,
         isAnnotations,
+        isMcapSequences,
         hasMediaWithEmbeddings,
         onSelectAll,
         onDeselectAll,
@@ -64,13 +71,16 @@
             />
         {/if}
     {/snippet}
-    {#snippet auxControls()}
+    {#snippet auxControls(compact)}
         {#if isImages}
+            <ImageTileFieldsMenu {collectionId} {compact} />
             <ImageOrderBy {collectionId} datasetId={collectionDatasetId} />
         {:else if isVideos}
             <VideoOrderBy {collectionId} />
         {:else if isAnnotations}
             <AnnotationOrderBy {collectionId} datasetId={collectionDatasetId} />
+        {:else if isMcapSequences}
+            <TileFieldsMenu {collectionId} grid={MCAP_TILE_FIELD_GRID} {compact} />
         {/if}
     {/snippet}
     {#if hasMediaWithEmbeddings}

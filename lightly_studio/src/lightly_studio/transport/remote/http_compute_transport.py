@@ -3,12 +3,19 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Any
 from uuid import UUID
 
 import httpx
 from pydantic import BaseModel, JsonValue, TypeAdapter
 
-from lightly_studio.models.compute_job import ComputeSimilarityBody, ComputeTypicalityBody
+from lightly_studio.errors import EvaluationNotFoundError
+from lightly_studio.models.compute_job import (
+    ComputeSimilarityBody,
+    ComputeTypicalityBody,
+    EvaluateBody,
+    SamplingBody,
+)
 from lightly_studio.models.evaluation_confusion_matrix import ConfusionMatrix
 from lightly_studio.models.evaluation_metrics import EvaluationMetrics
 from lightly_studio.models.evaluation_run import EvaluationRunView
@@ -74,8 +81,17 @@ class HttpComputeTransport:
     def sampling(
         self, config: SamplingConfig, request: SampleQueryRequest, limit: int | None
     ) -> None:
-        """Sample from the matching samples. Not supported over HTTP yet."""
-        raise NotImplementedError("Sampling over HTTP is not supported yet.")
+        """Sample from the matching image samples and tag the result with the tag of `config`.
+
+        Raises:
+            ValueError: If the collection is not an image collection, or the config or the query
+                is not valid.
+            JobFailedError: If the job fails for a different reason.
+        """
+        self._run_job(
+            path=f"/collections/{config.collection_id}/samples:runSampling",
+            body=SamplingBody(config=config, request=request, limit=limit),
+        )
 
     def sampling_by_ids(self, config: SamplingConfig, sample_ids: Sequence[UUID]) -> None:
         """Sample from samples by ID. Only the local transport supports it."""
@@ -88,26 +104,71 @@ class HttpComputeTransport:
         limit: int | None,
         task: EvaluationTask,
     ) -> EvaluationResult:
-        """Create an evaluation run. Not supported over HTTP yet."""
-        raise NotImplementedError("Evaluation over HTTP is not supported yet.")
+        """Create an evaluation run on the matching image samples and store its metrics.
+
+        Raises:
+            ValueError: If the collection is not an image collection, or the task or the query
+                is not valid.
+            JobFailedError: If the job fails for a different reason.
+        """
+        result = self._run_job(
+            path=f"/collections/{collection_id}/evaluation_runs",
+            body=EvaluateBody(request=request, limit=limit, task=task),
+        )
+        return EvaluationResult.model_validate(result)
 
     def list_evaluation_runs(self, collection_id: UUID) -> list[EvaluationRunView]:
-        """List the evaluation runs. Not supported over HTTP yet."""
-        raise NotImplementedError("Reading evaluation runs over HTTP is not supported yet.")
+        """List the evaluation runs of the dataset of a collection, newest first.
+
+        Raises:
+            EvaluationNotFoundError: If the collection does not exist. It is a ValueError.
+        """
+        runs = http_requests.get(
+            client=self._client, path=f"/collections/{collection_id}/evaluation_runs"
+        )
+        if runs is None:
+            raise EvaluationNotFoundError(f"Collection {collection_id} not found.")
+        return [EvaluationRunView.model_validate(run) for run in runs]
 
     def get_evaluation_confusion_matrix(self, collection_id: UUID, run_id: UUID) -> ConfusionMatrix:
-        """Get the confusion matrix of an evaluation run. Not supported over HTTP yet."""
-        raise NotImplementedError("Reading evaluation runs over HTTP is not supported yet.")
+        """Get the confusion matrix of an evaluation run of the dataset of a collection.
+
+        Raises:
+            EvaluationNotFoundError: If the collection or the run does not exist. It is a
+                ValueError.
+            NotImplementedError: If the task type of the run has no confusion matrix.
+        """
+        matrix = self._get_run_resource(
+            collection_id=collection_id, run_id=run_id, resource="confusion_matrix"
+        )
+        return ConfusionMatrix.model_validate(matrix)
 
     def get_evaluation_metrics(self, collection_id: UUID, run_id: UUID) -> EvaluationMetrics:
-        """Get the metrics of an evaluation run. Not supported over HTTP yet."""
-        raise NotImplementedError("Reading evaluation runs over HTTP is not supported yet.")
+        """Get the aggregate metrics of an evaluation run of the dataset of a collection.
+
+        Raises:
+            EvaluationNotFoundError: If the collection or the run does not exist. It is a
+                ValueError.
+            NotImplementedError: If the task type of the run has no confusion matrix.
+        """
+        metrics = self._get_run_resource(
+            collection_id=collection_id, run_id=run_id, resource="metrics"
+        )
+        return EvaluationMetrics.model_validate(metrics)
 
     def get_evaluation_sample_metrics(
         self, collection_id: UUID, run_id: UUID
     ) -> list[EvaluationSampleMetricView]:
-        """Get the per-sample metrics of an evaluation run. Not supported over HTTP yet."""
-        raise NotImplementedError("Reading evaluation runs over HTTP is not supported yet.")
+        """Get the per-sample metrics of an evaluation run of the dataset of a collection.
+
+        Raises:
+            EvaluationNotFoundError: If the collection or the run does not exist. It is a
+                ValueError.
+        """
+        sample_metrics = self._get_run_resource(
+            collection_id=collection_id, run_id=run_id, resource="sample_metrics"
+        )
+        return [EvaluationSampleMetricView.model_validate(metric) for metric in sample_metrics]
 
     def _run_job(self, path: str, body: BaseModel) -> JsonValue:
         """Start a job with a POST request to a v1 path, wait until it ends and return its result.
@@ -121,3 +182,19 @@ class HttpComputeTransport:
         )
         job_id = JobStartedView.model_validate(started).job_id
         return Job(client=self._client, job_id=job_id).wait()
+
+    def _get_run_resource(self, collection_id: UUID, run_id: UUID, resource: str) -> Any:
+        """Get a resource of an evaluation run.
+
+        Raises:
+            EvaluationNotFoundError: If the collection or the run does not exist.
+        """
+        body = http_requests.get(
+            client=self._client,
+            path=f"/collections/{collection_id}/evaluation_runs/{run_id}/{resource}",
+        )
+        if body is None:
+            raise EvaluationNotFoundError(
+                f"Collection {collection_id} or evaluation run {run_id} not found."
+            )
+        return body

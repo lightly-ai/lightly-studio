@@ -839,31 +839,31 @@ def test_confusion_matrix__run_not_found_raises(
         dataset.evaluate().confusion_matrix(run_id=uuid4())
 
 
-def test_confusion_matrix__unsupported_task_type_raises(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("both_transports")
+def test_confusion_matrix__unsupported_task_type_raises(db_session: Session) -> None:
     """Raises NotImplementedError for a task type without a confusion matrix."""
-    dataset = ImageDataset.create(name="test_dataset")
+    collection = create_collection(session=db_session, collection_name="test_dataset")
     gt_collection = create_collection(
-        session=db_manager.persistent_session(),
-        parent_collection_id=dataset.collection_id,
+        session=db_session,
+        parent_collection_id=collection.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     pred_collection = create_collection(
-        session=db_manager.persistent_session(),
-        parent_collection_id=dataset.collection_id,
+        session=db_session,
+        parent_collection_id=collection.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     run = evaluation_run_resolver.create(
-        session=db_manager.persistent_session(),
+        session=db_session,
         evaluation_run_input=EvaluationRunCreate(
             name="seg-run",
             gt_annotation_collection_id=gt_collection.collection_id,
             pred_annotation_collection_id=pred_collection.collection_id,
-            dataset_id=dataset.dataset_id,
+            dataset_id=collection.dataset_id,
             task_type=EvaluationTaskType.SEMANTIC_SEGMENTATION,
         ),
     )
+    dataset = ImageDataset.load(name="test_dataset")
 
     with pytest.raises(NotImplementedError, match="semantic_segmentation"):
         dataset.evaluate().confusion_matrix(run_id=run.id)

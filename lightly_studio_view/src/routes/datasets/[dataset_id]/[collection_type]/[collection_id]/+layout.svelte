@@ -820,6 +820,7 @@
                                 {isImages}
                                 {isVideos}
                                 {isAnnotations}
+                                isMcapSequences={isPointClouds}
                                 {hasMediaWithEmbeddings}
                                 collectionDatasetId={collection.dataset_id}
                                 onSelectAll={selectAllHandle.handleSelectAll}

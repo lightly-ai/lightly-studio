@@ -5,6 +5,7 @@ export * from './countVisibleSources';
 export * from './annotationLocks';
 export * from './getColorByLabel';
 export * from './getColorBySource';
+export * from './getReadableTextColor';
 export * from './namePerCollection';
 export * from './getSimilarityColor';
 export * from './formatter';

@@ -5,7 +5,10 @@ import { tick } from 'svelte';
 import { writable, type Writable } from 'svelte/store';
 import type { ImageView } from '$lib/api/lightly_studio_local';
 import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite/useImagesInfinite';
+import { IMAGE_TILE_FIELD_GRID } from '$lib/components/TileFieldsMenu';
+import { useTileFields } from '$lib/hooks';
 import { routeHelpers } from '$lib/routes';
+import { TILE_FIELD_FILENAME } from '$lib/utils';
 import Images from './Images.svelte';
 
 const COLLECTION_ID = 'col-1';
@@ -38,9 +41,10 @@ vi.mock('$app/state', () => ({
     page: { params: { dataset_id: 'ds-1', collection_type: 'image' } }
 }));
 
-vi.mock('$lib/hooks', async () => {
+vi.mock('$lib/hooks', async (importOriginal) => {
     const { writable } = await import('svelte/store');
     return {
+        ...(await importOriginal<typeof import('$lib/hooks')>()),
         useAnnotationCollectionsFilter: () => ({
             selectedCollectionIds: writable<string[]>([]),
             allSourcesHidden: writable(false)
@@ -90,10 +94,7 @@ vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', async () => {
 vi.mock('$lib/hooks/useSettings', async () => {
     const { writable } = await import('svelte/store');
     return {
-        useSettings: () => ({
-            gridViewSampleRenderingStore: writable('contain'),
-            showSampleFilenamesStore: writable(true)
-        })
+        useSettings: () => ({ gridViewSampleRenderingStore: writable('contain') })
     };
 });
 
@@ -149,7 +150,10 @@ vi.mock('$lib/hooks/useImageFilters/useImageFilters', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection', () => ({
+vi.mock('$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection', async (importOriginal) => ({
+    ...(await importOriginal<
+        typeof import('$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection')
+    >()),
     clearPlotSelectionForCollection: mocks.clearPlotSelectionForCollection
 }));
 
@@ -164,7 +168,7 @@ vi.mock('$lib/components/Grid', async () => {
 });
 
 vi.mock('../SampleImageGridItem/SampleImageGridItem.svelte', async () => ({
-    default: (await import('./ImagesTile.mock.svelte')).default
+    default: (await import('./SampleImageGridItemStub.test.svelte')).default
 }));
 
 vi.mock('../BulkClassificationPanel/BulkClassificationPanelContainer.svelte', async () => ({
@@ -212,6 +216,7 @@ describe('Images', () => {
         mocks.imagesQueryParams = undefined;
         mocks.tagsSelected.set(new Set());
         mocks.annotationLabelIds.set([]);
+        useTileFields().tileFields.set({});
     });
 
     it('renders one tile for each image and reports the image count', async () => {
@@ -223,13 +228,47 @@ describe('Images', () => {
         expect(mocks.setfilteredSampleCount).toHaveBeenCalledWith(3);
     });
 
-    it('shows the file name on each tile in the stored fit and size', async () => {
+    it('shows each image in the stored fit and size', async () => {
         await renderReadyImages();
 
-        const [firstTile] = screen.getAllByTestId('images-tile');
-        expect(firstTile).toHaveTextContent('s1.jpg');
+        const [firstTile] = screen.getAllByTestId('mock-sample-image-grid-item');
         expect(firstTile).toHaveAttribute('data-object-fit', 'contain');
         expect(firstTile).toHaveAttribute('data-size', '200x150');
+    });
+
+    it('passes the classifications to each tile until the user picks fields', async () => {
+        await renderReadyImages();
+
+        const [firstTile] = screen.getAllByTestId('mock-sample-image-grid-item');
+        expect(firstTile).toHaveAttribute('data-tile-fields', 'classifications');
+    });
+
+    it('passes the fields picked for the collection to each tile', async () => {
+        useTileFields().tileFields.set({ [COLLECTION_ID]: ['tags', 'classes'] });
+
+        await renderReadyImages();
+
+        const [firstTile] = screen.getAllByTestId('mock-sample-image-grid-item');
+        expect(firstTile).toHaveAttribute('data-tile-fields', 'tags,classes');
+    });
+
+    it('shows the filename on the tiles only while the filename field is ticked', async () => {
+        await renderReadyImages();
+        expect(screen.getAllByTestId('mock-sample-image-grid-item')[0]).not.toHaveAttribute(
+            'data-display-text'
+        );
+
+        useTileFields().toggleTileField(
+            COLLECTION_ID,
+            TILE_FIELD_FILENAME,
+            IMAGE_TILE_FIELD_GRID.defaultFieldIds
+        );
+        await tick();
+
+        expect(screen.getAllByTestId('mock-sample-image-grid-item')[0]).toHaveAttribute(
+            'data-display-text',
+            's1.jpg'
+        );
     });
 
     it('lays out the grid with the stored column count and scroll position', async () => {

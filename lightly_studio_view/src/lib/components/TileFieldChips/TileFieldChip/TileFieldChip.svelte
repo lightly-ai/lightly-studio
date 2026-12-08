@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { TileFieldMarker } from '$lib/components/TileFieldMarker';
     import type { TileChip } from '../getTileChips';
     import { cn } from '$lib/utils';
 
@@ -44,6 +45,8 @@
             style:background-color={chip.color}
             aria-hidden="true"
         ></span>
+    {:else if chip.kind === 'source'}
+        <TileFieldMarker kind={chip.kind} />
     {/if}
     <!-- A narrow chip cuts the label first, so the value stays readable, then the value. -->
     {#if chip.label}

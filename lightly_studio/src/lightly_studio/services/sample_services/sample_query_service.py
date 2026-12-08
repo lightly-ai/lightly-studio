@@ -49,6 +49,7 @@ from lightly_studio.models.video import VideoFrameTable, VideoTable
 from lightly_studio.resolvers import (
     annotation_resolver,
     caption_resolver,
+    collection_resolver,
     metadata_resolver,
     tag_resolver,
 )
@@ -144,6 +145,17 @@ def get_sample_ids(
     )
     sample_ids = query.with_only_columns(col(SampleTable.sample_id))
     return list(session.scalars(sample_ids.offset(request.offset).limit(limit)).all())
+
+
+def check_image_collection(session: Session, collection_id: UUID) -> None:
+    """Make sure that the collection exists and is an image collection.
+
+    Raises:
+        ValueError: If the collection does not exist or is not an image collection.
+    """
+    collection = collection_resolver.get_by_id(session=session, collection_id=collection_id)
+    if collection is None or collection.sample_type != SampleType.IMAGE:
+        raise ValueError(f"Collection {collection_id} is not an image collection.")
 
 
 def get_images(

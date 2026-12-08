@@ -44,6 +44,16 @@ JOB_DEFINITIONS: dict[str, JobDefinition] = {
             action=Action.METADATA_WRITE,
             function=compute_jobs.compute_similarity,
         ),
+        JobDefinition(
+            name=compute_jobs.SAMPLING,
+            action=Action.SAMPLING_RUN,
+            function=compute_jobs.sampling,
+        ),
+        JobDefinition(
+            name=compute_jobs.EVALUATE,
+            action=Action.EVALUATION_WRITE,
+            function=compute_jobs.evaluate,
+        ),
     )
 }
 
