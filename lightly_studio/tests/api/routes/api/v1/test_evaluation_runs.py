@@ -201,20 +201,22 @@ def test_v1_get_evaluation_sample_metrics__unknown_run(
 
 def _create_semantic_segmentation_run(session: Session) -> tuple[uuid.UUID, uuid.UUID]:
     collection = create_collection(session=session)
-    annotation_sources = [
-        create_collection(
-            session=session,
-            parent_collection_id=collection.collection_id,
-            sample_type=SampleType.ANNOTATION,
-        )
-        for _ in range(2)
-    ]
+    gt_source = create_collection(
+        session=session,
+        parent_collection_id=collection.collection_id,
+        sample_type=SampleType.ANNOTATION,
+    )
+    pred_source = create_collection(
+        session=session,
+        parent_collection_id=collection.collection_id,
+        sample_type=SampleType.ANNOTATION,
+    )
     run = evaluation_run_resolver.create(
         session=session,
         evaluation_run_input=EvaluationRunCreate(
             name="run",
-            gt_annotation_collection_id=annotation_sources[0].collection_id,
-            pred_annotation_collection_id=annotation_sources[1].collection_id,
+            gt_annotation_collection_id=gt_source.collection_id,
+            pred_annotation_collection_id=pred_source.collection_id,
             dataset_id=collection.dataset_id,
             task_type=EvaluationTaskType.SEMANTIC_SEGMENTATION,
         ),
