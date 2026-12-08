@@ -19,11 +19,18 @@ import { useAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotat
 import { EMPTY_PLOT_SELECTION } from '$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection';
 import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
 import { useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
+import { useSelectAll } from '$lib/hooks/useSelectAll/useSelectAll';
 import { SampleType } from '$lib/api/lightly_studio_local';
 import type { LayoutLoadResult } from './+layout';
 import LayoutWorkspaceTestWrapper from './LayoutWorkspaceTestWrapper.test.svelte';
 
-vi.mock('$app/environment', () => ({ browser: false }));
+// Tests that need the window listeners of the layout set `isBrowser` to true.
+const environment = vi.hoisted(() => ({ isBrowser: false }));
+vi.mock('$app/environment', () => ({
+    get browser() {
+        return environment.isBrowser;
+    }
+}));
 vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn() }));
 
 vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
@@ -281,6 +288,7 @@ function setPageRoute(routeId: string | null): void {
 
 beforeEach(() => {
     vi.clearAllMocks();
+    environment.isBrowser = false;
 
     mockActivePanel = writable<PanelType>('none');
     mockFilterPanelCollapsed = writable(false);
@@ -434,6 +442,48 @@ describe('mcap-sequences annotation counts', () => {
         expect(getParams().enabled).toBe(false);
         useMcapSequenceFilters().setCollectionId('test-collection-id');
         expect(getParams().enabled).toBe(true);
+    });
+});
+
+describe('mcap-sequences select all', () => {
+    it('uses the mcap_sequences grid', async () => {
+        setPageRoute(APP_ROUTES.mcapSequences);
+
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        expect(defaultProps.data.globalStorage.setLastGridType).toHaveBeenCalledWith(
+            'mcap_sequences'
+        );
+    });
+
+    it('selects all sequences on Ctrl+A', async () => {
+        environment.isBrowser = true;
+        setPageRoute(APP_ROUTES.mcapSequences);
+
+        const { unmount } = render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true }));
+
+        expect(useSelectAll).toHaveBeenLastCalledWith('test-collection-id', 'mcap_sequences');
+        const { handleSelectAll } = vi.mocked(useSelectAll).mock.results.at(-1)!.value;
+        expect(handleSelectAll).toHaveBeenCalledOnce();
+        unmount();
+    });
+
+    it('does not select all on Ctrl+A on a route without select all', async () => {
+        environment.isBrowser = true;
+        setPageRoute(APP_ROUTES.groups);
+
+        const { unmount } = render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true }));
+
+        const selectAllCalls = vi
+            .mocked(useSelectAll)
+            .mock.results.flatMap((result) => result.value.handleSelectAll.mock.calls);
+        expect(selectAllCalls).toEqual([]);
+        unmount();
     });
 });
 

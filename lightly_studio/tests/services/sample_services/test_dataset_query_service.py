@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlmodel import Session, col, select
@@ -7,9 +7,11 @@ from sqlmodel import Session, col, select
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample import SampleTable
+from lightly_studio.models.video import VideoFrameTable
 from lightly_studio.services.sample_services import dataset_query_service
 from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
 from tests.helpers_resolvers import create_collection, create_image
+from tests.resolvers.video.helpers import create_video_with_sample_id
 
 
 def test_get_samples__unsupported_sample_type(db_session: Session) -> None:
@@ -20,6 +22,45 @@ def test_get_samples__unsupported_sample_type(db_session: Session) -> None:
             sample_type=SampleType.SEQUENCE,
             query=SqlSampleQuery(),
         )
+
+
+def test_get_samples__video_frames__sample_id_breaks_ties(db_session: Session) -> None:
+    video_collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    video = create_video_with_sample_id(
+        session=db_session,
+        collection_id=video_collection_id,
+        sample_id=UUID(int=10),
+        created_at=datetime(2024, 1, 1, tzinfo=timezone.utc),
+    )
+    frame_collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO_FRAME
+    ).collection_id
+    # The frames have the same video and frame number. The insertion order is not the ID order.
+    for sample_id in (2, 1):
+        db_session.add(
+            SampleTable(sample_id=UUID(int=sample_id), collection_id=frame_collection_id)
+        )
+        db_session.add(
+            VideoFrameTable(
+                sample_id=UUID(int=sample_id),
+                parent_sample_id=video.sample_id,
+                frame_number=0,
+                frame_timestamp_pts=0,
+                frame_timestamp_s=0.0,
+            )
+        )
+        db_session.commit()
+
+    frames = dataset_query_service.get_samples(
+        session=db_session,
+        collection_id=frame_collection_id,
+        sample_type=SampleType.VIDEO_FRAME,
+        query=SqlSampleQuery(),
+    )
+
+    assert [frame.sample_id for frame in frames] == [UUID(int=1), UUID(int=2)]
 
 
 def test_get_images(db_session: Session) -> None:
@@ -41,6 +82,26 @@ def test_get_images(db_session: Session) -> None:
     )
 
     assert [image.file_path_abs for image in images] == ["30.png", "20.png"]
+
+
+def test_get_videos(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    # The insertion order and the sample ID order are not the order of creation time.
+    for sample_id, day in ((2, 2), (1, 3), (3, 1)):
+        create_video_with_sample_id(
+            session=db_session,
+            collection_id=collection_id,
+            sample_id=UUID(int=sample_id),
+            created_at=datetime(2024, 1, day, tzinfo=timezone.utc),
+        )
+
+    videos = dataset_query_service.get_videos(
+        session=db_session, collection_id=collection_id, query=SqlSampleQuery()
+    )
+
+    assert [video.sample_id for video in videos] == [UUID(int=3), UUID(int=2), UUID(int=1)]
 
 
 def test_get_images__sample_ids(db_session: Session) -> None:

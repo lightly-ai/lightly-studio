@@ -1,18 +1,25 @@
-"""v1 routes to query samples, to get samples by ID and to set the metadata of samples."""
+"""v1 routes to query samples, to get samples by ID, to get and set metadata and to sample."""
 
 from __future__ import annotations
 
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 
-from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies import authorization, jobs
 from lightly_studio.api.dependencies.authorization import Action
-from lightly_studio.api.routes.api.status import HTTP_STATUS_NO_CONTENT
+from lightly_studio.api.dependencies.jobs import JobRunnerDep
+from lightly_studio.api.routes.api.status import HTTP_STATUS_ACCEPTED, HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.database.db_manager import SessionDep
+from lightly_studio.jobs import compute_jobs
+from lightly_studio.metadata import metadata_arrow
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.compute_job import SamplingBody
+from lightly_studio.models.job import JobStartedView
 from lightly_studio.models.sample_query import (
+    MetadataQueryBody,
     MetadataUpdateRequest,
     SampleBatchGetRequest,
     SampleBatchGetResponse,
@@ -20,6 +27,7 @@ from lightly_studio.models.sample_query import (
     SampleQueryRequest,
 )
 from lightly_studio.resolvers import metadata_resolver
+from lightly_studio.services import metadata_query_service
 from lightly_studio.services.sample_services import sample_query_service, sample_records
 
 samples_router = APIRouter()
@@ -72,4 +80,41 @@ def v1_update_metadata(session: SessionDep, request: MetadataUpdateRequest) -> N
         sample_metadata=[
             (sample.sample_id, sample.metadata.to_values()) for sample in request.samples
         ],
+    )
+
+
+@samples_router.post(
+    "/collections/{collection_id}/metadata:query", response_class=StreamingResponse
+)
+def v1_query_metadata(collection_id: UUID, body: MetadataQueryBody) -> StreamingResponse:
+    """Stream the metadata of the matching image samples, in the order of the request.
+
+    The response is an Arrow stream with the columns `sample_id` and `metadata`. A collection
+    that does not exist gives status 404. A collection that is not an image collection gives
+    status 400.
+    """
+    # Avoid SessionDep: it keeps a connection open until the download ends.
+    return StreamingResponse(
+        content=metadata_query_service.stream_metadata(collection_id=collection_id, query=body),
+        media_type=metadata_arrow.MEDIA_TYPE,
+    )
+
+
+@samples_router.post(
+    "/collections/{collection_id}/samples:runSampling",
+    status_code=HTTP_STATUS_ACCEPTED,
+    dependencies=[Depends(jobs.require_job_action(job_name=compute_jobs.SAMPLING))],
+)
+def v1_run_sampling(
+    session: SessionDep, collection_id: UUID, body: SamplingBody, runner: JobRunnerDep
+) -> JobStartedView:
+    """Start a job that samples from the matching image samples and tags the result.
+
+    The job result is None. A config of another collection, or a collection that is not an
+    image collection, gives status 400.
+    """
+    body.check_collection(collection_id=collection_id)
+    sample_query_service.check_image_collection(session=session, collection_id=collection_id)
+    return jobs.start_job(
+        runner=runner, job_name=compute_jobs.SAMPLING, collection_id=collection_id, body=body
     )

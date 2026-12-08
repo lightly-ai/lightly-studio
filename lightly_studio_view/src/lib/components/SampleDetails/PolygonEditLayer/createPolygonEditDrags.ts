@@ -4,6 +4,7 @@ import {
     clampPoint,
     insertVertex,
     moveVertex,
+    projectOntoSegment,
     translateParts,
     type ImageBounds,
     type PolygonParts,
@@ -43,8 +44,8 @@ interface DragGesture {
     /** Returns the parts for the pointer position, computed from the parts at the drag start. */
     computeParts: (startParts: PolygonParts, event: PolygonDragEvent) => PolygonParts;
     edit: PolygonEditKind;
-    /** Runs at the end instead of onCommit when nothing changed. */
-    onUnchanged?: () => void;
+    /** Runs at the end instead of onCommit when the pointer never left its start. */
+    onClick?: (startParts: PolygonParts, startEvent: PolygonDragEvent) => void;
     /** Pointer movement in screen pixels that the gesture ignores until the pointer goes farther. */
     ignoredDistancePx: number;
     callbacks: PolygonDragCallbacks;
@@ -53,13 +54,14 @@ interface DragGesture {
 const createEditDrag = <HandleElement extends SVGElement>({
     computeParts,
     edit,
-    onUnchanged,
+    onClick,
     ignoredDistancePx,
     callbacks
 }: DragGesture): DragBehavior<HandleElement, unknown, unknown> => {
     // One gesture at a time: a second touch would start from the first touch's preview.
     let activeGesture: PolygonDragEvent['identifier'] | null = null;
     let startParts: PolygonParts;
+    let startEvent: PolygonDragEvent;
     let latestParts: PolygonParts | null = null;
     let startPosition: ScreenPosition;
     let hasLeftStart = false;
@@ -68,7 +70,7 @@ const createEditDrag = <HandleElement extends SVGElement>({
         if (latestParts && !arePartsEqual(startParts, latestParts)) {
             callbacks.onCommit(startParts, latestParts, edit);
         } else if (!hasLeftStart) {
-            onUnchanged?.();
+            onClick?.(startParts, startEvent);
         }
     };
 
@@ -77,6 +79,7 @@ const createEditDrag = <HandleElement extends SVGElement>({
             if (activeGesture !== null) return;
             activeGesture = event.identifier;
             startParts = callbacks.getParts();
+            startEvent = event;
             latestParts = null;
             startPosition = getScreenPosition(event);
             hasLeftStart = false;
@@ -119,24 +122,35 @@ export const createVertexDrag = (
         }
     });
 
-/** Inserts the vertex on the first move, then moves it. Commits 'insert_vertex'. */
+/**
+ * Inserts the vertex on the first move, then moves it. A click inserts it at the split point, the
+ * pointer projected onto the edge. Commits 'insert_vertex'.
+ */
 export const createSplitDrag = (
     callbacks: PolygonDragCallbacks,
     partIndex: number,
     edgeStartIndex: number
-): DragBehavior<SVGCircleElement, unknown, unknown> =>
-    createEditDrag<SVGCircleElement>({
+): DragBehavior<SVGLineElement, unknown, unknown> => {
+    const insertAt = (startParts: PolygonParts, point: PolygonPoint) =>
+        insertVertex(startParts, partIndex, edgeStartIndex, clampPoint(point, callbacks.bounds));
+    const getSplitPoint = (startParts: PolygonParts, event: PolygonDragEvent) => {
+        const part = startParts[partIndex];
+        const edgeEnd = part[(edgeStartIndex + 1) % part.length];
+        return projectOntoSegment(part[edgeStartIndex], edgeEnd, toPoint(event));
+    };
+    return createEditDrag<SVGLineElement>({
         callbacks,
         edit: 'insert_vertex',
         ignoredDistancePx: 0,
-        computeParts: (startParts, event) =>
-            insertVertex(
+        computeParts: (startParts, event) => insertAt(startParts, toPoint(event)),
+        onClick: (startParts, startEvent) =>
+            callbacks.onCommit(
                 startParts,
-                partIndex,
-                edgeStartIndex,
-                clampPoint(toPoint(event), callbacks.bounds)
+                insertAt(startParts, getSplitPoint(startParts, startEvent)),
+                'insert_vertex'
             )
     });
+};
 
 /** Moves the part, or all parts when partIndex is null. A drag that stays within CLICK_DISTANCE_PX calls onClick instead. */
 export const createFillDrag = (
@@ -146,7 +160,7 @@ export const createFillDrag = (
     createEditDrag<SVGPathElement>({
         callbacks,
         edit: partIndex === null ? 'move_polygon' : 'move_part',
-        onUnchanged: callbacks.onClick,
+        onClick: callbacks.onClick,
         ignoredDistancePx: CLICK_DISTANCE_PX,
         computeParts: (startParts, event) =>
             translateParts(startParts, partIndex, getDragOffset(event), callbacks.bounds)

@@ -23,8 +23,10 @@ from tests.helpers_resolvers import (
     ImageStub,
     create_collection,
     create_embedding_model,
+    create_sample_embedding,
     create_samples_with_embeddings,
 )
+from tests.resolvers.video.helpers import VideoStub, create_video_with_frames
 
 
 @pytest.fixture
@@ -190,13 +192,51 @@ def test_stream_embeddings__unknown_model(db_session: Session) -> None:
 
 
 @pytest.mark.usefixtures("session_events")
-def test_stream_embeddings__not_image_collection(db_session: Session) -> None:
-    collection_id = create_collection(
+def test_stream_embeddings__video_frames(db_session: Session) -> None:
+    video_collection_id = create_collection(
         session=db_session, sample_type=SampleType.VIDEO
     ).collection_id
+    # The video has 2 frames.
+    video = create_video_with_frames(
+        session=db_session,
+        collection_id=video_collection_id,
+        video=VideoStub(path="/a.mp4", duration_s=0.2, fps=10.0),
+    )
+    collection_id = video.video_frames_collection_id
+    embedding_model = create_embedding_model(
+        session=db_session,
+        collection_id=collection_id,
+        embedding_model_name="my_model",
+        embedding_dimension=2,
+    )
+    for sample_id, embedding in zip(video.frame_sample_ids, [[1.0, 0.0], [0.0, 1.0]]):
+        create_sample_embedding(
+            session=db_session,
+            sample_id=sample_id,
+            embedding_model_id=embedding_model.embedding_model_id,
+            embedding=embedding,
+        )
+    query = EmbeddingQueryBody(
+        request=SampleQueryRequest(
+            sort=[SortKey(field=FieldRef(table="video_frame", name="frame_number"))], offset=1
+        ),
+        embedding_model_name="my_model",
+    )
 
+    stream = embedding_query_service.stream_embeddings(collection_id=collection_id, query=query)
+
+    sample_ids, embeddings = embedding_arrow.read_batches(source=io.BytesIO(b"".join(stream)))
+    assert sample_ids == [video.frame_sample_ids[1]]
+    np.testing.assert_array_equal(embeddings, [[0.0, 1.0]])
+
+
+@pytest.mark.usefixtures("session_events")
+def test_stream_embeddings__unsupported_sample_type(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.GROUP
+    ).collection_id
     with pytest.raises(
-        ValueError, match=r"^The embedding query supports only image collections\.$"
+        ValueError, match=r"^The sample query does not support samples of type group\.$"
     ):
         embedding_query_service.stream_embeddings(
             collection_id=collection_id, query=EmbeddingQueryBody(request=SampleQueryRequest())
