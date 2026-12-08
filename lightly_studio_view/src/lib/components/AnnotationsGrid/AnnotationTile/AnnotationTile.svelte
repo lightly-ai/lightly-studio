@@ -136,7 +136,8 @@
                 {width}
                 hasRightOverlay={hasValueBadge(
                     annotation.annotation.order_value,
-                    annotation.similarity_score
+                    // Classification tiles draw no similarity badge.
+                    isClassification ? null : annotation.similarity_score
                 )}
             />
         </div>

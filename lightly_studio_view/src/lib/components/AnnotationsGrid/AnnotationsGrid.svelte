@@ -24,7 +24,10 @@
     import { useAnnotationCropPreview } from './useAnnotationCropPreview/useAnnotationCropPreview.svelte';
     import { useAnnotationTileSelection } from './useAnnotationTileSelection/useAnnotationTileSelection';
     import AnnotationTile from './AnnotationTile/AnnotationTile.svelte';
-    import { ANNOTATION_TILE_FIELD_GRID } from '$lib/components/TileFieldsMenu';
+    import {
+        ANNOTATION_TILE_FIELD_GRID,
+        annotationTileFieldsKey
+    } from '$lib/components/TileFieldsMenu';
     import { get } from 'svelte/store';
     import { toast } from 'svelte-sonner';
 
@@ -55,7 +58,10 @@
 
     const { shownTileFields } = useTileFields();
     const tileFields = $derived(
-        $shownTileFields(collection_id, ANNOTATION_TILE_FIELD_GRID.defaultFieldIds)
+        $shownTileFields(
+            annotationTileFieldsKey(collection_id),
+            ANNOTATION_TILE_FIELD_GRID.defaultFieldIds
+        )
     );
 
     // Add collectionVersion state and preload it
