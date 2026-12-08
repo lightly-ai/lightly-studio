@@ -88,11 +88,14 @@ export const getAnnotationTileChips = ({
 
 type FieldChipsHandler = (key: string, context: ImageTileChipContext) => TileChip[];
 
-const countClasses = (annotations: ImageView['annotations']): Map<string, number> =>
-    annotations.reduce((counts, { annotation_label }) => {
+/** The class names with their annotation counts, the highest count first. */
+const countClasses = (annotations: ImageView['annotations']): [string, number][] => {
+    const counts = annotations.reduce((countByName, { annotation_label }) => {
         const name = annotation_label.annotation_label_name;
-        return counts.set(name, (counts.get(name) ?? 0) + 1);
+        return countByName.set(name, (countByName.get(name) ?? 0) + 1);
     }, new Map<string, number>());
+    return [...counts].sort(([, countA], [, countB]) => countB - countA);
+};
 
 const classText = (name: string, count: number): string => (count > 1 ? `${name} ×${count}` : name);
 
@@ -149,7 +152,7 @@ const classChips = ({
             annotation.annotation_type !== AnnotationType.CLASSIFICATION &&
             isSourceVisible(annotation.annotation_collection_id)
     );
-    return [...countClasses(objects)].map(([name, count]) => classChip(name, count, customColors));
+    return countClasses(objects).map(([name, count]) => classChip(name, count, customColors));
 };
 
 // A ticked source shows even while the source filter hides it: the user asked for it.
@@ -161,7 +164,7 @@ const sourceChips = (
     const own = sample.annotations.filter(
         (annotation) => annotation.annotation_collection_id === sourceId
     );
-    return [...countClasses(own)].map(([name, count]) => ({
+    return countClasses(own).map(([name, count]) => ({
         id: `source:${sourceId}:${name}`,
         kind: 'source',
         label: sourceName,
@@ -192,11 +195,11 @@ const metadataChips = (key: string, metadata: ImageView['metadata_dict']): TileC
 // order of these keys, whatever the order the fields were ticked in. Unknown fields and the
 // filename draw no chip.
 const FIELD_CHIPS: Record<string, FieldChipsHandler> = {
-    [TILE_FIELD_CLASSIFICATIONS]: (_key, context) => classificationChips(context),
-    [TILE_FIELD_CLASSES]: (_key, context) => classChips(context),
-    [TILE_FIELD_PREFIX.source]: sourceChips,
     [TILE_FIELD_TAGS]: (_key, { sample }) => sample.tags.map(tagChip),
     [TILE_FIELD_PREFIX.tag]: (tagId, { sample }) =>
         sample.tags.filter((tag) => tag.tag_id === tagId).map(tagChip),
+    [TILE_FIELD_CLASSIFICATIONS]: (_key, context) => classificationChips(context),
+    [TILE_FIELD_CLASSES]: (_key, context) => classChips(context),
+    [TILE_FIELD_PREFIX.source]: sourceChips,
     [TILE_FIELD_PREFIX.metadata]: (key, { sample }) => metadataChips(key, sample.metadata_dict)
 };

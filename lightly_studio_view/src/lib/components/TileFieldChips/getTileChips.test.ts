@@ -182,19 +182,34 @@ describe('getImageTileChips', () => {
         expect(getImageTileChips({ ...defaultParams, fields: ['source:other'] })).toEqual([]);
     });
 
-    it('stacks classifications, classes, sources, tags, then metadata', () => {
+    it('stacks tags, classifications, classes, sources, then metadata', () => {
         const chips = getImageTileChips({
             ...defaultParams,
-            fields: ['metadata:camera', 'tag:t1', 'source:pred', 'classes', 'classifications']
+            fields: ['metadata:camera', 'source:pred', 'classes', 'classifications', 'tag:t1']
         });
         expect(chips.map((chip) => chip.id)).toEqual([
+            'tag:t1',
             'classification:cat',
             'class:deer',
             'class:car',
             'source:pred:car',
-            'tag:t1',
             'metadata:camera'
         ]);
+    });
+
+    it('puts the class with the most annotations first, for classes and for sources', () => {
+        const fewDeerManyCars = {
+            annotations: [
+                annotation('deer', 'gt'),
+                annotation('car', 'gt'),
+                annotation('car', 'gt')
+            ]
+        } as unknown as GetImageTileChipsParams['sample'];
+        const params = { ...defaultParams, sample: fewDeerManyCars };
+        const classes = getImageTileChips({ ...params, fields: ['classes'] });
+        const source = getImageTileChips({ ...params, fields: ['source:gt'] });
+        expect(classes.map((chip) => chip.text)).toEqual(['car ×2', 'deer']);
+        expect(source.map((chip) => chip.text)).toEqual(['car ×2', 'deer']);
     });
 });
 
