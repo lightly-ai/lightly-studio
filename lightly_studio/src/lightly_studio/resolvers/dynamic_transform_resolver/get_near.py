@@ -21,7 +21,9 @@ def get_near(
         for field_name in DynamicTransformEdge._fields
     ]
     # A sequence can have tens of thousands of edges. The connection skips the ORM
-    # result processing, which takes longer than the query for this many rows.
+    # result processing, which takes longer than the query for this many rows. The
+    # connection does not flush the session, so flush it to read the pending edges.
+    session.flush()
     rows = (
         session.connection()
         .execute(
