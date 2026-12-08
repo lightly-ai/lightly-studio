@@ -8,6 +8,7 @@ from uuid import UUID
 
 from lightly_studio.core.create_sample import CreateSample
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
+from lightly_studio.core.mcap.matching import MatchFunction
 from lightly_studio.models.dynamic_transform import DynamicTransformCreate
 from lightly_studio.models.image import AddImagesResult, ImageCreate
 from lightly_studio.models.mcap_group_component_definition import (
@@ -216,7 +217,7 @@ class IngestionTransport(Protocol):
         path: str,
         sync_component: str,
         components: Sequence[McapComponentSpec],
-        max_pairing_diff_ns: int,
+        sync_rule: MatchFunction,
         limit: int | None,
         reference_frame_ids: Sequence[str] | None,
         embed: bool,
@@ -230,8 +231,7 @@ class IngestionTransport(Protocol):
             path: A folder of `.mcap` files, a single file, or a glob.
             sync_component: The name of the component whose messages are the ticks.
             components: The specs the recordings are read through.
-            max_pairing_diff_ns: The largest time difference that still pairs a
-                component with a tick.
+            sync_rule: Selects the message of each component that pairs with a tick.
             limit: The maximum number of recordings to index. None indexes all.
             reference_frame_ids: The coordinate frames shown in the viewer, in menu order.
                 None stores no frames.

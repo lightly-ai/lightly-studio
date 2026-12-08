@@ -5,6 +5,7 @@ from uuid import uuid4
 import httpx
 import pytest
 
+from lightly_studio.core.mcap import matching
 from lightly_studio.transport.ingestion_transport import IngestionTransport
 from lightly_studio.transport.remote.http_ingestion_transport import HttpIngestionTransport
 
@@ -113,7 +114,7 @@ class TestHttpIngestionTransport:
                     path="/recordings",
                     sync_component="lidar",
                     components=[],
-                    max_pairing_diff_ns=1,
+                    sync_rule=matching.latest_at_or_before(max_diff_ns=1),
                     limit=None,
                     reference_frame_ids=None,
                     embed=False,

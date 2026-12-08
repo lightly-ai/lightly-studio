@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import io
 from uuid import uuid4
 
 import httpx
@@ -189,24 +188,6 @@ class TestHttpEmbeddingTransport:
             transport.get_by_sample_ids(
                 collection_id=uuid4(), embedding_model_name=None, sample_ids=[uuid4()]
             )
-
-
-class TestResponseBody:
-    def test_readinto__across_chunks(self) -> None:
-        response = httpx.Response(status_code=200, content=iter([b"abc", b"", b"defg"]))
-        body = http_embedding_transport._ResponseBody(response=response)
-        buffer = bytearray(2)
-
-        sizes = [body.readinto(buffer) for _ in range(5)]
-
-        assert sizes == [2, 1, 2, 2, 0]
-
-    def test_readinto__buffered_reader(self) -> None:
-        response = httpx.Response(status_code=200, content=iter([b"abc", b"defg"]))
-
-        content = io.BufferedReader(http_embedding_transport._ResponseBody(response=response))
-
-        assert content.read() == b"abcdefg"
 
 
 @pytest.mark.parametrize(

@@ -11,6 +11,7 @@ from lightly_studio.core.create_sample import CreateSample
 from lightly_studio.core.image import add_images
 from lightly_studio.core.mcap import add_mcaps, annotation_mcap
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
+from lightly_studio.core.mcap.matching import MatchFunction
 from lightly_studio.core.video import add_videos
 from lightly_studio.database import db_manager
 from lightly_studio.dataset import fsspec_lister, remote_storage
@@ -244,7 +245,7 @@ class LocalIngestionTransport:
         path: str,
         sync_component: str,
         components: Sequence[McapComponentSpec],
-        max_pairing_diff_ns: int,
+        sync_rule: MatchFunction,
         limit: int | None,
         reference_frame_ids: Sequence[str] | None,
         embed: bool,
@@ -266,7 +267,7 @@ class LocalIngestionTransport:
             mcap_paths=mcap_paths,
             sync_component=sync_component,
             components=components,
-            max_pairing_diff_ns=max_pairing_diff_ns,
+            sync_rule=sync_rule,
             reference_frame_ids=reference_frame_ids,
         )
         if embed:

@@ -6,8 +6,9 @@ from uuid import UUID
 
 from sqlmodel import Session
 
+from lightly_studio.errors import TagNotFoundError
 from lightly_studio.metadata import compute_similarity, compute_typicality
-from lightly_studio.resolvers import collection_embedding_model_resolver
+from lightly_studio.resolvers import collection_embedding_model_resolver, tag_resolver
 
 
 def compute_typicality_metadata(
@@ -68,3 +69,17 @@ def compute_similarity_metadata(
         query_tag_id=query_tag_id,
         metadata_name=metadata_name,
     )
+
+
+def get_query_tag_id(session: Session, collection_id: UUID, query_tag_name: str) -> UUID:
+    """Get the ID of the tag of the query samples for the similarity.
+
+    Raises:
+        TagNotFoundError: If the collection has no tag with the name `query_tag_name`.
+    """
+    query_tag = tag_resolver.get_by_name(
+        session=session, tag_name=query_tag_name, collection_id=collection_id
+    )
+    if query_tag is None:
+        raise TagNotFoundError("Query tag not found")
+    return query_tag.tag_id

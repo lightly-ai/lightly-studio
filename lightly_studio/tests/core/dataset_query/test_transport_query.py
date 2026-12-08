@@ -18,6 +18,7 @@ from lightly_studio.core.dataset_query.order_by import (
 )
 from lightly_studio.core.dataset_query.query_expr_conversion import UnsupportedQueryError
 from lightly_studio.core.dataset_query.video_frame_sample_field import VideoFrameSampleField
+from lightly_studio.core.dataset_query.video_sample_field import VideoSampleField
 from lightly_studio.database import db_manager
 from lightly_studio.dataset import env
 from lightly_studio.models.collection import SampleType
@@ -185,6 +186,55 @@ def test_build_export_request__not_supported(
     assert build() is None
     mocker.patch.object(active_transport, "is_remote", return_value=True)
     with pytest.raises(UnsupportedQueryError):
+        build()
+
+
+def test_build_embedding_request__videos(mocker: MockerFixture) -> None:
+    mocker.patch.object(env, "LIGHTLY_STUDIO_TRANSPORT_QUERIES", False)
+
+    request = transport_query.build_embedding_request(
+        sample_type=SampleType.VIDEO,
+        match_expression=VideoSampleField.width > 10,
+        order_by=[OrderByField(VideoSampleField.width).desc()],
+        filters_sample_ids=False,
+        offset=2,
+    )
+
+    assert request == SampleQueryRequest(
+        query_expr=QueryExpr(
+            match_expr=IntegerExpr(
+                field=FieldRef(table="video", name="width"),
+                operator=OrdinalComparisonOperator.GT,
+                value=10,
+            )
+        ),
+        sort=[SortKey(field=FieldRef(table="video", name="width"), direction=SortDirection.desc)],
+        offset=2,
+    )
+
+
+@pytest.mark.parametrize(
+    "unsupported", [{"filters_sample_ids": True}, {"sample_type": SampleType.GROUP}]
+)
+def test_build_embedding_request__not_supported(
+    mocker: MockerFixture, unsupported: dict[str, Any]
+) -> None:
+    def build() -> object:
+        supported: dict[str, Any] = {
+            "sample_type": SampleType.VIDEO_FRAME,
+            "match_expression": None,
+            "order_by": [],
+            "filters_sample_ids": False,
+            "offset": 0,
+        }
+        return transport_query.build_embedding_request(**{**supported, **unsupported})
+
+    assert build() is None
+    mocker.patch.object(active_transport, "is_remote", return_value=True)
+    with pytest.raises(
+        UnsupportedQueryError,
+        match=r"^Only image, video and video frame queries without sample IDs are supported\.$",
+    ):
         build()
 
 
