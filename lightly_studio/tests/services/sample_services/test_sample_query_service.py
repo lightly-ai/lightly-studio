@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from sqlmodel import Session
@@ -668,6 +668,28 @@ def test_get_sample_ids__unsupported_sample_type(db_session: Session) -> None:
             request=SampleQueryRequest(),
             limit=None,
         )
+
+
+def test_check_image_collection(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+
+    sample_query_service.check_image_collection(session=db_session, collection_id=collection_id)
+
+
+def test_check_image_collection__video_collection(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+
+    with pytest.raises(ValueError, match=rf"^Collection {collection_id} is not an image"):
+        sample_query_service.check_image_collection(session=db_session, collection_id=collection_id)
+
+
+def test_check_image_collection__unknown_collection(db_session: Session) -> None:
+    collection_id = uuid4()
+
+    with pytest.raises(ValueError, match=rf"^Collection {collection_id} is not an image"):
+        sample_query_service.check_image_collection(session=db_session, collection_id=collection_id)
 
 
 def test_get_images(db_session: Session) -> None:

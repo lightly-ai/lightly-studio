@@ -67,10 +67,11 @@
         d={polygonsToSvgPath([part])}
         fill={colorFill}
         fill-opacity={isSelected(partIndex) ? 0 : unselectedPartFillOpacity}
-        stroke={isSelected(partIndex) ? 'hsl(var(--primary))' : colorStroke}
+        stroke={colorStroke}
         stroke-width="2"
         vector-effect="non-scaling-stroke"
         pointer-events={isInteractive ? 'all' : 'none'}
+        style:cursor="move"
         data-testid="polygon-part-fill"
         {@attach attachDrag(createPartDrag(partIndex, isAnnotationLevel ? null : partIndex))}
     />

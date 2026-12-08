@@ -51,11 +51,6 @@ const showAnnotationTextLabelsStore = derived(
     ($settings) => $settings.show_annotation_text_labels
 );
 
-const showSampleFilenamesStore = derived(
-    settingsStore,
-    ($settings) => $settings.show_sample_filenames
-);
-
 const showBoundingBoxesForSegmentationStore = derived(
     settingsStore,
     ($settings) => $settings.show_bounding_boxes_for_segmentation
@@ -167,7 +162,6 @@ export function useSettings() {
         // Derived stores
         gridViewSampleRenderingStore,
         showAnnotationTextLabelsStore,
-        showSampleFilenamesStore,
         showBoundingBoxesForSegmentationStore,
         enforceColoringByClassStore,
         gridViewThumbnailQualityStore,

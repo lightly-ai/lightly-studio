@@ -360,6 +360,24 @@ describe('PolygonEditLayer', () => {
         await vi.waitFor(() => expect(get(selection)?.selection).toEqual(inserted));
     });
 
+    it('a click on an edge saves the vertex at the split point and selects it', async () => {
+        const props = createProps();
+        render(PolygonEditLayer, props);
+
+        mouse('mousedown', getEdges()[0], 20, 12);
+        mouse('mouseup', window, 20, 12);
+
+        expect(props.save).toHaveBeenCalledOnce();
+        expect(props.save).toHaveBeenCalledWith({
+            annotationId: 'polygon-1',
+            previous: [SQUARE, TRIANGLE],
+            next: [[[10, 10], [20, 10], ...SQUARE.slice(1)], TRIANGLE],
+            edit: 'insert_vertex'
+        });
+        const inserted = { level: 'vertex', partIndex: 0, vertexIndex: 1, fromPart: false };
+        await vi.waitFor(() => expect(get(selection)?.selection).toEqual(inserted));
+    });
+
     it('shows the edges of the selected part only', () => {
         set('polygon-1', { level: 'part', partIndex: 1 });
         render(PolygonEditLayer, createProps());

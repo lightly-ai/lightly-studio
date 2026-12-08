@@ -110,6 +110,7 @@
     let resetZoomTransform: (() => void) | undefined = $state();
     let mousePosition = $state<{ x: number; y: number } | null>(null);
     let isHoveringBoundingBox = $state(false);
+    let isHoveringEditablePolygon = $state(false);
     let interactionRect: SVGRectElement | null = $state(null);
     let annotationLayer: SVGGElement | null = $state(null);
     let polygonEditGroup: SVGGElement | null = $state(null);
@@ -263,11 +264,21 @@
                 isPolygonAnnotation(annotation)
         )
     );
+    const isPolygonEditInteractive = $derived(
+        !$polygonDraft && !addPartTargetId && sampleDetailsToolbarContext.status !== 'drag'
+    );
+    // Over the editable polygon a click edits it, so the crosshair of a drawing tool hides.
+    const isEditingHoveredPolygon = $derived(isHoveringEditablePolygon && isPolygonEditInteractive);
+    // The group can unmount under the pointer, and then it gets no pointerleave.
+    const resetHoverOnUnmount = () => () => {
+        isHoveringEditablePolygon = false;
+    };
     const showsCrosshair = $derived(
         $isEditingMode &&
             CROSSHAIR_TOOLS.includes(sampleDetailsToolbarContext.status) &&
             !annotationLabelContext.isDrawing &&
-            !isHoveringBoundingBox
+            !isHoveringBoundingBox &&
+            !isEditingHoveredPolygon
     );
     const isPolygonToolActive = $derived(
         getActiveTool(sampleDetailsToolbarContext) === 'polygon' &&
@@ -480,6 +491,7 @@
                     vector-effect="non-scaling-stroke"
                     stroke-dasharray="5,5"
                     opacity="0.6"
+                    data-testid="crosshair-line"
                 />
                 <!-- Vertical crosshair line -->
                 <line
@@ -492,6 +504,7 @@
                     vector-effect="non-scaling-stroke"
                     stroke-dasharray="5,5"
                     opacity="0.6"
+                    data-testid="crosshair-line"
                 />
             {/if}
         </g>
@@ -572,7 +585,14 @@
         {/if}
         <!-- After the tool layers, so that it is above each interaction rect. -->
         {#if editablePolygon && editablePolygonColors}
-            <g bind:this={polygonEditGroup} class:invisible={$isHidden}>
+            <g
+                bind:this={polygonEditGroup}
+                class:invisible={$isHidden}
+                role="presentation"
+                onpointerenter={() => (isHoveringEditablePolygon = true)}
+                onpointerleave={() => (isHoveringEditablePolygon = false)}
+                {@attach resetHoverOnUnmount}
+            >
                 <!-- One layer per annotation, so that a selection never carries over. -->
                 {#key editablePolygon.sample_id}
                     <PolygonEditLayer
@@ -587,9 +607,7 @@
                         colorText={editablePolygonColors.colorText}
                         save={savePolygon}
                         {refetch}
-                        isInteractive={!$polygonDraft &&
-                            !addPartTargetId &&
-                            sampleDetailsToolbarContext.status !== 'drag'}
+                        isInteractive={isPolygonEditInteractive}
                         showLabel={$showAnnotationTextLabelsStore || showSourceLabels}
                     />
                 {/key}

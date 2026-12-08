@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After each undo or redo, a message in the corner names the action that was undone or redone.
 - Python SDK: Get the metric values of each sample of an evaluation run with `dataset.evaluate().sample_metrics(run_id=...)`.
 - Type the mask brush size in pixels, from 1 px up to 500 px.
+- Select all MCAP sequences that match the filters with the Select all checkbox or Cmd/Ctrl+A, as in the image grid.
 - Label video frames with the "Smart select", "Find all instances", and "Auto-label" tools in the frame details view, as you do on images.
 - Click outside the annotations on the sample details page to clear the selected annotation. In edit mode, this works with the Selection tool.
 - Play videos slower or faster, from 0.25× to 2×, with the speed menu in the video player.
@@ -32,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: Run your labeling model on a remote server. Serve it with `lightly_studio_serve.serve(labeling_model=...)` and connect a dataset with `ls.register_remote_labeling_model`.
 - Python SDK: Add embeddings from your own embedding model with `dataset.add_embeddings()`. Use them in sampling and similarity with `embedding_model_name`.
 - Python SDK: Get the embeddings of the images, videos or video frames of a query as a NumPy array with `query.to_embeddings()`, also from a remote server.
+- Python SDK: Get the metadata of the samples of a query as a dictionary with `query.to_metadata()`, for example to make a pandas DataFrame.
+- Choose what grid thumbnails show with the "Show on thumbnails" menu in the grid header: tags, annotation classes, annotation sources, metadata values or the filename on images, and the class name on annotations.
 
 ### Changed
 - In the point cloud workspace, the 3D scene and the orthographic views stop moving when you release the mouse button after you rotate or pan them.
@@ -41,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - BREAKING: Python SDK: COCO instance segmentation loads polygons as polygon annotations with their vertices, not as segmentation masks with only a box. Query them with `PolygonQuery` instead of `SegmentationMaskQuery`.
 - BREAKING: Python SDK: `VideoFrameDataset.get_sample()` raises `IndexError` for an unknown sample ID, as the other datasets do. Catch `IndexError` instead of `NoResultFound`.
 - BREAKING: Python SDK: `McapDataset.add_mcaps_from_path()` takes a `sync_rule` that selects how other sensors are paired with each sync tick, for example `ls.matching.closest(max_diff_ns=...)`. Replace `max_pairing_diff_ns=N` with `sync_rule=ls.matching.latest_at_or_before(max_diff_ns=N)`.
+- The "Show filenames" setting moved from Settings to the "Show on thumbnails" menu of the images and MCAP sequences grids, and is now set per collection. Tick "Filename" there to show filenames again.
 
 ### Deprecated
 - Python SDK: `annotation_type` in the COCO methods. Use `annotation_task` instead.
@@ -56,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Reach the image grid with far fewer Tab presses. Each filter list in the sidebar, such as the annotation classes, is now one Tab stop: use the arrow keys to move between its rows and the buttons in a row.
+- The "No annotations" class filter no longer hangs on PostgreSQL datasets with many annotations.
 - Leaving edit mode in the detail view resets the tool to the selection tool.
 - In the sampling dialog, you can set the minimum deduplication distance to zero or any positive decimal value, such as 0.0001.
 - The video frame details page has the same spacing and background as the image details page.

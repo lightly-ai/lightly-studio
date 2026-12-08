@@ -7,7 +7,6 @@
     import { VERTEX_RADIUS_PX } from '../polygonHandleSizes';
 
     const EDGE_HOVER_WIDTH_PX = 12;
-    const SPLIT_POINT_OPACITY = 0.7;
 
     interface Props {
         start: PolygonPoint;
@@ -77,6 +76,7 @@
     role="presentation"
     stroke-width={EDGE_HOVER_WIDTH_PX / scale}
     pointer-events={isInteractive ? 'stroke' : 'none'}
+    style:cursor="copy"
     data-testid="polygon-edge-split-target"
     onpointermove={showSplitPoint}
     onpointerleave={() => (splitPoint = null)}
@@ -91,7 +91,6 @@
         stroke={colorStroke}
         stroke-width="2"
         vector-effect="non-scaling-stroke"
-        opacity={SPLIT_POINT_OPACITY}
         pointer-events="none"
         data-testid="polygon-split-point"
     />

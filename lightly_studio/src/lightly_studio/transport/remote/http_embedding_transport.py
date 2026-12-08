@@ -10,7 +10,6 @@ from uuid import UUID
 import httpx
 import numpy as np
 from numpy.typing import NDArray
-from typing_extensions import Buffer  # collections.abc.Buffer needs Python 3.12.
 
 from lightly_studio.embed import embedding_arrow, embedding_validation
 from lightly_studio.errors import NotFoundError
@@ -102,7 +101,7 @@ class HttpEmbeddingTransport:
             path=f"/collections/{collection_id}/embeddings:query",
             body=body.model_dump(mode="json"),
         ) as response:
-            source = io.BufferedReader(_ResponseBody(response=response))
+            source = io.BufferedReader(http_requests.ResponseBody(response=response))
             return embedding_arrow.read_batches(source=source)
 
     def get_by_sample_ids(
@@ -117,29 +116,6 @@ class HttpEmbeddingTransport:
     def _check_collection_exists(self, collection_id: UUID) -> None:
         if http_requests.get(client=self._client, path=f"/collections/{collection_id}") is None:
             raise NotFoundError(f"Collection with ID {collection_id} not found.")
-
-
-class _ResponseBody(io.RawIOBase):
-    """A raw readable file of the body of a streamed response.
-
-    Wrap it in `io.BufferedReader`, because pyarrow needs reads that fill the buffer.
-    """
-
-    def __init__(self, response: httpx.Response) -> None:
-        self._chunks = (memoryview(chunk) for chunk in response.iter_bytes() if chunk)
-        self._pending = memoryview(b"")
-
-    def readable(self) -> bool:
-        return True
-
-    def readinto(self, buffer: Buffer) -> int:
-        if not self._pending:
-            self._pending = next(self._chunks, memoryview(b""))
-        target = memoryview(buffer).cast("B")
-        size = min(len(target), len(self._pending))
-        target[:size] = self._pending[:size]
-        self._pending = self._pending[size:]
-        return size
 
 
 def _samples_per_request(embedding_dimension: int) -> int:
