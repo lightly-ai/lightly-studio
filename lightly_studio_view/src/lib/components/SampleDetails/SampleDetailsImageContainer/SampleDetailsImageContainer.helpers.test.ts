@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     canClearSelectionOnCanvasClick,
+    getAnnotationHighlight,
     getDrawerLabel,
     getEditablePolygon,
     isPanEnabled,
@@ -10,6 +11,7 @@ import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import type { ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
 
 const params = {
+    status: 'cursor' as ToolbarStatus,
     isDrawing: false,
     isErasing: false,
     blocksPan: false
@@ -27,6 +29,11 @@ describe('isPanEnabled', () => {
 
     it('disables panning for an assisted labeling tool that blocks it', () => {
         expect(isPanEnabled({ ...params, blocksPan: true })).toBe(false);
+    });
+
+    it('enables panning in the drag status while drawing, but not for the Polygon tool', () => {
+        expect(isPanEnabled({ ...params, status: 'drag', isDrawing: true })).toBe(true);
+        expect(isPanEnabled({ ...params, status: 'polygon', isDrawing: true })).toBe(false);
     });
 });
 
@@ -119,6 +126,10 @@ describe('getEditablePolygon', () => {
         expect(getEditablePolygon(editParams)).toBe(polygon);
     });
 
+    it('returns the selected polygon with the Polygon tool', () => {
+        expect(getEditablePolygon({ ...editParams, activeTool: 'polygon' })).toBe(polygon);
+    });
+
     it('returns nothing for a box, a locked polygon, the annotation details view and the Drag tool', () => {
         expect(getEditablePolygon({ ...editParams, selectedId: 'box' })).toBeUndefined();
         expect(getEditablePolygon({ ...editParams, isLocked: () => true })).toBeUndefined();
@@ -132,5 +143,43 @@ describe('getEditablePolygon', () => {
     it('returns nothing outside Edit mode or for a selected ID that is not shown', () => {
         expect(getEditablePolygon({ ...editParams, isEditingMode: false })).toBeUndefined();
         expect(getEditablePolygon({ ...editParams, selectedId: 'hidden' })).toBeUndefined();
+    });
+});
+
+describe('getAnnotationHighlight', () => {
+    const highlightParams = {
+        annotationId: 'a',
+        selectedId: null,
+        isDrawing: false,
+        addPartTargetId: null
+    };
+
+    it('highlights the add-part target and disables the others', () => {
+        const withTarget = { ...highlightParams, selectedId: 'b', addPartTargetId: 'b' };
+
+        expect(getAnnotationHighlight({ ...withTarget, annotationId: 'b' })).toBe('active');
+        expect(getAnnotationHighlight(withTarget)).toBe('disabled');
+    });
+
+    it('disables every annotation while drawing without an add-part target', () => {
+        expect(getAnnotationHighlight({ ...highlightParams, isDrawing: true })).toBe('disabled');
+    });
+
+    it('keeps the add-part target active and disables the others while drawing', () => {
+        const withTarget = {
+            ...highlightParams,
+            selectedId: 'b',
+            addPartTargetId: 'b',
+            isDrawing: true
+        };
+
+        expect(getAnnotationHighlight({ ...withTarget, annotationId: 'b' })).toBe('active');
+        expect(getAnnotationHighlight(withTarget)).toBe('disabled');
+    });
+
+    it('highlights the selected annotation without a target and without a draft', () => {
+        expect(getAnnotationHighlight(highlightParams)).toBe('auto');
+        expect(getAnnotationHighlight({ ...highlightParams, selectedId: 'a' })).toBe('active');
+        expect(getAnnotationHighlight({ ...highlightParams, selectedId: 'b' })).toBe('disabled');
     });
 });

@@ -54,6 +54,10 @@ describe('keepPreviousTickPosition', () => {
         expect(keepPreviousTickPosition(previous, query, key)).toBeUndefined();
     });
 
+    it('drops the previous position when the previous query key has no path or query', () => {
+        expect(keepPreviousTickPosition(previous, { queryKey: [{}] }, key)).toBeUndefined();
+    });
+
     it('drops the previous position without a previous query', () => {
         expect(keepPreviousTickPosition(previous, undefined, key)).toBeUndefined();
     });

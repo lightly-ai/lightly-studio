@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import time
 from collections.abc import Callable, Generator, Sequence
 from typing import Any
 from uuid import UUID
@@ -609,6 +610,8 @@ def both_transports(
         mocker.patch.object(
             db_manager, "session", return_value=contextlib.nullcontext(persistent_session)
         )
+        # `Job.wait` polls the job state each second.
+        mocker.patch.object(time, "sleep")
         active_transport.set_transport(transport=HttpTransport(client=TestClient(app)))
     yield
     active_transport.set_transport(transport=None)

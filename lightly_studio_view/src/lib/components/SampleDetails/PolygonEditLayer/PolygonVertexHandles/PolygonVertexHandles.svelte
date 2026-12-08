@@ -3,8 +3,7 @@
     import type { PolygonParts, PolygonSelection } from '$lib/utils';
     import { attachDrag } from '../attachDrag';
     import { createVertexDrag, type PolygonDragCallbacks } from '../createPolygonEditDrags';
-
-    const VERTEX_RADIUS_PX = 5;
+    import { VERTEX_RADIUS_PX } from '../polygonHandleSizes';
 
     type SelectedVertex = Pick<
         Extract<PolygonSelection, { level: 'vertex' }>,
@@ -69,6 +68,7 @@
                 stroke-width="2"
                 vector-effect="non-scaling-stroke"
                 pointer-events={isInteractive ? 'all' : 'none'}
+                style:cursor="pointer"
                 data-testid="polygon-vertex-handle"
                 {@attach attachDrag(createHandleDrag(partIndex, vertexIndex))}
             />

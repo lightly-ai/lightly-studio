@@ -519,20 +519,18 @@ class TestDataset:
         ]
         assert class_names == ["cat"]
 
-    def test_compute_typicality_metadata(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
-        dataset = ImageDataset.create(name="test_dataset")
+    @pytest.mark.usefixtures("both_transports")
+    def test_compute_typicality_metadata(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session, collection_name="test_dataset")
         embedding_model = create_embedding_model(
-            session=db_manager.persistent_session(),
-            collection_id=dataset.collection_id,
+            session=db_session,
+            collection_id=collection.collection_id,
             embedding_model_name="example_embedding_model",
             set_as_default=True,
         )
         create_samples_with_embeddings(
-            session=db_manager.persistent_session(),
-            collection_id=dataset.collection_id,
+            session=db_session,
+            collection_id=collection.collection_id,
             embedding_model_id=embedding_model.embedding_model_id,
             images_and_embeddings=[
                 (ImageStub(path="sample0.jpg"), [1.0, 0.0, 0.0]),
@@ -540,6 +538,7 @@ class TestDataset:
                 (ImageStub(path="sample2.jpg"), [0.0, 1.0, 1.0]),
             ],
         )
+        dataset = ImageDataset.load(name="test_dataset")
 
         dataset.compute_typicality_metadata()
         samples = list(dataset.query())
@@ -547,20 +546,18 @@ class TestDataset:
         assert samples[1].metadata["typicality"] == pytest.approx(0.4222289)
         assert samples[2].metadata["typicality"] == pytest.approx(0.3853082)
 
-    def test_compute_similarity_metadata(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
-        dataset = ImageDataset.create(name="test_dataset")
+    @pytest.mark.usefixtures("both_transports")
+    def test_compute_similarity_metadata(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session, collection_name="test_dataset")
         embedding_model = create_embedding_model(
-            session=db_manager.persistent_session(),
-            collection_id=dataset.collection_id,
+            session=db_session,
+            collection_id=collection.collection_id,
             embedding_model_name="example_embedding_model",
             set_as_default=True,
         )
         create_samples_with_embeddings(
-            session=db_manager.persistent_session(),
-            collection_id=dataset.collection_id,
+            session=db_session,
+            collection_id=collection.collection_id,
             embedding_model_id=embedding_model.embedding_model_id,
             images_and_embeddings=[
                 (ImageStub(path="img0.jpg"), [1.0, 0.0, 0.0]),
@@ -569,15 +566,13 @@ class TestDataset:
                 (ImageStub(path="img3.jpg"), [0.0, 0.0, 1.0]),
             ],
         )
-
+        dataset = ImageDataset.load(name="test_dataset")
         samples = list(dataset.query())
         query_tag = create_tag(
-            session=db_manager.persistent_session(),
-            collection_id=dataset.collection_id,
-            tag_name="query",
+            session=db_session, collection_id=collection.collection_id, tag_name="query"
         )
         tag_resolver.add_sample_ids_to_tag_id(
-            session=db_manager.persistent_session(),
+            session=db_session,
             tag_id=query_tag.tag_id,
             sample_ids=[samples[0].sample_id, samples[2].sample_id],
         )
@@ -597,6 +592,17 @@ class TestDataset:
         # The query samples have the maximum similarity value of 1.0.
         assert enriched_samples[0].metadata[metadata_name] == 1.0
         assert enriched_samples[2].metadata[metadata_name] == 1.0
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_compute_similarity_metadata__unknown_tag(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session, collection_name="test_dataset")
+        create_embedding_model(
+            session=db_session, collection_id=collection.collection_id, set_as_default=True
+        )
+        dataset = ImageDataset.load(name="test_dataset")
+
+        with pytest.raises(ValueError, match=r"^Query tag not found$"):
+            dataset.compute_similarity_metadata(query_tag_name="unknown")
 
     @pytest.mark.usefixtures("both_transports")
     def test_add_embeddings(self, db_session: Session, mocker: MockerFixture) -> None:

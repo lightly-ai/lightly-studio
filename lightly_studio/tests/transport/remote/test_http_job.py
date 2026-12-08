@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import threading
 import time
 import uuid
@@ -11,7 +12,7 @@ from pydantic import JsonValue
 from pytest_mock import MockerFixture
 
 from lightly_studio.api.app import app
-from lightly_studio.errors import NotFoundError
+from lightly_studio.errors import NotFoundError, QueryExprError
 from lightly_studio.jobs import job_runner
 from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner
 from lightly_studio.jobs.job_function import JobInput, ProgressCallback
@@ -47,6 +48,19 @@ class TestJob:
         assert job.wait() == {"count": item_count}
         assert f"{item_count}/{item_count}" in capsys.readouterr().err
 
+    def test_wait__job_without_progress(
+        self, runner: InProcessJobRunner, capsys: pytest.CaptureFixture[str], mocker: MockerFixture
+    ) -> None:
+        def no_progress(_job_input: JobInput, _report_progress: ProgressCallback) -> None:
+            pass
+
+        job_name = helpers.register_job(mocker=mocker, job_name="no_progress", function=no_progress)
+        job_id = runner.submit(job_name=job_name, job_input={})
+        job = Job(client=TestClient(app), job_id=job_id, poll_interval_seconds=0.0)
+
+        job.wait()
+        assert re.search(r"Job: \d{2}:\d{2}$", capsys.readouterr().err.strip().splitlines()[-1])
+
     def test_wait__polls_until_job_ends(
         self, runner: InProcessJobRunner, mocker: MockerFixture
     ) -> None:
@@ -70,13 +84,33 @@ class TestJob:
 
     def test_wait__failed_job(self, runner: InProcessJobRunner, mocker: MockerFixture) -> None:
         def fail(_job_input: JobInput, _report_progress: ProgressCallback) -> None:
-            raise ValueError("The file is missing.")
+            raise RuntimeError("The disk is full.")
 
         job_name = helpers.register_job(mocker=mocker, job_name="fail", function=fail)
         job_id = runner.submit(job_name=job_name, job_input={})
         job = Job(client=TestClient(app), job_id=job_id, poll_interval_seconds=0.0)
 
-        with pytest.raises(JobFailedError, match=r"^ValueError: The file is missing\.$"):
+        with pytest.raises(JobFailedError, match=r"^RuntimeError: The disk is full\.$"):
+            job.wait()
+
+    @pytest.mark.parametrize(
+        ("error", "message"),
+        [
+            (ValueError("The file is missing."), r"^ValueError: The file is missing\.$"),
+            (QueryExprError("Unknown field."), r"^QueryExprError: Unknown field\.$"),
+        ],
+    )
+    def test_wait__invalid_input(
+        self, runner: InProcessJobRunner, error: Exception, message: str, mocker: MockerFixture
+    ) -> None:
+        def fail(_job_input: JobInput, _report_progress: ProgressCallback) -> None:
+            raise error
+
+        job_name = helpers.register_job(mocker=mocker, job_name="fail", function=fail)
+        job_id = runner.submit(job_name=job_name, job_input={})
+        job = Job(client=TestClient(app), job_id=job_id, poll_interval_seconds=0.0)
+
+        with pytest.raises(ValueError, match=message):
             job.wait()
 
     @pytest.mark.usefixtures("runner")
