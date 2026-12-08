@@ -21,6 +21,7 @@ from lightly_studio.core.mcap import (
 )
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
 from lightly_studio.core.mcap.group_dataset import McapGroupDataset
+from lightly_studio.core.mcap.reader import DYNAMIC_TRANSFORM_TOPIC, STATIC_TRANSFORM_TOPIC
 from lightly_studio.core.mcap.recording import Recording
 from lightly_studio.core.mcap.sequence import McapSequence
 from lightly_studio.database import db_manager
@@ -215,6 +216,8 @@ class McapDataset:
         max_pairing_diff_ns: int = add_mcaps.DEFAULT_MAX_PAIRING_DIFF_NS,
         limit: int | None = None,
         reference_frame_ids: Sequence[str] | None = None,
+        static_transform_topic: str = STATIC_TRANSFORM_TOPIC,
+        dynamic_transform_topic: str = DYNAMIC_TRANSFORM_TOPIC,
         embed: bool = True,
     ) -> None:
         """Index every `.mcap` recording under a path into the dataset.
@@ -252,6 +255,9 @@ class McapDataset:
                 order. The first is the default. Each id is the frame string from the
                 bag, for example `map` or `CABIN`. When omitted, no frames are
                 stored and the viewer keeps each point cloud in its sensor frame.
+            static_transform_topic: The topic the static transforms are read from.
+            dynamic_transform_topic: The topic the dynamic transforms are read from,
+                e.g. `/scene/tf` when a recording does not publish them on `/tf`.
             embed: If True, generate embeddings for the newly indexed sequences. The
                 embedding of a sequence is computed from evenly spaced keyframes of the
                 first camera component.
@@ -271,6 +277,8 @@ class McapDataset:
             max_pairing_diff_ns=max_pairing_diff_ns,
             limit=limit,
             reference_frame_ids=reference_frame_ids,
+            static_transform_topic=static_transform_topic,
+            dynamic_transform_topic=dynamic_transform_topic,
             embed=embed,
         )
         ingest_tracking.track_samples_ingested(

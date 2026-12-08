@@ -219,6 +219,8 @@ class IngestionTransport(Protocol):
         max_pairing_diff_ns: int,
         limit: int | None,
         reference_frame_ids: Sequence[str] | None,
+        static_transform_topic: str,
+        dynamic_transform_topic: str,
         embed: bool,
     ) -> None:
         """Index every `.mcap` recording under a path into an MCAP dataset.
@@ -235,6 +237,8 @@ class IngestionTransport(Protocol):
             limit: The maximum number of recordings to index. None indexes all.
             reference_frame_ids: The coordinate frames shown in the viewer, in menu order.
                 None stores no frames.
+            static_transform_topic: The topic the static transforms are read from.
+            dynamic_transform_topic: The topic the dynamic transforms are read from.
             embed: If True, compute embeddings for the new sequences.
 
         Raises:

@@ -116,6 +116,8 @@ class TestHttpIngestionTransport:
                     max_pairing_diff_ns=1,
                     limit=None,
                     reference_frame_ids=None,
+                    static_transform_topic="/tf_static",
+                    dynamic_transform_topic="/tf",
                     embed=False,
                 )
 

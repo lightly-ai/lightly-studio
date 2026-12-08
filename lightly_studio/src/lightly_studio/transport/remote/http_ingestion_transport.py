@@ -113,6 +113,8 @@ class HttpIngestionTransport:
         max_pairing_diff_ns: int,
         limit: int | None,
         reference_frame_ids: Sequence[str] | None,
+        static_transform_topic: str,
+        dynamic_transform_topic: str,
         embed: bool,
     ) -> None:
         """Index every `.mcap` recording under a path. Not supported over HTTP yet."""

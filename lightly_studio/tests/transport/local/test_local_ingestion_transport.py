@@ -231,6 +231,8 @@ class TestLocalIngestionTransport:
             max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
             limit=None,
             reference_frame_ids=None,
+            static_transform_topic="/tf_static",
+            dynamic_transform_topic="/tf",
             embed=False,
         )
 

@@ -247,6 +247,8 @@ class LocalIngestionTransport:
         max_pairing_diff_ns: int,
         limit: int | None,
         reference_frame_ids: Sequence[str] | None,
+        static_transform_topic: str,
+        dynamic_transform_topic: str,
         embed: bool,
     ) -> None:
         """Index every `.mcap` recording under a path into an MCAP dataset."""
@@ -268,6 +270,8 @@ class LocalIngestionTransport:
             components=components,
             max_pairing_diff_ns=max_pairing_diff_ns,
             reference_frame_ids=reference_frame_ids,
+            static_transform_topic=static_transform_topic,
+            dynamic_transform_topic=dynamic_transform_topic,
         )
         if embed:
             embed_mcap_sequences.embed_mcap_sequences(

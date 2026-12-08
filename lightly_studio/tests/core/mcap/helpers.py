@@ -173,6 +173,8 @@ def write_mcap(  # noqa: PLR0913
     tf_stamp_offset_ns: int = 0,
     video_access_units: Sequence[bytes] | None = None,
     metadata_records: Sequence[tuple[str, dict[str, str]]] = (),
+    static_transform_topic: str = STATIC_TRANSFORM_TOPIC,
+    dynamic_transform_topic: str = DYNAMIC_TRANSFORM_TOPIC,
 ) -> Path:
     """Writes an indexed MCAP file with a camera, a lidar, and static transforms.
 
@@ -191,6 +193,8 @@ def write_mcap(  # noqa: PLR0913
             entry, e.g. from `h264_access_units`. `None` writes H.265 placeholders
             that cannot be decoded.
         metadata_records: `(name, data)` pairs to add as Metadata records, in order.
+        static_transform_topic: The topic the static transforms are written on.
+        dynamic_transform_topic: The topic `base_link_poses` are written on.
 
     Returns:
         The path of the written file.
@@ -212,14 +216,14 @@ def write_mcap(  # noqa: PLR0913
     )
 
     writer.write_message(
-        topic=STATIC_TRANSFORM_TOPIC,
+        topic=static_transform_topic,
         schema=tf_schema,
         message=_static_transforms_message(),
         log_time=STATIC_TRANSFORM_LOG_TIME_NS,
     )
     for log_time_ns, translation in base_link_poses:
         writer.write_message(
-            topic=DYNAMIC_TRANSFORM_TOPIC,
+            topic=dynamic_transform_topic,
             schema=tf_schema,
             message={
                 "transforms": [

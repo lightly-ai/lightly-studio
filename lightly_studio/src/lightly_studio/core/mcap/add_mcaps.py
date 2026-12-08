@@ -74,6 +74,8 @@ def index_recordings(  # noqa: PLR0913
     components: Sequence[McapComponentSpec],
     max_pairing_diff_ns: int = DEFAULT_MAX_PAIRING_DIFF_NS,
     reference_frame_ids: Sequence[str] | None = None,
+    static_transform_topic: str = STATIC_TRANSFORM_TOPIC,
+    dynamic_transform_topic: str = DYNAMIC_TRANSFORM_TOPIC,
 ) -> list[UUID]:
     """Index several recordings into a dataset, one sequence each.
 
@@ -96,6 +98,9 @@ def index_recordings(  # noqa: PLR0913
             The first is the default. Each id is the frame string from the bag, for
             example `map` or `CABIN`. When omitted, no frames are stored and the
             viewer keeps each point cloud in its sensor frame.
+        static_transform_topic: The topic the static transforms are read from.
+        dynamic_transform_topic: The topic the dynamic transforms are read from, e.g.
+            the pose of a moving vehicle or of a head-mounted camera.
 
     Returns:
         The sample ID of the sequence of every recording that was indexed, in the order
@@ -137,6 +142,8 @@ def index_recordings(  # noqa: PLR0913
                         components=components,
                         max_pairing_diff_ns=max_pairing_diff_ns,
                         reference_frame_ids=reference_frame_ids,
+                        static_transform_topic=static_transform_topic,
+                        dynamic_transform_topic=dynamic_transform_topic,
                     )
                 )
             except FileNotFoundError as exc:
@@ -159,6 +166,8 @@ def index_recording(  # noqa: PLR0913
     components: Sequence[McapComponentSpec],
     max_pairing_diff_ns: int = DEFAULT_MAX_PAIRING_DIFF_NS,
     reference_frame_ids: Sequence[str] | None = None,
+    static_transform_topic: str = STATIC_TRANSFORM_TOPIC,
+    dynamic_transform_topic: str = DYNAMIC_TRANSFORM_TOPIC,
 ) -> UUID:
     """Index one recording into a dataset.
 
@@ -178,6 +187,9 @@ def index_recording(  # noqa: PLR0913
             The first is the default. Each id is the frame string from the bag, for
             example `map` or `CABIN`. When omitted, no frames are stored and the
             viewer keeps each point cloud in its sensor frame.
+        static_transform_topic: The topic the static transforms are read from.
+        dynamic_transform_topic: The topic the dynamic transforms are read from, e.g.
+            the pose of a moving vehicle or of a head-mounted camera.
 
     Returns:
         The sample ID of the sequence that holds the groups of the recording.
@@ -212,6 +224,8 @@ def index_recording(  # noqa: PLR0913
         sync_component=sync_object,
         max_pairing_diff_ns=max_pairing_diff_ns,
         reference_frame_ids=reference_frame_ids,
+        static_transform_topic=static_transform_topic,
+        dynamic_transform_topic=dynamic_transform_topic,
     )
     # Resolved before anything is written, so an unknown frame leaves no rows behind.
     frame_ids = _reference_frame_ids(loaded=loaded, reference_frame_ids=reference_frame_ids)
@@ -323,17 +337,19 @@ def _get_sync_component(
     )
 
 
-def _read_recording(
+def _read_recording(  # noqa: PLR0913
     mcap_path: str,
     components: Sequence[McapComponentSpec],
     sync_component: McapComponentSpec,
     max_pairing_diff_ns: int,
     reference_frame_ids: Sequence[str] | None,
+    static_transform_topic: str,
+    dynamic_transform_topic: str,
 ) -> _LoadedRecording:
     """Pair every component to the sync_component, and read intrinsics and transforms.
 
     Pairing uses capture timestamps first, then log times when the capture clocks do
-    not overlap. The topics, including `/tf_static` and `/tf`, are read in a single
+    not overlap. The topics, including the transform topics, are read in a single
     pass, because a chunk holds the messages of every topic in a time span and reading
     them one at a time fetches the shared chunks again for each of them.
     """
@@ -341,8 +357,8 @@ def _read_recording(
         _check_topics_present(reader=reader, components=components)
         reader.load_data_for_topics(
             _topics_to_load(components=components),
-            static_transform_topic=STATIC_TRANSFORM_TOPIC,
-            dynamic_transform_topic=DYNAMIC_TRANSFORM_TOPIC,
+            static_transform_topic=static_transform_topic,
+            dynamic_transform_topic=dynamic_transform_topic,
         )
         sync_locators = reader.get_frame_locators(sync_component.topic)
 
@@ -364,10 +380,14 @@ def _read_recording(
         }
         channel_ids = _channel_ids_by_component(reader=reader, components=components)
         static_transforms = _named_transforms(
-            transforms=reader.get_static_transforms(), mcap_path=mcap_path, kind="static"
+            transforms=reader.get_static_transforms(topic=static_transform_topic),
+            mcap_path=mcap_path,
+            kind="static",
         )
         dynamic_transforms = _named_transforms(
-            transforms=reader.get_dynamic_transforms(), mcap_path=mcap_path, kind="dynamic"
+            transforms=reader.get_dynamic_transforms(topic=dynamic_transform_topic),
+            mcap_path=mcap_path,
+            kind="dynamic",
         )
         dynamic_edges = _dynamic_edges(
             dynamic_transforms=dynamic_transforms,

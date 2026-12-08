@@ -304,6 +304,71 @@ def test_index_recording__accepts_a_reference_frame_from_tf(
     ]
 
 
+def test_index_recording__reads_transforms_from_configured_topics(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    mcap_path = helpers.write_mcap(
+        tmp_path / "scene_tf.mcap",
+        base_link_poses=[(1_000_000_000, (10.0, 0.0, 0.0))],
+        static_transform_topic="/scene/tf_static",
+        dynamic_transform_topic="/scene/tf",
+    )
+    dataset = McapDataset.create(components=COMPONENTS, name="perception")
+
+    add_mcaps.index_recording(
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        mcap_path=str(mcap_path),
+        sync_component=POINT_CLOUD_COMPONENT,
+        components=COMPONENTS,
+        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        reference_frame_ids=["map", helpers.LIDAR_FRAME_ID],
+        static_transform_topic="/scene/tf_static",
+        dynamic_transform_topic="/scene/tf",
+    )
+
+    session = db_manager.persistent_session()
+    recordings = recording_resolver.get_all_by_dataset_id(
+        session=session, dataset_id=dataset.dataset_id
+    )
+    assert recordings[0].reference_frame_ids == ["map", helpers.LIDAR_FRAME_ID]
+    static_rows = static_transform_resolver.get_all_by_recording_id(
+        session=session, recording_id=recordings[0].recording_id
+    )
+    assert {row.child for row in static_rows} == {helpers.CAMERA_FRAME_ID, helpers.LIDAR_FRAME_ID}
+    dynamic_rows = dynamic_transform_resolver.get_near(
+        session=session,
+        recording_id=recordings[0].recording_id,
+        start_ns=0,
+        end_ns=2_000_000_000,
+    )
+    assert [(row.parent, row.child, row.tx) for row in dynamic_rows] == [("map", "base_link", 10.0)]
+
+
+def test_index_recording__ignores_transforms_on_other_topics(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    mcap_path = helpers.write_mcap(
+        tmp_path / "scene_tf.mcap",
+        base_link_poses=[(1_000_000_000, (10.0, 0.0, 0.0))],
+        dynamic_transform_topic="/scene/tf",
+    )
+    dataset = McapDataset.create(components=COMPONENTS, name="perception")
+
+    with pytest.raises(McapAccessError, match="Reference frames are not in the recording: map"):
+        add_mcaps.index_recording(
+            session=db_manager.persistent_session(),
+            collection_id=dataset.collection_id,
+            mcap_path=str(mcap_path),
+            sync_component=POINT_CLOUD_COMPONENT,
+            components=COMPONENTS,
+            max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+            reference_frame_ids=["map"],
+        )
+
+
 def test_index_recording__stores_configured_reference_frames(
     patch_collection: None,  # noqa: ARG001
     mcap_path: Path,
