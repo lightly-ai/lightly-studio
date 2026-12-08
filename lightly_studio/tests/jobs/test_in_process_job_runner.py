@@ -17,6 +17,7 @@ from lightly_studio.api.app import app
 from lightly_studio.api.routes.api.status import HTTP_STATUS_OK
 from lightly_studio.database import db_manager
 from lightly_studio.database.db_manager import DatabaseEngine
+from lightly_studio.errors import QueryExprError
 from lightly_studio.jobs import in_process_job_runner
 from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner
 from lightly_studio.jobs.job_function import JobInput, ProgressCallback
@@ -53,9 +54,20 @@ class TestInProcessJobRunner:
             result=3,
         )
 
-    @pytest.mark.parametrize("error", [ValueError("No file."), SystemExit("No file.")])
+    @pytest.mark.parametrize(
+        ("error", "invalid_input"),
+        [
+            (ValueError("No file."), True),
+            (QueryExprError("No file."), True),
+            (SystemExit("No file."), False),
+        ],
+    )
     def test_submit__failed_job(
-        self, runner: InProcessJobRunner, error: BaseException, mocker: MockerFixture
+        self,
+        runner: InProcessJobRunner,
+        error: BaseException,
+        invalid_input: bool,
+        mocker: MockerFixture,
     ) -> None:
         def fail(_job_input: JobInput, report_progress: ProgressCallback) -> None:
             report_progress(current=1, total=2)
@@ -71,6 +83,7 @@ class TestInProcessJobRunner:
             progress_current=1,
             progress_total=2,
             error=f"{type(error).__name__}: No file.",
+            invalid_input=invalid_input,
         )
 
     @pytest.mark.parametrize(

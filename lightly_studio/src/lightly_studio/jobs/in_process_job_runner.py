@@ -12,6 +12,7 @@ from uuid import UUID
 
 from pydantic import JsonValue
 
+from lightly_studio.errors import QueryExprError
 from lightly_studio.jobs import job_registry
 from lightly_studio.jobs.job_function import JobFunction, JobInput
 from lightly_studio.models.job import JobStatus, JobView
@@ -23,6 +24,9 @@ THREAD_NAME_PREFIX = "lightly-job"
 # A client reads the state of a finished job soon after the job ends.
 FINISHED_JOB_RETENTION_SECONDS = 60 * 60
 _FINISHED_STATUSES = frozenset({JobStatus.SUCCEEDED, JobStatus.FAILED})
+
+# The errors that the exception handlers of the routes convert to status 400.
+_INVALID_INPUT_ERRORS = (ValueError, QueryExprError)
 
 
 class InProcessJobRunner:
@@ -79,7 +83,12 @@ class InProcessJobRunner:
         except BaseException as error:
             logger.exception("Job %s failed.", job_id)
             error_message = f"{type(error).__name__}: {error}"
-            self._update(job_id=job_id, status=JobStatus.FAILED, error=error_message)
+            self._update(
+                job_id=job_id,
+                status=JobStatus.FAILED,
+                error=error_message,
+                invalid_input=isinstance(error, _INVALID_INPUT_ERRORS),
+            )
 
     def _update(self, job_id: UUID, **changes: JsonValue) -> None:
         with self._jobs_lock:
