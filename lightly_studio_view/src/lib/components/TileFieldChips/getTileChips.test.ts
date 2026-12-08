@@ -211,6 +211,19 @@ describe('getImageTileChips', () => {
         expect(classes.map((chip) => chip.text)).toEqual(['car ×2', 'deer']);
         expect(source.map((chip) => chip.text)).toEqual(['car ×2', 'deer']);
     });
+
+    it('shows a class of a ticked source once, as the source chip with its count', () => {
+        const chips = getImageTileChips({
+            ...defaultParams,
+            fields: ['classes', 'classifications', 'source:gt']
+        });
+        expect(chips.map((chip) => [chip.kind, chip.text])).toEqual([
+            ['class', 'car'],
+            ['source', 'deer ×2'],
+            ['source', 'car'],
+            ['source', 'cat']
+        ]);
+    });
 });
 
 describe('getAnnotationTileChips', () => {

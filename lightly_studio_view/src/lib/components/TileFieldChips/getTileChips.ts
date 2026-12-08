@@ -59,6 +59,11 @@ interface GetImageTileChipsParams extends ImageTileChipContext {
     fields: TileFieldId[];
 }
 
+interface FieldChipsContext extends ImageTileChipContext {
+    /** Sources ticked as fields. Their classes show as source chips, not as class chips. */
+    tickedSourceIds: Set<string>;
+}
+
 interface GetAnnotationTileChipsParams {
     fields: TileFieldId[];
     className: string;
@@ -69,10 +74,16 @@ interface GetAnnotationTileChipsParams {
 /** Chips for an image tile: one per tag, class, class of a source, or metadata value. */
 export const getImageTileChips = ({ fields, ...context }: GetImageTileChipsParams): TileChip[] => {
     const parsedFields = fields.map(parseTileField);
+    const tickedSourceIds = new Set(
+        parsedFields
+            .filter((field) => field.prefix === TILE_FIELD_PREFIX.source)
+            .map((field) => field.key)
+    );
+    const fieldContext = { ...context, tickedSourceIds };
     const chips = Object.entries(FIELD_CHIPS).flatMap(([prefix, getChips]) =>
         parsedFields
             .filter((field) => field.prefix === prefix)
-            .flatMap((field) => getChips(field.key, context))
+            .flatMap((field) => getChips(field.key, fieldContext))
     );
     // "All tags" and a single tag field can both give the same tag; it shows once.
     return uniqBy(chips, 'id');
@@ -86,7 +97,7 @@ export const getAnnotationTileChips = ({
 }: GetAnnotationTileChipsParams): TileChip[] =>
     fields.includes(TILE_FIELD_CLASSES) ? [classChip(className, 1, customColors)] : [];
 
-type FieldChipsHandler = (key: string, context: ImageTileChipContext) => TileChip[];
+type FieldChipsHandler = (key: string, context: FieldChipsContext) => TileChip[];
 
 /** The class names with their annotation counts, the highest count first. */
 const countClasses = (annotations: ImageView['annotations']): [string, number][] => {
@@ -96,6 +107,12 @@ const countClasses = (annotations: ImageView['annotations']): [string, number][]
     }, new Map<string, number>());
     return [...counts].sort(([, countA], [, countB]) => countB - countA);
 };
+
+/** Whether the classes of a source show as class chips: a ticked source shows them itself. */
+const showsClassChipsOf =
+    ({ isSourceVisible, tickedSourceIds }: FieldChipsContext) =>
+    (sourceId: string): boolean =>
+        isSourceVisible(sourceId) && !tickedSourceIds.has(sourceId);
 
 const classText = (name: string, count: number): string => (count > 1 ? `${name} ×${count}` : name);
 
@@ -113,16 +130,11 @@ const getFillColors = (
 };
 
 /** The classification pills as chips, colored by class. */
-const classificationChips = ({
-    sample,
-    isSourceVisible,
-    collectionIdToName,
-    customColors
-}: ImageTileChipContext): TileChip[] =>
+const classificationChips = (context: FieldChipsContext): TileChip[] =>
     getSampleClassificationPills({
-        annotations: sample.annotations,
-        isSourceVisible,
-        collectionIdToName,
+        annotations: context.sample.annotations,
+        isSourceVisible: showsClassChipsOf(context),
+        collectionIdToName: context.collectionIdToName,
         multipleSourcesVisible: false,
         enforceColoringByClass: true
     }).map((pill) => ({
@@ -130,7 +142,7 @@ const classificationChips = ({
         kind: 'class',
         text: pill.label,
         title: pill.title,
-        ...getFillColors(customColors, pill.label)
+        ...getFillColors(context.customColors, pill.label)
     }));
 
 const classChip = (name: string, count: number, customColors: CustomColors): TileChip => ({
@@ -141,24 +153,23 @@ const classChip = (name: string, count: number, customColors: CustomColors): Til
     ...getFillColors(customColors, name)
 });
 
-const classChips = ({
-    sample,
-    isSourceVisible,
-    customColors
-}: ImageTileChipContext): TileChip[] => {
+const classChips = (context: FieldChipsContext): TileChip[] => {
+    const showsClassChips = showsClassChipsOf(context);
     // Classifications have their own field, so object classes are the other annotation types.
-    const objects = sample.annotations.filter(
+    const objects = context.sample.annotations.filter(
         (annotation) =>
             annotation.annotation_type !== AnnotationType.CLASSIFICATION &&
-            isSourceVisible(annotation.annotation_collection_id)
+            showsClassChips(annotation.annotation_collection_id)
     );
-    return countClasses(objects).map(([name, count]) => classChip(name, count, customColors));
+    return countClasses(objects).map(([name, count]) =>
+        classChip(name, count, context.customColors)
+    );
 };
 
 // A ticked source shows even while the source filter hides it: the user asked for it.
 const sourceChips = (
     sourceId: string,
-    { sample, collectionIdToName, customSourceColors }: ImageTileChipContext
+    { sample, collectionIdToName, customSourceColors }: FieldChipsContext
 ): TileChip[] => {
     const sourceName = getSourceName(sourceId, collectionIdToName);
     const own = sample.annotations.filter(
