@@ -36,6 +36,9 @@
     let commandRoot = $state<HTMLDivElement | null>(null);
     // The value of the highlighted row. Without search, the list itself names it to screen readers.
     let highlighted = $state('');
+    const activeRowId = $derived(
+        hasSearch || !highlighted ? undefined : tileFieldRowId(highlighted)
+    );
 
     // Matches the label only: the ids of all tag rows contain "tag", for example.
     const matchLabel = (_value: string, query: string, keywords: string[] = []): number =>
@@ -71,9 +74,8 @@
             filter={matchLabel}
             bind:ref={commandRoot}
             bind:value={highlighted}
-            aria-activedescendant={hasSearch || !highlighted
-                ? undefined
-                : tileFieldRowId(highlighted)}
+            label="Fields shown on thumbnails"
+            aria-activedescendant={activeRowId}
             class="outline-none"
         >
             {#if hasSearch}

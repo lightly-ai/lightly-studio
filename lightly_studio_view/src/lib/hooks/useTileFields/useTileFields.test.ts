@@ -47,7 +47,7 @@ describe('useTileFields', () => {
         expect(get(tileFields)).toEqual({ c2: ['classes'] });
     });
 
-    it('shows the default fields until the user picks some, and none after unticking all', () => {
+    it('shows the default fields until the user picks some, and none for a stored empty list', () => {
         const { tileFields, shownTileFields } = useTileFields();
         tileFields.set({ c1: ['tags'], c2: [] });
 

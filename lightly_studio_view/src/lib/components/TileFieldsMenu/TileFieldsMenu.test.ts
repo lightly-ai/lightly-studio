@@ -142,6 +142,27 @@ describe('TileFieldsMenu', () => {
         expect(rowOf('Filename')).toHaveAttribute('aria-checked', 'true');
     });
 
+    it('names a highlighted metadata row with a space in its key, and the list itself', async () => {
+        renderMenu('c-space', false, {
+            groups: [
+                {
+                    label: 'Metadata',
+                    options: [
+                        { id: 'metadata:camera angle', label: 'camera angle', kind: 'metadata' }
+                    ]
+                }
+            ],
+            defaultFieldIds: []
+        });
+
+        await openMenu();
+
+        const row = rowOf('camera angle');
+        expect(row?.id).not.toContain(' ');
+        expect(document.activeElement).toHaveAttribute('aria-activedescendant', row?.id);
+        expect(screen.getByText('Fields shown on thumbnails')).toBeInTheDocument();
+    });
+
     it('lists each shown field once, ticked in its own group', async () => {
         storeFields('c-ticked', ['metadata:camera', 'tag:t1']);
         renderMenu('c-ticked');
