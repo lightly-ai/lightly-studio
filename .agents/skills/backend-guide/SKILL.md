@@ -93,6 +93,10 @@ Schema is created with `SQLModel.metadata.create_all()` on startup.
 A change to a `*Table` model needs an Alembic revision. In `lightly_studio/`, run `make migration-revision-postgresql MSG=<name>`. The command replaces the local `lightly-studio-postgres` container, and the data in it is lost.
 See `lightly_studio/MIGRATIONS.md` for full details on Alembic setup, startup behavior, adding schema changes, and validation.
 
+### Queries
+
+Do not filter with `NOT IN (subquery)`, for example `col(...).not_in(select(...))`. PostgreSQL cannot plan it as an anti-join, and on a large table it reads the subquery again for each row. Use a correlated `NOT EXISTS`: `~select(...).where(<correlation>).exists()`.
+
 ## Build and generated artifacts
 
 - The Python package is built from `lightly_studio/pyproject.toml` with `uv build`.
