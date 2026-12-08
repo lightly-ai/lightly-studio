@@ -165,9 +165,9 @@ const tagChip = (tag: TileTag): TileChip => ({
 });
 
 const metadataChips = (key: string, metadata: ImageView['metadata_dict']): TileChip[] => {
-    const data = metadata?.data ?? {};
-    if (!Object.hasOwn(data, key) || data[key] == null) return [];
-    const text = formatMetadataValue(data[key]);
+    const metadataValues = metadata?.data ?? {};
+    if (!Object.hasOwn(metadataValues, key) || metadataValues[key] == null) return [];
+    const text = formatMetadataValue(metadataValues[key]);
     return [
         { id: metadataTileField(key), kind: 'metadata', label: key, text, title: `${key}: ${text}` }
     ];
