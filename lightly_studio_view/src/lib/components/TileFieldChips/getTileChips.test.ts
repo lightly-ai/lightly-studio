@@ -136,7 +136,7 @@ describe('getImageTileChips', () => {
                 id: 'classification:cat',
                 kind: 'class',
                 text: 'cat',
-                title: 'cat',
+                group: 'Classifications',
                 color: 'rgba(18, 52, 86, 1)',
                 textColor: 'white'
             }
@@ -224,6 +224,22 @@ describe('getImageTileChips', () => {
             ['source', 'cat']
         ]);
     });
+
+    it('names the tooltip line of each chip: its kind, source name or metadata key', () => {
+        const chips = getImageTileChips({
+            ...defaultParams,
+            fields: ['tags', 'classifications', 'classes', 'source:pred', 'metadata:camera']
+        });
+        expect(chips.map((chip) => [chip.text, chip.group])).toEqual([
+            ['checked', 'Tags'],
+            ['fixed', 'Tags'],
+            ['cat', 'Classifications'],
+            ['deer ×2', 'Classes'],
+            ['car', 'Classes'],
+            ['car', 'Predictions'],
+            ['cam_03', 'camera']
+        ]);
+    });
 });
 
 describe('getAnnotationTileChips', () => {
@@ -237,7 +253,7 @@ describe('getAnnotationTileChips', () => {
                 id: 'class:deer',
                 kind: 'class',
                 text: 'deer',
-                title: 'Class: deer',
+                group: 'Classes',
                 color: 'rgba(18, 52, 86, 1)',
                 textColor: 'white'
             }

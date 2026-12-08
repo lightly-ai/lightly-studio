@@ -30,8 +30,8 @@ export interface TileChip {
     label?: string;
     /** The value the chip shows: class name with count, tag name, or metadata value. */
     text: string;
-    /** The full text for the tooltip. */
-    title: string;
+    /** Names the line of the chip in the +N tooltip: the kind, source name or metadata key. */
+    group: string;
     /** The class color of a class chip, the source color of a source chip, or the tag color. */
     color?: string;
     /** The text color on a class chip, which is filled with `color`. */
@@ -141,7 +141,7 @@ const classificationChips = (context: FieldChipsContext): TileChip[] =>
         id: `classification:${pill.id}`,
         kind: 'class',
         text: pill.label,
-        title: pill.title,
+        group: 'Classifications',
         ...getFillColors(context.customColors, pill.label)
     }));
 
@@ -149,7 +149,7 @@ const classChip = (name: string, count: number, customColors: CustomColors): Til
     id: `class:${name}`,
     kind: 'class',
     text: classText(name, count),
-    title: `Class: ${classText(name, count)}`,
+    group: 'Classes',
     ...getFillColors(customColors, name)
 });
 
@@ -180,7 +180,7 @@ const sourceChips = (
         kind: 'source',
         label: sourceName,
         text: classText(name, count),
-        title: `Source ${sourceName}: ${classText(name, count)}`,
+        group: sourceName,
         color: getFillColors(customSourceColors, sourceName).color
     }));
 };
@@ -189,7 +189,7 @@ const tagChip = (tag: TileTag): TileChip => ({
     id: tagTileField(tag.tag_id),
     kind: 'tag',
     text: tag.name,
-    title: `Tag: ${tag.name}`,
+    group: 'Tags',
     color: getDefaultColor(tag.name, 1).color
 });
 
@@ -197,9 +197,7 @@ const metadataChips = (key: string, metadata: ImageView['metadata_dict']): TileC
     const metadataValues = metadata?.data ?? {};
     if (!Object.hasOwn(metadataValues, key) || metadataValues[key] == null) return [];
     const text = formatMetadataValue(metadataValues[key]);
-    return [
-        { id: metadataTileField(key), kind: 'metadata', label: key, text, title: `${key}: ${text}` }
-    ];
+    return [{ id: metadataTileField(key), kind: 'metadata', label: key, text, group: key }];
 };
 
 // A field without a value draws no chip, so tiles without the field stay clean. Chips stack in the
