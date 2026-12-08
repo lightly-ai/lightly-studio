@@ -95,7 +95,7 @@ See `lightly_studio/MIGRATIONS.md` for full details on Alembic setup, startup be
 
 ### Queries
 
-Follow the PostgreSQL wiki page [Don't Do This](https://wiki.postgresql.org/wiki/Don%27t_Do_This). For example, use `NOT EXISTS`, not [`NOT IN`](https://wiki.postgresql.org/wiki/Don%27t_Do_This#Don.27t_use_NOT_IN).
+Follow the PostgreSQL wiki page [Don't Do This](https://wiki.postgresql.org/wiki/Don%27t_Do_This). For example, use `NOT EXISTS`, not [`NOT IN`](https://wiki.postgresql.org/wiki/Don%27t_Do_This#Don%27t_use_NOT_IN).
 
 ## Build and generated artifacts
 
