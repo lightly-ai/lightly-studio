@@ -1,0 +1,220 @@
+from __future__ import annotations
+
+import time
+import uuid
+from collections.abc import Callable, Generator
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import JsonValue, ValidationError
+from pytest_mock import MockerFixture
+from sqlmodel import Session
+
+from lightly_studio.api.app import app
+from lightly_studio.jobs import job_runner
+from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner
+from lightly_studio.jobs.job_function import JobInput, ProgressCallback
+from lightly_studio.models.evaluation_run import EvaluationTaskType
+from lightly_studio.models.evaluation_task import ClassificationEvaluationConfig, EvaluationTask
+from lightly_studio.models.sample_query import SampleQueryRequest
+from lightly_studio.sampling.sampling_config import SamplingConfig
+from lightly_studio.transport.remote.http_compute_transport import HttpComputeTransport
+from lightly_studio.transport.remote.http_job import JobFailedError
+from tests.helpers_resolvers import create_collection, create_embedding_model, create_tag
+from tests.jobs import helpers
+
+
+@pytest.fixture
+def transport(
+    test_client: TestClient, mocker: MockerFixture
+) -> Generator[HttpComputeTransport, None, None]:
+    """The transport for the app in this process. The jobs run in a new runner."""
+    runner = InProcessJobRunner()
+    app.dependency_overrides[job_runner.get_job_runner] = lambda: runner
+    mocker.patch.object(time, "sleep")
+    yield HttpComputeTransport(client=test_client)
+    runner.shutdown()
+    app.dependency_overrides.pop(job_runner.get_job_runner, None)
+
+
+class TestHttpComputeTransport:
+    def test_compute_typicality(
+        self, transport: HttpComputeTransport, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        collection_id = create_collection(session=db_session).collection_id
+        create_embedding_model(
+            session=db_session, collection_id=collection_id, embedding_model_name="my_model"
+        )
+        job_inputs: list[JobInput] = []
+
+        def compute_typicality(job_input: JobInput, _report_progress: ProgressCallback) -> None:
+            job_inputs.append(job_input)
+
+        helpers.register_job(
+            mocker=mocker, job_name="compute_typicality", function=compute_typicality
+        )
+
+        transport.compute_typicality(
+            collection_id=collection_id, embedding_model_name="my_model", metadata_name="typ"
+        )
+
+        assert job_inputs == [
+            {
+                "collection_id": str(collection_id),
+                "embedding_model_name": "my_model",
+                "metadata_name": "typ",
+            }
+        ]
+
+    def test_compute_typicality__unknown_embedding_model(
+        self, transport: HttpComputeTransport, db_session: Session
+    ) -> None:
+        collection_id = create_collection(session=db_session).collection_id
+
+        with pytest.raises(ValueError, match=r"^Embedding model with name `unknown` not found\.$"):
+            transport.compute_typicality(
+                collection_id=collection_id, embedding_model_name="unknown", metadata_name="typ"
+            )
+
+    def test_compute_typicality__failed_job(
+        self, transport: HttpComputeTransport, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        collection_id = create_collection(session=db_session).collection_id
+        create_embedding_model(session=db_session, collection_id=collection_id, set_as_default=True)
+
+        def fail(_job_input: JobInput, _report_progress: ProgressCallback) -> None:
+            raise RuntimeError("No embeddings.")
+
+        helpers.register_job(mocker=mocker, job_name="compute_typicality", function=fail)
+
+        with pytest.raises(JobFailedError, match=r"^RuntimeError: No embeddings\.$"):
+            transport.compute_typicality(
+                collection_id=collection_id, embedding_model_name=None, metadata_name="typicality"
+            )
+
+    def test_compute_similarity(
+        self, transport: HttpComputeTransport, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        collection_id = _create_collection_with_query_tag(session=db_session)
+        job_inputs: list[JobInput] = []
+
+        def compute_similarity(
+            job_input: JobInput, _report_progress: ProgressCallback
+        ) -> JsonValue:
+            job_inputs.append(job_input)
+            return "similarity_query"
+
+        helpers.register_job(
+            mocker=mocker, job_name="compute_similarity", function=compute_similarity
+        )
+
+        metadata_name = transport.compute_similarity(
+            collection_id=collection_id,
+            query_tag_name="query",
+            embedding_model_name=None,
+            metadata_name=None,
+        )
+
+        assert metadata_name == "similarity_query"
+        assert job_inputs == [
+            {
+                "collection_id": str(collection_id),
+                "query_tag_name": "query",
+                "embedding_model_name": None,
+                "metadata_name": None,
+            }
+        ]
+
+    def test_compute_similarity__result_not_a_string(
+        self, transport: HttpComputeTransport, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        collection_id = _create_collection_with_query_tag(session=db_session)
+
+        def compute_similarity(_job_input: JobInput, _report_progress: ProgressCallback) -> int:
+            return 1
+
+        helpers.register_job(
+            mocker=mocker, job_name="compute_similarity", function=compute_similarity
+        )
+
+        with pytest.raises(ValidationError):
+            transport.compute_similarity(
+                collection_id=collection_id,
+                query_tag_name="query",
+                embedding_model_name=None,
+                metadata_name=None,
+            )
+
+    def test_compute_similarity__unknown_tag(
+        self, transport: HttpComputeTransport, db_session: Session
+    ) -> None:
+        collection_id = create_collection(session=db_session).collection_id
+
+        with pytest.raises(ValueError, match=r"^Query tag not found$"):
+            transport.compute_similarity(
+                collection_id=collection_id,
+                query_tag_name="unknown",
+                embedding_model_name=None,
+                metadata_name=None,
+            )
+
+    def test_sampling__not_implemented(self, transport: HttpComputeTransport) -> None:
+        with pytest.raises(NotImplementedError, match=r"^Sampling over HTTP"):
+            transport.sampling(config=_sampling_config(), request=SampleQueryRequest(), limit=None)
+
+    def test_sampling_by_ids__not_implemented(self, transport: HttpComputeTransport) -> None:
+        with pytest.raises(NotImplementedError, match=r"^Sampling by sample IDs"):
+            transport.sampling_by_ids(config=_sampling_config(), sample_ids=[uuid.uuid4()])
+
+    def test_evaluate__not_implemented(self, transport: HttpComputeTransport) -> None:
+        task = EvaluationTask(
+            task_type=EvaluationTaskType.CLASSIFICATION,
+            name="run",
+            gt_annotation_source="gt",
+            pred_annotation_source="pred",
+            config=ClassificationEvaluationConfig(),
+        )
+
+        with pytest.raises(NotImplementedError, match=r"^Evaluation over HTTP"):
+            transport.evaluate(
+                collection_id=uuid.uuid4(), request=SampleQueryRequest(), limit=None, task=task
+            )
+
+    @pytest.mark.parametrize(
+        "read",
+        [
+            lambda transport: transport.list_evaluation_runs(collection_id=uuid.uuid4()),
+            lambda transport: transport.get_evaluation_confusion_matrix(
+                collection_id=uuid.uuid4(), run_id=uuid.uuid4()
+            ),
+            lambda transport: transport.get_evaluation_metrics(
+                collection_id=uuid.uuid4(), run_id=uuid.uuid4()
+            ),
+            lambda transport: transport.get_evaluation_sample_metrics(
+                collection_id=uuid.uuid4(), run_id=uuid.uuid4()
+            ),
+        ],
+        ids=["list_runs", "confusion_matrix", "metrics", "sample_metrics"],
+    )
+    def test_evaluation_reads__not_implemented(
+        self, transport: HttpComputeTransport, read: Callable[[HttpComputeTransport], Any]
+    ) -> None:
+        with pytest.raises(NotImplementedError, match=r"^Reading evaluation runs over HTTP"):
+            read(transport)
+
+
+def _create_collection_with_query_tag(session: Session) -> uuid.UUID:
+    collection_id = create_collection(session=session).collection_id
+    create_embedding_model(session=session, collection_id=collection_id, set_as_default=True)
+    create_tag(session=session, collection_id=collection_id, tag_name="query")
+    return collection_id
+
+
+def _sampling_config() -> SamplingConfig:
+    return SamplingConfig(
+        collection_id=uuid.uuid4(),
+        n_samples_to_select=1,
+        sampling_result_tag_name="selected",
+        strategies=[],
+    )

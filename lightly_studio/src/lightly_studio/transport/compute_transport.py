@@ -33,6 +33,7 @@ class ComputeTransport(Protocol):
 
         Raises:
             ValueError: If the embedding model does not exist.
+            JobFailedError: If the background job of a remote transport fails.
         """
 
     def compute_similarity(
@@ -55,6 +56,7 @@ class ComputeTransport(Protocol):
 
         Raises:
             ValueError: If the query tag or the embedding model does not exist.
+            JobFailedError: If the background job of a remote transport fails.
         """
 
     def sampling(
