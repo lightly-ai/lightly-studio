@@ -76,9 +76,9 @@ describe('getImageTileChips', () => {
         expect(getImageTileChips({ ...defaultParams, fields: ['filename'] })).toEqual([]);
     });
 
-    it('gives one chip per class, with a count when the class is repeated', () => {
+    it('gives one chip per class, with a count when repeated, by name when counts tie', () => {
         const chips = getImageTileChips({ ...defaultParams, fields: ['classes'] });
-        expect(chips.map((chip) => chip.text)).toEqual(['deer ×2', 'car ×2']);
+        expect(chips.map((chip) => chip.text)).toEqual(['car ×2', 'deer ×2']);
         expect(chips.every((chip) => chip.kind === 'class' && chip.color)).toBe(true);
     });
 
@@ -88,20 +88,20 @@ describe('getImageTileChips', () => {
             car: { color: '#ffdc00', alpha: 1 }
         };
         const chips = getImageTileChips({ ...defaultParams, fields: ['classes'], customColors });
-        expect(chips.map(({ color, textColor }) => [color, textColor])).toEqual([
-            ['rgba(18, 52, 86, 1)', 'white'],
-            ['rgba(255, 220, 0, 1)', 'black']
+        expect(chips.map(({ text, color, textColor }) => [text, color, textColor])).toEqual([
+            ['car ×2', 'rgba(255, 220, 0, 1)', 'black'],
+            ['deer ×2', 'rgba(18, 52, 86, 1)', 'white']
         ]);
     });
 
     it('fills a class chip opaque, also when its custom label color is translucent', () => {
         const customColors = { deer: { color: '#123456', alpha: 0.2 } };
-        const [deerChip] = getImageTileChips({
+        const deerChip = getImageTileChips({
             ...defaultParams,
             fields: ['classes'],
             customColors
-        });
-        expect(deerChip.color).toBe('rgba(18, 52, 86, 1)');
+        }).find((chip) => chip.text === 'deer ×2');
+        expect(deerChip?.color).toBe('rgba(18, 52, 86, 1)');
     });
 
     it('skips classification annotations', () => {

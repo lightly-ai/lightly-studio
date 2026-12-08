@@ -16,9 +16,10 @@
     );
 </script>
 
-<div class="grid grid-cols-[auto_1fr] gap-x-2">
+<!-- A list of terms, so that screen readers keep each name apart from its values. -->
+<dl class="grid grid-cols-[auto_1fr] gap-x-2">
     {#each [...textsByGroup] as [group, texts] (group)}
-        <span class="text-muted-foreground">{group}</span>
-        <span>{texts.join(', ')}</span>
+        <dt class="max-w-32 truncate text-muted-foreground">{group}</dt>
+        <dd class="min-w-0 break-words">{texts.join(', ')}</dd>
     {/each}
-</div>
+</dl>

@@ -99,13 +99,15 @@ export const getAnnotationTileChips = ({
 
 type FieldChipsHandler = (key: string, context: FieldChipsContext) => TileChip[];
 
-/** The class names with their annotation counts, the highest count first. */
+/** The class names with their annotation counts, the highest count first, then by name. */
 const countClasses = (annotations: ImageView['annotations']): [string, number][] => {
     const counts = annotations.reduce((countByName, { annotation_label }) => {
         const name = annotation_label.annotation_label_name;
         return countByName.set(name, (countByName.get(name) ?? 0) + 1);
     }, new Map<string, number>());
-    return [...counts].sort(([, countA], [, countB]) => countB - countA);
+    return [...counts].sort(
+        ([nameA, countA], [nameB, countB]) => countB - countA || nameA.localeCompare(nameB)
+    );
 };
 
 /** Whether the classes of a source show as class chips: a ticked source shows them itself. */
