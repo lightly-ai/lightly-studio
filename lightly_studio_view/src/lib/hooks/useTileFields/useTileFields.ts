@@ -17,7 +17,8 @@ interface UseTileFieldsReturn {
         fieldId: TileFieldId,
         defaultFieldIds: TileFieldId[]
     ) => void;
-    clearTileFields: (collectionId: string) => void;
+    /** Forgets the user's choice, so the collection shows its default fields again. */
+    resetTileFields: (collectionId: string) => void;
 }
 
 const getCollectionTileFields = (
@@ -55,9 +56,13 @@ export const useTileFields = (): UseTileFieldsReturn => {
         });
     };
 
-    const clearTileFields = (collectionId: string): void => {
-        tileFields.update((all) => ({ ...all, [collectionId]: [] }));
+    const resetTileFields = (collectionId: string): void => {
+        tileFields.update((all) => {
+            const next = { ...all };
+            delete next[collectionId];
+            return next;
+        });
     };
 
-    return { tileFields, shownTileFields, toggleTileField, clearTileFields };
+    return { tileFields, shownTileFields, toggleTileField, resetTileFields };
 };

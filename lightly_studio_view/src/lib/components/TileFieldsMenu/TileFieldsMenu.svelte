@@ -1,13 +1,16 @@
 <script lang="ts">
-    import PanelBottom from '@lucide/svelte/icons/panel-bottom';
     import { Button } from '$lib/components';
-    import { Badge } from '$lib/components/ui/badge';
     import * as Command from '$lib/components/ui/command';
     import * as Popover from '$lib/components/ui/popover';
     import { useTileFields } from '$lib/hooks';
-    import type { TileFieldId } from '$lib/utils';
-    import { getOptionsForFieldIds, type TileFieldGrid } from './tileFieldGroups';
+    import {
+        getOptionsForFieldIds,
+        isChangedFromDefault,
+        type TileFieldGrid
+    } from './tileFieldGroups';
     import TileFieldOptionList from './TileFieldOptionList/TileFieldOptionList.svelte';
+    import TileFieldsMenuTitle from './TileFieldsMenuTitle/TileFieldsMenuTitle.svelte';
+    import TileFieldsTriggerContent from './TileFieldsTriggerContent/TileFieldsTriggerContent.svelte';
 
     interface Props {
         collectionId: string;
@@ -17,38 +20,45 @@
 
     const { collectionId, grid, compact }: Props = $props();
 
-    const { shownTileFields, toggleTileField, clearTileFields } = useTileFields();
+    // A short list is easy to scan, so it needs no search.
+    const SEARCH_MIN_OPTIONS = 8;
+
+    const { shownTileFields, toggleTileField, resetTileFields } = useTileFields();
     const selectedFieldIds = $derived($shownTileFields(collectionId, grid.defaultFieldIds));
-    // Counts the fields with a row, as "Showing on thumbnails (N)" does.
+    const isChanged = $derived(isChangedFromDefault(selectedFieldIds, grid));
+    // Counts the fields with a row only: a stored field can lose its row, a deleted tag for example.
     const shownCount = $derived(getOptionsForFieldIds(selectedFieldIds, grid.groups).length);
     const triggerLabel = $derived(
-        shownCount > 0
+        isChanged
             ? `Show on thumbnails, ${shownCount} ${shownCount === 1 ? 'field' : 'fields'} shown`
             : 'Show on thumbnails'
     );
+    const hasSearch = $derived(
+        grid.groups.flatMap((group) => group.options).length >= SEARCH_MIN_OPTIONS
+    );
     let search = $state('');
     let searchInput = $state<HTMLInputElement | null>(null);
-    // The fields shown when the menu opened. Ticking a row does not move it until the next open.
-    let fieldIdsAtOpen = $state<TileFieldId[]>([]);
-    // Hidden during a search, so that each matching field shows once.
-    const showingOptions = $derived(
-        search.trim() === '' ? getOptionsForFieldIds(fieldIdsAtOpen, grid.groups) : []
-    );
+    let commandRoot = $state<HTMLDivElement | null>(null);
 
     // Matches the label only: the ids of all tag rows contain "tag", for example.
     const matchLabel = (_value: string, query: string, keywords: string[] = []): number =>
         keywords.some((label) => label.toLowerCase().includes(query.trim().toLowerCase())) ? 1 : 0;
 
-    const clearFields = () => {
-        clearTileFields(collectionId);
-        fieldIdsAtOpen = [];
-        searchInput?.focus();
+    // The rows take the arrow keys and Enter only while the list or its search has focus.
+    const focusFields = () => (searchInput ?? commandRoot)?.focus();
+
+    const focusFieldsOnOpen = (event: Event) => {
+        event.preventDefault();
+        focusFields();
+    };
+
+    const resetFields = () => {
+        resetTileFields(collectionId);
+        focusFields();
     };
 
     const handleOpenChange = (open: boolean) => {
-        if (!open) return;
-        search = '';
-        fieldIdsAtOpen = selectedFieldIds;
+        if (open) search = '';
     };
 </script>
 
@@ -58,37 +68,35 @@
             <Button
                 variant="ghost"
                 ariaLabel={triggerLabel}
-                buttonProps={{ ...props, size: 'sm', 'data-testid': 'tile-fields-trigger' }}
+                buttonProps={{
+                    ...props,
+                    size: 'sm',
+                    class: 'text-diffuse-foreground hover:text-foreground',
+                    'data-testid': 'tile-fields-trigger'
+                }}
             >
-                <PanelBottom class="size-4" />
-                {#if !compact}
-                    Show on thumbnails
-                {/if}
-                {#if shownCount > 0}
-                    <Badge variant="secondary" class="px-1.5 py-0" data-testid="tile-fields-count">
-                        {shownCount}
-                    </Badge>
-                {/if}
+                <TileFieldsTriggerContent {compact} {isChanged} {shownCount} />
             </Button>
         {/snippet}
     </Popover.Trigger>
-    <Popover.Content class="w-64 p-0" align="end">
-        <Command.Root filter={matchLabel}>
-            <Command.Input
-                bind:value={search}
-                bind:ref={searchInput}
-                placeholder="Search fields…"
-                aria-label="Search fields"
-                class="h-9"
-            />
+    <Popover.Content class="w-64 p-0" align="end" onOpenAutoFocus={focusFieldsOnOpen}>
+        <TileFieldsMenuTitle {isChanged} onReset={resetFields} />
+        <Command.Root filter={matchLabel} bind:ref={commandRoot} class="outline-none">
+            {#if hasSearch}
+                <Command.Input
+                    bind:value={search}
+                    bind:ref={searchInput}
+                    placeholder="Search fields…"
+                    aria-label="Search fields"
+                    class="h-9"
+                />
+            {/if}
             <Command.List class="max-h-80 p-1">
                 <TileFieldOptionList
-                    {showingOptions}
                     groups={grid.groups}
                     {selectedFieldIds}
                     onToggle={(fieldId) =>
                         toggleTileField(collectionId, fieldId, grid.defaultFieldIds)}
-                    onClear={clearFields}
                 />
             </Command.List>
         </Command.Root>
