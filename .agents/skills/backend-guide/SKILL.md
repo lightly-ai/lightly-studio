@@ -95,7 +95,7 @@ See `lightly_studio/MIGRATIONS.md` for full details on Alembic setup, startup be
 
 ### Queries
 
-Do not filter with `NOT IN (subquery)`, for example `col(...).not_in(select(...))`. PostgreSQL cannot plan it as an anti-join, and on a large table it reads the subquery again for each row. Use a correlated `NOT EXISTS`: `~select(...).where(<correlation>).exists()`.
+Follow the PostgreSQL wiki page [Don't Do This](https://wiki.postgresql.org/wiki/Don%27t_Do_This). For example, use `NOT EXISTS`, not [`NOT IN`](https://wiki.postgresql.org/wiki/Don%27t_Do_This#Don.27t_use_NOT_IN).
 
 ## Build and generated artifacts
 
