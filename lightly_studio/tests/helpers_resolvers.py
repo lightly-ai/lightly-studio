@@ -676,3 +676,10 @@ def create_saved_plot(
     )
     session.commit()
     return sample_ids
+
+
+def explain_query(session: Session, query: Any) -> str:
+    """Return the PostgreSQL plan of a query as text. PostgreSQL only."""
+    compiled = query.compile(dialect=session.get_bind().dialect)
+    rows = session.connection().exec_driver_sql(f"EXPLAIN {compiled}", compiled.params)
+    return "\n".join(row[0] for row in rows)

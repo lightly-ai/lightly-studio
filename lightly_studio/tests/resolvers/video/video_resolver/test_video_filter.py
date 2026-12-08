@@ -18,6 +18,7 @@ from tests.helpers_resolvers import (
     create_annotation_label,
     create_annotations,
     create_collection,
+    explain_query,
 )
 from tests.resolvers.video.helpers import VideoStub, create_video, create_video_with_frames
 
@@ -169,6 +170,28 @@ def test_query__annotation_filter__include_unannotated_samples(
         )
         == expected_names
     )
+
+
+@pytest.mark.postgres_only
+def test_query__annotation_filter__include_unannotated_samples__plans_anti_join(
+    db_session: Session,
+) -> None:
+    # NOT IN over the annotation table is never planned as an anti-join, see the
+    # AnnotationsFilter test of the same name.
+    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    video_filter = VideoFilter(
+        frame_annotation_filter=AnnotationsFilter(include_unannotated_samples=True)
+    )
+    query = (
+        select(VideoTable)
+        .join(VideoTable.sample)
+        .where(col(SampleTable.collection_id) == collection.collection_id)
+    )
+
+    plan = explain_query(session=db_session, query=video_filter.apply(query=query))
+
+    assert "Anti Join" in plan
+    assert "SubPlan" not in plan
 
 
 def _filter_video_names(

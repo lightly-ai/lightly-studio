@@ -57,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - BREAKING: Python SDK: The annotations of `sample.annotations` no longer have `annotation_base`, `inner` and `get_object_session()`. Use `annotation.annotation_id` to get the annotation ID, and `annotation.start_time_s` and `annotation.end_time_s` to get the time range of a video annotation.
 
 ### Fixed
+- The "No annotations" class filter no longer hangs on PostgreSQL datasets with many annotations.
 - Leaving edit mode in the detail view resets the tool to the selection tool.
 - In the sampling dialog, you can set the minimum deduplication distance to zero or any positive decimal value, such as 0.0001.
 - The video frame details page has the same spacing and background as the image details page.

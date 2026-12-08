@@ -6,6 +6,7 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import Field
+from sqlalchemy import Exists
 from sqlalchemy.orm import Mapped, aliased
 from sqlmodel import col, or_, select
 from sqlmodel.sql.expression import SelectOfScalar
@@ -87,7 +88,7 @@ class AnnotationsFilter(GridFilterBase, RegionSampleIdsFilter):
         is_matching = sample_id_column.in_(self.select_matching_parent_sample_ids())
         if not self.include_unannotated_samples:
             return query.where(is_matching)
-        is_unannotated = sample_id_column.not_in(self.select_annotated_parent_sample_ids())
+        is_unannotated = ~self.has_annotation_in_sources(parent_sample_id=sample_id_column)
         if not self.has_annotation_predicates():
             return query.where(is_unannotated)
         return query.where(or_(is_matching, is_unannotated))
@@ -105,14 +106,26 @@ class AnnotationsFilter(GridFilterBase, RegionSampleIdsFilter):
         )
         return query.distinct()
 
-    def select_annotated_parent_sample_ids(self) -> SelectOfScalar[UUID]:
-        """Select the parent sample ids of annotations in the selected annotation sources."""
-        query = select(AnnotationBaseTable.parent_sample_id)
-        if not self.collection_ids:
-            return query
-        return query.join(AnnotationBaseTable.sample).where(
-            db_array.in_array(column=col(SampleTable.collection_id), values=self.collection_ids)
+    def has_annotation_in_sources(self, parent_sample_id: Mapped[UUID]) -> Exists:
+        """Whether the parent sample has an annotation in the selected annotation sources.
+
+        The check is a correlated EXISTS, so its negation plans as an anti-join on
+        PostgreSQL. NOT IN over the annotation table never does, and once the ids don't
+        fit in work_mem, PostgreSQL rescans them for every parent sample.
+        """
+        # Aliases keep the subquery from correlating with tables of the outer query.
+        annotation = aliased(AnnotationBaseTable)
+        query = select(annotation.parent_sample_id).where(
+            col(annotation.parent_sample_id) == parent_sample_id
         )
+        if self.collection_ids:
+            annotation_sample = aliased(SampleTable)
+            query = query.join(annotation_sample, annotation.sample).where(
+                db_array.in_array(
+                    column=col(annotation_sample.collection_id), values=self.collection_ids
+                )
+            )
+        return query.exists()
 
     def has_annotation_predicates(self) -> bool:
         """Whether a predicate other than the annotation sources is set."""
