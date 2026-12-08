@@ -90,6 +90,7 @@
     } from '$lib/hooks';
     import { useSelectAll } from '$lib/hooks/useSelectAll/useSelectAll';
     import { isEditableTarget, isSelectAllShortcut } from './selectAllShortcut';
+    import { gridTypeOfRoute } from './gridTypeOfRoute';
     import { shutdownMaskRendererPool } from '$lib/workers/maskRendererPool';
     import { GRID_IMAGE_SEARCH_DROP_EVENT, type GridItemDragData } from '$lib/components/GridItem';
     import { readAnnotationEmbedding } from '$lib/api/lightly_studio_local/sdk.gen';
@@ -296,23 +297,7 @@
         }
     });
     $effect(() => {
-        let nextGridType: GridType | null = null;
-        if (isAnnotations) {
-            nextGridType = 'annotations';
-        } else if (isImages) {
-            nextGridType = 'images';
-        } else if (isCaptions) {
-            nextGridType = 'captions';
-        } else if (isVideoFrames) {
-            nextGridType = 'video_frames';
-        } else if (isVideos) {
-            nextGridType = 'videos';
-        } else if (isGroups) {
-            nextGridType = 'groups';
-        } else if (isPointClouds) {
-            nextGridType = 'mcap_sequences';
-        }
-
+        const nextGridType = gridTypeOfRoute(page.route.id);
         if (!nextGridType) {
             return;
         }

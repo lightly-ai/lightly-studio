@@ -45,6 +45,23 @@ export function useSelectAll(collectionId: string, gridType: GridType) {
 
     let isLoading = false;
 
+    // A lasso is geometry; the backend resolves it to sample ids when fetching /
+    // tagging, so select-all carries the region, not a list. Picks are a list.
+    const getAnnotationFilterWithPlotSelection = () => {
+        const plotRegion = get(annotationPlotRegion);
+        const pickedSampleIds = get(annotationPlotPickedSampleIds);
+        const hasPickedSampleIds = pickedSampleIds.length > 0;
+        if (plotRegion === null && !hasPickedSampleIds) {
+            return get(annotationFilter);
+        }
+        return {
+            ...get(annotationFilter),
+            filter_type: GRID_FILTER_TYPE.annotations,
+            embedding_region: plotRegion ?? undefined,
+            sample_ids: hasPickedSampleIds ? pickedSampleIds : undefined
+        };
+    };
+
     /**
      * Resolve this grid's filter once, returning both the ID fetch and the filter to snapshot. The
      * raw filter is captured synchronously (the `fetchIds` thunk closes over it), so the fetch and
@@ -85,19 +102,7 @@ export function useSelectAll(collectionId: string, gridType: GridType) {
                 };
             }
             case 'annotations': {
-                // A lasso is geometry; the backend resolves it to sample ids when fetching /
-                // tagging, so select-all carries the region, not a list. Picks are a list.
-                const plotRegion = get(annotationPlotRegion);
-                const pickedSampleIds = get(annotationPlotPickedSampleIds);
-                const filter =
-                    plotRegion !== null || pickedSampleIds.length > 0
-                        ? {
-                              ...get(annotationFilter),
-                              filter_type: GRID_FILTER_TYPE.annotations,
-                              embedding_region: plotRegion ?? undefined,
-                              sample_ids: pickedSampleIds.length > 0 ? pickedSampleIds : undefined
-                          }
-                        : get(annotationFilter);
+                const filter = getAnnotationFilterWithPlotSelection();
                 return {
                     snapshotFilter: { ...filter, filter_type: GRID_FILTER_TYPE.annotations },
                     fetchIds: () => fetchSampleIdsForAnnotations(collectionId, filter)
