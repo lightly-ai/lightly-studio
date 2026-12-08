@@ -9,6 +9,7 @@ import httpx
 
 from lightly_studio.core.create_sample import CreateSample
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
+from lightly_studio.core.mcap.matching import MatchFunction
 from lightly_studio.models.dynamic_transform import DynamicTransformCreate
 from lightly_studio.models.image import AddImagesResult, ImageCreate
 from lightly_studio.models.mcap_group_component_definition import (
@@ -110,7 +111,7 @@ class HttpIngestionTransport:
         path: str,
         sync_component: str,
         components: Sequence[McapComponentSpec],
-        max_pairing_diff_ns: int,
+        sync_rule: MatchFunction,
         limit: int | None,
         reference_frame_ids: Sequence[str] | None,
         embed: bool,

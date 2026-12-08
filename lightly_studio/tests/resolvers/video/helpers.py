@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -10,6 +11,7 @@ from PIL import Image as PILImage
 from sqlmodel import Session
 
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.video import VideoCreate, VideoFrameCreate, VideoTable
 from lightly_studio.resolvers import (
     collection_resolver,
@@ -59,6 +61,26 @@ def create_video(session: Session, collection_id: UUID, video: VideoStub) -> Vid
     video_table = video_resolver.get_by_id(session=session, sample_id=sample_ids[0])
     assert video_table is not None
     return video_table
+
+
+def create_video_with_sample_id(
+    session: Session, collection_id: UUID, sample_id: UUID, created_at: datetime
+) -> VideoTable:
+    """Create a video with a fixed sample ID and creation time."""
+    session.add(
+        SampleTable(sample_id=sample_id, collection_id=collection_id, created_at=created_at)
+    )
+    video = VideoTable(
+        sample_id=sample_id,
+        width=640,
+        height=480,
+        fps=30.0,
+        file_name=f"{sample_id}.mp4",
+        file_path_abs=f"/path/to/{sample_id}.mp4",
+    )
+    session.add(video)
+    session.commit()
+    return video
 
 
 def create_videos(

@@ -15,6 +15,18 @@ from lightly_studio.jobs.job_function import JobInput, ProgressCallback
 from lightly_studio.jobs.job_registry import JobDefinition
 
 
+def test_job_definitions() -> None:
+    actions = {name: definition.action for name, definition in job_registry.JOB_DEFINITIONS.items()}
+
+    assert actions == {
+        "compute_typicality": Action.METADATA_WRITE,
+        "compute_similarity": Action.METADATA_WRITE,
+        "sampling": Action.SAMPLING_RUN,
+        "evaluate": Action.EVALUATION_WRITE,
+    }
+    assert all(name == definition.name for name, definition in job_registry.JOB_DEFINITIONS.items())
+
+
 def test_get_job_definition(mocker: MockerFixture) -> None:
     def count(_job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
         return 0

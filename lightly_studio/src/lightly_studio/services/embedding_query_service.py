@@ -1,4 +1,4 @@
-"""Stream the embeddings of the image samples of a collection that match a sample query."""
+"""Stream the embeddings of the samples of a collection that match a sample query."""
 
 from __future__ import annotations
 
@@ -8,23 +8,23 @@ from uuid import UUID
 from lightly_studio.database import db_manager
 from lightly_studio.embed import embedding_arrow, embedding_storage
 from lightly_studio.errors import NotFoundError
-from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample_query import EmbeddingQueryBody
 from lightly_studio.resolvers import collection_resolver
 from lightly_studio.services.sample_services import sample_query_service
 
 
 def stream_embeddings(collection_id: UUID, query: EmbeddingQueryBody) -> Iterator[bytes]:
-    """Get the embeddings of the matching image samples as an Arrow stream.
+    """Get the embeddings of the matching samples as an Arrow stream.
 
-    The function checks the query and reads the sample IDs in one short session before it
-    returns, so a failure raises before the stream starts. The stream has the columns `sample_id`
-    and `vector`, in the order of the query, and one record batch for each database read. Each
-    read uses its own short session. A sample without an embedding of the model is left out.
+    The collection has images, videos or video frames. The function checks the query and reads
+    the sample IDs in one short session before it returns, so a failure raises before the stream
+    starts. The stream has the columns `sample_id` and `vector`, in the order of the query, and
+    one record batch for each database read. Each read uses its own short session. A sample
+    without an embedding of the model is left out.
 
     Raises:
         NotFoundError: If the collection does not exist.
-        ValueError: If the collection is not an image collection.
+        ValueError: If the collection has samples of another type.
         EmbeddingModelNotFoundError: If the collection has no such embedding model.
         QueryExprError: If the filter or the sort uses an unknown field.
     """
@@ -32,15 +32,17 @@ def stream_embeddings(collection_id: UUID, query: EmbeddingQueryBody) -> Iterato
         collection = collection_resolver.get_by_id(session=session, collection_id=collection_id)
         if collection is None:
             raise NotFoundError(f"Collection with ID {collection_id} not found.")
-        if collection.sample_type != SampleType.IMAGE:
-            raise ValueError("The embedding query supports only image collections.")
+        sample_ids = sample_query_service.get_sample_ids(
+            session=session,
+            collection_id=collection_id,
+            sample_type=collection.sample_type,
+            request=query.request,
+            limit=query.limit,
+        )
         embedding_model = embedding_storage.get_embedding_model(
             session=session,
             collection_id=collection_id,
             embedding_model_name=query.embedding_model_name,
-        )
-        sample_ids = sample_query_service.get_sample_ids(
-            session=session, collection_id=collection_id, request=query.request, limit=query.limit
         )
         # The model is detached and expired after the session closes.
         embedding_model_id = embedding_model.embedding_model_id

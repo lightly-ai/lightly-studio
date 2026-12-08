@@ -42,12 +42,14 @@ const STROKE_ALPHA = 1;
 const FILL_ALPHA = 0.4;
 const DISABLED_ALPHA = 0.1;
 
+export type AnnotationHighlight = 'active' | 'disabled' | 'auto';
+
 interface AnnotationColorSettings {
     colorBySource: boolean;
     collectionIdToName: Record<string, string>;
     customLabelColors: Record<string, CustomColor>;
     customSourceColors: Record<string, CustomColor>;
-    highlight: 'active' | 'disabled' | 'auto';
+    highlight: AnnotationHighlight;
 }
 
 /** The colors of an annotation: by its source or by its class, a custom color first. */
@@ -79,7 +81,7 @@ export const getAnnotationColors = (
     };
 };
 
-const getHighlightedFill = (fill: string, highlight: AnnotationColorSettings['highlight']) => {
+const getHighlightedFill = (fill: string, highlight: AnnotationHighlight) => {
     if (highlight === 'disabled') return withAlpha(fill, DISABLED_ALPHA);
     if (highlight === 'active') return withAlpha(fill, 0);
     return fill;

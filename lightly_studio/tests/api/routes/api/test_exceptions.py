@@ -15,11 +15,16 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_CONFLICT,
     HTTP_STATUS_INTERNAL_SERVER_ERROR,
     HTTP_STATUS_NOT_FOUND,
+    HTTP_STATUS_NOT_IMPLEMENTED,
     HTTP_STATUS_UNAUTHORIZED,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
 from lightly_studio.core.mcap.errors import McapAccessError
-from lightly_studio.errors import NotFoundError, UnauthenticatedError
+from lightly_studio.errors import (
+    EvaluationTaskTypeNotSupportedError,
+    NotFoundError,
+    UnauthenticatedError,
+)
 
 
 @pytest.fixture
@@ -132,6 +137,21 @@ def test_register_exception_handlers__value_error_handler(
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
     assert response.json() == {"error": msg}
+
+
+def test_register_exception_handlers__evaluation_task_type_not_supported_error_handler(
+    app_with_exception_handlers: FastAPI, client: TestClient
+) -> None:
+    path = "/test-evaluation-task-type-not-supported-error"
+
+    @app_with_exception_handlers.get(path)
+    async def test_evaluation_task_type_not_supported_error() -> None:
+        raise EvaluationTaskTypeNotSupportedError("No confusion matrix.")
+
+    response = client.get(path)
+
+    assert response.status_code == HTTP_STATUS_NOT_IMPLEMENTED
+    assert response.json() == {"error": "No confusion matrix."}
 
 
 def test_register_exception_handlers__request_validation_error_handler_reports_error(
