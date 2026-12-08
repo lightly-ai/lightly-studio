@@ -1,6 +1,6 @@
 ---
 name: tutorials
-description: Read before writing, editing, or reviewing a tutorial in lightly_studio/docs/docs/tutorials. Gives what makes a LightlyStudio tutorial good, the page structure, voice, code and media rules, how to register the page, and a review checklist.
+description: Read before writing, editing, or reviewing a tutorial in lightly_studio/docs/docs/tutorials. Gives what makes a LightlyStudio tutorial good, the page structure, voice, code and media rules, and how to register the page.
 ---
 
 # Tutorials
@@ -15,11 +15,9 @@ A tutorial is not a reference. Do not explain every option of a feature. Link to
 The real goal is that the reader runs the same workflow on their own data after the tutorial.
 Write every step so that it is clear which parts are specific to the example dataset.
 
-Also load the [glossary](../glossary/SKILL.md) skill. A tutorial names many user-facing concepts.
-
 ## Rules
 
-A tutorial PR must follow these rules.
+A tutorial PR must follow these rules. A reviewer blocks the PR when one fails.
 
 - **Measurable payoff.** The H1 promises one outcome. The Conclusion states the result that the
   reader now has, in concrete terms: an exported file, a curated subset, a measurement. If the
@@ -32,23 +30,16 @@ A tutorial PR must follow these rules.
 - **Safe to run again.** A reader runs the scripts more than one time.
     - A download skips the work that is already done. Write a marker file after the extraction
       completes, not before.
-    - Load the dataset in one of two ways. `load_or_create` keeps the earlier work.
-      `ls.db_manager.connect(cleanup_existing=True)` and then `create` starts from an empty
-      database. A comment above `cleanup_existing` says that it deletes all LightlyStudio data
-      in the database. By default that is the local DuckDB file. If
-      `LIGHTLY_STUDIO_DATABASE_URL` points to PostgreSQL, it drops all LightlyStudio tables
-      there.
+    - Use `load_or_create`, or `cleanup_existing=True` with a comment above it that says it
+      deletes all data.
     - Do not call `create(name=...)` alone. It fails when the reader runs the script again.
     - Adding annotations or captions to samples that already exist adds them again on each
       run. `add_tag` is safe to run again. For a script that is not safe to run again, make it
       check first, or add `!!! warning "Run this script one time only"` with a reset path: run
       the tutorial again from the ingest step, with `cleanup_existing=True`.
-- **Captioned media.** Each image and video is a `<figure>` with a `figcaption`. An image also
-  has alt text that says what it shows. A video has no alt text, so its caption and its
-  `aria-label` say what it shows. The caption also says what the reader must look at.
-- **Registration.** The page is in `tutorials/index.md` and in both tutorial lists of
-  `mkdocs.yml`. The H1 and the index card use the same title. The nav entry is
-  `Tutorial N: <the same title>`.
+- **Captioned media.** Each image and video uses a template from [Media](#media), with every
+  placeholder filled in.
+- **Registration.** The page is registered as in [Register the page](#register-the-page).
 
 ## Page structure
 
@@ -164,7 +155,7 @@ Video, for GUI actions that are hard to describe in text:
   <video autoplay loop muted playsinline controls aria-label="<What the video shows>" style="width: 100%; border-radius: 6px;">
     <source src="https://storage.googleapis.com/lightly-public/studio/tutorials/<slug>/<name>.mp4" type="video/mp4">
   </video>
-  <figcaption><What the video shows.></figcaption>
+  <figcaption><What the video shows, and what the reader must look at.></figcaption>
 </figure>
 ```
 
@@ -175,20 +166,13 @@ Write GUI labels in bold, exactly as the GUI shows them: **Menu → Export**.
 Give each admonition a title that states its point, for example `!!! warning "Run this script
 one time only"`.
 
-| Type | Use for |
-|---|---|
-| `!!! note` | Context that helps the reader understand a step |
-| `!!! tip` | A shortcut or a faster path |
-| `!!! warning` | A mistake that loses work or gives a wrong result |
-| `??? info` | An optional deep dive, collapsed by default |
-
 ## Register the page
 
 1. Save the page as `lightly_studio/docs/docs/tutorials/<slug>.md`.
-2. Add a card to `tutorials/index.md` under the matching category, with the title, the hero
-   image, and a one-sentence summary.
+2. Add a card to `tutorials/index.md` under the matching category, with the H1 as the title,
+   the hero image, and a one-sentence summary.
 3. In `lightly_studio/docs/mkdocs.yml`, add the page in two places:
-    - the `nav:` section `Tutorials:`, as `"Tutorial N: <Title>": tutorials/<slug>.md`;
+    - the `nav:` section `Tutorials:`, as `"Tutorial N: <H1>": tutorials/<slug>.md`;
     - the `llmstxt` plugin `sections:` list, under `Tutorials:`.
 4. Use relative links to other pages, for example `../workflows/embeddings.md`.
 
@@ -218,29 +202,3 @@ Checkpoint:
 >
 > Good: Click **Embed** to open the embedding plot. Each point is one image.
 > `!!! note "No Embed tab?"` The tab only appears when the dataset has embeddings. …
-
-## Review checklist
-
-Rules. Block the PR if one fails:
-
-- [ ] The H1 promises one outcome, and the Conclusion states the concrete result.
-- [ ] The text uses "you", never "we", and the glossary terms.
-- [ ] Each Python block is a complete file with `title=`, or the text says where it goes.
-- [ ] Downloads and dataset loading are safe to run again: `load_or_create`, or
-      `cleanup_existing=True` with a warning comment.
-- [ ] Scripts that are not safe to run again check first, or warn to run one time only and
-      give a reset path from the ingest step.
-- [ ] Each image and video is a `<figure>`. Its `figcaption` says what the reader must look
-      at. Images have alt text. Videos have an `aria-label` that says what they show.
-- [ ] The page is in `index.md` and in both `mkdocs.yml` lists. The nav entry is
-      `Tutorial N:` plus the same title.
-
-Recommendations. Comment if one is missing:
-
-- [ ] The dataset is public and quick to get, and has real problems to find.
-- [ ] The reader sees the GUI by about Step 2.
-- [ ] Each step says what the reader must see.
-- [ ] There is a "Use it on your own data" section.
-- [ ] Data changes use the SDK. GUI steps have media. The LightlyStudio version is stated.
-- [ ] Scripts longer than about 60 lines are in `examples/`.
-- [ ] The tutorial has 5 to 9 steps, and side topics are collapsed or linked.
