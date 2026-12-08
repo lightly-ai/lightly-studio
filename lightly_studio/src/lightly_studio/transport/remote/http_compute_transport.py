@@ -11,6 +11,7 @@ from pydantic import BaseModel, JsonValue, TypeAdapter
 from lightly_studio.models.compute_job import (
     ComputeSimilarityBody,
     ComputeTypicalityBody,
+    EvaluateBody,
     SamplingBody,
 )
 from lightly_studio.models.evaluation_confusion_matrix import ConfusionMatrix
@@ -101,8 +102,18 @@ class HttpComputeTransport:
         limit: int | None,
         task: EvaluationTask,
     ) -> EvaluationResult:
-        """Create an evaluation run. Not supported over HTTP yet."""
-        raise NotImplementedError("Evaluation over HTTP is not supported yet.")
+        """Create an evaluation run on the matching image samples and store its metrics.
+
+        Raises:
+            ValueError: If the collection is not an image collection, or the task or the query
+                is not valid.
+            JobFailedError: If the job fails for a different reason.
+        """
+        result = self._run_job(
+            path=f"/collections/{collection_id}/evaluation_runs",
+            body=EvaluateBody(request=request, limit=limit, task=task),
+        )
+        return EvaluationResult.model_validate(result)
 
     def list_evaluation_runs(self, collection_id: UUID) -> list[EvaluationRunView]:
         """List the evaluation runs. Not supported over HTTP yet."""

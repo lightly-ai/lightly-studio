@@ -110,6 +110,7 @@ class ComputeTransport(Protocol):
         Raises:
             ValueError: If the collection does not exist or is not an image collection, or an
                 annotation source is not valid for the task.
+            JobFailedError: If the background job of a remote transport fails.
         """
 
     def list_evaluation_runs(self, collection_id: UUID) -> list[EvaluationRunView]:

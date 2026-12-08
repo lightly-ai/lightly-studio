@@ -1,4 +1,4 @@
-"""Background jobs that compute metadata and sample.
+"""Background jobs that compute metadata, sample and evaluate.
 
 The input of each job is the body of its v1 route with the key `collection_id` added.
 """
@@ -14,13 +14,15 @@ from lightly_studio.jobs.job_function import JobInput, ProgressCallback
 from lightly_studio.models.compute_job import (
     ComputeSimilarityBody,
     ComputeTypicalityBody,
+    EvaluateBody,
     SamplingBody,
 )
-from lightly_studio.services import compute_metadata_service, sampling_service
+from lightly_studio.services import compute_metadata_service, evaluation_service, sampling_service
 
 COMPUTE_TYPICALITY = "compute_typicality"
 COMPUTE_SIMILARITY = "compute_similarity"
 SAMPLING = "sampling"
+EVALUATE = "evaluate"
 
 
 def compute_typicality(job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
@@ -78,6 +80,29 @@ def sampling(job_input: JobInput, _report_progress: ProgressCallback) -> JsonVal
             session=session, config=body.config, request=body.request, limit=body.limit
         )
     return None
+
+
+def evaluate(job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
+    """Create an evaluation run on the matching image samples and store its metrics.
+
+    Returns:
+        The JSON form of the `EvaluationResult` of the run.
+
+    Raises:
+        ValueError: If the collection is not an image collection, or an annotation source
+            is not valid for the task.
+        QueryExprError: If the filter or the sort uses an unknown field.
+    """
+    body = EvaluateBody.model_validate(job_input)
+    with db_manager.session() as session:
+        result = evaluation_service.evaluate_matching_images(
+            session=session,
+            collection_id=_collection_id(job_input=job_input),
+            request=body.request,
+            limit=body.limit,
+            task=body.task,
+        )
+    return result.model_dump(mode="json")
 
 
 def _collection_id(job_input: JobInput) -> UUID:

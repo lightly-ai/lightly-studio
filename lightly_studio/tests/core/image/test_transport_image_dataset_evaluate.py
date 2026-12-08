@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from pytest_mock import MockerFixture
-from sqlmodel import select
+from sqlmodel import Session, select
 
 from lightly_studio.core.dataset_query import ImageSampleField, OrderByField
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
@@ -30,7 +30,7 @@ from lightly_studio.models.query_expr import (
 )
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.sample_query import SampleQueryRequest
-from lightly_studio.resolvers import evaluation_sample_metric_resolver
+from lightly_studio.resolvers import evaluation_run_resolver, evaluation_sample_metric_resolver
 from lightly_studio.transport import active_transport
 from lightly_studio.transport.local.local_compute_transport import LocalComputeTransport
 from tests.api.routes.api.evaluation import helpers as evaluation_helpers
@@ -44,11 +44,7 @@ class TestTransportImageDatasetEvaluate:
         dataset = ImageDataset.create(name="test_dataset")
         query = dataset.match(ImageSampleField.width > 10)
         transport = mocker.patch.object(active_transport, "get_transport").return_value
-        evaluate = TransportImageDatasetEvaluate(
-            session=db_manager.persistent_session(),
-            collection_id=dataset.collection_id,
-            query=query,
-        )
+        evaluate = TransportImageDatasetEvaluate(collection_id=dataset.collection_id, query=query)
 
         result = evaluate.object_detection(
             name="run",
@@ -80,6 +76,27 @@ class TestTransportImageDatasetEvaluate:
         assert result == transport.compute.evaluate.return_value
         assert "sample_ids" not in vars(evaluate)
 
+    @pytest.mark.usefixtures("both_transports")
+    def test_object_detection__both_transports(self, db_session: Session) -> None:
+        collection = evaluation_helpers.create_dataset_with_annotations(
+            db_session=db_session, image_widths=(10, 20)
+        )
+        dataset = ImageDataset.load(name=collection.name)
+        query = dataset.match(ImageSampleField.width > 15)
+
+        result = dataset.evaluate(query=query).object_detection(
+            name="run", gt_annotation_source="gt", pred_annotation_source="pred"
+        )
+
+        assert result.sample_count == 1
+        assert result.gt_annotation_count == 1
+        assert result.pred_annotation_count == 1
+        run = evaluation_run_resolver.get_by_id(
+            session=db_session, evaluation_id=result.evaluation_run_id
+        )
+        assert run is not None
+        assert run.name == "run"
+
     def test_object_detection__ordered_and_sliced_query(self, mocker: MockerFixture) -> None:
         session = db_manager.persistent_session()
         collection = evaluation_helpers.create_dataset_with_annotations(
@@ -90,7 +107,7 @@ class TestTransportImageDatasetEvaluate:
         transport_evaluate = mocker.spy(LocalComputeTransport, "evaluate")
 
         result = TransportImageDatasetEvaluate(
-            session=session, collection_id=collection.collection_id, query=query
+            collection_id=collection.collection_id, query=query
         ).object_detection(name="run", gt_annotation_source="gt", pred_annotation_source="pred")
 
         metrics = evaluation_sample_metric_resolver.get_all_by_evaluation_run_id(
@@ -120,7 +137,6 @@ class TestTransportImageDatasetEvaluate:
         evaluate_locally = mocker.patch.object(ImageDatasetEvaluate, method_name)
         transport_evaluate = mocker.spy(LocalComputeTransport, "evaluate")
         evaluate = TransportImageDatasetEvaluate(
-            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             query=dataset.query().filter_by_sample_ids(select(SampleTable.sample_id)),
         )
@@ -169,9 +185,7 @@ class TestTransportImageDatasetEvaluate:
         dataset = ImageDataset.create(name="test_dataset")
         transport = mocker.patch.object(active_transport, "get_transport").return_value
         evaluate = TransportImageDatasetEvaluate(
-            session=db_manager.persistent_session(),
-            collection_id=dataset.collection_id,
-            query=dataset.query(),
+            collection_id=dataset.collection_id, query=dataset.query()
         )
 
         result = read(evaluate)

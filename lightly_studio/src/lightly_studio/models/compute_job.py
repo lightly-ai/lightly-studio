@@ -10,6 +10,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from lightly_studio.errors import CollectionMismatchError
+from lightly_studio.models.evaluation_task import EvaluationTask
 from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.sampling.sampling_config import SamplingConfig
 
@@ -64,3 +65,18 @@ class SamplingBody(BaseModel):
             raise CollectionMismatchError(
                 "The sampling config must have the collection of the path."
             )
+
+
+class EvaluateBody(BaseModel):
+    """The body of a request to create an evaluation run on the matching image samples.
+
+    Attributes:
+        request: The filter, the sort and the offset of the samples to evaluate. The `cursor`
+            and the `limit` of the request are not used.
+        limit: The maximum number of samples to evaluate. None uses all.
+        task: The evaluation run to create.
+    """
+
+    request: SampleQueryRequest
+    limit: int | None = Field(default=None, ge=0)
+    task: EvaluationTask

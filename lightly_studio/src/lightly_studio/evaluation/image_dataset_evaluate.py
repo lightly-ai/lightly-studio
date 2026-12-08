@@ -443,11 +443,10 @@ class ImageDatasetEvaluate:
             ValueError: If the same annotation source is used for both ground
                 truth and predictions.
         """
-        if gt_annotation_source == pred_annotation_source:
-            raise ValueError(
-                "Ground truth and prediction annotation sources must be different, "
-                f"got {gt_annotation_source!r} for both."
-            )
+        validators.validate_different_annotation_sources(
+            gt_annotation_source=gt_annotation_source,
+            pred_annotation_source=pred_annotation_source,
+        )
         gt_collection_id = validators.resolve_and_validate_collection(
             session=self.session,
             collection_id=self.collection_id,

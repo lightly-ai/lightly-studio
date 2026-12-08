@@ -49,6 +49,11 @@ JOB_DEFINITIONS: dict[str, JobDefinition] = {
             action=Action.SAMPLING_RUN,
             function=compute_jobs.sampling,
         ),
+        JobDefinition(
+            name=compute_jobs.EVALUATE,
+            action=Action.EVALUATION_WRITE,
+            function=compute_jobs.evaluate,
+        ),
     )
 }
 
