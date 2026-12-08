@@ -30,7 +30,8 @@ describe('fetchSampleIdsForMcapSequences', () => {
         expect(sampleIds).toEqual(['s1', 's2']);
         expect(getMcapSequenceSampleIds).toHaveBeenCalledWith({
             path: { collection_id: 'collection-1' },
-            body: { filter }
+            body: { filter },
+            throwOnError: true
         });
     });
 

@@ -7,7 +7,9 @@ export async function fetchSampleIdsForMcapSequences(
 ): Promise<string[]> {
     const { data } = await getMcapSequenceSampleIds({
         path: { collection_id: collectionId },
-        body: { filter }
+        body: { filter },
+        // A failed request must reach the error toast, not select no sequences.
+        throwOnError: true
     });
     return data ?? [];
 }
