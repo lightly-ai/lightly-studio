@@ -16,6 +16,7 @@
     import Bot from '@lucide/svelte/icons/bot';
     import Layers3 from '@lucide/svelte/icons/layers-3';
     import ScanEye from '@lucide/svelte/icons/scan-eye';
+    import Pentagon from '@lucide/svelte/icons/pentagon';
     import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
     import { VectorSquareIcon } from '$lib/components/VectorSquareIcon';
     import { useAssistedLabelingStatus } from '$lib/hooks/useAssistedLabelingStatus';
@@ -41,11 +42,14 @@
     const {
         collectionId,
         showSegmentationTool = true,
-        isPending = false
+        isPending = false,
+        isPolygonSelected = false
     }: {
         collectionId: string;
         showSegmentationTool?: boolean;
         isPending?: boolean;
+        /** Whether the selected annotation is a polygon, which the Polygon tool keeps. */
+        isPolygonSelected?: boolean;
     } = $props();
 
     const { settingsStore } = useSettings();
@@ -87,6 +91,7 @@
     );
     const CREATE_TOOLS: ToolbarStatus[] = [
         'bounding-box',
+        'polygon',
         'brush',
         'slic',
         'smart-select',
@@ -115,6 +120,15 @@
             label: 'Bounding Box Tool',
             icon: VectorSquareIcon,
             shortcut: $settingsStore.key_toolbar_bounding_box,
+            action: 'draw',
+            visible: !annotationLabelContext.isOnAnnotationDetailsView,
+            disabledReason: createToolDisabledReason
+        },
+        {
+            id: 'polygon',
+            label: 'Polygon tool',
+            icon: Pentagon,
+            shortcut: $settingsStore.key_toolbar_polygon,
             action: 'draw',
             visible: !annotationLabelContext.isOnAnnotationDetailsView,
             disabledReason: createToolDisabledReason
@@ -200,7 +214,20 @@
         setIsErasing(false);
     };
 
-    const applyDrawingTool = (status: 'bounding-box' | 'brush' | 'slic') => {
+    type DrawingToolStatus = 'bounding-box' | 'brush' | 'slic';
+
+    const isDrawingToolStatus = (status: ToolbarStatus): status is DrawingToolStatus =>
+        status === 'bounding-box' || status === 'brush' || status === 'slic';
+
+    const keepsSelectionOnCursor = (isPanEndToCursor: boolean) =>
+        annotationLabelContext.isOnAnnotationDetailsView || isPanEndToCursor;
+
+    const applyCursorTool = () => {
+        resetDrawing();
+        setBrushMode('brush');
+    };
+
+    const applyDrawingTool = (status: DrawingToolStatus) => {
         setLastCreatedAnnotationId(null);
         if (status === 'brush') {
             setAnnotationType(AnnotationType.SEGMENTATION_MASK);
@@ -231,14 +258,10 @@
         const isPanEndToCursor = previousStatus === 'drag' && statusBeforeDrag === 'cursor';
         if (status === 'drag' && previousStatus !== 'drag') statusBeforeDrag = previousStatus;
         previousStatus = status;
-        // Reset annotation label and type when switching to cursor tool
         if (status === 'cursor') {
-            const keepsSelection =
-                annotationLabelContext.isOnAnnotationDetailsView || isPanEndToCursor;
-            if (!keepsSelection) setAnnotationId(null);
-            resetDrawing();
-            setBrushMode('brush');
-        } else if (status === 'bounding-box' || status === 'brush' || status === 'slic') {
+            if (!keepsSelectionOnCursor(isPanEndToCursor)) setAnnotationId(null);
+            applyCursorTool();
+        } else if (isDrawingToolStatus(status)) {
             applyDrawingTool(status);
         } else if (status === 'drag') {
             setAnnotationType(null);
@@ -253,6 +276,13 @@
         setStatus('bounding-box');
         setAnnotationType(AnnotationType.OBJECT_DETECTION);
         setAnnotationId(null);
+        setLastCreatedAnnotationId(null);
+    };
+
+    const activatePolygon = () => {
+        setStatus('polygon');
+        setAnnotationType(AnnotationType.POLYGON);
+        if (!isPolygonSelected) setAnnotationId(null);
         setLastCreatedAnnotationId(null);
     };
 
@@ -299,6 +329,9 @@
                 break;
             case 'bounding-box':
                 activateBoundingBox();
+                break;
+            case 'polygon':
+                activatePolygon();
                 break;
             case 'brush':
                 activateBrush();

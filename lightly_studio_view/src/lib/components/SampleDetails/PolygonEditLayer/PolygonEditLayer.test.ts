@@ -7,10 +7,20 @@ import { usePolygonSelection } from '$lib/hooks';
 import { getColorByLabel, type PolygonParts } from '$lib/utils';
 import PolygonEditLayer from './PolygonEditLayer.svelte';
 
-const setIsMovingAnnotation = vi.hoisted(() => vi.fn());
+const { setIsMovingAnnotation, deleteWithUndo } = vi.hoisted(() => ({
+    setIsMovingAnnotation: vi.fn(),
+    deleteWithUndo: vi.fn()
+}));
 
 vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
-    useAnnotationLabelContext: () => ({ setIsMovingAnnotation })
+    useAnnotationLabelContext: () => ({
+        context: { annotationId: null },
+        setIsMovingAnnotation,
+        setAnnotationId: vi.fn()
+    })
+}));
+vi.mock('$lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte', () => ({
+    useDeleteAnnotationWithUndo: () => ({ deleteWithUndo })
 }));
 
 const SQUARE: PolygonParts[number] = [
@@ -35,6 +45,7 @@ const createAnnotation = (parts: PolygonParts) =>
 
 const createProps = (parts: PolygonParts = [SQUARE, TRIANGLE]) => ({
     annotation: createAnnotation(parts),
+    collectionId: 'images',
     scale: 1,
     bounds: { width: 100, height: 100 },
     colorStroke: 'rgb(1, 2, 3)',
@@ -70,12 +81,16 @@ const touch = (type: string, target: EventTarget, clientX: number, clientY: numb
 
 const getFills = () => screen.getAllByTestId('polygon-part-fill');
 const getHandles = () => screen.getAllByTestId('polygon-vertex-handle');
+const getEdges = () => screen.getAllByTestId('polygon-edge-split-target');
+const keyDown = (key: string, options: KeyboardEventInit = {}) =>
+    new KeyboardEvent('keydown', { key, cancelable: true, ...options });
 const { selection, set, clear } = usePolygonSelection();
 
 describe('PolygonEditLayer', () => {
     beforeEach(() => {
         clear();
         setIsMovingAnnotation.mockClear();
+        deleteWithUndo.mockClear();
         // jsdom does not implement SVG text measurements used to size the annotation label.
         Object.defineProperty(SVGElement.prototype, 'getBBox', {
             configurable: true,
@@ -284,7 +299,7 @@ describe('PolygonEditLayer', () => {
     it('the layer ignores pointer input while isInteractive is false', () => {
         render(PolygonEditLayer, { ...createProps(), isInteractive: false });
 
-        for (const element of [...getFills(), ...getHandles()]) {
+        for (const element of [...getFills(), ...getHandles(), ...getEdges()]) {
             expect(element).toHaveAttribute('pointer-events', 'none');
         }
     });
@@ -324,5 +339,76 @@ describe('PolygonEditLayer', () => {
 
         await vi.waitFor(() => expect(label()).toHaveAttribute('transform', 'translate(20, 15)'));
         mouse('mouseup', window, 30, 25);
+    });
+
+    it('dragging the split point of an edge saves one inserted vertex and selects it', async () => {
+        const props = createProps();
+        render(PolygonEditLayer, props);
+
+        mouse('mousedown', getEdges()[0], 20, 12);
+        mouse('mousemove', window, 20, 5);
+        mouse('mouseup', window, 20, 5);
+
+        expect(props.save).toHaveBeenCalledOnce();
+        expect(props.save).toHaveBeenCalledWith({
+            annotationId: 'polygon-1',
+            previous: [SQUARE, TRIANGLE],
+            next: [[[10, 10], [20, 5], ...SQUARE.slice(1)], TRIANGLE],
+            edit: 'insert_vertex'
+        });
+        const inserted = { level: 'vertex', partIndex: 0, vertexIndex: 1, fromPart: false };
+        await vi.waitFor(() => expect(get(selection)?.selection).toEqual(inserted));
+    });
+
+    it('a click on an edge saves the vertex at the split point and selects it', async () => {
+        const props = createProps();
+        render(PolygonEditLayer, props);
+
+        mouse('mousedown', getEdges()[0], 20, 12);
+        mouse('mouseup', window, 20, 12);
+
+        expect(props.save).toHaveBeenCalledOnce();
+        expect(props.save).toHaveBeenCalledWith({
+            annotationId: 'polygon-1',
+            previous: [SQUARE, TRIANGLE],
+            next: [[[10, 10], [20, 10], ...SQUARE.slice(1)], TRIANGLE],
+            edit: 'insert_vertex'
+        });
+        const inserted = { level: 'vertex', partIndex: 0, vertexIndex: 1, fromPart: false };
+        await vi.waitFor(() => expect(get(selection)?.selection).toEqual(inserted));
+    });
+
+    it('shows the edges of the selected part only', () => {
+        set('polygon-1', { level: 'part', partIndex: 1 });
+        render(PolygonEditLayer, createProps());
+
+        expect(getEdges()).toHaveLength(3);
+    });
+
+    it('Delete on a selected vertex of a larger part keeps its part selected', () => {
+        set('polygon-1', { level: 'vertex', partIndex: 0, vertexIndex: 1, fromPart: false });
+        const props = createProps();
+        const { component } = render(PolygonEditLayer, props);
+
+        component.handleKeyDown(keyDown('Backspace'));
+
+        expect(props.save).toHaveBeenCalledWith(
+            expect.objectContaining({
+                next: [[SQUARE[0], SQUARE[2], SQUARE[3]], TRIANGLE],
+                edit: 'delete_vertex'
+            })
+        );
+        expect(get(selection)?.selection).toEqual({ level: 'part', partIndex: 0 });
+    });
+
+    it('Delete at the annotation level deletes the annotation with the refetch prop', () => {
+        const props = createProps();
+        const { component } = render(PolygonEditLayer, props);
+
+        expect(component.handleKeyDown(keyDown('Delete'))).toBe(true);
+
+        expect(deleteWithUndo).toHaveBeenCalledWith(props.annotation, expect.any(Function));
+        deleteWithUndo.mock.lastCall?.[1]();
+        expect(props.refetch).toHaveBeenCalledOnce();
     });
 });

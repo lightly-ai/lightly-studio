@@ -18,6 +18,8 @@ interface UsePolygonEditSelectionParams {
 
 interface UsePolygonEditSelectionReturn {
     readonly selection: PolygonSelection;
+    /** Sets the selection that follows an edit. */
+    select: (selection: PolygonSelection) => void;
     selectPart: (partIndex: number) => void;
     selectVertex: (partIndex: number, vertexIndex: number) => void;
 }
@@ -53,6 +55,10 @@ export function usePolygonEditSelection({
     return {
         get selection() {
             return selection;
+        },
+        select: (next) => {
+            if (isDestroyed) return;
+            set(getAnnotationId(), next);
         },
         selectPart: (partIndex) => {
             if (isDestroyed) return;

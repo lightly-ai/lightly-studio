@@ -24,8 +24,9 @@ def get_all(
     dataset_id: UUID,
     sequence_id: UUID,
     annotation_source_id: UUID | None = None,
+    object_track_id: UUID | None = None,
 ) -> SequenceTrackListView:
-    """Return tracked cuboids in a sequence, optionally limited to one source."""
+    """Return tracked cuboids in a sequence, optionally limited to one source and one track."""
     statement = (
         select(
             ObjectTrackTable,
@@ -68,6 +69,8 @@ def get_all(
     )
     if annotation_source_id is not None:
         statement = statement.where(col(SampleTable.collection_id) == annotation_source_id)
+    if object_track_id is not None:
+        statement = statement.where(col(ObjectTrackTable.object_track_id) == object_track_id)
 
     tracks: dict[tuple[UUID, UUID], SequenceTrackView] = {}
     for (

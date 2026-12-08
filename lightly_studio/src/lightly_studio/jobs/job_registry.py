@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pydantic import ConfigDict, JsonValue, TypeAdapter
 
 from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.jobs import compute_jobs
 from lightly_studio.jobs.job_function import JobFunction, JobInput
 
 _JOB_INPUT_ADAPTER: TypeAdapter[JobInput] = TypeAdapter(
@@ -30,7 +31,31 @@ class JobDefinition:
     function: JobFunction
 
 
-JOB_DEFINITIONS: dict[str, JobDefinition] = {}
+JOB_DEFINITIONS: dict[str, JobDefinition] = {
+    definition.name: definition
+    for definition in (
+        JobDefinition(
+            name=compute_jobs.COMPUTE_TYPICALITY,
+            action=Action.METADATA_WRITE,
+            function=compute_jobs.compute_typicality,
+        ),
+        JobDefinition(
+            name=compute_jobs.COMPUTE_SIMILARITY,
+            action=Action.METADATA_WRITE,
+            function=compute_jobs.compute_similarity,
+        ),
+        JobDefinition(
+            name=compute_jobs.SAMPLING,
+            action=Action.SAMPLING_RUN,
+            function=compute_jobs.sampling,
+        ),
+        JobDefinition(
+            name=compute_jobs.EVALUATE,
+            action=Action.EVALUATION_WRITE,
+            function=compute_jobs.evaluate,
+        ),
+    )
+}
 
 
 def get_job_definition(job_name: str) -> JobDefinition:
