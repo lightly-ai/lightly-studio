@@ -22,11 +22,11 @@
     import {
         isAnnotationSourceBlocked,
         usePendingBoxClass,
+        usePendingShapes,
         usePostHog,
         useStickyClassName
     } from '$lib/hooks';
-    import { createLabelIdLookup } from './createLabelIdLookup';
-    import { usePendingBbox } from './usePendingBbox';
+    import { createLabelIdLookup } from '$lib/services';
 
     type D3Event = D3DragEvent<SVGRectElement, unknown, unknown>;
 
@@ -59,8 +59,8 @@
     let temporaryBbox = $state<BoundingBox | null>(null);
     let shouldDisableInteraction = $state(false);
     let drawStartFired = false;
-    const pendingBbox = usePendingBbox();
-    const pendingBoxes = pendingBbox.boxes;
+    const pendingBbox = usePendingShapes<BoundingBox>();
+    const pendingBoxes = pendingBbox.shapes;
     const { trackEvent } = usePostHog();
     const labels = useAnnotationLabels(() => ({ collectionId }));
 
@@ -160,7 +160,7 @@
 
                 // Only create annotation if the rectangle has meaningful size in both dimensions
                 if (drawn.width > BOX_MIN_SIZE_PX && drawn.height > BOX_MIN_SIZE_PX) {
-                    createObjectDetectionAnnotation(drawn, pendingBbox.start(drawn));
+                    createObjectDetectionAnnotation(drawn, pendingBbox.start({ ...drawn }));
                 }
             });
 
@@ -374,7 +374,7 @@
 {/if}
 {#each $pendingBoxes as pending (pending.token)}
     <ResizableRectangle
-        bbox={pending.bbox}
+        bbox={pending.shape}
         colorStroke={drawerStrokeColor}
         colorFill="rgba(0, 123, 255, 0.1)"
         opacity={0.8}
