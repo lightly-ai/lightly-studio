@@ -112,7 +112,10 @@ const countClasses = (annotations: ImageView['annotations']): [string, number][]
 
 /** Whether the classes of a source show as class chips: a ticked source shows them itself. */
 const showsClassChipsOf =
-    ({ isSourceVisible, tickedSourceIds }: FieldChipsContext) =>
+    ({
+        isSourceVisible,
+        tickedSourceIds
+    }: Pick<FieldChipsContext, 'isSourceVisible' | 'tickedSourceIds'>) =>
     (sourceId: string): boolean =>
         isSourceVisible(sourceId) && !tickedSourceIds.has(sourceId);
 
