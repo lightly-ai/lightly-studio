@@ -59,10 +59,10 @@
             <TileFieldChip {chip} {size} />
         {/each}
         {#if hiddenChips.length > 0}
-            <!-- Takes the pointer and the keyboard focus for the tooltip only. Clicks and drags reach the tile. -->
             {#snippet hiddenChipLines()}
                 <HiddenChipLines chips={hiddenChips} />
             {/snippet}
+            <!-- Takes the pointer and the keyboard focus for the tooltip only. Clicks and drags reach the tile. -->
             <Tooltip
                 content={hiddenChipLines}
                 position="top"

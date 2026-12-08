@@ -73,9 +73,10 @@
 />
 {#if displayTextOnImage}
     <!-- Keeps the filename and the chips readable on bright images. It covers the annotations,
-         which are on z-[1], and stays under the filename and the chips. -->
+         which are on z-[1], and stays under the filename and the chips. Small tiles keep most of
+         the image clear. -->
     <div
-        class="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-20 rounded-b-lg bg-gradient-to-t from-black/80 to-transparent"
+        class="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-20 max-h-[60%] rounded-b-lg bg-gradient-to-t from-black/80 to-transparent"
         data-testid="filename-scrim"
     ></div>
     <div
