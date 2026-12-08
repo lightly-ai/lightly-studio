@@ -2387,6 +2387,7 @@ dependencies = [
     { name = "lightly-mundig" },
     { name = "lightly-studio-serve" },
     { name = "mcap" },
+    { name = "mcap-protobuf-support" },
     { name = "mcap-ros2-support" },
     { name = "numpy", version = "2.4.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -2451,6 +2452,7 @@ dev = [
     { name = "ruff" },
     { name = "testcontainers" },
     { name = "types-boto3" },
+    { name = "types-protobuf" },
     { name = "types-pyyaml" },
     { name = "types-tqdm" },
 ]
@@ -2493,6 +2495,7 @@ requires-dist = [
     { name = "lightly-mundig", specifier = "==0.1.17" },
     { name = "lightly-studio-serve", editable = "lightly_studio_serve" },
     { name = "mcap", specifier = ">=1.6.0,<2.0" },
+    { name = "mcap-protobuf-support", specifier = ">=0.6.0,<0.7" },
     { name = "mcap-ros2-support", specifier = ">=0.6.0,<0.7" },
     { name = "numpy", marker = "python_full_version < '3.12'", specifier = ">=2.2.6" },
     { name = "numpy", marker = "python_full_version >= '3.12'", specifier = ">=2.5.4" },
@@ -2547,6 +2550,7 @@ dev = [
     { name = "ruff", specifier = ">=0.7.4" },
     { name = "testcontainers", extras = ["postgres"], specifier = ">=4.0.0" },
     { name = "types-boto3", specifier = ">=1.26.0" },
+    { name = "types-protobuf", specifier = ">=6.30.0" },
     { name = "types-pyyaml", specifier = ">=6.0.0" },
     { name = "types-tqdm", specifier = ">=4.67.0.20241221" },
 ]
@@ -2797,6 +2801,19 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/ca/6a/5039c5204c30478a27c9bd28ef2b5d1e947cae35b2636fae786ff777c1c6/mcap-1.6.0.tar.gz", hash = "sha256:d9aa1d9706ada964740536c7598b735a5aab677493d52c2be59fbd7467ec5664", size = 25657, upload-time = "2026-10-19T17:48:51.008Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/cd/15/fa7ff687a128ec51084a48fb1e039b247a9add47b974c125278d97f370be/mcap-1.6.0-py3-none-any.whl", hash = "sha256:7cd37fba2cf51d033f2139ca837d2ed3024dcec3cd9f8ecdf3d4d15930df6e17", size = 21955, upload-time = "2026-10-19T17:48:49.61Z" },
+]
+
+[[package]]
+name = "mcap-protobuf-support"
+version = "0.6.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "mcap" },
+    { name = "protobuf" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/42/b7/cf5617e7458de28501b08f77b053294c8de6947a78d89421e6bae3824e45/mcap_protobuf_support-0.6.0.tar.gz", hash = "sha256:4378cab3262b9976f3b9fdb0ee514c4dde9a5cd1b563102c83f90a3ccedd9928", size = 7704, upload-time = "2026-10-19T17:53:06.43Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0a/a7/9ff7159b8fe081d2d658e1a6823b444b208dc91020d9fa43b7209a1a1cd2/mcap_protobuf_support-0.6.0-py3-none-any.whl", hash = "sha256:11318f7c51ad72ef595fb1e239c0d3ce6f76f1ae7bc79bbffac94065edd436a2", size = 7549, upload-time = "2026-10-19T17:53:05.273Z" },
 ]
 
 [[package]]
@@ -6178,6 +6195,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/32/4d/79372b423a2f2b14ae57193b57faac61ea0b9d3dfbd57c4685c078406eaa/types_boto3-1.42.69.tar.gz", hash = "sha256:e6e5c746322212de7064ac2796d287121952da7a4aef261e13c013a0cbc8fad5", size = 101677, upload-time = "2026-03-16T21:09:02.273Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/9e/1d/22155b979c3150358ca342f3f43b0ad98cd53e14844e70ff7a01a3475fb8/types_boto3-1.42.69-py3-none-any.whl", hash = "sha256:f195cfdb543c099217f7c87122674e956b2cb4e26699f7e5e028433b6a47025c", size = 69906, upload-time = "2026-03-16T21:08:58.951Z" },
+]
+
+[[package]]
+name = "types-protobuf"
+version = "7.35.1.20261122"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/2b/01/2b04865447656eeb92eb075e42c221d6a2262aef89ccc2053d556381404a/types_protobuf-7.35.1.20261122.tar.gz", hash = "sha256:705644f0c8618252eacf878047dc649b875eb8f4b7518df336513173334a1976", size = 69901, upload-time = "2026-11-22T08:57:48.005Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/cc/9c/1f3c4f73b50db06a1ec4f1c76d696738d5bbe3c85966abfc3f7ac8bdd83c/types_protobuf-7.35.1.20261122-py3-none-any.whl", hash = "sha256:b4e002599d9d7e8e377dd0faa5e70d133081148a0e370ba920f93c402526ed90", size = 86471, upload-time = "2026-11-22T08:57:46.937Z" },
 ]
 
 [[package]]
