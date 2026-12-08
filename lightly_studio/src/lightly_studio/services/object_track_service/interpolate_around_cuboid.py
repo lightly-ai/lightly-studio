@@ -68,16 +68,11 @@ def _manual_seq_numbers(
     session: Session, object_track_id: UUID, annotation_source_id: UUID, sequence_id: UUID
 ) -> set[int]:
     """Return the ticks of the track's manual cuboids of one source and sequence."""
-    manual = [
-        annotation
-        for annotation in annotation_resolver.get_cuboids_by_object_track_ids(
-            session=session, object_track_ids=[object_track_id]
+    return set(
+        annotation_resolver.get_manual_cuboid_seq_numbers(
+            session=session,
+            object_track_id=object_track_id,
+            annotation_source_id=annotation_source_id,
+            sequence_id=sequence_id,
         )
-        if annotation.annotation_collection_id == annotation_source_id
-        and annotation.cuboid_3d_details is not None
-        and not annotation.cuboid_3d_details.interpolated
-    ]
-    links = sequence_resolver.get_links_by_sample_ids(
-        session=session, sample_ids={annotation.parent_sample_id for annotation in manual}
     )
-    return {link.seq_number for link in links.values() if link.sequence_sample_id == sequence_id}

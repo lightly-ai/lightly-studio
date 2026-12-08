@@ -63,8 +63,9 @@ REFERENCE_FRAME_IDS = ["base", "odom"]
 
 SYNC_COMPONENT = "hesai"
 
-# Half a frame at 10 Hz.
-MAX_PAIRING_DIFF_NS = 50_000_000
+# Half a frame at 10 Hz. The cameras can capture just after the lidar, so the closest
+# message is paired, also when it is after the tick.
+SYNC_RULE = ls.matching.closest(max_diff_ns=50_000_000)
 
 
 def _topic_names(path: str) -> set[str]:
@@ -96,7 +97,7 @@ dataset.add_mcaps_from_path(
     path=mcap_path,
     sync_component=SYNC_COMPONENT,
     components=components,
-    max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+    sync_rule=SYNC_RULE,
     reference_frame_ids=reference_frame_ids,
 )
 

@@ -385,6 +385,20 @@ class DatasetQuery(Generic[T]):
             offset=self._offset,
         )
 
+    def _build_embedding_request(self) -> SampleQueryRequest | None:
+        """Build the request of an embedding download through the transport. None means SQL.
+
+        Raises:
+            UnsupportedQueryError: If the transport is remote and cannot send the query.
+        """
+        return transport_query.build_embedding_request(
+            sample_type=self.dataset.sample_type,
+            match_expression=self.match_expression,
+            order_by=self.order_by_expressions or [],
+            filters_sample_ids=self._sample_ids_subquery is not None,
+            offset=self._offset,
+        )
+
     @property
     def _offset(self) -> int:
         """The number of samples that the slice skips."""
@@ -425,15 +439,19 @@ class DatasetQuery(Generic[T]):
 
         Raises:
             ValueError: If the dataset has no such embedding model.
-            UnsupportedQueryError: In remote mode, for a video query, a group query, or a query
-                with `filter_by_sample_ids`.
+            UnsupportedQueryError: In remote mode, for a group query or a query with
+                `filter_by_sample_ids`.
 
         Example:
             ```python
             sample_ids, embeddings = dataset.match(ImageSampleField.width > 100).to_embeddings()
             ```
         """
-        return transport_query.get_embeddings(query=self, embedding_model_name=embedding_model_name)
+        return transport_query.get_embeddings(
+            query=self,
+            request=self._build_embedding_request(),
+            embedding_model_name=embedding_model_name,
+        )
 
     def add_tag(self, tag_name: str) -> None:
         """Add a tag to all samples returned by this query.

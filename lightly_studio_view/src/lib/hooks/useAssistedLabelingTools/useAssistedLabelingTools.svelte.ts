@@ -14,6 +14,11 @@ import { useSmartSelect } from '$lib/components/SampleDetails/SmartSelectOverlay
 import { DEFAULT_MAX_INSTANCES } from '$lib/components/SampleDetails/FindInstancesOverlay/FindInstancesOverlay.helpers';
 import { useFindInstances } from '$lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte';
 import { useLabelWithModel } from '$lib/components/SampleDetails/LabelWithModelOverlay';
+import {
+    findSelectedModel,
+    getModelSaveAs,
+    toAssistedLabelingTool
+} from './useAssistedLabelingTools.helpers';
 
 const DEFAULT_MODEL_THRESHOLD = 0.5;
 
@@ -51,8 +56,7 @@ export const useAssistedLabelingTools = (getParams: () => UseAssistedLabelingToo
     const stickyClass = useStickyClassName(() => getParams().collectionId);
 
     // Its prompts survive a Space pan.
-    const tool = $derived(getActiveTool(context));
-    const activeTool = $derived(tool && isAssistedLabelingStatus(tool) ? tool : null);
+    const activeTool = $derived(toAssistedLabelingTool(getActiveTool(context)));
     const isPanning = $derived(context.status === 'drag' && activeTool !== null);
     // Smart select uses drags for its boxes, find instances only while drawing a box.
     const blocksPan = $derived(
@@ -62,15 +66,8 @@ export const useAssistedLabelingTools = (getParams: () => UseAssistedLabelingToo
     // A class picked in the tool's pop-up wins, else new annotations get the sticky class.
     const smartSelectClass = $derived(state.smartSelectClass ?? stickyClass.current ?? null);
     const instancesClass = $derived(state.instancesClass ?? stickyClass.current ?? null);
-    const selectedModel = $derived(
-        labelingModels.models.find((model) => model.id === state.modelId) ??
-            labelingModels.models[0] ??
-            null
-    );
-    // Object detection models return no masks.
-    const modelSaveAs = $derived(
-        selectedModel?.task === 'instance_segmentation' ? state.saveAs : 'box'
-    );
+    const selectedModel = $derived(findSelectedModel(labelingModels.models, state.modelId));
+    const modelSaveAs = $derived(getModelSaveAs(selectedModel, state.saveAs));
     const smartSelect = useSmartSelect(() => {
         const { collectionId, sampleId, refetch } = getParams();
         return {

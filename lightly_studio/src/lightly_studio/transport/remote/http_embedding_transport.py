@@ -87,7 +87,7 @@ class HttpEmbeddingTransport:
         request: SampleQueryRequest,
         limit: int | None,
     ) -> tuple[list[UUID], NDArray[np.float32]]:
-        """Get the embeddings of the matching image samples, in the order of the request.
+        """Get the embeddings of the matching samples, in the order of the request.
 
         Raises:
             ValueError: If the server rejects the request with status 400 or 422.
