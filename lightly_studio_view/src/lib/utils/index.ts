@@ -18,6 +18,7 @@ export * from './getHistoryShortcut';
 export * from './keyPress';
 export * from './shouldShowBoundingBoxForAnnotation';
 export * from './navigation';
+export * from './tileFieldIds';
 export { isImageView } from './isImageView/isImageView';
 export { isVideoView } from './isVideoView/isVideoView';
 export { getImageURL as getImageURLById } from './getImageURL';
