@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: Add embeddings from your own embedding model with `dataset.add_embeddings()`. Use them in sampling and similarity with `embedding_model_name`.
 - Python SDK: Get the embeddings of the images, videos or video frames of a query as a NumPy array with `query.to_embeddings()`, also from a remote server.
 - Python SDK: Get the metadata of the samples of a query as a dictionary with `query.to_metadata()`, for example to make a pandas DataFrame.
+- Choose what grid thumbnails show with the "Show on thumbnails" menu in the grid header: tags, annotation classes, annotation sources, metadata values or the filename on images, and the class name on annotations.
 
 ### Changed
 - In the point cloud workspace, the 3D scene and the orthographic views stop moving when you release the mouse button after you rotate or pan them.

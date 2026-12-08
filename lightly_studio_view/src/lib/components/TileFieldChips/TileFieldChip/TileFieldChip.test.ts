@@ -33,4 +33,11 @@ describe('TileFieldChip', () => {
             color: 'rgb(251, 250, 249)'
         });
     });
+
+    it('marks a source chip with the source icon', () => {
+        const { container } = render(TileFieldChip, {
+            props: { chip: { kind: 'source', label: 'Predictions', text: 'car' } }
+        });
+        expect(container.querySelector('.lucide-layers')).toBeInTheDocument();
+    });
 });
