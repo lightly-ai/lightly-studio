@@ -65,6 +65,7 @@ export default ts.config(
     storybook.configs['flat/recommended'],
     {
         rules: {
+            complexity: ['error', { max: 10 }],
             'no-console': ['error', { allow: ['warn', 'error'] }],
             'no-restricted-imports': [
                 'error',
