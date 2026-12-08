@@ -4,20 +4,17 @@ import { get } from 'svelte/store';
 import '@testing-library/jest-dom';
 import userEvent from '@testing-library/user-event';
 import { useTileFields } from '$lib/hooks';
-import {
-    getImageTileFieldGroups,
-    IMAGE_TILE_FIELD_GRID,
-    type TileFieldGrid
-} from './tileFieldGroups';
+import { getImageTileFieldGroups, type TileFieldGrid } from './tileFieldGroups';
 import TileFieldsMenu from './TileFieldsMenu.svelte';
 
+// No default fields, so each test starts from an empty choice.
 const imageGrid: TileFieldGrid = {
     groups: getImageTileFieldGroups({
         tags: [{ tag_id: 't1', name: 'train' }],
         collectionIdToName: { s1: 'model_v1' },
         metadataKeys: ['camera', 'location']
     }),
-    defaultFieldIds: IMAGE_TILE_FIELD_GRID.defaultFieldIds
+    defaultFieldIds: []
 };
 
 const renderMenu = (collectionId: string, compact = false, grid = imageGrid) =>
@@ -65,7 +62,10 @@ describe('TileFieldsMenu', () => {
         await fireEvent.keyDown(search, { key: 'ArrowDown' });
         await fireEvent.keyDown(search, { key: 'Enter' });
 
-        expect(get(useTileFields().tileFields)['c-keys']).toEqual(['metadata:camera']);
+        expect(screen.getByText('camera').closest('[aria-checked]')).toHaveAttribute(
+            'aria-checked',
+            'true'
+        );
     });
 
     it('does not count a stored field that no longer has a row', () => {
@@ -104,6 +104,19 @@ describe('TileFieldsMenu', () => {
         expect(within(showing).getByText('Showing on thumbnails (2)')).toBeInTheDocument();
         expect(within(showing).getByText('camera')).toBeInTheDocument();
         expect(within(showing).getByText('train')).toBeInTheDocument();
+        expect(
+            showing.compareDocumentPosition(screen.getByText('Tags')) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+    });
+
+    it("shows the grid's default fields until the user picks some", async () => {
+        renderMenu('c-grid-default', false, { ...imageGrid, defaultFieldIds: ['classifications'] });
+
+        await fireEvent.click(screen.getByTestId('tile-fields-trigger'));
+
+        expect(screen.getByTestId('tile-fields-count')).toHaveTextContent('1');
+        expect(screen.getByText('Showing on thumbnails (1)')).toBeInTheDocument();
     });
 
     it('hides the shown fields during a search, so each match shows once', async () => {
@@ -159,7 +172,8 @@ describe('TileFieldsMenu', () => {
         screen.getByRole('button', { name: 'Clear' }).focus();
         await userEvent.keyboard('{Enter}');
 
-        expect(get(useTileFields().tileFields)['c-clear-enter']).toEqual([]);
+        expect(screen.queryByTestId('tile-fields-showing')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('tile-fields-count')).not.toBeInTheDocument();
     });
 
     it('hides the text but keeps the aria-label when compact', () => {
