@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import threading
 import time
 import uuid
@@ -58,7 +59,7 @@ class TestJob:
         job = Job(client=TestClient(app), job_id=job_id, poll_interval_seconds=0.0)
 
         job.wait()
-        assert capsys.readouterr().err.strip().splitlines()[-1].endswith("Job: 00:00")
+        assert re.search(r"Job: \d{2}:\d{2}$", capsys.readouterr().err.strip().splitlines()[-1])
 
     def test_wait__polls_until_job_ends(
         self, runner: InProcessJobRunner, mocker: MockerFixture

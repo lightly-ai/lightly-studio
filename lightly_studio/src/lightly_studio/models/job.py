@@ -36,7 +36,7 @@ class JobView(BaseModel):
     error: str | None = None
     """The error message of a failed job. None if the job did not fail."""
     invalid_input: bool = False
-    """True if the job failed because its input is not valid. A request gives status 400 for it."""
+    """True if the job failed because its input is not valid. `Job.wait()` raises ValueError."""
 
 
 class JobStartedView(BaseModel):
