@@ -3,6 +3,7 @@
     import { cn } from '$lib/utils';
     import { countFittingChipsInRows } from './countFittingChipsInRows';
     import type { TileChip } from './getTileChips';
+    import HiddenChipLines from './HiddenChipLines/HiddenChipLines.svelte';
     import TileFieldChip from './TileFieldChip/TileFieldChip.svelte';
 
     interface Props {
@@ -59,10 +60,12 @@
         {/each}
         {#if hiddenChips.length > 0}
             <!-- Takes the pointer and the keyboard focus for the tooltip only. Clicks and drags reach the tile. -->
+            {#snippet hiddenChipLines()}
+                <HiddenChipLines chips={hiddenChips} />
+            {/snippet}
             <Tooltip
-                content={hiddenChips.map((chip) => chip.title).join('\n')}
+                content={hiddenChipLines}
                 position="top"
-                class="whitespace-pre-line"
                 triggerClass="pointer-events-auto shrink-0"
                 noTriggerRole
                 triggerTabIndex={0}
