@@ -99,7 +99,9 @@ class VideoFilter(GridFilterBase):
         )
         if not annotations_filter.include_unannotated_samples:
             return query.where(is_matching)
-        is_unannotated = _has_no_video_or_frame_annotation_in_sources(annotations_filter)
+        is_unannotated = _has_no_video_or_frame_annotation_in_sources(
+            annotations_filter=annotations_filter
+        )
         if not annotations_filter.has_annotation_predicates():
             return query.where(is_unannotated)
         return query.where(or_(is_matching, is_unannotated))
