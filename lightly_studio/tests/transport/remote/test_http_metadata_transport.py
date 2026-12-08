@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,6 +9,7 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.metadata.gps_coordinate import GPSCoordinate
+from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.resolvers import metadata_resolver
 from lightly_studio.transport.metadata_transport import MetadataTransport
 from lightly_studio.transport.remote import http_metadata_transport, http_requests
@@ -21,6 +23,12 @@ class TestHttpMetadataTransport:
 
         with pytest.raises(NotImplementedError):
             transport.get(sample_ids=[])
+
+    def test_query(self, test_client: TestClient) -> None:
+        transport: MetadataTransport = HttpMetadataTransport(client=test_client)
+
+        with pytest.raises(NotImplementedError):
+            transport.query(collection_id=uuid4(), request=SampleQueryRequest(), limit=None)
 
     def test_update__in_batches(
         self, test_client: TestClient, db_session: Session, mocker: MockerFixture

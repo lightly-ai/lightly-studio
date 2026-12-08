@@ -1,0 +1,102 @@
+from __future__ import annotations
+
+import pytest
+from pytest_mock import MockerFixture
+from sqlmodel import Session
+
+from lightly_studio.analytics import tracking
+from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
+from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
+from lightly_studio.core.dataset_query.order_by import OrderByField
+from lightly_studio.core.video.video_sample import VideoSample
+from lightly_studio.metadata.gps_coordinate import GPSCoordinate
+from lightly_studio.models.collection import SampleType
+from lightly_studio.resolvers import metadata_resolver
+from lightly_studio.transport import active_transport
+from tests.helpers_resolvers import ImageStub, create_collection, create_images
+from tests.resolvers.video.helpers import VideoStub, create_video
+
+pytestmark = pytest.mark.usefixtures("both_transports")
+
+
+@pytest.mark.remote_unsupported(reason="The HTTP transport cannot query metadata yet.")
+class TestDatasetQueryToMetadata:
+    def test_to_metadata(self, persistent_session: Session, mocker: MockerFixture) -> None:
+        collection = create_collection(session=persistent_session)
+        images = create_images(
+            db_session=persistent_session,
+            collection_id=collection.collection_id,
+            images=[
+                ImageStub(path="a.jpg", width=10),
+                ImageStub(path="b.jpg", width=20),
+                ImageStub(path="c.jpg", width=30),
+                ImageStub(path="d.jpg", width=40),
+            ],
+        )
+        metadata_resolver.bulk_update_metadata(
+            session=persistent_session,
+            sample_metadata=[
+                (images[0].sample_id, {"weather": "rainy"}),
+                (images[1].sample_id, {"gps": GPSCoordinate(lat=1.0, lon=2.0)}),
+                (images[2].sample_id, {"weather": "sunny", "count": 3}),
+                (images[3].sample_id, {"weather": "cloudy"}),
+            ],
+        )
+        track = mocker.patch.object(tracking, "track")
+        query = (
+            DatasetQuery(dataset=collection)
+            .match(ImageSampleField.width > 15)
+            .order_by(OrderByField(ImageSampleField.width).desc())
+            .slice(offset=1, limit=2)
+        )
+
+        metadata = query.to_metadata()
+
+        assert list(metadata) == [images[2].sample_id, images[1].sample_id]
+        assert metadata[images[2].sample_id] == {"weather": "sunny", "count": 3}
+        gps = metadata[images[1].sample_id]["gps"]
+        assert isinstance(gps, GPSCoordinate)
+        assert gps.as_dict() == {"lat": 1.0, "lon": 2.0}
+        track.assert_called_once_with(
+            event=tracking.EXPORT_TRIGGERED,
+            properties={
+                "source": "sdk",
+                "export_format": "metadata",
+                "remote": active_transport.is_remote(),
+            },
+        )
+
+    def test_to_metadata__no_matching_samples(self, persistent_session: Session) -> None:
+        collection = create_collection(session=persistent_session)
+
+        assert DatasetQuery(dataset=collection).to_metadata() == {}
+
+    def test_to_metadata__sample_without_metadata(self, persistent_session: Session) -> None:
+        collection = create_collection(session=persistent_session)
+        images = create_images(
+            db_session=persistent_session,
+            collection_id=collection.collection_id,
+            images=[ImageStub(path="a.jpg"), ImageStub(path="b.jpg")],
+        )
+        metadata_resolver.bulk_update_metadata(
+            session=persistent_session, sample_metadata=[(images[1].sample_id, {"count": 1})]
+        )
+
+        metadata = DatasetQuery(dataset=collection).to_metadata()
+
+        assert metadata == {images[1].sample_id: {"count": 1}}
+
+    @pytest.mark.local_only
+    def test_to_metadata__videos(self, persistent_session: Session) -> None:
+        collection = create_collection(session=persistent_session, sample_type=SampleType.VIDEO)
+        video = create_video(
+            session=persistent_session,
+            collection_id=collection.collection_id,
+            video=VideoStub(path="a.mp4"),
+        )
+        metadata_resolver.bulk_update_metadata(
+            session=persistent_session, sample_metadata=[(video.sample_id, {"weather": "sunny"})]
+        )
+        query = DatasetQuery(dataset=collection, sample_class=VideoSample)
+
+        assert query.to_metadata() == {video.sample_id: {"weather": "sunny"}}
