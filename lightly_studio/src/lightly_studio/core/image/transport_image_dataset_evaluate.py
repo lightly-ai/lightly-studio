@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import cached_property
 from uuid import UUID
-
-from typing_extensions import override  # typing.override needs Python 3.12.
 
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.database import db_manager
@@ -26,26 +25,28 @@ from lightly_studio.models.evaluation_task import (
 from lightly_studio.transport import active_transport
 
 
-class TransportImageDatasetEvaluate(ImageDatasetEvaluate):
+class TransportImageDatasetEvaluate:
     """Evaluates the samples of a query through the active transport.
 
-    A query that the transport cannot send is evaluated with the database session. Remote mode
-    has no database session, so the class gets the session only for such a query and does not
-    call the parent constructor. The runs, confusion matrices, metrics and sample metrics are
-    always read through the transport.
+    It has the task methods and the read methods of `ImageDatasetEvaluate`. A query that the
+    transport cannot send is evaluated by an `ImageDatasetEvaluate` with the database session.
+    The runs, confusion matrices, metrics and sample metrics are always read through the
+    transport.
 
-    Only the task methods, the read methods and `sample_ids` are supported. The other members
-    of the parent class need `session`, which this class does not set.
+    Attributes:
+        collection_id: The ID of the evaluated collection.
     """
 
     def __init__(self, collection_id: UUID, query: DatasetQuery) -> None:
         """Create the evaluation of the samples of a query."""
         self.collection_id = collection_id
-        # A generator, so the dataset scan runs only when the SQL path reads sample_ids.
-        self._sample_ids_source = query.iter_sample_ids()
         self._query = query
 
-    @override
+    @cached_property
+    def sample_ids(self) -> set[UUID]:
+        """The IDs of the samples to evaluate. The first read scans the dataset."""
+        return set(self._query.iter_sample_ids())
+
     def object_detection(
         self,
         name: str,
@@ -53,6 +54,7 @@ class TransportImageDatasetEvaluate(ImageDatasetEvaluate):
         pred_annotation_source: str,
         config: ObjectDetectionEvaluationConfig | None = None,
     ) -> EvaluationResult:
+        """Create an object detection evaluation run. See `ImageDatasetEvaluate`."""
         return self._evaluate(
             task_type=EvaluationTaskType.OBJECT_DETECTION,
             name=name,
@@ -61,7 +63,6 @@ class TransportImageDatasetEvaluate(ImageDatasetEvaluate):
             config=config or ObjectDetectionEvaluationConfig(),
         )
 
-    @override
     def classification(
         self,
         name: str,
@@ -69,6 +70,7 @@ class TransportImageDatasetEvaluate(ImageDatasetEvaluate):
         pred_annotation_source: str,
         config: ClassificationEvaluationConfig | None = None,
     ) -> EvaluationResult:
+        """Create a classification evaluation run. See `ImageDatasetEvaluate`."""
         return self._evaluate(
             task_type=EvaluationTaskType.CLASSIFICATION,
             name=name,
@@ -77,7 +79,6 @@ class TransportImageDatasetEvaluate(ImageDatasetEvaluate):
             config=config or ClassificationEvaluationConfig(),
         )
 
-    @override
     def semantic_segmentation(
         self,
         name: str,
@@ -85,6 +86,7 @@ class TransportImageDatasetEvaluate(ImageDatasetEvaluate):
         pred_annotation_source: str,
         config: SemanticSegmentationEvaluationConfig | None = None,
     ) -> EvaluationResult:
+        """Create a semantic segmentation evaluation run. See `ImageDatasetEvaluate`."""
         return self._evaluate(
             task_type=EvaluationTaskType.SEMANTIC_SEGMENTATION,
             name=name,
@@ -93,7 +95,6 @@ class TransportImageDatasetEvaluate(ImageDatasetEvaluate):
             config=config or SemanticSegmentationEvaluationConfig(),
         )
 
-    @override
     def instance_segmentation(
         self,
         name: str,
@@ -101,6 +102,7 @@ class TransportImageDatasetEvaluate(ImageDatasetEvaluate):
         pred_annotation_source: str,
         config: InstanceSegmentationEvaluationConfig | None = None,
     ) -> EvaluationResult:
+        """Create an instance segmentation evaluation run. See `ImageDatasetEvaluate`."""
         return self._evaluate(
             task_type=EvaluationTaskType.INSTANCE_SEGMENTATION,
             name=name,
@@ -109,26 +111,26 @@ class TransportImageDatasetEvaluate(ImageDatasetEvaluate):
             config=config or InstanceSegmentationEvaluationConfig(),
         )
 
-    @override
     def list_runs(self) -> list[EvaluationRunView]:
+        """List the evaluation runs of the dataset, newest first."""
         return active_transport.get_transport().compute.list_evaluation_runs(
             collection_id=self.collection_id
         )
 
-    @override
     def confusion_matrix(self, run_id: UUID) -> ConfusionMatrix:
+        """Return the confusion matrix of an evaluation run. See `ImageDatasetEvaluate`."""
         return active_transport.get_transport().compute.get_evaluation_confusion_matrix(
             collection_id=self.collection_id, run_id=run_id
         )
 
-    @override
     def metrics(self, run_id: UUID) -> EvaluationMetrics:
+        """Return the aggregate metrics of an evaluation run. See `ImageDatasetEvaluate`."""
         return active_transport.get_transport().compute.get_evaluation_metrics(
             collection_id=self.collection_id, run_id=run_id
         )
 
-    @override
     def sample_metrics(self, run_id: UUID) -> list[EvaluationSampleMetricView]:
+        """Return the metric values of each sample of an evaluation run."""
         return active_transport.get_transport().compute.get_evaluation_sample_metrics(
             collection_id=self.collection_id, run_id=run_id
         )

@@ -39,7 +39,6 @@ from lightly_studio.core.image.transport_image_dataset_export import TransportIm
 from lightly_studio.database import db_manager
 from lightly_studio.dataset import fsspec_lister
 from lightly_studio.embed import embed_samples
-from lightly_studio.evaluation.image_dataset_evaluate import ImageDatasetEvaluate
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
@@ -757,11 +756,11 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             source=source, sample_type=SampleType.IMAGE, ingest_format=IngestFormat.COCO_CAPTION
         )
 
-    def evaluate(self, query: DatasetQuery | None = None) -> ImageDatasetEvaluate:
+    def evaluate(self, query: DatasetQuery | None = None) -> TransportImageDatasetEvaluate:
         """Return the evaluation facade for this dataset.
 
-        The returned object exposes task-specific evaluation methods, e.g.
-        ``dataset.evaluate().object_detection(...)``.
+        The returned object exposes the task-specific evaluation methods and the read methods
+        of `ImageDatasetEvaluate`, e.g. ``dataset.evaluate().object_detection(...)``.
 
         Args:
             query:

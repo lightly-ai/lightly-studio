@@ -105,9 +105,9 @@ class HttpComputeTransport:
         """Create an evaluation run on the matching image samples and store its metrics.
 
         Raises:
-            ValueError: If the collection is not an image collection, or an annotation source
-                is not valid for the task.
-            JobFailedError: If the job fails.
+            ValueError: If the collection is not an image collection, or the task or the query
+                is not valid.
+            JobFailedError: If the job fails for a different reason.
         """
         result = self._run_job(
             path=f"/collections/{collection_id}/evaluation_runs",
