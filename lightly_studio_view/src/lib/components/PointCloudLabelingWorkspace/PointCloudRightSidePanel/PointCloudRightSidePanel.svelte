@@ -8,6 +8,7 @@
     import PointCloudAnnotationList from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationList';
     import { Segment, SegmentTags } from '$lib/components';
     import type { EgoRange } from '$lib/components/PointCloudLabelingWorkspace/EgoRange';
+    import { ExtensionSlot } from '$lib/extensions';
 
     interface Props {
         /** Cuboid annotations to display in the list. */
@@ -102,6 +103,10 @@
 >
     <div class="flex flex-1 flex-col">
         {#if sequence}
+            <ExtensionSlot
+                name="sample.details.side-panel"
+                props={{ sampleId: sequence.sampleId }}
+            />
             {#key sequence.sampleId}
                 <SegmentTags
                     title="Sequence tags"
