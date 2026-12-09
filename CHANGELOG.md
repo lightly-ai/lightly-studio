@@ -61,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - The "No annotations" class filter no longer hangs on PostgreSQL datasets with many annotations.
 - Leaving edit mode in the detail view resets the tool to the selection tool.
+- Custom class and metadata balancing targets in the sampling dialog now accept zero, precise decimals, and weights above one.
 - In the sampling dialog, you can set the minimum deduplication distance to zero or any positive decimal value, such as 0.0001.
 - The video frame details page has the same spacing and background as the image details page.
 - Video annotations stay visible when you switch the video player to fullscreen.

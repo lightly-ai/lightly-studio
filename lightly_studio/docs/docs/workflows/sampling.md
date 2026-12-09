@@ -351,6 +351,10 @@ apply to the values of the metadata field:
 | `"input"` | Mirrors the value distribution of the candidate input set |
 | `{value: ratio, ...}` | Explicit target ratios. Give a ratio to only some values; the other values then share the remainder to 1.0 |
 
+In the sampling dialog, choose **Dictionary** to enter custom targets. For a field with three values, setting rainy to `0` and sunny to `0.125` leaves a target of `0.875` for cloudy.
+
+![Custom weather targets in the sampling dialog](../_static/sampling_metadata_weights.png)
+
 A boolean field is balanced over its two values. Name them with `True` and `False`, or with
 the lowercase strings `"true"` and `"false"`:
 

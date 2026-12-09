@@ -59,7 +59,7 @@ describe('TargetDistribution', () => {
         expect(screen.getByTestId('class-balancing-weight-1')).toHaveValue(0.8);
     });
 
-    it('calls onUpdate with updated weight when a weight input changes', async () => {
+    it.each([0, 0.125, 1.125])('accepts a target weight of %s', async (weight) => {
         const onUpdate = vi.fn();
 
         render(TargetDistribution, {
@@ -71,11 +71,27 @@ describe('TargetDistribution', () => {
             }
         });
 
-        await fireEvent.input(screen.getByTestId('class-balancing-weight-0'), {
-            target: { value: '0.5' }
+        const input = screen.getByTestId('class-balancing-weight-0');
+        await fireEvent.input(input, { target: { value: String(weight) } });
+        expect(input).toBeValid();
+
+        expect(onUpdate).toHaveBeenCalledWith([{ class_name: 'cat', weight }]);
+    });
+
+    it('keeps a cleared target distinct from zero', async () => {
+        const onUpdate = vi.fn();
+        render(TargetDistribution, {
+            props: {
+                ...defaultProps,
+                targetDistribution: [{ class_name: 'cat', weight: 1 }],
+                onUpdate
+            }
         });
 
-        expect(onUpdate).toHaveBeenCalledWith([{ class_name: 'cat', weight: 0.5 }]);
+        await fireEvent.input(screen.getByTestId('class-balancing-weight-0'), {
+            target: { value: '' }
+        });
+        expect(onUpdate).toHaveBeenCalledWith([{ class_name: 'cat', weight: Number.NaN }]);
     });
 
     it('calls onUpdate without the removed row when the remove button is clicked', async () => {
