@@ -6,8 +6,10 @@ import type { SlotRegistry } from '$lib/extensions';
 import { registry } from '$lib/extensions/registry';
 import ExtensionSlot from './ExtensionSlot.svelte';
 import FakeSlotItem from './FakeSlotItem.test.svelte';
-import FakeSlotWrapper from './FakeSlotWrapper.test.svelte';
-import { fakeSlotWrapper, resetFakeSlotWrapper } from './fakeSlotWrapper.svelte';
+import FakeSlotWrapper, {
+    resetFakeSlotWrapper,
+    setFakeSlotWrapper
+} from './FakeSlotWrapper.test.svelte';
 import WrapSlotHarness from './WrapSlotHarness.test.svelte';
 
 vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
@@ -50,16 +52,18 @@ describe('ExtensionSlot', () => {
 
         it('passes the default content as fallback to the registered component', () => {
             registry['sample.details.navigation'] = FakeSlotWrapper;
-            fakeSlotWrapper.hrefs = { previousHref: null, nextHref: '/next' };
+            setFakeSlotWrapper({ hrefs: { previousHref: null, nextHref: '/next' } });
             render(WrapSlotHarness);
 
-            expect(screen.getByTestId('fake-slot-wrapper')).toHaveTextContent('sample-1');
+            const wrapper = screen.getByTestId('fake-slot-wrapper');
+            expect(wrapper).toHaveTextContent('sample-1');
+            expect(wrapper).toHaveAttribute('data-target-href', '/samples/target-sample');
             expect(screen.getByTestId('default')).toHaveTextContent('/next');
         });
 
         it('lets the registered component leave out the fallback', () => {
             registry['sample.details.navigation'] = FakeSlotWrapper;
-            fakeSlotWrapper.rendersFallback = false;
+            setFakeSlotWrapper({ rendersFallback: false });
             render(WrapSlotHarness);
 
             expect(screen.getByTestId('fake-slot-wrapper')).toBeInTheDocument();
@@ -68,11 +72,11 @@ describe('ExtensionSlot', () => {
 
         it('updates the default content in place when the fallback argument changes', () => {
             registry['sample.details.navigation'] = FakeSlotWrapper;
-            fakeSlotWrapper.hrefs = { previousHref: null, nextHref: '/first' };
+            setFakeSlotWrapper({ hrefs: { previousHref: null, nextHref: '/first' } });
             render(WrapSlotHarness);
             const defaultContent = screen.getByTestId('default');
 
-            fakeSlotWrapper.hrefs = { previousHref: null, nextHref: '/second' };
+            setFakeSlotWrapper({ hrefs: { previousHref: null, nextHref: '/second' } });
             flushSync();
 
             expect(screen.getByTestId('default')).toBe(defaultContent);
