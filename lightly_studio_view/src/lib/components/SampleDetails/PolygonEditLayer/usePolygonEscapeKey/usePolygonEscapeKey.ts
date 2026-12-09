@@ -7,7 +7,7 @@ interface UsePolygonEscapeKeyParams {
 }
 
 interface UsePolygonEscapeKeyReturn {
-    /** Escape steps the selection up one level. Returns whether the key was used. */
+    /** Escape steps the selection up one level, once per press. Returns whether the key was used. */
     handleKeyDown: (event: KeyboardEvent) => boolean;
 }
 
@@ -23,7 +23,8 @@ export function usePolygonEscapeKey({
         if (!labelContext.isOnAnnotationDetailsView || event.key !== 'Escape') return false;
         const stepUp = stepUpPolygonSelection(getSelection());
         if (stepUp === null) return false;
-        select(stepUp);
+        // A held key steps up once.
+        if (!event.repeat) select(stepUp);
         return true;
     };
 

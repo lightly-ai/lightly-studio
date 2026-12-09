@@ -764,6 +764,12 @@ describe('SampleDetailsImageContainer', () => {
         });
 
         describe('on the annotation details page', () => {
+            const INSIDE_SQUARE: PolygonPoint = [20, 20];
+            const SQUARE_VERTEX_INDEX = 1;
+            const SQUARE_VERTEX = SQUARE[SQUARE_VERTEX_INDEX];
+            const SQUARE_HANDLE_COUNT = SQUARE.length;
+            const POLYGON_HANDLE_COUNT = SQUARE.length + TRIANGLE.length;
+
             const renderOnDetailsPage = () => {
                 const view = renderEditor();
                 view.annotationLabelContext.isOnAnnotationDetailsView = true;
@@ -771,14 +777,14 @@ describe('SampleDetailsImageContainer', () => {
                 return view;
             };
             const selectPart = () => {
-                mouse('mousedown', screen.getAllByTestId('polygon-part-fill')[0], 20, 20);
-                mouse('mouseup', window, 20, 20);
+                mouse('mousedown', screen.getAllByTestId('polygon-part-fill')[0], ...INSIDE_SQUARE);
+                mouse('mouseup', window, ...INSIDE_SQUARE);
             };
 
             it('Delete on a part of two is prevented and saves the other part', async () => {
                 renderOnDetailsPage();
                 selectPart();
-                await vi.waitFor(() => expect(getHandles()).toHaveLength(4));
+                await vi.waitFor(() => expect(getHandles()).toHaveLength(SQUARE_HANDLE_COUNT));
 
                 expect(await fireEvent.keyDown(window, { key: 'Delete' })).toBe(false);
 
@@ -788,7 +794,7 @@ describe('SampleDetailsImageContainer', () => {
 
             it('Delete at the annotation level is left to the delete confirmation', async () => {
                 renderOnDetailsPage();
-                expect(getHandles()).toHaveLength(7);
+                expect(getHandles()).toHaveLength(POLYGON_HANDLE_COUNT);
 
                 expect(await fireEvent.keyDown(window, { key: 'Delete' })).toBe(true);
 
@@ -798,12 +804,12 @@ describe('SampleDetailsImageContainer', () => {
 
             it('Escape steps up from a vertex, but not from the annotation level', async () => {
                 const { annotationLabelContext } = renderOnDetailsPage();
-                mouse('mousedown', getHandles()[1], 30, 10);
-                mouse('mouseup', window, 30, 10);
+                mouse('mousedown', getHandles()[SQUARE_VERTEX_INDEX], ...SQUARE_VERTEX);
+                mouse('mouseup', window, ...SQUARE_VERTEX);
                 expect(get(selection)?.selection.level).toBe('vertex');
 
                 expect(await fireEvent.keyDown(window, { key: 'Escape' })).toBe(false);
-                expect(getHandles()).toHaveLength(7);
+                expect(getHandles()).toHaveLength(POLYGON_HANDLE_COUNT);
 
                 expect(await fireEvent.keyDown(window, { key: 'Escape' })).toBe(true);
                 expect(annotationLabelContext.annotationId).toBe('polygon-1');

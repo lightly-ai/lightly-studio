@@ -23,7 +23,8 @@ const setUp = (selection: PolygonSelection) => {
     return { select, handleKeyDown };
 };
 
-const escape = () => new KeyboardEvent('keydown', { key: 'Escape' });
+const escape = (init: KeyboardEventInit = {}) =>
+    new KeyboardEvent('keydown', { key: 'Escape', ...init });
 
 describe('usePolygonEscapeKey', () => {
     beforeEach(() => {
@@ -36,6 +37,14 @@ describe('usePolygonEscapeKey', () => {
         expect(handleKeyDown(escape())).toBe(true);
 
         expect(select).toHaveBeenCalledWith({ level: 'part', partIndex: 1 });
+    });
+
+    it('uses a held Escape without stepping up again', () => {
+        const { select, handleKeyDown } = setUp(VERTEX_FROM_PART);
+
+        expect(handleKeyDown(escape({ repeat: true }))).toBe(true);
+
+        expect(select).not.toHaveBeenCalled();
     });
 
     it('does not use Escape at the annotation level, or other keys', () => {
