@@ -137,6 +137,7 @@ describe('CombinedMetadataDimensionsFilters', () => {
         await fireEvent.keyDown(screen.getAllByRole('slider')[0], { key: 'ArrowRight' });
         await tick();
 
+        expect(screen.getByRole('checkbox', { name: 'score filter' })).toBeChecked();
         expect(rowOrder(container)).toEqual(initialOrder);
     });
 
