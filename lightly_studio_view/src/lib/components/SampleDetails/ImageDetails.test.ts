@@ -1,0 +1,87 @@
+import { fireEvent, render, screen } from '@testing-library/svelte';
+import { createRawSnippet } from 'svelte';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SlotRegistry } from '$lib/extensions';
+import type { Collection } from '$lib/services/types';
+import { registry } from '$lib/extensions/registry';
+import FakeSlotWrapper from '$lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
+import {
+    fakeSlotWrapper,
+    resetFakeSlotWrapper
+} from '$lib/extensions/ExtensionSlot/fakeSlotWrapper.svelte';
+import ImageDetails from './ImageDetails.svelte';
+
+const { gotoMock } = vi.hoisted(() => ({ gotoMock: vi.fn() }));
+
+vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
+vi.mock('$app/navigation', () => ({ goto: gotoMock, preloadData: vi.fn() }));
+vi.mock('$app/state', () => ({
+    page: {
+        params: {
+            dataset_id: 'dataset-1',
+            collection_type: 'images',
+            collection_id: 'collection-1',
+            sampleId: 'sample-1'
+        }
+    }
+}));
+vi.mock('./SampleDetailsPanel.svelte', async () => ({
+    default: (await import('./ImageDetailsPanel.stub.svelte')).default
+}));
+vi.mock('$lib/hooks/useImage/useImage', () => ({
+    useImage: () => ({
+        image: { data: { sample: { sample_id: 'sample-1' }, width: 1, height: 1 } },
+        refetch: vi.fn()
+    })
+}));
+vi.mock('$lib/hooks/useAdjacentImages/useAdjacentImages', () => ({
+    useAdjacentImages: () => ({
+        query: { data: { previous_sample_id: 'sample-0', next_sample_id: 'sample-2' } }
+    })
+}));
+vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+    useAnnotationLabelContext: () => ({ context: { isDrawing: false } })
+}));
+
+const defaultProps = {
+    sampleId: 'sample-1',
+    collection: { collection_id: 'collection-1' } as Collection,
+    children: createRawSnippet(() => ({ render: () => '<div></div>' }))
+};
+
+describe('ImageDetails extension slots', () => {
+    beforeEach(() => {
+        delete registry['sample.details.breadcrumb'];
+        delete registry['sample.details.navigation'];
+        resetFakeSlotWrapper();
+        gotoMock.mockReset();
+    });
+
+    it('renders the breadcrumb and both arrows when nothing is registered', () => {
+        render(ImageDetails, { props: defaultProps });
+
+        expect(screen.getByTestId('sample-details-breadcrumb')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Previous sample' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Next sample' })).toBeInTheDocument();
+    });
+
+    it('lets a registered breadcrumb component replace the breadcrumb', () => {
+        registry['sample.details.breadcrumb'] = FakeSlotWrapper;
+        fakeSlotWrapper.rendersFallback = false;
+        render(ImageDetails, { props: defaultProps });
+
+        expect(screen.getByTestId('fake-slot-wrapper')).toHaveTextContent('sample-1');
+        expect(screen.queryByTestId('sample-details-breadcrumb')).not.toBeInTheDocument();
+    });
+
+    it('sends previous and next to the hrefs of a registered navigation component', async () => {
+        registry['sample.details.navigation'] = FakeSlotWrapper;
+        fakeSlotWrapper.hrefs = { previousHref: null, nextHref: '/other-next' };
+        render(ImageDetails, { props: defaultProps });
+
+        await fireEvent.click(screen.getByRole('button', { name: 'Next sample' }));
+
+        expect(gotoMock).toHaveBeenCalledExactlyOnceWith('/other-next');
+        expect(screen.queryByRole('button', { name: 'Previous sample' })).not.toBeInTheDocument();
+    });
+});

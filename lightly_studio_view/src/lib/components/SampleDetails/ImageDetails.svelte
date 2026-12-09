@@ -11,6 +11,7 @@
     import { page } from '$app/state';
     import type { ImageView } from '$lib/api/lightly_studio_local';
     import SampleDetailsNavigation from './SampleDetailsNavigation/SampleDetailsNavigation.svelte';
+    import { ExtensionSlot, type NavigationHrefs } from '$lib/extensions';
 
     const {
         sampleId,
@@ -58,10 +59,16 @@
     >
         {#if children}
             {@render children()}
-            <SampleDetailsNavigation />
+            <ExtensionSlot name="sample.details.navigation" props={{ sampleId }}>
+                {#snippet children(hrefs?: NavigationHrefs)}
+                    <SampleDetailsNavigation {hrefs} />
+                {/snippet}
+            </ExtensionSlot>
         {/if}
         {#snippet breadcrumb({ collection: rootCollection })}
-            <SampleDetailsBreadcrumb {rootCollection} />
+            <ExtensionSlot name="sample.details.breadcrumb" props={{ sampleId }}>
+                <SampleDetailsBreadcrumb {rootCollection} />
+            </ExtensionSlot>
         {/snippet}
         {#snippet metadataValue()}
             <SampleMetadata sample={sampleImage} />
