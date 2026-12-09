@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Python SDK: Exporting video frames to image files is faster because videos are decoded in parallel. The file names of exported frames now include a token from the video path.
+- Python SDK: Exporting video frames to image files is faster because videos are decoded in parallel.
+- BREAKING: Python SDK: The file names of exported video frames now include a token from the video path: `{video_name}-{token}-{frame_index}-{video_format}{extension}`. Update code that builds the old file names.
 
 ### Deprecated
 
