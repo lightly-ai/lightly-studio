@@ -56,4 +56,15 @@ describe('SampleDetailsNavigation', () => {
             '/datasets/dataset-1/images/collection-1/images/sample-4'
         );
     });
+
+    it('uses the given hrefs in place of the image grid order', async () => {
+        const { queryByRole } = render(SampleDetailsNavigation, {
+            props: { hrefs: { previousHref: '/other-previous', nextHref: null } }
+        });
+
+        await fireEvent.keyDown(window, { key: 'ArrowLeft' });
+
+        expect(gotoMock).toHaveBeenCalledExactlyOnceWith('/other-previous');
+        expect(queryByRole('button', { name: 'Next sample' })).not.toBeInTheDocument();
+    });
 });

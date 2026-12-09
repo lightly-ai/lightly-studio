@@ -5,6 +5,14 @@
     import SteppingNavigation from '$lib/components/SteppingNavigation/SteppingNavigation.svelte';
     import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
     import { useAdjacentImages } from '$lib/hooks/useAdjacentImages/useAdjacentImages';
+    import type { NavigationHrefs } from '$lib/extensions';
+
+    interface Props {
+        /** Targets of previous and next. Without them, the order of the image grid applies. */
+        hrefs?: NavigationHrefs;
+    }
+
+    const { hrefs }: Props = $props();
 
     const datasetId = $derived(page.params.dataset_id!);
     const collectionType = $derived(page.params.collection_type!);
@@ -29,12 +37,6 @@
         return null;
     });
 
-    const gotoNextSample = () => {
-        if (nextURL) {
-            goto(nextURL);
-        }
-    };
-
     const prevURL = $derived.by(() => {
         if (sampleAdjacentQuery.data?.previous_sample_id) {
             return routeHelpers.toSample({
@@ -47,28 +49,39 @@
         return null;
     });
 
+    const gridOrderHrefs = $derived(
+        sampleAdjacentQuery.data ? { previousHref: prevURL, nextHref: nextURL } : undefined
+    );
+    const targets = $derived(hrefs ?? gridOrderHrefs);
+
+    const gotoNextSample = () => {
+        if (targets?.nextHref) {
+            goto(targets.nextHref);
+        }
+    };
+
     const gotoPreviousSample = () => {
-        if (prevURL) {
-            goto(prevURL);
+        if (targets?.previousHref) {
+            goto(targets.previousHref);
         }
     };
 
     const { context } = useAnnotationLabelContext();
 
     $effect(() => {
-        if (nextURL) {
-            preloadData(nextURL);
+        if (targets?.nextHref) {
+            preloadData(targets.nextHref);
         }
-        if (prevURL) {
-            preloadData(prevURL);
+        if (targets?.previousHref) {
+            preloadData(targets.previousHref);
         }
     });
 </script>
 
-{#if sampleAdjacentQuery.data}
+{#if targets}
     <SteppingNavigation
-        hasNext={nextURL !== null}
-        hasPrevious={prevURL !== null}
+        hasNext={targets.nextHref !== null}
+        hasPrevious={targets.previousHref !== null}
         onPrevious={gotoPreviousSample}
         onNext={gotoNextSample}
         isDrawing={context?.isDrawing}
