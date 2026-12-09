@@ -190,6 +190,7 @@ vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilte
 }));
 // The panels also import these hooks through the barrel, so reuse their mocks from above.
 vi.mock('$lib/hooks', async () => ({
+    ...(await import('$lib/hooks/useGlobalStorage')),
     ...(await import('$lib/hooks/useMetadataFilters/useMetadataFilters.js')),
     ...(await import('$lib/hooks/useVideoFilters/useVideoFilters')),
     ...(await import('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter')),
@@ -729,6 +730,14 @@ describe('right panel – main content stability', () => {
 
         expect(screen.getByTestId('layout-test-child')).toBeInTheDocument();
         expect(screen.queryByTestId('pane-group-layout')).not.toBeInTheDocument();
+    });
+
+    it('opens the sampling wizard alongside the image grid', async () => {
+        setPageRoute(APP_ROUTES.images);
+        mockActivePanel.set('sampling');
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        expect(await screen.findByRole('region', { name: 'Sampling wizard' })).toBeInTheDocument();
+        expect(screen.getByTestId('layout-test-child')).toBeInTheDocument();
     });
 
     it('child content is still present after opening an evaluationRuns panel', async () => {
