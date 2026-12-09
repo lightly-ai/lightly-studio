@@ -9,7 +9,7 @@
     import StudioSamplingWizard from './StudioSamplingWizard.svelte';
 
     const SERVICE_UNAVAILABLE_STATUS = 503;
-    const PREVIEW_LATENCY_MS = 100;
+    const REQUEST_LATENCY_MS = 100;
     const imageIds = ['image-1', 'image-2', 'image-3', 'image-4'];
     function storyArgs(scenario: string) {
         const collectionId = 'sampling-story-' + scenario;
@@ -30,7 +30,7 @@
                 });
             });
         }
-        await new Promise((resolve) => setTimeout(resolve, PREVIEW_LATENCY_MS));
+        await new Promise((resolve) => setTimeout(resolve, REQUEST_LATENCY_MS));
         if (collectionId === failure.collectionId) {
             return Response.json(
                 { detail: 'Preview unavailable' },
@@ -55,10 +55,18 @@
         component: StudioSamplingWizard,
         args: { onClose: fn() },
         beforeEach: ({ args }) => {
-            const path = '/api/collections/' + args.collectionId + '/sampling/preview';
+            const collection = '/api/collections/' + args.collectionId;
             const id = client.interceptors.request.use((request, options) => {
                 const pathname = new URL(request.url).pathname;
-                if (pathname === path)
+                if (pathname === collection + '/tags')
+                    options.fetch = async () =>
+                        Response.json(request.method === 'POST' ? { tag_id: 'batch' } : []);
+                if (pathname === collection + '/tags/batch/add/samples')
+                    options.fetch = async () => {
+                        await new Promise((resolve) => setTimeout(resolve, REQUEST_LATENCY_MS));
+                        return Response.json(true);
+                    };
+                if (pathname === collection + '/sampling/preview')
                     options.fetch = () => previewResponse(args.collectionId, request);
                 if (pathname === '/api/features') options.fetch = async () => Response.json([]);
                 if (pathname === '/api/analytics/config')
@@ -131,5 +139,17 @@
         await expect(status).toHaveTextContent('4 images selected in the grid.');
         useGlobalStorage().setAllSelectedSampleIds(args.collectionId, new Set());
         await expect(await canvas.findByText('0 images selected in the grid.')).toBe(status);
+    }}
+/>
+
+<Story
+    name="Saved tag"
+    args={storyArgs('saved')}
+    {template}
+    play={async ({ canvas, userEvent }) => {
+        await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
+        await userEvent.type(await canvas.findByLabelText('Result tag'), 'Batch 1');
+        await userEvent.click(canvas.getByRole('button', { name: 'Save tag' }));
+        await expect(await canvas.findByText('Saved 4 images to Batch 1.')).toBeVisible();
     }}
 />
