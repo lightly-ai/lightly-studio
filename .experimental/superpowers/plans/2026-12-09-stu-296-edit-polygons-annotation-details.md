@@ -105,7 +105,7 @@ Stacked: each PR's base is the previous PR's branch (the first one targets `main
     - Hoist the `deleteWithUndo` mock, which is an inline `vi.fn()` now.
   - Delete on a part of two: the key is prevented and one save is sent.
   - Delete at the annotation level: assert the edit layer is shown first (without it the test passes before the change), then the key is not prevented, nothing is saved, and `deleteWithUndo` is not called.
-  - Escape steps up from a vertex and is prevented; at the annotation level it is not prevented and `annotationLabelContext.annotationId` stays `'polygon-1'`.
+  - Escape steps up from a vertex (straight to the annotation level) and is prevented; then, at the annotation level, it is not prevented and `annotationLabelContext.annotationId` stays `'polygon-1'`.
 - [ ] **Step 2: Run** the test file — expect FAIL (no edit layer on the details page).
 - [ ] **Step 3: Implement.** Remove the parameter from the helper, its call site and the helper test's details-view case. vitest does not check types, so the removal is verified by `make static-checks`.
 - [ ] **Step 4: Run** both container test files, `SampleDetailsPanel.test.ts`, and `make static-checks` in `lightly_studio_view` — expect PASS.

@@ -118,7 +118,6 @@ describe('getEditablePolygon', () => {
         selectedId: 'polygon',
         isEditingMode: true,
         activeTool: 'cursor' as ToolbarStatus | undefined,
-        isOnAnnotationDetailsView: false,
         isLocked: () => false
     };
 
@@ -130,12 +129,9 @@ describe('getEditablePolygon', () => {
         expect(getEditablePolygon({ ...editParams, activeTool: 'polygon' })).toBe(polygon);
     });
 
-    it('returns nothing for a box, a locked polygon, the annotation details view and the Drag tool', () => {
+    it('returns nothing for a box, a locked polygon and the Drag tool', () => {
         expect(getEditablePolygon({ ...editParams, selectedId: 'box' })).toBeUndefined();
         expect(getEditablePolygon({ ...editParams, isLocked: () => true })).toBeUndefined();
-        expect(
-            getEditablePolygon({ ...editParams, isOnAnnotationDetailsView: true })
-        ).toBeUndefined();
         // The Drag tool, unlike a Space pan, interrupts no tool.
         expect(getEditablePolygon({ ...editParams, activeTool: undefined })).toBeUndefined();
     });
