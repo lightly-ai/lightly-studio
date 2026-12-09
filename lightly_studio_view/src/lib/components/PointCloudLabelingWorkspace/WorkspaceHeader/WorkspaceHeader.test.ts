@@ -5,11 +5,10 @@ import Camera from '@lucide/svelte/icons/camera';
 import Grid2x2 from '@lucide/svelte/icons/grid-2x2';
 import type { SlotRegistry } from '$lib/extensions';
 import { registry } from '$lib/extensions/registry';
-import FakeSlotWrapper from '$lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
-import {
-    fakeSlotWrapper,
-    resetFakeSlotWrapper
-} from '$lib/extensions/ExtensionSlot/fakeSlotWrapper.svelte';
+import FakeSlotWrapper, {
+    resetFakeSlotWrapper,
+    setFakeSlotWrapper
+} from '$lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
 import WorkspaceHeader from './WorkspaceHeader.svelte';
 
 vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
@@ -73,7 +72,7 @@ describe('WorkspaceHeader breadcrumb slot', () => {
 
     it('lets a registered breadcrumb component replace the breadcrumb', () => {
         registry['sample.details.breadcrumb'] = FakeSlotWrapper;
-        fakeSlotWrapper.rendersFallback = false;
+        setFakeSlotWrapper({ rendersFallback: false });
         render(WorkspaceHeader, {
             sequenceId: 'seq',
             sourcePath: [{ label: 'Home', href: '/' }],

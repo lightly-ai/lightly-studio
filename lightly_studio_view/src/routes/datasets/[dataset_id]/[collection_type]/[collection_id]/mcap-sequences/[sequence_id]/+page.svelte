@@ -83,7 +83,10 @@
 
 <div class="flex h-full min-h-0 w-full flex-1 px-4 pb-4" data-testid="point-cloud-labeling-route">
     <LayoutCard className="min-h-0 overflow-hidden px-4 py-2">
-        <ExtensionSlot name="sample.details.navigation" props={{ sampleId: sequenceId }}>
+        <ExtensionSlot
+            name="sample.details.navigation"
+            props={{ sampleId: sequenceId, toSampleHref: toSequenceHref }}
+        >
             {#snippet children(hrefs?: NavigationHrefs)}
                 {@const targets = hrefs ?? sequencesGridHrefs}
                 <PointCloudLabelingWorkspace

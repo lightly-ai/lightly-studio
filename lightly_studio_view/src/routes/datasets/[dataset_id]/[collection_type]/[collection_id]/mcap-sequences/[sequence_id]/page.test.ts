@@ -8,11 +8,10 @@ import type { PageData } from './$types';
 import { flushSync } from 'svelte';
 import type { SlotRegistry } from '$lib/extensions';
 import { registry } from '$lib/extensions/registry';
-import FakeSlotWrapper from '$lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
-import {
-    fakeSlotWrapper,
-    resetFakeSlotWrapper
-} from '$lib/extensions/ExtensionSlot/fakeSlotWrapper.svelte';
+import FakeSlotWrapper, {
+    resetFakeSlotWrapper,
+    setFakeSlotWrapper
+} from '$lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
 
 let summaryData: { file_name: string; lidar_channels: []; camera_channels: [] } | undefined;
 const adjacentSequences = vi.hoisted(() => ({
@@ -234,19 +233,23 @@ describe('[collection_type]/[collection_id]/mcap-sequences/[sequence_id] page', 
 
     it('sends the timeline to the hrefs of a registered navigation component', async () => {
         registry['sample.details.navigation'] = FakeSlotWrapper;
-        fakeSlotWrapper.hrefs = { previousHref: null, nextHref: '/first-next' };
+        setFakeSlotWrapper({ hrefs: { previousHref: null, nextHref: '/first-next' } });
         adjacentSequences.data = { previous_sample_id: 'sequence-0', next_sample_id: 'sequence-2' };
         const user = userEvent.setup();
         render(Page, { props: { data: mockPageData } });
         const workspace = await screen.findByTestId('point-cloud-labeling-workspace');
 
-        fakeSlotWrapper.hrefs = { previousHref: null, nextHref: '/second-next' };
+        setFakeSlotWrapper({ hrefs: { previousHref: null, nextHref: '/second-next' } });
         flushSync();
         await user.click(screen.getByRole('button', { name: 'Next sequence' }));
 
         expect(goto).toHaveBeenCalledExactlyOnceWith('/second-next');
         expect(screen.getByRole('button', { name: 'Previous sequence' })).toBeDisabled();
         expect(screen.getByTestId('point-cloud-labeling-workspace')).toBe(workspace);
+        expect(screen.getByTestId('fake-slot-wrapper')).toHaveAttribute(
+            'data-target-href',
+            '/datasets/dataset-1/mcap/collection-1/mcap-sequences/target-sample'
+        );
     });
 });
 
