@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Any
@@ -21,8 +22,8 @@ from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
 from tests import helpers_resolvers
 from tests.helpers_resolvers import AnnotationDetails, ImageStub
 
-# The current count query has this text only when the annotations filter adds the parent IN.
-PARENT_IN_MARKER = "DISTINCT annotation_base.parent_sample_id"
+# The count query has this text only when the annotations filter adds the parent check.
+PARENT_CHECK_PATTERN = re.compile(r"EXISTS \(SELECT annotation_base_\d+\.sample_id")
 
 
 @dataclass

@@ -54,3 +54,7 @@ class UnauthenticatedError(Exception):
 
 class ForbiddenError(Exception):
     """The user of the request may not do the requested operation."""
+
+
+class SamplingFilterError(ValueError):
+    """Sampling does not support this collection or filter type."""

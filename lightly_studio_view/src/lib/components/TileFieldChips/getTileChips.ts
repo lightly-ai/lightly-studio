@@ -59,6 +59,13 @@ interface GetImageTileChipsParams extends ImageTileChipContext {
     fields: TileFieldId[];
 }
 
+interface GetAnnotationTileChipsParams {
+    fields: TileFieldId[];
+    className: string;
+    /** The custom label colors, so chip colors follow changes made in the side panel. */
+    customColors: CustomColors;
+}
+
 /** Chips for an image tile: one per tag, class, class of a source, or metadata value. */
 export const getImageTileChips = ({ fields, ...context }: GetImageTileChipsParams): TileChip[] => {
     const parsedFields = fields.map(parseTileField);
@@ -70,6 +77,14 @@ export const getImageTileChips = ({ fields, ...context }: GetImageTileChipsParam
     // "All tags" and a single tag field can both give the same tag; it shows once.
     return uniqBy(chips, 'id');
 };
+
+/** Chips for an annotation tile: its class name. */
+export const getAnnotationTileChips = ({
+    fields,
+    className,
+    customColors
+}: GetAnnotationTileChipsParams): TileChip[] =>
+    fields.includes(TILE_FIELD_CLASSES) ? [classChip(className, 1, customColors)] : [];
 
 type FieldChipsHandler = (key: string, context: ImageTileChipContext) => TileChip[];
 

@@ -105,6 +105,23 @@ export const IMAGE_TILE_FIELD_GRID: Pick<TileFieldGrid, 'defaultFieldIds'> = {
     defaultFieldIds: [TILE_FIELD_CLASSIFICATIONS]
 };
 
+export const ANNOTATION_TILE_FIELD_GRID: TileFieldGrid = {
+    groups: [
+        {
+            label: 'Annotation',
+            options: [{ id: TILE_FIELD_CLASSES, label: 'Class name', kind: 'class' }]
+        }
+    ],
+    defaultFieldIds: [TILE_FIELD_CLASSES]
+};
+
+/**
+ * The annotations grid has the collection id of the images grid, so it keeps its fields under its
+ * own key. Without it, a field ticked on one grid changes the other.
+ */
+export const annotationTileFieldsKey = (collectionId: string): string =>
+    `${collectionId}/annotations`;
+
 export const MCAP_TILE_FIELD_GRID: TileFieldGrid = {
     groups: [{ label: 'Sequence', options: [FILENAME_OPTION] }],
     defaultFieldIds: []
