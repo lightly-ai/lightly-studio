@@ -431,6 +431,11 @@ need reusable, configurable, or combined sampling in code.
 
 ### In the GUI
 
+To preview a diverse subset on the image grid, apply the filters you want and open **Sample** in the right sidebar.
+Choose the number of images and click **Preview**. The preview replaces your grid selection and leaves your tags unchanged.
+
+![Four images selected by the sampling preview](../_static/diverse_sampling_preview.png)
+
 Open the dialog from the `Menu` button in the top-right corner and select `Sampling`. The dialog
 shows a dropdown with the sampling strategies available in the GUI. Specify the number of samples and
 the tag name to store the result under. [Python](#in-python) supports more strategies and lets you
