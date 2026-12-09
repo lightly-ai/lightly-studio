@@ -212,6 +212,8 @@ const nameTag = (value: string) =>
 
 it('saves the completed preview after the view and grid selection change', async () => {
     const { rerender } = await previewTwo();
+    await rerender({ ...props, viewParams: { ...props.viewParams } });
+    expect(readImages).not.toHaveBeenCalled();
     await nameTag('   ');
     expect(saveButton()).toBeDisabled();
     selectedSampleIdsByCollection.set({});
@@ -257,16 +259,30 @@ it('keeps a conflicting tag intact and retries a partial save on the newly creat
     await fireEvent.click(saveButton());
     expect(await screen.findByRole('alert')).toHaveTextContent('already exists');
     expect(addSampleIdsToTagId).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Result tag')).toBeEnabled();
     await nameTag('Batch 1');
     addSampleIdsToTagId.mockRejectedValueOnce(new Error('offline'));
     await fireEvent.click(saveButton());
     await screen.findByText(/tag was created/i);
+    expect(screen.getByLabelText('Result tag')).toBeDisabled();
     expect(loadTags).not.toHaveBeenCalled();
     await fireEvent.click(saveButton());
     await screen.findByText('Saved 2 images to Batch 1.');
     expect(createTag).toHaveBeenCalledTimes(2);
     expect(addSampleIdsToTagId.mock.calls[0]).toEqual(addSampleIdsToTagId.mock.calls[1]);
-    expect(trackEvent.mock.calls.filter(([event]) => event === 'samples_tagged')).toHaveLength(1);
+    expect(trackEvent.mock.calls.filter(([event]) => event === 'samples_tagged')).toEqual([
+        [
+            'samples_tagged',
+            {
+                collection_id: collectionId,
+                grid_type: 'images',
+                sample_count: 2,
+                is_new_tag: true,
+                trigger: 'sampling_preview'
+            }
+        ]
+    ]);
+    expect(screen.getByLabelText('Result tag')).toBeEnabled();
     expect(saveButton()).toBeDisabled();
 });
 

@@ -5,28 +5,25 @@
     import { getErrorMessage } from '$lib/api/ApiError';
     import { useGlobalStorage } from '$lib/hooks';
     import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
-    import { usePreviewMatchCount } from './samplingViewCounts';
-    import { useSavePreviewTag } from './useSavePreviewTag';
+    import { usePreviewMatchCount, type SamplingResult } from '../samplingViewCounts';
+    import { TagAssignmentError, useSavePreviewTag } from './useSavePreviewTag';
 
     interface Props {
-        result?: { ids: string[]; view: ImagesInfiniteParams };
+        result?: SamplingResult;
         viewParams: ImagesInfiniteParams;
         preview: { run: () => void; disabled: boolean; busy: boolean };
     }
     let { result, viewParams, preview }: Props = $props();
-    const ids = untrack(() => result?.ids ?? []);
+    const snapshot = untrack(() => result);
+    const ids = snapshot?.ids ?? [];
     const collectionId = untrack(() => viewParams.collection_id);
     const { selectedSampleIdsByCollection } = useGlobalStorage();
     const selected = $derived($selectedSampleIdsByCollection[collectionId]?.size ?? 0);
     const save = useSavePreviewTag(collectionId, ids);
-    const matches = usePreviewMatchCount(
-        collectionId,
-        ids,
-        () => viewParams,
-        () => !result || result.view === viewParams
-    );
+    const matches = usePreviewMatchCount(snapshot, () => viewParams);
     let name = $state('');
     let submitting = $state(false);
+    const nameLocked = $derived(submitting || save.error instanceof TagAssignmentError);
     const tagName = $derived(name.trim());
     const submitted = $derived(save.variables === tagName);
     const canSave = $derived(result && tagName && !submitting && !(submitted && save.isSuccess));
@@ -50,7 +47,7 @@
         {/if}
         <label class="space-y-1 text-sm font-medium">
             Result tag
-            <Input bind:value={name} disabled={submitting} placeholder="New tag name" />
+            <Input bind:value={name} disabled={nameLocked} placeholder="New tag name" />
         </label>
         <p class="text-sm text-muted-foreground">Save all {ids.length} previewed {quantity}.</p>
     {/if}

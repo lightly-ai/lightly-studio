@@ -438,7 +438,7 @@ To keep the preview, enter a new **Result tag** and click **Save tag**. The tag 
 
 ![Four previewed images ready to save to a new tag](../_static/diverse_sampling_preview.png)
 
-Open the dialog from the `Menu` button in the top-right corner and select `Sampling`. The dialog
+To run a configurable strategy, open **Menu > Sampling** in the top-right corner. This dialog
 shows a dropdown with the sampling strategies available in the GUI. Specify the number of samples and
 the tag name to store the result under. [Python](#in-python) supports more strategies and lets you
 combine them.

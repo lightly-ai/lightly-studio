@@ -4,9 +4,9 @@
     import { Button } from '$lib/components/ui/button';
     import { Input } from '$lib/components/ui/input';
     import { getErrorMessage } from '$lib/api/ApiError';
-    import SamplingActions from './SamplingActions.svelte';
+    import SamplingActions from './SamplingActions/SamplingActions.svelte';
     import { useSamplingPreview } from './useSamplingPreview';
-    import { observeSamplingGrid } from './samplingViewCounts';
+    import { observeSamplingGrid, type SamplingResult } from './samplingViewCounts';
     import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
     import { samplingScope } from './samplingScope';
 
@@ -18,7 +18,7 @@
         onClose: () => void;
     }
     let { collectionId, viewParams, onClose }: Props = $props();
-    let snapshot = $state.raw<{ ids: string[]; view: ImagesInfiniteParams }>();
+    let snapshot = $state.raw<SamplingResult>();
     const preview = useSamplingPreview((ids) => (snapshot = { ids, view: viewParams }));
     const result = $derived(snapshot?.view.collection_id === collectionId ? snapshot : undefined);
     const grid = observeSamplingGrid(() => viewParams);
