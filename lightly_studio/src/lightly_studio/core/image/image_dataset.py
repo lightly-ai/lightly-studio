@@ -798,7 +798,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             session=self.session,
             collection_id=self.collection_id,
             annotation_source=annotation_source,
-            sample_ids=[sample.sample_id for sample in query],
+            sample_ids=list(query.iter_sample_ids()),
         )
 
 

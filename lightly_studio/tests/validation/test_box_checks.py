@@ -44,5 +44,26 @@ def test_find_out_of_bounds_boxes() -> None:
     assert result == [negative_x.annotation_id, past_right.annotation_id, past_bottom.annotation_id]
 
 
+def test_find_out_of_bounds_boxes__negative_size() -> None:
+    inside = _box(x=50, y=50, width=-10, height=-10)  # Spans 40..50 on both axes
+    start_past_right = _box(x=150, y=0, width=-60, height=10)  # 150 > 100, end 90 is inside
+    end_before_left = _box(x=10, y=0, width=-20, height=10)  # End 10 - 20 = -10 < 0
+    start_past_bottom = _box(x=0, y=150, width=10, height=-60)
+    end_before_top = _box(x=0, y=10, width=10, height=-20)
+
+    result = box_checks.find_out_of_bounds_boxes(
+        [inside, start_past_right, end_before_left, start_past_bottom, end_before_top],
+        image_width=100,
+        image_height=100,
+    )
+
+    assert result == [
+        start_past_right.annotation_id,
+        end_before_left.annotation_id,
+        start_past_bottom.annotation_id,
+        end_before_top.annotation_id,
+    ]
+
+
 def test_find_out_of_bounds_boxes__empty() -> None:
     assert box_checks.find_out_of_bounds_boxes([], image_width=100, image_height=100) == []

@@ -22,14 +22,19 @@ def find_out_of_bounds_boxes(
 ) -> list[UUID]:
     """Return the annotation IDs of boxes that extend past the image bounds.
 
-    A box that ends exactly on the right or bottom edge (``x + width == image_width``)
-    is in bounds, because the pixel range ``[x, x + width)`` is half-open.
+    A box is in bounds if both of its edges on each axis are in ``[0, image size]``. This also
+    covers boxes with a negative width or height. A box that ends exactly on the right or bottom
+    edge (``x + width == image_width``) is in bounds, because the pixel range
+    ``[x, x + width)`` is half-open.
     """
     return [
         box.annotation_id
         for box in boxes
-        if box.x < 0
-        or box.y < 0
-        or box.x + box.width > image_width
-        or box.y + box.height > image_height
+        if not _is_span_in_bounds(start=box.x, length=box.width, size=image_width)
+        or not _is_span_in_bounds(start=box.y, length=box.height, size=image_height)
     ]
+
+
+def _is_span_in_bounds(start: int, length: int, size: int) -> bool:
+    end = start + length
+    return 0 <= start <= size and 0 <= end <= size
