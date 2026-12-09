@@ -1,33 +1,42 @@
 <script lang="ts">
     import { getAbortSignal } from 'svelte';
+    import { createInfiniteQuery } from '@tanstack/svelte-query';
     import X from '@lucide/svelte/icons/x';
     import { Button } from '$lib/components/ui/button';
     import { Input } from '$lib/components/ui/input';
     import { getErrorMessage } from '$lib/api/ApiError';
     import { useSamplingPreview } from './useSamplingPreview';
-    import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
+    import {
+        createImagesInfiniteOptions,
+        type ImagesInfiniteParams
+    } from '$lib/hooks/useImagesInfinite';
     import { samplingScope } from './samplingScope';
 
     const DEFAULT_PREVIEW_COUNT = 8;
 
     interface Props {
         collectionId: string;
-        available: number;
         viewParams: ImagesInfiniteParams;
         onClose: () => void;
     }
-    let { collectionId, available, viewParams, onClose }: Props = $props();
+    let { collectionId, viewParams, onClose }: Props = $props();
     const preview = useSamplingPreview();
-    let count: number | undefined = $derived(
-        available > 0 ? Math.min(DEFAULT_PREVIEW_COUNT, available) : undefined
+    const grid = createInfiniteQuery(() => ({
+        ...createImagesInfiniteOptions(viewParams),
+        enabled: false
+    }));
+    const available = $derived(grid.data?.pages[0]?.total_count);
+    let editedCount = $state<number | undefined | null>(null);
+    const count = $derived(
+        editedCount === null && available ? Math.min(DEFAULT_PREVIEW_COUNT, available) : editedCount
     );
     const scope = $derived(samplingScope(collectionId, viewParams));
-    const request = $derived({ scope, count, signal: getAbortSignal() });
+    const valid = $derived(
+        scope && count != null && Number.isInteger(count) && count > 0 && count <= (available ?? 0)
+    );
+    const request = $derived({ scope, count, valid, signal: getAbortSignal() });
     const current = $derived(preview.variables?.signal === request.signal);
     const busy = $derived(current && preview.isPending);
-    const valid = $derived(
-        scope && count !== undefined && Number.isInteger(count) && count > 0 && count <= available
-    );
 
     function requestPreview() {
         if (!scope || !count || !valid || busy) return;
@@ -62,29 +71,30 @@
             type="number"
             min="1"
             max={available}
-            step="1"
             value={count ?? ''}
-            oninput={(event) =>
-                (count = event.currentTarget.value ? event.currentTarget.valueAsNumber : undefined)}
+            oninput={({ currentTarget }) =>
+                (editedCount =
+                    currentTarget.value === '' ? undefined : currentTarget.valueAsNumber)}
         />
     </label>
     <p class="text-sm text-muted-foreground">
-        {available}
-        {available === 1 ? 'image' : 'images'} in the current view.
+        {#if available === undefined}
+            {grid.isError ? 'Could not load the current view.' : 'Waiting for the current view…'}
+        {:else}
+            {available} {available === 1 ? 'image' : 'images'} in the current view.
+        {/if}
     </p>
     <Button disabled={!valid || busy} onclick={requestPreview}>
         {busy ? 'Previewing…' : 'Preview'}
     </Button>
     {#if current && preview.isError}
         <p role="alert">{getErrorMessage(preview.error, 'Could not preview the selection.')}</p>
+    {:else if current && preview.isSuccess && preview.data.length}
+        <p role="status">
+            {preview.data.length}
+            {preview.data.length === 1 ? 'image' : 'images'} selected in the grid.
+        </p>
     {:else if current && preview.isSuccess}
-        {#if preview.data.length}
-            <p role="status">
-                {preview.data.length}
-                {preview.data.length === 1 ? 'image' : 'images'} selected in the grid.
-            </p>
-        {:else}
-            <p role="alert">No images were selected. Check embedding coverage and try again.</p>
-        {/if}
+        <p role="alert">No images were selected. Check embedding coverage and try again.</p>
     {/if}
 </section>

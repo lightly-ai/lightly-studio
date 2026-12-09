@@ -170,6 +170,7 @@ vi.mock('$lib/hooks/useImageFilters/useImageFilters', () => ({
         imageFilter: writable(null),
         filterParams: writable(null),
         imageQueryExpression: writable(null),
+        imageSortBy: writable(null),
         updateQueryExpr: vi.fn()
     }))
 }));

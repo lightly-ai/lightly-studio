@@ -375,6 +375,7 @@
     const {
         imageFilter: imageFilterFromHook,
         filterParams: imageFilterParams,
+        imageSortBy,
         imageQueryExpression,
         updateQueryExpr: updateImageQueryExpr,
         updatePlotSelection: updateImagePlotSelection
@@ -883,9 +884,11 @@
                                             {collectionId}
                                             viewParams={{
                                                 ...$imageFilterParams,
-                                                query_expr: $imageQueryExpression?.query_expr
+                                                query_expr: $imageQueryExpression?.query_expr,
+                                                sort_by: $textEmbedding
+                                                    ? undefined
+                                                    : ($imageSortBy ?? undefined)
                                             }}
-                                            available={$filteredSampleCount}
                                             onClose={() => setActivePanel('none')}
                                         />
                                     {/key}

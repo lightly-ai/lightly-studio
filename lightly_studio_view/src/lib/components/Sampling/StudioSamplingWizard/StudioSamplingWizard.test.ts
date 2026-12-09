@@ -1,5 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { vi } from 'vitest';
+import { QueryClient } from '@tanstack/svelte-query';
+import {
+    createImagesInfiniteOptions,
+    type ImagesInfiniteParams
+} from '$lib/hooks/useImagesInfinite';
 import StudioSamplingWizard from './SamplingWizardHarness.test.svelte';
 
 const { previewSampling, clearSelectAllSnapshot, setAllSelectedSampleIds, trackEvent } = vi.hoisted(
@@ -18,23 +23,32 @@ vi.mock('$lib/hooks', () => ({
 const collectionId = 'c';
 const props = {
     collectionId,
-    available: 4,
+    client: new QueryClient(),
     viewParams: { collection_id: collectionId, mode: 'normal' as const },
     onClose: vi.fn()
 };
 const preview = () => screen.getByRole('button', { name: 'Preview' });
-beforeEach(() => vi.resetAllMocks());
+function publishCount(view: ImagesInfiniteParams, count: number) {
+    props.client.setQueryData(createImagesInfiniteOptions(view).queryKey, {
+        pages: [{ data: [], total_count: count }],
+        pageParams: [0]
+    });
+}
+beforeEach(() => {
+    vi.resetAllMocks();
+    props.client.clear();
+    publishCount(props.viewParams, 4);
+});
 
 it('selects the returned images in the grid and tracks the successful preview', async () => {
     previewSampling.mockResolvedValue({ data: ['a', 'b'] });
-    render(StudioSamplingWizard, {
-        ...props,
-        viewParams: {
-            ...props.viewParams,
-            filters: { tag_ids: ['tag'] },
-            text_embedding: [0.2, 0.8]
-        }
-    });
+    const viewParams = {
+        ...props.viewParams,
+        filters: { tag_ids: ['tag'] },
+        text_embedding: [0.2, 0.8]
+    };
+    publishCount(viewParams, 4);
+    render(StudioSamplingWizard, { ...props, viewParams });
     expect(screen.getByRole('radio', { name: 'Select a diverse subset' })).toBeChecked();
     const input = screen.getByRole('spinbutton', { name: 'Number of images' });
     expect(input).toHaveValue(4);
@@ -102,11 +116,47 @@ it('ignores a pending preview when the grid filters change', async () => {
     const { rerender } = render(StudioSamplingWizard, props);
     await fireEvent.click(preview());
     expect(await screen.findByRole('button', { name: 'Previewing…' })).toBeDisabled();
-    await rerender({
-        ...props,
-        viewParams: { ...props.viewParams, filters: { tag_ids: ['new-tag'] } }
-    });
+    const filteredView = { ...props.viewParams, filters: { tag_ids: ['new-tag'] } };
+    await rerender({ ...props, viewParams: filteredView });
     finish({ data: ['old-id'] });
+    expect(preview()).toBeDisabled();
+    expect(screen.getByText('Waiting for the current view…')).toBeInTheDocument();
+    publishCount(filteredView, 3);
     await waitFor(() => expect(preview()).toBeEnabled());
+    expect(screen.getByRole('spinbutton')).toHaveValue(3);
     expect(setAllSelectedSampleIds).not.toHaveBeenCalled();
+});
+
+it('preserves a typed count and a valid in-flight preview on a grid count refresh', async () => {
+    publishCount(props.viewParams, 18);
+    let finish!: (value: { data: string[] }) => void;
+    previewSampling.mockImplementationOnce(
+        () =>
+            new Promise((resolve) => {
+                finish = resolve;
+            })
+    );
+    render(StudioSamplingWizard, props);
+    const input = screen.getByRole('spinbutton');
+    expect(input).toHaveValue(8);
+    await fireEvent.input(input, { target: { value: '4' } });
+    await fireEvent.click(preview());
+    await screen.findByRole('button', { name: 'Previewing…' });
+    publishCount(props.viewParams, 12);
+    await screen.findByText('12 images in the current view.');
+    expect(input).toHaveValue(4);
+    finish({ data: ['a', 'b', 'c', 'd'] });
+    await screen.findByRole('status');
+    expect(setAllSelectedSampleIds).toHaveBeenCalledWith(
+        collectionId,
+        new Set(['a', 'b', 'c', 'd'])
+    );
+    publishCount(props.viewParams, 3);
+    await waitFor(() => expect(preview()).toBeDisabled());
+    expect(input).toHaveValue(4);
+    await fireEvent.input(input, { target: { value: '' } });
+    publishCount(props.viewParams, 18);
+    await screen.findByText('18 images in the current view.');
+    expect(input).toHaveValue(null);
+    expect(preview()).toBeDisabled();
 });

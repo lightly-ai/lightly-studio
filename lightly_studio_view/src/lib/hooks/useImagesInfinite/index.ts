@@ -1,5 +1,2 @@
-export {
-    buildRequestBody,
-    type ImagesInfiniteParams,
-    useImagesInfinite
-} from './useImagesInfinite';
+export * from './useImagesInfinite';
+export { createImagesInfiniteOptions } from './createImagesInfiniteOptions';
