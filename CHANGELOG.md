@@ -8,6 +8,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+
+### Changed
+
+### Deprecated
+
+### Removed
+
+### Fixed
+
+### Security
+
+## \[1.6.0\] - 2026-12-09
+
+### Added
+
 - Redo undone annotation edits with the new Redo button or with Cmd/Ctrl+Shift+Z or Ctrl+Y. Brush and eraser strokes can still only be undone.
 - Switch cameras in the enlarged camera view of the point cloud workspace with `[` / `]` (configurable in Settings → Shortcuts), also during playback, and press 1–9 to open a camera. The open camera is kept in the URL.
 - Press `Q` and `C` to choose the select and create cuboid tools in the point cloud workspace (configurable in Settings → Shortcuts). In edit mode, press Delete or Backspace to delete the selected cuboid. Settings → Shortcuts now lists all point cloud shortcuts.
@@ -37,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Choose what grid thumbnails show with the "Show on thumbnails" menu in the grid header: tags, annotation classes, annotation sources, metadata values or the filename on images, and the class name on annotations.
 
 ### Changed
+
 - In the point cloud workspace, the 3D scene and the orthographic views stop moving when you release the mouse button after you rotate or pan them.
 - Segmentation evaluation reports an error for annotation sources with polygons.
 - Python SDK: The progress bar for loading YouTube-VIS and ActivityNet video annotations shows the percentage and the remaining time.
@@ -47,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The "Show filenames" setting moved from Settings to the "Show on thumbnails" menu of the images and MCAP sequences grids, and is now set per collection. Tick "Filename" there to show filenames again.
 
 ### Deprecated
+
 - Python SDK: `annotation_type` in the COCO methods. Use `annotation_task` instead.
 - Python SDK: `DatasetQuery.filter_by_sample_ids`. It will be removed in a future version.
 - Python SDK: The `session` argument of `DatasetQuery`. It has no effect. Use `dataset.query()` to create a query.
@@ -54,11 +71,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: `dataset.session`. Use the methods of the dataset, for example `dataset.query()`.
 
 ### Removed
+
 - BREAKING: Python SDK: `ImageSample(inner=...)`, `VideoSample(inner=...)`, `VideoFrameSample(inner=...)`, `McapSample(inner=...)`, `GroupSample(inner=...)` and `sample.inner` of these samples. Get samples from a dataset query or with `dataset.get_sample()`, and MCAP samples from a group sample, for example `group_sample["lidar"]`. Then read their fields, for example `sample.width`.
 - BREAKING: Python SDK: `DatasetQuery.session`. Use the methods of the query and of its samples to read and change the data.
 - BREAKING: Python SDK: The annotations of `sample.annotations` no longer have `annotation_base`, `inner` and `get_object_session()`. Use `annotation.annotation_id` to get the annotation ID, and `annotation.start_time_s` and `annotation.end_time_s` to get the time range of a video annotation.
 
 ### Fixed
+
 - The "No annotations" class filter no longer hangs on PostgreSQL datasets with many annotations.
 - Leaving edit mode in the detail view resets the tool to the selection tool.
 - Custom class and metadata balancing targets in the sampling dialog now accept zero, precise decimals, and weights above one.
@@ -82,6 +101,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Annotation source colors that you pick stay after a page refresh. Each browser keeps its own colors.
 
 ### Security
+
 - The GUI server no longer has an endpoint that sets cloud storage credentials without authentication.
 
 ## \[1.5.0\] - 2026-11-26
