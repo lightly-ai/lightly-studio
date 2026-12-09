@@ -8,6 +8,7 @@
         Footer,
         LabelsMenu,
         Onboarding,
+        PanelTitleBar,
         SelectionPill,
         ShowFiltersButton,
         TagsMenu
@@ -28,6 +29,7 @@
     import { useHideAnnotations } from '$lib/hooks/useHideAnnotations';
     import {
         setAnnotationClasses,
+        setAnnotationSourceDataset,
         useMcapSequenceAnnotationCounts,
         useMcapSequenceFilters,
         useUnannotatedSampleCount,
@@ -90,6 +92,7 @@
     } from '$lib/hooks';
     import { useSelectAll } from '$lib/hooks/useSelectAll/useSelectAll';
     import { isEditableTarget, isSelectAllShortcut } from './selectAllShortcut';
+    import { gridTypeOfRoute } from './gridTypeOfRoute';
     import { shutdownMaskRendererPool } from '$lib/workers/maskRendererPool';
     import { GRID_IMAGE_SEARCH_DROP_EVENT, type GridItemDragData } from '$lib/components/GridItem';
     import { readAnnotationEmbedding } from '$lib/api/lightly_studio_local/sdk.gen';
@@ -99,6 +102,7 @@
     import { EMPTY_PLOT_SELECTION } from '$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection';
     import { useCreateClassifiersPanel } from '$lib/hooks/useClassifiers/useCreateClassifiersPanel';
     import { useRefineClassifiersPanel } from '$lib/hooks/useClassifiers/useRefineClassifiersPanel';
+    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
     import { isPanelVisible } from './panelVisibility';
     import { useOnboarding } from '$lib/hooks';
     import { getLightlyEnterpriseSession } from '$lib/hooks/useAuth/getLightlyEnterpriseSession/getLightlyEnterpriseSession';
@@ -156,6 +160,9 @@
     // Evaluation is currently supported for image collections only. The panel is
     // reachable even with zero runs so users can trigger the first one from the GUI.
     const supportsEvaluation = $derived(isImages);
+    const supportsSampling = $derived(
+        isImages && hasMinimumRole(getLightlyEnterpriseSession()?.user.role, 'editor')
+    );
     const isGroups = $derived(isGroupsRoute(page.route.id));
     const isGroupDetails = $derived(isGroupDetailsRoute(page.route.id));
     const isAnnotations = $derived(isAnnotationsRoute(page.route.id));
@@ -176,7 +183,9 @@
     // The distribution panel is available on the images and videos grids.
     const supportsDistribution = $derived(isImages || isVideos);
     const supportsQuery = $derived(isImages || isVideos);
-    const canSelectAll = $derived(isImages || isVideos || isVideoFrames || isAnnotations);
+    const canSelectAll = $derived(
+        isImages || isVideos || isVideoFrames || isAnnotations || isPointClouds
+    );
     const showAnnotationVisibilityToggle = $derived(
         isAnnotations || isImages || isVideos || isVideoFrames
     );
@@ -189,7 +198,7 @@
 
     function handleSelectAllKeydown(event: KeyboardEvent) {
         if (isEditableTarget(event.target) || !isSelectAllShortcut(event)) return;
-        if (!isImages && !isVideos && !isVideoFrames && !isAnnotations) return;
+        if (!canSelectAll) return;
 
         event.preventDefault();
         selectAllHandle.handleSelectAll();
@@ -295,21 +304,7 @@
         }
     });
     $effect(() => {
-        let nextGridType: GridType | null = null;
-        if (isAnnotations) {
-            nextGridType = 'annotations';
-        } else if (isImages) {
-            nextGridType = 'images';
-        } else if (isCaptions) {
-            nextGridType = 'captions';
-        } else if (isVideoFrames) {
-            nextGridType = 'video_frames';
-        } else if (isVideos) {
-            nextGridType = 'videos';
-        } else if (isGroups) {
-            nextGridType = 'groups';
-        }
-
+        const nextGridType = gridTypeOfRoute(page.route.id);
         if (!nextGridType) {
             return;
         }
@@ -354,6 +349,7 @@
     const annotationLabelsData = $derived(annotationLabelsQuery?.data);
     // The route param is the root collection ID; classes point to the dataset table.
     $effect(() => setAnnotationClasses(collection.dataset_id, annotationLabelsData ?? []));
+    $effect(() => setAnnotationSourceDataset(collection.dataset_id));
     const annotationLabelsStore = toStore(() => annotationLabelsData);
 
     // Initialize annotation filter hook (must be before annotationCounts to avoid init-order crash)
@@ -382,6 +378,7 @@
     const {
         imageFilter: imageFilterFromHook,
         filterParams: imageFilterParams,
+        imageSortBy,
         imageQueryExpression,
         updateQueryExpr: updateImageQueryExpr,
         updatePlotSelection: updateImagePlotSelection
@@ -602,6 +599,7 @@
             isImages,
             hasMediaWithEmbeddings,
             supportsDistribution,
+            supportsSampling,
             supportsQuery
         })
     );
@@ -680,11 +678,13 @@
 </script>
 
 <div class="flex-none">
-    <Header
-        {collection}
-        showTour={onboardingEnabled}
-        onShowTour={() => useOnboarding().requestReplay()}
-    />
+    {#if !(isSampleDetails || isAnnotationDetails || isGroupDetails || isFrameDetails)}
+        <Header
+            {collection}
+            showTour={onboardingEnabled}
+            onShowTour={() => useOnboarding().requestReplay()}
+        />
+    {/if}
     <MenuDialogHost {isImages} {isVideos} {isPointClouds} {hasEmbeddings} {collection} />
 </div>
 
@@ -701,7 +701,7 @@
     {#if isSampleDetails || isAnnotationDetails || isGroupDetails || isVideoDetails || isFrameDetails || isPointCloudLabeling || isEvaluationCompare}
         {@render children()}
     {:else}
-        <div class="flex min-h-0 flex-1 gap-4 px-4" data-testid="workspace-body">
+        <div class="flex min-h-0 flex-1 gap-panel px-panel" data-testid="workspace-body">
             {#if hasFilterPanel}
                 <!--
                     Keep the panel mounted while collapsed (only visually hidden). Its children
@@ -714,15 +714,12 @@
                     data-onboarding-filter-panel
                     aria-hidden={$filterPanelCollapsed}
                 >
-                    <div class="flex min-h-0 flex-1 flex-col rounded-[1vw] bg-card py-4">
-                        <h2
-                            class="flex items-center justify-between px-4 py-2 text-lg font-semibold"
-                        >
-                            <span class="flex items-center space-x-2">
+                    <div class="flex min-h-0 flex-1 flex-col rounded-panel bg-card py-4">
+                        <PanelTitleBar title="Filters" class="px-4 pb-2">
+                            {#snippet leading()}
                                 <Filter class="size-5" />
-                                <span>Filters</span>
-                            </span>
-                            <span class="flex items-center gap-1">
+                            {/snippet}
+                            {#snippet actions()}
                                 <ClearAllFiltersButton
                                     collectionId={metadataCollectionId}
                                     {isCaptions}
@@ -743,8 +740,8 @@
                                         }}
                                     />
                                 </Tooltip>
-                            </span>
-                        </h2>
+                            {/snippet}
+                        </PanelTitleBar>
                         <div
                             class="mt-2 min-h-0 flex-1 space-y-2 overflow-y-auto px-4 pb-2 [scrollbar-gutter:stable] dark:[color-scheme:dark]"
                         >
@@ -832,6 +829,7 @@
                                 {isImages}
                                 {isVideos}
                                 {isAnnotations}
+                                isMcapSequences={isPointClouds}
                                 {hasMediaWithEmbeddings}
                                 collectionDatasetId={collection.dataset_id}
                                 onSelectAll={selectAllHandle.handleSelectAll}
@@ -847,7 +845,7 @@
                             />
                         </div>
                     </div>
-                    <Separator class="mb-4 bg-border-hard" />
+                    <Separator class="mb-4 !mt-2 bg-border-hard" />
                 {/if}
 
                 <div class="flex min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -860,10 +858,10 @@
 
             {#snippet paneResizer()}
                 <PaneResizer
-                    class="relative mx-2 flex w-1 cursor-col-resize items-center justify-center"
+                    class="relative flex w-panel cursor-col-resize items-center justify-center"
                 >
                     <div class="bg-brand z-10 flex h-7 min-w-5 items-center justify-center">
-                        <GripVertical class="text-diffuse-foreground" />
+                        <GripVertical class="size-4 text-diffuse-foreground/60" />
                     </div>
                 </PaneResizer>
             {/snippet}
@@ -873,7 +871,7 @@
                     <PaneGroup direction="horizontal" class="min-w-0 flex-1">
                         <Pane defaultSize={65} minSize={35} class="flex">
                             <div
-                                class="relative flex min-w-0 flex-1 flex-col space-y-4 rounded-[1vw] bg-card p-4 pb-2"
+                                class="relative flex min-w-0 flex-1 flex-col space-y-4 rounded-panel bg-card p-4 pb-2"
                             >
                                 {@render mainContent()}
                             </div>
@@ -882,7 +880,23 @@
                         {@render paneResizer()}
 
                         <Pane defaultSize={35} minSize={25} class="flex min-h-0 flex-col">
-                            {#if $activePanel === 'evaluationRuns' && supportsEvaluation}
+                            {#if $activePanel === 'sampling' && supportsSampling}
+                                {#await import('$lib/components/Sampling/StudioSamplingWizard/StudioSamplingWizard.svelte') then { default: StudioSamplingWizard }}
+                                    {#key collectionId}
+                                        <StudioSamplingWizard
+                                            {collectionId}
+                                            viewParams={{
+                                                ...$imageFilterParams,
+                                                query_expr: $imageQueryExpression?.query_expr,
+                                                sort_by: $textEmbedding
+                                                    ? undefined
+                                                    : ($imageSortBy ?? undefined)
+                                            }}
+                                            onClose={() => setActivePanel('none')}
+                                        />
+                                    {/key}
+                                {/await}
+                            {:else if $activePanel === 'evaluationRuns' && supportsEvaluation}
                                 {#await import('$lib/components/EvaluationRunsPanel/EvaluationRunsPanel.svelte') then { default: EvaluationRunsPanel }}
                                     <EvaluationRunsPanel
                                         onClose={() => setActivePanel('none')}
@@ -964,7 +978,7 @@
             {:else}
                 <!-- Normal layout (no side panel) -->
                 <div
-                    class="relative flex min-w-0 flex-1 flex-col space-y-4 rounded-[1vw] bg-card p-4 pb-2"
+                    class="relative flex min-w-0 flex-1 flex-col space-y-4 rounded-panel bg-card p-4 pb-2"
                 >
                     {@render mainContent()}
                 </div>
@@ -976,6 +990,7 @@
                         {supportsQuery}
                         {hasMediaWithEmbeddings}
                         {supportsEvaluation}
+                        {supportsSampling}
                         {supportsDistribution}
                     />
                 </div>

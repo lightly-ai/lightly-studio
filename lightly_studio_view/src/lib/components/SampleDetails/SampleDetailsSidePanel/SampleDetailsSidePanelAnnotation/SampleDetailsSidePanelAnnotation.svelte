@@ -20,6 +20,7 @@
     import AnnotationColorLegend from '$lib/components/AnnotationColorLegend/AnnotationColorLegend.svelte';
     import { Tooltip } from '$lib/components/ui/tooltip';
     import { useAnnotationCollectionsFilter } from '$lib/hooks';
+    import { isAnnotationLockable } from '$lib/utils';
 
     const {
         annotation,
@@ -69,7 +70,9 @@
 
     const getAnnotationDimensions = (annotation: AnnotationView) => {
         const annotationWithDimensions =
-            annotation.object_detection_details || annotation.segmentation_details;
+            annotation.object_detection_details ||
+            annotation.segmentation_details ||
+            annotation.polygon_details;
         if (annotationWithDimensions) {
             const { width, height } = annotationWithDimensions;
             return `${Math.round(width)}x${Math.round(height)}px`;
@@ -184,9 +187,15 @@
                                                         }
                                                     }
                                                 ],
+                                                nextLabelName: item.value,
                                                 collectionId,
                                                 addReversibleAction,
-                                                updateAnnotations: updateAnnotationsRaw,
+                                                updateAnnotations: (inputs, options) =>
+                                                    updateAnnotationsRaw(
+                                                        inputs,
+                                                        undefined,
+                                                        options
+                                                    ),
                                                 refresh: refetch
                                             });
                                             await updateAnnotation({
@@ -217,13 +226,13 @@
                     class="flex shrink-0 flex-col items-end justify-center gap-2 self-stretch pl-3"
                 >
                     <div class="pointer-events-auto flex shrink-0 items-center gap-3">
-                        {#if $isEditingMode && annotation.annotation_type != 'object_detection'}
+                        {#if $isEditingMode && isAnnotationLockable(annotation)}
                             {#if isLocked}
                                 <Tooltip
                                     content="Unlock annotation. Allows new brush strokes to paint over this mask again."
                                 >
                                     <Lock
-                                        class="size-4 text-muted-foreground"
+                                        class="size-4 text-primary"
                                         onclick={(e) => {
                                             e.stopPropagation();
                                             onToggleLock?.(e);

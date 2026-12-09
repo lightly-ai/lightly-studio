@@ -20,6 +20,8 @@ export interface CuboidLayerProps {
     isEditingMode?: boolean;
     /** Projection orientation used for rendering and editing. */
     cameraMode?: Domain.CameraMode;
+    /** Whether this viewport receives the keyboard shortcuts. */
+    isActive?: () => boolean;
     /** Retained cloud bounds used for ground placement and creation. */
     groundPlaneBounds: Domain.Bounds3;
     /** Selects or clears an annotation after hit testing. */

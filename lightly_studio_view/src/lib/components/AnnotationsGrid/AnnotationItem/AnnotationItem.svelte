@@ -43,10 +43,11 @@
 
     if (
         !untrack(() => annotation.object_detection_details) &&
-        !untrack(() => annotation.segmentation_details)
+        !untrack(() => annotation.segmentation_details) &&
+        !untrack(() => annotation.polygon_details)
     ) {
         throw new Error(
-            'Unsupported annotation: Only annotations with object_detection_details or segmentation_details are supported. Please check the annotation data.'
+            'Unsupported annotation: Only annotations with object_detection_details, segmentation_details or polygon_details are supported. Please check the annotation data.'
         );
     }
 
@@ -93,7 +94,25 @@
     });
     const opacity = $derived($customLabelColorsStore[labelName]?.alpha ?? 0.4);
 
-    const isRLESegmentation = $derived(!!segmentationMask);
+    const canvasAnnotation = $derived.by(() => {
+        if (segmentationMask) {
+            return {
+                annotation_type: 'segmentation_mask' as const,
+                annotation_label_name: labelName,
+                segmentation_mask: segmentationMask,
+                color: colorFill,
+                opacity
+            };
+        }
+        if (annotation.polygon_details) {
+            return {
+                annotation_type: 'polygon' as const,
+                annotation_label_name: labelName,
+                polygons: annotation.polygon_details.polygons
+            };
+        }
+        return null;
+    });
 
     // Calculate values for use in template
     const xOffset = $derived(getXOffset());
@@ -141,7 +160,7 @@
         background-repeat: no-repeat;
     `}
     >
-        {#if isRLESegmentation}
+        {#if canvasAnnotation}
             <div class:invisible={$isHidden || $isAnnotationClassHidden}>
                 <AnnotationCanvas
                     sampleId={annotation.sample_id}
@@ -151,29 +170,22 @@
                     outputHeight={containerHeight}
                     objectFit="contain"
                     {sourceCrop}
-                    annotations={[
-                        {
-                            annotation_type: 'segmentation_mask',
-                            annotation_label_name: labelName,
-                            segmentation_mask: segmentationMask,
-                            color: colorFill,
-                            opacity
-                        }
-                    ]}
+                    annotations={[canvasAnnotation]}
                     className="pointer-events-none absolute inset-0 z-[1]"
                 />
             </div>
         {/if}
         <div
             class="annotation-box"
+            data-testid="annotation-box"
             class:invisible={$isHidden || $isAnnotationClassHidden}
             style={`
             left: ${(containerWidth - annotationWidth * scale) / 2}px;
             top: ${(containerHeight - annotationHeight * scale) / 2}px;
             width: ${annotationWidth * scale}px;
             height: ${annotationHeight * scale}px;
-            border-color: ${isRLESegmentation ? 'transparent' : (colorStroke ?? getColorByLabel(labelName).color)};
-            background-color: ${isRLESegmentation ? 'transparent' : (colorFill ?? getColorByLabel(labelName, 0.4).color)};
+            border-color: ${canvasAnnotation ? 'transparent' : (colorStroke ?? getColorByLabel(labelName).color)};
+            background-color: ${canvasAnnotation ? 'transparent' : (colorFill ?? getColorByLabel(labelName, 0.4).color)};
             border-style: solid;
             
         `}
@@ -185,9 +197,9 @@
                 >
                     <span class="truncate text-sm">{labelName}</span>
                     {#if annotation.object_track_number != null}
-                        <span class="shrink-0 font-mono text-xs opacity-80"
-                            >#{annotation.object_track_number}</span
-                        >
+                        <span class="shrink-0 font-mono text-xs opacity-80">
+                            #{annotation.object_track_number}
+                        </span>
                     {/if}
                 </div>
             {/if}

@@ -8,6 +8,7 @@ from pathlib import Path
 from pytest_mock import MockerFixture
 
 from lightly_studio.core.image.image_dataset import ImageDataset
+from lightly_studio.database import db_manager
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
 from tests.helpers_resolvers import ImageStub, create_caption, create_images
 
@@ -21,12 +22,12 @@ class TestDatasetExport:
         """Tests exporting captions to COCO format."""
         dataset = ImageDataset.create(name="test_dataset")
         image = create_images(
-            db_session=dataset.session,
+            db_session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             images=[ImageStub(path="/path/image0.jpg", width=100, height=100)],
         )[0]
         create_caption(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             parent_sample_id=image.sample_id,
             text="caption one",
@@ -34,7 +35,9 @@ class TestDatasetExport:
 
         output_json = tmp_path / "coco_annotations.json"
         ImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, samples=dataset.query()
+            session=db_manager.persistent_session(),
+            dataset_id=dataset.dataset_id,
+            samples=dataset.query(),
         ).to_coco_captions(output_json=output_json)
 
         # Load the generated JSON and verify its content
@@ -59,7 +62,9 @@ class TestDatasetExport:
 
         output_json = tmp_path / "coco_annotations.json"
         ImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, samples=dataset.query()
+            session=db_manager.persistent_session(),
+            dataset_id=dataset.dataset_id,
+            samples=dataset.query(),
         ).to_coco_captions(output_json=str(output_json))
 
         assert output_json.exists()
@@ -76,7 +81,9 @@ class TestDatasetExport:
         mock_open = mocker.patch.object(Path, "open", autospec=True)
 
         ImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, samples=dataset.query()
+            session=db_manager.persistent_session(),
+            dataset_id=dataset.dataset_id,
+            samples=dataset.query(),
         ).to_coco_captions()
 
         assert mock_open.call_args.args[0] == Path("coco_export.json")

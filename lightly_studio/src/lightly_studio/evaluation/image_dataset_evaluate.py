@@ -7,12 +7,13 @@ from functools import cached_property
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, Field
 from sqlmodel import Session
 
+from lightly_studio.errors import EvaluationNotFoundError, EvaluationTaskTypeNotSupportedError
 from lightly_studio.evaluation import (
     average_precision,
     classification_metric,
+    evaluation_data,
     instance_segmentation_metric,
     run_metrics,
     semantic_segmentation_metric,
@@ -28,89 +29,31 @@ from lightly_studio.models.evaluation_run import (
     EvaluationRunView,
     EvaluationTaskType,
 )
+from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricView
+from lightly_studio.models.evaluation_task import (
+    ClassificationEvaluationConfig,
+    EvaluationResult,
+    InstanceSegmentationEvaluationConfig,
+    ObjectDetectionEvaluationConfig,
+    SemanticSegmentationEvaluationConfig,
+)
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     annotation_resolver,
     collection_resolver,
     evaluation_annotation_metric_resolver,
     evaluation_run_resolver,
+    evaluation_sample_metric_resolver,
 )
 
-
-class ObjectDetectionEvaluationConfig(BaseModel):
-    """Configuration for object-detection evaluation runs.
-
-    Attributes:
-        iou_threshold: IoU threshold used by object-detection evaluators.
-            Stored in the run config for reproducibility.
-        classwise: If True, match predictions and ground truths only within the
-            same annotation class. If False, match globally across all annotation classes.
-        compute_average_precision: If True, also store the per-class average
-            precision at the COCO IoU thresholds. Off by default, because it matches
-            the annotations once per threshold. Average precision always matches
-            predictions within their own class, even if ``classwise`` is False.
-    """
-
-    iou_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
-    classwise: bool = True
-    compute_average_precision: bool = False
-
-
-class EvaluationResult(BaseModel):
-    """Summary of the inputs used by an evaluation run.
-
-    Returned by every task method on ``ImageDatasetEvaluate``. The field set is
-    shared across tasks (object detection, classification, segmentation).
-
-    Attributes:
-        evaluation_run_id: ID of the persisted evaluation run.
-        sample_count: Number of samples included in the evaluation.
-        gt_annotation_count: Number of ground truth annotations used.
-        pred_annotation_count: Number of prediction annotations used.
-    """
-
-    evaluation_run_id: UUID
-    sample_count: int
-    gt_annotation_count: int
-    pred_annotation_count: int
-
-    @classmethod
-    def from_evaluation_data(cls, data: EvaluationData) -> EvaluationResult:
-        """Build a result from the prepared evaluation data."""
-        return cls(
-            evaluation_run_id=data.evaluation_run_id,
-            sample_count=len(data.selected_sample_ids),
-            gt_annotation_count=sum(len(v) for v in data.gt_per_sample.values()),
-            pred_annotation_count=sum(len(v) for v in data.pred_per_sample.values()),
-        )
-
-
-class ClassificationEvaluationConfig(BaseModel):
-    """Configuration for classification evaluation runs.
-
-    Currently has no fields. Placeholder for future task-specific options.
-    """
-
-
-class SemanticSegmentationEvaluationConfig(BaseModel):
-    """Configuration for semantic-segmentation evaluation runs.
-
-    Currently has no fields. Placeholder for future task-specific options.
-    """
-
-
-class InstanceSegmentationEvaluationConfig(BaseModel):
-    """Configuration for instance-segmentation evaluation runs.
-
-    Attributes:
-        iou_threshold: Mask IoU threshold used to match predictions to ground
-            truths. Stored in the run config for reproducibility.
-        classwise: If True, match predictions and ground truths only within the
-            same annotation class. If False, match across all annotation classes.
-    """
-
-    iou_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
-    classwise: bool = True
+__all__ = [
+    "ClassificationEvaluationConfig",
+    "EvaluationResult",
+    "ImageDatasetEvaluate",
+    "InstanceSegmentationEvaluationConfig",
+    "ObjectDetectionEvaluationConfig",
+    "SemanticSegmentationEvaluationConfig",
+]
 
 
 class ImageDatasetEvaluate:
@@ -176,7 +119,7 @@ class ImageDatasetEvaluate:
             classwise=config.classwise,
             compute_average_precision=config.compute_average_precision,
         )
-        return EvaluationResult.from_evaluation_data(data)
+        return evaluation_data.to_evaluation_result(data=data)
 
     def classification(
         self,
@@ -209,7 +152,7 @@ class ImageDatasetEvaluate:
             session=self.session,
             data=data,
         )
-        return EvaluationResult.from_evaluation_data(data)
+        return evaluation_data.to_evaluation_result(data=data)
 
     def semantic_segmentation(
         self,
@@ -242,7 +185,7 @@ class ImageDatasetEvaluate:
             session=self.session,
             data=data,
         )
-        return EvaluationResult.from_evaluation_data(data)
+        return evaluation_data.to_evaluation_result(data=data)
 
     def instance_segmentation(
         self,
@@ -277,7 +220,7 @@ class ImageDatasetEvaluate:
             iou_threshold=config.iou_threshold,
             classwise=config.classwise,
         )
-        return EvaluationResult.from_evaluation_data(data)
+        return evaluation_data.to_evaluation_result(data=data)
 
     def list_runs(self) -> list[EvaluationRunView]:
         """List the evaluation runs stored for this dataset, newest first.
@@ -337,6 +280,34 @@ class ImageDatasetEvaluate:
             session=self.session, evaluation_run=self._get_run(run_id=run_id)
         )
 
+    def sample_metrics(self, run_id: UUID) -> list[EvaluationSampleMetricView]:
+        """Return the metric values of each sample of an evaluation run.
+
+        The metric names depend on the task type of the run, for example ``tp``, ``fp``
+        and ``fn`` for object detection, ``disagreement`` for classification, and ``miou``
+        for semantic segmentation.
+
+        Args:
+            run_id: ID of the evaluation run.
+
+        Returns:
+            One view for each sample and metric of the run, ordered by sample ID and metric
+            name.
+
+        Raises:
+            ValueError: If no run with ``run_id`` exists in this dataset.
+        """
+        run = evaluation_run_resolver.get_by_id(session=self.session, evaluation_id=run_id)
+        if run is None or run.dataset_id != self._dataset_id():
+            raise EvaluationNotFoundError(f"Evaluation run {run_id} not found in this dataset.")
+        sample_metrics = evaluation_sample_metric_resolver.get_all_by_evaluation_run_id(
+            session=self.session, evaluation_run_id=run_id
+        )
+        return [
+            EvaluationSampleMetricView.model_validate(sample_metric, from_attributes=True)
+            for sample_metric in sample_metrics
+        ]
+
     def _confusion_matrix_with_run(
         self, run_id: UUID
     ) -> tuple[EvaluationRunTable, ConfusionMatrix]:
@@ -344,11 +315,12 @@ class ImageDatasetEvaluate:
 
         Raises:
             ValueError: If no run with ``run_id`` exists in this dataset.
-            NotImplementedError: If the run's task type has no confusion matrix.
+            EvaluationTaskTypeNotSupportedError: If the run's task type has no confusion
+                matrix. It is a NotImplementedError.
         """
         run = self._get_run(run_id=run_id)
         if not evaluation_annotation_metric_resolver.supports_confusion_matrix(run.task_type):
-            raise NotImplementedError(
+            raise EvaluationTaskTypeNotSupportedError(
                 f"Evaluation task type {run.task_type.value!r} has no confusion matrix."
             )
         matrix = evaluation_annotation_metric_resolver.get_confusion_matrix(
@@ -361,11 +333,12 @@ class ImageDatasetEvaluate:
         """Fetch a run of this dataset.
 
         Raises:
-            ValueError: If no run with ``run_id`` exists in this dataset.
+            EvaluationNotFoundError: If no run with ``run_id`` exists in this dataset. It is a
+                ValueError.
         """
         run = evaluation_run_resolver.get_by_id(session=self.session, evaluation_id=run_id)
         if run is None or run.dataset_id != self._dataset_id():
-            raise ValueError(f"Evaluation run {run_id} not found in this dataset.")
+            raise EvaluationNotFoundError(f"Evaluation run {run_id} not found in this dataset.")
         return run
 
     def _dataset_id(self) -> UUID:
@@ -374,7 +347,7 @@ class ImageDatasetEvaluate:
             session=self.session, collection_id=self.collection_id
         )
         if collection is None:
-            raise ValueError(f"Collection {self.collection_id} not found.")
+            raise EvaluationNotFoundError(f"Collection {self.collection_id} not found.")
         return collection.dataset_id
 
     def _prepare_evaluation_data(
@@ -461,11 +434,10 @@ class ImageDatasetEvaluate:
             ValueError: If the same annotation source is used for both ground
                 truth and predictions.
         """
-        if gt_annotation_source == pred_annotation_source:
-            raise ValueError(
-                "Ground truth and prediction annotation sources must be different, "
-                f"got {gt_annotation_source!r} for both."
-            )
+        validators.validate_different_annotation_sources(
+            gt_annotation_source=gt_annotation_source,
+            pred_annotation_source=pred_annotation_source,
+        )
         gt_collection_id = validators.resolve_and_validate_collection(
             session=self.session,
             collection_id=self.collection_id,

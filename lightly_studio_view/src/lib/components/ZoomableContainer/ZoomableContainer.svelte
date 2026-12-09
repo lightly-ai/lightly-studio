@@ -23,7 +23,8 @@
         toolbarContent,
         registerResetFn,
         zoomPanelContent,
-        zoomPanelRightContent
+        zoomPanelRightContent,
+        onCanvasClick
     }: {
         width: number;
         height: number;
@@ -39,6 +40,8 @@
         toolbarContent?: Snippet;
         zoomPanelContent?: Snippet;
         zoomPanelRightContent?: Snippet;
+        // d3-zoom suppresses the click that ends a pan, so this sees only real clicks.
+        onCanvasClick?: (event: MouseEvent) => void;
     } = $props();
 
     let svgElementWidth = $state(800);
@@ -271,9 +274,10 @@
             {/if}
         {/snippet}
     </ZoomPanel>
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
     <svg
         bind:this={svgContainer}
+        onclick={onCanvasClick}
         class="z-10 h-full w-full"
         onmouseenter={handleContainerMouseEnter}
         onmouseleave={handleContainerMouseLeave}
@@ -289,7 +293,7 @@
     <svg
         bind:this={svgContainerUnscaled}
         class="pointer-events-none absolute inset-0"
-        viewBox={`0 0 1024 768`}
+        viewBox="0 0 1024 768"
         preserveAspectRatio="xMidYMid meet"
     >
     </svg>

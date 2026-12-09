@@ -1,5 +1,8 @@
 import { type Page, expect } from '@playwright/test';
 
+// An annotation draws a box, or a polygon for a polygon annotation.
+const ANNOTATION_SHAPE = '[data-testid="annotation_box"], [data-testid="annotation_polygon"]';
+
 export class AnnotationDetailsPage {
     constructor(public readonly page: Page) {
         this.page = page;
@@ -17,7 +20,7 @@ export class AnnotationDetailsPage {
         await expect(this.getSampleName()).toBeVisible({
             timeout: 10000
         });
-        await expect(this.getAnnotationBox()).toBeVisible({
+        await expect(this.getAnnotationShape()).toBeVisible({
             timeout: 10000
         });
     }
@@ -38,8 +41,8 @@ export class AnnotationDetailsPage {
         return this.page.getByTestId('sample-metadata-filepath');
     }
 
-    getAnnotationBoxes() {
-        return this.page.getByTestId('annotation_box');
+    getAnnotationShapes() {
+        return this.page.locator(ANNOTATION_SHAPE);
     }
 
     getAnnotationDeleteButton() {
@@ -93,6 +96,8 @@ export class AnnotationDetailsPage {
     }
 
     async gotoNextAnnotationByKeyboard() {
+        // The arrow key listener mounts together with the arrow button.
+        await expect(this.getNextButton()).toBeVisible({ timeout: 10000 });
         const currentUrl = this.page.url();
         await this.page.keyboard.press('ArrowRight');
         await expect(this.page).not.toHaveURL(currentUrl, { timeout: 10000 });
@@ -108,6 +113,8 @@ export class AnnotationDetailsPage {
     }
 
     async gotoPrevAnnotationByKeyboard() {
+        // The arrow key listener mounts together with the arrow button.
+        await expect(this.getPrevButton()).toBeVisible({ timeout: 10000 });
         const currentUrl = this.page.url();
         await this.page.keyboard.press('ArrowLeft');
         await expect(this.page).not.toHaveURL(currentUrl, { timeout: 10000 });
@@ -116,6 +123,10 @@ export class AnnotationDetailsPage {
 
     getLabel() {
         return this.page.getByTestId('annotation-metadata-label');
+    }
+
+    getLabelSelect() {
+        return this.page.getByTestId('select-list-trigger');
     }
 
     getSvgAnnotationLabel() {
@@ -130,8 +141,7 @@ export class AnnotationDetailsPage {
                 response.status() === 200
         );
 
-        await this.page.getByTestId('menu-trigger').click();
-        await this.page.getByTestId('menu-settings').click();
+        await this.page.getByTestId('breadcrumb-settings-button').click();
         await this.page.getByRole('tab', { name: 'Annotations' }).click();
 
         const toggle = this.page.locator('#show-annotation-text-labels');
@@ -147,7 +157,11 @@ export class AnnotationDetailsPage {
     }
 
     async clickEditLabelButton() {
-        await this.page.getByTestId('header-editing-mode-button').click();
+        await this.page.getByTestId('breadcrumb-edit-button').click();
+    }
+
+    async clickFinishEditingButton() {
+        await this.page.getByTestId('breadcrumb-finish-editing-button').click();
     }
 
     async setLabel(label: string) {
@@ -227,19 +241,19 @@ export class AnnotationDetailsPage {
         await this.page.waitForTimeout(400);
     }
 
-    getAnnotationBox() {
+    getAnnotationShape() {
         const annotationId = this.getCurrentAnnotationId();
         if (annotationId) {
             return this.page
                 .locator(`[data-annotation-id="${annotationId}"]`)
-                .getByTestId('annotation_box')
+                .locator(ANNOTATION_SHAPE)
                 .first();
         }
-        return this.page.getByTestId('annotation_box').first();
+        return this.getAnnotationShapes().first();
     }
 
     async getAnnotationBoxCenterX() {
-        const box = await this.getAnnotationBox().boundingBox();
+        const box = await this.getAnnotationShape().boundingBox();
         if (!box) {
             throw new Error('Annotation box bounding box is not available');
         }
@@ -247,7 +261,7 @@ export class AnnotationDetailsPage {
     }
 
     async dragAnnotationBox(deltaX: number, deltaY: number) {
-        const box = await this.getAnnotationBox().boundingBox();
+        const box = await this.getAnnotationShape().boundingBox();
         if (!box) {
             throw new Error('Annotation box bounding box is not available');
         }
@@ -287,9 +301,31 @@ export class AnnotationDetailsPage {
                 response.status() === 200
         );
 
-        await this.page.getByTestId('header-reverse-action-button').click();
+        await this.page.getByTestId('breadcrumb-undo-button').click();
 
         await responsePromise;
         await this.page.waitForLoadState('networkidle');
+    }
+
+    async redoLastAction() {
+        const responsePromise = this.page.waitForResponse(
+            (response) =>
+                response.request().method() === 'PUT' &&
+                response.url().includes('/annotations') &&
+                response.status() === 200
+        );
+
+        await this.page.getByTestId('breadcrumb-redo-button').click();
+
+        await responsePromise;
+        await this.page.waitForLoadState('networkidle');
+    }
+
+    getUndoButton() {
+        return this.page.getByTestId('breadcrumb-undo-button');
+    }
+
+    getRedoButton() {
+        return this.page.getByTestId('breadcrumb-redo-button');
     }
 }

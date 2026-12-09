@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from pathlib import Path
-from uuid import UUID
 
 from labelformat.formats import (
     YouTubeVISInstanceSegmentationTrackInput,
@@ -18,11 +17,11 @@ from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.video import add_annotations, add_videos
 from lightly_studio.core.video.video_frame_dataset import VideoFrameDataset
 from lightly_studio.core.video.video_sample import VideoSample
+from lightly_studio.database import db_manager
 from lightly_studio.dataset import fsspec_lister
 from lightly_studio.export.video_dataset_export import VideoDatasetExport
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
-from lightly_studio.resolvers import video_resolver
 from lightly_studio.transport import active_transport
 from lightly_studio.type_definitions import PathLike
 
@@ -76,7 +75,7 @@ class VideoDataset(BaseSampleDataset[VideoSample]):
         """Return an export interface for the (optionally filtered) video dataset."""
         if query is None:
             query = self.query()
-        return VideoDatasetExport(session=self.session, samples=query)
+        return VideoDatasetExport(session=db_manager.persistent_session(), samples=query)
 
     def frames(self) -> VideoFrameDataset:
         """Return a dataset over the individual frames of this dataset's videos.
@@ -92,24 +91,6 @@ class VideoDataset(BaseSampleDataset[VideoSample]):
         if frame_collection is None:
             raise RuntimeError("Expected `frame_collection` to be set.")
         return VideoFrameDataset(collection=frame_collection)
-
-    def get_sample(self, sample_id: UUID) -> VideoSample:
-        """Get a single sample from the dataset by its ID.
-
-        Args:
-            sample_id: The UUID of the sample to retrieve.
-
-        Returns:
-            A single VideoSample object.
-
-        Raises:
-            IndexError: If no sample is found with the given sample_id.
-        """
-        sample = video_resolver.get_by_id(self.session, sample_id=sample_id)
-
-        if sample is None:
-            raise IndexError(f"No sample found for sample_id: {sample_id}")
-        return VideoSample(inner=sample)
 
     def add_videos_from_path(  # noqa: PLR0913
         self,
@@ -206,7 +187,7 @@ class VideoDataset(BaseSampleDataset[VideoSample]):
         )
 
         created_sample_ids = add_videos.load_video_annotations_from_labelformat(
-            session=self.session,
+            session=db_manager.persistent_session(),
             ingestion=active_transport.get_transport().ingestion,
             collection_id=self.collection_id,
             dataset_id=self.dataset_id,
@@ -246,7 +227,6 @@ class VideoDataset(BaseSampleDataset[VideoSample]):
             Video IDs from the JSON that had no matching video in the dataset.
         """
         return add_annotations.add_annotations_from_activitynet(
-            session=self.session,
             root_collection_id=self.collection_id,
             annotations_json=annotations_json,
             collection_name=annotation_source,

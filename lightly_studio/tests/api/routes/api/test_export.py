@@ -23,7 +23,7 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_OK,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
-from lightly_studio.core.mcap import add_labels, add_mcaps
+from lightly_studio.core.mcap import add_labels, add_mcaps, matching
 from lightly_studio.core.mcap.mcap_dataset import McapDataset
 from lightly_studio.core.mcap.sequence import McapSequence
 from lightly_studio.core.mcap.type_definitions import SceneUpdateLabels
@@ -542,7 +542,17 @@ def test_export_collection_annotations_prepare__segmentation_mask_coco(
                 width=3,
                 height=2,
                 segmentation_mask=[2, 3, 7, 2, 86],
-            )
+            ),
+            AnnotationCreate(
+                annotation_label_id=label.annotation_label_id,
+                annotation_type=AnnotationType.POLYGON,
+                parent_sample_id=image.sample_id,
+                x=1,
+                y=4,
+                width=4,
+                height=4,
+                polygons=[[(1, 4), (5, 4), (5, 8)]],
+            ),
         ],
     )
     annotation_collection_id = collection_resolver.get_or_create_child_collection(
@@ -565,6 +575,7 @@ def test_export_collection_annotations_prepare__segmentation_mask_coco(
     export_job = db_session.get(ExportJobTable, export_key)
     assert export_job is not None
     content = json.loads(Path(export_job.export_path).read_text())
+    content["annotations"].sort(key=lambda annotation: isinstance(annotation["segmentation"], dict))
     assert content == {
         "images": [{"id": 0, "file_name": "img1.jpg", "width": 10, "height": 10}],
         "categories": [{"id": 0, "name": "cat"}],
@@ -572,12 +583,74 @@ def test_export_collection_annotations_prepare__segmentation_mask_coco(
             {
                 "image_id": 0,
                 "category_id": 0,
+                "segmentation": [[1.0, 4.0, 5.0, 4.0, 5.0, 8.0]],
+                "bbox": [1.0, 4.0, 4.0, 4.0],
+                "iscrowd": 0,
+            },
+            {
+                "image_id": 0,
+                "category_id": 0,
                 "segmentation": {"counts": [20, 2, 8, 2, 8, 1, 59], "size": [10, 10]},
                 "bbox": [2.0, 0.0, 3.0, 2.0],
-                "iscrowd": 1,
-            }
+                "iscrowd": 0,
+            },
         ],
     }
+
+
+def test_export_collection_annotations_prepare__instance_segmentation_yolo(
+    db_session: Session,
+    test_client: TestClient,
+) -> None:
+    collection = create_collection(session=db_session)
+    image = create_image(
+        session=db_session,
+        collection_id=collection.collection_id,
+        file_path_abs="img1.jpg",
+        width=100,
+        height=50,
+    )
+    label = create_annotation_label(
+        session=db_session, root_collection_id=collection.collection_id, label_name="cat"
+    )
+    annotation_resolver.create_many(
+        session=db_session,
+        parent_collection_id=collection.collection_id,
+        annotations=[
+            AnnotationCreate(
+                annotation_label_id=label.annotation_label_id,
+                annotation_type=AnnotationType.POLYGON,
+                parent_sample_id=image.sample_id,
+                x=10,
+                y=5,
+                width=40,
+                height=20,
+                polygons=[[(10, 5), (50, 5), (50, 25)]],
+            )
+        ],
+    )
+    annotation_collection_id = collection_resolver.get_or_create_child_collection(
+        session=db_session,
+        collection_id=collection.collection_id,
+        sample_type=SampleType.ANNOTATION,
+    )
+
+    response = test_client.post(
+        f"/api/collections/{collection.collection_id}/export/annotations/prepare",
+        json={
+            "export_format": "instance_segmentation_yolo",
+            "annotation_collection_id": str(annotation_collection_id),
+        },
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    export_job = db_session.get(ExportJobTable, UUID(response.json()["export_key"]))
+    assert export_job is not None
+    export_dir = Path(export_job.export_path)
+    assert (export_dir / "data.yaml").exists()
+    assert (export_dir / "labels" / "img1.txt").read_text() == (
+        "0 0.1 0.1 0.5 0.1 0.5 0.5 0.1 0.1\n"
+    )
 
 
 def test_export_collection_annotations_prepare__pascal_voc(
@@ -635,7 +708,9 @@ def test_export_collection_annotations_prepare__pascal_voc(
     assert (export_dir / "SegmentationClass" / "img1.png").exists()
 
 
+@pytest.mark.parametrize("export_format", ["youtube_vis_segmentation", "caption_coco"])
 def test_export_collection_annotations_prepare__unsupported_format(
+    export_format: str,
     db_session: Session,
     test_client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
@@ -649,12 +724,12 @@ def test_export_collection_annotations_prepare__unsupported_format(
 
     response = test_client.post(
         f"/api/collections/{collection.collection_id}/export/annotations/prepare",
-        json={"export_format": "youtube_vis_segmentation"},
+        json={"export_format": export_format},
     )
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
     assert response.json() == {
-        "detail": "Export format 'youtube_vis_segmentation' is not supported for this endpoint."
+        "detail": f"Export format '{export_format}' is not supported for this endpoint."
     }
     generate_annotations_export.assert_not_called()
     make_temp_dir.assert_not_called()
@@ -903,7 +978,7 @@ def test_export_collection_youtube_vis_prepare(
                     None,
                 ],
                 "areas": [1.0, None],
-                "iscrowd": 1,
+                "iscrowd": 0,
                 "height": 2,
                 "width": 3,
                 "length": 2,
@@ -1058,7 +1133,7 @@ def test_scene_update_prepare_and_download__single_file(
         f"/api/collections/{dataset.collection_id}/export/download/{response.json()['export_key']}"
     )
     assert download.status_code == HTTP_STATUS_OK
-    assert download.headers["content-disposition"].endswith("recording_labeled.mcap")
+    assert download.headers["content-disposition"].endswith("filename=recording_labeled.mcap")
     assert (
         len(list(make_reader(io.BytesIO(download.content)).iter_messages())) == 2
     )  # One per tick.
@@ -1137,14 +1212,14 @@ def test_scene_update_prepare__sequence_id_scope(
         mcap_path=str(mcap_helpers.write_mcap(second_path / "second.mcap")),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
         reference_frame_ids=SCENE_UPDATE_FRAME_IDS,
     )
     sequences = dataset.get_sequences()
     assert len(sequences) == 2
     recordings = [
         recording_resolver.get_by_id(
-            session=dataset.group_dataset.session, recording_id=sequence.recording_id
+            session=db_manager.persistent_session(), recording_id=sequence.recording_id
         )
         for sequence in sequences
     ]
@@ -1165,7 +1240,7 @@ def test_scene_update_prepare__sequence_id_scope(
         f"/api/collections/{dataset.collection_id}/export/download/{response.json()['export_key']}"
     )
     assert download.status_code == HTTP_STATUS_OK
-    assert download.headers["content-disposition"].endswith("second_labeled.mcap")
+    assert download.headers["content-disposition"].endswith("filename=second_labeled.mcap")
 
 
 def test_scene_update_prepare__unknown_sequence_id(
@@ -1287,6 +1362,47 @@ def test_scene_update_write__s3(
     assert mock_upload.call_args.kwargs["output_dir"] == "s3://bucket/out"
 
 
+def test_scene_update_write__recording_path(
+    scene_update_client: TestClient,
+    tmp_path: Path,
+    mocker: MockerFixture,
+) -> None:
+    dataset = _index_scene_update_recording(tmp_path=tmp_path)
+    _write_cuboid_labels(dataset=dataset, sequence=dataset.get_sequences()[0])
+    label_uri = "s3://bucket/labels/run_1/recording.mcap"
+    mocker.patch.object(mcap_scene_update_export, "label_uris", return_value=[label_uri])
+    mock_upload = mocker.patch.object(mcap_scene_update_export, "upload_to_destinations")
+
+    response = scene_update_client.post(
+        f"/api/collections/{dataset.collection_id}/export/scene-update/write",
+        json=_prepare_body(dataset=dataset),
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.json() == {"uris": [label_uri]}
+    assert mock_upload.call_args.kwargs["destinations"] == [label_uri]
+
+
+def test_scene_update_write__recording_path_outside_recordings_folder(
+    scene_update_client: TestClient,
+    tmp_path: Path,
+    mocker: MockerFixture,
+) -> None:
+    # The indexed recording is a local file, not in the `recordings` folder of a bucket.
+    dataset = _index_scene_update_recording(tmp_path=tmp_path)
+    _write_cuboid_labels(dataset=dataset, sequence=dataset.get_sequences()[0])
+    mock_upload = mocker.patch.object(mcap_scene_update_export, "upload_to_destinations")
+
+    response = scene_update_client.post(
+        f"/api/collections/{dataset.collection_id}/export/scene-update/write",
+        json=_prepare_body(dataset=dataset),
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert "'recordings' folder" in response.json()["error"]
+    mock_upload.assert_not_called()
+
+
 def _index_scene_update_recording(tmp_path: Path) -> McapDataset:
     dataset, _, _ = mcap_export_helpers.index_recording(
         tmp_path=tmp_path, reference_frame_ids=SCENE_UPDATE_FRAME_IDS
@@ -1313,7 +1429,7 @@ def _write_cuboid_labels(
 
 def _prepare_body(dataset: McapDataset) -> dict[str, str]:
     annotation_collection = collection_resolver.get_annotation_collections(
-        session=dataset.group_dataset.session,
+        session=db_manager.persistent_session(),
         parent_collection_id=dataset.group_dataset.collection_id,
     )[0]
     return {

@@ -56,7 +56,11 @@ vi.mock('$lib/hooks/useSettings', async () => {
         key_toolbar_bounding_box: 'b',
         key_toolbar_segmentation_mask: 'm',
         key_toolbar_brush: 'r',
-        key_toolbar_eraser: 'x'
+        key_toolbar_eraser: 'x',
+        key_previous_camera: '[',
+        key_next_camera: ']',
+        key_point_cloud_select: 'q',
+        key_point_cloud_create_cuboid: 'c'
     });
     const showBoundingBoxesForSegmentationStore =
         writable<ShowBoundingBoxesForSegmentationValue>(true);
@@ -91,6 +95,14 @@ type Mock2dContext = {
     save: ReturnType<typeof vi.fn>;
     restore: ReturnType<typeof vi.fn>;
     strokeRect: ReturnType<typeof vi.fn>;
+    beginPath: ReturnType<typeof vi.fn>;
+    moveTo: ReturnType<typeof vi.fn>;
+    lineTo: ReturnType<typeof vi.fn>;
+    closePath: ReturnType<typeof vi.fn>;
+    rect: ReturnType<typeof vi.fn>;
+    clip: ReturnType<typeof vi.fn>;
+    fill: ReturnType<typeof vi.fn>;
+    stroke: ReturnType<typeof vi.fn>;
 };
 
 const SAMPLE_SOURCE_ID = 'col-default';
@@ -173,7 +185,15 @@ describe('SampleAnnotations', () => {
             putImageData: vi.fn(),
             save: vi.fn(),
             restore: vi.fn(),
-            strokeRect: vi.fn()
+            strokeRect: vi.fn(),
+            beginPath: vi.fn(),
+            moveTo: vi.fn(),
+            lineTo: vi.fn(),
+            closePath: vi.fn(),
+            rect: vi.fn(),
+            clip: vi.fn(),
+            fill: vi.fn(),
+            stroke: vi.fn()
         };
 
         vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
@@ -228,6 +248,44 @@ describe('SampleAnnotations', () => {
             expect(hasStrokeRectCall(mockContext, 10, 21, 30, 41)).toBe(true);
             expect(hasStrokeRectCall(mockContext, 2, 3, 4, 5)).toBe(true);
         });
+    });
+
+    it('draws the outline of a polygon annotation without a box', async () => {
+        setShowBoundingBoxesForSegmentation(true);
+        const sample = {
+            width: 100,
+            height: 80,
+            annotations: [
+                {
+                    sample_id: 'polygon-1',
+                    annotation_collection_id: SAMPLE_SOURCE_ID,
+                    annotation_type: 'polygon',
+                    annotation_label: { annotation_label_name: 'car' },
+                    polygon_details: {
+                        x: 5,
+                        y: 6,
+                        width: 7,
+                        height: 8,
+                        polygons: [
+                            [
+                                [5, 6],
+                                [12, 6],
+                                [12, 14]
+                            ]
+                        ]
+                    }
+                }
+            ]
+        } as ComponentProps<typeof SampleAnnotations>['sample'];
+
+        render(SampleAnnotations, { props: { sample } });
+
+        await waitFor(() => {
+            expect(mockContext.moveTo).toHaveBeenCalledWith(5, 6);
+            expect(mockContext.lineTo).toHaveBeenCalledWith(12, 6);
+            expect(mockContext.lineTo).toHaveBeenCalledWith(12, 14);
+        });
+        expect(mockContext.strokeRect).not.toHaveBeenCalled();
     });
 
     it('draws nothing once the user unchecks every annotation source', async () => {

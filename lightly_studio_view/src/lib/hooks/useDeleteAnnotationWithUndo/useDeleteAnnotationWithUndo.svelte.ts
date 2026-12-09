@@ -25,8 +25,7 @@ export const useDeleteAnnotationWithUndo = (getCollectionId: () => string) => {
     /** Resolves to whether the annotation was deleted. */
     const deleteWithUndo = async (
         annotation: AnnotationView,
-        refetch: () => unknown,
-        onRestored?: (restored: AnnotationView) => void
+        refetch: () => unknown
     ): Promise<boolean> => {
         if (!labels.data || !sources.data || deletingIds.has(annotation.sample_id)) return false;
         // Read before the request: undo re-creates the annotation as it was.
@@ -47,8 +46,9 @@ export const useDeleteAnnotationWithUndo = (getCollectionId: () => string) => {
             sources: undoSources,
             addReversibleAction,
             createAnnotation,
-            refetch,
-            onRestored
+            deleteAnnotation: (annotationId, annotationType, options) =>
+                deleteAnnotation(annotationId, annotationType, undefined, options),
+            refetch
         });
         toast.success('Annotation deleted successfully');
         refetch();

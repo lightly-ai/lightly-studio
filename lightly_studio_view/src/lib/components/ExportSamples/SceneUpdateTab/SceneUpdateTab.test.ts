@@ -31,6 +31,14 @@ vi.mock('../useExportDownload', async (importOriginal) => {
     return { ...actual, triggerDownload: mocks.triggerDownload };
 });
 
+const auth = vi.hoisted(() => ({ role: undefined as string | undefined }));
+vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+    default: () => ({
+        user: auth.role ? { role: auth.role, email: `${auth.role}@example.com` } : undefined,
+        isAuthenticated: !!auth.role
+    })
+}));
+
 const defaultOptions = {
     sequence_count: 1,
     annotation_collections: [
@@ -46,6 +54,19 @@ describe('SceneUpdateTab', () => {
     beforeEach(() => {
         vi.resetAllMocks();
         mocks.createQuery.mockReturnValue({ data: defaultOptions });
+        auth.role = undefined;
+    });
+
+    it.each([
+        ['viewer', false],
+        ['labeler', false],
+        ['editor', true]
+    ])('offers the s3 write to %s: %s', (role, shown) => {
+        auth.role = role;
+        render(SceneUpdateTab, { props: defaultProps });
+
+        expect(screen.getByTestId('scene-update-download-button')).toBeVisible();
+        expect(screen.queryByTestId('scene-update-cloud-tab') !== null).toBe(shown);
     });
 
     it('defaults to ground_truth, the first frame, and the default topic and suffix', async () => {
@@ -155,15 +176,12 @@ describe('SceneUpdateTab', () => {
         expect(screen.getByTestId('scene-update-write-button')).toBeVisible();
     });
 
-    it('write sends the shared export fields with the s3 bucket', async () => {
+    it('write sends the shared export fields to the recording path', async () => {
         mocks.exportCollectionSceneUpdateWrite.mockResolvedValue({
-            data: { uris: ['s3://b/p/x_labeled.mcap'] }
+            data: { uris: ['s3://b/labels/run/x_labeled.mcap'] }
         });
         render(SceneUpdateTab, { props: defaultProps });
         await fireEvent.click(screen.getByTestId('scene-update-cloud-tab'));
-        await fireEvent.input(screen.getByPlaceholderText('s3://bucket'), {
-            target: { value: 's3://b/p' }
-        });
         await fireEvent.click(screen.getByTestId('scene-update-write-button'));
         await waitFor(() => {
             expect(mocks.exportCollectionSceneUpdateWrite).toHaveBeenCalledWith({
@@ -174,7 +192,7 @@ describe('SceneUpdateTab', () => {
                     target_frame_id: 'odom',
                     topic: '/perception/detections_3d',
                     suffix: '_labeled',
-                    output_uri: 's3://b/p'
+                    output_uri: null
                 }
             });
         });
@@ -191,9 +209,6 @@ describe('SceneUpdateTab', () => {
         });
         render(SceneUpdateTab, { props: defaultProps });
         await fireEvent.click(screen.getByTestId('scene-update-cloud-tab'));
-        await fireEvent.input(screen.getByPlaceholderText('s3://bucket'), {
-            target: { value: 's3://b/p' }
-        });
         expect(
             screen.getByText('The selected recordings share no coordinate frame.')
         ).toBeInTheDocument();

@@ -301,6 +301,63 @@ def test_write_annotation_files__missing_recording_file_fails(
         )
 
 
+@pytest.mark.parametrize(
+    ("recording_uri", "suffix", "expected"),
+    [
+        (
+            "s3://gravis-foxglove/recordings/recordingId=rec_1/auto-upload/bag_0/bag_0_0.mcap",
+            "",
+            "s3://gravis-foxglove/labels/recordingId=rec_1/auto-upload/bag_0/bag_0_0.mcap",
+        ),
+        ("s3://bucket/recordings/foo.mcap", "_labeled", "s3://bucket/labels/foo_labeled.mcap"),
+    ],
+)
+def test_label_uris(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+    recording_uri: str,
+    suffix: str,
+    expected: str,
+) -> None:
+    _, sequence, _ = mcap_helpers.index_recording(
+        tmp_path=tmp_path, metadata_records=METADATA_RECORDS
+    )
+    session = db_manager.persistent_session()
+    _set_recording_uri(session=session, recording_id=sequence.recording_id, uri=recording_uri)
+
+    result = mcap_scene_update_export.label_uris(
+        session=session, sequence_ids=[sequence.sample_id], suffix=suffix
+    )
+
+    assert result == [expected]
+
+
+@pytest.mark.parametrize(
+    "recording_uri",
+    [
+        "s3://bucket/runs/foo.mcap",
+        "s3://bucket/data/recordings/foo.mcap",
+        "s3://bucket/recordings/",
+        "/local/recordings/foo.mcap",
+    ],
+)
+def test_label_uris__not_in_recordings_folder_fails(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+    recording_uri: str,
+) -> None:
+    _, sequence, _ = mcap_helpers.index_recording(
+        tmp_path=tmp_path, metadata_records=METADATA_RECORDS
+    )
+    session = db_manager.persistent_session()
+    _set_recording_uri(session=session, recording_id=sequence.recording_id, uri=recording_uri)
+
+    with pytest.raises(ExportError, match=r"'recordings' folder"):
+        mcap_scene_update_export.label_uris(
+            session=session, sequence_ids=[sequence.sample_id], suffix=""
+        )
+
+
 def test_upload__writes_to_prefix(tmp_path: Path) -> None:
     local_path = tmp_path / "recording_labeled.mcap"
     local_path.write_bytes(b"mcap-bytes")
@@ -408,6 +465,55 @@ def test_upload__write_error_names_files_not_removed(tmp_path: Path, mocker: Moc
 
     with pytest.raises(ExportError, match=r"deleted by hand: memory://bucket/out/a_labeled\.mcap"):
         mcap_scene_update_export.upload(local_paths=local_paths, output_dir="memory://bucket/out")
+
+
+def test_upload_to_destinations__writes_each_file(tmp_path: Path) -> None:
+    local_paths = [tmp_path / "a.mcap", tmp_path / "b.mcap"]
+    local_paths[0].write_bytes(b"a-bytes")
+    local_paths[1].write_bytes(b"b-bytes")
+
+    mcap_scene_update_export.upload_to_destinations(
+        local_paths=local_paths,
+        destinations=["memory://bucket/labels/run_1/a.mcap", "memory://bucket/labels/run_2/b.mcap"],
+    )
+
+    filesystem = fsspec.filesystem("memory")
+    assert filesystem.cat("bucket/labels/run_1/a.mcap") == b"a-bytes"
+    assert filesystem.cat("bucket/labels/run_2/b.mcap") == b"b-bytes"
+
+
+def test_upload_to_destinations__creates_missing_local_dirs(tmp_path: Path) -> None:
+    local_path = tmp_path / "a.mcap"
+    local_path.write_bytes(b"a-bytes")
+    destination = tmp_path / "labels" / "run_1" / "a.mcap"
+
+    mcap_scene_update_export.upload_to_destinations(
+        local_paths=[local_path], destinations=[str(destination)]
+    )
+
+    assert destination.read_bytes() == b"a-bytes"
+
+
+def test_upload_to_destinations__existing_file_fails(tmp_path: Path) -> None:
+    filesystem = fsspec.filesystem("memory")
+    filesystem.pipe("bucket/labels/a.mcap", b"existing-bytes")
+    local_path = tmp_path / "a.mcap"
+    local_path.write_bytes(b"new-bytes")
+
+    with pytest.raises(ExportError, match=r"labels/a\.mcap"):
+        mcap_scene_update_export.upload_to_destinations(
+            local_paths=[local_path], destinations=["memory://bucket/labels/a.mcap"]
+        )
+
+    assert filesystem.cat("bucket/labels/a.mcap") == b"existing-bytes"
+
+
+def _set_recording_uri(session: Session, recording_id: UUID, uri: str) -> None:
+    recording = recording_resolver.get_by_id(session=session, recording_id=recording_id)
+    assert recording is not None
+    recording.uri = uri
+    session.add(recording)
+    session.commit()
 
 
 def _set_reference_frame_ids(session: Session, recording_id: UUID, frame_ids: list[str]) -> None:

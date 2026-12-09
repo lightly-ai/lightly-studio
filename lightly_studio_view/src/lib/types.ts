@@ -7,7 +7,14 @@ export type Annotation = {
     isNoAnnotationsRow?: boolean;
 };
 
-export type GridType = 'images' | 'annotations' | 'captions' | 'video_frames' | 'videos' | 'groups';
+export type GridType =
+    | 'images'
+    | 'annotations'
+    | 'captions'
+    | 'video_frames'
+    | 'videos'
+    | 'groups'
+    | 'mcap_sequences';
 export type BoundingBox = {
     x: number;
     y: number;

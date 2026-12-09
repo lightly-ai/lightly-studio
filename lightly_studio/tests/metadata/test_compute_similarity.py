@@ -58,7 +58,7 @@ def test_compute_similarity_metadata() -> None:
         metadata_name="similarity",
     )
 
-    enriched_samples = list(DatasetQuery(dataset=collection, session=session))
+    enriched_samples = list(DatasetQuery(dataset=collection))
     # The nearest neighbor of embedding1 is embedding0 with distance 0.1.
     # The nearest neighbor of embedding3 is embedding2 with distance sqrt(2).
     # So similarity of sample1 should be higher than similarity of sample3.

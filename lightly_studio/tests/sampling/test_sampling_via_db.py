@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from uuid import UUID, uuid4
 
@@ -19,7 +20,7 @@ from lightly_studio.resolvers import (
 )
 from lightly_studio.resolvers.image_filter import ImageFilter
 from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
-from lightly_studio.sampling import sampling_helpers
+from lightly_studio.sampling import sampling_helpers, sampling_via_db
 from lightly_studio.sampling.mundig import Mundig
 from lightly_studio.sampling.sampling_config import (
     AnnotationClassBalancingStrategy,
@@ -27,10 +28,12 @@ from lightly_studio.sampling.sampling_config import (
     EmbeddingDiversityStrategy,
     EmbeddingSimilarityStrategy,
     MetadataBalancingStrategy,
+    SampleSelectionConfig,
     SamplingConfig,
     SubpartDiversityStrategy,
 )
 from lightly_studio.sampling.sampling_via_db import (
+    SamplingResult,
     _aggregate_class_distributions,
     _check_result_tag_name_free,
     _get_subpart_embeddings,
@@ -50,6 +53,40 @@ from tests.helpers_resolvers import (
     fill_db_with_samples_and_embeddings,
 )
 from tests.sampling import helpers_sampling
+
+
+def test_select_sample_ids__selects_from_candidates_without_tagging(db_session: Session) -> None:
+    collection_id, sample_ids = helpers_sampling.create_images_with_embeddings(
+        session=db_session,
+        embeddings_per_image=[{"model": [0.0]}, {}, {"model": [2.0]}, {"model": [10.0]}],
+    )
+    retained_id, missing_id, candidate_id, _ = sample_ids
+    retained_tag = create_tag(session=db_session, collection_id=collection_id, tag_name="retained")
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=retained_tag.tag_id, sample_ids=[retained_id]
+    )
+
+    selected_ids, missing_count = sampling_via_db.select_sample_ids(
+        session=db_session,
+        config=SampleSelectionConfig(
+            collection_id=collection_id,
+            n_samples_to_select=1,
+            preselected_tag_name=retained_tag.name,
+            strategies=[EmbeddingDiversityStrategy(embedding_model_name="model")],
+        ),
+        input_sample_ids=(retained_id, missing_id, candidate_id),
+        required_embedding_model_names=(),
+    )
+
+    assert selected_ids == [retained_id, candidate_id]
+    assert missing_count == 1
+    assert tag_resolver.get_all_by_collection_id(
+        session=db_session, collection_id=collection_id
+    ) == [retained_tag]
+    retained_members = tag_resolver.get_sample_ids_by_tag_id(
+        session=db_session, tag_id=retained_tag.tag_id
+    )
+    assert retained_members == [retained_id]
 
 
 def test_sampling_via_database__embedding_diversity(
@@ -87,6 +124,223 @@ def test_sampling_via_database__embedding_diversity(
     expected_sample_paths = {"sample_0.jpg", "sample_19.jpg"}
     actual_sample_paths = {sample.file_path_abs for sample in samples_in_tag}
     assert actual_sample_paths == expected_sample_paths
+
+
+def test_sampling_via_database__samples_without_embedding_left_out(
+    db_session: Session,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    collection_id, sample_ids = helpers_sampling.create_images_with_embeddings(
+        session=db_session,
+        embeddings_per_image=[
+            {"model": [0.0, 0.0]},
+            {},
+            {"model": [2.0, 2.0]},
+            {},
+            {"model": [4.0, 4.0]},
+        ],
+    )
+    config = SamplingConfig(
+        collection_id=collection_id,
+        n_samples_to_select=3,
+        sampling_result_tag_name="result",
+        strategies=[EmbeddingDiversityStrategy(embedding_model_name="model")],
+    )
+
+    with caplog.at_level(logging.WARNING):
+        result = sampling_via_database(
+            session=db_session, config=config, input_sample_ids=sample_ids
+        )
+
+    assert result == SamplingResult(n_samples_without_embedding=2, n_samples_selected=3)
+
+    assert set(
+        _sample_ids_by_tag_name(session=db_session, collection_id=collection_id, tag_name="result")
+    ) == {
+        sample_ids[0],
+        sample_ids[2],
+        sample_ids[4],
+    }
+    assert "2 of 5 samples have no embedding and were left out of sampling." in caplog.text
+
+
+def test_sampling_via_database__similarity__samples_without_embedding_left_out(
+    db_session: Session,
+) -> None:
+    collection_id, sample_ids = helpers_sampling.create_images_with_embeddings(
+        session=db_session,
+        embeddings_per_image=[
+            {"model": [0.0, 0.0]},
+            {},
+            {"model": [2.0, 2.0]},
+            {},
+            {"model": [4.0, 4.0]},
+        ],
+    )
+    query_tag = create_tag(session=db_session, collection_id=collection_id, tag_name="query")
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=query_tag.tag_id, sample_ids=[sample_ids[0]]
+    )
+    config = SamplingConfig(
+        collection_id=collection_id,
+        n_samples_to_select=3,
+        sampling_result_tag_name="result",
+        strategies=[
+            EmbeddingSimilarityStrategy(query_tag_name="query", embedding_model_name="model")
+        ],
+    )
+
+    sampling_via_database(session=db_session, config=config, input_sample_ids=sample_ids)
+
+    assert set(
+        _sample_ids_by_tag_name(session=db_session, collection_id=collection_id, tag_name="result")
+    ) == {
+        sample_ids[0],
+        sample_ids[2],
+        sample_ids[4],
+    }
+
+
+def test_sampling_via_database__preselected_sample_without_embedding(
+    db_session: Session,
+) -> None:
+    collection_id, sample_ids = helpers_sampling.create_images_with_embeddings(
+        session=db_session,
+        embeddings_per_image=[{"model": [0.0, 0.0]}, {}, {"model": [2.0, 2.0]}],
+    )
+    preselected_tag = create_tag(
+        session=db_session, collection_id=collection_id, tag_name="preselected"
+    )
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=preselected_tag.tag_id, sample_ids=[sample_ids[1]]
+    )
+    config = SamplingConfig(
+        collection_id=collection_id,
+        n_samples_to_select=2,
+        sampling_result_tag_name="result",
+        preselected_tag_name="preselected",
+        strategies=[EmbeddingDiversityStrategy(embedding_model_name="model")],
+    )
+
+    with pytest.raises(ValueError, match=r"Preselected samples without an embedding: 1\."):
+        sampling_via_database(session=db_session, config=config, input_sample_ids=sample_ids)
+
+
+def test_sampling_via_database__preselected_sample_after_samples_without_embedding(
+    db_session: Session,
+) -> None:
+    collection_id, sample_ids = helpers_sampling.create_images_with_embeddings(
+        session=db_session,
+        embeddings_per_image=[
+            {"model": [0.0, 0.0]},
+            {},
+            {"model": [2.0, 2.0]},
+            {},
+            {"model": [4.0, 4.0]},
+        ],
+    )
+    preselected_tag = create_tag(
+        session=db_session, collection_id=collection_id, tag_name="preselected"
+    )
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=preselected_tag.tag_id, sample_ids=[sample_ids[4]]
+    )
+    config = SamplingConfig(
+        collection_id=collection_id,
+        n_samples_to_select=1,
+        sampling_result_tag_name="result",
+        preselected_tag_name="preselected",
+        strategies=[EmbeddingDiversityStrategy(embedding_model_name="model")],
+    )
+
+    sampling_via_database(session=db_session, config=config, input_sample_ids=sample_ids)
+
+    # Sample 0 is the farthest from the preselected sample 4.
+    assert set(
+        _sample_ids_by_tag_name(session=db_session, collection_id=collection_id, tag_name="result")
+    ) == {
+        sample_ids[0],
+        sample_ids[4],
+    }
+
+
+def test_sampling_via_database__required_model_no_strategy_uses(
+    db_session: Session,
+) -> None:
+    collection_id, sample_ids = helpers_sampling.create_images_with_embeddings(
+        session=db_session,
+        embeddings_per_image=[
+            {"model-a": [0.0, 0.0], "model-b": [0.0, 0.0]},
+            {"model-a": [1.0, 1.0]},
+            {"model-a": [2.0, 2.0], "model-b": [2.0, 2.0]},
+        ],
+    )
+    config = SamplingConfig(
+        collection_id=collection_id,
+        n_samples_to_select=3,
+        sampling_result_tag_name="result",
+        strategies=[EmbeddingDiversityStrategy(embedding_model_name="model-a")],
+    )
+
+    sampling_via_database(
+        session=db_session,
+        config=config,
+        input_sample_ids=sample_ids,
+        required_embedding_model_names=["model-b"],
+    )
+
+    assert set(
+        _sample_ids_by_tag_name(session=db_session, collection_id=collection_id, tag_name="result")
+    ) == {sample_ids[0], sample_ids[2]}
+
+
+def test_sampling_via_database__no_sample_has_embedding(
+    db_session: Session,
+) -> None:
+    collection_id, sample_ids = helpers_sampling.create_images_with_embeddings(
+        session=db_session,
+        embeddings_per_image=[{}, {}],
+    )
+    create_embedding_model(
+        session=db_session, collection_id=collection_id, embedding_model_name="model"
+    )
+    config = SamplingConfig(
+        collection_id=collection_id,
+        n_samples_to_select=1,
+        sampling_result_tag_name="result",
+        strategies=[EmbeddingDiversityStrategy(embedding_model_name="model")],
+    )
+
+    with pytest.raises(ValueError, match=r"No sample has an embedding of every needed model\."):
+        sampling_via_database(session=db_session, config=config, input_sample_ids=sample_ids)
+
+
+def test_sampling_via_database__preselected_sample_not_in_input_without_embedding(
+    db_session: Session,
+) -> None:
+    collection_id, sample_ids = helpers_sampling.create_images_with_embeddings(
+        session=db_session,
+        embeddings_per_image=[{}, {}],
+    )
+    create_embedding_model(
+        session=db_session, collection_id=collection_id, embedding_model_name="model"
+    )
+    preselected_tag = create_tag(
+        session=db_session, collection_id=collection_id, tag_name="preselected"
+    )
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=preselected_tag.tag_id, sample_ids=[sample_ids[1]]
+    )
+    config = SamplingConfig(
+        collection_id=collection_id,
+        n_samples_to_select=1,
+        sampling_result_tag_name="result",
+        preselected_tag_name="preselected",
+        strategies=[EmbeddingDiversityStrategy(embedding_model_name="model")],
+    )
+
+    with pytest.raises(ValueError, match=r"must be a subset of input sample IDs"):
+        sampling_via_database(session=db_session, config=config, input_sample_ids=[sample_ids[0]])
 
 
 def test_sampling_via_database__embedding_deduplication(
@@ -1317,21 +1571,21 @@ def test_sampling_via_database__metadata_balancing_missing_values_not_dropped(
 
 
 def test_sampling_via_database__metadata_balancing_two_keys(
-    db_session: Session, mocker: MockerFixture
+    persistent_session: Session, mocker: MockerFixture
 ) -> None:
     """Balances two metadata keys by combining one strategy per key."""
     collection_id = helpers_sampling.fill_db_with_samples_and_metadata(
-        session=db_session,
+        session=persistent_session,
         metadata=["sunny", "sunny", "rainy"],
         metadata_key="weather",
     )
     helpers_sampling.fill_db_metadata(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection_id,
         metadata=["day", "night", "night"],
         metadata_key="time_of_day",
     )
-    sample_ids = _all_sample_ids(session=db_session, collection_id=collection_id)
+    sample_ids = _all_sample_ids(session=persistent_session, collection_id=collection_id)
     config = SamplingConfig(
         n_samples_to_select=2,
         collection_id=collection_id,
@@ -1343,7 +1597,7 @@ def test_sampling_via_database__metadata_balancing_two_keys(
     )
 
     spy_add_class_balancing = mocker.spy(Mundig, "add_class_balancing")
-    sampling_via_database(session=db_session, config=config, input_sample_ids=sample_ids)
+    sampling_via_database(session=persistent_session, config=config, input_sample_ids=sample_ids)
 
     # Each key is balanced on its own, so each adds its own balancing strategy.
     assert spy_add_class_balancing.call_count == 2
@@ -2029,6 +2283,12 @@ def _all_sample_ids(session: Session, collection_id: UUID) -> list[UUID]:
         session=session, collection_id=collection_id, pagination=None
     ).samples
     return [sample.sample_id for sample in samples]
+
+
+def _sample_ids_by_tag_name(session: Session, collection_id: UUID, tag_name: str) -> list[UUID]:
+    tag = tag_resolver.get_by_name(session=session, tag_name=tag_name, collection_id=collection_id)
+    assert tag is not None
+    return _sample_ids_by_tag(session=session, collection_id=collection_id, tag_id=tag.tag_id)
 
 
 def _sample_ids_by_tag(session: Session, collection_id: UUID, tag_id: UUID) -> list[UUID]:

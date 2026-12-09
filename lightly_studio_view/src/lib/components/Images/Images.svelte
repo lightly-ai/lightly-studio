@@ -1,8 +1,10 @@
 <script lang="ts">
     import { useDimensions } from '$lib/hooks/useDimensions/useDimensions';
+    import type { DimensionBounds } from '$lib/services/loadDimensionBounds';
     import {
         useAnnotationCollectionsFilter,
         useOnboarding,
+        useTileFields,
         useUnannotatedSamplesFilter
     } from '$lib/hooks';
     import { type TextEmbedding, useGlobalStorage } from '$lib/hooks/useGlobalStorage';
@@ -30,14 +32,15 @@
     import { GridContainer } from '../GridContainer';
     import { Grid } from '../Grid';
     import { GridItem } from '../GridItem';
-    import { getGridImageURL } from '$lib/utils';
+    import { getGridImageURL, TILE_FIELD_FILENAME } from '$lib/utils';
     import { selectRangeByAnchor } from '$lib/utils/selectRangeByAnchor';
     import { page } from '$app/state';
     import SampleImageGridItem from '../SampleImageGridItem/SampleImageGridItem.svelte';
+    import { IMAGE_TILE_FIELD_GRID } from '$lib/components/TileFieldsMenu';
     import BulkClassificationPanelContainer from '../BulkClassificationPanel/BulkClassificationPanelContainer.svelte';
 
     // Import the settings hook
-    const { gridViewSampleRenderingStore, showSampleFilenamesStore } = useSettings();
+    const { gridViewSampleRenderingStore } = useSettings();
 
     type ImagesProps = {
         collection_id: string;
@@ -74,6 +77,12 @@
         sampleSize
     } = useGlobalStorage();
     const columnCount = $derived($sampleSize.width);
+
+    const { shownTileFields } = useTileFields();
+    const tileFields = $derived(
+        $shownTileFields(collection_id, IMAGE_TILE_FIELD_GRID.defaultFieldIds)
+    );
+    const showFilenames = $derived(tileFields.includes(TILE_FIELD_FILENAME));
 
     const samplesParams = $derived({
         collection_id,
@@ -181,15 +190,14 @@
     const filterHash = $derived.by(() => {
         const parts = [
             $selectedAnnotationFilterIds.join(','),
-            $imageQueryExpression?.query_expr_str || '',
+            $imageQueryExpression?.query_expr_str,
             Array.from($tagsSelected).join(','),
-            `${$dimensions?.min_width}-${$dimensions?.max_width}`,
-            `${$dimensions?.min_height}-${$dimensions?.max_height}`,
+            ...dimensionsHashParts($dimensions),
             // Hash the effective metadata filters, not the raw slider values, so
             // /metadata/info seeding full-range values does not change the scroll
             // key and yank the grid to the top.
             JSON.stringify(createMetadataFilters($metadataValues, $categoricalMetadataValues)),
-            $textEmbedding?.queryText || '',
+            $textEmbedding?.queryText,
             confusionCell ? JSON.stringify(confusionCell) : '',
             filtersUnannotatedImages ? `unannotated:${$selectedAnnotationSourceIds.join(',')}` : '',
             JSON.stringify($imageSortBy)
@@ -197,6 +205,13 @@
 
         return parts.filter(Boolean).join('|');
     });
+
+    function dimensionsHashParts(dimensions: DimensionBounds | null) {
+        return [
+            `${dimensions?.min_width}-${dimensions?.max_width}`,
+            `${dimensions?.min_height}-${dimensions?.max_height}`
+        ];
+    }
 
     const initialScrollPosition = $derived(getRestoredPosition(filterHash));
 
@@ -310,7 +325,7 @@
                     {#snippet gridItem({ index, style, width, height })}
                         {#if samples[index]}
                             {#key samples[index].sample_id}
-                                {@const displayTextOnImage = $showSampleFilenamesStore
+                                {@const displayTextOnImage = showFilenames
                                     ? samples[index].file_name
                                     : samples[index].captions?.[0]?.text}
                                 <GridItem
@@ -343,6 +358,7 @@
                                         tileWidth={width}
                                         tileHeight={height}
                                         {displayTextOnImage}
+                                        {tileFields}
                                     />
                                 </GridItem>
                             {/key}

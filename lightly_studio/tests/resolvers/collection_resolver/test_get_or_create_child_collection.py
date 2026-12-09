@@ -85,6 +85,37 @@ def test_get_or_create_child_collection__existing_non_video_frame_collection_chi
     assert collections[2].collection_id == video_frames_collection_id
 
 
+@pytest.mark.parametrize(
+    ("sample_type", "message"),
+    [
+        (SampleType.ANNOTATION, "Annotation source 'frames' cannot be used"),
+        (SampleType.CAPTION, "Collection 'frames' cannot be used"),
+    ],
+)
+def test_get_or_create_child_collection__name_of_other_sample_type(
+    db_session: Session, sample_type: SampleType, message: str
+) -> None:
+    video_collection = collection_resolver.create(
+        session=db_session, collection=CollectionCreate(name="videos", sample_type=SampleType.VIDEO)
+    )
+    collection_resolver.create(
+        session=db_session,
+        collection=CollectionCreate(
+            name="frames",
+            sample_type=SampleType.VIDEO_FRAME,
+            parent_collection_id=video_collection.collection_id,
+        ),
+    )
+
+    with pytest.raises(ValueError, match=f"{message}, because the name belongs to video_frame"):
+        collection_resolver.get_or_create_child_collection(
+            session=db_session,
+            collection_id=video_collection.collection_id,
+            sample_type=sample_type,
+            name="frames",
+        )
+
+
 def test_get_or_create_child_collection__non_existent(
     db_session: Session,
 ) -> None:

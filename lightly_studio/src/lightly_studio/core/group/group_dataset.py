@@ -4,14 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from typing import Self
-from uuid import UUID
 
 from lightly_studio.core import dataset
 from lightly_studio.core.create_sample import CreateSample
 from lightly_studio.core.dataset import DEFAULT_DATASET_NAME, Dataset
 from lightly_studio.core.group.group_sample import GroupSample
 from lightly_studio.models.collection import CollectionCreate, GroupComponentDefinition, SampleType
-from lightly_studio.resolvers import group_resolver
 from lightly_studio.transport import active_transport
 
 
@@ -68,23 +66,6 @@ class GroupDataset(Dataset[GroupSample]):
     def sample_class() -> type[GroupSample]:
         """Returns the sample class."""
         return GroupSample
-
-    def get_sample(self, sample_id: UUID) -> GroupSample:
-        """Get a single sample from the dataset by its ID.
-
-        Args:
-            sample_id: The UUID of the sample to retrieve.
-
-        Returns:
-            A single GroupSample object.
-
-        Raises:
-            IndexError: If no sample is found with the given sample_id.
-        """
-        sample = group_resolver.get_by_id(self.session, sample_id=sample_id)
-        if sample is None:
-            raise IndexError(f"No sample found for sample_id: {sample_id}")
-        return GroupSample(inner=sample)
 
     @classmethod
     def create(
@@ -168,9 +149,4 @@ class GroupDataset(Dataset[GroupSample]):
         group_sample_id = active_transport.get_transport().ingestion.add_group_samples(
             collection_id=self.collection_id, groups=[components]
         )[0]
-
-        # Return as GroupSample
-        group_table = group_resolver.get_by_id(session=self.session, sample_id=group_sample_id)
-        if group_table is None:
-            raise RuntimeError("Failed to retrieve the created group sample.")
-        return GroupSample(inner=group_table)
+        return self.get_sample(sample_id=group_sample_id)

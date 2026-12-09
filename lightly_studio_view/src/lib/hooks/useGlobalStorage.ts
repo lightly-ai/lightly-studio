@@ -61,6 +61,12 @@ const filterPanelCollapsed = useSessionStorage<boolean>(
     false
 );
 
+// Whether the right side panel in sample/video details is collapsed.
+const isSampleDetailsSidePanelCollapsed = useSessionStorage<boolean>(
+    'lightlyStudio_isSampleDetailsSidePanelCollapsed',
+    false
+);
+
 // Metadata stores
 const metadataBounds = useSessionStorage<MetadataBounds>('lightlyStudio_metadata_bounds', {});
 const metadataValues = useSessionStorage<MetadataValues>('lightlyStudio_metadata_values', {});
@@ -82,9 +88,9 @@ const lastAnnotationSource = useSessionStorage<Record<string, string>>(
     {}
 );
 
-// Store the most recently selected annotation brush size.
-const lastAnnotationBrushSize = useSessionStorage<Record<string, number>>(
-    'lightlyStudio_last_annotation_brush_size',
+// Store the most recently selected mask brush diameter in pixels, per collection.
+const lastAnnotationBrushDiameter = useSessionStorage<Record<string, number>>(
+    'lightlyStudio_last_annotation_brush_diameter',
     {}
 );
 
@@ -124,7 +130,8 @@ export type PanelType =
     | 'embeddingPlot'
     | 'evaluationRuns'
     | 'queryEditor'
-    | 'distribution';
+    | 'distribution'
+    | 'sampling';
 
 const activePanel = writable<PanelType>('none');
 const showEmbeddingPlot = derived(activePanel, ($p) => $p === 'embeddingPlot');
@@ -415,6 +422,13 @@ export const useGlobalStorage = () => {
             filterPanelCollapsed.update((collapsed) => !collapsed);
         },
 
+        // Right side panel collapse state (sample/video details)
+        isSampleDetailsSidePanelCollapsed,
+        openSampleDetailsSidePanel: () => isSampleDetailsSidePanelCollapsed.set(false),
+        toggleSampleDetailsSidePanelCollapsed: () => {
+            isSampleDetailsSidePanelCollapsed.update((collapsed) => !collapsed);
+        },
+
         activePanel,
         setActivePanel: (panel: PanelType) => activePanel.set(panel),
         showEmbeddingPlot,
@@ -463,10 +477,10 @@ export const useGlobalStorage = () => {
         // Follows a delete of the source that new annotations go to.
         removeLastAnnotationSource: (collectionId: string, name: string) =>
             lastAnnotationSource.update((value) => removeForCollection(value, collectionId, name)),
-        lastAnnotationBrushSize,
-        updateLastAnnotationBrushSize: (collectionId: string, size: number) => {
-            lastAnnotationBrushSize.update((value) => {
-                value[collectionId] = size;
+        lastAnnotationBrushDiameter,
+        updateLastAnnotationBrushDiameter: (collectionId: string, diameter: number) => {
+            lastAnnotationBrushDiameter.update((value) => {
+                value[collectionId] = diameter;
                 return value;
             });
         },

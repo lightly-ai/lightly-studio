@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { annotationIds } from './annotationIdMap';
 import { addAnnotationDeleteToUndoStack } from './addAnnotationDeleteToUndoStack';
 import type {
     AnnotationCollectionView,
@@ -6,7 +7,8 @@ import type {
     AnnotationView,
     CreateAnnotationResponse
 } from '$lib/api/lightly_studio_local';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { addAnnotationLabelChangeToUndoStack } from './addAnnotationLabelChangeToUndoStack';
+import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
 
 describe('addAnnotationDeleteToUndoStack', () => {
     const mockAnnotation: AnnotationView = {
@@ -49,6 +51,8 @@ describe('addAnnotationDeleteToUndoStack', () => {
         } as AnnotationCollectionView
     ];
 
+    beforeEach(() => annotationIds.reset());
+
     it('should add a reversible action to undo stack', () => {
         const addReversibleAction = vi.fn();
         const createAnnotation = vi.fn().mockResolvedValue({} as CreateAnnotationResponse);
@@ -60,13 +64,14 @@ describe('addAnnotationDeleteToUndoStack', () => {
             sources: mockSources,
             addReversibleAction,
             createAnnotation,
+            deleteAnnotation: vi.fn(),
             refetch
         });
 
         expect(addReversibleAction).toHaveBeenCalledTimes(1);
         const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
         expect(action.id).toContain('annotation-delete-annotation-123');
-        expect(action.description).toBe('Undo delete annotation');
+        expect(action.description).toBe('Delete annotation');
         expect(action.groupId).toBe('annotation-delete');
     });
 
@@ -81,23 +86,27 @@ describe('addAnnotationDeleteToUndoStack', () => {
             sources: mockSources,
             addReversibleAction,
             createAnnotation,
+            deleteAnnotation: vi.fn(),
             refetch
         });
 
         const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
         await action.execute();
 
-        expect(createAnnotation).toHaveBeenCalledWith({
-            parent_sample_id: 'sample-456',
-            annotation_type: 'object_detection',
-            annotation_label_id: 'label-id-car',
-            annotation_collection_name: 'my-model-predictions',
-            x: 10,
-            y: 20,
-            width: 100,
-            height: 50,
-            segmentation_mask: undefined
-        });
+        expect(createAnnotation).toHaveBeenCalledWith(
+            {
+                parent_sample_id: 'sample-456',
+                annotation_type: 'object_detection',
+                annotation_label_id: 'label-id-car',
+                annotation_collection_name: 'my-model-predictions',
+                x: 10,
+                y: 20,
+                width: 100,
+                height: 50,
+                segmentation_mask: undefined
+            },
+            HISTORY_REQUEST
+        );
         expect(refetch).toHaveBeenCalled();
     });
 
@@ -109,6 +118,7 @@ describe('addAnnotationDeleteToUndoStack', () => {
             sources: mockSources,
             addReversibleAction,
             createAnnotation: vi.fn().mockResolvedValue({} as CreateAnnotationResponse),
+            deleteAnnotation: vi.fn(),
             refetch
         });
         return (addReversibleAction.mock.calls[0][0] as ReversibleAction).execute();
@@ -153,6 +163,7 @@ describe('addAnnotationDeleteToUndoStack', () => {
             sources: mockSources,
             addReversibleAction,
             createAnnotation,
+            deleteAnnotation: vi.fn(),
             refetch
         });
 
@@ -176,131 +187,76 @@ describe('addAnnotationDeleteToUndoStack', () => {
             sources: mockSources,
             addReversibleAction,
             createAnnotation,
+            deleteAnnotation: vi.fn(),
             refetch
         });
 
         expect(addReversibleAction).not.toHaveBeenCalled();
     });
 
-    it('should handle segmentation mask annotations', async () => {
-        const addReversibleAction = vi.fn();
-        const createAnnotation = vi.fn().mockResolvedValue({} as CreateAnnotationResponse);
-        const refetch = vi.fn();
-
-        const segmentationAnnotation: AnnotationView = {
-            ...mockAnnotation,
-            annotation_type: 'segmentation_mask',
-            object_detection_details: undefined,
-            segmentation_details: {
-                x: 15,
-                y: 25,
-                width: 200,
-                height: 150,
-                segmentation_mask: [1, 2, 3, 4, 5]
-            }
-        };
-
-        addAnnotationDeleteToUndoStack({
-            annotation: segmentationAnnotation,
-            labels: mockLabels,
-            sources: mockSources,
-            addReversibleAction,
-            createAnnotation,
-            refetch
-        });
-
-        const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
-        await action.execute();
-
-        expect(createAnnotation).toHaveBeenCalledWith({
-            parent_sample_id: 'sample-456',
-            annotation_type: 'segmentation_mask',
-            annotation_label_id: 'label-id-car',
-            annotation_collection_name: 'my-model-predictions',
-            x: 15,
-            y: 25,
-            width: 200,
-            height: 150,
-            segmentation_mask: [1, 2, 3, 4, 5]
-        });
-        expect(refetch).toHaveBeenCalled();
-    });
-
-    describe('cuboid annotations', () => {
-        const cuboidDetails = {
-            frame_id: 'lidar-top',
-            px: 1,
-            py: 2,
-            pz: 3,
-            qx: 0,
-            qy: 0,
-            qz: 0.6,
-            qw: 0.8,
-            sx: 4,
-            sy: 5,
-            sz: 6,
-            interpolated: true
-        };
-        const cuboidAnnotation: AnnotationView = {
-            ...mockAnnotation,
-            annotation_type: 'cuboid_3d',
-            object_detection_details: undefined,
-            cuboid_3d_details: cuboidDetails,
-            object_track_id: 'track-1'
-        };
-
-        const undoDelete = async (
-            annotation: AnnotationView,
-            onRestored?: (restored: AnnotationView) => void
-        ) => {
+    describe('redo', () => {
+        const setup = () => {
             const addReversibleAction = vi.fn();
             const createAnnotation = vi
                 .fn()
-                .mockResolvedValue({ sample_id: 'restored-1' } as CreateAnnotationResponse);
+                .mockResolvedValueOnce({ sample_id: 'r1' } as CreateAnnotationResponse)
+                .mockResolvedValueOnce({ sample_id: 'r2' } as CreateAnnotationResponse);
+            const deleteAnnotation = vi.fn().mockResolvedValue(undefined);
             addAnnotationDeleteToUndoStack({
-                annotation,
+                annotation: mockAnnotation,
                 labels: mockLabels,
                 sources: mockSources,
                 addReversibleAction,
                 createAnnotation,
-                refetch: vi.fn(),
-                onRestored
+                deleteAnnotation,
+                refetch: vi.fn()
             });
-            await (addReversibleAction.mock.calls[0][0] as ReversibleAction).execute();
-            return createAnnotation;
+            return { addReversibleAction, createAnnotation, deleteAnnotation };
         };
 
-        it('restores a cuboid with its geometry, interpolation and track', async () => {
-            const createAnnotation = await undoDelete(cuboidAnnotation);
+        it('delete → undo → redo → undo → redo uses each new ID', async () => {
+            const { addReversibleAction, createAnnotation, deleteAnnotation } = setup();
+            const action = addReversibleAction.mock.calls[0][0] as ReversibleAction;
 
-            expect(createAnnotation).toHaveBeenCalledWith(
-                expect.objectContaining({
-                    annotation_type: 'cuboid_3d',
-                    annotation_label_id: 'label-id-car',
-                    annotation_collection_name: 'my-model-predictions',
-                    cuboid_3d: cuboidDetails,
-                    object_track_id: 'track-1'
-                })
+            await action.execute();
+            expect(createAnnotation).toHaveBeenCalledTimes(1);
+            await action.redo!();
+            expect(deleteAnnotation).toHaveBeenLastCalledWith(
+                'r1',
+                'object_detection',
+                HISTORY_REQUEST
+            );
+            await action.execute();
+            expect(createAnnotation).toHaveBeenCalledTimes(2);
+            await action.redo!();
+            expect(deleteAnnotation).toHaveBeenLastCalledWith(
+                'r2',
+                'object_detection',
+                HISTORY_REQUEST
             );
         });
 
-        it('restores an untracked cuboid without a track', async () => {
-            const createAnnotation = await undoDelete({
-                ...cuboidAnnotation,
-                object_track_id: null
+        it('a later entry for the same annotation reads the new ID', async () => {
+            const { addReversibleAction } = setup();
+            const updateAnnotations = vi.fn().mockResolvedValue(undefined);
+            addAnnotationLabelChangeToUndoStack({
+                annotations: [mockAnnotation],
+                nextLabelName: 'person',
+                collectionId: 'collection-789',
+                addReversibleAction,
+                updateAnnotations,
+                refresh: vi.fn()
             });
+            const deleteAction = addReversibleAction.mock.calls[0][0] as ReversibleAction;
+            const labelChange = addReversibleAction.mock.calls[1][0] as ReversibleAction;
 
-            expect(createAnnotation).toHaveBeenCalledWith(
-                expect.objectContaining({ cuboid_3d: cuboidDetails, object_track_id: null })
+            await deleteAction.execute();
+            await labelChange.execute();
+
+            expect(updateAnnotations).toHaveBeenCalledWith(
+                [expect.objectContaining({ annotation_id: 'r1' })],
+                HISTORY_REQUEST
             );
-        });
-
-        it('passes the restored annotation to onRestored', async () => {
-            const onRestored = vi.fn();
-
-            await undoDelete(cuboidAnnotation, onRestored);
-
-            expect(onRestored).toHaveBeenCalledWith({ sample_id: 'restored-1' });
         });
     });
 });

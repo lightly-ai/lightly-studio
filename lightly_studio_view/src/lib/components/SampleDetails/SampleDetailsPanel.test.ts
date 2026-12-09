@@ -1,14 +1,22 @@
 import { fireEvent, render } from '@testing-library/svelte';
-import { createRawSnippet } from 'svelte';
+import { createRawSnippet, flushSync } from 'svelte';
 import { writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mockToolbarContext = { status: 'cursor', brush: { mode: 'brush', size: 50 } };
+const mockToolbarContext: {
+    status: string;
+    panFrom?: string;
+    brush: { mode: string; size: number };
+} = { status: 'cursor', brush: { mode: 'brush', size: 100 } };
+const lastAnnotationBrushDiameter = writable<Record<string, number>>({});
 
 const mockAnnotationLabelContext: Record<string, unknown> = {};
 const isEditingMode = writable(false);
+const isSampleDetailsSidePanelCollapsed = writable(false);
 const toggleSampleSelection = vi.fn();
 const handleEscape = vi.fn();
+const deleteWithUndo = vi.fn().mockResolvedValue(true);
+let userRole: string | undefined = 'labeler';
 vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', async (importOriginal) => ({
     ...(await importOriginal<typeof import('$lib/contexts/SampleDetailsToolbar.svelte')>()),
     createSampleDetailsToolbarContext: () => mockToolbarContext,
@@ -16,6 +24,9 @@ vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', async (importOriginal) => (
         context: mockToolbarContext,
         setStatus: (status: string) => {
             mockToolbarContext.status = status;
+        },
+        setBrushSize: (size: number) => {
+            mockToolbarContext.brush.size = size;
         }
     })
 }));
@@ -31,11 +42,19 @@ vi.mock('$lib/hooks/useGlobalStorage', () => ({
         toggleSampleSelection,
         toggleSampleAnnotationCropSelection: vi.fn(),
         isEditingMode,
+        setIsEditingMode: vi.fn(),
         clearReversibleActions: vi.fn(),
-        lastAnnotationBrushSize: writable({}),
+        addReversibleAction: vi.fn(),
+        reversibleActions: writable([]),
+        redoableActions: writable([]),
+        undo: vi.fn(),
+        redo: vi.fn(),
+        lastAnnotationBrushDiameter,
         imageBrightness: writable(0),
         imageContrast: writable(0),
-        maskOpacity: writable(0)
+        maskOpacity: writable(0),
+        isSampleDetailsSidePanelCollapsed,
+        openSampleDetailsSidePanel: vi.fn()
     })
 }));
 
@@ -51,16 +70,46 @@ vi.mock('$lib/hooks/useAnnotationTarget/useAnnotationTarget.svelte', () => ({
     useAnnotationTarget: vi.fn()
 }));
 
+vi.mock('$lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte', () => ({
+    useDeleteAnnotationWithUndo: () => ({ deleteWithUndo })
+}));
+
+vi.mock('$lib/hooks/useOperatorsDialog/useOperatorsDialog', () => ({
+    useOperatorsDialog: () => ({
+        openOperatorsDialog: vi.fn(),
+        isOperatorsDialogOpen: writable(false)
+    })
+}));
+vi.mock('$lib/hooks/useSettingsDialog/useSettingsDialog', () => ({
+    useSettingsDialog: () => ({
+        openSettingsDialog: vi.fn(),
+        isSettingsDialogOpen: writable(false)
+    })
+}));
+vi.mock('$lib/hooks/useSettings', () => ({
+    useSettings: () => ({ settingsStore: writable({ key_toggle_edit_mode: 'e' }) })
+}));
+vi.mock('$lib/hooks/usePostHog', () => ({
+    usePostHog: () => ({ trackEvent: vi.fn() })
+}));
+
+vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+    default: () => ({ user: userRole ? { role: userRole } : undefined })
+}));
+
 vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn() }));
 vi.mock('$app/state', () => ({ page: { data: {} } }));
 
 vi.mock('$lib/components', async () => {
     const stub = (await import('./SampleDetailsPanel.stub.svelte')).default;
-    return { Card: stub, CardContent: stub, SampleDetailsSidePanel: stub };
+    return {
+        Button: stub,
+        Card: stub,
+        CardContent: stub,
+        SampleDetailsSidePanel: stub,
+        SidePanelToggleButton: stub
+    };
 });
-vi.mock('$lib/components/ImageAdjustments', async () => ({
-    ImageAdjustments: (await import('./SampleDetailsPanel.stub.svelte')).default
-}));
 vi.mock('./SampleDetailsImageContainer/SampleDetailsImageContainer.svelte', async () => ({
     default: (await import('./SampleDetailsPanel.stub.svelte')).default
 }));
@@ -84,8 +133,35 @@ describe('SampleDetailsPanel keyboard shortcuts', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         mockToolbarContext.status = 'cursor';
+        mockToolbarContext.panFrom = undefined;
+        mockToolbarContext.brush.size = 100;
+        lastAnnotationBrushDiameter.set({});
         mockAnnotationLabelContext.annotationType = null;
+        mockAnnotationLabelContext.annotationId = null;
+        mockAnnotationLabelContext.isOnAnnotationDetailsView = false;
         isEditingMode.set(false);
+        userRole = 'labeler';
+    });
+
+    it('uses the brush size saved for the collection', () => {
+        lastAnnotationBrushDiameter.set({ 'collection-1': 37, 'collection-2': 5 });
+        render(SampleDetailsPanel, { props: defaultProps });
+        expect(mockToolbarContext.brush.size).toBe(37);
+    });
+
+    it('uses the default brush size when nothing is saved for the collection', () => {
+        mockToolbarContext.brush.size = 37;
+        render(SampleDetailsPanel, { props: defaultProps });
+        expect(mockToolbarContext.brush.size).toBe(100);
+    });
+
+    it('resets the brush size when switching to a collection with no saved size', async () => {
+        lastAnnotationBrushDiameter.set({ 'collection-1': 37 });
+        const { rerender } = render(SampleDetailsPanel, { props: defaultProps });
+        expect(mockToolbarContext.brush.size).toBe(37);
+
+        await rerender({ ...defaultProps, collectionId: 'collection-2' });
+        expect(mockToolbarContext.brush.size).toBe(100);
     });
 
     it('selects on space and goes back on escape', async () => {
@@ -127,6 +203,36 @@ describe('SampleDetailsPanel keyboard shortcuts', () => {
         expect(handleEscape).not.toHaveBeenCalled();
     });
 
+    it('selects on space when a toolbar button has focus', async () => {
+        const { container } = render(SampleDetailsPanel, { props: defaultProps });
+        const button = container.appendChild(document.createElement('button'));
+        await fireEvent.keyDown(button, { key: ' ' });
+        expect(toggleSampleSelection).toHaveBeenCalledWith('sample-1', 'collection-1');
+    });
+
+    it('pans on space in editing mode when a toolbar button has focus', async () => {
+        isEditingMode.set(true);
+        const { container } = render(SampleDetailsPanel, { props: defaultProps });
+        const button = container.appendChild(document.createElement('button'));
+        mockToolbarContext.status = 'bounding-box';
+        await fireEvent.keyDown(button, { key: ' ' });
+        expect(mockToolbarContext.status).toBe('drag');
+    });
+
+    it.each([false, true])(
+        'ignores space on a button that opts out of the shortcut with editing=%s',
+        async (editing) => {
+            isEditingMode.set(editing);
+            const { container } = render(SampleDetailsPanel, { props: defaultProps });
+            const button = container.appendChild(document.createElement('button'));
+            button.setAttribute('data-ignore-space-shortcut', '');
+            mockToolbarContext.status = 'bounding-box';
+            expect(await fireEvent.keyDown(button, { key: ' ' })).toBe(true);
+            expect(toggleSampleSelection).not.toHaveBeenCalled();
+            expect(mockToolbarContext.status).toBe('bounding-box');
+        }
+    );
+
     it('restores the active tool when space is released after focus moves to a field', async () => {
         isEditingMode.set(true);
         const { container } = render(SampleDetailsPanel, { props: defaultProps });
@@ -138,5 +244,217 @@ describe('SampleDetailsPanel keyboard shortcuts', () => {
         await fireEvent.keyUp(input, { key: ' ' });
         expect(mockToolbarContext.status).toBe('bounding-box');
         expect(mockAnnotationLabelContext.annotationType).toBe('object_detection');
+    });
+
+    it.each(['polygon', 'bounding-box'])(
+        'leaving edit mode resets the %s tool to the cursor',
+        (status) => {
+            isEditingMode.set(true);
+            mockToolbarContext.status = status;
+            render(SampleDetailsPanel, { props: defaultProps });
+
+            isEditingMode.set(false);
+            flushSync();
+
+            expect(mockToolbarContext.status).toBe('cursor');
+        }
+    );
+
+    it('leaving edit mode during a Space pan does not restore the tool on Space release', async () => {
+        isEditingMode.set(true);
+        mockToolbarContext.status = 'polygon';
+        render(SampleDetailsPanel, { props: defaultProps });
+        await fireEvent.keyDown(window, { key: ' ' });
+        expect(mockToolbarContext.status).toBe('drag');
+
+        isEditingMode.set(false);
+        flushSync();
+        await fireEvent.keyUp(window, { key: ' ' });
+
+        expect(mockToolbarContext.status).toBe('cursor');
+        expect(mockToolbarContext.panFrom).toBeUndefined();
+    });
+
+    describe('delete shortcut', () => {
+        const annotationA1 = {
+            sample_id: 'a1',
+            parent_sample_id: 'sample-1',
+            annotation_collection_id: 'col-1',
+            created_at: new Date('2024-01-01T00:00:00Z'),
+            annotation_type: 'object_detection' as const,
+            annotation_label: { annotation_label_name: 'cat' }
+        };
+
+        const renderWithSelectedAnnotation = () => {
+            isEditingMode.set(true);
+            render(SampleDetailsPanel, {
+                props: {
+                    ...defaultProps,
+                    sample: {
+                        ...defaultProps.sample,
+                        annotations: [annotationA1]
+                    }
+                }
+            });
+            mockAnnotationLabelContext.annotationId = 'a1';
+        };
+
+        it('deletes the selected annotation on Delete key', async () => {
+            renderWithSelectedAnnotation();
+
+            await fireEvent.keyDown(window, { key: 'Delete' });
+
+            expect(deleteWithUndo).toHaveBeenCalledWith(annotationA1, defaultProps.refetch);
+        });
+
+        it('Delete that the edit layer handled does not delete the annotation', async () => {
+            renderWithSelectedAnnotation();
+            const preventDefault = (event: Event) => event.preventDefault();
+            window.addEventListener('keydown', preventDefault, { capture: true });
+
+            await fireEvent.keyDown(window, { key: 'Delete' });
+            window.removeEventListener('keydown', preventDefault, { capture: true });
+
+            expect(deleteWithUndo).not.toHaveBeenCalled();
+        });
+
+        it('deletes the selected annotation on Backspace key', async () => {
+            renderWithSelectedAnnotation();
+
+            await fireEvent.keyDown(window, { key: 'Backspace' });
+
+            expect(deleteWithUndo).toHaveBeenCalledWith(annotationA1, defaultProps.refetch);
+        });
+
+        it('does nothing in view mode', async () => {
+            mockAnnotationLabelContext.annotationId = 'a1';
+            render(SampleDetailsPanel, {
+                props: {
+                    ...defaultProps,
+                    sample: {
+                        ...defaultProps.sample,
+                        annotations: [annotationA1]
+                    }
+                }
+            });
+
+            await fireEvent.keyDown(window, { key: 'Delete' });
+
+            expect(deleteWithUndo).not.toHaveBeenCalled();
+        });
+
+        it('does nothing without labeler role', async () => {
+            userRole = 'viewer';
+            renderWithSelectedAnnotation();
+
+            await fireEvent.keyDown(window, { key: 'Delete' });
+
+            expect(deleteWithUndo).not.toHaveBeenCalled();
+        });
+
+        it('does nothing when no annotation is selected', async () => {
+            isEditingMode.set(true);
+            mockAnnotationLabelContext.annotationId = null;
+            render(SampleDetailsPanel, {
+                props: {
+                    ...defaultProps,
+                    sample: {
+                        ...defaultProps.sample,
+                        annotations: [annotationA1]
+                    }
+                }
+            });
+
+            await fireEvent.keyDown(window, { key: 'Delete' });
+
+            expect(deleteWithUndo).not.toHaveBeenCalled();
+        });
+
+        it('does nothing on Cmd+Backspace', async () => {
+            renderWithSelectedAnnotation();
+
+            await fireEvent.keyDown(window, { key: 'Backspace', metaKey: true });
+
+            expect(deleteWithUndo).not.toHaveBeenCalled();
+        });
+
+        it('does nothing on a held Delete key', async () => {
+            renderWithSelectedAnnotation();
+
+            await fireEvent.keyDown(window, { key: 'Delete', repeat: true });
+
+            expect(deleteWithUndo).not.toHaveBeenCalled();
+        });
+
+        it('does nothing when typing in a text input', async () => {
+            renderWithSelectedAnnotation();
+            const input = document.createElement('input');
+            document.body.appendChild(input);
+
+            await fireEvent.keyDown(input, { key: 'Delete' });
+
+            expect(deleteWithUndo).not.toHaveBeenCalled();
+            input.remove();
+        });
+
+        it('does nothing when an overlay is open', async () => {
+            renderWithSelectedAnnotation();
+            const dialog = document.createElement('div');
+            dialog.setAttribute('role', 'dialog');
+            const button = document.createElement('button');
+            dialog.appendChild(button);
+            document.body.appendChild(dialog);
+
+            await fireEvent.keyDown(button, { key: 'Delete' });
+
+            expect(deleteWithUndo).not.toHaveBeenCalled();
+            dialog.remove();
+        });
+
+        it.each(['bounding-box', 'brush', 'eraser', 'slic', 'smart-select', 'find-instances'])(
+            'does nothing when toolbar is in %s state',
+            async (status) => {
+                mockToolbarContext.status = status;
+                renderWithSelectedAnnotation();
+
+                await fireEvent.keyDown(window, { key: 'Delete' });
+
+                expect(deleteWithUndo).not.toHaveBeenCalled();
+            }
+        );
+
+        it('does nothing on annotation details view', async () => {
+            renderWithSelectedAnnotation();
+            mockAnnotationLabelContext.isOnAnnotationDetailsView = true;
+
+            await fireEvent.keyDown(window, { key: 'Delete' });
+
+            expect(deleteWithUndo).not.toHaveBeenCalled();
+        });
+
+        it.each(['drag', 'polygon'])('deletes in %s toolbar state', async (status) => {
+            mockToolbarContext.status = status;
+            renderWithSelectedAnnotation();
+
+            await fireEvent.keyDown(window, { key: 'Delete' });
+
+            expect(deleteWithUndo).toHaveBeenCalledWith(annotationA1, defaultProps.refetch);
+        });
+    });
+});
+
+describe('SampleDetailsPanel annotation locks', () => {
+    it('clears the locks when the sample changes in the mounted panel', async () => {
+        const { rerender } = render(SampleDetailsPanel, { props: defaultProps });
+        mockAnnotationLabelContext.lockedAnnotationIds = new Set(['mask-a1', 'mask-a2']);
+
+        await rerender({
+            ...defaultProps,
+            sampleId: 'sample-2',
+            sample: { width: 100, height: 100, sample_id: 'sample-2' }
+        });
+        await rerender(defaultProps);
+
+        expect(mockAnnotationLabelContext.lockedAnnotationIds).toEqual(new Set());
     });
 });

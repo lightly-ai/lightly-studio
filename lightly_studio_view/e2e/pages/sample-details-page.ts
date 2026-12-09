@@ -30,8 +30,10 @@ export class SampleDetailsPage {
         return this.page.getByTestId('sample-metadata-filename');
     }
 
-    getAnnotationBoxes() {
-        return this.page.getByTestId('annotation_box');
+    getAnnotationShapes() {
+        return this.page.locator(
+            '[data-testid="selectable-svg-group"] :is([data-testid="annotation_box"], [data-testid="annotation_polygon"])'
+        );
     }
 
     getNextButton() {
@@ -59,14 +61,15 @@ export class SampleDetailsPage {
     }
 
     async clickEditButton() {
-        await this.page.getByTestId('header-editing-mode-button').click();
+        await this.page.getByTestId('breadcrumb-edit-button').click();
     }
 
-    getAnnotationBoxByLabel(label: string) {
+    getAnnotationShapeByLabel(label: string) {
         // Match `data-annotation-label` (always rendered), not the `data-label` text overlay that
-        // only appears when the "show annotation text labels" setting is on.
+        // only appears when the "show annotation text labels" setting is on. The edit layer draws
+        // the selected polygon in place of its sample annotation.
         return this.page.locator(
-            `[data-testid="selectable-svg-group"] [data-annotation-label="${label}"] [data-testid="annotation_box"]`
+            `[data-annotation-label="${label}"]:is([data-testid="sample-annotation"], [data-testid="polygon-edit-layer"])`
         );
     }
 
@@ -88,6 +91,55 @@ export class SampleDetailsPage {
     async setFirstAnnotationLabel(label: string) {
         await this.getLabelSelects().first().click();
         await this.setLabel(label);
+    }
+
+    getUndoButton() {
+        return this.page.getByTestId('breadcrumb-undo-button');
+    }
+
+    getRedoButton() {
+        return this.page.getByTestId('breadcrumb-redo-button');
+    }
+
+    async deleteFirstAnnotation() {
+        const responsePromise = this.page.waitForResponse(
+            (response) =>
+                response.request().method() === 'DELETE' &&
+                response.url().includes('/annotations/') &&
+                response.status() === 200
+        );
+
+        await this.page.locator('svg.lucide-trash-2').first().click();
+
+        await responsePromise;
+    }
+
+    async undoLastAnnotationDelete() {
+        // Undoing a delete creates the annotation again.
+        const responsePromise = this.page.waitForResponse(
+            (response) =>
+                response.request().method() === 'POST' &&
+                response.url().includes('/annotations') &&
+                response.status() === 200
+        );
+
+        await this.getUndoButton().click();
+
+        await responsePromise;
+    }
+
+    async redoLastAnnotationDelete() {
+        // Redoing a delete deletes the annotation again.
+        const responsePromise = this.page.waitForResponse(
+            (response) =>
+                response.request().method() === 'DELETE' &&
+                response.url().includes('/annotations/') &&
+                response.status() === 200
+        );
+
+        await this.getRedoButton().click();
+
+        await responsePromise;
     }
 
     getAddTagButton() {
@@ -203,7 +255,9 @@ export class SampleDetailsPage {
     }
 
     async undoLastCaptionDelete() {
-        await this.captionUtils.undoLastCaptionDelete();
+        await this.captionUtils.undoLastCaptionDelete(
+            this.page.getByTestId('breadcrumb-undo-button')
+        );
     }
 
     async updateNthCaption(index: number, text: string) {

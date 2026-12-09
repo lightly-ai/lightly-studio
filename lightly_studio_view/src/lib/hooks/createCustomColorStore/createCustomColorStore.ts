@@ -1,4 +1,4 @@
-import { derived, get, writable, type Readable, type Writable } from 'svelte/store';
+import { derived, get, readonly, writable, type Readable, type Writable } from 'svelte/store';
 
 // Type for storing custom colors
 export type CustomColor = {
@@ -11,6 +11,7 @@ type SaveTicket = { seq: number; generation: number };
 
 interface CustomColorStore {
     customColorsStore: Readable<Record<string, CustomColor>>;
+    savedColorsStore: Readable<Record<string, CustomColor>>;
     colorVersion: Writable<number>;
     getCustomColor: (name: string) => CustomColor | undefined;
     setCustomColor: (name: string, color: string, alpha?: number) => void;
@@ -154,6 +155,7 @@ export const createCustomColorStore = (): CustomColorStore => {
 
     return {
         customColorsStore,
+        savedColorsStore: readonly(savedColors),
         colorVersion,
         getCustomColor,
         setCustomColor,

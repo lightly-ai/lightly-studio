@@ -5,6 +5,7 @@ interface PanelVisibilityOptions {
     hasMediaWithEmbeddings: boolean;
     supportsDistribution: boolean;
     supportsQuery?: boolean;
+    supportsSampling?: boolean;
 }
 
 export function isPanelVisible(
@@ -13,13 +14,16 @@ export function isPanelVisible(
         isImages,
         hasMediaWithEmbeddings,
         supportsDistribution,
+        supportsSampling = false,
         supportsQuery = isImages
     }: PanelVisibilityOptions
 ): boolean {
-    return (
-        (activePanel === 'evaluationRuns' && isImages) ||
-        (activePanel === 'embeddingPlot' && hasMediaWithEmbeddings) ||
-        (activePanel === 'queryEditor' && supportsQuery) ||
-        (activePanel === 'distribution' && supportsDistribution)
-    );
+    return {
+        none: false,
+        sampling: isImages && supportsSampling,
+        evaluationRuns: isImages,
+        embeddingPlot: hasMediaWithEmbeddings,
+        queryEditor: supportsQuery,
+        distribution: supportsDistribution
+    }[activePanel];
 }

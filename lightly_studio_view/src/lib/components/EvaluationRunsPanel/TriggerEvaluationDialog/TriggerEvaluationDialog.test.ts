@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/svelte';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import TriggerEvaluationDialog from './TriggerEvaluationDialog.svelte';
 
 let annotationCollectionsData: {
@@ -40,7 +41,23 @@ const defaultProps = {
     onOpenChange: vi.fn()
 };
 
+const pickOption = async (
+    user: ReturnType<typeof userEvent.setup>,
+    selectTestId: string,
+    optionName: string
+) => {
+    await user.click(screen.getByTestId(selectTestId));
+    await user.click(await waitFor(() => screen.getByRole('option', { name: optionName })));
+};
+
 describe('TriggerEvaluationDialog', () => {
+    beforeAll(() => {
+        Element.prototype.scrollIntoView = vi.fn();
+        Element.prototype.hasPointerCapture = vi.fn(() => false);
+        Element.prototype.setPointerCapture = vi.fn();
+        Element.prototype.releasePointerCapture = vi.fn();
+    });
+
     beforeEach(() => {
         annotationCollectionsData = [
             { collection_id: 'a', name: 'gt', annotation_types: ['object_detection'] },
@@ -100,5 +117,29 @@ describe('TriggerEvaluationDialog', () => {
         render(TriggerEvaluationDialog, { props: defaultProps });
 
         expect(screen.getByRole('checkbox', { name: 'vehicles' })).toBeInTheDocument();
+    });
+
+    it('sends the matching settings of an instance segmentation run', async () => {
+        annotationCollectionsData = [
+            { collection_id: 'a', name: 'gt', annotation_types: ['segmentation_mask'] },
+            { collection_id: 'b', name: 'pred', annotation_types: ['segmentation_mask'] }
+        ];
+        const user = userEvent.setup();
+        render(TriggerEvaluationDialog, { props: defaultProps });
+
+        await pickOption(user, 'evaluation-type-select', 'Instance Segmentation');
+        await pickOption(user, 'gt-source-select', 'gt');
+        await pickOption(user, 'pred-source-select', 'pred');
+        expect(screen.getByTestId('iou-threshold-slider')).toBeInTheDocument();
+        expect(screen.getByTestId('classwise-switch')).toBeInTheDocument();
+        expect(screen.queryByTestId('compute-average-precision-switch')).not.toBeInTheDocument();
+        await user.click(screen.getByTestId('trigger-evaluation-submit'));
+
+        expect(triggerMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                task_type: 'instance_segmentation',
+                config: { iou_threshold: 0.5, classwise: true }
+            })
+        );
     });
 });

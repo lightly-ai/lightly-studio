@@ -3,18 +3,18 @@
     import {
         SampleAnnotationBox,
         SampleAnnotationLabel,
+        SampleAnnotationPolygon,
         SampleAnnotationSegmentationRLE
     } from '$lib/components';
     import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
     import { useCustomSourceColors } from '$lib/hooks';
     import { IMAGE_ADJUSTMENT_DEFAULTS } from '$lib/constants';
     import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
-    import type { Annotation } from '$lib/services/types';
+    import { isPolygonAnnotation, type Annotation } from '$lib/services/types';
     import type { BoundingBox } from '$lib/types';
-    import { getColorByLabel, getColorBySource, withAlpha } from '$lib/utils';
     import { getConstrainedCoordinates } from '$lib/utils/getConstrainedCoordinates';
     import ResizableRectangle from '../ResizableRectangle/ResizableRectangle.svelte';
-    import { getBoundingBox, rleToSvgPath } from './utils';
+    import { getAnnotationColors, getBoundingBox, rleToSvgPath } from './utils';
 
     const {
         annotation,
@@ -63,54 +63,34 @@
     const { multipleSourcesVisible, collectionIdToName } = useAnnotationCollectionsFilter();
 
     const label = $derived(annotation.annotation_label.annotation_label_name);
-
-    // The source name when coloring by source, otherwise undefined.
-    const colorSource: string | undefined = $derived.by(() => {
-        const bySource = colorBySource ?? $multipleSourcesVisible;
-        if (!bySource) return undefined;
-        return $collectionIdToName[annotation.annotation_collection_id];
-    });
-
-    const customColor = $derived(
-        colorSource !== undefined
-            ? $customSourceColorsStore[colorSource]
-            : $customLabelColorsStore[label]
+    const { colorText, colorStroke, colorFill, customAlpha } = $derived(
+        getAnnotationColors(annotation, {
+            colorBySource: colorBySource ?? $multipleSourcesVisible,
+            collectionIdToName: $collectionIdToName,
+            customLabelColors: $customLabelColorsStore,
+            customSourceColors: $customSourceColorsStore,
+            highlight
+        })
     );
-    const getColor = (alpha: number) =>
-        colorSource !== undefined
-            ? getColorBySource(colorSource, alpha)
-            : getColorByLabel(label, alpha);
 
     const segmentationMask = $derived(annotation?.segmentation_details?.segmentation_mask);
+    const polygons = $derived(
+        isPolygonAnnotation(annotation) ? annotation.polygon_details.polygons : undefined
+    );
 
     const annotationId = $derived(annotation.sample_id);
-
-    const colorText = $derived(getColor(1));
-
-    const colorStroke = $derived.by(() => {
-        const color = customColor?.color ?? getColor(1).color;
-        if (highlight === 'disabled') return withAlpha(color, 0.1);
-        return color;
-    });
-
-    const colorFill = $derived.by(() => {
-        const color = customColor?.color ?? getColor(0.4).color;
-        if (highlight === 'disabled') return withAlpha(color, 0.1);
-        if (highlight === 'active') return withAlpha(color, 0);
-        return color;
-    });
 
     const maskImageOpacity = $derived.by(() => {
         if (highlight === 'disabled') {
             return 0.25 * maskOpacity;
         }
 
-        const alpha = customColor?.alpha ?? 1.0;
+        const alpha = customAlpha ?? 1.0;
         return alpha * maskOpacity;
     });
 
     // Do not fill the bounding box if the annotation contains a segmentation mask.
-    const boundingBoxOpacity = $derived(segmentationMask ? 0 : (customColor?.alpha ?? 1.0) * 0.4);
+    const boundingBoxOpacity = $derived(segmentationMask ? 0 : (customAlpha ?? 1.0) * 0.4);
 
     let boundingBox = $state<BoundingBox>(untrack(() => getBoundingBox(annotation)));
 
@@ -175,7 +155,15 @@
         />
     {/if}
 
-    {#if showBoundingBox}
+    {#if polygons}
+        <SampleAnnotationPolygon
+            {polygons}
+            {label}
+            {colorStroke}
+            {colorFill}
+            opacity={boundingBoxOpacity}
+        />
+    {:else if showBoundingBox}
         <!--Disable resizable rectangle for segmentation masks since we don’t support it yet.-->
         {#if isResizable && constraintBox && !segmentationMask}
             <ResizableRectangle

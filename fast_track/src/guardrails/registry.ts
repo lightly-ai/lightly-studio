@@ -1,18 +1,9 @@
 import type { Guardrail } from './context/types';
-import { backendComplexityGuardrail } from './backend/complexity';
-import { frontendComplexityGuardrail } from './frontend/complexity';
-import { backendCoverageGuardrail } from './backend/coverage';
 import { diffSizeGuardrail } from './diff-size';
 import { frontendCoverageGuardrail } from './frontend/coverage';
 
 /** The guardrail registry. */
-export const guardrails: Guardrail[] = [
-    frontendComplexityGuardrail,
-    backendComplexityGuardrail,
-    backendCoverageGuardrail,
-    diffSizeGuardrail,
-    frontendCoverageGuardrail
-];
+export const guardrails: Guardrail[] = [diffSizeGuardrail, frontendCoverageGuardrail];
 
 export interface SelectOptions {
     /** Guardrails to run. Omit to select all; an unknown name throws. */

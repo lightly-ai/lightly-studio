@@ -79,11 +79,26 @@ class SettingBase(SQLModel):
     key_toolbar_slic: str = Field(
         default="a", description="Key to activate AI-assisted labeling in the toolbar"
     )
+    key_toolbar_polygon: str = Field(
+        default="p", description="Key to activate the polygon tool in the toolbar"
+    )
     key_toolbar_brush: str = Field(
         description="Key to activate brush mode in the segmentation tool",
     )
     key_toolbar_eraser: str = Field(
         description="Key to activate eraser mode in the segmentation tool",
+    )
+    key_previous_camera: str = Field(
+        description="Key to show the previous camera in the enlarged camera view",
+    )
+    key_next_camera: str = Field(
+        description="Key to show the next camera in the enlarged camera view",
+    )
+    key_point_cloud_select: str = Field(
+        description="Key to activate the select tool in the point cloud workspace",
+    )
+    key_point_cloud_create_cuboid: str = Field(
+        description="Key to activate the create cuboid tool in the point cloud workspace",
     )
 
 
@@ -135,6 +150,18 @@ class SettingDefaults(SettingBase):
     )
     key_toolbar_eraser: str = Field(
         default="x",
+    )
+    key_previous_camera: str = Field(
+        default="[",
+    )
+    key_next_camera: str = Field(
+        default="]",
+    )
+    key_point_cloud_select: str = Field(
+        default="q",
+    )
+    key_point_cloud_create_cuboid: str = Field(
+        default="c",
     )
 
 

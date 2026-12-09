@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from uuid import UUID
 
 from fastapi import APIRouter
@@ -10,7 +11,7 @@ from sqlmodel import Session
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.collection import CollectionTable, CollectionWithoutChildrenView
-from lightly_studio.resolvers import collection_resolver
+from lightly_studio.resolvers import collection_resolver, sample_resolver
 
 collections_router = APIRouter()
 
@@ -43,3 +44,18 @@ def get_collection(session: Session, collection_id: UUID) -> CollectionTable:
     if collection is None:
         raise NotFoundError(f"Collection with ID {collection_id} not found.")
     return collection
+
+
+def validate_samples_in_collection(
+    session: Session, collection_id: UUID, sample_ids: Sequence[UUID]
+) -> None:
+    """Make sure that all samples exist and are in the collection.
+
+    Raises:
+        ValueError: If a sample does not exist or is in a different collection.
+    """
+    unique_ids = list(dict.fromkeys(sample_ids))
+    samples = sample_resolver.get_many_by_id(session=session, sample_ids=unique_ids)
+    has_all_samples = len(samples) == len(unique_ids)
+    if not has_all_samples or any(sample.collection_id != collection_id for sample in samples):
+        raise ValueError(f"A sample does not exist or is not in collection {collection_id}.")

@@ -18,15 +18,18 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_FORBIDDEN,
     HTTP_STATUS_INTERNAL_SERVER_ERROR,
     HTTP_STATUS_NOT_FOUND,
+    HTTP_STATUS_NOT_IMPLEMENTED,
     HTTP_STATUS_SERVICE_UNAVAILABLE,
     HTTP_STATUS_UNAUTHORIZED,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
 from lightly_studio.assisted_labeling.provider import ProviderError, ProviderUnavailableError
+from lightly_studio.core.mcap.errors import McapAccessError
 from lightly_studio.embed.errors import QueryEmbedderError, RemoteEmbedderUnavailableError
 from lightly_studio.embed.remote.errors import RemoteEmbedderError
 from lightly_studio.errors import (
     AnnotationSourceInUseError,
+    EvaluationTaskTypeNotSupportedError,
     ExportError,
     ForbiddenError,
     NotFoundError,
@@ -117,6 +120,13 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
         )
         return JSONResponse(status_code=HTTP_STATUS_BAD_REQUEST, content={"error": str(_exc)})
 
+    @app.exception_handler(EvaluationTaskTypeNotSupportedError)
+    async def _evaluation_task_type_not_supported_error_handler(
+        _request: Request, _exc: EvaluationTaskTypeNotSupportedError
+    ) -> JSONResponse:
+        """Handle a read that the task type of an evaluation run does not support."""
+        return JSONResponse(status_code=HTTP_STATUS_NOT_IMPLEMENTED, content={"error": str(_exc)})
+
     @app.exception_handler(RequestValidationError)
     async def _request_validation_error_handler(
         request: Request, exc: RequestValidationError
@@ -178,7 +188,7 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
 
     @app.exception_handler(ForbiddenError)
     async def _forbidden_error_handler(_request: Request, _exc: ForbiddenError) -> JSONResponse:
-        """Handle a user without the required role."""
+        """Handle a user who may not do the requested operation."""
         return JSONResponse(status_code=HTTP_STATUS_FORBIDDEN, content={"error": str(_exc)})
 
     @app.exception_handler(UnknownImageSizeError)
@@ -220,6 +230,12 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
             exc=_exc,
             status_code=HTTP_STATUS_BAD_REQUEST,
         )
+        return JSONResponse(status_code=HTTP_STATUS_BAD_REQUEST, content={"error": str(_exc)})
+
+    @app.exception_handler(McapAccessError)
+    async def _mcap_access_error_handler(_request: Request, _exc: McapAccessError) -> JSONResponse:
+        """Handle an MCAP recording that cannot be read."""
+        _report_error(exc=_exc, status_code=HTTP_STATUS_BAD_REQUEST)
         return JSONResponse(status_code=HTTP_STATUS_BAD_REQUEST, content={"error": str(_exc)})
 
     @app.exception_handler(QueryEmbedderError)

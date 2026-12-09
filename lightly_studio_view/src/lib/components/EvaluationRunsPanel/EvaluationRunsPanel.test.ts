@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EvaluationRunView } from '$lib/api/lightly_studio_local/types.gen';
 import EvaluationRunsPanel from './EvaluationRunsPanel.svelte';
 
@@ -26,6 +26,14 @@ vi.mock('$lib/hooks/useRecomputeEvaluationRun/useRecomputeEvaluationRun.svelte',
 
 vi.mock('./DeleteEvaluationRun/useDeleteEvaluationRun.svelte', () => ({
     useDeleteEvaluationRun: () => ({ mutation: { isPending: false }, remove: vi.fn() })
+}));
+
+const auth = vi.hoisted(() => ({ role: undefined as string | undefined }));
+vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+    default: () => ({
+        user: auth.role ? { role: auth.role, email: `${auth.role}@example.com` } : undefined,
+        isAuthenticated: !!auth.role
+    })
 }));
 
 const noop = () => {};
@@ -63,6 +71,10 @@ const renderPanel = (overrides: Partial<Props> = {}) =>
     });
 
 describe('EvaluationRunsPanel', () => {
+    beforeEach(() => {
+        auth.role = undefined;
+    });
+
     it('renders a spinner while loading', () => {
         const { container } = renderPanel({ isLoading: true });
 
@@ -173,6 +185,17 @@ describe('EvaluationRunsPanel', () => {
         await fireEvent.click(addButton);
         expect(screen.getByTestId('trigger-evaluation-dialog-mock')).toBeInTheDocument();
     });
+
+    it.each([
+        ['viewer', false],
+        ['labeler', false],
+        ['editor', true]
+    ])('shows the add button for %s: %s', (role, shown) => {
+        auth.role = role;
+        renderPanel({ datasetId: 'dataset-1', collectionId: 'collection-1' });
+
+        expect(screen.queryByTestId('evaluation-runs-add-button') !== null).toBe(shown);
+    });
 });
 
 describe('EvaluationRunsPanel comparison', () => {
@@ -181,6 +204,14 @@ describe('EvaluationRunsPanel comparison', () => {
         collectionId: 'collection-1',
         onCompare: vi.fn()
     };
+
+    it('shows the compare button to a viewer, who cannot add runs', () => {
+        auth.role = 'viewer';
+        renderPanel(compareProps);
+
+        expect(screen.queryByTestId('evaluation-runs-add-button')).not.toBeInTheDocument();
+        expect(screen.getByTestId('compare-evaluation-runs-button')).toBeInTheDocument();
+    });
 
     it('hides the compare checkbox for semantic segmentation runs', () => {
         renderPanel({

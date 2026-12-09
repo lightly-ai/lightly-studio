@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+## \[0.3.0\] - 2026-12-08
+
+### Added
+
+- `serve` and `create_app` accept `labeling_model`, to serve a labeling model with or without an embedder.
+
 ## \[0.2.0\] - 2026-11-18
 
 ### Added

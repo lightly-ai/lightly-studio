@@ -7,6 +7,7 @@
     import { usePointCloudWorkspaceLayoutContext } from '../pointCloudWorkspaceLayoutContext.svelte';
     import { CuboidTargetChip } from '../CuboidTargetChip';
     import { useWorkspaceSceneLayout } from '../workspaceSceneLayoutContext.svelte';
+    import { EgoRangeNotice, showsEgoRangeNotice } from '../EgoRange';
     /** Identifies one viewport within the shared workspace scene. */
     interface Props {
         /** Camera orientation used by this viewport. */
@@ -21,6 +22,11 @@
     );
     const scene = useWorkspaceSceneLayout();
     const labels = { perspective: '3D scene', top: 'Top', side: 'Side', front: 'Front' };
+    const egoRangeNoticeReason = $derived(
+        showsEgoRangeNotice(cameraMode, scene.expandedProjection)
+            ? layout.egoRange?.unavailableReason
+            : undefined
+    );
 </script>
 
 <SceneViewport
@@ -47,12 +53,16 @@
     onCreateCuboid={(box) => layout.onCreateCuboid(box, cameraMode !== 'perspective')}
     draftCuboid={layout.draftCuboid}
     onCuboidDraftChange={layout.onCuboidDraftChange}
+    egoRange={layout.egoRange?.range}
     onPreviousTick={cameraMode === 'perspective' ? layout.onPreviousFrame : undefined}
     onNextTick={cameraMode === 'perspective' ? layout.onNextFrame : undefined}
 >
     {#snippet header()}
         {#if cameraMode === 'perspective'}
             <WorkspaceSceneHeader />
+            {#if egoRangeNoticeReason}
+                <EgoRangeNotice reason={egoRangeNoticeReason} />
+            {/if}
             {#if layout.effectiveTool === 'create-cuboid'}
                 <div class="pointer-events-none flex justify-center pt-2">
                     <CuboidTargetChip
@@ -64,9 +74,9 @@
             {/if}
         {:else}
             <div class="pointer-events-none flex items-start justify-between px-2 py-1">
-                <span class="rounded bg-background/80 px-1.5 py-0.5 text-xs text-muted-foreground"
-                    >{labels[cameraMode]}</span
-                >
+                <span class="rounded bg-background/80 px-1.5 py-0.5 text-xs text-muted-foreground">
+                    {labels[cameraMode]}
+                </span>
                 <div class="pointer-events-auto">
                     <ViewportExpandButton
                         expanded={scene.expandedProjection === cameraMode}
@@ -75,6 +85,9 @@
                     />
                 </div>
             </div>
+            {#if egoRangeNoticeReason}
+                <EgoRangeNotice reason={egoRangeNoticeReason} />
+            {/if}
         {/if}
     {/snippet}
     {#snippet tools()}

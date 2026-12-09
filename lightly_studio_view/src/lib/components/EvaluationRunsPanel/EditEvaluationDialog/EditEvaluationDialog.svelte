@@ -4,7 +4,7 @@
     import { Button } from '$lib/components';
     import * as Dialog from '$lib/components/ui/dialog';
     import { useRecomputeEvaluationRun } from '$lib/hooks';
-    import ObjectDetectionConfigFields from '../TriggerEvaluationDialog/ObjectDetectionConfigFields.svelte';
+    import MatchingSettingsFields from '../TriggerEvaluationDialog/MatchingSettingsFields.svelte';
     import EvaluationRunSummary from '../EvaluationRunItem/EvaluationRunSummary/EvaluationRunSummary.svelte';
 
     interface Props {
@@ -15,7 +15,7 @@
     const { datasetId, run, onClose }: Props = $props();
     // This dialog mounts for each edit, so cancelled changes never become saved defaults.
     const config = untrack(() => run.evaluation_run_configuration);
-    const hasMatchingSettings = typeof config.iou_threshold === 'number';
+    const hasIouThreshold = typeof config.iou_threshold === 'number';
     let iouThreshold = $state(
         typeof config.iou_threshold === 'number' ? config.iou_threshold : 0.5
     );
@@ -29,7 +29,7 @@
         datasetId,
         runId: run.id,
         onSuccess: onClose,
-        config: hasMatchingSettings
+        config: hasIouThreshold
             ? {
                   ...config,
                   iou_threshold: iouThreshold,
@@ -65,8 +65,8 @@
                     scopeTagNames={run.scope_tag_names ?? []}
                 />
                 <fieldset disabled={mutation.isPending} class="grid gap-4">
-                    {#if hasMatchingSettings}
-                        <ObjectDetectionConfigFields
+                    {#if hasIouThreshold}
+                        <MatchingSettingsFields
                             bind:iouThreshold
                             bind:classwise
                             bind:computeAveragePrecision
@@ -83,8 +83,9 @@
                 <Button
                     variant="outline"
                     buttonProps={{ type: 'button', disabled: mutation.isPending, onclick: close }}
-                    >Cancel</Button
                 >
+                    Cancel
+                </Button>
                 <Button
                     isPending={mutation.isPending}
                     buttonProps={{ type: 'submit', disabled: mutation.isPending }}

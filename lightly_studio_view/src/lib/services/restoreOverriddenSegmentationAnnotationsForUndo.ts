@@ -6,6 +6,7 @@ import type {
 } from '$lib/api/lightly_studio_local';
 import { ApiError } from '$lib/api/ApiError';
 import { getBoundingBox } from '$lib/components/SampleAnnotation/utils';
+import { HISTORY_REQUEST, type EditRequestOptions } from '$lib/hooks/useReversibleActions';
 
 type AnnotationLabelOption = {
     annotation_label_id?: string;
@@ -80,6 +81,7 @@ const toAnnotationCreateInput = ({
     };
 };
 
+/** Runs only in an undo callback, so each request is a history request. */
 export const restoreOverriddenSegmentationAnnotationsForUndo = async ({
     collectionId,
     overriddenAnnotations,
@@ -90,8 +92,14 @@ export const restoreOverriddenSegmentationAnnotationsForUndo = async ({
     collectionId: string;
     overriddenAnnotations: AnnotationView[];
     labels: AnnotationLabelOption[];
-    updateAnnotations: (updates: AnnotationUpdateInput[]) => Promise<unknown>;
-    createAnnotation: (input: AnnotationCreateInput) => Promise<CreateAnnotationResponse>;
+    updateAnnotations: (
+        updates: AnnotationUpdateInput[],
+        options: EditRequestOptions
+    ) => Promise<unknown>;
+    createAnnotation: (
+        input: AnnotationCreateInput,
+        options: EditRequestOptions
+    ) => Promise<CreateAnnotationResponse>;
 }) => {
     if (!overriddenAnnotations.length) return;
 
@@ -109,7 +117,7 @@ export const restoreOverriddenSegmentationAnnotationsForUndo = async ({
         if (!updateInput) continue;
 
         try {
-            await updateAnnotations([updateInput]);
+            await updateAnnotations([updateInput], HISTORY_REQUEST);
             continue;
         } catch (error) {
             if (!isAnnotationNotFoundError(error)) {
@@ -120,6 +128,6 @@ export const restoreOverriddenSegmentationAnnotationsForUndo = async ({
         const createInput = toAnnotationCreateInput({ annotation, labelIdsByName });
         if (!createInput) continue;
 
-        await createAnnotation(createInput);
+        await createAnnotation(createInput, HISTORY_REQUEST);
     }
 };

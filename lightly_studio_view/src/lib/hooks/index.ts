@@ -5,6 +5,10 @@ export { useVideoFrameAnnotations } from '$lib/hooks/useVideoFrameAnnotations/us
 export { useSamplesInfinite } from '$lib/hooks/useSamplesInfinite/useSamplesInfinite.svelte';
 export { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
 export { useHasEmbeddings } from '$lib/hooks/useHasEmbeddings/useHasEmbeddings';
+export {
+    useEmbeddingPlotStatus,
+    useRefetchEmbeddingPlotStatus
+} from '$lib/hooks/useEmbeddingPlotStatus/useEmbeddingPlotStatus';
 export { useGroupsInfinite } from '$lib/hooks/useGroupsInfinite/useGroupsInfinite.svelte';
 export { useMcapSequencesInfinite } from '$lib/hooks/useMcapSequencesInfinite';
 export {
@@ -65,10 +69,21 @@ export { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation
 export { useAnnotation } from '$lib/hooks/useAnnotation/useAnnotation';
 export { useAnnotationLabels } from '$lib/hooks/useAnnotationLabels/useAnnotationLabels';
 export { useSelectedAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
-export { useSegmentationMaskPreview } from '$lib/hooks/useSegmentationMaskPreview';
+export { getBrushCursor, useSegmentationMaskPreview } from '$lib/hooks/useSegmentationMaskPreview';
 export { useCreateSampling } from '$lib/hooks/useCreateSampling/useCreateSampling';
 export { useCreateAnnotation } from '$lib/hooks/useCreateAnnotation/useCreateAnnotation';
 export { useUpdateAnnotationsMutation } from '$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
+export {
+    HISTORY_REQUEST,
+    type EditRequestOptions,
+    type ReversibleAction
+} from '$lib/hooks/useReversibleActions';
+export {
+    usePolygonSave,
+    type PolygonEditKind,
+    type SavePolygon
+} from '$lib/hooks/usePolygonSave/usePolygonSave';
+export { usePolygonSelection } from '$lib/hooks/usePolygonSelection/usePolygonSelection';
 export { useUpdateTrackMutation } from '$lib/hooks/useUpdateTrackMutation/useUpdateTrackMutation.svelte';
 export {
     AnnotationClassNotAvailableError,
@@ -77,8 +92,11 @@ export {
 } from '$lib/hooks/useCreateLabel/useCreateLabel';
 export { useSaveAnnotationPreviews } from '$lib/hooks/useSaveAnnotationPreviews/useSaveAnnotationPreviews';
 export { useAssistedLabelingStatus } from '$lib/hooks/useAssistedLabelingStatus';
-export { isAssistedLabelingView, useLabelingModels } from '$lib/hooks/useLabelingModels';
-export { useCustomSourceColors } from '$lib/hooks/useCustomSourceColors/useCustomSourceColors';
+export { useLabelingModels } from '$lib/hooks/useLabelingModels';
+export {
+    setAnnotationSourceDataset,
+    useCustomSourceColors
+} from '$lib/hooks/useCustomSourceColors';
 export {
     useClassColorPicker,
     useSourceColorPicker
@@ -132,7 +150,7 @@ export { useTickCameraFrames } from '$lib/hooks/useTickData/useTickCameraFrames.
 export { useMcapTickDetailsPrefetch } from '$lib/hooks/useMcapTickDetailsPrefetch';
 export { useMcapTickPrefetchScheduler } from '$lib/hooks/useMcapTickDetailsPrefetch/useMcapTickPrefetchScheduler.svelte';
 export { useSaveAnnotationClassColor } from '$lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svelte';
-export { setAnnotationClasses } from '$lib/hooks/useCustomLabelColors';
+export { setAnnotationClasses, useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
 export { useCanCreateAnnotationClass } from '$lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass';
 export { useRecentClasses } from '$lib/hooks/useRecentClasses/useRecentClasses';
 export { useQueryHistory } from '$lib/hooks/useQueryHistory/useQueryHistory';
@@ -153,6 +171,9 @@ export {
 export { default as useAuth } from '$lib/hooks/useAuth/useAuth';
 export { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
 export { usePendingBoxClass } from '$lib/hooks/usePendingBoxClass/usePendingBoxClass';
+export { usePendingShapes } from '$lib/hooks/usePendingShapes/usePendingShapes';
 export { useInvalidateAnnotationSourceQueries } from '$lib/hooks/useInvalidateAnnotationSourceQueries';
 export { useLingeringValue } from '$lib/hooks/useLingeringValue/useLingeringValue.svelte';
+export { useTileFields } from '$lib/hooks/useTileFields/useTileFields';
 export type { ArrowData } from '$lib/hooks/useEmbeddings/parseEmbeddingsArrow';
+export type { ImageSortExpr } from '$lib/hooks/useImagesInfinite/types';

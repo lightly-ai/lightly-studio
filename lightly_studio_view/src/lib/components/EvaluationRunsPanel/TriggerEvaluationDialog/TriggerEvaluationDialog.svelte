@@ -5,7 +5,7 @@
     import Select from '$lib/components/Select/Select.svelte';
     import { Button } from '$lib/components';
     import { useAnnotationCollections } from '$lib/hooks/useAnnotationCollections/useAnnotationCollections';
-    import ObjectDetectionConfigFields from './ObjectDetectionConfigFields.svelte';
+    import MatchingSettingsFields from './MatchingSettingsFields.svelte';
     import EvaluationScopeField from './EvaluationScopeField/EvaluationScopeField.svelte';
     import { useTags } from '$lib/hooks/useTags/useTags';
     import { useTriggerEvaluation } from './useTriggerEvaluation.svelte';
@@ -13,6 +13,7 @@
         buildEvaluationRunBody,
         canSubmitEvaluation,
         defaultEvaluationRunName,
+        hasMatchingSettings,
         sourceMatchesTask,
         type EvaluationTaskType
     } from './TriggerEvaluationDialog.helpers';
@@ -34,6 +35,7 @@
 
     const taskTypeItems: { value: TaskType; label: string }[] = [
         { value: 'object_detection', label: 'Object Detection' },
+        { value: 'instance_segmentation', label: 'Instance Segmentation' },
         { value: 'classification', label: 'Classification' },
         { value: 'semantic_segmentation', label: 'Semantic Segmentation' }
     ];
@@ -185,11 +187,12 @@
                     {/if}
 
                     <EvaluationScopeField tags={$tags} bind:selectedTagIds={scopeTagIds} />
-                    {#if taskType === 'object_detection'}
-                        <ObjectDetectionConfigFields
+                    {#if hasMatchingSettings(taskType)}
+                        <MatchingSettingsFields
                             bind:iouThreshold
                             bind:classwise
                             bind:computeAveragePrecision
+                            showAveragePrecision={taskType === 'object_detection'}
                         />
                     {/if}
                 </div>

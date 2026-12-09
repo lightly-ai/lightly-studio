@@ -425,13 +425,17 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
     }
 
     label_map = labelformat_helpers.create_label_map(
-        session=session,
         root_collection_id=collection_id,
         input_labels=input_labels,
     )
 
+    # The input yields one label per video, so the video count is the total of the progress bar.
+    num_labels = sum(1 for _ in input_labels.get_videos())
     for video_annotation_raw in tqdm(
-        input_labels.get_labels(), desc="Adding video annotations", unit=" videos"
+        input_labels.get_labels(),
+        desc="Adding video annotations",
+        unit=" videos",
+        total=num_labels,
     ):
         video_annotation: VideoInstanceSegmentationTrack | VideoObjectDetectionTrack = (
             video_annotation_raw  # type: ignore[assignment]

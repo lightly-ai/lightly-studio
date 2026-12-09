@@ -4,6 +4,8 @@ type EvaluationRunRequest = CreateEvaluationRunData['body'];
 export type EvaluationTaskType = EvaluationRunRequest['task_type'];
 /** A tag that selects the images of a run. */
 export type ScopeTag = Pick<TagView, 'tag_id' | 'name'>;
+type MatchingTaskType = Extract<EvaluationTaskType, 'object_detection' | 'instance_segmentation'>;
+type MatchingEvaluationRunRequest = Extract<EvaluationRunRequest, { task_type: MatchingTaskType }>;
 
 interface BuildEvaluationRunBodyParams {
     taskType: EvaluationTaskType;
@@ -42,11 +44,21 @@ export const defaultEvaluationRunName = (
     return `${taskType}${scope} ${stamp}`;
 };
 
+/** Whether the task matches predictions to ground truth by IoU and class. */
+export const hasMatchingSettings = (taskType: EvaluationTaskType): taskType is MatchingTaskType =>
+    taskType === 'object_detection' || taskType === 'instance_segmentation';
+
+/** Whether the request carries the IoU threshold and class-wise config. */
+export const isMatchingRequest = (
+    body: EvaluationRunRequest
+): body is MatchingEvaluationRunRequest => hasMatchingSettings(body.task_type);
+
 /**
  * Build the request body for triggering an evaluation run.
  *
  * Without scope tags no filter is sent, so the run evaluates the full dataset. Object-detection
- * runs carry the IoU threshold, class-wise, and average precision config; the other tasks have no
+ * and instance-segmentation runs carry the IoU threshold and class-wise config, and
+ * object-detection runs also carry the average precision config. The other tasks have no
  * task-specific config. The provided name is used, or a local-time default.
  */
 export const buildEvaluationRunBody = (
@@ -67,14 +79,16 @@ export const buildEvaluationRunBody = (
             filter: { sample_filter: { tag_ids: params.scopeTags.map((tag) => tag.tag_id) } }
         })
     };
-    if (params.taskType === 'object_detection') {
+    if (hasMatchingSettings(params.taskType)) {
         return {
             ...base,
-            task_type: 'object_detection',
+            task_type: params.taskType,
             config: {
                 iou_threshold: params.iouThreshold,
                 classwise: params.classwise,
-                compute_average_precision: params.computeAveragePrecision
+                ...(params.taskType === 'object_detection' && {
+                    compute_average_precision: params.computeAveragePrecision
+                })
             }
         };
     }

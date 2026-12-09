@@ -105,16 +105,18 @@ def get_by_ids(session: Session, sample_ids: Sequence[UUID]) -> list[CaptionTabl
 def get_by_parent_sample_ids(
     session: Session, parent_sample_ids: Sequence[UUID]
 ) -> list[CaptionTable]:
-    """Get the captions of samples."""
+    """Get the captions of samples, ordered by creation time."""
     if not parent_sample_ids:
         return []
     return list(
         session.exec(
-            select(CaptionTable).where(
+            select(CaptionTable)
+            .where(
                 db_array.in_array(
                     column=col(CaptionTable.parent_sample_id), values=parent_sample_ids
                 )
             )
+            .order_by(col(CaptionTable.created_at), col(CaptionTable.sample_id))
         ).all()
     )
 
@@ -196,6 +198,14 @@ def delete_caption(
     # Delete the caption's optional temporal span first to avoid leaving an orphaned row.
     session.exec(delete(TemporalSpanTable).where(col(TemporalSpanTable.sample_id) == sample_id))
     session.delete(caption)
+    session.commit()
+
+
+def delete_many(session: Session, sample_ids: Sequence[UUID]) -> None:
+    """Delete captions and their temporal spans in one transaction. Ignore missing IDs."""
+    for batch in batching.batched(items=sample_ids):
+        session.exec(delete(TemporalSpanTable).where(col(TemporalSpanTable.sample_id).in_(batch)))
+        session.exec(delete(CaptionTable).where(col(CaptionTable.sample_id).in_(batch)))
     session.commit()
 
 

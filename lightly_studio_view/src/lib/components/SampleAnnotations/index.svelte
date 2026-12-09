@@ -68,6 +68,14 @@
             } satisfies AnnotationCanvasAnnotation;
         }
 
+        if (annotation.annotation_type === 'polygon' && annotation.polygon_details) {
+            return {
+                annotation_type: 'polygon',
+                annotation_label_name,
+                polygons: annotation.polygon_details.polygons
+            } satisfies AnnotationCanvasAnnotation;
+        }
+
         return null;
     };
 

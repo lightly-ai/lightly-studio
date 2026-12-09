@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => ({
     changeClass: vi.fn(),
     moveTo: vi.fn(),
     remove: vi.fn(),
-    close: vi.fn()
+    close: vi.fn(),
+    escape: vi.fn()
 }));
 
 vi.mock('$lib/hooks/useSettings', async () => {
@@ -44,7 +45,8 @@ vi.mock('./useAnnotationCardActions.svelte', () => ({
         changeClass: mocks.changeClass,
         moveTo: mocks.moveTo,
         remove: mocks.remove,
-        close: mocks.close
+        close: mocks.close,
+        escape: mocks.escape
     })
 }));
 
@@ -123,7 +125,7 @@ describe('AnnotationCard', () => {
         expect(windowListener).toHaveBeenCalledTimes(2);
     });
 
-    it('closes on Esc before other window listeners see it', async () => {
+    it('runs the Esc action before other window listeners see Esc', async () => {
         const windowListener = vi.fn();
         window.addEventListener('keydown', windowListener);
         await renderCard();
@@ -131,7 +133,7 @@ describe('AnnotationCard', () => {
         await fireEvent.keyDown(document.body, { key: 'Escape' });
         window.removeEventListener('keydown', windowListener);
 
-        expect(mocks.close).toHaveBeenCalledOnce();
+        expect(mocks.escape).toHaveBeenCalledOnce();
         expect(windowListener).not.toHaveBeenCalled();
     });
 
@@ -141,6 +143,7 @@ describe('AnnotationCard', () => {
         await fireEvent.click(screen.getByLabelText('Close'));
 
         expect(mocks.close).toHaveBeenCalledOnce();
+        expect(mocks.escape).not.toHaveBeenCalled();
     });
 
     it.each(['isDrawing', 'isMovingAnnotation'])(
@@ -172,6 +175,23 @@ describe('AnnotationCard', () => {
 
         expect(await screen.findByPlaceholderText('Pick a class')).toHaveValue('');
         expect(screen.getByPlaceholderText('Pick a class')).toHaveFocus();
+    });
+
+    it('marks Enter as handled and lets the focused element still see it', async () => {
+        const focused = document.createElement('div');
+        let seenAsHandled: boolean | undefined;
+        focused.addEventListener('keydown', (event) => (seenAsHandled = event.defaultPrevented));
+        document.body.append(focused);
+        try {
+            await renderCard();
+
+            await fireEvent.keyDown(focused, { key: 'Enter' });
+
+            expect(await screen.findByPlaceholderText('Pick a class')).toBeInTheDocument();
+            expect(seenAsHandled).toBe(true);
+        } finally {
+            focused.remove();
+        }
     });
 
     it('keeps the class on a double Enter', async () => {
@@ -275,6 +295,7 @@ describe('AnnotationCard', () => {
         });
 
         expect(screen.getByTestId('annotation-card-hints')).toBeInTheDocument();
+        expect(mocks.escape).not.toHaveBeenCalled();
         expect(mocks.close).not.toHaveBeenCalled();
     });
 
@@ -306,6 +327,7 @@ describe('AnnotationCard', () => {
             await fireEvent.keyDown(document.body, { key: 'Escape' });
 
             expect(screen.getByTestId('annotation-card-hints')).toBeInTheDocument();
+            expect(mocks.escape).not.toHaveBeenCalled();
             expect(mocks.close).not.toHaveBeenCalled();
         }
     );

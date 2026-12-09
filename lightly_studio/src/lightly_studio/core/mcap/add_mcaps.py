@@ -29,6 +29,7 @@ from lightly_studio.core.mcap.component_spec import McapComponentSpec
 from lightly_studio.core.mcap.create_mcap import CreateMcap
 from lightly_studio.core.mcap.create_sensor_calibration import CreateSensorCalibration
 from lightly_studio.core.mcap.errors import McapAccessError, TopicNotFoundError
+from lightly_studio.core.mcap.matching import MatchFunction
 from lightly_studio.core.mcap.reader import (
     DYNAMIC_TRANSFORM_TOPIC,
     STATIC_TRANSFORM_TOPIC,
@@ -63,7 +64,10 @@ MCAP_EXTENSIONS = {MCAP_EXTENSION}
 """The file extensions an MCAP recording is discovered by."""
 
 DEFAULT_MAX_PAIRING_DIFF_NS = 50_000_000
-"""The largest time difference that still pairs a component with an sync tick."""
+"""The largest time difference that still pairs a component with a sync tick by default."""
+
+DEFAULT_SYNC_RULE = matching.latest_at_or_before(max_diff_ns=DEFAULT_MAX_PAIRING_DIFF_NS)
+"""Pairs a component with its latest message at most 50 ms before the sync tick."""
 
 
 def index_recordings(  # noqa: PLR0913
@@ -72,7 +76,7 @@ def index_recordings(  # noqa: PLR0913
     mcap_paths: Iterable[str],
     sync_component: str,
     components: Sequence[McapComponentSpec],
-    max_pairing_diff_ns: int = DEFAULT_MAX_PAIRING_DIFF_NS,
+    sync_rule: MatchFunction = DEFAULT_SYNC_RULE,
     reference_frame_ids: Sequence[str] | None = None,
 ) -> list[UUID]:
     """Index several recordings into a dataset, one sequence each.
@@ -90,8 +94,7 @@ def index_recordings(  # noqa: PLR0913
         components: The specs the recordings are read through. They must be the
             components the dataset was created with. Topics are not stored, so they are
             passed on every call.
-        max_pairing_diff_ns: The largest time difference that still pairs a component
-            with an anchor tick.
+        sync_rule: Selects the message of each component that pairs with a tick.
         reference_frame_ids: The coordinate frames shown in the viewer, in menu order.
             The first is the default. Each id is the frame string from the bag, for
             example `map` or `CABIN`. When omitted, no frames are stored and the
@@ -135,7 +138,7 @@ def index_recordings(  # noqa: PLR0913
                         mcap_path=mcap_path,
                         sync_component=sync_component,
                         components=components,
-                        max_pairing_diff_ns=max_pairing_diff_ns,
+                        sync_rule=sync_rule,
                         reference_frame_ids=reference_frame_ids,
                     )
                 )
@@ -157,7 +160,7 @@ def index_recording(  # noqa: PLR0913
     mcap_path: str,
     sync_component: str,
     components: Sequence[McapComponentSpec],
-    max_pairing_diff_ns: int = DEFAULT_MAX_PAIRING_DIFF_NS,
+    sync_rule: MatchFunction = DEFAULT_SYNC_RULE,
     reference_frame_ids: Sequence[str] | None = None,
 ) -> UUID:
     """Index one recording into a dataset.
@@ -172,8 +175,7 @@ def index_recording(  # noqa: PLR0913
         components: The specs the recording is read through. They must be the components
             the dataset was created with. Topics are not stored, so they are passed on
             every call.
-        max_pairing_diff_ns: The largest time difference that still pairs a component
-            with an anchor tick.
+        sync_rule: Selects the message of each component that pairs with a tick.
         reference_frame_ids: The coordinate frames shown in the viewer, in menu order.
             The first is the default. Each id is the frame string from the bag, for
             example `map` or `CABIN`. When omitted, no frames are stored and the
@@ -210,7 +212,7 @@ def index_recording(  # noqa: PLR0913
         mcap_path=mcap_path,
         components=components,
         sync_component=sync_object,
-        max_pairing_diff_ns=max_pairing_diff_ns,
+        sync_rule=sync_rule,
         reference_frame_ids=reference_frame_ids,
     )
     # Resolved before anything is written, so an unknown frame leaves no rows behind.
@@ -227,7 +229,6 @@ def index_recording(  # noqa: PLR0913
         components=components,
         sync_component=sync_object,
         locators=loaded.locators,
-        max_pairing_diff_ns=max_pairing_diff_ns,
     )
     logger.info("Indexing %d ticks of '%s'.", len(rows), mcap_path)
 
@@ -327,15 +328,15 @@ def _read_recording(
     mcap_path: str,
     components: Sequence[McapComponentSpec],
     sync_component: McapComponentSpec,
-    max_pairing_diff_ns: int,
+    sync_rule: MatchFunction,
     reference_frame_ids: Sequence[str] | None,
 ) -> _LoadedRecording:
     """Pair every component to the sync_component, and read intrinsics and transforms.
 
-    Pairing uses capture timestamps first, then log times when the capture clocks do
-    not overlap. The topics, including `/tf_static` and `/tf`, are read in a single
-    pass, because a chunk holds the messages of every topic in a time span and reading
-    them one at a time fetches the shared chunks again for each of them.
+    Pairing uses capture timestamps only. The topics, including `/tf_static` and `/tf`,
+    are read in a single pass, because a chunk holds the messages of every topic in a
+    time span and reading them one at a time fetches the shared chunks again for each
+    of them.
     """
     with McapFileReader(mcap_path) as reader:
         _check_topics_present(reader=reader, components=components)
@@ -354,7 +355,7 @@ def _read_recording(
                 reader=reader,
                 topic=component.topic,
                 sync_locators=sync_locators,
-                max_pairing_diff_ns=max_pairing_diff_ns,
+                sync_rule=sync_rule,
             )
 
         intrinsics = {
@@ -412,7 +413,6 @@ def _warn_unpaired_components(
     components: Sequence[McapComponentSpec],
     sync_component: McapComponentSpec,
     locators: Mapping[str, Sequence[FrameLocator | None]],
-    max_pairing_diff_ns: int,
 ) -> None:
     """Warn when a component pairs with no tick. Those ticks are still indexed."""
     unpaired = [
@@ -425,12 +425,12 @@ def _warn_unpaired_components(
     if not unpaired:
         return
     logger.warning(
-        "No message of component(s) %s in '%s' is within %d ns of a message of the sync "
-        "component '%s'. Ticks are indexed without that sensor. Check that the topics have "
-        "messages and increase `max_pairing_diff_ns` if their clocks differ.",
+        "No message of component(s) %s in '%s' pairs with a message of the sync component "
+        "'%s'. Ticks are indexed without that sensor. Check that the topics have messages and "
+        "that their capture clocks agree. Use a looser `sync_rule` only if the component "
+        "publishes less often than the rule allows.",
         ", ".join(repr(name) for name in unpaired),
         mcap_path,
-        max_pairing_diff_ns,
         sync_component.name,
     )
 
@@ -439,14 +439,18 @@ def _pair_to_sync(
     reader: McapFileReader,
     topic: str,
     sync_locators: Sequence[FrameLocator],
-    max_pairing_diff_ns: int,
+    sync_rule: MatchFunction,
 ) -> list[FrameLocator | None]:
-    """Pair a topic to the sync component by capture time, then by log time for misses."""
+    """Pair a topic to the sync component by capture time.
+
+    `sync_rule` selects the message of the topic for each tick. Log time is not a
+    fallback, because log order does not follow capture order: a message logged before
+    the tick can be captured after it.
+    """
     return reader.get_frame_locators(
         topic,
         sync_timestamps=[locator.capture_timestamp_ns for locator in sync_locators],
-        sync_rule=matching.closest(max_diff_ns=max_pairing_diff_ns),
-        fallback_timestamps=[locator.log_time_ns for locator in sync_locators],
+        sync_rule=sync_rule,
     )
 
 
