@@ -351,6 +351,10 @@ apply to the values of the metadata field:
 | `"input"` | Mirrors the value distribution of the candidate input set |
 | `{value: ratio, ...}` | Explicit target ratios. Give a ratio to only some values; the other values then share the remainder to 1.0 |
 
+In the sampling dialog, choose **Dictionary** to enter custom targets. For a field with three values, setting rainy to `0` and sunny to `0.125` leaves a target of `0.875` for cloudy.
+
+![Custom weather targets in the sampling dialog](../_static/sampling_metadata_weights.png)
+
 A boolean field is balanced over its two values. Name them with `True` and `False`, or with
 the lowercase strings `"true"` and `"false"`:
 
@@ -435,6 +439,18 @@ combine them.
 <video autoplay loop muted playsinline controls style="width: 100%;">
   <source src="https://storage.googleapis.com/lightly-public/studio/sampling_workflow.mp4" type="video/mp4">
 </video>
+
+Choose a **Preselected Tag** to extend an earlier batch. Every sample in the tag must match the
+current filters. If any fall outside the filters, adjust the filters or choose another tag.
+For example, if 48 samples match and those include all 10 samples in the tag, entering **100%**
+requests the remaining 38.
+
+If your strategies require embeddings, every sample in the preselected tag must have all the required
+embeddings. The run fails if any tagged sample is missing one, or if no matching sample has all the
+required embeddings. Otherwise, sampling skips new candidates with missing embeddings, so you may
+receive fewer than 38 new samples.
+
+![Sampling dialog warning when 40 new samples are requested and 38 are available](../_static/sampling_preselected_count.png)
 
 ### In Python
 
