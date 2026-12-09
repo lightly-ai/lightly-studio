@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getDefaultColor, type TileFieldId } from '$lib/utils';
-import { getImageTileChips } from './getTileChips';
+import { getAnnotationTileChips, getImageTileChips } from './getTileChips';
 
 type GetImageTileChipsParams = Parameters<typeof getImageTileChips>[0];
 
@@ -195,5 +195,28 @@ describe('getImageTileChips', () => {
             'tag:t1',
             'metadata:camera'
         ]);
+    });
+});
+
+describe('getAnnotationTileChips', () => {
+    const chipsFor = (fields: TileFieldId[], customColors = {}) =>
+        getAnnotationTileChips({ fields, className: 'deer', customColors });
+
+    it('gives the class name for the classes field, in its custom label color', () => {
+        const chips = chipsFor(['classes'], { deer: { color: '#123456', alpha: 1 } });
+        expect(chips).toEqual([
+            {
+                id: 'class:deer',
+                kind: 'class',
+                text: 'deer',
+                title: 'Class: deer',
+                color: 'rgba(18, 52, 86, 1)',
+                textColor: 'white'
+            }
+        ]);
+    });
+
+    it('skips fields an annotation tile does not know', () => {
+        expect(chipsFor(['metadata:camera', 'source:gt'])).toEqual([]);
     });
 });
