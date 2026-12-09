@@ -14,6 +14,7 @@
         WorkspaceTool
     } from '../domain';
     import type { createCuboidTransformState } from '../CuboidLayer/cuboidTransformState';
+    import { SprayBrushCursor, type SprayCuboid } from '../SprayCuboid';
     interface Props {
         header?: Snippet;
         tools?: Snippet;
@@ -41,6 +42,7 @@
         onCreateCuboid?: (box: CuboidBox) => void;
         draftCuboid?: CuboidBox | null;
         onCuboidDraftChange?: (box: CuboidBox | null) => void;
+        spray?: SprayCuboid;
         onCuboidTransform?: Parameters<typeof resolveSceneViewportProps>[0]['onCuboidTransform'];
         onPreviousTick?: () => void;
         onNextTick?: () => void;
@@ -80,4 +82,11 @@
 >
     <SceneViewportCanvas />
     <SceneViewportOverlay />
+    <!-- The canvas fills this element, so the cursor and the brush share one origin. -->
+    {#if viewportProps.activeTool === 'spray-cuboid' && viewportProps.spray}
+        <SprayBrushCursor
+            radius={viewportProps.spray.brushRadius}
+            isErasing={viewportProps.spray.isErasing}
+        />
+    {/if}
 </div>

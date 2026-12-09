@@ -95,6 +95,7 @@
         onhover={props.onhover}
         onCreateCuboid={props.onCreateCuboid}
         onCuboidDraftChange={props.onCuboidDraftChange}
+        spray={props.spray}
         onCuboidTransform={props.onCuboidTransform}
     />
 </Canvas>

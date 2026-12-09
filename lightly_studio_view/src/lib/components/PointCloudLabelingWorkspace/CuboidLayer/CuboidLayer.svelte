@@ -6,6 +6,7 @@
     import type * as Domain from '../domain';
     import type { createCuboidTransformState } from './cuboidTransformState';
     import { CuboidDraftTarget } from '../CuboidDraft';
+    import { SprayBrushTarget, type SprayCuboid } from '../SprayCuboid';
     import type { PointBatch } from '$lib/components/PointCloudViewer';
     import CuboidItem from './CuboidItem/CuboidItem.svelte';
     import { provideCuboidLayerContext } from './cuboidLayerContext';
@@ -30,6 +31,7 @@
         onhover?: (annotationId: string | null, handle: Domain.CuboidHandle | null) => void;
         onCreateCuboid?: (box: CuboidBox) => void;
         onCuboidDraftChange?: (box: CuboidBox | null) => void;
+        spray?: SprayCuboid;
         onCuboidTransform?: (
             payload: Parameters<ReturnType<typeof createCuboidTransformState>['commit']>[0]
         ) => void;
@@ -54,6 +56,7 @@
         onhover,
         onCreateCuboid,
         onCuboidDraftChange,
+        spray,
         onCuboidTransform
     }: Props = $props();
 
@@ -123,6 +126,9 @@
         onHighlightChange={(box) => onCuboidDraftChange?.(box)}
         onCreateCuboid={(p) => onCreateCuboid?.(p)}
     />
+{/if}
+{#if activeTool === 'spray-cuboid' && spray}
+    <SprayBrushTarget {spray} />
 {/if}
 
 {#each renderCuboids as item (item.annotation.id)}

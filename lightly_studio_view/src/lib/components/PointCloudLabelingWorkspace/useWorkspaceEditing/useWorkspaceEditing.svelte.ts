@@ -17,6 +17,7 @@ import { getTickDetailsSequenceQueryKey, useGlobalStorage } from '$lib/hooks';
 import type { WorkspaceTool } from '../domain';
 import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
 import type { CuboidTarget } from '../useCuboidTargetSource';
+import { useSprayCuboid } from '../SprayCuboid';
 
 /** Shared annotation selection, tools, and persistence for every scene viewport. */
 export function useWorkspaceEditing(
@@ -207,28 +208,54 @@ export function useWorkspaceEditing(
         if (selectedCuboidId === cuboidId) selectCuboid(null);
     }
 
+    async function refreshAfterCreate(): Promise<void> {
+        // The first cuboid of a typed source creates the source, so list it.
+        const sourceName = getTarget().targetSource;
+        const isNewSource = sourceName && !getData().annotationSourceNames?.includes(sourceName);
+        if (isNewSource) void getData().refetchAnnotationSources();
+        void refreshTracks();
+        invalidateOtherTicks();
+        await getWorkspace().tickDetails.refetch({ throwOnError: true });
+    }
+
     async function handleCreateCuboid(box: CuboidBox, selectClass = false): Promise<void> {
         const asTrack = addingTrack;
         await createCuboidAnnotation(
             box,
             async (annotationId) => {
-                // The first cuboid of a typed source creates the source, so list it.
-                const sourceName = getTarget().targetSource;
-                const isNewSource =
-                    sourceName && !getData().annotationSourceNames?.includes(sourceName);
-                if (isNewSource) void getData().refetchAnnotationSources();
-                void refreshTracks();
-                invalidateOtherTicks();
-                await getWorkspace().tickDetails.refetch({ throwOnError: true });
+                await refreshAfterCreate();
                 selectCuboid(annotationId);
                 activeTool = 'select';
                 addingTrack = false;
                 // A failed attach leaves a plain cuboid, never an empty track.
                 if (asTrack) await handleStartTrack(annotationId);
             },
-            selectClass
+            selectClass,
+            'create-cuboid'
         );
     }
+
+    // After a save, the select tool is active, so the user can edit the new cuboid.
+    const spray = useSprayCuboid({
+        getPoints: () => getData().currentTickPoints,
+        getIsActive: () => getIsEditingMode() && activeTool === 'spray-cuboid',
+        createCuboid: (box, onCreated) =>
+            createCuboidAnnotation(
+                box,
+                async (annotationId) => {
+                    // The cuboid exists, so clear its points even when the refresh fails.
+                    try {
+                        await refreshAfterCreate();
+                        selectCuboid(annotationId);
+                        activeTool = 'select';
+                    } finally {
+                        await onCreated();
+                    }
+                },
+                false,
+                'spray-cuboid'
+            )
+    });
 
     function setActiveTool(tool: WorkspaceTool): void {
         activeTool = tool;
@@ -299,6 +326,7 @@ export function useWorkspaceEditing(
             return getIsEditingMode() ? activeTool : ('select' as const);
         },
         handleCreateCuboid,
+        spray,
         handleDeleteCuboid,
         handleStartTrack,
         handleExtendTrack,

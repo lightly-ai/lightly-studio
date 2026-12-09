@@ -13,6 +13,7 @@ import { usePanelVisibility } from './usePanelVisibility/usePanelVisibility.svel
 import { useCollapsiblePane } from './useCollapsiblePane/useCollapsiblePane.svelte';
 import { useCuboidTargetSource } from './useCuboidTargetSource';
 import { useDeleteSelectedCuboidShortcut } from './useDeleteSelectedCuboidShortcut';
+import { useSprayCuboidShortcuts } from './useSprayCuboidShortcuts';
 import { useOpenCameraState } from './useOpenCameraState';
 import { useSessionStorage } from '$lib/hooks/useSessionStorage/useSessionStorage';
 import { isSelectedCuboidHidden, useAnnotationVisibility } from './useAnnotationVisibility';
@@ -86,6 +87,10 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         getIsEditingMode: () => presentation.isEditingMode,
         deleteCuboid: editing.handleDeleteCuboid
     });
+    useSprayCuboidShortcuts({
+        getIsActive: () => editing.effectiveTool === 'spray-cuboid',
+        spray: editing.spray
+    });
     const visibility = useAnnotationVisibility(() => getOptions().sequenceId);
     const egoRange = useEgoRange(() => ({
         datasetId: getOptions().datasetId,
@@ -138,6 +143,7 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         hoveredCuboidId: editing.hoveredCuboidId,
         // The draft target does not clear its highlight on teardown, so it ends with the tool.
         draftCuboid: editing.effectiveTool === 'create-cuboid' ? editing.draftCuboid : null,
+        spray: editing.effectiveTool === 'spray-cuboid' ? editing.spray : undefined,
         selectedCameraChannelIds: cameraSelection.selectedChannelIds,
         onToggleCameraChannel: cameraSelection.toggleChannel,
         onSetCameraChannels: cameraSelection.setChannels,
