@@ -4,8 +4,8 @@
     import { Button } from '$lib/components/ui/button';
     import { Input } from '$lib/components/ui/input';
     import { getErrorMessage } from '$lib/api/ApiError';
-    import SavePreviewTag from './SavePreviewTag.svelte';
-    import { useSamplingPreview, type SamplingPreview } from './useSamplingPreview';
+    import SamplingActions from './SamplingActions.svelte';
+    import { useSamplingPreview } from './useSamplingPreview';
     import { observeSamplingGrid } from './samplingViewCounts';
     import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
     import { samplingScope } from './samplingScope';
@@ -18,8 +18,9 @@
         onClose: () => void;
     }
     let { collectionId, viewParams, onClose }: Props = $props();
-    let snapshot = $state.raw<SamplingPreview & { view: ImagesInfiniteParams }>();
-    const preview = useSamplingPreview((result) => (snapshot = { ...result, view: viewParams }));
+    let snapshot = $state.raw<{ ids: string[]; view: ImagesInfiniteParams }>();
+    const preview = useSamplingPreview((ids) => (snapshot = { ids, view: viewParams }));
+    const result = $derived(snapshot?.view.collection_id === collectionId ? snapshot : undefined);
     const grid = observeSamplingGrid(() => viewParams);
     const available = $derived(grid.data?.pages[0]?.total_count);
     let editedCount = $state<number | undefined | null>(null);
@@ -33,6 +34,8 @@
     const request = $derived({ scope, count, valid, signal: getAbortSignal() });
     const current = $derived(preview.variables?.signal === request.signal);
     const busy = $derived(current && preview.isPending);
+
+    const previewAction = $derived({ run: requestPreview, disabled: !valid || busy, busy });
 
     function requestPreview() {
         if (!scope || !count || !valid || busy) return;
@@ -82,16 +85,12 @@
             {available} {available === 1 ? 'image' : 'images'} in the current view.
         {/if}
     </p>
-    <Button disabled={!valid || busy} onclick={requestPreview}>
-        {busy ? 'Previewing…' : 'Preview'}
-    </Button>
     {#if current && preview.isError}
         <p role="alert">{getErrorMessage(preview.error, 'Could not preview the selection.')}</p>
-    {:else if snapshot && snapshot.collectionId === collectionId}
-        {#key snapshot}
-            <SavePreviewTag {snapshot} {viewParams} current={viewParams === snapshot.view} />
-        {/key}
     {:else if current && preview.isSuccess && !preview.data.length}
         <p role="alert">No images were selected. Check embedding coverage and try again.</p>
     {/if}
+    {#key result}
+        <SamplingActions {result} {viewParams} preview={previewAction} />
+    {/key}
 </section>

@@ -436,7 +436,7 @@ Choose the number of images and click **Preview**. The preview replaces your gri
 
 To keep the preview, enter a new **Result tag** and click **Save tag**. The tag contains every image from that preview, even if you change the grid filters or clear the grid selection before saving.
 
-![Four previewed images saved to a new tag](../_static/diverse_sampling_preview.png)
+![Four previewed images ready to save to a new tag](../_static/diverse_sampling_preview.png)
 
 Open the dialog from the `Menu` button in the top-right corner and select `Sampling`. The dialog
 shows a dropdown with the sampling strategies available in the GUI. Specify the number of samples and

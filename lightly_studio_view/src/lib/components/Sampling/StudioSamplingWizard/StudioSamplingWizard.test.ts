@@ -79,6 +79,8 @@ it('selects the returned images in the grid and tracks the successful preview', 
     expect(screen.getByRole('radio', { name: 'Select a diverse subset' })).toBeChecked();
     const input = screen.getByRole('spinbutton', { name: 'Number of images' });
     expect(input).toHaveValue(4);
+    expect(preview().nextElementSibling).toBe(saveButton());
+    expect(saveButton()).toBeDisabled();
     await fireEvent.input(input, { target: { value: '2' } });
     await fireEvent.click(preview());
     await screen.findByRole('status');
@@ -96,6 +98,7 @@ it('selects the returned images in the grid and tracks the successful preview', 
             }
         })
     );
+    expect(preview().nextElementSibling).toBe(saveButton());
     expect(clearSelectAllSnapshot).toHaveBeenCalledWith(collectionId);
     expect(setAllSelectedSampleIds).toHaveBeenCalledWith(collectionId, new Set(['a', 'b']));
     expect(trackEvent).toHaveBeenCalledTimes(1);
