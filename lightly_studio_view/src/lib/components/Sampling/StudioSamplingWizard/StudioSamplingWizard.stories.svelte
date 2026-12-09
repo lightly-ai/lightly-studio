@@ -4,9 +4,11 @@
     import type { ComponentProps } from 'svelte';
     import { expect, fn } from 'storybook/test';
     import { client } from '$lib/api/lightly_studio_local/client.gen';
+    import { useGlobalStorage } from '$lib/hooks';
     import { createImagesInfiniteOptions } from '$lib/hooks/useImagesInfinite';
     import StudioSamplingWizard from './StudioSamplingWizard.svelte';
 
+    const SERVICE_UNAVAILABLE_STATUS = 503;
     const PREVIEW_LATENCY_MS = 100;
     const imageIds = ['image-1', 'image-2', 'image-3', 'image-4'];
     function storyArgs(scenario: string) {
@@ -30,7 +32,10 @@
         }
         await new Promise((resolve) => setTimeout(resolve, PREVIEW_LATENCY_MS));
         if (collectionId === failure.collectionId) {
-            return Response.json({ detail: 'Preview unavailable' }, { status: 503 });
+            return Response.json(
+                { detail: 'Preview unavailable' },
+                { status: SERVICE_UNAVAILABLE_STATUS }
+            );
         }
         const { n_samples_to_select } = await request.json();
         return Response.json(imageIds.slice(0, n_samples_to_select));
@@ -113,5 +118,18 @@
         await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
         await expect(await canvas.findByRole('alert')).toBeVisible();
         await expect(canvas.getByRole('button', { name: 'Preview' })).toBeEnabled();
+    }}
+/>
+
+<Story
+    name="Cleared grid selection"
+    args={storyArgs('cleared')}
+    {template}
+    play={async ({ args, canvas, userEvent }) => {
+        await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
+        const status = await canvas.findByRole('status');
+        await expect(status).toHaveTextContent('4 images selected in the grid.');
+        useGlobalStorage().setAllSelectedSampleIds(args.collectionId, new Set());
+        await expect(await canvas.findByText('0 images selected in the grid.')).toBe(status);
     }}
 />
