@@ -788,7 +788,9 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             A report of the flagged annotations.
 
         Raises:
-            ValueError: If ``query`` belongs to another dataset.
+            ValueError: If the annotation source does not exist, if it has annotations other than
+                object-detection boxes, or if ``query`` belongs to another dataset.
+            NotImplementedError: If the Python client uses a remote transport.
         """
         if query is None:
             query = self.query()

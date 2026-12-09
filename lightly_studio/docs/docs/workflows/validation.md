@@ -3,7 +3,7 @@
 You can add object-detection annotations from COCO, YOLO, Pascal VOC, and labelformat.
 A bad export can add boxes with a wrong size or position. Use
 `dataset.validate_annotations()` to check the annotations for integrity problems and get a
-report.
+report. The method is available for image datasets.
 
 ## Validate in Python
 
@@ -26,6 +26,13 @@ It reports these problems:
 
 Each issue gives the image `sample_id` and the flagged `annotation_id`. Pass a
 [`DatasetQuery`](../api/dataset_query.md) of the same dataset to check only a subset of the
-samples.
+samples. A query of another dataset raises `ValueError`.
+
+```python
+from lightly_studio.core.dataset_query import ImageSampleField
+
+query = dataset.query().match(ImageSampleField.tags.contains("train"))
+report = dataset.validate_annotations(annotation_source="predictions", query=query)
+```
 
 See the [Annotation Validation API Reference](../api/validation.md) for the full API surface.
