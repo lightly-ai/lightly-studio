@@ -1,13 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import { useGlobalStorage } from '$lib/hooks';
 import AnnotationDetailsPanel from './AnnotationDetailsPanel.svelte';
 
 const mocks = vi.hoisted(() => ({
     isEditingMode: { current: undefined as unknown },
-    openSampleDetailsSidePanel: vi.fn(),
     deleteAnnotation: vi.fn(),
     gotoNextAnnotation: vi.fn()
 }));
@@ -22,10 +22,6 @@ vi.mock('$app/state', async () => {
         }
     };
 });
-vi.mock('$lib/hooks', async (importOriginal) => ({
-    ...((await importOriginal()) as object),
-    useGlobalStorage: () => ({ openSampleDetailsSidePanel: mocks.openSampleDetailsSidePanel })
-}));
 vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
     useDeleteAnnotation: () => ({ deleteAnnotation: mocks.deleteAnnotation })
 }));
@@ -60,23 +56,29 @@ const pressKey = (key: string, init: KeyboardEventInit = {}, target: Window | El
 
 const isConfirmationOpen = () => screen.queryByTestId('confirm-delete-annotation') !== null;
 
+const { isSampleDetailsSidePanelCollapsed } = useGlobalStorage();
+const isSidePanelCollapsed = () => get(isSampleDetailsSidePanelCollapsed);
+
 describe('AnnotationDetailsPanel Delete key', () => {
     beforeEach(() => {
-        mocks.openSampleDetailsSidePanel.mockReset();
+        isSampleDetailsSidePanelCollapsed.set(true);
         mocks.deleteAnnotation.mockReset().mockResolvedValue(undefined);
         mocks.gotoNextAnnotation.mockReset();
         (mocks.isEditingMode.current as ReturnType<typeof writable<boolean>>).set(true);
     });
 
-    it.each(['Delete', 'Backspace'])('%s opens the confirmation without deleting', async (key) => {
-        renderPanel();
+    it.each(['Delete', 'Backspace'])(
+        '%s opens the side panel and the confirmation without deleting',
+        async (key) => {
+            renderPanel();
 
-        await pressKey(key);
+            await pressKey(key);
 
-        await waitFor(() => expect(isConfirmationOpen()).toBe(true));
-        expect(mocks.openSampleDetailsSidePanel).toHaveBeenCalledTimes(1);
-        expect(mocks.deleteAnnotation).not.toHaveBeenCalled();
-    });
+            await waitFor(() => expect(isConfirmationOpen()).toBe(true));
+            expect(isSidePanelCollapsed()).toBe(false);
+            expect(mocks.deleteAnnotation).not.toHaveBeenCalled();
+        }
+    );
 
     it('deletes and goes to the next annotation on confirm', async () => {
         renderPanel();
@@ -118,10 +120,11 @@ describe('AnnotationDetailsPanel Delete key', () => {
         await pressKey('Delete');
         const confirmButton = await screen.findByTestId('confirm-delete-annotation');
         confirmButton.focus();
+        isSampleDetailsSidePanelCollapsed.set(true);
 
         await pressKey('Delete', {}, confirmButton);
 
-        expect(mocks.openSampleDetailsSidePanel).toHaveBeenCalledTimes(1);
+        expect(isSidePanelCollapsed()).toBe(true);
         expect(mocks.deleteAnnotation).not.toHaveBeenCalled();
         expect(isConfirmationOpen()).toBe(true);
     });
@@ -151,7 +154,7 @@ describe('AnnotationDetailsPanel Delete key', () => {
 
         await pressKey('Delete', init, eventTarget);
 
-        expect(mocks.openSampleDetailsSidePanel).not.toHaveBeenCalled();
+        expect(isSidePanelCollapsed()).toBe(true);
         expect(isConfirmationOpen()).toBe(false);
     });
 });

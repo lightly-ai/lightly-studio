@@ -9,7 +9,7 @@
     import * as Popover from '$lib/components/ui/popover/index.js';
     import { toast } from 'svelte-sonner';
     import { useAnnotationDeleteNavigation } from '$lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation';
-    import { useDeleteKeyConfirmation } from './useDeleteKeyConfirmation/useDeleteKeyConfirmation';
+    import { useDeleteKeyConfirmation } from './useDeleteKeyConfirmation';
 
     const {
         annotation,
@@ -62,7 +62,7 @@
 
     const { handleKeyDown } = useDeleteKeyConfirmation({
         getIsEditingMode: () => $isEditingMode,
-        open: () => {
+        openDeleteConfirmation: () => {
             deleteTrigger = 'keyboard';
             showDeleteConfirmation = true;
         }
