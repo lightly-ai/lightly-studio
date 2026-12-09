@@ -5,10 +5,14 @@ from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
 from lightly_studio.api.dependencies import authorization
-from lightly_studio.api.dependencies.authorization import Action, AllowAll
+from lightly_studio.api.dependencies.authorization import Action, ActionBase, AllowAll
 from lightly_studio.api.routes.api import exceptions
 from lightly_studio.api.routes.api.status import HTTP_STATUS_FORBIDDEN, HTTP_STATUS_OK
 from tests.api.dependencies import helpers
+
+
+class _OtherAction(ActionBase):
+    REPORT_SEND = "report.send"
 
 
 @pytest.fixture
@@ -51,6 +55,18 @@ def test_require__override_denies(app: FastAPI, client: TestClient) -> None:
     assert response.json() == {"error": "The action 'dataset.delete' is not allowed."}
 
 
+def test_require__action_of_another_enum(app: FastAPI, client: TestClient) -> None:
+    _add_report_route(app=app)
+
+    assert client.post("/report").status_code == HTTP_STATUS_OK
+
+    app.dependency_overrides[authorization.get_policy] = helpers.get_deny_all_policy
+    response = client.post("/report")
+
+    assert response.status_code == HTTP_STATUS_FORBIDDEN
+    assert response.json() == {"error": "The action 'report.send' is not allowed."}
+
+
 def test_routes_without_action() -> None:
     app = FastAPI()
 
@@ -85,3 +101,18 @@ def test_routes_without_action__nested_require() -> None:
         pass
 
     assert authorization.routes_without_action(app=app, open_routes=set()) == set()
+
+
+def test_routes_without_action__action_of_another_enum(app: FastAPI) -> None:
+    _add_report_route(app=app)
+
+    assert authorization.routes_without_action(app=app, open_routes=set()) == set()
+
+
+def _add_report_route(app: FastAPI) -> None:
+    @app.post(
+        "/report",
+        dependencies=[Depends(authorization.require(action=_OtherAction.REPORT_SEND))],
+    )
+    def _send_report() -> None:
+        pass
