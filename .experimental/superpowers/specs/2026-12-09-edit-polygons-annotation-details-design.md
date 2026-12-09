@@ -9,8 +9,8 @@ there, not go back to the sample. Applies to images and video frames.
 
 - **In:** in Edit mode with the Selection tool, edit the shown polygon as in the sample view:
   move, insert and delete vertices, move and delete parts, undo each edit.
-- **In:** on the details page, Delete and Backspace delete the shown annotation through the
-  panel's delete confirmation. Every annotation type.
+- **In:** on the details page, in Edit mode, Delete and Backspace delete the shown annotation
+  through the panel's delete confirmation. Every annotation type.
 - **Out:** adding parts. The Polygon tool stays hidden on this page, because a tool that adds
   parts here but draws new annotations in the sample view would confuse users. Follow-up if
   users ask for it.
@@ -38,6 +38,7 @@ confirmation, these polygon deletes have a place to go, and the page has one del
   one, and no tool here uses the key. Confirm runs the
   button's flow: delete, success toast, go to the next annotation (or the list). No undo, as
   the confirmation says. Cancel changes nothing.
+- Outside Edit mode the key does nothing.
 - A collapsed side panel opens first, so the confirmation has its anchor.
 - The sample view keeps its delete with undo.
 
@@ -55,9 +56,9 @@ confirmation, these polygon deletes have a place to go, and the page has one del
 
 ## Tests
 
-- Delete key: on the details page, Delete and Backspace open the confirmation, also with the
-  side panel collapsed; confirm deletes and navigates; cancel keeps the annotation. The sample
-  view still deletes with undo.
+- Delete key: on the details page in Edit mode, Delete and Backspace open the confirmation,
+  also with the side panel collapsed; outside Edit mode they do nothing; confirm deletes and
+  navigates; cancel keeps the annotation. The sample view still deletes with undo.
 - Polygon editing: allowed on the details page. Deleting a vertex or part saves an edit; a
   delete that would remove the annotation opens the confirmation. Escape steps up.
 
