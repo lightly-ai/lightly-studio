@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { vi } from 'vitest';
+import { writable } from 'svelte/store';
 import { QueryClient } from '@tanstack/svelte-query';
 import {
     createImagesInfiniteOptions,
@@ -16,8 +17,13 @@ const { previewSampling, clearSelectAllSnapshot, setAllSelectedSampleIds, trackE
     })
 );
 vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({ previewSampling }));
+const selectedSampleIdsByCollection = writable<Record<string, Set<string>>>({});
 vi.mock('$lib/hooks', () => ({
-    useGlobalStorage: () => ({ clearSelectAllSnapshot, setAllSelectedSampleIds }),
+    useGlobalStorage: () => ({
+        clearSelectAllSnapshot,
+        setAllSelectedSampleIds,
+        selectedSampleIdsByCollection
+    }),
     usePostHog: () => ({ trackEvent })
 }));
 const collectionId = 'c';
@@ -36,6 +42,10 @@ function publishCount(view: ImagesInfiniteParams, count: number) {
 }
 beforeEach(() => {
     vi.resetAllMocks();
+    selectedSampleIdsByCollection.set({});
+    setAllSelectedSampleIds.mockImplementation((id, ids) => {
+        selectedSampleIdsByCollection.update((all) => ({ ...all, [id]: ids }));
+    });
     props.client.clear();
     publishCount(props.viewParams, 4);
 });
@@ -78,6 +88,11 @@ it('selects the returned images in the grid and tracks the successful preview', 
         goal: 'diverse',
         sample_count: 2
     });
+    expect(screen.getByRole('status')).toHaveTextContent('2 images selected in the grid.');
+    selectedSampleIdsByCollection.set({ [collectionId]: new Set(['b']) });
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('1 image selected'));
+    selectedSampleIdsByCollection.set({});
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('0 images selected'));
     await fireEvent.click(screen.getByRole('button', { name: 'Close sampling wizard' }));
     expect(props.onClose).toHaveBeenCalledTimes(1);
 });

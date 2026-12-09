@@ -5,6 +5,7 @@
     import { Button } from '$lib/components/ui/button';
     import { Input } from '$lib/components/ui/input';
     import { getErrorMessage } from '$lib/api/ApiError';
+    import { useGlobalStorage } from '$lib/hooks';
     import { useSamplingPreview } from './useSamplingPreview';
     import {
         createImagesInfiniteOptions,
@@ -21,6 +22,7 @@
     }
     let { collectionId, viewParams, onClose }: Props = $props();
     const preview = useSamplingPreview();
+    const { selectedSampleIdsByCollection } = useGlobalStorage();
     const grid = createInfiniteQuery(() => ({
         ...createImagesInfiniteOptions(viewParams),
         enabled: false
@@ -72,9 +74,8 @@
             min="1"
             max={available}
             value={count ?? ''}
-            oninput={({ currentTarget }) =>
-                (editedCount =
-                    currentTarget.value === '' ? undefined : currentTarget.valueAsNumber)}
+            oninput={({ currentTarget: input }) =>
+                (editedCount = input.value ? input.valueAsNumber : undefined)}
         />
     </label>
     <p class="text-sm text-muted-foreground">
@@ -90,10 +91,8 @@
     {#if current && preview.isError}
         <p role="alert">{getErrorMessage(preview.error, 'Could not preview the selection.')}</p>
     {:else if current && preview.isSuccess && preview.data.length}
-        <p role="status">
-            {preview.data.length}
-            {preview.data.length === 1 ? 'image' : 'images'} selected in the grid.
-        </p>
+        {@const selected = $selectedSampleIdsByCollection[collectionId]?.size ?? 0}
+        <p role="status">{selected} {selected === 1 ? 'image' : 'images'} selected in the grid.</p>
     {:else if current && preview.isSuccess}
         <p role="alert">No images were selected. Check embedding coverage and try again.</p>
     {/if}
