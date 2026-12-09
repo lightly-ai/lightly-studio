@@ -52,7 +52,7 @@ _SCENE_UPDATE_DIR_NAME = "scene_update_mcaps"
 # An `s3://` URI with a bucket, e.g. `s3://bucket` or `s3://bucket/prefix`.
 _S3_URI_PATTERN = re.compile(r"^s3://[^/]+")
 # The SceneUpdate files keep the recording's file name, unless the user adds a suffix.
-_SCENE_UPDATE_DEFAULT_SUFFIX = ""
+_SCENE_UPDATE_DEFAULT_SUFFIX = "_labeled"
 logger = logging.getLogger(__name__)
 
 
