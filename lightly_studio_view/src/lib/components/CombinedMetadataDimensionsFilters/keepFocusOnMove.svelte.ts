@@ -19,7 +19,7 @@ interface Snapshot {
 export function keepFocusOnMove(
     getContainer: () => HTMLElement | undefined,
     getOrder: () => string[],
-    getKeepsRowOnScreen: () => boolean = () => true
+    getKeepsRowOnScreen: () => boolean
 ): void {
     let previousKey = getOrder().join('\0');
     let snapshot: Snapshot | undefined;
