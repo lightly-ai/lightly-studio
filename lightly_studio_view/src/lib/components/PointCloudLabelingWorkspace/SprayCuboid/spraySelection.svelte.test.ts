@@ -1,0 +1,130 @@
+import { describe, expect, it } from 'vitest';
+import type { PointBatch } from '$lib/components/PointCloudViewer';
+import { createSpraySelection } from './spraySelection.svelte';
+
+const VIEW = { yaw: 0, origin: [0, 0] } as const;
+
+function createBatch(positions: number[]): PointBatch {
+    return { positions: new Float32Array(positions), count: positions.length / 3 } as PointBatch;
+}
+
+/** Points on the surface of a 4 x 2 x 1.5 box, at least ten. */
+function createBoxSurfaceBatch(): PointBatch {
+    const positions: number[] = [];
+    for (let x = 0; x <= 4; x += 1) {
+        for (let y = 0; y <= 2; y += 1) {
+            positions.push(x, y, 0, x, y, 1.5);
+        }
+    }
+    return createBatch(positions);
+}
+
+function createSelection(batch: PointBatch) {
+    const selection = createSpraySelection();
+    selection.setPoints(batch);
+    return selection;
+}
+
+describe('createSpraySelection', () => {
+    it('adds and removes points', () => {
+        const selection = createSelection(createBatch([0, 0, 0, 1, 0, 0, 2, 0, 0]));
+
+        selection.apply([0, 2], 'add', VIEW, null);
+        expect(selection.count).toBe(2);
+        expect(selection.mask[2]).toBe(1);
+
+        selection.apply([2], 'remove', VIEW, null);
+        expect(selection.count).toBe(1);
+
+        selection.apply([0], 'add', VIEW, null);
+        expect(selection.count).toBe(1);
+        expect(selection.getSelectedPositions()).toEqual(new Float32Array([0, 0, 0]));
+    });
+
+    it('ignores strokes that change nothing', () => {
+        const selection = createSelection(createBatch([0, 0, 0, 1, 0, 0]));
+        const versionBefore = selection.version;
+
+        selection.apply([], 'add', VIEW, 0);
+        selection.apply([1], 'remove', VIEW, 0);
+        selection.apply([0.5, -1, 7], 'add', VIEW, 0);
+
+        expect(selection.count).toBe(0);
+        expect(selection.version).toBe(versionBefore);
+    });
+
+    it('clears when the points change', () => {
+        const batch = createBatch([0, 0, 0, 1, 0, 0]);
+        const selection = createSelection(batch);
+        selection.apply([0], 'add', VIEW, null);
+
+        selection.setPoints(batch);
+        expect(selection.count).toBe(1);
+
+        selection.setPoints(createBatch([0, 0, 0, 1, 0, 0]));
+        expect(selection.count).toBe(0);
+
+        selection.setPoints(undefined);
+        const versionBefore = selection.version;
+        selection.apply([0], 'add', VIEW, null);
+        expect(selection.count).toBe(0);
+        expect(selection.version).toBe(versionBefore);
+    });
+
+    it('fits the preview box', () => {
+        const batch = createBoxSurfaceBatch();
+        const selection = createSelection(batch);
+        expect(selection.previewBox).toBeNull();
+
+        selection.apply([0, 1, 2, 3], 'add', VIEW, null);
+        expect(selection.previewBox).toBeNull();
+
+        selection.apply(
+            Array.from({ length: batch.count }, (_, index) => index),
+            'add',
+            VIEW,
+            null
+        );
+        expect(selection.previewBox).not.toBeNull();
+        expect(selection.getSelectedPositions().length).toBe(batch.count * 3);
+    });
+
+    it('keeps the ground of the first stroke', () => {
+        const batch = createBoxSurfaceBatch();
+        const selection = createSelection(batch);
+        const indices = Array.from({ length: batch.count }, (_, index) => index);
+
+        selection.apply(indices.slice(0, 15), 'add', VIEW, -0.2);
+        selection.apply(indices.slice(15), 'add', VIEW, 5);
+
+        const box = selection.previewBox!;
+        expect(box.center[2] - box.size[2] / 2).toBeCloseTo(-0.2);
+    });
+
+    it('resets count, ground and preview on clear', () => {
+        const batch = createBoxSurfaceBatch();
+        const selection = createSelection(batch);
+        selection.apply(
+            Array.from({ length: batch.count }, (_, index) => index),
+            'add',
+            VIEW,
+            -0.2
+        );
+        const versionBefore = selection.version;
+
+        selection.clear();
+
+        expect(selection.count).toBe(0);
+        expect(selection.previewBox).toBeNull();
+        expect(selection.version).toBeGreaterThan(versionBefore);
+
+        selection.apply(
+            Array.from({ length: batch.count }, (_, index) => index),
+            'add',
+            VIEW,
+            0
+        );
+        const box = selection.previewBox!;
+        expect(box.center[2] - box.size[2] / 2).toBeCloseTo(0);
+    });
+});
