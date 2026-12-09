@@ -7,18 +7,21 @@ export interface NavigationHrefs {
 
 // Every slot and the props it passes to registered components. Slot names describe a place in
 // the screen, never a feature. The comment above each slot is its layout contract: where it is
-// and what fits there. The sample screens are the image screen and the MCAP sequence screen.
+// and what fits there. The props can change while the component stays mounted.
 export interface SlotProps {
-    // Wrap. Header row of a sample screen, left side. The component replaces the breadcrumb.
-    // Keep it to one line that is not taller than the default breadcrumb.
+    // The sample.details slots are in the image screen and in the MCAP sequence screen.
+
+    // Wrap. Header row, left side. The component replaces the breadcrumb. Keep it to one line
+    // that is not taller than the default breadcrumb.
     'sample.details.breadcrumb': { sampleId: string };
-    // Wrap. Previous and next of a sample screen: buttons, arrow keys and timeline buttons. The
-    // component does not draw. It renders the fallback with the hrefs of the previous and the
-    // next sample. A null href hides or disables that direction. Without hrefs, the screen
-    // uses its own order.
+    // Wrap. Previous and next: buttons, arrow keys and timeline buttons. The component does not
+    // draw. It renders the fallback with the hrefs of the previous and the next sample. A null
+    // href hides or disables that direction. Without hrefs, the screen uses its own order. On
+    // the MCAP screen the fallback is the full workspace: always render it, and put nothing
+    // around it.
     'sample.details.navigation': { sampleId: string };
-    // Add. Top of the details side panel of a sample screen, above the tags. Each component is
-    // a block of the panel width and scrolls with the panel.
+    // Add. Top of the details side panel, above the tags. Each component is a block of the panel
+    // width and scrolls with the panel.
     'sample.details.side-panel': { sampleId: string };
 }
 
