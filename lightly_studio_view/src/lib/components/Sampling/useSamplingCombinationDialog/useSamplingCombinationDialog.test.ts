@@ -1,4 +1,4 @@
-import { get, writable } from 'svelte/store';
+import { derived, get, writable, type Readable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { StrategyInstance } from '$lib/hooks/useStrategyBuilder';
 import { useSamplingCombinationDialog } from './useSamplingCombinationDialog';
@@ -11,6 +11,14 @@ vi.mock('$lib/hooks/useStrategyBuilder', () => ({
 vi.mock('$lib/hooks/useSamplingDialog/useSamplingDialog', () => ({ useSamplingDialog: vi.fn() }));
 vi.mock('$lib/hooks/useSubmitCombinationSelection/useSubmitCombinationSelection', () => ({
     useSubmitCombinationSelection: vi.fn()
+}));
+vi.mock('./useSamplingAvailability', () => ({
+    useSamplingAvailability: (
+        _collection: unknown,
+        _filter: unknown,
+        _tag: unknown,
+        count: Readable<number>
+    ) => derived(count, ($count) => ({ status: 'idle', count: $count }))
 }));
 vi.mock('./useSelectionFilter', () => ({ useSelectionFilter: vi.fn() }));
 
@@ -54,7 +62,10 @@ describe('useSamplingCombinationDialog', () => {
             setTagSelected: vi.fn()
         } as never);
 
-        vi.mocked(useGlobalStorage).mockReturnValue({ filteredSampleCount } as never);
+        vi.mocked(useGlobalStorage).mockReturnValue({
+            filteredSampleCount,
+            textEmbedding: writable(undefined)
+        } as never);
 
         vi.mocked(useSamplingDialog).mockReturnValue({
             isSamplingDialogOpen: writable(false),

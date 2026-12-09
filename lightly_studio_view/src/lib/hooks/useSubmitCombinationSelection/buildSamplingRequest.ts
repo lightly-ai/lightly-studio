@@ -8,19 +8,22 @@ export interface SamplingRequestParams {
     nSamplesToSelect: number;
     selectionFilter: SamplingPreviewRequest['filter'];
     preselectedTagId?: string;
+    similaritySearch?: boolean;
 }
 
 export function buildSamplingRequest({
     instances,
     nSamplesToSelect,
     selectionFilter,
-    preselectedTagId
+    preselectedTagId,
+    similaritySearch
 }: SamplingRequestParams): SamplingPreviewRequest {
     return {
         n_samples_to_select: nSamplesToSelect,
         strategies: instances.map(toApiStrategy),
         metadata_computations: getMetadataComputations(instances),
         filter: selectionFilter ?? undefined,
-        preselected_tag_id: preselectedTagId
+        preselected_tag_id: preselectedTagId,
+        similarity_search: similaritySearch
     };
 }

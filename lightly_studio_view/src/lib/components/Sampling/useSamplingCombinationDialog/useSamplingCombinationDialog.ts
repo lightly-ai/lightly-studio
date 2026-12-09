@@ -1,9 +1,10 @@
-import { derived, get, writable, type Readable } from 'svelte/store';
+import { derived, fromStore, get, writable, type Readable } from 'svelte/store';
 import { useGlobalStorage } from '$lib/hooks';
 import { useSamplingDialog } from '$lib/hooks/useSamplingDialog/useSamplingDialog';
 import { isStrategyInstanceValid, type StrategyInstance } from '$lib/hooks/useStrategyBuilder';
 import { useSubmitCombinationSelection } from '$lib/hooks/useSubmitCombinationSelection/useSubmitCombinationSelection';
 import { useTags } from '$lib/hooks/useTags/useTags';
+import { useSamplingAvailability } from './useSamplingAvailability';
 import { useSelectionFilter } from './useSelectionFilter';
 
 interface UseSamplingCombinationDialogParams {
@@ -29,7 +30,9 @@ export function useSamplingCombinationDialog({
         collection_id: getCollectionId()
     });
 
-    const { filteredSampleCount } = useGlobalStorage();
+    const { filteredSampleCount, textEmbedding } = useGlobalStorage();
+    const search = fromStore(textEmbedding);
+    const hasSimilaritySearch = () => !!search.current?.embedding.length;
     const { closeSamplingDialog, markSubmitted } = useSamplingDialog();
     const { buildSelectionFilter } = useSelectionFilter(
         getIsVideoCollection,
@@ -50,21 +53,24 @@ export function useSamplingCombinationDialog({
     });
 
     const nSamplesToSelect = writable<number | null>(10);
-    // Null means the user hasn't explicitly typed a percentage; percentageToSelect
-    // then derives reactively from nSamplesToSelect and filteredSampleCount so that
-    // the display stays correct when filteredSampleCount loads after mount.
-    // A non-null value locks the display to what the user typed, preventing
-    // background filteredSampleCount updates (e.g. grid refetches) from overwriting it.
-    const userEnteredPercentage = writable<number | null>(null);
+    const userEnteredPercentage = writable<{ value: number; basis: number | null } | null>(null);
     const selectionResultTagName = writable('');
     const preselectedTagId = writable<string | undefined>();
 
+    const availability = useSamplingAvailability(
+        getCollectionId,
+        () => ({ filter: buildSelectionFilter(), similarity_search: hasSimilaritySearch() }),
+        preselectedTagId,
+        filteredSampleCount
+    );
+
     const percentageToSelect = derived(
-        [nSamplesToSelect, filteredSampleCount, userEnteredPercentage],
-        ([$n, $total, $userPct]) => {
-            if ($userPct !== null) return $userPct;
-            if ($n === null) return null;
-            return computePercentage($n, $total);
+        [nSamplesToSelect, availability, userEnteredPercentage],
+        ([$n, { status, count }, $userPct]) => {
+            if ($n === null || count === null) return null;
+            if ($userPct && $userPct.basis === (status === 'idle' ? null : count))
+                return $userPct.value;
+            return computePercentage($n, count);
         }
     );
     function updateAbsolute(count: number) {
@@ -83,20 +89,19 @@ export function useSamplingCombinationDialog({
             userEnteredPercentage.set(null);
             return;
         }
-        const total = get(filteredSampleCount);
+        const { status, count: total } = get(availability);
+        if (total === null) return;
         const result = total > 0 ? Math.round((percentage / 100) * total) : 0;
         nSamplesToSelect.set(result);
-        // Lock the display to what the user typed so that background
-        // filteredSampleCount changes don't overwrite their entry.
-        userEnteredPercentage.set(percentage);
+        // A grid refresh preserves the typed percentage until a selected tag changes the basis.
+        userEnteredPercentage.set({ value: percentage, basis: status === 'idle' ? null : total });
     }
 
     const noSamples = derived(filteredSampleCount, ($count) => $count === 0);
 
-    // TODO: Subtract preselected samples from the available count when validating the request.
     const notEnoughSamples = derived(
-        [filteredSampleCount, nSamplesToSelect],
-        ([$count, $n]) => $count > 0 && $n !== null && $n > $count
+        [availability, nSamplesToSelect, noSamples],
+        ([{ count }, $n, $empty]) => !$empty && count !== null && $n !== null && $n > count
     );
 
     const sampleCountLabel = derived(
@@ -105,8 +110,9 @@ export function useSamplingCombinationDialog({
     );
 
     const isFormValid = derived(
-        [instances, nSamplesToSelect, selectionResultTagName],
-        ([$instances, $n, $name]) =>
+        [instances, nSamplesToSelect, selectionResultTagName, availability],
+        ([$instances, $n, $name, { count }]) =>
+            count !== null &&
             $instances.length > 0 &&
             $instances.every(isStrategyInstanceValid) &&
             $n !== null &&
@@ -142,6 +148,7 @@ export function useSamplingCombinationDialog({
             nSamplesToSelect: get(nSamplesToSelect) ?? 0,
             selectionResultTagName: get(selectionResultTagName),
             selectionFilter: buildSelectionFilter(),
+            similaritySearch: hasSimilaritySearch() || undefined,
             preselectedTagId: get(preselectedTagId)
         });
         if (success) resetForm();
@@ -157,6 +164,7 @@ export function useSamplingCombinationDialog({
     return {
         tags,
         nSamplesToSelect,
+        availability,
         percentageToSelect,
         updateAbsolute,
         updatePercentage,
