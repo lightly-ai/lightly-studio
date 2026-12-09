@@ -26,6 +26,11 @@ The `add_videos_from_path(...)` method accepts a path to a file or a folder. If 
 it will recursively search for videos in it. A remote path like `s3://my-bucket/my-folder` is also
 supported, see [Using Cloud Storage](../ecosystem/cloud_storage.md) for more details.
 
+When indexing frames, LightlyStudio tries NVIDIA NVDEC first, then Apple VideoToolbox.
+If the installed PyAV build or hardware cannot decode the video, indexing continues on the CPU.
+Pass `use_hardware_decoder=False` to `add_videos_from_path` or `ls.CreateVideo` to use the CPU.
+This can be faster on Apple silicon when indexing without embeddings.
+
 Videos are automatically embedded so that embedding plot and video search
 are enabled. To skip embedding, pass `embed=False` to the method.
 See the [API reference](../api/dataset.md#lightly_studio.VideoDataset.add_videos_from_path) for

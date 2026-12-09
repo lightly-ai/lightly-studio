@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Python SDK: Video frame indexing now uses hardware decoding when available. Set `use_hardware_decoder=False` to use the CPU.
+
 ### Deprecated
 
 ### Removed

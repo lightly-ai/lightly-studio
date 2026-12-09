@@ -13,14 +13,10 @@ from pathlib import Path
 from typing import BinaryIO, cast
 from uuid import UUID
 
-import av
 import fsspec
 import numpy as np
-from av import FFmpegError, container
-from av.codec.context import ThreadType
-from av.container import InputContainer
+from av import FFmpegError
 from av.video.frame import VideoFrame as AVVideoFrame
-from av.video.stream import VideoStream
 from labelformat.model.instance_segmentation_track import (
     InstanceSegmentationTrackInput,
     SingleInstanceSegmentationTrack,
@@ -43,6 +39,7 @@ from lightly_studio.core.file_outcome_report import (
     InputFileError,
     MissingInputFileError,
 )
+from lightly_studio.core.video import video_reader
 from lightly_studio.dataset import fsspec_lister, remote_storage
 from lightly_studio.embed import embed_samples
 from lightly_studio.models.annotation.annotation_base import (
@@ -103,7 +100,8 @@ class VideoLoadContext:
     collection_id: UUID
     video_frames_collection_id: UUID
     video_channel: int
-    num_decode_threads: int | None
+    num_decode_threads: int
+    use_hardware_decoder: bool
     target_fps: float | None
     embed_frames: bool
 
@@ -141,6 +139,7 @@ def load_into_collection_from_paths(  # noqa: PLR0913
     show_progress: bool = True,
     target_fps: float | None = None,
     embed_frames: bool = False,
+    use_hardware_decoder: bool = True,
 ) -> tuple[dict[str, UUID], list[UUID]]:
     """Load video samples from file paths into the dataset using PyAV.
 
@@ -158,6 +157,7 @@ def load_into_collection_from_paths(  # noqa: PLR0913
             original. Must be greater than 0.
         embed_frames: If True, generate image embeddings for extracted video frames during
             decoding. Requires an image-compatible embedding model.
+        use_hardware_decoder: Try available hardware decoders before using software.
 
     Returns:
         A tuple containing:
@@ -198,7 +198,10 @@ def load_into_collection_from_paths(  # noqa: PLR0913
         collection_id=collection_id,
         video_frames_collection_id=video_frames_collection_id,
         video_channel=video_channel,
-        num_decode_threads=num_decode_threads,
+        num_decode_threads=(
+            _default_decode_threads() if num_decode_threads is None else num_decode_threads
+        ),
+        use_hardware_decoder=use_hardware_decoder,
         target_fps=target_fps,
         embed_frames=effective_embed_frames,
     )
@@ -286,8 +289,12 @@ def _load_single_video(
         # Open the container first: if this fails there is nothing to close, so the
         # failed open is translated into a broken-file signal at this I/O boundary.
         try:
-            # Open video container for reading (returns InputContainer)
-            video_container = container.open(file=video_file, mode="r")
+            reader = video_reader.VideoReader(
+                file=video_file,
+                video_channel=context.video_channel,
+                use_hardware_decoder=context.use_hardware_decoder,
+                num_decode_threads=context.num_decode_threads,
+            )
         except (OSError, FFmpegError) as e:
             raise BrokenInputFileError() from e
 
@@ -295,7 +302,7 @@ def _load_single_video(
             # Translate a failed header read into a broken-file signal; any other
             # exception propagates rather than being recorded.
             try:
-                video_stream = video_container.streams.video[context.video_channel]
+                video_stream = reader.stream
 
                 # Get video metadata
                 # average_rate is None for streams with no declared rate.
@@ -338,9 +345,7 @@ def _load_single_video(
             try:
                 frame_sample_ids = _create_video_frame_samples(
                     context=extraction_context,
-                    video_container=video_container,
-                    video_channel=context.video_channel,
-                    num_decode_threads=context.num_decode_threads,
+                    reader=reader,
                     target_fps=context.target_fps,
                 )
             except (OSError, FFmpegError) as e:
@@ -357,7 +362,7 @@ def _load_single_video(
         finally:
             # Always release the native FFmpeg container once it has been opened, even
             # if metadata reads, sample creation, or frame extraction raised.
-            video_container.close()
+            reader.close()
     finally:
         video_file.close()
 
@@ -530,9 +535,7 @@ def _should_keep_frame(decoded_index: int, target_fps: float | None, original_fp
 
 def _create_video_frame_samples(
     context: FrameExtractionContext,
-    video_container: InputContainer,
-    video_channel: int,
-    num_decode_threads: int | None = None,
+    reader: video_reader.VideoReader,
     target_fps: float | None = None,
 ) -> list[UUID]:
     """Create video frame samples for a video by parsing all frames.
@@ -542,9 +545,7 @@ def _create_video_frame_samples(
 
     Args:
         context: Frame extraction context (session, dataset and parent video).
-        video_container: The PyAV container with the opened video.
-        video_channel: The video channel from which frames are loaded.
-        num_decode_threads: Optional override for FFmpeg decode thread count.
+        reader: The selected video stream and its decoder.
         target_fps: Optional target frame rate for subsampling. If set and lower than the
             source frame rate, only a subset of frames is persisted; kept frames retain
             their original frame_number. If omitted, all frames are persisted.
@@ -555,15 +556,14 @@ def _create_video_frame_samples(
     created_sample_ids: list[UUID] = []
     samples_to_create: list[VideoFrameCreate] = []
     pil_frames: list[Image.Image] = []
-    video_stream = video_container.streams.video[video_channel]
-    _configure_stream_threading(video_stream=video_stream, num_decode_threads=num_decode_threads)
+    video_stream = reader.stream
 
     # Get time base for converting PTS to seconds
     time_base = video_stream.time_base if video_stream.time_base else None
     original_fps = float(video_stream.average_rate) if video_stream.average_rate else 0.0
 
     # Decode all frames, persisting only the subset selected by the target fps.
-    for decoded_index, frame in enumerate(video_container.decode(video_stream)):
+    for decoded_index, frame in enumerate(reader.decode()):
         if not _should_keep_frame(
             decoded_index=decoded_index, target_fps=target_fps, original_fps=original_fps
         ):
@@ -586,7 +586,7 @@ def _create_video_frame_samples(
         )
         samples_to_create.append(sample)
         if context.embed_frames:
-            pil_frames.append(frame.to_image().convert("RGB"))  # type: ignore[no-untyped-call]
+            pil_frames.append(video_reader.to_rgb_image(frame=frame))
 
         if len(samples_to_create) >= SAMPLE_BATCH_SIZE:
             created_sample_ids.extend(
@@ -634,25 +634,9 @@ def _flush_frame_batch(
     return created_sample_ids
 
 
-def _configure_stream_threading(video_stream: VideoStream, num_decode_threads: int | None) -> None:
-    """Configure codec-level threading for faster decode when available."""
-    codec_context = getattr(video_stream, "codec_context", None)
-    if codec_context is None:
-        return
-
-    if num_decode_threads is None:
-        cpu_count = os.cpu_count() or 1
-        # Use available cores - 1 but at least 1. Cap to prevent runaway usage.
-        num_decode_threads = max(1, min(cpu_count - 1 or 1, 16))
-
-    try:
-        codec_context.thread_type = ThreadType.AUTO
-        codec_context.thread_count = num_decode_threads
-    except av.FFmpegError:
-        # Some codecs do not support threading—ignore silently.
-        logger.warning(
-            "Could not set up multithreading to decode videos, will use a single thread."
-        )
+def _default_decode_threads() -> int:
+    """Leave a CPU core free and cap the number of FFmpeg worker threads."""
+    return max(1, min((os.cpu_count() or 1) - 1, 16))
 
 
 def _get_frame_rotation_deg(frame: AVVideoFrame) -> int:
