@@ -33,6 +33,7 @@ describe('SidePanelTabs', () => {
             }
         });
         const button = screen.getByRole('button', { name: 'Sampling wizard' });
+        expect(button).toHaveAccessibleDescription('Open the sampling wizard');
         await fireEvent.click(button);
         expect(setActivePanel).toHaveBeenLastCalledWith('sampling');
         await fireEvent.click(button);

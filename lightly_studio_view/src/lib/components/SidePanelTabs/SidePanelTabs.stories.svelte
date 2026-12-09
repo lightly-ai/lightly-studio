@@ -10,6 +10,7 @@
             supportsQuery: { control: 'boolean' },
             hasMediaWithEmbeddings: { control: 'boolean' },
             supportsEvaluation: { control: 'boolean' },
+            supportsSampling: { control: 'boolean' },
             supportsDistribution: { control: 'boolean' }
         }
     });
@@ -18,6 +19,7 @@
 <Story
     name="All Tabs"
     args={{
+        supportsSampling: true,
         supportsQuery: true,
         hasMediaWithEmbeddings: true,
         supportsEvaluation: true,

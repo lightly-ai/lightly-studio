@@ -78,29 +78,22 @@
         </Tooltip>
     {/if}
     {#if supportsSampling}
-        <Tooltip
-            content="Open the sampling wizard"
-            noTriggerRole
-            position="left"
-            triggerClass="w-full"
-            class="w-max"
+        <button
+            class={cn(
+                'flex aspect-square w-full flex-col items-center justify-center gap-0.5 rounded-md p-1.5 text-[10px] font-medium transition-colors',
+                $activePanel === 'sampling'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+            )}
+            data-testid="side-panel-tabs-sampling"
+            aria-label="Sampling wizard"
+            title="Open the sampling wizard"
+            aria-pressed={$activePanel === 'sampling'}
+            onclick={() => toggle($activePanel, 'sampling')}
         >
-            <button
-                class={cn(
-                    'flex aspect-square w-full flex-col items-center justify-center gap-0.5 rounded-md p-1.5 text-[10px] font-medium transition-colors',
-                    $activePanel === 'sampling'
-                        ? 'bg-primary text-primary-foreground'
-                        : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-                )}
-                data-testid="side-panel-tabs-sampling"
-                aria-label="Sampling wizard"
-                aria-pressed={$activePanel === 'sampling'}
-                onclick={() => toggle($activePanel, 'sampling')}
-            >
-                <WandSparkles class="size-4" />
-                <span>Sample</span>
-            </button>
-        </Tooltip>
+            <WandSparkles class="size-4" />
+            <span>Sample</span>
+        </button>
     {/if}
     {#if supportsEvaluation}
         <Tooltip
