@@ -23,8 +23,8 @@
         class: 'rounded font-medium',
         tag: 'rounded-full border-[1.5px] border-solid bg-black/60 font-medium',
         source: 'rounded border border-solid bg-black/60 font-medium',
-        metadata: 'rounded bg-black/60 font-normal',
-        more: 'rounded bg-black/60 font-medium'
+        metadata: 'rounded border border-solid border-white/25 bg-black/60 font-normal',
+        more: 'rounded border border-solid border-border bg-secondary font-medium text-secondary-foreground'
     };
 </script>
 
