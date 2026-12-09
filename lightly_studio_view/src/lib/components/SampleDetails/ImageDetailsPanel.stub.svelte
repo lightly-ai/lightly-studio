@@ -1,12 +1,9 @@
 <script lang="ts">
-    import type { Snippet } from 'svelte';
+    import type { ComponentProps } from 'svelte';
     import type { CollectionViewWithCount } from '$lib/api/lightly_studio_local';
+    import type SampleDetailsPanel from './SampleDetailsPanel.svelte';
 
-    interface Props {
-        breadcrumb: Snippet<[{ collection: CollectionViewWithCount }]>;
-        children?: Snippet;
-        [key: string]: unknown;
-    }
+    type Props = Pick<ComponentProps<typeof SampleDetailsPanel>, 'breadcrumb' | 'children'>;
 
     let { breadcrumb, children }: Props = $props();
 </script>

@@ -80,8 +80,8 @@
 
 {#if targets}
     <SteppingNavigation
-        hasNext={targets.nextHref !== null}
-        hasPrevious={targets.previousHref !== null}
+        hasNext={Boolean(targets.nextHref)}
+        hasPrevious={Boolean(targets.previousHref)}
         onPrevious={gotoPreviousSample}
         onNext={gotoNextSample}
         isDrawing={context?.isDrawing}
