@@ -6,6 +6,7 @@
 # - CI
 # - FastTrack
 # - AI instructions
+# - Authorization: the actions and the routes that need no action
 /.github/            @lightly-ai/engineering
 /.githooks/          @lightly-ai/engineering
 /fast_track/         @lightly-ai/engineering
@@ -13,3 +14,5 @@
 /CLAUDE.md           @lightly-ai/engineering
 /.agents/            @lightly-ai/engineering
 /.claude/            @lightly-ai/engineering
+/lightly_studio/src/lightly_studio/api/dependencies/authorization.py @lightly-ai/engineering
+/lightly_studio/src/lightly_studio/api/open_routes.py @lightly-ai/engineering

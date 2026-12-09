@@ -163,6 +163,7 @@ nav:
       - Embeddings: workflows/embeddings.md
     - Annotate:
       - Create and Edit Annotations: workflows/annotations.md
+      - Label with Your Own Model: workflows/labeling_models.md
       - Find Wrong Annotations: workflows/annotation_qa.md
       - Validate Annotations: workflows/validation.md
       - Add Captions: workflows/captions.md
@@ -182,6 +183,7 @@ nav:
       - DatasetQuery: api/dataset_query.md
       - Sampling: api/sampling.md
       - Embeddings: api/embeddings.md
+      - Labeling Models: api/labeling_models.md
       - Plugin: api/plugin.md
       - Annotation: api/annotation.md
       - Model Evaluation: api/evaluation.md
@@ -194,6 +196,7 @@ nav:
     - "Tutorial 3: Explore LightlyTrain Embeddings in LightlyStudio": tutorials/lightlytrain-embeddings.md
     - "Tutorial 4: Explore and Annotate Images with Embeddings": tutorials/imagenette-image-embeddings.md
     - "Tutorial 5: QA Egocentric Video Data with Epic-Kitchens-100": tutorials/epic-kitchens-100.md
+    - "Tutorial 6: Auto-label Images with Any Model, Locally or on a Remote Server": tutorials/labeling-with-your-own-model.md
   - Enterprise:
     - Overview: enterprise/index.md
     - Collaboration and Permissions: enterprise/collaboration.md
@@ -278,6 +281,7 @@ plugins:
           - workflows/sampling.md
           - workflows/embeddings.md
           - workflows/annotations.md
+          - workflows/labeling_models.md
           - workflows/annotation_qa.md
           - workflows/validation.md
           - workflows/captions.md
@@ -294,6 +298,7 @@ plugins:
           - api/dataset_query.md
           - api/sampling.md
           - api/embeddings.md
+          - api/labeling_models.md
           - api/plugin.md
           - api/annotation.md
           - api/evaluation.md
@@ -306,6 +311,7 @@ plugins:
           - tutorials/lightlytrain-embeddings.md
           - tutorials/imagenette-image-embeddings.md
           - tutorials/epic-kitchens-100.md
+          - tutorials/labeling-with-your-own-model.md
         Enterprise:
           - enterprise/index.md
           - enterprise/collaboration.md

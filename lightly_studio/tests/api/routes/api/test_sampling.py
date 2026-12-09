@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from uuid import UUID, uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
 from sqlmodel import Session
@@ -18,17 +19,20 @@ from lightly_studio.resolvers import (
     annotation_resolver,
     image_resolver,
     mcap_group_sequence_resolver,
+    metadata_resolver,
     recording_resolver,
     tag_resolver,
     video_resolver,
 )
-from lightly_studio.resolvers.image_filter import FilterDimensions, ImageFilter
+from lightly_studio.resolvers.image_filter import ImageFilter
 from lightly_studio.resolvers.mcap_group_sequence_resolver.mcap_sequence_filter import (
     McapSequenceFilter,
 )
 from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
 from lightly_studio.resolvers.video_resolver.video_filter import VideoFilter
+from lightly_studio.sampling import sampling_via_db
 from lightly_studio.sampling.sampling_config import EmbeddingDiversityStrategy
+from lightly_studio.sampling.sampling_via_db import SamplingResult
 from tests import helpers_resolvers
 from tests.helpers_resolvers import ImageStub
 from tests.resolvers.video import helpers as video_helpers
@@ -51,9 +55,8 @@ def test_create_combination_sampling__diversity_success(
 
     response = test_client.post(f"/api/collections/{collection_id}/sampling", json=request_data)
 
-    # Assert 204 No Content response
-    assert response.status_code == 204
-    assert response.text == ""  # No response body
+    assert response.status_code == 200
+    assert response.json() == {"n_samples_without_embedding": 0, "n_samples_selected": 3}
 
     # Verify tag was created with correct samples
     created_tag = tag_resolver.get_by_name(
@@ -67,6 +70,27 @@ def test_create_combination_sampling__diversity_success(
         session=db_session, collection_id=collection_id, filters=tag_filter
     )
     assert len(result.samples) == 3
+
+
+def test_create_combination_sampling__returns_count_without_embedding(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
+        session=db_session, n_samples=3, embedding_model_names=["test_embedding_model"]
+    )
+    helpers_resolvers.create_image(
+        session=db_session, collection_id=collection_id, file_path_abs="no_embedding.jpg"
+    )
+
+    response = test_client.post(
+        f"/api/collections/{collection_id}/sampling",
+        json=_sampling_request_data(
+            n_samples_to_select=4, sampling_result_tag_name="result", preselected_tag_id=None
+        ),
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"n_samples_without_embedding": 1, "n_samples_selected": 3}
 
 
 def test_create_combination_sampling__preselected_tag(
@@ -96,7 +120,7 @@ def test_create_combination_sampling__preselected_tag(
         ),
     )
 
-    assert response.status_code == 204
+    assert response.status_code == 200
     result_ids = tag_resolver.get_sample_ids_by_tag_id(
         session=db_session, tag_id=preselected_tag.tag_id
     )
@@ -234,8 +258,16 @@ def test_create_sampling__passes_request_to_sampling(
         session=db_session,
         collection_name="legacy-selection-test",
     )
-    spy = mocker.patch.object(sampling_api, "sampling_via_database")
-    mocker.patch.object(image_resolver, "get_sample_ids", return_value=["a", "b", "c"])
+    spy = mocker.patch.object(
+        sampling_via_db,
+        "sampling_via_database",
+        return_value=SamplingResult(n_samples_without_embedding=0, n_samples_selected=3),
+    )
+    helpers_resolvers.create_images(
+        db_session=db_session,
+        collection_id=collection.collection_id,
+        images=[ImageStub(path=f"{i}.jpg") for i in range(3)],
+    )
 
     sampling_api.create_sampling(
         session=db_session,
@@ -277,8 +309,7 @@ def test_create_combination_sampling__diversity_success_videos(
 
     response = test_client.post(f"/api/collections/{collection_id}/sampling", json=request_data)
 
-    assert response.status_code == 204
-    assert response.text == ""
+    assert response.status_code == 200
 
     created_tag = tag_resolver.get_by_name(
         session=db_session, tag_name="test_combination_sampling", collection_id=collection_id
@@ -314,8 +345,7 @@ def test_create_combination_sampling__deduplication_success(
 
     response = test_client.post(f"/api/collections/{collection_id}/sampling", json=request_data)
 
-    assert response.status_code == 204
-    assert response.text == ""
+    assert response.status_code == 200
 
     created_tag = tag_resolver.get_by_name(
         session=db_session, tag_name="test_deduplication_sampling", collection_id=collection_id
@@ -328,6 +358,81 @@ def test_create_combination_sampling__deduplication_success(
     )
     # The stopping condition halts selection before reaching the requested 10 samples.
     assert 2 <= len(result.samples) < 10
+
+
+def test_preview_deduplication_uses_distance(test_client: TestClient, db_session: Session) -> None:
+    collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
+        session=db_session, n_samples=10, embedding_model_names=["test_embedding_model"]
+    )
+    candidates = list(
+        image_resolver.get_sample_ids(session=db_session, collection_id=collection_id)
+    )[:4]
+    tag = helpers_resolvers.create_tag(
+        session=db_session, collection_id=collection_id, tag_name="candidates"
+    )
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=tag.tag_id, sample_ids=candidates
+    )
+    for distance, expected_count in [(0, 4), (1000, 1)]:
+        response = test_client.post(
+            f"/api/collections/{collection_id}/sampling/preview",
+            json={
+                "n_samples_to_select": 4,
+                "filter": {"filter_type": "image", "sample_filter": {"tag_ids": [str(tag.tag_id)]}},
+                "strategies": [
+                    {
+                        "strategy_name": "deduplication",
+                        "embedding_model_name": "test_embedding_model",
+                        "stopping_condition_minimum_distance": distance,
+                    }
+                ],
+            },
+        )
+        assert response.status_code == 200
+        selected = [UUID(value) for value in response.json()]
+        assert len(selected) == expected_count
+        assert set(selected).issubset(candidates)
+
+
+@pytest.mark.parametrize("fail_selection", [False, True])
+def test_preview_rolls_back_computed_metadata(
+    test_client: TestClient, db_session: Session, fail_selection: bool
+) -> None:
+    collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
+        session=db_session, n_samples=10, embedding_model_names=["test_embedding_model"]
+    )
+    strategy = (
+        {"strategy_name": "similarity", "query_tag_name": "missing"}
+        if fail_selection
+        else {"strategy_name": "weights", "metadata_key": "preview_typicality"}
+    )
+    response = test_client.post(
+        f"/api/collections/{collection_id}/sampling/preview",
+        json={
+            "n_samples_to_select": 2,
+            "strategies": [strategy],
+            "metadata_computations": [
+                {"kind": "typicality", "metadata_name": "preview_typicality"}
+            ],
+        },
+    )
+    if fail_selection:
+        assert response.status_code == 400
+        assert "missing" in response.json()["error"]
+    else:
+        assert response.status_code == 200
+        assert len(response.json()) == 2
+    sample_ids = image_resolver.get_sample_ids(session=db_session, collection_id=collection_id)
+    assert all(
+        metadata_resolver.get_value_for_sample(
+            session=db_session, sample_id=sample_id, key="preview_typicality"
+        )
+        is None
+        for sample_id in sample_ids
+    )
+    assert (
+        tag_resolver.get_all_by_collection_id(session=db_session, collection_id=collection_id) == []
+    )
 
 
 def test_create_combination_sampling__insufficient_samples(
@@ -377,7 +482,7 @@ def test_create_combination_sampling__duplicate_tag_name(
 
     # First request should succeed
     response = test_client.post(f"/api/collections/{collection_id}/sampling", json=request_data)
-    assert response.status_code == 204
+    assert response.status_code == 200
 
     # Second request with same tag name should fail
     response = test_client.post(f"/api/collections/{collection_id}/sampling", json=request_data)
@@ -432,9 +537,8 @@ def test_create_combination_sampling__metadata_weighting_success(
 
     response = test_client.post(f"/api/collections/{collection_id}/sampling", json=request_data)
 
-    # Assert 204 No Content response
-    assert response.status_code == 204
-    assert response.text == ""  # No response body
+    assert response.status_code == 200
+    assert response.json() == {"n_samples_without_embedding": 0, "n_samples_selected": 2}
 
     # Verify tag was created with correct samples
     created_tag = tag_resolver.get_by_name(
@@ -509,8 +613,7 @@ def test_create_combination_sampling__metadata_weighting_success_videos(
 
     response = test_client.post(f"/api/collections/{collection_id}/sampling", json=request_data)
 
-    assert response.status_code == 204
-    assert response.text == ""
+    assert response.status_code == 200
 
     created_tag = tag_resolver.get_by_name(
         session=db_session, tag_name="test_combination_sampling", collection_id=collection_id
@@ -561,8 +664,7 @@ def test_create_combination_sampling__embedding_similarity_success(
         },
     )
 
-    assert response.status_code == 204
-    assert response.text == ""
+    assert response.status_code == 200
 
     created_tag = tag_resolver.get_by_name(
         session=db_session,
@@ -702,8 +804,7 @@ def test_create_combination_sampling__annotation_class_balancing_success(
         },
     )
 
-    assert response.status_code == 204
-    assert response.text == ""
+    assert response.status_code == 200
 
     created_tag = tag_resolver.get_by_name(
         session=db_session,
@@ -757,8 +858,7 @@ def test_create_combination_sampling__metadata_balancing_success(
         },
     )
 
-    assert response.status_code == 204
-    assert response.text == ""
+    assert response.status_code == 200
 
     created_tag = tag_resolver.get_by_name(
         session=db_session, tag_name="balanced_weather", collection_id=collection_id
@@ -805,7 +905,6 @@ def test_create_combination_sampling__metadata_balancing_non_categorical_key(
 def test_create_combination_sampling__image_filter_success(
     test_client: TestClient,
     db_session: Session,
-    mocker: MockerFixture,
 ) -> None:
     """Sampling succeeds when request fits within the ImageFilter pool."""
     collection = helpers_resolvers.create_collection(
@@ -817,7 +916,7 @@ def test_create_combination_sampling__image_filter_success(
         collection_id=collection_id,
         embedding_model_name="test_embedding_model",
     )
-    helpers_resolvers.create_samples_with_embeddings(
+    images = helpers_resolvers.create_samples_with_embeddings(
         session=db_session,
         collection_id=collection_id,
         embedding_model_id=embedding_model.embedding_model_id,
@@ -827,8 +926,6 @@ def test_create_combination_sampling__image_filter_success(
             (helpers_resolvers.ImageStub(path="wide2.jpg", width=300), [0.0, 0.0, 1.0]),
         ],
     )
-    spy_sample_resolver = mocker.spy(image_resolver, "get_sample_ids")
-
     response = test_client.post(
         f"/api/collections/{collection_id}/sampling",
         json={
@@ -841,20 +938,16 @@ def test_create_combination_sampling__image_filter_success(
         },
     )
 
-    assert response.status_code == 204
-    spy_sample_resolver.assert_called_once_with(
-        session=db_session,
-        collection_id=collection_id,
-        filters=ImageFilter(
-            width=FilterDimensions(min=200),
-        ),
-    )
+    assert response.status_code == 200
+    tag = tag_resolver.get_by_name(session=db_session, collection_id=collection_id, tag_name="tag1")
+    assert tag is not None
+    ids = tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=tag.tag_id)
+    assert set(ids) == {images[1].sample_id, images[2].sample_id}
 
 
 def test_create_combination_sampling__video_filter_success(
     test_client: TestClient,
     db_session: Session,
-    mocker: MockerFixture,
 ) -> None:
     """Sampling succeeds when request fits within the VideoFilter pool."""
     collection = helpers_resolvers.create_collection(
@@ -901,8 +994,6 @@ def test_create_combination_sampling__video_filter_success(
         embedding_model_id=embedding_model.embedding_model_id,
         embedding=[0.0, 0.0, 1.0],
     )
-    spy_video_resolver = mocker.spy(video_resolver, "get_sample_ids")
-
     response = test_client.post(
         f"/api/collections/{collection_id}/sampling",
         json={
@@ -915,14 +1006,11 @@ def test_create_combination_sampling__video_filter_success(
         },
     )
 
-    assert response.status_code == 204
-    spy_video_resolver.assert_called_once_with(
-        session=db_session,
-        collection_id=collection_id,
-        filters=VideoFilter(
-            width=FilterDimensions(min=200),
-        ),
-    )
+    assert response.status_code == 200
+    tag = tag_resolver.get_by_name(session=db_session, collection_id=collection_id, tag_name="tag1")
+    assert tag is not None
+    ids = tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=tag.tag_id)
+    assert set(ids) == {wide_video1.sample_id, wide_video2.sample_id}
 
 
 def test_create_combination_sampling__subpart_diversity_success(
@@ -1004,8 +1092,7 @@ def test_create_combination_sampling__subpart_diversity_success(
         },
     )
 
-    assert response.status_code == 204
-    assert response.text == ""
+    assert response.status_code == 200
 
     created_tag = tag_resolver.get_by_name(
         session=db_session,
@@ -1044,7 +1131,7 @@ def test_create_combination_sampling__image_collection_rejects_video_filter(
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"] == "Invalid filter type for image collection."
+    assert response.json()["error"] == "Invalid filter type for image collection."
 
 
 def test_create_combination_sampling__video_collection_rejects_image_filter(
@@ -1070,7 +1157,7 @@ def test_create_combination_sampling__video_collection_rejects_image_filter(
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"] == "Invalid filter type for video collection."
+    assert response.json()["error"] == "Invalid filter type for video collection."
 
 
 def _sampling_request_data(
@@ -1143,7 +1230,8 @@ def test_create_combination_sampling__sequence_collection(
         },
     )
 
-    assert response.status_code == 204
+    assert response.status_code == 200
+    assert response.json() == {"n_samples_without_embedding": 0, "n_samples_selected": 2}
     created_tag = tag_resolver.get_by_name(
         session=db_session, tag_name="sequence_sampling", collection_id=collection.collection_id
     )
@@ -1210,7 +1298,7 @@ def test_create_combination_sampling__sequence_collection_similarity(
         },
     )
 
-    assert response.status_code == 204
+    assert response.status_code == 200
     created_tag = tag_resolver.get_by_name(
         session=db_session, tag_name="similarity_sampling", collection_id=collection.collection_id
     )
@@ -1245,7 +1333,7 @@ def test_create_combination_sampling__sequence_collection_rejects_image_filter(
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"] == "Invalid filter type for sequence collection."
+    assert response.json()["error"] == "Invalid filter type for sequence collection."
 
 
 def test_create_combination_sampling__unsupported_collection(
@@ -1268,6 +1356,145 @@ def test_create_combination_sampling__unsupported_collection(
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"] == (
+    assert response.json()["error"] == (
         "Sampling is only supported for image, video and sequence collections."
     )
+
+
+@pytest.mark.parametrize(
+    ("n_tagged", "scope", "expected_counts"),
+    [
+        pytest.param(0, {}, {"available": 3, "outside_filter": 0}, id="empty-tag"),
+        pytest.param(
+            2,
+            {"filter": {"filter_type": "image"}},
+            {"available": 1, "outside_filter": 0},
+            id="unfiltered",
+        ),
+        pytest.param(
+            2,
+            {"filter": {"filter_type": "image", "width": {"max": 320}}},
+            {"available": 0, "outside_filter": 1},
+            id="partially-matching-tag",
+        ),
+    ],
+)
+def test_count_sampling_preselection(
+    test_client: TestClient,
+    db_session: Session,
+    n_tagged: int,
+    scope: dict[str, object],
+    expected_counts: dict[str, int],
+) -> None:
+    collection = helpers_resolvers.create_collection(session=db_session)
+    images = helpers_resolvers.create_images(
+        db_session=db_session,
+        collection_id=collection.collection_id,
+        images=[
+            ImageStub(path="a.jpg", width=640),
+            ImageStub(path="b.jpg", width=320),
+            ImageStub(path="c.jpg", width=640),
+        ],
+    )
+    tag = helpers_resolvers.create_tag(
+        session=db_session, collection_id=collection.collection_id, tag_name="retained"
+    )
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session,
+        tag_id=tag.tag_id,
+        sample_ids=[image.sample_id for image in images[:n_tagged]],
+    )
+    response = test_client.post(
+        f"/api/collections/{collection.collection_id}/sampling/preselection/{tag.tag_id}",
+        json=scope,
+    )
+    assert response.status_code == 200
+    assert response.json() == expected_counts
+
+
+def test_count_sampling_preselection__other_collection(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection = helpers_resolvers.create_collection(session=db_session, collection_name="pool")
+    other = helpers_resolvers.create_collection(session=db_session, collection_name="other")
+    tag = helpers_resolvers.create_tag(
+        session=db_session, collection_id=other.collection_id, tag_name="outside"
+    )
+    response = test_client.post(
+        f"/api/collections/{collection.collection_id}/sampling/preselection/{tag.tag_id}", json={}
+    )
+    assert response.status_code == 400
+    assert response.json()["error"] == "Invalid preselected sample tag."
+
+
+@pytest.mark.parametrize(
+    ("tag_unembedded_image", "expected_counts"),
+    [
+        pytest.param(False, {"available": 1, "outside_filter": 0}, id="empty-tag"),
+        pytest.param(True, {"available": 1, "outside_filter": 1}, id="unembedded-image-tagged"),
+    ],
+)
+def test_count_sampling_preselection__similarity_search(
+    test_client: TestClient,
+    db_session: Session,
+    tag_unembedded_image: bool,
+    expected_counts: dict[str, int],
+) -> None:
+    collection_id, tag_id, unembedded_id = _create_similarity_search_candidates(
+        db_session=db_session
+    )
+    if tag_unembedded_image:
+        tag_resolver.add_sample_ids_to_tag_id(
+            session=db_session, tag_id=tag_id, sample_ids=[unembedded_id]
+        )
+    response = test_client.post(
+        f"/api/collections/{collection_id}/sampling/preselection/{tag_id}",
+        json={"similarity_search": True},
+    )
+    assert response.status_code == 200
+    assert response.json() == expected_counts
+
+
+def test_create_combination_sampling__similarity_search_excludes_unembedded_preselection(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection_id, tag_id, unembedded_id = _create_similarity_search_candidates(
+        db_session=db_session
+    )
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=tag_id, sample_ids=[unembedded_id]
+    )
+    request = _sampling_request_data(
+        n_samples_to_select=1, sampling_result_tag_name="result", preselected_tag_id=tag_id
+    )
+    response = test_client.post(
+        f"/api/collections/{collection_id}/sampling", json={**request, "similarity_search": True}
+    )
+    assert response.status_code == 400
+    assert (
+        response.json()["error"]
+        == "All samples in the preselected tag must match the current filters."
+    )
+
+
+def _create_similarity_search_candidates(db_session: Session) -> tuple[UUID, UUID, UUID]:
+    collection = helpers_resolvers.create_collection(session=db_session)
+    collection_id = collection.collection_id
+    model = helpers_resolvers.create_embedding_model(
+        session=db_session, collection_id=collection_id, set_as_default=True
+    )
+    visible, hidden = helpers_resolvers.create_images(
+        db_session=db_session,
+        collection_id=collection_id,
+        images=[ImageStub(path="visible.jpg"), ImageStub(path="hidden.jpg")],
+    )
+    helpers_resolvers.create_sample_embedding(
+        session=db_session,
+        sample_id=visible.sample_id,
+        embedding_model_id=model.embedding_model_id,
+        embedding=[1.0, 0.0],
+    )
+    tag = helpers_resolvers.create_tag(
+        session=db_session, collection_id=collection_id, tag_name="previous"
+    )
+    return collection_id, tag.tag_id, hidden.sample_id

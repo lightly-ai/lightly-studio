@@ -6,11 +6,13 @@ allows every action for the local user. A deployment with several users replaces
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from enum import Enum
 from typing import Annotated, Protocol
 
-from fastapi import Depends
+from fastapi import Depends, FastAPI
+from fastapi.dependencies.models import Dependant
+from fastapi.routing import APIRoute
 from typing_extensions import override  # typing.override needs Python 3.12.
 
 from lightly_studio.api.dependencies.identity import Identity, IdentityDep
@@ -18,9 +20,28 @@ from lightly_studio.errors import ForbiddenError
 
 
 class Action(str, Enum):
-    """An action a user can do. The value is the name the API returns."""
+    """An action a user can do. The value is the name the API returns.
 
+    Each route that changes data names one action. A route that only reads data names no
+    action and is in `api.open_routes.OPEN_ROUTES`.
+    """
+
+    ANNOTATION_WRITE = "annotation.write"
+    ANNOTATION_LABEL_WRITE = "annotation_label.write"
+    CAPTION_WRITE = "caption.write"
+    CLASSIFIER_WRITE = "classifier.write"
+    COLLECTION_CREATE = "collection.create"
+    COLLECTION_DELETE = "collection.delete"
+    COLLECTION_UPDATE = "collection.update"
     DATASET_DELETE = "dataset.delete"
+    EMBEDDING_WRITE = "embedding.write"
+    EVALUATION_WRITE = "evaluation.write"
+    EXPORT_WRITE = "export.write"
+    METADATA_WRITE = "metadata.write"
+    OPERATOR_RUN = "operator.run"
+    SAMPLING_RUN = "sampling.run"
+    SETTINGS_WRITE = "settings.write"
+    TAG_WRITE = "tag.write"
 
 
 class Policy(Protocol):
@@ -58,3 +79,40 @@ def require(action: Action) -> Callable[[Identity, Policy], None]:
             raise ForbiddenError(f"The action '{action.value}' is not allowed.")
 
     return _check_action
+
+
+def routes_without_action(app: FastAPI, open_routes: Collection[tuple[str, str]]) -> set[str]:
+    """Returns the routes of `app` that have no `require` dependency and are not open.
+
+    A test calls it to make sure that each route that changes data names its action.
+
+    Args:
+        app: The app to check.
+        open_routes: The `(method, path)` pairs of the routes that any user may call.
+
+    Returns:
+        Each route as `"<method> <path>"`.
+    """
+    missing: set[str] = set()
+    for route in app.routes:
+        if not isinstance(route, APIRoute) or _has_action(dependant=route.dependant):
+            continue
+        for method in route.methods:
+            if (method, route.path) not in open_routes:
+                missing.add(f"{method} {route.path}")
+    return missing
+
+
+def _has_action(dependant: Dependant) -> bool:
+    """Returns True if `dependant` or one of its dependencies is a check of `require`."""
+    for sub_dependant in dependant.dependencies:
+        if _is_action_check(call=sub_dependant.call) or _has_action(dependant=sub_dependant):
+            return True
+    return False
+
+
+def _is_action_check(call: Callable[..., object] | None) -> bool:
+    # A check that `require` creates has the qualified name "require.<locals>._check_action".
+    return getattr(call, "__module__", None) == __name__ and getattr(
+        call, "__qualname__", ""
+    ).startswith(f"{require.__name__}.<locals>.")

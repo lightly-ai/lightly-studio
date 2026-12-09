@@ -161,9 +161,7 @@
     } = untrack(() => useVideoFrames({ video }));
 
     // Pre-render all frame annotations as dataURLs for efficient playback
-    const frameAnnotationMap = $derived(
-        useVideoFrameAnnotations({ frames: $videoFrames, imageWidth: video.width })
-    );
+    const frameAnnotationMap = $derived(useVideoFrameAnnotations({ frames: $videoFrames }));
 
     // Get prerendered annotations for current frame
     const prerenderedAnnotations = $derived.by((): PrerenderedAnnotation[] | undefined => {
@@ -228,32 +226,23 @@
         return () => stopFrameSyncLoop();
     });
 
-    let videoFrameContainerEl: HTMLDivElement | null = $state(null);
     let videoWidth = $state(0);
     let videoHeight = $state(0);
-    let overlayTop = $state(0);
-    let overlayLeft = $state(0);
 
-    let resizeObserver: ResizeObserver;
-
-    // Align the annotation overlay to the <video> box, not the full player chrome.
+    // The annotation overlay fills the <video> box; its size changes on fullscreen.
     $effect(() => {
-        if (!videoEl || !videoFrameContainerEl) return;
+        const el = videoEl;
+        if (!el) return;
 
         const updateOverlaySize = () => {
-            if (!videoEl || !videoFrameContainerEl) return;
-            const videoRect = videoEl.getBoundingClientRect();
-            const containerRect = videoFrameContainerEl.getBoundingClientRect();
-            overlayLeft = videoRect.left - containerRect.left;
-            overlayTop = videoRect.top - containerRect.top;
+            const videoRect = el.getBoundingClientRect();
             videoWidth = videoRect.width;
             videoHeight = videoRect.height;
         };
         updateOverlaySize();
 
-        resizeObserver = new ResizeObserver(updateOverlaySize);
-        resizeObserver.observe(videoEl);
-        resizeObserver.observe(videoFrameContainerEl);
+        const resizeObserver = new ResizeObserver(updateOverlaySize);
+        resizeObserver.observe(el);
 
         return () => resizeObserver.disconnect();
     });
@@ -283,7 +272,6 @@
         >
             <CardContent className="flex min-h-0 flex-1 flex-col overflow-hidden">
                 <div
-                    bind:this={videoFrameContainerEl}
                     class="video-frame-container relative min-h-0 flex-1 overflow-hidden rounded-lg bg-black"
                 >
                     <VideoDetailsNavigation />
@@ -305,24 +293,21 @@
                             onended,
                             onseeked
                         }}
-                    />
-
-                    {#if $currentFrame && videoWidth > 0}
-                        <div
-                            class="pointer-events-none absolute"
-                            style={`top: ${overlayTop}px; left: ${overlayLeft}px; width: ${videoWidth}px; height: ${videoHeight}px;`}
-                        >
-                            <VideoFrameAnnotationItem
-                                width={videoWidth}
-                                height={videoHeight}
-                                sample={$currentFrame}
-                                showLabel={true}
-                                sampleWidth={video.width}
-                                sampleHeight={video.height}
-                                {prerenderedAnnotations}
-                            />
-                        </div>
-                    {/if}
+                    >
+                        {#snippet overlay()}
+                            {#if $currentFrame && videoWidth > 0}
+                                <VideoFrameAnnotationItem
+                                    width={videoWidth}
+                                    height={videoHeight}
+                                    sample={$currentFrame}
+                                    showLabel={true}
+                                    sampleWidth={$currentFrame.width}
+                                    sampleHeight={$currentFrame.height}
+                                    {prerenderedAnnotations}
+                                />
+                            {/if}
+                        {/snippet}
+                    </VideoPlayer>
                 </div>
             </CardContent>
         </Card>

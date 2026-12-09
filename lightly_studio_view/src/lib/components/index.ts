@@ -19,11 +19,13 @@ export { default as SampleAnnotation } from '$lib/components/SampleAnnotation/Sa
 export { default as SelectClassDialog } from '$lib/components/SelectClassDialog/SelectClassDialog.svelte';
 export { TrackSelect } from '$lib/components/TrackSelect';
 export { default as SampleAnnotationBox } from '$lib/components/SampleAnnotation/SampleAnnotationBox/SampleAnnotationBox.svelte';
+export { default as SampleAnnotationPolygon } from '$lib/components/SampleAnnotation/SampleAnnotationPolygon/SampleAnnotationPolygon.svelte';
 export { default as SampleAnnotationLabel } from '$lib/components/SampleAnnotation/SampleAnnotationLabel/SampleAnnotationLabel.svelte';
 export { default as SampleAnnotationSegmentationRLE } from '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/SampleAnnotationSegmentationRLE.svelte';
 export { default as AnnotationCanvas } from '$lib/components/AnnotationCanvas/AnnotationCanvas.svelte';
 export { default as SampleAnnotations } from '$lib/components/SampleAnnotations/index.svelte';
 export { default as ImageDetails } from '$lib/components/SampleDetails/ImageDetails.svelte';
+export { default as SampleDetailsPageContainer } from '$lib/components/SampleDetails/SampleDetailsPageContainer/SampleDetailsPageContainer.svelte';
 export { default as SampleDetailsSidePanel } from '$lib/components/SampleDetails/SampleDetailsSidePanel/SampleDetailsSidePanel.svelte';
 export { default as SampleDetailsAnnotationSourceGroup } from '$lib/components/SampleDetails/SampleDetailsAnnotationSourceGroup/SampleDetailsAnnotationSourceGroup.svelte';
 export { default as SampleImage } from '$lib/components/SampleImage/index.svelte';
@@ -48,6 +50,7 @@ export { default as VideoSampleMetadata } from '$lib/components/VideoSampleMetad
 export { default as GridHeader } from '$lib/components/GridHeader/GridHeader.svelte';
 export { default as DatasetGridHeader } from '$lib/components/DatasetGridHeader/DatasetGridHeader.svelte';
 export { default as SidePanelTabs } from '$lib/components/SidePanelTabs/SidePanelTabs.svelte';
+export { default as PanelTitleBar } from '$lib/components/PanelTitleBar/PanelTitleBar.svelte';
 export { default as CaptionsItem } from '$lib/components/Captions/CaptionsItem/CaptionsItem.svelte';
 export { default as Typography } from '$lib/components/Typography/Typography.svelte';
 export { default as GroupsGrid } from '$lib/components/GroupsGrid/GroupsGrid.svelte';

@@ -7,6 +7,14 @@ vi.mock('$lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svel
     useSaveAnnotationClassColor: () => ({ saveClassColor: vi.fn().mockResolvedValue(undefined) })
 }));
 
+const auth = vi.hoisted(() => ({ role: undefined as string | undefined }));
+vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+    default: () => ({
+        user: auth.role ? { role: auth.role, email: `${auth.role}@example.com` } : undefined,
+        isAuthenticated: !!auth.role
+    })
+}));
+
 const defaultProps = {
     labelName: 'cat',
     className: 'size-4',
@@ -15,6 +23,7 @@ const defaultProps = {
 
 afterEach(() => {
     useCustomLabelColors().clearCustomColors();
+    auth.role = undefined;
 });
 
 describe('AnnotationColorLegend', () => {
@@ -57,5 +66,19 @@ describe('AnnotationColorLegend', () => {
         render(AnnotationColorLegend, { props: defaultProps });
 
         expect(screen.getByRole('button', { name: 'Change the color of cat' })).toBeInTheDocument();
+    });
+
+    it.each([
+        ['viewer', false],
+        ['labeler', false],
+        ['editor', true]
+    ])('offers the color picker to %s: %s', (role, shown) => {
+        auth.role = role;
+        render(AnnotationColorLegend, { props: { ...defaultProps, testId: 'legend' } });
+
+        expect(screen.getByTestId('legend')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Change the color of cat' }) !== null).toBe(
+            shown
+        );
     });
 });

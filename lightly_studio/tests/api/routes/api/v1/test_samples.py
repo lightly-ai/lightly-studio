@@ -1,18 +1,49 @@
 from __future__ import annotations
 
+import io
+import uuid
 from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
+from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.api.app import app
+from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.routes.api.status import (
+    HTTP_STATUS_ACCEPTED,
     HTTP_STATUS_BAD_REQUEST,
+    HTTP_STATUS_FORBIDDEN,
+    HTTP_STATUS_NO_CONTENT,
     HTTP_STATUS_NOT_FOUND,
+    HTTP_STATUS_OK,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
+from lightly_studio.jobs import job_runner
+from lightly_studio.metadata import metadata_arrow
+from lightly_studio.metadata.gps_coordinate import GPSCoordinate
 from lightly_studio.models.collection import SampleType
-from tests.helpers_resolvers import create_collection, create_image
+from lightly_studio.models.sample_query import (
+    MetadataRecord,
+    SampleInclude,
+    SamplePage,
+    SampleQueryRequest,
+)
+from lightly_studio.resolvers import metadata_resolver, tag_resolver
+from lightly_studio.services.sample_services import sample_query_service
+from tests.api.dependencies import helpers
+from tests.helpers_resolvers import (
+    create_annotation,
+    create_annotation_label,
+    create_caption,
+    create_collection,
+    create_image,
+    create_tag,
+)
+
+UNKNOWN_FIELD = {"table": "image", "name": "unknown"}
+UNKNOWN_FIELD_FILTER = {"type": "integer_expr", "field": UNKNOWN_FIELD, "operator": ">", "value": 1}
 
 
 def test_v1_query_samples__pages(test_client: TestClient, db_session: Session) -> None:
@@ -34,13 +65,78 @@ def test_v1_query_samples__pages(test_client: TestClient, db_session: Session) -
     assert second["next_cursor"] is None
 
 
+def test_v1_query_samples__filter_and_sort(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.IMAGE
+    ).collection_id
+    for path, width in [("/a.png", 10), ("/b.png", 20), ("/c.png", 30)]:
+        create_image(
+            session=db_session, collection_id=collection_id, file_path_abs=path, width=width
+        )
+    width_field = {"table": "image", "name": "width"}
+    width_filter = {"type": "integer_expr", "field": width_field, "operator": ">", "value": 15}
+    body = {
+        "query_expr": {"match_expr": width_filter},
+        "sort": [{"field": width_field, "direction": "desc"}],
+    }
+
+    response = test_client.post(f"/api/v1/collections/{collection_id}/samples:query", json=body)
+
+    assert [s["file_name"] for s in response.json()["samples"]] == ["c.png", "b.png"]
+
+
+def test_v1_query_samples__include_all(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.IMAGE
+    ).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    tag = create_tag(session=db_session, collection_id=collection_id, tag_name="tag")
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=tag.tag_id, sample_ids=[image.sample_id]
+    )
+    metadata_resolver.bulk_update_metadata(
+        session=db_session,
+        sample_metadata=[(image.sample_id, {"gps": GPSCoordinate(lat=1.5, lon=2.5)})],
+    )
+    create_caption(
+        session=db_session, collection_id=collection_id, parent_sample_id=image.sample_id
+    )
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+    )
+    request = SampleQueryRequest(include=list(SampleInclude))
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/samples:query",
+        json=request.model_dump(mode="json"),
+    )
+
+    expected = sample_query_service.query_samples(
+        session=db_session, collection_id=collection_id, request=request
+    )
+    assert SamplePage.model_validate(response.json()) == expected
+    [sample] = expected.samples
+    assert sample.tags == ["tag"]
+    assert sample.metadata == MetadataRecord(
+        data={"gps": {"lat": 1.5, "lon": 2.5}}, metadata_schema={"gps": "gps_coordinate"}
+    )
+    assert sample.captions is not None
+    assert sample.annotations is not None
+    assert (len(sample.captions), len(sample.annotations)) == (1, 1)
+
+
 @pytest.mark.parametrize(
     ("body", "status_code"),
     [
         ({"cursor": "not a cursor"}, HTTP_STATUS_BAD_REQUEST),
-        ({"include": ["metadata"]}, HTTP_STATUS_BAD_REQUEST),
         ({"limit": 1001}, HTTP_STATUS_UNPROCESSABLE_ENTITY),
         ({"cursor": "x", "offset": 1}, HTTP_STATUS_UNPROCESSABLE_ENTITY),
+        ({"query_expr": {"match_expr": UNKNOWN_FIELD_FILTER}}, HTTP_STATUS_BAD_REQUEST),
+        ({"sort": [{"field": UNKNOWN_FIELD}]}, HTTP_STATUS_BAD_REQUEST),
     ],
 )
 def test_v1_query_samples__bad_request(
@@ -71,3 +167,238 @@ def test_v1_query_samples__not_found(test_client: TestClient) -> None:
     response = test_client.post(f"/api/v1/collections/{collection_id}/samples:query", json={})
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_v1_batch_get_samples(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    a = create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.png")
+    b = create_image(session=db_session, collection_id=collection_id, file_path_abs="/b.png")
+    tag = create_tag(session=db_session, collection_id=collection_id, tag_name="cat")
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=tag.tag_id, sample_ids=[b.sample_id]
+    )
+    metadata_resolver.bulk_update_metadata(
+        session=db_session, sample_metadata=[(b.sample_id, {"score": 0.5})]
+    )
+    body = {
+        "sample_type": "image",
+        "sample_ids": [str(b.sample_id), str(UUID(int=1)), str(a.sample_id), str(b.sample_id)],
+        "include": ["tags", "metadata"],
+    }
+
+    response = test_client.post("/api/v1/samples:batchGet", json=body)
+
+    samples = response.json()["samples"]
+    assert [(s["file_name"], s["tags"], s["metadata"]["data"]) for s in samples] == [
+        ("b.png", ["cat"], {"score": 0.5}),
+        ("a.png", [], {}),
+        ("b.png", ["cat"], {"score": 0.5}),
+    ]
+
+
+def test_v1_batch_get_samples__empty(test_client: TestClient) -> None:
+    body = {"sample_type": "image", "sample_ids": []}
+
+    response = test_client.post("/api/v1/samples:batchGet", json=body)
+
+    assert response.json() == {"samples": []}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"sample_type": "annotation", "sample_ids": []},
+        {"sample_type": "image", "sample_ids": [str(UUID(int=i)) for i in range(1001)]},
+    ],
+)
+def test_v1_batch_get_samples__invalid_body(
+    test_client: TestClient, body: dict[str, object]
+) -> None:
+    response = test_client.post("/api/v1/samples:batchGet", json=body)
+
+    assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
+
+
+def test_v1_update_metadata(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    metadata = {
+        "data": {"weather": "sunny", "location": {"lat": 1.5, "lon": 2.5}},
+        "metadata_schema": {"weather": "string", "location": "gps_coordinate"},
+    }
+    body = {"samples": [{"sample_id": str(image.sample_id), "metadata": metadata}]}
+
+    response = test_client.post("/api/v1/samples:updateMetadata", json=body)
+
+    assert response.status_code == HTTP_STATUS_NO_CONTENT
+    row = metadata_resolver.get_by_sample_id(session=db_session, sample_id=image.sample_id)
+    assert row is not None
+    assert row.get_value(key="weather") == "sunny"
+    location = row.get_value(key="location")
+    assert isinstance(location, GPSCoordinate)
+    assert (location.lat, location.lon) == (1.5, 2.5)
+
+
+def test_v1_update_metadata__type_mismatch(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    metadata_resolver.bulk_update_metadata(
+        session=db_session, sample_metadata=[(image.sample_id, {"score": 0.5})]
+    )
+    metadata = {"data": {"score": "high"}, "metadata_schema": {"score": "string"}}
+    body = {"samples": [{"sample_id": str(image.sample_id), "metadata": metadata}]}
+
+    response = test_client.post("/api/v1/samples:updateMetadata", json=body)
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    row = metadata_resolver.get_by_sample_id(session=db_session, sample_id=image.sample_id)
+    assert row is not None
+    assert row.get_value(key="score") == 0.5
+
+
+def test_v1_update_metadata__too_many_samples(test_client: TestClient) -> None:
+    samples = [{"sample_id": str(UUID(int=i)), "metadata": {}} for i in range(1001)]
+
+    response = test_client.post("/api/v1/samples:updateMetadata", json={"samples": samples})
+
+    assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
+
+
+def test_v1_query_metadata(media_test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image_a = create_image(session=db_session, collection_id=collection_id, file_path_abs="/a")
+    image_b = create_image(session=db_session, collection_id=collection_id, file_path_abs="/b")
+    metadata_resolver.bulk_update_metadata(
+        session=db_session,
+        sample_metadata=[
+            (image_a.sample_id, {"gps": GPSCoordinate(lat=1.0, lon=2.0)}),
+            (image_b.sample_id, {"weather": "sunny"}),
+        ],
+    )
+    sort_by_file_name = {"field": {"table": "image", "name": "file_name"}, "direction": "desc"}
+
+    response = media_test_client.post(
+        f"/api/v1/collections/{collection_id}/metadata:query",
+        json={"request": {"sort": [sort_by_file_name]}, "limit": None},
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.headers["content-type"] == "application/vnd.apache.arrow.stream"
+    metadata = metadata_arrow.read_batches(source=io.BytesIO(response.content))
+    assert list(metadata) == [image_b.sample_id, image_a.sample_id]
+    assert metadata[image_b.sample_id] == {"weather": "sunny"}
+    gps = metadata[image_a.sample_id]["gps"]
+    assert isinstance(gps, GPSCoordinate)
+    assert gps.as_dict() == {"lat": 1.0, "lon": 2.0}
+
+
+def test_v1_query_metadata__not_image_collection(
+    media_test_client: TestClient, db_session: Session
+) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+
+    response = media_test_client.post(
+        f"/api/v1/collections/{collection_id}/metadata:query", json={"request": {}}
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": "The metadata query supports only image collections."}
+
+
+def test_v1_query_metadata__unknown_collection(media_test_client: TestClient) -> None:
+    response = media_test_client.post(
+        f"/api/v1/collections/{uuid.uuid4()}/metadata:query", json={"request": {}}
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_v1_run_sampling(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    job_id = uuid.uuid4()
+    runner = mocker.MagicMock()
+    runner.submit.return_value = job_id
+    app.dependency_overrides[job_runner.get_job_runner] = lambda: runner
+    config = {
+        "collection_id": str(collection_id),
+        "n_samples_to_select": 2,
+        "sampling_result_tag_name": "selected",
+        "strategies": [
+            {"strength": 1.0, "strategy_name": "diversity", "embedding_model_name": None}
+        ],
+        "preselected_tag_name": None,
+        "selected_sequence_length": None,
+    }
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/samples:runSampling",
+        json={"config": config, "request": {"offset": 1}, "limit": 10},
+    )
+
+    assert response.status_code == HTTP_STATUS_ACCEPTED
+    assert response.json() == {"job_id": str(job_id)}
+    runner.submit.assert_called_once()
+    assert runner.submit.call_args.kwargs["job_name"] == "sampling"
+    job_input = runner.submit.call_args.kwargs["job_input"]
+    assert job_input["collection_id"] == str(collection_id)
+    assert job_input["config"] == config
+    assert job_input["request"]["offset"] == 1
+    assert job_input["limit"] == 10
+
+
+def test_v1_run_sampling__config_of_other_collection(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    runner = mocker.MagicMock()
+    app.dependency_overrides[job_runner.get_job_runner] = lambda: runner
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/samples:runSampling",
+        json={"config": _sampling_config(collection_id=uuid.uuid4()), "request": {}},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": "The sampling config must have the collection of the path."}
+    runner.submit.assert_not_called()
+
+
+def test_v1_run_sampling__video_collection(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture
+) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    runner = mocker.MagicMock()
+    app.dependency_overrides[job_runner.get_job_runner] = lambda: runner
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/samples:runSampling",
+        json={"config": _sampling_config(collection_id=collection_id), "request": {}},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": f"Collection {collection_id} is not an image collection."}
+    runner.submit.assert_not_called()
+
+
+def test_v1_run_sampling__forbidden(test_client: TestClient) -> None:
+    app.dependency_overrides[authorization.get_policy] = helpers.get_deny_all_policy
+
+    response = test_client.post(f"/api/v1/collections/{uuid.uuid4()}/samples:runSampling", json={})
+
+    assert response.status_code == HTTP_STATUS_FORBIDDEN
+    assert response.json() == {"error": "The action 'sampling.run' is not allowed."}
+
+
+def _sampling_config(collection_id: UUID) -> dict[str, object]:
+    return {
+        "collection_id": str(collection_id),
+        "n_samples_to_select": 2,
+        "sampling_result_tag_name": "selected",
+        "strategies": [{"strategy_name": "diversity"}],
+    }

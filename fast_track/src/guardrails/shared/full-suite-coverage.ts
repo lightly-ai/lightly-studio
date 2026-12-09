@@ -25,10 +25,9 @@ export interface CoverageConfig {
     /** Which of the changed files this guardrail owns. */
     filterFiles(files: ChangedFile[]): ChangedFile[];
     /**
-     * The only language-specific piece, implemented by each per-language guardrail
-     * for its own tool: `backend/coverage.ts` for `coverage.py`'s JSON,
-     * `frontend/coverage.ts` for vitest's. Maps the report's keys to
-     * repo-relative paths so the base only ever sees those.
+     * The only language-specific piece, implemented by the per-language guardrail
+     * for its own tool: `frontend/coverage.ts` for vitest's JSON. Maps the report's
+     * keys to repo-relative paths so the base only ever sees those.
      */
     parseReport(raw: string): LineCoverage;
 }

@@ -78,6 +78,7 @@
                 parentSampleId: item.sample_id,
                 addReversibleAction,
                 createCaption,
+                deleteCaption,
                 refetch: onUpdate
             });
             await deleteCaption(captionId);

@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { writable } from 'svelte/store';
+import { MCAP_TILE_FIELD_GRID } from '$lib/components/TileFieldsMenu';
+import { useTileFields } from '$lib/hooks';
+import { TILE_FIELD_FILENAME } from '$lib/utils';
 import McapSequencesGridTestWrapper from './McapSequencesGridTestWrapper.test.svelte';
 
 vi.mock('$lib/hooks/useGlobalStorage', () => ({
@@ -57,6 +61,7 @@ describe('McapSequencesGrid', () => {
         { sampleId: 'sequence-1', fileName: 'recording.mcap', sampleCount: 5, sequenceFrame: null }
     ];
     const defaultProps = {
+        collectionId: 'col-1',
         sequences,
         isLoading: false,
         isEmpty: false,
@@ -73,6 +78,7 @@ describe('McapSequencesGrid', () => {
             MockIntersectionObserver as unknown as typeof IntersectionObserver;
         Element.prototype.scrollTo = vi.fn();
         vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(1000);
+        useTileFields().tileFields.set({});
     });
 
     afterEach(() => vi.restoreAllMocks());
@@ -110,5 +116,19 @@ describe('McapSequencesGrid', () => {
         });
 
         expect(onLoadMore).toHaveBeenCalledOnce();
+    });
+
+    it('shows the filename only when it is ticked in "Show on thumbnails"', async () => {
+        render(McapSequencesGridTestWrapper, { props: defaultProps });
+        expect(screen.queryByTestId('mcap-sequence-file-name')).not.toBeInTheDocument();
+
+        useTileFields().toggleTileField(
+            'col-1',
+            TILE_FIELD_FILENAME,
+            MCAP_TILE_FIELD_GRID.defaultFieldIds
+        );
+        await tick();
+
+        expect(screen.getByTestId('mcap-sequence-file-name')).toHaveTextContent('recording.mcap');
     });
 });

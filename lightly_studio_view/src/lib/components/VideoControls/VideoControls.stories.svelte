@@ -14,6 +14,7 @@
     let isPlaying = $state(false);
     let isMuted = $state(true);
     let isFullscreen = $state(false);
+    let playbackRate = $state(1);
 
     // Separate state for the short-clip story so its arrow-key stepping is
     // independent of the Playground.
@@ -29,10 +30,12 @@
             {isPlaying}
             {isMuted}
             {isFullscreen}
+            {playbackRate}
             onPlayPause={() => (isPlaying = !isPlaying)}
             onSeek={(timeS) => (currentTimeS = timeS)}
             onToggleMute={() => (isMuted = !isMuted)}
             onToggleFullscreen={() => (isFullscreen = !isFullscreen)}
+            onPlaybackRateChange={(rate) => (playbackRate = rate)}
         />
     </div>
 </Story>
@@ -45,10 +48,12 @@
             isPlaying={false}
             isMuted={true}
             isFullscreen={false}
+            playbackRate={1}
             onPlayPause={() => {}}
             onSeek={() => {}}
             onToggleMute={() => {}}
             onToggleFullscreen={() => {}}
+            onPlaybackRateChange={() => {}}
         />
     </div>
 </Story>
@@ -66,10 +71,12 @@
             isPlaying={false}
             isMuted={true}
             isFullscreen={false}
+            playbackRate={1}
             onPlayPause={() => {}}
             onSeek={(timeS) => (shortCurrentTimeS = timeS)}
             onToggleMute={() => {}}
             onToggleFullscreen={() => {}}
+            onPlaybackRateChange={() => {}}
         />
     </div>
 </Story>
@@ -82,10 +89,12 @@
             isPlaying={true}
             isMuted={false}
             isFullscreen={true}
+            playbackRate={1}
             onPlayPause={() => {}}
             onSeek={() => {}}
             onToggleMute={() => {}}
             onToggleFullscreen={() => {}}
+            onPlaybackRateChange={() => {}}
         />
     </div>
 </Story>

@@ -26,6 +26,7 @@
     import SampleDetailsSelectableBox from './SampleDetailsSelectableBox/SampleDetailsSelectableBox.svelte';
     import SampleDetailsImageContainer from './SampleDetailsImageContainer/SampleDetailsImageContainer.svelte';
     import { createAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+    import { DEFAULT_BRUSH_SIZE } from '$lib/contexts/brushSize';
     import {
         createSampleDetailsToolbarContext,
         isAssistedLabelingStatus,
@@ -77,7 +78,7 @@
     const {
         toggleSampleSelection,
         clearReversibleActions,
-        lastAnnotationBrushSize,
+        lastAnnotationBrushDiameter,
         toggleSampleAnnotationCropSelection,
         isSampleDetailsSidePanelCollapsed,
         openSampleDetailsSidePanel
@@ -97,9 +98,18 @@
     $effect(() => {
         annotationLabelContext.isOnAnnotationDetailsView = isOnAnnotationDetailsView;
     });
+    // Locks apply to one sample. The panel stays mounted when the next sample is in the cache.
+    $effect(() => {
+        void sampleId;
+        annotationLabelContext.lockedAnnotationIds = new Set();
+    });
     createSampleDetailsToolbarContext();
 
-    const { context: sampleDetailsToolbarContext, setStatus } = useSampleDetailsToolbarContext();
+    const {
+        context: sampleDetailsToolbarContext,
+        setStatus,
+        setBrushSize
+    } = useSampleDetailsToolbarContext();
 
     const { selectAnnotation } = useAnnotationSelection();
 
@@ -148,15 +158,24 @@
         handleKeyEvent(event);
     };
 
+    /** Delete works with the selection, Polygon or Drag tool. */
+    const isDeleteToolActive = $derived(
+        sampleDetailsToolbarContext.status === 'cursor' ||
+            sampleDetailsToolbarContext.status === 'polygon' ||
+            sampleDetailsToolbarContext.status === 'drag'
+    );
+    const canDeleteAnnotation = $derived(
+        $isEditingMode &&
+            canEdit &&
+            !annotationLabelContext.isOnAnnotationDetailsView &&
+            isDeleteToolActive
+    );
+
     /** Delete or Backspace deletes the selected annotation while editing. */
     const handleDeleteKeyDown = async (event: KeyboardEvent) => {
-        if (!isDeleteKey(event) || !$isEditingMode || !canEdit) return;
-        if (annotationLabelContext.isOnAnnotationDetailsView) return;
-        if (
-            sampleDetailsToolbarContext.status !== 'cursor' &&
-            sampleDetailsToolbarContext.status !== 'drag'
-        )
-            return;
+        // The polygon edit layer used the key.
+        if (event.defaultPrevented) return;
+        if (!isDeleteKey(event) || !canDeleteAnnotation) return;
         const annotationId = annotationLabelContext.annotationId;
         const annotation = sample.annotations?.find((a) => a.sample_id === annotationId);
         if (!annotation) return;
@@ -256,15 +275,23 @@
         sampleDetailsToolbarContext.brush.mode === 'eraser' &&
             annotationType === AnnotationType.SEGMENTATION_MASK
     );
-    let brushRadius = $derived(
-        $lastAnnotationBrushSize[collectionId] ?? sampleDetailsToolbarContext.brush.size
-    );
+    // Restore the brush size saved for the collection, or the default when none is saved.
+    // Later saves must not re-run this.
+    $effect(() => {
+        const savedBrushSize = untrack(() => $lastAnnotationBrushDiameter)[collectionId];
+        setBrushSize(savedBrushSize ?? DEFAULT_BRUSH_SIZE);
+    });
 
     $effect(() => {
-        if (!isEditingMode) {
-            sampleDetailsToolbarContext.status = 'cursor';
-            sampleDetailsToolbarContext.brush.mode = 'brush';
-            annotationLabelContext.lastCreatedAnnotationId = undefined;
+        if ($isEditingMode) return;
+        setStatus('cursor');
+        sampleDetailsToolbarContext.brush.mode = 'brush';
+        annotationLabelContext.lastCreatedAnnotationId = undefined;
+        // A running pan would restore its tool on the Space release and open the next edit
+        // session with it.
+        if (untrack(() => isPanModeEnabled)) {
+            isPanModeEnabled = false;
+            sampleDetailsToolbarContext.panFrom = undefined;
         }
     });
 
@@ -332,7 +359,7 @@
                                     {isEraser}
                                     selectedAnnotationId={annotationLabelContext?.annotationId}
                                     annotationLabel={annotationLabelContext.annotationLabel}
-                                    {brushRadius}
+                                    brushSize={sampleDetailsToolbarContext.brush.size}
                                     {refetch}
                                     {annotationType}
                                     {toggleAnnotationSelection}

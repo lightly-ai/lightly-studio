@@ -4,6 +4,7 @@
     import {
         getAllFrames,
         type FrameView,
+        type GetAllFramesResponse,
         type SampleView,
         type VideoFrameView,
         type VideoView
@@ -106,41 +107,33 @@
     }
 
     async function loadFrames() {
-        if (loading || reachedEnd) return;
+        const collectionId = (video.frame?.sample as SampleView | undefined)?.collection_id;
+        if (loading || reachedEnd || !collectionId) return;
         loading = true;
-        const collectionId = (video.frame?.sample as SampleView).collection_id;
-        if (!collectionId) {
+        try {
+            appendFrames(await fetchFramePage(collectionId));
+        } finally {
             loading = false;
-            return;
         }
-        const res = await getAllFrames({
-            path: {
-                video_frame_collection_id: collectionId
-            },
-            query: {
-                cursor,
-                limit: BATCH_SIZE
-            },
-            body: {
-                filter: {
-                    video_id: video.sample_id
-                }
-            }
+    }
+
+    async function fetchFramePage(collectionId: string) {
+        const { data: framePage } = await getAllFrames({
+            path: { video_frame_collection_id: collectionId },
+            query: { cursor, limit: BATCH_SIZE },
+            body: { filter: { video_id: video.sample_id } }
         });
+        return framePage;
+    }
 
-        const newFrames = res?.data?.data ?? [];
-
+    function appendFrames(framePage: GetAllFramesResponse | undefined) {
+        const newFrames = framePage?.data ?? [];
         if (newFrames.length === 0) {
             reachedEnd = true;
-            loading = false;
             return;
         }
-
         frames = [...frames, ...newFrames];
-
-        cursor = res?.data?.nextCursor ?? cursor + BATCH_SIZE;
-
-        loading = false;
+        cursor = framePage?.nextCursor ?? cursor + BATCH_SIZE;
     }
 
     const caption = $derived(
@@ -175,8 +168,8 @@
         <VideoFrameAnnotationItem
             width={size}
             height={size}
-            sampleWidth={video.width}
-            sampleHeight={video.height}
+            sampleWidth={currentFrame.width}
+            sampleHeight={currentFrame.height}
             sample={currentFrame}
             showLabel={false}
         />

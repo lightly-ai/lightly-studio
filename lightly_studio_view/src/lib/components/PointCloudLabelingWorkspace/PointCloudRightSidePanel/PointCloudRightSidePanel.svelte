@@ -7,6 +7,7 @@
     import type { useUpdateCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation';
     import PointCloudAnnotationList from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationList';
     import { Segment, SegmentTags } from '$lib/components';
+    import type { EgoRange } from '$lib/components/PointCloudLabelingWorkspace/EgoRange';
 
     interface Props {
         /** Cuboid annotations to display in the list. */
@@ -65,6 +66,8 @@
         onToggleTrackVisibility?: (cuboid: CuboidAnnotation) => void;
         /** Hides or shows every cuboid of a source. */
         onToggleSourceVisibility?: (sourceId: string) => void;
+        /** Range around the ego; annotation rows show their distance while it is set. */
+        egoRange?: EgoRange | null;
     }
 
     let {
@@ -88,12 +91,13 @@
         targetSourceName,
         pendingSourceName,
         needsPick,
-        onPickSource
+        onPickSource,
+        egoRange = null
     }: Props = $props();
 </script>
 
 <div
-    class="scrollbar-thin flex h-full flex-col overflow-y-auto border-l bg-background p-3 dark:[color-scheme:dark]"
+    class="scrollbar-thin flex h-full flex-col overflow-y-auto bg-background p-3 dark:[color-scheme:dark]"
     data-testid="point-cloud-right-side-panel"
 >
     <div class="flex flex-1 flex-col">
@@ -144,6 +148,7 @@
                 {isCuboidHidden}
                 {isSourceHidden}
                 {onToggleTrackVisibility}
+                {egoRange}
                 {onToggleSourceVisibility}
             />
         </Segment>

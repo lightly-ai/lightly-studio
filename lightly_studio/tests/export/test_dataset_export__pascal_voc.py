@@ -11,6 +11,7 @@ from sqlalchemy import event
 
 from lightly_studio.core.annotation import CreatePolygon, CreateSegmentationMask
 from lightly_studio.core.image.image_dataset import ImageDataset
+from lightly_studio.database import db_manager
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
 from tests.helpers_resolvers import ImageStub, create_annotation_label, create_images
 
@@ -23,7 +24,7 @@ class TestDatasetExport:
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
-            db_session=dataset.session,
+            db_session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             images=[ImageStub(path="image0.jpg", width=3, height=2)],
         )
@@ -39,11 +40,13 @@ class TestDatasetExport:
             # The arguments are (conn, cursor, statement, parameters, context, executemany).
             statements.append(args[2])
 
-        engine = dataset.session.get_bind()
+        engine = db_manager.persistent_session().get_bind()
         event.listen(engine, "before_cursor_execute", record_statement)
         try:
             ImageDatasetExport(
-                session=dataset.session, dataset_id=dataset.dataset_id, samples=dataset.query()
+                session=db_manager.persistent_session(),
+                dataset_id=dataset.dataset_id,
+                samples=dataset.query(),
             ).to_pascalvoc_segmentation_mask(output_folder=tmp_path / "pascalvoc")
         finally:
             event.remove(engine, "before_cursor_execute", record_statement)
@@ -59,7 +62,7 @@ class TestDatasetExport:
         """Tests exporting a single-class segmentation mask to Pascal VOC format."""
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
-            db_session=dataset.session,
+            db_session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             images=[ImageStub(path="image0.jpg", width=3, height=2)],
         )
@@ -75,7 +78,9 @@ class TestDatasetExport:
 
         output_folder = tmp_path / "pascalvoc"
         ImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, samples=dataset.query()
+            session=db_manager.persistent_session(),
+            dataset_id=dataset.dataset_id,
+            samples=dataset.query(),
         ).to_pascalvoc_segmentation_mask(output_folder=output_folder)
 
         class_map_path = output_folder / "class_id_to_name.json"
@@ -96,17 +101,17 @@ class TestDatasetExport:
         """Tests Pascal VOC export with a user-defined background class."""
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
-            db_session=dataset.session,
+            db_session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             images=[ImageStub(path="image0.jpg", width=3, height=2)],
         )
         create_annotation_label(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             root_collection_id=dataset.collection_id,
             label_name="background",
         )
         create_annotation_label(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             root_collection_id=dataset.collection_id,
             label_name="dog",
         )
@@ -129,7 +134,9 @@ class TestDatasetExport:
 
         output_folder = tmp_path / "pascalvoc"
         ImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, samples=dataset.query()
+            session=db_manager.persistent_session(),
+            dataset_id=dataset.dataset_id,
+            samples=dataset.query(),
         ).to_pascalvoc_segmentation_mask(output_folder=output_folder)
 
         class_map_path = output_folder / "class_id_to_name.json"
@@ -152,7 +159,7 @@ class TestDatasetExport:
         """Later annotations determine the class of overlapping pixels."""
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
-            db_session=dataset.session,
+            db_session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             images=[ImageStub(path="image0.jpg", width=3, height=2)],
         )
@@ -175,7 +182,9 @@ class TestDatasetExport:
 
         output_folder = tmp_path / "pascalvoc"
         ImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, samples=dataset.query()
+            session=db_manager.persistent_session(),
+            dataset_id=dataset.dataset_id,
+            samples=dataset.query(),
         ).to_pascalvoc_segmentation_mask(output_folder=output_folder)
 
         class_map_path = output_folder / "class_id_to_name.json"
@@ -197,7 +206,7 @@ class TestDatasetExport:
         """Tests Pascal VOC export with two disjoint parts of the same class."""
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
-            db_session=dataset.session,
+            db_session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             images=[ImageStub(path="image0.jpg", width=3, height=2)],
         )
@@ -220,7 +229,9 @@ class TestDatasetExport:
 
         output_folder = tmp_path / "pascalvoc"
         ImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, samples=dataset.query()
+            session=db_manager.persistent_session(),
+            dataset_id=dataset.dataset_id,
+            samples=dataset.query(),
         ).to_pascalvoc_segmentation_mask(output_folder=output_folder)
 
         class_map_path = output_folder / "class_id_to_name.json"
@@ -241,7 +252,7 @@ class TestDatasetExport:
         """Tests Pascal VOC export with the same class spread across two images."""
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
-            db_session=dataset.session,
+            db_session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             images=[
                 ImageStub(path="image0.jpg", width=3, height=2),
@@ -269,7 +280,9 @@ class TestDatasetExport:
 
         output_folder = tmp_path / "pascalvoc"
         ImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, samples=dataset.query()
+            session=db_manager.persistent_session(),
+            dataset_id=dataset.dataset_id,
+            samples=dataset.query(),
         ).to_pascalvoc_segmentation_mask(output_folder=output_folder)
 
         class_map_path = output_folder / "class_id_to_name.json"
@@ -294,7 +307,7 @@ class TestDatasetExport:
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
-            db_session=dataset.session,
+            db_session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             images=[ImageStub(path="image0.jpg", width=3, height=2)],
         )
@@ -305,7 +318,9 @@ class TestDatasetExport:
 
         output_folder = tmp_path / "pascalvoc"
         ImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, samples=dataset.query()
+            session=db_manager.persistent_session(),
+            dataset_id=dataset.dataset_id,
+            samples=dataset.query(),
         ).to_pascalvoc_segmentation_mask(output_folder=output_folder)
 
         with PILImage.open(output_folder / "SegmentationClass" / "image0.png") as mask:

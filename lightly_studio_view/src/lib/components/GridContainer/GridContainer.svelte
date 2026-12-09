@@ -57,11 +57,15 @@
     const resolvedMessage = $derived.by(() => ({
         loading: message?.loading ?? DEFAULT_MESSAGE.loading,
         error: message?.error ?? DEFAULT_MESSAGE.error,
-        empty: {
-            title: message?.empty?.title ?? DEFAULT_MESSAGE.empty.title,
-            description: message?.empty?.description ?? DEFAULT_MESSAGE.empty.description
-        }
+        empty: resolveEmptyMessage(message?.empty)
     }));
+
+    function resolveEmptyMessage(empty: GridContainerMessage['empty']) {
+        return {
+            title: empty?.title ?? DEFAULT_MESSAGE.empty.title,
+            description: empty?.description ?? DEFAULT_MESSAGE.empty.description
+        };
+    }
 
     const resolvedLoader = $derived.by(() => ({
         loadMore: loader?.loadMore ?? (() => undefined),

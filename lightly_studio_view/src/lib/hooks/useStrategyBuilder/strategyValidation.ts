@@ -8,10 +8,6 @@ function isNonZeroFiniteNumber(value: number): boolean {
     return Number.isFinite(value) && value !== 0;
 }
 
-function isPositiveNumber(value: number): boolean {
-    return Number.isFinite(value) && value > 0;
-}
-
 function isTargetDistributionValid(params: {
     target_distribution_mode: ClassBalancingTargetDistributionMode;
     target_distribution: ClassBalancingTargetRow[];
@@ -22,7 +18,8 @@ function isTargetDistributionValid(params: {
     if (
         params.target_distribution.length === 0 ||
         !params.target_distribution.every(
-            (row) => row.class_name.trim().length > 0 && isPositiveNumber(row.weight)
+            (row) =>
+                row.class_name.trim().length > 0 && Number.isFinite(row.weight) && row.weight >= 0
         )
     ) {
         return false;
@@ -39,7 +36,8 @@ export function isStrategyInstanceValid(instance: StrategyInstance): boolean {
     }
 
     if (instance.type === 'deduplication') {
-        return isPositiveNumber(instance.params.stopping_condition_minimum_distance);
+        const distance = instance.params.stopping_condition_minimum_distance;
+        return Number.isFinite(distance) && distance >= 0;
     }
 
     if (instance.type === 'similarity') {

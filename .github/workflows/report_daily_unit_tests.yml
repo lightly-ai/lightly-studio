@@ -1,0 +1,28 @@
+name: Report Daily Unit Tests
+
+on:
+  workflow_run:
+    workflows: ["Unit Test"]
+    branches: [main]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  report-unit-tests:
+    name: Report daily unit test results to Slack
+    if: github.event.workflow_run.event == 'schedule'
+    runs-on: ubuntu-latest
+    environment: slack
+    steps:
+      - name: "Post unit test results to #dev-ci"
+        uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d # v4.0.0
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_ACTION_BOT_TOKEN }}
+          errors: true
+          # Slack channel ID for #dev-ci.
+          payload: |
+            channel: C0CNQKTB5KL
+            text: "Daily unit checks on `main`: *${{ github.event.workflow_run.conclusion }}* · <${{ github.event.workflow_run.html_url }}|View run>"
+            unfurl_links: false

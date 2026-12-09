@@ -5,8 +5,10 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, Depends, Path
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.annotation.object_track import (
@@ -36,6 +38,7 @@ def get_tracks(
 @tracks_router.patch(
     "/tracks/{track_id}",
     response_model=TrackWithClassNameView,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
 )
 def update_parent_track(
     session: SessionDep,
@@ -54,9 +57,9 @@ def update_parent_track(
     if track is None:
         raise NotFoundError(f"Track {track_id} not found.")
 
-    # Re-fetch the enriched view so the response includes the class name.
-    tracks = object_track_resolver.get_all_with_class_name_by_dataset_id(
-        session=session,
-        dataset_id=dataset_id,
+    track_view = object_track_resolver.get_with_class_name_by_id(
+        session=session, object_track_id=track.object_track_id
     )
-    return next(t for t in tracks if t.object_track_id == track.object_track_id)
+    if track_view is None:
+        raise NotFoundError(f"Track {track_id} not found.")
+    return track_view

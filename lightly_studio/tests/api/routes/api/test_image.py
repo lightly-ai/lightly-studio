@@ -322,6 +322,28 @@ def test_read_images__query_expr_nonexistent_field(
     assert data["error"] == "Unknown string field: invalid.invalid"
 
 
+def test_read_images__query_expr_annotation_field_outside_annotation_query(
+    test_client: TestClient,
+    db_session: Session,
+) -> None:
+    collection = create_collection(session=db_session)
+    query_expr = {
+        "match_expr": {
+            "type": "integer_expr",
+            "field": {"table": "polygon", "name": "width"},
+            "operator": ">",
+            "value": 20,
+        },
+    }
+    response = test_client.post(
+        f"/api/collections/{collection.collection_id}/images/list",
+        json={"filters": {"sample_filter": {"query_expr": query_expr}}},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json()["error"] == "The field polygon.width requires its annotation query."
+
+
 def test_read_images__query_expr_wrong_context(
     test_client: TestClient,
     db_session: Session,

@@ -8,6 +8,7 @@ import '@testing-library/jest-dom';
 import { APP_ROUTES } from '$lib/routes';
 import type { PanelType } from '$lib/hooks/useGlobalStorage';
 import {
+    setAnnotationSourceDataset,
     useImageAnnotationCounts,
     useImageAnnotationCountsBySampleTags,
     useMcapSequenceAnnotationCounts,
@@ -18,11 +19,18 @@ import { useAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotat
 import { EMPTY_PLOT_SELECTION } from '$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection';
 import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
 import { useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
+import { useSelectAll } from '$lib/hooks/useSelectAll/useSelectAll';
 import { SampleType } from '$lib/api/lightly_studio_local';
 import type { LayoutLoadResult } from './+layout';
 import LayoutWorkspaceTestWrapper from './LayoutWorkspaceTestWrapper.test.svelte';
 
-vi.mock('$app/environment', () => ({ browser: false }));
+// Tests that need the window listeners of the layout set `isBrowser` to true.
+const environment = vi.hoisted(() => ({ isBrowser: false }));
+vi.mock('$app/environment', () => ({
+    get browser() {
+        return environment.isBrowser;
+    }
+}));
 vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn() }));
 
 vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
@@ -56,6 +64,9 @@ vi.mock('$lib/components', async () => {
     const { default: Stub } = await import('./LayoutStub.test.svelte');
     // The footer text is asserted in the tests, so it renders for real.
     const { default: Footer } = await import('$lib/components/Footer/Footer.svelte');
+    // The filter panel buttons render inside the title bar, so it renders for real.
+    const { default: PanelTitleBar } =
+        await import('$lib/components/PanelTitleBar/PanelTitleBar.svelte');
     return {
         Button: Stub,
         CombinedMetadataDimensionsFilters: Stub,
@@ -63,6 +74,7 @@ vi.mock('$lib/components', async () => {
         Footer,
         LabelsMenu: Stub,
         Onboarding: Stub,
+        PanelTitleBar,
         SelectionPill: Stub,
         ShowFiltersButton: Stub,
         TagsMenu: Stub,
@@ -158,6 +170,7 @@ vi.mock('$lib/hooks/useImageFilters/useImageFilters', () => ({
         imageFilter: writable(null),
         filterParams: writable(null),
         imageQueryExpression: writable(null),
+        imageSortBy: writable(null),
         updateQueryExpr: vi.fn()
     }))
 }));
@@ -178,6 +191,7 @@ vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilte
 }));
 // The panels also import these hooks through the barrel, so reuse their mocks from above.
 vi.mock('$lib/hooks', async () => ({
+    ...(await import('$lib/hooks/useGlobalStorage')),
     ...(await import('$lib/hooks/useMetadataFilters/useMetadataFilters.js')),
     ...(await import('$lib/hooks/useVideoFilters/useVideoFilters')),
     ...(await import('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter')),
@@ -202,9 +216,11 @@ vi.mock('$lib/hooks', async () => ({
     })),
     usePostHog: vi.fn(() => ({ trackEvent: vi.fn() })),
     useFeatureFlags: vi.fn(() => ({ featureFlags: writable([]), ready: Promise.resolve() })),
+    useInvalidateAnnotationGridQueries: () => vi.fn(),
     useTrackSampleInspected: vi.fn(),
     useSeedAnnotationSourceFilter: vi.fn(),
     setAnnotationClasses: vi.fn(),
+    setAnnotationSourceDataset: vi.fn(),
     useUnannotatedSampleCount: vi.fn(() => ({ data: undefined })),
     useUnannotatedSamplesFilter: vi.fn(() => ({ scopeToCollection: vi.fn() })),
     useImageAnnotationCountsBySampleTags: vi.fn(() => ({
@@ -275,6 +291,7 @@ function setPageRoute(routeId: string | null): void {
 
 beforeEach(() => {
     vi.clearAllMocks();
+    environment.isBrowser = false;
 
     mockActivePanel = writable<PanelType>('none');
     mockFilterPanelCollapsed = writable(false);
@@ -431,6 +448,48 @@ describe('mcap-sequences annotation counts', () => {
     });
 });
 
+describe('mcap-sequences select all', () => {
+    it('uses the mcap_sequences grid', async () => {
+        setPageRoute(APP_ROUTES.mcapSequences);
+
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        expect(defaultProps.data.globalStorage.setLastGridType).toHaveBeenCalledWith(
+            'mcap_sequences'
+        );
+    });
+
+    it('selects all sequences on Ctrl+A', async () => {
+        environment.isBrowser = true;
+        setPageRoute(APP_ROUTES.mcapSequences);
+
+        const { unmount } = render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true }));
+
+        expect(useSelectAll).toHaveBeenLastCalledWith('test-collection-id', 'mcap_sequences');
+        const { handleSelectAll } = vi.mocked(useSelectAll).mock.results.at(-1)!.value;
+        expect(handleSelectAll).toHaveBeenCalledOnce();
+        unmount();
+    });
+
+    it('does not select all on Ctrl+A on a route without select all', async () => {
+        environment.isBrowser = true;
+        setPageRoute(APP_ROUTES.groups);
+
+        const { unmount } = render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true }));
+
+        const selectAllCalls = vi
+            .mocked(useSelectAll)
+            .mock.results.flatMap((result) => result.value.handleSelectAll.mock.calls);
+        expect(selectAllCalls).toEqual([]);
+        unmount();
+    });
+});
+
 const defaultProps = {
     data: {
         collection: {
@@ -451,6 +510,27 @@ const defaultProps = {
 };
 
 // Collection-grid workspace rendering
+
+describe('annotation source colors', () => {
+    it('loads the source colors of the dataset of the collection', async () => {
+        setPageRoute(APP_ROUTES.images);
+        render(LayoutWorkspaceTestWrapper, {
+            props: {
+                data: {
+                    ...defaultProps.data,
+                    // Not the route's dataset_id param: the effect must use the collection.
+                    collection: {
+                        ...defaultProps.data.collection,
+                        dataset_id: 'collection-dataset-id'
+                    }
+                }
+            }
+        });
+        await tick();
+
+        expect(setAnnotationSourceDataset).toHaveBeenCalledWith('collection-dataset-id');
+    });
+});
 
 describe('+layout.svelte collection-grid workspace', () => {
     it('shows the caption count in the footer on the captions route', async () => {
@@ -652,6 +732,14 @@ describe('right panel – main content stability', () => {
 
         expect(screen.getByTestId('layout-test-child')).toBeInTheDocument();
         expect(screen.queryByTestId('pane-group-layout')).not.toBeInTheDocument();
+    });
+
+    it('opens the sampling wizard alongside the image grid', async () => {
+        setPageRoute(APP_ROUTES.images);
+        mockActivePanel.set('sampling');
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        expect(await screen.findByRole('region', { name: 'Sampling wizard' })).toBeInTheDocument();
+        expect(screen.getByTestId('layout-test-child')).toBeInTheDocument();
     });
 
     it('child content is still present after opening an evaluationRuns panel', async () => {

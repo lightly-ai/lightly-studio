@@ -9,7 +9,7 @@ import tempfile
 from collections.abc import Generator
 from datetime import datetime, timezone
 from pathlib import Path as PathlibPath
-from typing import Annotated
+from typing import Annotated, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Path
@@ -17,8 +17,10 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, StringConstraints
 from sqlmodel import Field, Session
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api import collection as collection_api
-from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
+from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.mcap import annotation_mcap
 from lightly_studio.core.video.video_sample import VideoSample
 from lightly_studio.database.db_manager import SessionDep
@@ -30,6 +32,7 @@ from lightly_studio.export import (
 )
 from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.models.export_format import ExportFormat
+from lightly_studio.models.sample_query import VideoSampleRecord
 from lightly_studio.resolvers import (
     collection_resolver,
     export_job_resolver,
@@ -40,12 +43,16 @@ from lightly_studio.resolvers.mcap_group_sequence_resolver.mcap_sequence_filter 
     McapSequenceFilter,
 )
 from lightly_studio.resolvers.video_resolver.video_filter import VideoFilter
+from lightly_studio.services.sample_services import dataset_query_service, sample_records
+from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
 
 export_router = APIRouter(prefix="/collections/{collection_id}", tags=["export"])
 _STREAM_CHUNK_SIZE_BYTES = 64 * 1024
 _SCENE_UPDATE_DIR_NAME = "scene_update_mcaps"
 # An `s3://` URI with a bucket, e.g. `s3://bucket` or `s3://bucket/prefix`.
 _S3_URI_PATTERN = re.compile(r"^s3://[^/]+")
+# The SceneUpdate files keep the recording's file name, unless the user adds a suffix.
+_SCENE_UPDATE_DEFAULT_SUFFIX = "_labeled"
 logger = logging.getLogger(__name__)
 
 
@@ -106,7 +113,7 @@ class ExportSceneUpdatePrepareBody(ExportSceneUpdateScopeBody):
     # Only file name characters, so the suffix cannot add a folder to the file name. An empty
     # suffix keeps the recording's file name.
     suffix: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.-]*$")] = (
-        annotation_mcap.DEFAULT_ANNOTATION_MCAP_SUFFIX
+        _SCENE_UPDATE_DEFAULT_SUFFIX
     )
     """Inserted before the `.mcap` extension of each recording's file name."""
 
@@ -114,7 +121,12 @@ class ExportSceneUpdatePrepareBody(ExportSceneUpdateScopeBody):
 class ExportSceneUpdateWriteBody(ExportSceneUpdatePrepareBody):
     """Request body for the SceneUpdate write endpoint."""
 
-    output_uri: str
+    output_uri: str | None = None
+    """The `s3://` prefix to write all files into.
+
+    With no prefix, each file mirrors its recording's path in the `labels` folder of the
+    same bucket: `s3://bucket/recordings/run_1/foo.mcap` gives `s3://bucket/labels/run_1/`.
+    """
 
 
 class AnnotationCollectionOption(BaseModel):
@@ -210,18 +222,16 @@ def export_collection_youtube_vis_prepare(
     if collection.sample_type != SampleType.VIDEO:
         raise ValueError("YouTube-VIS export is only supported for video collections.")
 
-    dataset_query = DatasetQuery(dataset=collection, session=session, sample_class=VideoSample)
-    if body.video_filter is not None:
-        dataset_query.filter_by_sample_ids(
-            body.video_filter.build_sample_ids_query(collection.collection_id)
-        )
+    samples = _video_samples(
+        session=session, collection_id=collection.collection_id, filters=body.video_filter
+    )
 
     temp_dir = PathlibPath(tempfile.mkdtemp())
     output_path = temp_dir / "youtube_vis_segmentation_mask_export.json"
     try:
         video_dataset_export.to_youtube_vis_segmentation_mask(
             session=session,
-            samples=dataset_query,
+            samples=samples,
             output_json=output_path,
         )
         export = export_job_resolver.create(
@@ -245,7 +255,7 @@ def export_collection_annotations_prepare(
     body: ExportAnnotationsPrepareBody,
 ) -> ExportKeyResponse:
     """Generate the annotations export and persist its path."""
-    if body.export_format == ExportFormat.YOUTUBE_VIS_SEGMENTATION:
+    if body.export_format in (ExportFormat.YOUTUBE_VIS_SEGMENTATION, ExportFormat.CAPTION_COCO):
         raise HTTPException(
             status_code=400,
             detail=(
@@ -307,7 +317,7 @@ def export_collection_scene_update_options(
             )
         ],
         topic=annotation_mcap.DEFAULT_SCENE_UPDATE_TOPIC,
-        suffix=annotation_mcap.DEFAULT_ANNOTATION_MCAP_SUFFIX,
+        suffix=_SCENE_UPDATE_DEFAULT_SUFFIX,
     )
 
 
@@ -353,7 +363,10 @@ def export_collection_scene_update_prepare(
     return ExportKeyResponse(export_key=export.export_key)
 
 
-@export_router.post("/export/scene-update/write")
+@export_router.post(
+    "/export/scene-update/write",
+    dependencies=[Depends(authorization.require(action=Action.EXPORT_WRITE))],
+)
 def export_collection_scene_update_write(
     collection: Annotated[
         CollectionTable,
@@ -363,8 +376,8 @@ def export_collection_scene_update_write(
     session: SessionDep,
     body: ExportSceneUpdateWriteBody,
 ) -> ExportSceneUpdateWriteResponse:
-    """Write the SceneUpdate annotation files to an `s3://` prefix."""
-    if _S3_URI_PATTERN.match(body.output_uri) is None:
+    """Write the SceneUpdate annotation files to an `s3://` prefix or to the recordings' paths."""
+    if body.output_uri is not None and _S3_URI_PATTERN.match(body.output_uri) is None:
         raise ExportError(
             "The output location must be an S3 URI with a bucket, e.g. 's3://bucket'."
         )
@@ -373,6 +386,15 @@ def export_collection_scene_update_write(
         session=session,
         collection=collection,
         annotation_collection_id=body.annotation_collection_id,
+    )
+    # Found before the files are written, so a recording outside a `recordings` folder
+    # fails fast.
+    label_uris = (
+        mcap_scene_update_export.label_uris(
+            session=session, sequence_ids=sequence_ids, suffix=body.suffix
+        )
+        if body.output_uri is None
+        else []
     )
     temp_dir = PathlibPath(tempfile.mkdtemp())
     try:
@@ -385,7 +407,13 @@ def export_collection_scene_update_write(
             topic=body.topic,
             suffix=body.suffix,
         )
-        uris = mcap_scene_update_export.upload(local_paths=paths, output_dir=body.output_uri)
+        if body.output_uri is None:
+            mcap_scene_update_export.upload_to_destinations(
+                local_paths=paths, destinations=label_uris
+            )
+            uris = label_uris
+        else:
+            uris = mcap_scene_update_export.upload(local_paths=paths, output_dir=body.output_uri)
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
     return ExportSceneUpdateWriteResponse(uris=uris)
@@ -402,11 +430,9 @@ def export_collection_captions_prepare(
     body: ExportCaptionsPrepareBody,
 ) -> ExportKeyResponse:
     """Generate the captions export and persist its path."""
-    dataset_query = DatasetQuery(dataset=collection, session=session)
-    if body.image_filter is not None:
-        dataset_query.filter_by_sample_ids(
-            body.image_filter.build_sample_ids_query(collection.collection_id)
-        )
+    samples = _image_samples(
+        session=session, collection_id=collection.collection_id, filters=body.image_filter
+    )
 
     temp_dir = PathlibPath(tempfile.mkdtemp())
     output_path = temp_dir / "coco_captions_export.json"
@@ -414,7 +440,7 @@ def export_collection_captions_prepare(
         image_dataset_export.ImageDatasetExport(
             session=session,
             dataset_id=collection.dataset_id,
-            samples=dataset_query,
+            samples=samples,
         ).to_coco_captions(output_json=output_path)
         export = export_job_resolver.create(
             session=session, collection_id=collection.collection_id, export_path=str(output_path)
@@ -575,30 +601,45 @@ def _annotations_exporter(
 ) -> image_dataset_export.ImageDatasetExport | video_dataset_export.VideoDatasetExport:
     """Create the annotations exporter and apply the collection's active filter."""
     if collection.sample_type == SampleType.VIDEO:
-        video_query = DatasetQuery(
-            dataset=collection,
-            session=session,
-            sample_class=VideoSample,
-        )
-        if video_filter is not None:
-            video_query.filter_by_sample_ids(
-                video_filter.build_sample_ids_query(collection.collection_id)
-            )
         return video_dataset_export.VideoDatasetExport(
             session=session,
-            samples=video_query,
-        )
-
-    image_query = DatasetQuery(dataset=collection, session=session)
-    if image_filter is not None:
-        image_query.filter_by_sample_ids(
-            image_filter.build_sample_ids_query(collection.collection_id)
+            samples=_video_samples(
+                session=session, collection_id=collection.collection_id, filters=video_filter
+            ),
         )
     return image_dataset_export.ImageDatasetExport(
         session=session,
         dataset_id=collection.dataset_id,
-        samples=image_query,
+        samples=_image_samples(
+            session=session, collection_id=collection.collection_id, filters=image_filter
+        ),
     )
+
+
+def _image_samples(
+    session: Session, collection_id: UUID, filters: ImageFilter | None
+) -> list[ImageSample]:
+    sample_ids = (
+        None if filters is None else filters.build_sample_ids_query(collection_id=collection_id)
+    )
+    images = dataset_query_service.get_images(
+        session=session, collection_id=collection_id, query=SqlSampleQuery(sample_ids=sample_ids)
+    )
+    records = sample_records.to_image_records(session=session, rows=images, include=[])
+    return [ImageSample(record=record) for record in records]
+
+
+def _video_samples(
+    session: Session, collection_id: UUID, filters: VideoFilter | None
+) -> list[VideoSample]:
+    sample_ids = (
+        None if filters is None else filters.build_sample_ids_query(collection_id=collection_id)
+    )
+    videos = dataset_query_service.get_videos(
+        session=session, collection_id=collection_id, query=SqlSampleQuery(sample_ids=sample_ids)
+    )
+    records = sample_records.to_records(session=session, rows=videos, include=[])
+    return [VideoSample(record=cast(VideoSampleRecord, record)) for record in records]
 
 
 def _stream_file_and_cleanup(

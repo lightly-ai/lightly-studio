@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Input } from '$lib/components/ui/input';
     import { untrack } from 'svelte';
+    import NumericRangeEndpoint from './NumericRangeEndpoint.svelte';
 
     interface Props {
         label: string;
@@ -33,70 +33,53 @@
         untrack(() => reset(acknowledged));
     });
 
-    const validate = (index: number, range: number[]): string => {
+    const applyDraft = (index: number, range: number[]) => {
         const number = drafts[index].trim() ? Number(drafts[index]) : NaN;
         const min = index === 0 ? bound.min : range[0];
         const max = index === 0 ? range[1] : bound.max;
         if (!Number.isFinite(number) || (integer && !Number.isInteger(number))) {
-            return `Enter a ${integer ? 'whole number' : 'value'} between ${min} and ${max}.`;
+            errors[index] =
+                `Enter a ${integer ? 'whole number' : 'value'} between ${min} and ${max}.`;
+            return;
         }
-        return number < min || number > max ? `Enter a value between ${min} and ${max}.` : '';
+        const clamped = Math.min(bound.max, Math.max(bound.min, number));
+        if (clamped < min || clamped > max) {
+            errors[index] = `Enter a value between ${min} and ${max}.`;
+            return;
+        }
+        errors[index] = '';
+        dirty[index] = false;
+        drafts[index] = String(clamped);
+        range[index] = clamped;
     };
 
     const commit = (index: number) => {
         if (!dirty[index]) return;
-        const range = pending ?? [value.min, value.max];
-        errors[index] = validate(index, range);
-        if (errors[index]) return;
-        const number = Number(drafts[index]);
-        dirty[index] = false;
-        if (number === range[index]) return;
-        drafts[index] = String(number);
-        pending = range.map((n, i) => (i === index ? number : n));
+        const current = pending ?? [value.min, value.max];
+        const range = [...current];
+        applyDraft(index, range);
+        if (range[index] === current[index]) return;
         const other = 1 - index;
-        if (errors[other]) {
-            errors[other] = validate(other, pending);
-            if (!errors[other]) {
-                pending[other] = Number(drafts[other]);
-                drafts[other] = String(pending[other]);
-                dirty[other] = false;
-            }
-        }
-        onValueCommit(pending);
-    };
-
-    const handleKeyDown = (event: KeyboardEvent, index: number) => {
-        if (event.isComposing) return;
-        if (event.key !== 'Enter' && event.key !== 'Escape') return;
-        event.preventDefault();
-        event.stopPropagation();
-        if (event.key === 'Escape') reset();
-        else commit(index);
+        if (errors[other]) applyDraft(other, range);
+        pending = range;
+        onValueCommit(range);
     };
 </script>
 
 <div class="grid grid-cols-2 gap-x-2 gap-y-1">
     {#each ['Min', 'Max'] as endpoint, index}
-        <div class="min-w-0 flex-1">
-            <label for="{id}-{index}" class="text-xs text-diffuse-foreground">{endpoint}</label>
-            <div class="flex items-center gap-1">
-                <Input
-                    id="{id}-{index}"
-                    type="text"
-                    inputmode={integer ? 'numeric' : 'decimal'}
-                    aria-label="{label} {index === 0 ? 'minimum' : 'maximum'}"
-                    aria-invalid={!!errors[index]}
-                    aria-describedby={errors[index] ? `${id}-${index}-error` : undefined}
-                    class="h-8 px-2"
-                    wrapperClass="min-w-0 flex-1"
-                    bind:value={drafts[index]}
-                    oninput={() => (dirty[index] = true)}
-                    onblur={() => commit(index)}
-                    onkeydown={(event) => handleKeyDown(event, index)}
-                />
-                {#if unit}<span class="text-xs text-diffuse-foreground">{unit}</span>{/if}
-            </div>
-        </div>
+        <NumericRangeEndpoint
+            id="{id}-{index}"
+            {label}
+            {endpoint}
+            {integer}
+            {unit}
+            bind:draft={drafts[index]}
+            bind:dirty={dirty[index]}
+            invalid={!!errors[index]}
+            onCommit={() => commit(index)}
+            onCancel={() => reset()}
+        />
     {/each}
     {#each errors as error, index}
         {#if error}

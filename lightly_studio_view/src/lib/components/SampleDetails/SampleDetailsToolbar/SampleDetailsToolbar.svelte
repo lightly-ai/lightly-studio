@@ -16,11 +16,11 @@
     import Bot from '@lucide/svelte/icons/bot';
     import Layers3 from '@lucide/svelte/icons/layers-3';
     import ScanEye from '@lucide/svelte/icons/scan-eye';
+    import Pentagon from '@lucide/svelte/icons/pentagon';
     import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
     import { VectorSquareIcon } from '$lib/components/VectorSquareIcon';
     import { useAssistedLabelingStatus } from '$lib/hooks/useAssistedLabelingStatus';
-    import { isAssistedLabelingView, useLabelingModels } from '$lib/hooks';
-    import { page } from '$app/state';
+    import { useLabelingModels } from '$lib/hooks';
 
     import { getSlicEngine } from '@lightly-ai/slic';
 
@@ -40,11 +40,16 @@
     });
 
     const {
+        collectionId,
         showSegmentationTool = true,
-        isPending = false
+        isPending = false,
+        isPolygonSelected = false
     }: {
+        collectionId: string;
         showSegmentationTool?: boolean;
         isPending?: boolean;
+        /** Whether the selected annotation is a polygon, which the Polygon tool keeps. */
+        isPolygonSelected?: boolean;
     } = $props();
 
     const { settingsStore } = useSettings();
@@ -67,13 +72,11 @@
     } = useSampleDetailsToolbarContext();
 
     const assistedLabelingStatus = useAssistedLabelingStatus();
-    const isOnAssistedLabelingView = $derived(
-        isAssistedLabelingView({
-            isOnAnnotationDetailsView: annotationLabelContext.isOnAnnotationDetailsView,
-            routeId: page.route.id
-        })
-    );
-    const labelingModels = useLabelingModels(() => isOnAssistedLabelingView);
+    const isOnAssistedLabelingView = $derived(!annotationLabelContext.isOnAnnotationDetailsView);
+    const labelingModels = useLabelingModels(() => ({
+        collectionId,
+        enabled: isOnAssistedLabelingView
+    }));
     const showAssistedLabelingTools = $derived(
         isOnAssistedLabelingView && assistedLabelingStatus.disabledReason === null
     );
@@ -88,6 +91,7 @@
     );
     const CREATE_TOOLS: ToolbarStatus[] = [
         'bounding-box',
+        'polygon',
         'brush',
         'slic',
         'smart-select',
@@ -116,6 +120,15 @@
             label: 'Bounding Box Tool',
             icon: VectorSquareIcon,
             shortcut: $settingsStore.key_toolbar_bounding_box,
+            action: 'draw',
+            visible: !annotationLabelContext.isOnAnnotationDetailsView,
+            disabledReason: createToolDisabledReason
+        },
+        {
+            id: 'polygon',
+            label: 'Polygon tool',
+            icon: Pentagon,
+            shortcut: $settingsStore.key_toolbar_polygon,
             action: 'draw',
             visible: !annotationLabelContext.isOnAnnotationDetailsView,
             disabledReason: createToolDisabledReason
@@ -201,7 +214,20 @@
         setIsErasing(false);
     };
 
-    const applyDrawingTool = (status: 'bounding-box' | 'brush' | 'slic') => {
+    type DrawingToolStatus = 'bounding-box' | 'brush' | 'slic';
+
+    const isDrawingToolStatus = (status: ToolbarStatus): status is DrawingToolStatus =>
+        status === 'bounding-box' || status === 'brush' || status === 'slic';
+
+    const keepsSelectionOnCursor = (isPanEndToCursor: boolean) =>
+        annotationLabelContext.isOnAnnotationDetailsView || isPanEndToCursor;
+
+    const applyCursorTool = () => {
+        resetDrawing();
+        setBrushMode('brush');
+    };
+
+    const applyDrawingTool = (status: DrawingToolStatus) => {
         setLastCreatedAnnotationId(null);
         if (status === 'brush') {
             setAnnotationType(AnnotationType.SEGMENTATION_MASK);
@@ -222,14 +248,20 @@
         if (CREATE_TOOLS.includes(sampleDetailsToolbarContext.status)) setStatus('cursor');
     });
 
+    // The status that the effect saw last, and the status before the last change to 'drag'.
+    let previousStatus: ToolbarStatus | undefined;
+    let statusBeforeDrag: ToolbarStatus | undefined;
+
     $effect(() => {
         const { status } = sampleDetailsToolbarContext;
-        // Reset annotation label and type when switching to cursor tool
+        // A pan between two uses of the selection tool keeps the selection.
+        const isPanEndToCursor = previousStatus === 'drag' && statusBeforeDrag === 'cursor';
+        if (status === 'drag' && previousStatus !== 'drag') statusBeforeDrag = previousStatus;
+        previousStatus = status;
         if (status === 'cursor') {
-            if (!annotationLabelContext.isOnAnnotationDetailsView) setAnnotationId(null);
-            resetDrawing();
-            setBrushMode('brush');
-        } else if (status === 'bounding-box' || status === 'brush' || status === 'slic') {
+            if (!keepsSelectionOnCursor(isPanEndToCursor)) setAnnotationId(null);
+            applyCursorTool();
+        } else if (isDrawingToolStatus(status)) {
             applyDrawingTool(status);
         } else if (status === 'drag') {
             setAnnotationType(null);
@@ -244,6 +276,13 @@
         setStatus('bounding-box');
         setAnnotationType(AnnotationType.OBJECT_DETECTION);
         setAnnotationId(null);
+        setLastCreatedAnnotationId(null);
+    };
+
+    const activatePolygon = () => {
+        setStatus('polygon');
+        setAnnotationType(AnnotationType.POLYGON);
+        if (!isPolygonSelected) setAnnotationId(null);
         setLastCreatedAnnotationId(null);
     };
 
@@ -290,6 +329,9 @@
                 break;
             case 'bounding-box':
                 activateBoundingBox();
+                break;
+            case 'polygon':
+                activatePolygon();
                 break;
             case 'brush':
                 activateBrush();

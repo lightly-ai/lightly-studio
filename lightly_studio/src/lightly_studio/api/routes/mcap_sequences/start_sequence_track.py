@@ -5,9 +5,11 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.annotation.object_track import ObjectTrackView
@@ -22,7 +24,11 @@ class StartSequenceTrackInput(BaseModel):
     annotation_id: UUID
 
 
-@start_sequence_track_router.post("/tracks", response_model=ObjectTrackView)
+@start_sequence_track_router.post(
+    "/tracks",
+    response_model=ObjectTrackView,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
+)
 def start_sequence_track(
     session: SessionDep,
     dataset_id: Annotated[UUID, Path(title="Dataset ID")],

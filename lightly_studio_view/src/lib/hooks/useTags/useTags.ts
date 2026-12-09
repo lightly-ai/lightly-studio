@@ -46,6 +46,7 @@ export function useTags(options: UseTagsOptions): UseTagsReturn {
         isLoading.set(true);
         currentLoadPromise = readAllTags(collection_id)
             .then((allTags) => {
+                error.set(null);
                 const validTagIds = allTags.map((tag) => tag.tag_id);
 
                 // Store tags by collection_id to prevent preloading from overwriting other collections' tags

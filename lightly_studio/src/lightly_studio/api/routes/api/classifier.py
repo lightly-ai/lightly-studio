@@ -6,10 +6,12 @@ import io
 from pathlib import Path
 from uuid import UUID
 
-from fastapi import APIRouter, UploadFile
+from fastapi import APIRouter, Depends, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.few_shot_classifier.classifier_manager import (
     ClassifierManagerProvider,
@@ -108,6 +110,7 @@ def sample_history(
 
 @classifier_router.post(
     "/classifiers/{classifier_id}/commit_temp_classifier",
+    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_WRITE))],
 )
 def commit_temp_classifier(
     classifier_id: UUID,
@@ -126,6 +129,7 @@ def commit_temp_classifier(
 
 @classifier_router.delete(
     "/classifiers/{classifier_id}/drop_temp_classifier",
+    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_WRITE))],
 )
 def drop_temp_classifier(
     classifier_id: UUID,
@@ -189,6 +193,7 @@ class LoadClassifierResponse(BaseModel):
 
 @classifier_router.post(
     "/classifiers/load_classifier_from_file",
+    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_WRITE))],
 )
 def load_classifier_from_file(
     request: LoadClassifierRequest,
@@ -214,6 +219,7 @@ def load_classifier_from_file(
 
 @classifier_router.post(
     "/classifiers/load_classifier_from_buffer",
+    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_WRITE))],
 )
 def load_classifier_from_buffer(
     file: UploadFile,
@@ -244,6 +250,7 @@ def load_classifier_from_buffer(
 
 @classifier_router.post(
     "/classifiers/{classifier_id}/train_classifier",
+    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_WRITE))],
 )
 def train_classifier(
     classifier_id: UUID,
@@ -270,6 +277,7 @@ class UpdateAnnotationsRequest(BaseModel):
 
 @classifier_router.post(
     "/classifiers/{classifier_id}/update_annotations",
+    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_WRITE))],
 )
 def update_classifiers_annotations(
     classifier_id: UUID,
@@ -307,7 +315,10 @@ class CreateClassifierResponse(BaseModel):
     classifier_id: str
 
 
-@classifier_router.post("/classifiers/create")
+@classifier_router.post(
+    "/classifiers/create",
+    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_WRITE))],
+)
 def create_classifier(
     request: CreateClassifierRequest, session: SessionDep
 ) -> CreateClassifierResponse:
@@ -357,6 +368,7 @@ def get_all_classifiers(collection_id: UUID) -> GetAllClassifiersResponse:
 
 @classifier_router.post(
     "/classifiers/{classifier_id}/run_on_collection/{collection_id}",
+    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_WRITE))],
 )
 def run_classifier_route(
     classifier_id: UUID,
