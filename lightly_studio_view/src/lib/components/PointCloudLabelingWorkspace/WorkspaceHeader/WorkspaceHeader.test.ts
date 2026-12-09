@@ -3,7 +3,13 @@ import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import Camera from '@lucide/svelte/icons/camera';
 import Grid2x2 from '@lucide/svelte/icons/grid-2x2';
+import type { SlotRegistry } from '$lib/extensions';
+import { registry } from '$lib/extensions/registry';
+import FakeSlotWrapper from '$lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
+import { fakeSlotWrapper } from '$lib/extensions/ExtensionSlot/fakeSlotWrapper.svelte';
 import WorkspaceHeader from './WorkspaceHeader.svelte';
+
+vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
 
 const toggles = [
     { id: 'orthographic', label: 'Orthographic views', icon: Grid2x2, isActive: false },
@@ -53,5 +59,20 @@ describe('WorkspaceHeader layout toggles', () => {
         });
 
         expect(screen.queryByRole('group', { name: 'Workspace layout' })).toBeNull();
+    });
+});
+
+describe('WorkspaceHeader breadcrumb slot', () => {
+    it('lets a registered breadcrumb component replace the breadcrumb', () => {
+        registry['sample.details.breadcrumb'] = FakeSlotWrapper;
+        fakeSlotWrapper.rendersFallback = false;
+        render(WorkspaceHeader, {
+            sequenceId: 'seq',
+            isFullscreen: false,
+            onToggleFullscreen: vi.fn()
+        });
+
+        expect(screen.getByTestId('fake-slot-wrapper')).toHaveTextContent('seq');
+        expect(screen.queryByTestId('workspace-breadcrumb')).not.toBeInTheDocument();
     });
 });
