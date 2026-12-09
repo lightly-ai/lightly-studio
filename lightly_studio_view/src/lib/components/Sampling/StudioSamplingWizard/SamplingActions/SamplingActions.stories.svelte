@@ -18,42 +18,46 @@
     }
     const filtered = previewArgs('story-filtered-preview');
 
+    function mockSamplingRequests(collectionId: string) {
+        const collection = '/api/collections/' + collectionId;
+        let failAssignment = collectionId === retryCollection;
+        const id = client.interceptors.request.use((request, options) => {
+            const path = new URL(request.url).pathname;
+            if (path === collection + '/tags') {
+                options.fetch = async () =>
+                    Response.json(request.method === 'POST' ? { tag_id: 'batch' } : []);
+            }
+            if (path === collection + '/tags/batch/add/samples') {
+                options.fetch = async () => {
+                    await new Promise((resolve) => setTimeout(resolve, ASSIGNMENT_LATENCY_MS));
+                    if (!failAssignment) return Response.json(true);
+                    failAssignment = false;
+                    return Response.json(
+                        { detail: 'Assignment unavailable' },
+                        { status: SERVICE_UNAVAILABLE }
+                    );
+                };
+            }
+            if (path === collection + '/images/list')
+                options.fetch = async () => Response.json({ data: [], total_count: 1 });
+            if (path === '/api/features') options.fetch = async () => Response.json([]);
+            if (path === '/api/analytics/config') options.fetch = async () => Response.json(null);
+            return request;
+        });
+        return () => client.interceptors.request.eject(id);
+    }
+
     const { Story } = defineMeta({
         title: 'Components/Sampling/SamplingActions',
         component: SamplingActions,
         args: { preview: { run: fn(), disabled: false, busy: false } },
         beforeEach: ({ args }) => {
             const collectionId = args.viewParams.collection_id;
-            const collection = '/api/collections/' + collectionId;
-            let failAssignment = collectionId === retryCollection;
             const { setAllSelectedSampleIds } = useGlobalStorage();
             setAllSelectedSampleIds(collectionId, new Set(args.result?.ids));
-            const id = client.interceptors.request.use((request, options) => {
-                const path = new URL(request.url).pathname;
-                if (path === collection + '/tags') {
-                    options.fetch = async () =>
-                        Response.json(request.method === 'POST' ? { tag_id: 'batch' } : []);
-                }
-                if (path === collection + '/tags/batch/add/samples') {
-                    options.fetch = async () => {
-                        await new Promise((resolve) => setTimeout(resolve, ASSIGNMENT_LATENCY_MS));
-                        if (!failAssignment) return Response.json(true);
-                        failAssignment = false;
-                        return Response.json(
-                            { detail: 'Assignment unavailable' },
-                            { status: SERVICE_UNAVAILABLE }
-                        );
-                    };
-                }
-                if (path === collection + '/images/list')
-                    options.fetch = async () => Response.json({ data: [], total_count: 1 });
-                if (path === '/api/features') options.fetch = async () => Response.json([]);
-                if (path === '/api/analytics/config')
-                    options.fetch = async () => Response.json(null);
-                return request;
-            });
+            const removeMocks = mockSamplingRequests(collectionId);
             return () => {
-                client.interceptors.request.eject(id);
+                removeMocks();
                 setAllSelectedSampleIds(collectionId, new Set());
             };
         }
