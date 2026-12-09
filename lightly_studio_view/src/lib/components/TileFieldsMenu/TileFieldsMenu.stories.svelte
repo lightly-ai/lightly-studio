@@ -1,4 +1,4 @@
-<script module>
+<script module lang="ts">
     import { defineMeta } from '@storybook/addon-svelte-csf';
     import TileFieldsMenu from './TileFieldsMenu.svelte';
     import {
@@ -11,10 +11,7 @@
         title: 'Components/TileFieldsMenu',
         component: TileFieldsMenu,
         tags: ['autodocs'],
-        parameters: { layout: 'centered' },
-        argTypes: {
-            compact: { control: 'boolean' }
-        }
+        parameters: { layout: 'centered' }
     });
 
     const shortImageGrid = {
@@ -26,8 +23,7 @@
         })
     };
 
-    // Enough rows to show the search.
-    const longImageGrid = {
+    const searchableImageGrid = {
         ...IMAGE_TILE_FIELD_GRID,
         groups: getImageTileFieldGroups({
             tags: ['train', 'val', 'reviewed'].map((name) => ({ tag_id: name, name })),
@@ -44,12 +40,12 @@
 
 <Story
     name="LongListWithSearch"
-    args={{ collectionId: 'story-long', grid: longImageGrid, compact: false }}
+    args={{ collectionId: 'story-long', grid: searchableImageGrid, compact: false }}
 />
 
 <Story
     name="Compact"
-    args={{ collectionId: 'story-compact', grid: longImageGrid, compact: true }}
+    args={{ collectionId: 'story-compact', grid: searchableImageGrid, compact: true }}
 />
 
 <Story

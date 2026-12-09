@@ -4,18 +4,16 @@
     import TileFieldChips from './TileFieldChips.svelte';
     import type { TileChip } from './getTileChips';
 
+    const TILE_WIDTH_PX = 300;
+    // Below the width where the chips switch to the small size.
+    const NARROW_TILE_WIDTH_PX = 160;
+    const TILE_HEIGHT_PX = 200;
+
     const { Story } = defineMeta({
         title: 'Components/TileFieldChips',
         component: TileFieldChips,
-        tags: ['autodocs'],
-        argTypes: {
-            tileWidth: { control: { type: 'range', min: 120, max: 400 } },
-            hasBottomOverlay: { control: 'boolean' },
-            hasRightOverlay: { control: 'boolean' }
-        }
+        tags: ['autodocs']
     });
-
-    const TILE_HEIGHT_PX = 200;
 
     const metadataChip = (key: string, text: string): TileChip => ({
         id: key,
@@ -51,14 +49,23 @@
     </div>
 {/snippet}
 
-<Story name="AllKinds" args={{ chips: ALL_KINDS, tileWidth: 300 }} template={tile} />
+<Story name="AllKinds" args={{ chips: ALL_KINDS, tileWidth: TILE_WIDTH_PX }} template={tile} />
 
-<Story name="Overflow" args={{ chips: OVERFLOWING, tileWidth: 300 }} template={tile} />
+<Story name="Overflow" args={{ chips: OVERFLOWING, tileWidth: TILE_WIDTH_PX }} template={tile} />
 
-<Story name="NarrowTile" args={{ chips: OVERFLOWING, tileWidth: 160 }} template={tile} />
+<Story
+    name="NarrowTile"
+    args={{ chips: OVERFLOWING, tileWidth: NARROW_TILE_WIDTH_PX }}
+    template={tile}
+/>
 
 <Story
     name="WithOverlays"
-    args={{ chips: OVERFLOWING, tileWidth: 300, hasBottomOverlay: true, hasRightOverlay: true }}
+    args={{
+        chips: OVERFLOWING,
+        tileWidth: TILE_WIDTH_PX,
+        hasBottomOverlay: true,
+        hasRightOverlay: true
+    }}
     template={tile}
 />

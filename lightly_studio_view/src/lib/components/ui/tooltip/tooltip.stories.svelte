@@ -1,5 +1,6 @@
-<script module>
+<script module lang="ts">
     import { defineMeta } from '@storybook/addon-svelte-csf';
+    import type { ComponentProps } from 'svelte';
     import Tooltip from './tooltip.svelte';
 
     const { Story } = defineMeta({
@@ -28,7 +29,7 @@
 <Story name="PlainText" args={{ content: 'Hidden fields: camera, Tags' }}>Hover me</Story>
 
 <Story name="SnippetContent">
-    {#snippet template(args)}
+    {#snippet template(args: Partial<ComponentProps<typeof Tooltip>>)}
         <Tooltip {...args} content={keyValueLines}>Hover me</Tooltip>
     {/snippet}
 </Story>
