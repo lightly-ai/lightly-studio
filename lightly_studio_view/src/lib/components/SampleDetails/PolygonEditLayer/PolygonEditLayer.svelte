@@ -4,8 +4,7 @@
     import type { SavePolygon } from '$lib/hooks';
     import { getColorByLabel, getPartsBox, type ImageBounds } from '$lib/utils';
     import PolygonEditHandles from './PolygonEditHandles/PolygonEditHandles.svelte';
-    import { usePolygonDeleteKey } from './usePolygonDeleteKey/usePolygonDeleteKey';
-    import { usePolygonEscapeKey } from './usePolygonEscapeKey/usePolygonEscapeKey';
+    import { usePolygonEditKeys } from './usePolygonEditKeys/usePolygonEditKeys';
     import { usePolygonDragPreview } from './usePolygonDragPreview/usePolygonDragPreview.svelte';
     import { usePolygonEditSelection } from './usePolygonEditSelection/usePolygonEditSelection.svelte';
 
@@ -55,7 +54,7 @@
 
     const labelBox = $derived(getPartsBox(parts));
 
-    const deleteKey = usePolygonDeleteKey({
+    const editKeys = usePolygonEditKeys({
         getAnnotation: () => annotation,
         getCollectionId: () => collectionId,
         getParts: () => parts,
@@ -65,14 +64,8 @@
         select: editSelection.select
     });
 
-    const escapeKey = usePolygonEscapeKey({
-        getSelection: () => editSelection.selection,
-        select: editSelection.select
-    });
-
     /** Returns whether the layer used the key. */
-    export const handleKeyDown = (event: KeyboardEvent) =>
-        deleteKey.handleKeyDown(event) || escapeKey.handleKeyDown(event);
+    export const handleKeyDown = editKeys.handleKeyDown;
 </script>
 
 <g
