@@ -19,6 +19,18 @@ describe('TargetDistribution', () => {
         expect(screen.getByTestId('class-balancing-empty-state')).toBeInTheDocument();
     });
 
+    it('explains how zero weights affect balancing', async () => {
+        render(TargetDistribution, { props: defaultProps });
+
+        await fireEvent.focusIn(screen.getByRole('button', { name: 'More information' }));
+
+        const tooltip = screen.getByRole('tooltip');
+        expect(tooltip).toHaveTextContent('Unlisted values share any remainder up to 1.');
+        expect(tooltip).toHaveTextContent(
+            'If every candidate value has weight 0, all samples score equally for this strategy.'
+        );
+    });
+
     it('hides the empty state when rows are present', () => {
         render(TargetDistribution, {
             props: {

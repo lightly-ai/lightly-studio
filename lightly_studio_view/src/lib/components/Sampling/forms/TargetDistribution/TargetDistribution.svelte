@@ -58,7 +58,7 @@
         <div class="flex items-center gap-1.5">
             <Label>Target Distribution</Label>
             <FieldTooltip
-                content={`Target weight for this ${itemLabel}. Enter zero or a positive number. Unlisted values share any remainder up to 1. Example: ${tooltipExample}.`}
+                content={`Target weight for this ${itemLabel}. Enter zero or a positive number. Unlisted values share any remainder up to 1. If every candidate value has weight 0, all samples score equally for this strategy. Example: ${tooltipExample}.`}
             />
         </div>
         <Button
