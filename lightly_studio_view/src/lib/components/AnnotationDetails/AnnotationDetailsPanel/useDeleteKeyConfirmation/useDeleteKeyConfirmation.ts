@@ -4,8 +4,7 @@ import { isDeleteKey, isOverlayTarget, isTextInputTarget } from '$lib/utils';
 
 interface UseDeleteKeyConfirmationParams {
     getIsEditingMode: () => boolean;
-    /** Opens the delete confirmation. */
-    open: () => void;
+    openDeleteConfirmation: () => void;
 }
 
 interface UseDeleteKeyConfirmationReturn {
@@ -16,7 +15,7 @@ interface UseDeleteKeyConfirmationReturn {
 /** Call it during component init. */
 export function useDeleteKeyConfirmation({
     getIsEditingMode,
-    open
+    openDeleteConfirmation
 }: UseDeleteKeyConfirmationParams): UseDeleteKeyConfirmationReturn {
     const { openSampleDetailsSidePanel } = useGlobalStorage();
 
@@ -29,7 +28,7 @@ export function useDeleteKeyConfirmation({
         openSampleDetailsSidePanel();
         // The popover anchors to its trigger, so the trigger must be laid out first.
         await tick();
-        open();
+        openDeleteConfirmation();
     };
 
     return { handleKeyDown };
