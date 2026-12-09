@@ -5,6 +5,7 @@
     import { getColorByLabel, getPartsBox, type ImageBounds } from '$lib/utils';
     import PolygonEditHandles from './PolygonEditHandles/PolygonEditHandles.svelte';
     import { usePolygonDeleteKey } from './usePolygonDeleteKey/usePolygonDeleteKey';
+    import { usePolygonEscapeKey } from './usePolygonEscapeKey/usePolygonEscapeKey';
     import { usePolygonDragPreview } from './usePolygonDragPreview/usePolygonDragPreview.svelte';
     import { usePolygonEditSelection } from './usePolygonEditSelection/usePolygonEditSelection.svelte';
 
@@ -64,8 +65,14 @@
         select: editSelection.select
     });
 
-    /** Delete or Backspace deletes the selection. Returns whether the layer used the key. */
-    export const handleKeyDown = deleteKey.handleKeyDown;
+    const escapeKey = usePolygonEscapeKey({
+        getSelection: () => editSelection.selection,
+        select: editSelection.select
+    });
+
+    /** Returns whether the layer used the key. */
+    export const handleKeyDown = (event: KeyboardEvent) =>
+        deleteKey.handleKeyDown(event) || escapeKey.handleKeyDown(event);
 </script>
 
 <g
