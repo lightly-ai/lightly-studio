@@ -1075,7 +1075,7 @@ def test_scene_update_options(
         }
     ]
     assert result["topic"] == "/platform/perception/visualization/detections_3d_ground_truth"
-    assert result["suffix"] == ""
+    assert result["suffix"] == "_labeled"
 
 
 def test_scene_update_options__frames_per_annotation_collection(
@@ -1133,7 +1133,7 @@ def test_scene_update_prepare_and_download__single_file(
         f"/api/collections/{dataset.collection_id}/export/download/{response.json()['export_key']}"
     )
     assert download.status_code == HTTP_STATUS_OK
-    assert download.headers["content-disposition"].endswith("filename=recording.mcap")
+    assert download.headers["content-disposition"].endswith("filename=recording_labeled.mcap")
     assert (
         len(list(make_reader(io.BytesIO(download.content)).iter_messages())) == 2
     )  # One per tick.
@@ -1240,7 +1240,7 @@ def test_scene_update_prepare__sequence_id_scope(
         f"/api/collections/{dataset.collection_id}/export/download/{response.json()['export_key']}"
     )
     assert download.status_code == HTTP_STATUS_OK
-    assert download.headers["content-disposition"].endswith("filename=second.mcap")
+    assert download.headers["content-disposition"].endswith("filename=second_labeled.mcap")
 
 
 def test_scene_update_prepare__unknown_sequence_id(

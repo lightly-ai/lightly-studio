@@ -49,24 +49,22 @@ jobs:
         uses: dorny/paths-filter@fbd0ab8f3e69293af611ebaee6363fc25e6d187d # v4.0.1
         with:
           filters: |
-            frontend:
-              - 'lightly_studio_view/**'
             # Superset of the frontend/coverage guardrail's own scope, so the full
             # suite runs only for PRs that guardrail will actually judge.
             frontend_src:
               - 'lightly_studio_view/src/**'
 
       # --- Backend toolchain -------------------------------------------------
-      # The frontend guardrails need the backend only to export the schema for their
-      # generated API client.
+      # The frontend/coverage guardrail needs the backend only to export the schema for
+      # the generated API client.
       - name: Set Up Python
-        if: steps.changes.outputs.frontend == 'true'
+        if: steps.changes.outputs.frontend_src == 'true'
         uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
       - name: Set Up uv
-        if: steps.changes.outputs.frontend == 'true'
+        if: steps.changes.outputs.frontend_src == 'true'
         uses: astral-sh/setup-uv@v10.0.1
         with:
           version: "0.13.6"
@@ -76,20 +74,20 @@ jobs:
           save-cache: false
 
       - name: Install backend dependencies
-        if: steps.changes.outputs.frontend == 'true'
+        if: steps.changes.outputs.frontend_src == 'true'
         working-directory: lightly_studio
         run: make install-optional-deps
 
-      # The schema feeds the generated API client of the frontend guardrails.
+      # The schema feeds the generated API client of the frontend/coverage guardrail.
       - name: Export schema from backend
-        if: steps.changes.outputs.frontend == 'true'
+        if: steps.changes.outputs.frontend_src == 'true'
         working-directory: lightly_studio
         run: |
           make export-schema
           make export-version
 
       # Pin Node from .nvmrc. Serves both the fast_track guardrail runner (a Node/tsx program)
-      # and the frontend guardrails' npm ci — both pin the same version.
+      # and the frontend/coverage guardrail's npm ci — both pin the same version.
       - name: Set Up Node
         uses: actions/setup-node@v6
         with:
@@ -100,11 +98,10 @@ jobs:
             lightly_studio_view/package-lock.json
 
       # --- Frontend toolchain ------------------------------------------------
-      # Deps and generated API client for frontend guardrails (e.g. frontend/complexity,
-      # frontend/coverage). prebuild is the app build's generation step, without the
-      # production bundle the guardrails don't use.
+      # Deps and generated API client for the frontend/coverage guardrail. prebuild is the
+      # app build's generation step, without the production bundle the guardrail doesn't use.
       - name: Install frontend dependencies
-        if: steps.changes.outputs.frontend == 'true'
+        if: steps.changes.outputs.frontend_src == 'true'
         working-directory: lightly_studio_view
         run: |
           npm ci
