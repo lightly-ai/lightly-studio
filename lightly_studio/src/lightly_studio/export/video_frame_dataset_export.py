@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import threading
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import cast
 from uuid import UUID
@@ -114,21 +114,21 @@ class VideoFrameDatasetExport(DatasetExport):
         pbar = tqdm(total=total_frames, desc="Exporting frames", unit=" frames")
         progress_lock = threading.Lock()
 
-        def advance_progress() -> None:
-            # tqdm.update is not atomic; workers call this concurrently.
-            with progress_lock:
-                pbar.update(1)
-
         def export_one(item: tuple[str, list[VideoFrameSample]]) -> list[str]:
             video_path, frame_samples = item
-            return _export_frames_from_video(
+            frame_paths: list[str] = []
+            for frame_path in _export_frames_from_video(
                 video_path=video_path,
                 frames=frame_samples,
                 fs=fs,
                 output_dir=output_dir_str,
                 extension=extension_lower,
-                on_frame_written=advance_progress,
-            )
+            ):
+                frame_paths.append(frame_path)
+                # tqdm.update is not atomic; workers call this concurrently.
+                with progress_lock:
+                    pbar.update(1)
+            return frame_paths
 
         with pbar:
             for frame_paths in parallelize.thread_imap_lazy(
@@ -165,21 +165,20 @@ def video_frame_to_image(sample: Sample, image_id: int, use_relative_filename: b
     )
 
 
-def _export_frames_from_video(  # noqa: PLR0913
+def _export_frames_from_video(
     video_path: str,
     frames: Sequence[VideoFrameSample],
     fs: fsspec.AbstractFileSystem,
     output_dir: str,
     extension: str,
-    on_frame_written: Callable[[], object],
-) -> list[str]:
+) -> Iterator[str]:
     """Open a video once and export the requested frames as image files.
 
-    Returns:
-        Full paths of the written image files, in decode order.
+    Yields:
+        The full path of each written image file, in decode order.
     """
     if not frames:
-        return []
+        return
 
     frames_by_number = {frame.frame_number: frame for frame in frames}
     max_frame_number = max(frames_by_number)
@@ -194,7 +193,6 @@ def _export_frames_from_video(  # noqa: PLR0913
     # A path-derived token keeps output names unique when two videos share a basename.
     video_token = _video_path_token(video_path=video_path)
     pil_format = _EXTENSION_TO_PIL_FORMAT[extension]
-    exported_paths: list[str] = []
 
     video_fs, video_fs_path = fsspec.core.url_to_fs(url=video_path)
     video_file = video_fs.open(path=video_fs_path, mode="rb")
@@ -224,8 +222,7 @@ def _export_frames_from_video(  # noqa: PLR0913
                 out_path = f"{output_dir}/{filename}"
                 with fs.open(out_path, "wb") as f:
                     pil_image.save(f, format=pil_format)
-                exported_paths.append(out_path)
-                on_frame_written()
+                yield out_path
                 if not frames_by_number:
                     break
         except (OSError, FFmpegError) as e:
@@ -238,7 +235,6 @@ def _export_frames_from_video(  # noqa: PLR0913
     if frames_by_number:
         missing = ", ".join(str(n) for n in sorted(frames_by_number))
         raise ValueError(f"Frames [{missing}] not found in video {video_path}")
-    return exported_paths
 
 
 def _frame_to_pil_image(frame: AVVideoFrame, rotation_deg: int) -> PILImage.Image:

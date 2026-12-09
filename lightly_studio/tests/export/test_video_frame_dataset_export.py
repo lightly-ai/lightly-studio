@@ -194,6 +194,22 @@ class TestVideoFrameDatasetExport:
         assert len(exported_paths) == len(set(exported_paths))
         assert len(list(output_dir.glob("*.png"))) == 4
 
+    def test_to_image_files__advances_progress_per_frame(
+        self,
+        tmp_path: Path,
+        patch_collection: None,  # noqa: ARG002
+        mocker: MockerFixture,
+    ) -> None:
+        """Advances the progress bar once for each written frame."""
+        dataset = _create_dataset_with_local_video(tmp_path=tmp_path, num_frames=3)
+        mock_tqdm = mocker.patch.object(video_frame_dataset_export, "tqdm")
+
+        frames = dataset.frames()
+        frames.export(frames.query()).to_image_files(output_dir=tmp_path / "frames")
+
+        mock_tqdm.assert_called_once_with(total=3, desc="Exporting frames", unit=" frames")
+        assert mock_tqdm.return_value.update.call_args_list == [mocker.call(1)] * 3
+
     def test_to_image_files__respects_query_filter(
         self,
         tmp_path: Path,
