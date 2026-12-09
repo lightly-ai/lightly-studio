@@ -23,14 +23,19 @@ describe('useInvalidateAnnotationGridQueries', () => {
         ]);
     });
 
-    it('invalidates every annotation-bearing grid prefix', () => {
+    it('cancels the collection’s preview count and invalidates each grid prefix', () => {
+        const cancelQueries = vi.fn();
         const invalidateQueries = vi.fn();
         vi.mocked(useQueryClient).mockReturnValue({
+            cancelQueries,
             invalidateQueries
         } as unknown as ReturnType<typeof useQueryClient>);
 
         useInvalidateAnnotationGridQueries()('col-1');
 
+        expect(cancelQueries.mock.calls).toEqual([
+            [{ queryKey: ['sampling-preview-match-count', 'col-1'] }]
+        ]);
         expect(invalidateQueries.mock.calls).toEqual(
             getAnnotationGridQueryKeyPrefixes('col-1').map((queryKey) => [{ queryKey }])
         );

@@ -17,6 +17,8 @@ export const useInvalidateAnnotationGridQueries = () => {
     const client = useQueryClient();
 
     return (collectionId: string) => {
+        // Invalidation reuses a pending first count, which may have read the grid before the edit.
+        void client.cancelQueries({ queryKey: getSamplingPreviewCountKey(collectionId) });
         for (const queryKey of getAnnotationGridQueryKeyPrefixes(collectionId)) {
             client.invalidateQueries({ queryKey });
         }
