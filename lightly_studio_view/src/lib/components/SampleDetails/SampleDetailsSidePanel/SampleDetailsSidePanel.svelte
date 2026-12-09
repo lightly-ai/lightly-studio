@@ -11,6 +11,7 @@
     import SampleDetailsClassificationSegment from '../SampleDetailsClassificationSegment/SampleDetailsClassificationSegment.svelte';
     import { type Snippet } from 'svelte';
     import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+    import { ExtensionSlot } from '$lib/extensions';
 
     type Props = {
         sample: {
@@ -60,6 +61,10 @@
         <div
             class="flex h-full min-h-0 flex-col space-y-4 overflow-y-auto px-1 dark:[color-scheme:dark]"
         >
+            <ExtensionSlot
+                name="sample.details.side-panel"
+                props={{ sampleId: sample.sample_id }}
+            />
             {#key sample.sample_id}
                 <SegmentTags
                     tags={sample.tags ?? []}
