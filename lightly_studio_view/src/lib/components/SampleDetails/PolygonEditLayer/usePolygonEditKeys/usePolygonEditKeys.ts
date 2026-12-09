@@ -1,5 +1,5 @@
 import { usePolygonDeleteKey } from '../usePolygonDeleteKey/usePolygonDeleteKey';
-import { usePolygonEscapeKey } from '../usePolygonEscapeKey/usePolygonEscapeKey';
+import { usePolygonEscapeKey } from '../usePolygonEscapeKey';
 
 type UsePolygonEditKeysParams = Parameters<typeof usePolygonDeleteKey>[0];
 

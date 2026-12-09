@@ -71,12 +71,12 @@ Stacked: each PR's base is the previous PR's branch (the first one targets `main
 
 **Files:**
 - Modify: `SampleDetails/PolygonEditLayer/usePolygonDeleteKey/usePolygonDeleteKey.ts` (+ its test)
-- Create: `SampleDetails/PolygonEditLayer/usePolygonEscapeKey/usePolygonEscapeKey.ts` (+ `.test.ts`)
+- Create: `SampleDetails/PolygonEditLayer/usePolygonEscapeKey/usePolygonEscapeKey.ts` (+ `.test.ts` and an `index.ts` barrel)
 - Modify: `SampleDetails/PolygonEditLayer/PolygonEditLayer.svelte` (97 lines: add only the hook call)
 
 **Interfaces:**
 - Consumes: `labelContext.isOnAnnotationDetailsView` from `useAnnotationLabelContext()`; `stepUpPolygonSelection` from `$lib/utils`.
-- Produces: `usePolygonEscapeKey({ getSelection: () => PolygonSelection, select: (selection: PolygonSelection) => void }): { handleKeyDown: (event: KeyboardEvent) => boolean }`. A small `usePolygonEditKeys` hook (`PolygonEditLayer/usePolygonEditKeys/`, same params as `usePolygonDeleteKey`) composes both, so the layer stays under 100 lines: `PolygonEditLayer.handleKeyDown` is `deleteKey.handleKeyDown(event) || escapeKey.handleKeyDown(event)` inside it.
+- Produces: `usePolygonEscapeKey({ getSelection: () => PolygonSelection, select: (selection: PolygonSelection) => void }): { handleKeyDown: (event: KeyboardEvent) => boolean }`. A small `usePolygonEditKeys` hook (`PolygonEditLayer/usePolygonEditKeys/` with an `index.ts` barrel, same params as `usePolygonDeleteKey`) composes both, so the layer stays under 100 lines: `PolygonEditLayer.handleKeyDown` is `deleteKey.handleKeyDown(event) || escapeKey.handleKeyDown(event)` inside it.
 
 - [ ] **Step 1: Write failing tests** (mock `isOnAnnotationDetailsView` on the label context, `false` by default).
   - `usePolygonDeleteKey`, on the details page: at the annotation level and on a vertex of a lone triangle → returns `false`, no save, no `deleteWithUndo`; a part of two → still saves `delete_part`; during a drag → returns `true`, no save.

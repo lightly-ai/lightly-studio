@@ -4,7 +4,7 @@
     import type { SavePolygon } from '$lib/hooks';
     import { getColorByLabel, getPartsBox, type ImageBounds } from '$lib/utils';
     import PolygonEditHandles from './PolygonEditHandles/PolygonEditHandles.svelte';
-    import { usePolygonEditKeys } from './usePolygonEditKeys/usePolygonEditKeys';
+    import { usePolygonEditKeys } from './usePolygonEditKeys';
     import { usePolygonDragPreview } from './usePolygonDragPreview/usePolygonDragPreview.svelte';
     import { usePolygonEditSelection } from './usePolygonEditSelection/usePolygonEditSelection.svelte';
 
