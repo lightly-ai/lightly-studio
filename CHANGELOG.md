@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Label 3D point clouds with the new Spray cuboid tool (`B`). Paint over an object's points to fit a cuboid, then press Enter to save it.
+
 ### Changed
 
 ### Deprecated
