@@ -5,6 +5,14 @@ import { goto } from '$app/navigation';
 import Page from './+page.svelte';
 import { load } from './+page';
 import type { PageData } from './$types';
+import { flushSync } from 'svelte';
+import type { SlotRegistry } from '$lib/extensions';
+import { registry } from '$lib/extensions/registry';
+import FakeSlotWrapper from '$lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
+import {
+    fakeSlotWrapper,
+    resetFakeSlotWrapper
+} from '$lib/extensions/ExtensionSlot/fakeSlotWrapper.svelte';
 
 let summaryData: { file_name: string; lidar_channels: []; camera_channels: [] } | undefined;
 const adjacentSequences = vi.hoisted(() => ({
@@ -14,6 +22,7 @@ const adjacentSequences = vi.hoisted(() => ({
 }));
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), afterNavigate: vi.fn() }));
+vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
 
 vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@tanstack/svelte-query')>()),
@@ -155,6 +164,8 @@ describe('[collection_type]/[collection_id]/mcap-sequences/[sequence_id] page', 
         vi.clearAllMocks();
         summaryData = undefined;
         adjacentSequences.data = undefined;
+        delete registry['sample.details.navigation'];
+        resetFakeSlotWrapper();
     });
 
     it('renders the workspace', async () => {
@@ -219,6 +230,23 @@ describe('[collection_type]/[collection_id]/mcap-sequences/[sequence_id] page', 
         expect(goto).toHaveBeenCalledExactlyOnceWith(
             '/datasets/dataset-1/mcap/collection-1/mcap-sequences/sequence-0'
         );
+    });
+
+    it('sends the timeline to the hrefs of a registered navigation component', async () => {
+        registry['sample.details.navigation'] = FakeSlotWrapper;
+        fakeSlotWrapper.hrefs = { previousHref: null, nextHref: '/first-next' };
+        adjacentSequences.data = { previous_sample_id: 'sequence-0', next_sample_id: 'sequence-2' };
+        const user = userEvent.setup();
+        render(Page, { props: { data: mockPageData } });
+        const workspace = await screen.findByTestId('point-cloud-labeling-workspace');
+
+        fakeSlotWrapper.hrefs = { previousHref: null, nextHref: '/second-next' };
+        flushSync();
+        await user.click(screen.getByRole('button', { name: 'Next sequence' }));
+
+        expect(goto).toHaveBeenCalledExactlyOnceWith('/second-next');
+        expect(screen.getByRole('button', { name: 'Previous sequence' })).toBeDisabled();
+        expect(screen.getByTestId('point-cloud-labeling-workspace')).toBe(workspace);
     });
 });
 
