@@ -8,15 +8,31 @@ import {
 } from '$lib/hooks/useImagesInfinite';
 import StudioSamplingWizard from './SamplingWizardHarness.test.svelte';
 
-const { previewSampling, clearSelectAllSnapshot, setAllSelectedSampleIds, trackEvent } = vi.hoisted(
-    () => ({
-        previewSampling: vi.fn(),
-        clearSelectAllSnapshot: vi.fn(),
-        setAllSelectedSampleIds: vi.fn(),
-        trackEvent: vi.fn()
-    })
-);
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({ previewSampling }));
+const {
+    createTag,
+    addSampleIdsToTagId,
+    readImages,
+    loadTags,
+    previewSampling,
+    clearSelectAllSnapshot,
+    setAllSelectedSampleIds,
+    trackEvent
+} = vi.hoisted(() => ({
+    createTag: vi.fn(),
+    addSampleIdsToTagId: vi.fn(),
+    readImages: vi.fn(),
+    loadTags: vi.fn(),
+    previewSampling: vi.fn(),
+    clearSelectAllSnapshot: vi.fn(),
+    setAllSelectedSampleIds: vi.fn(),
+    trackEvent: vi.fn()
+}));
+vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
+    previewSampling,
+    createTag,
+    addSampleIdsToTagId,
+    readImages
+}));
 const selectedSampleIdsByCollection = writable<Record<string, Set<string>>>({});
 vi.mock('$lib/hooks', () => ({
     useGlobalStorage: () => ({
@@ -24,6 +40,7 @@ vi.mock('$lib/hooks', () => ({
         setAllSelectedSampleIds,
         selectedSampleIdsByCollection
     }),
+    useTags: () => ({ loadTags }),
     usePostHog: () => ({ trackEvent })
 }));
 const collectionId = 'c';
@@ -174,4 +191,133 @@ it('preserves a typed count and a valid in-flight preview on a grid count refres
     await screen.findByText('18 images in the current view.');
     expect(input).toHaveValue(null);
     expect(preview()).toBeDisabled();
+});
+
+async function previewTwo() {
+    previewSampling.mockResolvedValue({ data: ['a', 'b'] });
+    createTag.mockResolvedValue({ data: { tag_id: 'batch' } });
+    addSampleIdsToTagId.mockResolvedValue({ data: true });
+    const panel = render(StudioSamplingWizard, props);
+    await fireEvent.input(screen.getByRole('spinbutton'), { target: { value: '2' } });
+    await fireEvent.click(preview());
+    await screen.findByText('2 images selected in the grid.');
+    return panel;
+}
+const saveButton = () => screen.getByRole('button', { name: 'Save tag' });
+const nameTag = (value: string) =>
+    fireEvent.input(screen.getByLabelText('Result tag'), { target: { value } });
+
+it('saves the completed preview after the view and grid selection change', async () => {
+    const { rerender } = await previewTwo();
+    await nameTag('   ');
+    expect(saveButton()).toBeDisabled();
+    selectedSampleIdsByCollection.set({});
+    const filtered = {
+        ...props.viewParams,
+        filters: { tag_ids: ['narrow'] },
+        text_embedding: [1, 0]
+    };
+    readImages.mockResolvedValue({ data: { total_count: 1 } });
+    await rerender({ ...props, viewParams: filtered });
+    expect(
+        await screen.findByText('1 of 2 previewed images match the current view.')
+    ).toBeVisible();
+    expect(readImages).toHaveBeenCalledWith(
+        expect.objectContaining({
+            body: expect.objectContaining({
+                sample_ids: ['a', 'b'],
+                text_embedding: [1, 0],
+                filters: expect.objectContaining({
+                    sample_filter: expect.objectContaining({ tag_ids: ['narrow'] })
+                })
+            })
+        })
+    );
+    await nameTag(' Batch 1 ');
+    await fireEvent.click(saveButton());
+    expect(await screen.findByText('Saved 2 images to Batch 1.')).toBeVisible();
+    expect(createTag).toHaveBeenCalledWith(expect.objectContaining({ body: { name: 'Batch 1' } }));
+    expect(addSampleIdsToTagId).toHaveBeenCalledWith(
+        expect.objectContaining({
+            path: { collection_id: 'c', tag_id: 'batch' },
+            body: { sample_ids: ['a', 'b'] }
+        })
+    );
+    expect(loadTags).toHaveBeenCalledTimes(1);
+    expect(previewSampling).toHaveBeenCalledTimes(1);
+});
+
+it('keeps a conflicting tag intact and retries a partial save on the newly created tag', async () => {
+    await previewTwo();
+    createTag.mockResolvedValueOnce({ response: { status: 409 } });
+    await nameTag('Existing');
+    await fireEvent.click(saveButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent('already exists');
+    expect(addSampleIdsToTagId).not.toHaveBeenCalled();
+    await nameTag('Batch 1');
+    addSampleIdsToTagId.mockRejectedValueOnce(new Error('offline'));
+    await fireEvent.click(saveButton());
+    await screen.findByText(/tag was created/i);
+    expect(loadTags).not.toHaveBeenCalled();
+    await fireEvent.click(saveButton());
+    await screen.findByText('Saved 2 images to Batch 1.');
+    expect(createTag).toHaveBeenCalledTimes(2);
+    expect(addSampleIdsToTagId.mock.calls[0]).toEqual(addSampleIdsToTagId.mock.calls[1]);
+    expect(trackEvent.mock.calls.filter(([event]) => event === 'samples_tagged')).toHaveLength(1);
+    expect(saveButton()).toBeDisabled();
+});
+
+it('discards the saved preview candidate when the user edits the requested count', async () => {
+    await previewTwo();
+    expect(screen.getByLabelText('Result tag')).toBeVisible();
+    await fireEvent.input(screen.getByRole('spinbutton'), { target: { value: '3' } });
+    expect(screen.queryByLabelText('Result tag')).toBeNull();
+});
+
+it('restricts the match count to the overlap with classifier membership', async () => {
+    const { rerender } = await previewTwo();
+    const classifier = { collection_id: collectionId, mode: 'classifier' as const };
+    await rerender({ ...props, viewParams: classifier });
+    expect(readImages).not.toHaveBeenCalled();
+    const membership = (positiveSampleIds: string[]) => ({
+        ...classifier,
+        classifierSamples: { positiveSampleIds, negativeSampleIds: [] }
+    });
+    await rerender({ ...props, viewParams: membership(['outside']) });
+    await screen.findByText('0 of 2 previewed images match the current view.');
+    expect(readImages).not.toHaveBeenCalled();
+    readImages.mockResolvedValue({ data: { total_count: 1 } });
+    await rerender({ ...props, viewParams: membership(['outside', 'b']) });
+    await screen.findByText('1 of 2 previewed images match the current view.');
+    expect(readImages).toHaveBeenCalledWith(
+        expect.objectContaining({
+            body: expect.objectContaining({ sample_ids: ['b'] })
+        })
+    );
+});
+
+it('ignores a second submit while the first save is pending', async () => {
+    await previewTwo();
+    await nameTag('Batch 1');
+    const form = saveButton().closest('form')!;
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    await screen.findByText('Saved 2 images to Batch 1.');
+    expect(createTag).toHaveBeenCalledTimes(1);
+    expect(addSampleIdsToTagId).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the form available after tag creation fails', async () => {
+    const { rerender } = await previewTwo();
+    createTag.mockResolvedValueOnce({ response: { status: 500 } });
+    await nameTag('Batch 1');
+    await fireEvent.click(saveButton());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not create the tag');
+    expect(saveButton()).toBeEnabled();
+    await rerender({
+        ...props,
+        collectionId: 'other',
+        viewParams: { collection_id: 'other', mode: 'normal' }
+    });
+    expect(screen.queryByLabelText('Result tag')).toBeNull();
 });

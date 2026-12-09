@@ -1,16 +1,13 @@
 <script lang="ts">
     import { getAbortSignal } from 'svelte';
-    import { createInfiniteQuery } from '@tanstack/svelte-query';
     import X from '@lucide/svelte/icons/x';
     import { Button } from '$lib/components/ui/button';
     import { Input } from '$lib/components/ui/input';
     import { getErrorMessage } from '$lib/api/ApiError';
-    import { useGlobalStorage } from '$lib/hooks';
-    import { useSamplingPreview } from './useSamplingPreview';
-    import {
-        createImagesInfiniteOptions,
-        type ImagesInfiniteParams
-    } from '$lib/hooks/useImagesInfinite';
+    import SavePreviewTag from './SavePreviewTag.svelte';
+    import { useSamplingPreview, type SamplingPreview } from './useSamplingPreview';
+    import { observeSamplingGrid } from './samplingViewCounts';
+    import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
     import { samplingScope } from './samplingScope';
 
     const DEFAULT_PREVIEW_COUNT = 8;
@@ -21,12 +18,9 @@
         onClose: () => void;
     }
     let { collectionId, viewParams, onClose }: Props = $props();
-    const preview = useSamplingPreview();
-    const { selectedSampleIdsByCollection } = useGlobalStorage();
-    const grid = createInfiniteQuery(() => ({
-        ...createImagesInfiniteOptions(viewParams),
-        enabled: false
-    }));
+    let snapshot = $state.raw<SamplingPreview & { view: ImagesInfiniteParams }>();
+    const preview = useSamplingPreview((result) => (snapshot = { ...result, view: viewParams }));
+    const grid = observeSamplingGrid(() => viewParams);
     const available = $derived(grid.data?.pages[0]?.total_count);
     let editedCount = $state<number | undefined | null>(null);
     const count = $derived(
@@ -42,6 +36,7 @@
 
     function requestPreview() {
         if (!scope || !count || !valid || busy) return;
+        snapshot = undefined;
         preview.mutate({
             path: { collection_id: collectionId },
             body: {
@@ -74,8 +69,10 @@
             min="1"
             max={available}
             value={count ?? ''}
-            oninput={({ currentTarget: input }) =>
-                (editedCount = input.value ? input.valueAsNumber : undefined)}
+            oninput={({ currentTarget: input }) => {
+                editedCount = input.value ? input.valueAsNumber : undefined;
+                snapshot = undefined;
+            }}
         />
     </label>
     <p class="text-sm text-muted-foreground">
@@ -90,10 +87,11 @@
     </Button>
     {#if current && preview.isError}
         <p role="alert">{getErrorMessage(preview.error, 'Could not preview the selection.')}</p>
-    {:else if current && preview.isSuccess && preview.data.length}
-        {@const selected = $selectedSampleIdsByCollection[collectionId]?.size ?? 0}
-        <p role="status">{selected} {selected === 1 ? 'image' : 'images'} selected in the grid.</p>
-    {:else if current && preview.isSuccess}
+    {:else if snapshot && snapshot.collectionId === collectionId}
+        {#key snapshot}
+            <SavePreviewTag {snapshot} {viewParams} current={viewParams === snapshot.view} />
+        {/key}
+    {:else if current && preview.isSuccess && !preview.data.length}
         <p role="alert">No images were selected. Check embedding coverage and try again.</p>
     {/if}
 </section>

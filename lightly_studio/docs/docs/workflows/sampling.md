@@ -434,7 +434,9 @@ need reusable, configurable, or combined sampling in code.
 To preview a diverse subset on the image grid, apply the filters you want and open **Sample** in the right sidebar.
 Choose the number of images and click **Preview**. The preview replaces your grid selection and leaves your tags unchanged.
 
-![Four images selected by the sampling preview](../_static/diverse_sampling_preview.png)
+To keep the preview, enter a new **Result tag** and click **Save tag**. The tag contains every image from that preview, even if you change the grid filters or clear the grid selection before saving.
+
+![Four previewed images saved to a new tag](../_static/diverse_sampling_preview.png)
 
 Open the dialog from the `Menu` button in the top-right corner and select `Sampling`. The dialog
 shows a dropdown with the sampling strategies available in the GUI. Specify the number of samples and
