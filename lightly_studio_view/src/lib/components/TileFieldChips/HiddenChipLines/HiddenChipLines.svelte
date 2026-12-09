@@ -26,7 +26,7 @@
 <!-- A list of terms, so that screen readers keep each name apart from its values. -->
 <dl class="grid grid-cols-[auto_1fr] gap-x-2">
     {#each [...lines] as [key, { group, texts }] (key)}
-        <dt class="max-w-32 truncate text-muted-foreground">{group}</dt>
+        <dt class="max-w-40 break-words text-muted-foreground">{group}</dt>
         <dd class="min-w-0 break-words">{texts.join(', ')}</dd>
     {/each}
 </dl>
