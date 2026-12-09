@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Press Delete on the annotation details page to delete the annotation in Edit mode. A confirmation opens first.
+
 ### Changed
 
 ### Deprecated

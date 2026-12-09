@@ -9,6 +9,7 @@
     import * as Popover from '$lib/components/ui/popover/index.js';
     import { toast } from 'svelte-sonner';
     import { useAnnotationDeleteNavigation } from '$lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation';
+    import { useDeleteKeyConfirmation } from './useDeleteKeyConfirmation/useDeleteKeyConfirmation';
 
     const {
         annotation,
@@ -52,7 +53,14 @@
     );
 
     let showDeleteConfirmation = $state(false);
+
+    const { handleKeyDown } = useDeleteKeyConfirmation({
+        getIsEditingMode: () => $isEditingMode,
+        open: () => (showDeleteConfirmation = true)
+    });
 </script>
+
+<svelte:window onkeydown={handleKeyDown} />
 
 <Card className="h-full">
     <CardContent className="h-full flex flex-col">
