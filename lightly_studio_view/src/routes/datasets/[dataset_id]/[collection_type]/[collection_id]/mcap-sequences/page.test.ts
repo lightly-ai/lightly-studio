@@ -68,7 +68,8 @@ vi.mock('$lib/hooks', () => ({
         },
         loadMore: vi.fn(),
         totalCount: writable(1)
-    })
+    }),
+    useTileFields: () => ({ shownTileFields: writable(() => []) })
 }));
 
 vi.mock('$lib/hooks/useMcapSequenceTicks/useMcapSequenceTicks.svelte', () => ({

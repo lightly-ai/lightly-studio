@@ -59,7 +59,6 @@ describe('createSettingsDialogFormState', () => {
             gridViewThumbnailQuality: 'raw',
             imageInterpolation: true,
             showAnnotationTextLabels: false,
-            showSampleFilenames: false,
             showBoundingBoxesForSegmentation: true,
             enforceColoringByClass: false
         });
@@ -90,7 +89,6 @@ describe('createSettingsSavePayload', () => {
                 gridViewThumbnailQuality: 'high',
                 imageInterpolation: false,
                 showAnnotationTextLabels: true,
-                showSampleFilenames: true,
                 showBoundingBoxesForSegmentation: false,
                 enforceColoringByClass: true
             })
@@ -101,7 +99,6 @@ describe('createSettingsSavePayload', () => {
             grid_view_thumbnail_quality: 'high',
             image_interpolation: false,
             show_annotation_text_labels: true,
-            show_sample_filenames: true,
             show_bounding_boxes_for_segmentation: false,
             enforce_coloring_by_class: true,
             key_toolbar_selection: 'a',
@@ -348,7 +345,6 @@ describe('SettingsDialogState', () => {
         const state = new SettingsDialogState();
         state.hydrate(TEST_SETTINGS);
         state.shortcuts.hideAnnotations = 'z';
-        state.showSampleFilenames = true;
         state.imageInterpolation = false;
         state.enforceColoringByClass = true;
 
@@ -357,7 +353,6 @@ describe('SettingsDialogState', () => {
         expect(payload).toEqual(
             expect.objectContaining({
                 key_hide_annotations: 'z',
-                show_sample_filenames: true,
                 image_interpolation: false,
                 enforce_coloring_by_class: true,
                 grid_view_sample_rendering: 'contain'

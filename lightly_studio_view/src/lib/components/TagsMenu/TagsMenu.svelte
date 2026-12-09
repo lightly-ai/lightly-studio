@@ -17,7 +17,7 @@
     import TagActionMenu from './TagActionMenu.svelte';
     import { toast } from 'svelte-sonner';
     import { get } from 'svelte/store';
-    import { usePostHog } from '$lib/hooks';
+    import { useInvalidateAnnotationGridQueries, usePostHog } from '$lib/hooks';
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
 
@@ -65,6 +65,13 @@
     );
 
     const { trackEvent } = usePostHog();
+    const invalidateGridQueries = useInvalidateAnnotationGridQueries();
+
+    // "Show on thumbnails" can show the tags of each sample, so the grids load again too.
+    function refreshAfterTagChange() {
+        loadTags();
+        invalidateGridQueries(collection_id);
+    }
     const { user } = useAuth();
     const canManageTags = $derived(hasMinimumRole(user?.role, 'labeler'));
 
@@ -140,7 +147,7 @@
                 }
                 trackTagged(true);
             }
-            loadTags();
+            refreshAfterTagChange();
         } catch (error) {
             console.error('Failed to assign tag', error);
             toast.error('Failed to assign tag. Please try again.');
@@ -168,7 +175,7 @@
             }
 
             clearTagSelected(tag.tag_id);
-            loadTags();
+            refreshAfterTagChange();
             toast.success('Tag deleted successfully');
         } catch {
             toast.error('Failed to delete tag. Please try again.');
@@ -205,7 +212,7 @@
             }
 
             cancelRename();
-            loadTags();
+            refreshAfterTagChange();
         } catch {
             toast.error('Failed to rename tag. Please try again.');
         } finally {

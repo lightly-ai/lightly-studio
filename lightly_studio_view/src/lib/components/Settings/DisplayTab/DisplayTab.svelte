@@ -8,11 +8,7 @@
     interface Props {
         dialogState: Pick<
             SettingsDialogState,
-            | 'gridViewRendering'
-            | 'gridViewThumbnailQuality'
-            | 'imageInterpolation'
-            | 'showSampleFilenames'
-            | 'isSaving'
+            'gridViewRendering' | 'gridViewThumbnailQuality' | 'imageInterpolation' | 'isSaving'
         >;
     }
 
@@ -58,13 +54,6 @@
                         v as typeof dialogState.gridViewThumbnailQuality)}
             />
         </SettingsFieldRow>
-        <SettingsSwitchRow
-            id="show-sample-filenames"
-            label="Show filenames"
-            description="Show the filename with each sample in the grid."
-            bind:checked={dialogState.showSampleFilenames}
-            disabled={dialogState.isSaving}
-        />
     </SettingsGroup>
     <SettingsGroup title="Images">
         <SettingsSwitchRow

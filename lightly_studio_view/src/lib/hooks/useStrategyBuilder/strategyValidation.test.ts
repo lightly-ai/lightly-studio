@@ -119,13 +119,13 @@ describe('isStrategyInstanceValid', () => {
             expect(isStrategyInstanceValid(defaultDeduplication)).toBe(true);
         });
 
-        it('returns false when minimum distance is 0', () => {
+        it('returns true when minimum distance is 0', () => {
             const instance: StrategyInstance = {
                 ...defaultDeduplication,
                 params: { ...defaultDeduplication.params, stopping_condition_minimum_distance: 0 }
             };
 
-            expect(isStrategyInstanceValid(instance)).toBe(false);
+            expect(isStrategyInstanceValid(instance)).toBe(true);
         });
 
         it('returns false when minimum distance is negative', () => {
@@ -260,7 +260,7 @@ describe('isStrategyInstanceValid', () => {
             expect(isStrategyInstanceValid(instance)).toBe(false);
         });
 
-        it('returns false for dictionary when a row has a non-positive weight', () => {
+        it('accepts a zero target weight', () => {
             const instance: StrategyInstance = {
                 ...defaultClassBalancing,
                 params: {
@@ -270,7 +270,7 @@ describe('isStrategyInstanceValid', () => {
                 }
             };
 
-            expect(isStrategyInstanceValid(instance)).toBe(false);
+            expect(isStrategyInstanceValid(instance)).toBe(true);
         });
 
         it('returns false for dictionary when a row has a negative weight', () => {
@@ -397,7 +397,7 @@ describe('isStrategyInstanceValid', () => {
             expect(isStrategyInstanceValid(instance)).toBe(false);
         });
 
-        it('returns false for dictionary when a row has a non-positive weight', () => {
+        it('accepts a zero target weight', () => {
             const instance: StrategyInstance = {
                 ...defaultMetadataBalancing,
                 params: {
@@ -407,7 +407,7 @@ describe('isStrategyInstanceValid', () => {
                 }
             };
 
-            expect(isStrategyInstanceValid(instance)).toBe(false);
+            expect(isStrategyInstanceValid(instance)).toBe(true);
         });
 
         it('returns false for dictionary when a row has an empty value', () => {

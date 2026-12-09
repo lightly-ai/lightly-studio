@@ -1,4 +1,4 @@
-import { get } from 'svelte/store';
+import { fromStore } from 'svelte/store';
 import type { SamplingRequest } from '$lib/api/lightly_studio_local/types.gen';
 import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
 import { useMcapSequenceFilters } from '$lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters';
@@ -8,20 +8,20 @@ export function useSelectionFilter(
     getIsVideoCollection: () => boolean,
     getIsSequenceCollection: () => boolean = () => false
 ) {
-    const { imageFilter } = useImageFilters();
-    const { videoFilter } = useVideoFilters();
-    const { mcapSequenceFilter } = useMcapSequenceFilters();
+    const image = fromStore(useImageFilters().imageFilter);
+    const video = fromStore(useVideoFilters().videoFilter);
+    const sequence = fromStore(useMcapSequenceFilters().mcapSequenceFilter);
 
     function buildSelectionFilter(): SamplingRequest['filter'] {
         if (getIsSequenceCollection()) {
-            const f = get(mcapSequenceFilter);
+            const f = sequence.current;
             return f ? { ...f, filter_type: 'mcap_sequence' } : null;
         }
         if (getIsVideoCollection()) {
-            const f = get(videoFilter);
+            const f = video.current;
             return f ? { ...f, filter_type: 'video' } : null;
         }
-        const f = get(imageFilter);
+        const f = image.current;
         return f ? { ...f, filter_type: 'image' } : null;
     }
 

@@ -33,6 +33,7 @@ from tests.helpers_resolvers import (
     create_image,
     create_images,
     create_tag,
+    explain_query,
 )
 
 
@@ -335,6 +336,33 @@ def test_apply_to_parent_sample_query__include_unannotated_samples_in_sources(
         annotations_filter=annotations_filter,
         collection_id=collection.collection_id,
     ) == ["in_source_b.png"]
+
+
+@pytest.mark.postgres_only
+@pytest.mark.parametrize("with_sources", [False, True])
+def test_apply_to_parent_sample_query__include_unannotated_samples__plans_anti_join(
+    db_session: Session, with_sources: bool
+) -> None:
+    # NOT IN (SELECT parent_sample_id ...) is never planned as an anti-join. When the
+    # annotation ids don't fit in work_mem, Postgres rescans them for every sample.
+    collection = create_collection(session=db_session)
+    query = (
+        select(ImageTable)
+        .join(ImageTable.sample)
+        .where(col(SampleTable.collection_id) == collection.collection_id)
+    )
+    annotations_filter = AnnotationsFilter(
+        collection_ids=[uuid.uuid4()] if with_sources else None,
+        include_unannotated_samples=True,
+    )
+    query = annotations_filter.apply_to_parent_sample_query(
+        query=query, sample_id_column=col(ImageTable.sample_id)
+    )
+
+    plan = explain_query(session=db_session, query=query)
+
+    assert "Anti Join" in plan
+    assert "SubPlan" not in plan
 
 
 def _filter_image_paths(

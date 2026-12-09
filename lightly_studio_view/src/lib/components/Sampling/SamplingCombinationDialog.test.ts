@@ -1,7 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { readable, writable, type Readable, type Writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import SamplingCombinationDialog from './SamplingCombinationDialog.svelte';
+import SamplingCombinationDialog from './SamplingDialogHarness.test.svelte';
+import { countSamplingPreselection } from '$lib/api/lightly_studio_local/sdk.gen';
+
+vi.mock('$lib/api/lightly_studio_local/sdk.gen', { spy: true });
 
 type MockTag = {
     tag_id: string;
@@ -41,6 +44,7 @@ type MockMetadataInfo = { name: string; type: string };
 
 let imageFilterStore: Writable<Record<string, unknown> | null>;
 let videoFilterStore: Writable<Record<string, unknown> | null>;
+const searchStore = writable<{ queryText: string; embedding: number[] } | undefined>();
 let filteredSampleCountStore: Writable<number>;
 let metadataInfoStore: Readable<MockMetadataInfo[]>;
 
@@ -58,6 +62,7 @@ vi.mock('$lib/hooks/useVideoFilters/useVideoFilters', () => ({
 
 vi.mock('$lib/hooks/useGlobalStorage', () => ({
     useGlobalStorage: () => ({
+        textEmbedding: searchStore,
         filteredSampleCount: filteredSampleCountStore
     })
 }));
@@ -117,6 +122,7 @@ vi.mock('$lib/hooks/useSubmitCombinationSelection/useSubmitCombinationSelection'
 describe('SamplingCombinationDialog', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        searchStore.set(undefined);
         Element.prototype.scrollIntoView = vi.fn();
         pageMock.data.collection.sample_type = 'image';
         imageFilterStore = writable(null);
@@ -163,6 +169,74 @@ describe('SamplingCombinationDialog', () => {
         );
     });
 
+    it('counts additional samples and rechecks the tag when the filter changes', async () => {
+        filteredSampleCountStore.set(48);
+        vi.mocked(countSamplingPreselection)
+            .mockResolvedValueOnce({ data: { available: 38, outside_filter: 0 } } as never)
+            .mockResolvedValueOnce({ data: { available: 39, outside_filter: 1 } } as never);
+        render(SamplingCombinationDialog);
+        await fireEvent.keyDown(screen.getByTestId('add-strategy-button'), { key: 'Enter' });
+        await fireEvent.pointerUp(await screen.findByTestId('add-strategy-diversity'));
+        await fireEvent.input(screen.getByTestId('sampling-dialog-tag-name-input'), {
+            target: { value: 'extended' }
+        });
+        const count = screen.getByTestId('sampling-dialog-n-samples-input');
+        const submit = screen.getByTestId('sampling-dialog-submit');
+        await fireEvent.input(count, { target: { value: '40' } });
+        await fireEvent.keyDown(screen.getByTestId('sampling-preselected-tag-select'), {
+            key: 'Enter'
+        });
+        await fireEvent.pointerUp(await screen.findByText('Query Tag'));
+        expect(
+            await screen.findByTestId('sampling-dialog-not-enough-samples-warning')
+        ).toHaveTextContent('38');
+        expect(submit).toBeDisabled();
+        await fireEvent.input(screen.getByTestId('sampling-dialog-n-samples-percentage-input'), {
+            target: { value: '100' }
+        });
+        expect(count).toHaveValue(38);
+        expect(submit).toBeEnabled();
+
+        searchStore.set({ queryText: 'cat', embedding: [1, 0] });
+        imageFilterStore.set({ width: { min: 100 } });
+        expect(await screen.findByTestId('preselected-tag-ineligible')).toBeVisible();
+        expect(countSamplingPreselection).toHaveBeenLastCalledWith(
+            expect.objectContaining({ body: expect.objectContaining({ similarity_search: true }) })
+        );
+        expect(submit).toBeDisabled();
+        await fireEvent.submit(submit.closest('form')!);
+        expect(submitMock).not.toHaveBeenCalled();
+    });
+
+    it('blocks submission while a tag is being checked and after a lookup failure', async () => {
+        filteredSampleCountStore.set(48);
+        let failLookup!: (error: Error) => void;
+        vi.mocked(countSamplingPreselection).mockImplementationOnce(
+            () =>
+                new Promise<never>((_resolve, reject) => {
+                    failLookup = reject;
+                })
+        );
+        render(SamplingCombinationDialog);
+        await fireEvent.keyDown(screen.getByTestId('add-strategy-button'), { key: 'Enter' });
+        await fireEvent.pointerUp(await screen.findByTestId('add-strategy-diversity'));
+        await fireEvent.input(screen.getByTestId('sampling-dialog-tag-name-input'), {
+            target: { value: 'extended' }
+        });
+        const select = screen.getByTestId('sampling-preselected-tag-select');
+        await fireEvent.keyDown(select, { key: 'Enter' });
+        await fireEvent.pointerUp(await screen.findByText('Query Tag'));
+        expect(await screen.findByTestId('preselected-tag-loading')).toBeVisible();
+        const submit = screen.getByTestId('sampling-dialog-submit');
+        expect(submit).toBeDisabled();
+        failLookup(new Error('Count unavailable'));
+        expect(await screen.findByTestId('preselected-tag-error')).toBeVisible();
+        expect(submit).toBeDisabled();
+        await fireEvent.keyDown(select, { key: 'Enter' });
+        await fireEvent.pointerUp(await screen.findByRole('option', { name: 'Query Tag' }));
+        expect(submit).toBeEnabled();
+    });
+
     it('submit button is disabled when no strategies have been added', () => {
         filteredSampleCountStore.set(100);
 
@@ -195,6 +269,37 @@ describe('SamplingCombinationDialog', () => {
 
         expect(screen.getByTestId('sampling-dialog-submit')).not.toBeDisabled();
     });
+
+    it.each([
+        { invalid: '', valid: 0 },
+        { invalid: '-1', valid: 0.0001 }
+    ])(
+        'blocks distance "$invalid" and submits the corrected distance $valid',
+        async ({ invalid, valid }) => {
+            filteredSampleCountStore.set(100);
+            render(SamplingCombinationDialog);
+            await fireEvent.keyDown(screen.getByTestId('add-strategy-button'), { key: 'Enter' });
+            await fireEvent.pointerUp(await screen.findByTestId('add-strategy-deduplication'));
+            await fireEvent.input(screen.getByTestId('sampling-dialog-tag-name-input'), {
+                target: { value: 'deduplicated' }
+            });
+
+            const distance = screen.getByLabelText('Minimum Distance');
+            const submit = screen.getByTestId('sampling-dialog-submit');
+            expect(submit).toBeEnabled();
+            await fireEvent.input(distance, { target: { value: invalid } });
+            expect(submit).toBeDisabled();
+
+            await fireEvent.input(distance, { target: { value: String(valid) } });
+            expect(distance).toBeValid();
+            await fireEvent.click(submit);
+            expect(submitMock).toHaveBeenCalledOnce();
+            expect(
+                submitMock.mock.lastCall?.[0].instances[0].params
+                    .stopping_condition_minimum_distance
+            ).toBe(valid);
+        }
+    );
 
     it('shows no samples warning when filteredSampleCount is 0', () => {
         render(SamplingCombinationDialog);

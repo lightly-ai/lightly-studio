@@ -1,0 +1,222 @@
+import { describe, expect, it } from 'vitest';
+import { getDefaultColor, type TileFieldId } from '$lib/utils';
+import { getAnnotationTileChips, getImageTileChips } from './getTileChips';
+
+type GetImageTileChipsParams = Parameters<typeof getImageTileChips>[0];
+
+const annotation = (label: string, sourceId: string, type = 'object_detection') => ({
+    annotation_type: type,
+    annotation_collection_id: sourceId,
+    annotation_label: { annotation_label_name: label }
+});
+
+const sample = {
+    annotations: [
+        annotation('deer', 'gt'),
+        annotation('deer', 'gt'),
+        annotation('car', 'gt'),
+        annotation('car', 'pred'),
+        annotation('cat', 'gt', 'classification')
+    ],
+    tags: [
+        { tag_id: 't1', name: 'checked' },
+        { tag_id: 't3', name: 'fixed' }
+    ],
+    metadata_dict: { data: { camera: 'cam_03', lens: null, count: 0, night: false, gain: 1.23456 } }
+} as unknown as GetImageTileChipsParams['sample'];
+
+const defaultParams: GetImageTileChipsParams = {
+    fields: [],
+    sample,
+    isSourceVisible: () => true,
+    collectionIdToName: { gt: 'Ground truth', pred: 'Predictions' },
+    customColors: {},
+    customSourceColors: {}
+};
+
+describe('getImageTileChips', () => {
+    it('gives one tag chip per tag for the tags field, in the default tag color', () => {
+        const chips = getImageTileChips({ ...defaultParams, fields: ['tags'] });
+        expect(chips.map((chip) => [chip.kind, chip.text])).toEqual([
+            ['tag', 'checked'],
+            ['tag', 'fixed']
+        ]);
+        expect(chips[0].color).toBe(getDefaultColor('checked', 1).color);
+    });
+
+    it('gives a chip for a single tag the image has, and nothing for one it lacks', () => {
+        const chips = getImageTileChips({ ...defaultParams, fields: ['tag:t3', 'tag:t2'] });
+        expect(chips.map((chip) => chip.text)).toEqual(['fixed']);
+    });
+
+    it('gives one chip for a tag ticked as all tags and as a single tag', () => {
+        const chips = getImageTileChips({ ...defaultParams, fields: ['tags', 'tag:t1'] });
+        expect(chips.map((chip) => chip.id)).toEqual(['tag:t1', 'tag:t3']);
+    });
+
+    it('gives the metadata key as label and the value as text', () => {
+        const [chip] = getImageTileChips({ ...defaultParams, fields: ['metadata:camera'] });
+        expect(chip).toMatchObject({ kind: 'metadata', label: 'camera', text: 'cam_03' });
+    });
+
+    it('formats zero, false and floats like the metadata filters do', () => {
+        const chips = getImageTileChips({
+            ...defaultParams,
+            fields: ['metadata:count', 'metadata:night', 'metadata:gain']
+        });
+        expect(chips.map((chip) => chip.text)).toEqual(['0', 'false', '1.235']);
+    });
+
+    it('gives nothing for missing or null metadata', () => {
+        const fields: TileFieldId[] = ['metadata:other', 'metadata:lens', 'metadata:constructor'];
+        expect(getImageTileChips({ ...defaultParams, fields })).toEqual([]);
+    });
+
+    it('gives nothing for the filename, which is a bar of its own', () => {
+        expect(getImageTileChips({ ...defaultParams, fields: ['filename'] })).toEqual([]);
+    });
+
+    it('gives one chip per class, with a count when the class is repeated', () => {
+        const chips = getImageTileChips({ ...defaultParams, fields: ['classes'] });
+        expect(chips.map((chip) => chip.text)).toEqual(['deer ×2', 'car ×2']);
+        expect(chips.every((chip) => chip.kind === 'class' && chip.color)).toBe(true);
+    });
+
+    it('fills a class chip with its custom label color, with text that reads on it', () => {
+        const customColors = {
+            deer: { color: '#123456', alpha: 1 },
+            car: { color: '#ffdc00', alpha: 1 }
+        };
+        const chips = getImageTileChips({ ...defaultParams, fields: ['classes'], customColors });
+        expect(chips.map(({ color, textColor }) => [color, textColor])).toEqual([
+            ['rgba(18, 52, 86, 1)', 'white'],
+            ['rgba(255, 220, 0, 1)', 'black']
+        ]);
+    });
+
+    it('fills a class chip opaque, also when its custom label color is translucent', () => {
+        const customColors = { deer: { color: '#123456', alpha: 0.2 } };
+        const [deerChip] = getImageTileChips({
+            ...defaultParams,
+            fields: ['classes'],
+            customColors
+        });
+        expect(deerChip.color).toBe('rgba(18, 52, 86, 1)');
+    });
+
+    it('skips classification annotations', () => {
+        const onlyClassification = {
+            ...sample,
+            annotations: [annotation('cat', 'gt', 'classification')]
+        } as unknown as GetImageTileChipsParams['sample'];
+        const chips = getImageTileChips({
+            ...defaultParams,
+            fields: ['classes'],
+            sample: onlyClassification
+        });
+        expect(chips).toEqual([]);
+    });
+
+    it('gives one class chip per classification class, colored by class for every source', () => {
+        const twoSources = {
+            annotations: [
+                annotation('cat', 'gt', 'classification'),
+                annotation('cat', 'pred', 'classification')
+            ]
+        } as unknown as GetImageTileChipsParams['sample'];
+        const chips = getImageTileChips({
+            ...defaultParams,
+            fields: ['classifications'],
+            sample: twoSources,
+            customColors: { cat: { color: '#123456', alpha: 1 } },
+            customSourceColors: { 'Ground truth': { color: '#445566', alpha: 1 } }
+        });
+        expect(chips).toEqual([
+            {
+                id: 'classification:cat',
+                kind: 'class',
+                text: 'cat',
+                title: 'cat',
+                color: 'rgba(18, 52, 86, 1)',
+                textColor: 'white'
+            }
+        ]);
+    });
+
+    it('counts classes of visible sources only, but keeps a hidden source for its own field', () => {
+        const isSourceVisible = (sourceId: string) => sourceId !== 'gt';
+        const classes = getImageTileChips({
+            ...defaultParams,
+            fields: ['classes'],
+            isSourceVisible
+        });
+        expect(classes.map((chip) => chip.text)).toEqual(['car']);
+        const source = getImageTileChips({
+            ...defaultParams,
+            fields: ['source:gt'],
+            isSourceVisible
+        });
+        expect(source.map((chip) => chip.text)).toEqual(['deer ×2', 'car', 'cat']);
+    });
+
+    it('gives one chip per class of a source, classifications included, labelled with the source name', () => {
+        const chips = getImageTileChips({ ...defaultParams, fields: ['source:gt'] });
+        expect(chips.map((chip) => [chip.id, chip.label, chip.text])).toEqual([
+            ['source:gt:deer', 'Ground truth', 'deer ×2'],
+            ['source:gt:car', 'Ground truth', 'car'],
+            ['source:gt:cat', 'Ground truth', 'cat']
+        ]);
+        expect(chips.every((chip) => chip.kind === 'source' && chip.color)).toBe(true);
+    });
+
+    it('names a source without a known name like the classification pills do', () => {
+        const [chip] = getImageTileChips({
+            ...defaultParams,
+            fields: ['source:gt'],
+            collectionIdToName: {}
+        });
+        expect(chip.label).toBe('Collection gt');
+    });
+
+    it('gives nothing for a source the image has no annotations from', () => {
+        expect(getImageTileChips({ ...defaultParams, fields: ['source:other'] })).toEqual([]);
+    });
+
+    it('stacks classifications, classes, sources, tags, then metadata', () => {
+        const chips = getImageTileChips({
+            ...defaultParams,
+            fields: ['metadata:camera', 'tag:t1', 'source:pred', 'classes', 'classifications']
+        });
+        expect(chips.map((chip) => chip.id)).toEqual([
+            'classification:cat',
+            'class:deer',
+            'class:car',
+            'source:pred:car',
+            'tag:t1',
+            'metadata:camera'
+        ]);
+    });
+});
+
+describe('getAnnotationTileChips', () => {
+    const chipsFor = (fields: TileFieldId[], customColors = {}) =>
+        getAnnotationTileChips({ fields, className: 'deer', customColors });
+
+    it('gives the class name for the classes field, in its custom label color', () => {
+        const chips = chipsFor(['classes'], { deer: { color: '#123456', alpha: 1 } });
+        expect(chips).toEqual([
+            {
+                id: 'class:deer',
+                kind: 'class',
+                text: 'deer',
+                title: 'Class: deer',
+                color: 'rgba(18, 52, 86, 1)',
+                textColor: 'white'
+            }
+        ]);
+    });
+
+    it('skips fields an annotation tile does not know', () => {
+        expect(chipsFor(['metadata:camera', 'source:gt'])).toEqual([]);
+    });
+});
