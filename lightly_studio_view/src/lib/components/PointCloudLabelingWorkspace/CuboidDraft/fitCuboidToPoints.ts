@@ -13,7 +13,7 @@ import { forEachPoint } from './forEachPoint';
 type PointTest = (x: number, y: number, z: number) => boolean;
 
 /** Points below this height above the ground are ground returns. */
-const GROUND_CLEARANCE = 0.15;
+export const GROUND_CLEARANCE = 0.15;
 /** Vertical gap that separates the object from clutter above it. */
 const MAX_VERTICAL_GAP = 0.5;
 /** An object with its lowest point this close to the ground rests on the ground. */
