@@ -6,7 +6,7 @@ interface UseHeldActiveFieldsReturn {
     /** Whether the order changes now because the pointer left the rows. */
     readonly isReleasingByPointer: boolean;
     onpointerenter: () => void;
-    onpointerleave: () => void;
+    onpointerleave: (event: PointerEvent) => void;
     onkeydown: () => void;
     onfocusout: (event: FocusEvent) => void;
 }
@@ -38,8 +38,11 @@ export function useHeldActiveFields(getActiveIds: () => string[]): UseHeldActive
             pointerInside = true;
             hold();
         },
-        onpointerleave: () => {
+        onpointerleave: (event) => {
+            const rows = event.currentTarget as HTMLElement;
             pointerInside = false;
+            // Firefox and Safari fire no `focusout` when the focused control is removed.
+            keyboardInside &&= rows.contains(document.activeElement);
             releasingByPointer = true;
             release();
             // `tick` resolves after the rows have moved.

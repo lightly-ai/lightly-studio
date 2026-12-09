@@ -160,12 +160,27 @@ describe('CombinedMetadataDimensionsFilters', () => {
         const rows = screen.getByTestId('metadata-field-rows');
         const initialOrder = rowOrder(container);
 
+        screen.getByRole('checkbox', { name: 'split filter' }).focus();
         await fireEvent.keyDown(rows, { key: ' ' });
         narrowScore();
         await fireEvent.pointerEnter(rows);
         await fireEvent.pointerLeave(rows);
 
         expect(rowOrder(container)).toEqual(initialOrder);
+    });
+
+    it('moves a field when the pointer leaves after the focus left the rows unnoticed', async () => {
+        const { container } = render(CombinedMetadataDimensionsFilters, defaultProps);
+        const rows = screen.getByTestId('metadata-field-rows');
+
+        // Keyboard input with the focus outside the rows, as after a focused control is removed
+        // in a browser that fires no `focusout` for it.
+        await fireEvent.keyDown(rows, { key: 'Enter' });
+        narrowScore();
+        await fireEvent.pointerEnter(rows);
+        await fireEvent.pointerLeave(rows);
+
+        expect(rowOrder(container)[0]).toBe('numeric:score');
     });
 
     it('hides the separator when every field is active', () => {
