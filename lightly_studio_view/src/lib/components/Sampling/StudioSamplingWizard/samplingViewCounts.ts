@@ -1,4 +1,5 @@
 import { createInfiniteQuery, createQuery, hashKey } from '@tanstack/svelte-query';
+import { getSamplingPreviewCountKey } from '$lib/hooks/useInvalidateAnnotationGridQueries';
 import { readImages } from '$lib/api/lightly_studio_local';
 import {
     buildRequestBody,
@@ -32,7 +33,7 @@ export function usePreviewMatchCount(
         const sample_ids = members ? ids.filter((id) => members.has(id)) : ids;
         const request = { ...body, sample_ids, pagination: { offset: 0, limit: 1 } };
         return {
-            queryKey: ['sampling-preview-match-count', view.collection_id, request],
+            queryKey: [...getSamplingPreviewCountKey(view.collection_id), request],
             enabled:
                 result?.view.collection_id === view.collection_id &&
                 originalKey !== hashKey(grid.queryKey) &&

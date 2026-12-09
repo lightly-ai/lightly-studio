@@ -1,6 +1,6 @@
 import { createMutation } from '@tanstack/svelte-query';
 import { addSampleIdsToTagId, createTag } from '$lib/api/lightly_studio_local';
-import { usePostHog, useTags } from '$lib/hooks';
+import { useInvalidateAnnotationGridQueries, usePostHog, useTags } from '$lib/hooks';
 
 const HTTP_CONFLICT = 409;
 
@@ -8,6 +8,7 @@ export class TagAssignmentError extends Error {}
 
 export function useSavePreviewTag(collectionId: string, ids: string[]) {
     const { loadTags } = useTags({ collection_id: collectionId, autoLoad: false });
+    const invalidateGrids = useInvalidateAnnotationGridQueries();
     const { trackEvent } = usePostHog();
     const path = { collection_id: collectionId };
     let pendingTagId: string | undefined;
@@ -42,6 +43,7 @@ export function useSavePreviewTag(collectionId: string, ids: string[]) {
         },
         onSuccess: () => {
             void loadTags();
+            invalidateGrids(collectionId);
             trackEvent('samples_tagged', {
                 collection_id: collectionId,
                 grid_type: 'images',

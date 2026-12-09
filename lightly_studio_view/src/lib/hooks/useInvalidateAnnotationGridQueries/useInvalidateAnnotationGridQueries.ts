@@ -3,10 +3,14 @@ import { getAnnotationsInfiniteQueryKeyPrefix } from '$lib/hooks/useAnnotationsI
 import { getFramesInfiniteQueryKeyPrefix } from '$lib/hooks/useFrames/getFramesInfiniteQueryKeyPrefix';
 import { getImagesInfiniteQueryKeyPrefix } from '$lib/hooks/useImagesInfinite/createImagesInfiniteOptions';
 
+export const getSamplingPreviewCountKey = (collectionId: string) =>
+    ['sampling-preview-match-count', collectionId] as const;
+
 export const getAnnotationGridQueryKeyPrefixes = (collectionId: string) => [
     getImagesInfiniteQueryKeyPrefix(collectionId),
     getFramesInfiniteQueryKeyPrefix(collectionId),
-    getAnnotationsInfiniteQueryKeyPrefix(collectionId)
+    getAnnotationsInfiniteQueryKeyPrefix(collectionId),
+    getSamplingPreviewCountKey(collectionId)
 ];
 
 export const useInvalidateAnnotationGridQueries = () => {

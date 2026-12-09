@@ -6,6 +6,10 @@ import {
     createImagesInfiniteOptions,
     type ImagesInfiniteParams
 } from '$lib/hooks/useImagesInfinite';
+import {
+    getAnnotationGridQueryKeyPrefixes,
+    useInvalidateAnnotationGridQueries
+} from '$lib/hooks/useInvalidateAnnotationGridQueries';
 import StudioSamplingWizard from './SamplingWizardHarness.test.svelte';
 
 const {
@@ -40,6 +44,7 @@ vi.mock('$lib/hooks', () => ({
         setAllSelectedSampleIds,
         selectedSampleIdsByCollection
     }),
+    useInvalidateAnnotationGridQueries,
     useTags: () => ({ loadTags }),
     usePostHog: () => ({ trackEvent })
 }));
@@ -238,6 +243,11 @@ it('saves the completed preview after the view and grid selection change', async
             })
         })
     );
+    readImages.mockResolvedValue({ data: { total_count: 2 } });
+    for (const queryKey of getAnnotationGridQueryKeyPrefixes(collectionId)) {
+        await props.client.invalidateQueries({ queryKey });
+    }
+    await screen.findByText('2 of 2 previewed images match the current view.');
     await nameTag(' Batch 1 ');
     await fireEvent.click(saveButton());
     expect(await screen.findByText('Saved 2 images to Batch 1.')).toBeVisible();

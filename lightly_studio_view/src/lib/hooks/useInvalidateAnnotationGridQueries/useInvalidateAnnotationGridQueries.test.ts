@@ -8,7 +8,7 @@ import {
 vi.mock('@tanstack/svelte-query', () => ({ useQueryClient: vi.fn() }));
 
 describe('useInvalidateAnnotationGridQueries', () => {
-    it('builds the image, frame, and annotation grid query-key prefixes', () => {
+    it('builds the collection-scoped grid and preview count query-key prefixes', () => {
         expect(getAnnotationGridQueryKeyPrefixes('col-1')).toEqual([
             ['readImagesInfinite', 'col-1'],
             [
@@ -18,7 +18,8 @@ describe('useInvalidateAnnotationGridQueries', () => {
                     path: { video_frame_collection_id: 'col-1' }
                 }
             ],
-            ['readAnnotationsWithPayloadInfinite', 'col-1']
+            ['readAnnotationsWithPayloadInfinite', 'col-1'],
+            ['sampling-preview-match-count', 'col-1']
         ]);
     });
 
