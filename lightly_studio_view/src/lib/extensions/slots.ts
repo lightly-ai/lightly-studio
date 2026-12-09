@@ -14,17 +14,20 @@ export interface SlotProps {
     // Wrap. Header row, left side. The component replaces the breadcrumb. Keep it to one line
     // that is not taller than the default breadcrumb.
     'sample.details.breadcrumb': { sampleId: string };
-    // Wrap. Previous and next: buttons, arrow keys and timeline buttons. The component does not
-    // draw. It renders the fallback with the hrefs of the previous and the next sample. A null
-    // href hides or disables that direction. Without hrefs, the screen uses its own order. On
-    // the MCAP screen the fallback is the full workspace: always render it, and put nothing
-    // around it.
-    'sample.details.navigation': { sampleId: string };
+    // Wrap. Previous and next: the arrows and arrow keys of the image screen, the timeline
+    // buttons of the MCAP screen. The component does not draw. It renders the fallback with the
+    // hrefs of the previous and the next sample; toSampleHref gives the href of a sample in this
+    // screen. A null href hides or disables that direction. Without hrefs, the screen uses its
+    // own order. On the MCAP screen the fallback is the full workspace: always render it, and
+    // put nothing around it.
+    'sample.details.navigation': { sampleId: string; toSampleHref: (sampleId: string) => string };
     // Add. Top of the details side panel, above the tags. Each component is a block of the panel
     // width and scrolls with the panel.
     'sample.details.side-panel': { sampleId: string };
 }
 
+// Use an add slot to put content next to the OSS content. Use a wrap slot only when another build
+// must replace or steer the OSS content: the OSS content becomes the fallback.
 // The wrap slots and the parameters of their fallback. A slot that is not here is an add slot.
 export interface FallbackParams {
     'sample.details.breadcrumb': [];
