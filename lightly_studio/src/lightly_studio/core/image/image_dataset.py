@@ -795,7 +795,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         if query.dataset.collection_id != self.collection_id:
             raise ValueError("The query belongs to another dataset.")
         return run_validation.validate_object_detection(
-            session=self.session,
+            session=db_manager.persistent_session(),
             collection_id=self.collection_id,
             annotation_source=annotation_source,
             sample_ids=list(query.iter_sample_ids()),

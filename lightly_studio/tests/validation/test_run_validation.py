@@ -7,6 +7,7 @@ from uuid import UUID
 import pytest
 
 from lightly_studio.core.image.image_dataset import ImageDataset
+from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
 from tests.helpers_resolvers import (
     create_annotation,
@@ -21,14 +22,13 @@ def test_validate_annotations__flags_degenerate_and_out_of_bounds_boxes(
 ) -> None:
     """Flags boxes with a bad size or outside the image, and leaves valid boxes alone."""
     dataset = ImageDataset.create(name="test_dataset")
-    label = create_annotation_label(
-        session=dataset.session, root_collection_id=dataset.collection_id
-    )
+    session = db_manager.persistent_session()
+    label = create_annotation_label(session=session, root_collection_id=dataset.collection_id)
     image = create_image(
-        session=dataset.session, collection_id=dataset.collection_id, width=100, height=100
+        session=session, collection_id=dataset.collection_id, width=100, height=100
     )
     create_collection(
-        session=dataset.session,
+        session=session,
         collection_name="predictions",
         parent_collection_id=dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
@@ -36,7 +36,7 @@ def test_validate_annotations__flags_degenerate_and_out_of_bounds_boxes(
 
     def _annotate(annotation_data: dict[str, int]) -> UUID:
         annotation = create_annotation(
-            session=dataset.session,
+            session=session,
             collection_id=dataset.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=label.annotation_label_id,
@@ -62,20 +62,19 @@ def test_validate_annotations__clean_dataset_has_no_issues(
 ) -> None:
     """A dataset with only valid boxes produces an empty report."""
     dataset = ImageDataset.create(name="test_dataset")
-    label = create_annotation_label(
-        session=dataset.session, root_collection_id=dataset.collection_id
-    )
+    session = db_manager.persistent_session()
+    label = create_annotation_label(session=session, root_collection_id=dataset.collection_id)
     image = create_image(
-        session=dataset.session, collection_id=dataset.collection_id, width=100, height=100
+        session=session, collection_id=dataset.collection_id, width=100, height=100
     )
     create_collection(
-        session=dataset.session,
+        session=session,
         collection_name="predictions",
         parent_collection_id=dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     create_annotation(
-        session=dataset.session,
+        session=session,
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
