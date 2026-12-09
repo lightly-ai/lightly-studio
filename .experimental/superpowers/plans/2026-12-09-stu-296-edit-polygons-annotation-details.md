@@ -61,7 +61,7 @@ Stacked: each PR's base is the previous PR's branch (the first one targets `main
   - Ignored (`it.each`): not in edit mode; already prevented (a `window` capture listener calls `preventDefault()`, dispatch with `cancelable: true`); `repeat: true`; target is an `<input>`.
 - [ ] **Step 2: Run** the test file — expect FAIL.
 - [ ] **Step 3: Implement** the hook. `handleKeyDown` returns early on `event.defaultPrevented`, a text-input or overlay target, `!isDeleteKey(event)`, or not editing. No tool check: the page has one annotation, and no tool on it uses the key. Otherwise `preventDefault()`, `openSampleDetailsSidePanel()`, `await tick()` (the trigger must be laid out before the popover anchors to it), then `open()`. The panel passes `open: () => (showDeleteConfirmation = true)`.
-- [ ] **Step 4: Run** the test file and `SampleDetails/SampleDetailsPanel.test.ts` — expect PASS.
+- [ ] **Step 4: Run** the test file, `SampleDetails/SampleDetailsPanel.test.ts`, and `make static-checks` in `lightly_studio_view` — expect PASS.
 - [ ] **Step 5: Check analytics** with the `adding-analytics-events` skill.
 - [ ] **Step 6: Changelog** entry (load the `changelog` skill): the Delete key on the annotation details page.
 - [ ] **Step 7: Commit.**
