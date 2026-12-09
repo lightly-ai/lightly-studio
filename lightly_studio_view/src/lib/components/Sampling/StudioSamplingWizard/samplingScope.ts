@@ -1,8 +1,5 @@
 import type { SamplingScope } from '$lib/api/lightly_studio_local';
-import {
-    buildRequestBody,
-    type ImagesInfiniteParams
-} from '$lib/hooks/useImagesInfinite/useImagesInfinite';
+import { buildRequestBody, type ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
 
 export function samplingScope(
     collectionId: string,

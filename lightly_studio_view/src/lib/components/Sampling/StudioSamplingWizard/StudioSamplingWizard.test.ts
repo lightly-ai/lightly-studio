@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { vi } from 'vitest';
-import StudioSamplingWizard from './StudioSamplingWizard.svelte';
+import StudioSamplingWizard from './SamplingWizardHarness.test.svelte';
 
 const { previewSampling, clearSelectAllSnapshot, setAllSelectedSampleIds, trackEvent } = vi.hoisted(
     () => ({
@@ -10,7 +10,7 @@ const { previewSampling, clearSelectAllSnapshot, setAllSelectedSampleIds, trackE
         trackEvent: vi.fn()
     })
 );
-vi.mock('$lib/api/lightly_studio_local', () => ({ previewSampling }));
+vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({ previewSampling }));
 vi.mock('$lib/hooks', () => ({
     useGlobalStorage: () => ({ clearSelectAllSnapshot, setAllSelectedSampleIds }),
     usePostHog: () => ({ trackEvent })
@@ -57,14 +57,15 @@ it('selects the returned images in the grid and tracks the successful preview', 
     );
     expect(clearSelectAllSnapshot).toHaveBeenCalledWith(collectionId);
     expect(setAllSelectedSampleIds).toHaveBeenCalledWith(collectionId, new Set(['a', 'b']));
-    expect(trackEvent).toHaveBeenCalledExactlyOnceWith('sampling_preview_created', {
+    expect(trackEvent).toHaveBeenCalledTimes(1);
+    expect(trackEvent).toHaveBeenCalledWith('sampling_preview_created', {
         collection_id: collectionId,
         scope: 'current_view',
         goal: 'diverse',
         sample_count: 2
     });
     await fireEvent.click(screen.getByRole('button', { name: 'Close sampling wizard' }));
-    expect(props.onClose).toHaveBeenCalledOnce();
+    expect(props.onClose).toHaveBeenCalledTimes(1);
 });
 
 it('rejects empty, fractional and out-of-range counts', async () => {
@@ -83,7 +84,9 @@ it('shows lookup and embedding errors and allows retry', async () => {
     await fireEvent.click(preview());
     expect(await screen.findByRole('alert')).toHaveTextContent('Preview unavailable');
     await fireEvent.click(preview());
-    expect(await screen.findByRole('alert')).toHaveTextContent('No images were selected');
+    await waitFor(() =>
+        expect(screen.getByRole('alert')).toHaveTextContent('No images were selected')
+    );
     expect(setAllSelectedSampleIds).not.toHaveBeenCalled();
     expect(trackEvent).not.toHaveBeenCalled();
 });
@@ -98,7 +101,7 @@ it('ignores a pending preview when the grid filters change', async () => {
     );
     const { rerender } = render(StudioSamplingWizard, props);
     await fireEvent.click(preview());
-    expect(screen.getByRole('button', { name: 'Previewing…' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Previewing…' })).toBeDisabled();
     await rerender({
         ...props,
         viewParams: { ...props.viewParams, filters: { tag_ids: ['new-tag'] } }

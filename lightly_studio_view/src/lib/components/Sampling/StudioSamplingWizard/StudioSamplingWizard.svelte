@@ -3,11 +3,12 @@
     import X from '@lucide/svelte/icons/x';
     import { Button } from '$lib/components/ui/button';
     import { Input } from '$lib/components/ui/input';
-    import { previewSampling } from '$lib/api/lightly_studio_local';
     import { getErrorMessage } from '$lib/api/ApiError';
-    import { useGlobalStorage, usePostHog } from '$lib/hooks';
-    import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite/useImagesInfinite';
+    import { useSamplingPreview } from './useSamplingPreview';
+    import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
     import { samplingScope } from './samplingScope';
+
+    const DEFAULT_PREVIEW_COUNT = 8;
 
     interface Props {
         collectionId: string;
@@ -16,59 +17,29 @@
         onClose: () => void;
     }
     let { collectionId, available, viewParams, onClose }: Props = $props();
-    const { clearSelectAllSnapshot, setAllSelectedSampleIds } = useGlobalStorage();
-    const { trackEvent } = usePostHog();
-    let count: number | undefined = $derived(available > 0 ? Math.min(8, available) : undefined);
+    const preview = useSamplingPreview();
+    let count: number | undefined = $derived(
+        available > 0 ? Math.min(DEFAULT_PREVIEW_COUNT, available) : undefined
+    );
     const scope = $derived(samplingScope(collectionId, viewParams));
     const request = $derived({ scope, count, signal: getAbortSignal() });
-    let pending = $state.raw<AbortSignal>();
-    let feedback = $state.raw<{ signal: AbortSignal; message: string; failed?: boolean }>();
-    const busy = $derived(pending === request.signal);
+    const current = $derived(preview.variables?.signal === request.signal);
+    const busy = $derived(current && preview.isPending);
     const valid = $derived(
         scope && count !== undefined && Number.isInteger(count) && count > 0 && count <= available
     );
 
-    async function preview() {
-        if (!valid || busy || !count) return;
-        const { signal } = request;
-        pending = signal;
-        feedback = undefined;
-        try {
-            const { data: ids } = await previewSampling({
-                path: { collection_id: collectionId },
-                body: {
-                    ...scope,
-                    n_samples_to_select: count,
-                    strategies: [{ strategy_name: 'diversity' }]
-                },
-                signal,
-                throwOnError: true
-            });
-            if (signal.aborted) return;
-            if (!ids.length)
-                throw new Error('No images were selected. Check embedding coverage and try again.');
-            clearSelectAllSnapshot(collectionId);
-            setAllSelectedSampleIds(collectionId, new Set(ids));
-            trackEvent('sampling_preview_created', {
-                collection_id: collectionId,
-                goal: 'diverse',
-                scope: 'current_view',
-                sample_count: ids.length
-            });
-            feedback = {
-                signal,
-                message: `${ids.length} ${ids.length === 1 ? 'image' : 'images'} selected in the grid.`
-            };
-        } catch (error) {
-            if (!signal.aborted)
-                feedback = {
-                    signal,
-                    failed: true,
-                    message: getErrorMessage(error, 'Could not preview the selection.')
-                };
-        } finally {
-            if (pending === signal) pending = undefined;
-        }
+    function requestPreview() {
+        if (!scope || !count || !valid || busy) return;
+        preview.mutate({
+            path: { collection_id: collectionId },
+            body: {
+                ...scope,
+                n_samples_to_select: count,
+                strategies: [{ strategy_name: 'diversity' }]
+            },
+            signal: request.signal
+        });
     }
 </script>
 
@@ -101,8 +72,19 @@
         {available}
         {available === 1 ? 'image' : 'images'} in the current view.
     </p>
-    <Button disabled={!valid || busy} onclick={preview}>{busy ? 'Previewing…' : 'Preview'}</Button>
-    {#if feedback?.signal === request.signal}
-        <p role={feedback.failed ? 'alert' : 'status'}>{feedback.message}</p>
+    <Button disabled={!valid || busy} onclick={requestPreview}>
+        {busy ? 'Previewing…' : 'Preview'}
+    </Button>
+    {#if current && preview.isError}
+        <p role="alert">{getErrorMessage(preview.error, 'Could not preview the selection.')}</p>
+    {:else if current && preview.isSuccess}
+        {#if preview.data.length}
+            <p role="status">
+                {preview.data.length}
+                {preview.data.length === 1 ? 'image' : 'images'} selected in the grid.
+            </p>
+        {:else}
+            <p role="alert">No images were selected. Check embedding coverage and try again.</p>
+        {/if}
     {/if}
 </section>
