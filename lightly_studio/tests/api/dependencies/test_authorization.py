@@ -58,8 +58,13 @@ def test_require__override_denies(app: FastAPI, client: TestClient) -> None:
 def test_require__action_of_another_enum(app: FastAPI, client: TestClient) -> None:
     _add_report_route(app=app)
 
-    assert client.post("/report").status_code == HTTP_STATUS_OK
+    response = client.post("/report")
 
+    assert response.status_code == HTTP_STATUS_OK
+
+
+def test_require__action_of_another_enum_override_denies(app: FastAPI, client: TestClient) -> None:
+    _add_report_route(app=app)
     app.dependency_overrides[authorization.get_policy] = helpers.get_deny_all_policy
     response = client.post("/report")
 
