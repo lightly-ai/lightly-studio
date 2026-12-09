@@ -23,6 +23,7 @@ interface SettingsDialogShortcutState {
     keyNextCamera: string;
     keyPointCloudSelect: string;
     keyPointCloudCreateCuboid: string;
+    keyPointCloudSprayCuboid: string;
 }
 
 interface SettingsDialogFormState {
@@ -56,7 +57,8 @@ export function createSettingsDialogFormState(settings: SettingView): SettingsDi
             keyPreviousCamera: settings.key_previous_camera,
             keyNextCamera: settings.key_next_camera,
             keyPointCloudSelect: settings.key_point_cloud_select,
-            keyPointCloudCreateCuboid: settings.key_point_cloud_create_cuboid
+            keyPointCloudCreateCuboid: settings.key_point_cloud_create_cuboid,
+            keyPointCloudSprayCuboid: settings.key_point_cloud_spray_cuboid
         },
         gridViewRendering: settings.grid_view_sample_rendering,
         gridViewThumbnailQuality: settings.grid_view_thumbnail_quality,
@@ -90,7 +92,8 @@ export function createSettingsSavePayload(
         key_previous_camera: formState.shortcutSettings.keyPreviousCamera,
         key_next_camera: formState.shortcutSettings.keyNextCamera,
         key_point_cloud_select: formState.shortcutSettings.keyPointCloudSelect,
-        key_point_cloud_create_cuboid: formState.shortcutSettings.keyPointCloudCreateCuboid
+        key_point_cloud_create_cuboid: formState.shortcutSettings.keyPointCloudCreateCuboid,
+        key_point_cloud_spray_cuboid: formState.shortcutSettings.keyPointCloudSprayCuboid
     };
 }
 
@@ -100,10 +103,11 @@ const POINT_CLOUD_SHORTCUTS = new Set<ShortcutSettingKey>([
     'keyPreviousCamera',
     'keyNextCamera',
     'keyPointCloudSelect',
-    'keyPointCloudCreateCuboid'
+    'keyPointCloudCreateCuboid',
+    'keyPointCloudSprayCuboid'
 ]);
 // Fixed keys of the point cloud workspace: playback, ticks, camera movement, confirm, delete,
-// and open camera 1–9. A point cloud shortcut on one of them would fire both actions.
+// open camera 1–9, spray brush size, and erase. A point cloud shortcut on one of them would fire both actions.
 const RESERVED_POINT_CLOUD_KEYS = new Set([
     ' ',
     'ArrowLeft',
@@ -115,6 +119,9 @@ const RESERVED_POINT_CLOUD_KEYS = new Set([
     'Enter',
     'Delete',
     'Backspace',
+    '-',
+    '=',
+    'e',
     ...'123456789'
 ]);
 
@@ -155,7 +162,8 @@ export class SettingsDialogState {
         keyPreviousCamera: '[',
         keyNextCamera: ']',
         keyPointCloudSelect: 'q',
-        keyPointCloudCreateCuboid: 'c'
+        keyPointCloudCreateCuboid: 'c',
+        keyPointCloudSprayCuboid: 'b'
     });
     gridViewRendering: RenderingMode = $state('contain');
     gridViewThumbnailQuality: ThumbnailQualityMode = $state('raw');

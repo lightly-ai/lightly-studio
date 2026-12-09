@@ -93,6 +93,12 @@ describe('useWorkspaceEditing', () => {
         expect(editing.selectedCuboidId).toBeNull();
     });
 
+    it('clears the selection when the spray tool is chosen', () => {
+        const editing = setup();
+        editing.activeTool = 'spray-cuboid';
+        expect(editing.selectedCuboidId).toBeNull();
+    });
+
     it('clears the selection when adding a track starts the create tool', () => {
         const editing = setup();
         editing.toggleAddTrack();

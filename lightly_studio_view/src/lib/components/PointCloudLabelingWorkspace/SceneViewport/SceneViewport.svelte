@@ -63,7 +63,9 @@
 <div
     class={cn(
         'relative h-full w-full',
-        viewportProps.activeTool === 'create-cuboid' && 'cursor-crosshair'
+        (viewportProps.activeTool === 'create-cuboid' ||
+            viewportProps.activeTool === 'spray-cuboid') &&
+            'cursor-crosshair'
     )}
     role="application"
     aria-label="Point-cloud scene viewport"

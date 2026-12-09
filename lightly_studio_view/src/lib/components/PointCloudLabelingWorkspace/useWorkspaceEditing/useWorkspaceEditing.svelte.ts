@@ -233,7 +233,7 @@ export function useWorkspaceEditing(
     function setActiveTool(tool: WorkspaceTool): void {
         activeTool = tool;
         // Orthographic cameras fit a selected cuboid's frame, so drawing needs a world-aligned view.
-        if (tool === 'create-cuboid') selectCuboid(null);
+        if (tool === 'create-cuboid' || tool === 'spray-cuboid') selectCuboid(null);
     }
 
     function toggleAddTrack(): void {

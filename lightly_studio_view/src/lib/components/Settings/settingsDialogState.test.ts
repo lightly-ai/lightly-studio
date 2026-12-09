@@ -33,7 +33,8 @@ const TEST_SETTINGS: SettingView = {
     key_previous_camera: '[',
     key_next_camera: ']',
     key_point_cloud_select: 'q',
-    key_point_cloud_create_cuboid: 'c'
+    key_point_cloud_create_cuboid: 'c',
+    key_point_cloud_spray_cuboid: 'b'
 };
 
 describe('createSettingsDialogFormState', () => {
@@ -53,7 +54,8 @@ describe('createSettingsDialogFormState', () => {
                 keyPreviousCamera: '[',
                 keyNextCamera: ']',
                 keyPointCloudSelect: 'q',
-                keyPointCloudCreateCuboid: 'c'
+                keyPointCloudCreateCuboid: 'c',
+                keyPointCloudSprayCuboid: 'b'
             },
             gridViewRendering: 'contain',
             gridViewThumbnailQuality: 'raw',
@@ -83,7 +85,8 @@ describe('createSettingsSavePayload', () => {
                     keyPreviousCamera: ',',
                     keyNextCamera: '.',
                     keyPointCloudSelect: 'z',
-                    keyPointCloudCreateCuboid: 'n'
+                    keyPointCloudCreateCuboid: 'n',
+                    keyPointCloudSprayCuboid: 'y'
                 },
                 gridViewRendering: 'cover',
                 gridViewThumbnailQuality: 'high',
@@ -112,7 +115,8 @@ describe('createSettingsSavePayload', () => {
             key_previous_camera: ',',
             key_next_camera: '.',
             key_point_cloud_select: 'z',
-            key_point_cloud_create_cuboid: 'n'
+            key_point_cloud_create_cuboid: 'n',
+            key_point_cloud_spray_cuboid: 'y'
         });
     });
 });
@@ -305,6 +309,33 @@ describe('SettingsDialogState', () => {
             key_point_cloud_select: 'z',
             key_point_cloud_create_cuboid: 'n'
         });
+    });
+
+    it.each(['-', '=', 'c', 'q'])(
+        'does not record the spray cuboid shortcut on the taken key %s',
+        (key) => {
+            const state = new SettingsDialogState();
+            state.hydrate(TEST_SETTINGS);
+            state.startRecording('keyPointCloudSprayCuboid');
+
+            state.handleKeyDown(new KeyboardEvent('keydown', { key }));
+
+            expect(state.shortcuts.keyPointCloudSprayCuboid).toBe('b');
+            expect(state.recordingShortcut).toBe('keyPointCloudSprayCuboid');
+        }
+    );
+
+    it('keeps E reserved for the spray erase key after the edit mode key moves', () => {
+        const state = new SettingsDialogState();
+        state.hydrate({ ...TEST_SETTINGS, key_toggle_edit_mode: 't' });
+        state.startRecording('keyPointCloudSprayCuboid');
+
+        state.handleKeyDown(new KeyboardEvent('keydown', { key: 'e' }));
+        expect(state.recordingShortcut).toBe('keyPointCloudSprayCuboid');
+        state.handleKeyDown(new KeyboardEvent('keydown', { key: 'y' }));
+
+        expect(state.shortcuts.keyPointCloudSprayCuboid).toBe('y');
+        expect(state.getSavePayload().key_point_cloud_spray_cuboid).toBe('y');
     });
 
     it('still records a workspace key as an image annotation shortcut', () => {
