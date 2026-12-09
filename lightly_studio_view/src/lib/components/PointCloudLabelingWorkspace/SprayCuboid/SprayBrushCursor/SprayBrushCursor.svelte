@@ -1,0 +1,50 @@
+<script lang="ts">
+    import { onMount } from 'svelte';
+    import { cn } from '$lib/utils';
+    import type { ScreenPoint } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+
+    /** Circle of the spray brush that follows the pointer over its parent element. */
+    interface Props {
+        /** Brush radius in screen pixels. */
+        radius: number;
+        isErasing: boolean;
+    }
+
+    let { radius, isErasing }: Props = $props();
+    let cursor: HTMLDivElement;
+    let position = $state<ScreenPoint | null>(null);
+
+    function followPointer(event: PointerEvent): void {
+        // The cursor stays in the layout while invisible, so it keeps its offset parent.
+        const origin = (cursor.offsetParent ?? cursor.parentElement)?.getBoundingClientRect();
+        if (!origin) return;
+        position = { x: event.clientX - origin.left, y: event.clientY - origin.top };
+    }
+
+    function hide(): void {
+        position = null;
+    }
+
+    onMount(() => {
+        const container = cursor.parentElement;
+        container?.addEventListener('pointermove', followPointer);
+        container?.addEventListener('pointerleave', hide);
+        return () => {
+            container?.removeEventListener('pointermove', followPointer);
+            container?.removeEventListener('pointerleave', hide);
+        };
+    });
+</script>
+
+<div
+    bind:this={cursor}
+    class={cn(
+        'pointer-events-none absolute rounded-full border border-white',
+        isErasing && 'border-dashed border-red-500',
+        !position && 'invisible'
+    )}
+    style:left="{(position?.x ?? 0) - radius}px"
+    style:top="{(position?.y ?? 0) - radius}px"
+    style:width="{2 * radius}px"
+    style:height="{2 * radius}px"
+></div>

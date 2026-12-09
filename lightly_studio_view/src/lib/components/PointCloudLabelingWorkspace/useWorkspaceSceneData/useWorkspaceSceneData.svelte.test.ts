@@ -11,12 +11,18 @@ const collectionsQuery = vi.hoisted(() => ({
         refetch: () => Promise.resolve()
     }
 }));
-vi.mock('$lib/hooks', () => ({ useAnnotationCollections: () => collectionsQuery.current }));
+vi.mock('$lib/hooks', () => ({
+    useAnnotationCollections: () => collectionsQuery.current,
+    useLocalStorage: () => ({ subscribe: () => () => undefined })
+}));
 vi.mock('$lib/hooks/useCustomLabelColors', async () => {
     const { writable } = await import('svelte/store');
     return { useCustomLabelColors: () => ({ customLabelColorsStore: writable({}) }) };
 });
-vi.mock('$lib/utils', () => ({ getColorByLabel: () => ({ color: '#00ff00' }) }));
+vi.mock('$lib/utils', () => ({
+    getColorByLabel: () => ({ color: '#00ff00' }),
+    cn: () => ''
+}));
 
 function annotation(id: string, frameId = 'map'): AnnotationView {
     return {

@@ -1,0 +1,150 @@
+import { useThrelte } from '@threlte/core';
+import { onMount } from 'svelte';
+import type { ScreenPoint } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+import { estimateStrokeGround, selectPointsUnderBrush, type BrushSample } from '../brushSelection';
+import { createProjectionCache } from '../projectionCache';
+import { getSprayView } from '../sprayView';
+import type { SprayCuboid } from '../useSprayCuboid';
+
+interface UseSprayBrushParams {
+    getSpray: () => SprayCuboid;
+}
+
+interface Stroke {
+    pointerId: number;
+    /** Ground height of the stroke; undefined until a point is under the brush. */
+    groundZ: number | null | undefined;
+}
+
+const POINTER_EVENTS = [
+    'pointerdown',
+    'pointermove',
+    'pointerup',
+    'pointercancel',
+    'lostpointercapture'
+] as const;
+
+/** Selects the points under the brush while the left button drags over the canvas of one viewport. */
+export function useSprayBrush({ getSpray }: UseSprayBrushParams): void {
+    const { camera, dom, renderer } = useThrelte();
+    const canvas = renderer.domElement;
+    // The orbit controls capture the pointer on the canvas wrapper on every pointer-down. A capture
+    // on the canvas would be replaced, and the drag moves would miss the canvas.
+    const pointerTarget = dom;
+    const cache = createProjectionCache();
+    // Reused for every sample, so a sample allocates only the selected indices.
+    const pointerClient: ScreenPoint = { x: 0, y: 0 };
+    const brush: BrushSample = { center: { x: 0, y: 0 }, radiusPx: 0, groundZ: null };
+    let stroke: Stroke | null = null;
+    let hasPendingSample = false;
+    let frameId = 0;
+
+    function sample(active: Stroke): void {
+        const { selection, isErasing, brushRadius } = getSpray();
+        const { points } = selection;
+        if (!points) return;
+        const rect = canvas.getBoundingClientRect();
+        const projected = cache.get(points, camera.current, rect);
+        brush.center.x = pointerClient.x - rect.left;
+        brush.center.y = pointerClient.y - rect.top;
+        brush.radiusPx = brushRadius;
+        // Null is a known result (no ground found); only undefined asks again.
+        if (active.groundZ === undefined) {
+            active.groundZ = estimateStrokeGround(points, projected, brush.center, brushRadius);
+        }
+        if (active.groundZ === undefined) return;
+        brush.groundZ = active.groundZ;
+        const indices = selectPointsUnderBrush(points, projected, brush);
+        if (indices.length === 0) return;
+        const mode = isErasing ? 'remove' : 'add';
+        selection.apply(indices, mode, getSprayView(camera.current), active.groundZ);
+    }
+
+    function setPointer(event: PointerEvent): void {
+        pointerClient.x = event.clientX;
+        pointerClient.y = event.clientY;
+    }
+
+    function samplePending(): void {
+        hasPendingSample = false;
+        if (stroke) sample(stroke);
+    }
+
+    function scheduleSample(): void {
+        if (hasPendingSample) return;
+        hasPendingSample = true;
+        frameId = requestAnimationFrame(samplePending);
+    }
+
+    function flushSample(): void {
+        if (!hasPendingSample) return;
+        cancelAnimationFrame(frameId);
+        samplePending();
+    }
+
+    function isBrushPress(event: PointerEvent): boolean {
+        const isLeftPress = event.button === 0 && isPrimaryButtonDown(event);
+        return event.target === canvas && isLeftPress && !hasCameraModifier(event);
+    }
+
+    function startStroke(event: PointerEvent): void {
+        if (stroke || !isBrushPress(event)) return;
+        stroke = { pointerId: event.pointerId, groundZ: undefined };
+        pointerTarget.setPointerCapture(event.pointerId);
+        setPointer(event);
+        sample(stroke);
+    }
+
+    function moveStroke(event: PointerEvent): void {
+        if (!stroke || event.pointerId !== stroke.pointerId) return;
+        // A move with the button up is not part of the stroke. Ending here covers a missed pointerup.
+        if (!isPrimaryButtonDown(event)) {
+            endStroke(event);
+            return;
+        }
+        setPointer(event);
+        scheduleSample();
+    }
+
+    function endStroke(event: PointerEvent): void {
+        if (event.pointerId !== stroke?.pointerId) return;
+        flushSample();
+        discardStroke();
+    }
+
+    function discardStroke(): void {
+        if (!stroke) return;
+        const { pointerId } = stroke;
+        stroke = null;
+        hasPendingSample = false;
+        cancelAnimationFrame(frameId);
+        if (pointerTarget.hasPointerCapture(pointerId))
+            pointerTarget.releasePointerCapture(pointerId);
+    }
+
+    function onPointerEvent(event: Event): void {
+        const pointerEvent = event as PointerEvent;
+        if (event.type === 'pointerdown') startStroke(pointerEvent);
+        else if (event.type === 'pointermove') moveStroke(pointerEvent);
+        else endStroke(pointerEvent);
+    }
+
+    onMount(() => {
+        for (const type of POINTER_EVENTS) pointerTarget.addEventListener(type, onPointerEvent);
+        return () => {
+            for (const type of POINTER_EVENTS)
+                pointerTarget.removeEventListener(type, onPointerEvent);
+            discardStroke();
+        };
+    });
+}
+
+/** OrbitControls pans on a modifier + left-drag, so those pointer-downs belong to the camera. */
+function hasCameraModifier(event: PointerEvent): boolean {
+    return event.shiftKey || event.ctrlKey || event.metaKey;
+}
+
+/** True while the primary button is held. On a move, `button` is -1 even when it stays down. */
+function isPrimaryButtonDown(event: PointerEvent): boolean {
+    return (event.buttons & 1) === 1;
+}

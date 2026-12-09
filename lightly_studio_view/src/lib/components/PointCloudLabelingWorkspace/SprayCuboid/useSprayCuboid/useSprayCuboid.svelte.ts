@@ -1,0 +1,85 @@
+import { untrack } from 'svelte';
+import { fromStore } from 'svelte/store';
+import type { PointBatch } from '$lib/components/PointCloudViewer';
+import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+import { useLocalStorage } from '$lib/hooks';
+import { SPRAY_BRUSH_RADIUS, stepBrushRadius } from '../sprayBrushRadius';
+import { createSpraySelection, type SpraySelection } from '../spraySelection.svelte';
+
+const BRUSH_RADIUS_STORAGE_KEY = 'lightlyStudio_pointCloudSprayBrushRadius';
+
+export interface SprayCuboid {
+    readonly selection: SpraySelection;
+    readonly brushRadius: number;
+    /** True while E is held; brush samples remove instead of add. */
+    readonly isErasing: boolean;
+    setErasing(isErasing: boolean): void;
+    stepBrushRadius(direction: 1 | -1): void;
+    /** Saves the preview box; no-op without one or while a save runs. Clears the selection after success. */
+    save(): Promise<void>;
+    clear(): void;
+}
+
+interface UseSprayCuboidParams {
+    /** Points of the current tick; a different batch clears the selection. */
+    getPoints: () => PointBatch | undefined;
+    getIsActive: () => boolean;
+    /** Creates the cuboid and calls `onCreated` only after a successful creation. */
+    createCuboid: (box: CuboidBox, onCreated: () => Promise<void>) => Promise<void>;
+}
+
+/** Spray state shared by all viewports of the workspace. */
+export function useSprayCuboid({
+    getPoints,
+    getIsActive,
+    createCuboid
+}: UseSprayCuboidParams): SprayCuboid {
+    const selection = createSpraySelection();
+    const brushRadius = fromStore(
+        useLocalStorage<number>(BRUSH_RADIUS_STORAGE_KEY, SPRAY_BRUSH_RADIUS.initial)
+    );
+    let isErasing = $state(false);
+    let isSaving = false;
+
+    $effect(() => {
+        if (!getIsActive()) return;
+        const points = getPoints();
+        // The selection reads its own state while it resets.
+        untrack(() => selection.setPoints(points));
+    });
+
+    $effect(() => {
+        if (getIsActive()) return;
+        untrack(() => selection.clear());
+        isErasing = false;
+    });
+
+    async function save(): Promise<void> {
+        const box = selection.previewBox;
+        if (!box || isSaving) return;
+        isSaving = true;
+        try {
+            await createCuboid(box, async () => selection.clear());
+        } finally {
+            isSaving = false;
+        }
+    }
+
+    return {
+        selection,
+        get brushRadius() {
+            return brushRadius.current;
+        },
+        get isErasing() {
+            return isErasing;
+        },
+        setErasing(nextIsErasing) {
+            isErasing = nextIsErasing;
+        },
+        stepBrushRadius(direction) {
+            brushRadius.current = stepBrushRadius(brushRadius.current, direction);
+        },
+        save,
+        clear: () => selection.clear()
+    };
+}
