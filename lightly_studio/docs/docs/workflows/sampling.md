@@ -436,6 +436,18 @@ combine them.
   <source src="https://storage.googleapis.com/lightly-public/studio/sampling_workflow.mp4" type="video/mp4">
 </video>
 
+Choose a **Preselected Tag** to extend an earlier batch. Every sample in the tag must match the
+current filters. If any fall outside the filters, adjust the filters or choose another tag.
+For example, if 48 samples match and those include all 10 samples in the tag, entering **100%**
+requests the remaining 38.
+
+If your strategies require embeddings, every sample in the preselected tag must have all the required
+embeddings. The run fails if any tagged sample is missing one, or if no matching sample has all the
+required embeddings. Otherwise, sampling skips new candidates with missing embeddings, so you may
+receive fewer than 38 new samples.
+
+![Sampling dialog warning when 40 new samples are requested and 38 are available](../_static/sampling_preselected_count.png)
+
 ### In Python
 
 Each strategy is configured directly from a [`DatasetQuery`](../api/dataset_query.md#lightly_studio.core.dataset_query.dataset_query.DatasetQuery) via [`sampling()`](../api/dataset_query.md#lightly_studio.core.dataset_query.dataset_query.DatasetQuery.sampling). This works for image datasets, video datasets, and video-frame datasets returned by [`VideoDataset.frames()`](../api/dataset.md#lightly_studio.VideoDataset.frames). The sampled items are stored under the tag passed as `sampling_result_tag_name`, so you can filter or export them later. `sampling_result_tag_name` must be a tag name that does not yet exist in the dataset, unless it is the `preselected_tag_name` of the same run (see [Continuing from preselected samples](#continuing-from-preselected-samples)).
