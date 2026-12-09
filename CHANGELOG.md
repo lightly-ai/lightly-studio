@@ -99,6 +99,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - Python SDK: A query with an annotation field outside its annotation query, for example `dataset.match(PolygonField.width > 20)`, raises an error. Before, it matched every sample. Wrap the field in its query, for example `PolygonQuery(PolygonField.width > 20)`.
 
 - Sampling
+    - In the sampling dialog, extending a tag shows how many more samples are available. The dialog warns when the tag has samples outside the current filters.
     - Diversity, deduplication, typicality and similarity sampling leave out images without an embedding. Before, they tagged the wrong images or failed with "is not a number". A message says how many images were left out.
     - The sampling dialog accepts zero, precise decimals and weights above one for class and metadata balancing, and any nonnegative minimum deduplication distance, such as 0.0001.
 
