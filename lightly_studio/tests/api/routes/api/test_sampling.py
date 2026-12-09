@@ -1361,38 +1361,55 @@ def test_create_combination_sampling__unsupported_collection(
     )
 
 
-def test_count_sampling_preselection(test_client: TestClient, db_session: Session) -> None:
+@pytest.mark.parametrize(
+    ("n_tagged", "scope", "expected_counts"),
+    [
+        pytest.param(0, {}, {"available": 3, "outside_filter": 0}, id="empty-tag"),
+        pytest.param(
+            2,
+            {"filter": {"filter_type": "image"}},
+            {"available": 1, "outside_filter": 0},
+            id="unfiltered",
+        ),
+        pytest.param(
+            2,
+            {"filter": {"filter_type": "image", "width": {"max": 320}}},
+            {"available": 0, "outside_filter": 1},
+            id="partially-matching-tag",
+        ),
+    ],
+)
+def test_count_sampling_preselection(
+    test_client: TestClient,
+    db_session: Session,
+    n_tagged: int,
+    scope: dict[str, object],
+    expected_counts: dict[str, int],
+) -> None:
     collection = helpers_resolvers.create_collection(session=db_session)
-    images = [
-        helpers_resolvers.create_image(
-            session=db_session, collection_id=collection.collection_id, file_path_abs=f"{i}.jpg"
-        )
-        for i in range(3)
-    ]
+    images = helpers_resolvers.create_images(
+        db_session=db_session,
+        collection_id=collection.collection_id,
+        images=[
+            ImageStub(path="a.jpg", width=640),
+            ImageStub(path="b.jpg", width=320),
+            ImageStub(path="c.jpg", width=640),
+        ],
+    )
     tag = helpers_resolvers.create_tag(
         session=db_session, collection_id=collection.collection_id, tag_name="retained"
     )
-    url = f"/api/collections/{collection.collection_id}/sampling/preselection/{tag.tag_id}"
-    empty_tag = test_client.post(url, json={})
-    assert empty_tag.status_code == 200
-    assert empty_tag.json() == {"available": 3, "outside_filter": 0}
     tag_resolver.add_sample_ids_to_tag_id(
-        session=db_session, tag_id=tag.tag_id, sample_ids=[image.sample_id for image in images[:2]]
+        session=db_session,
+        tag_id=tag.tag_id,
+        sample_ids=[image.sample_id for image in images[:n_tagged]],
     )
-    response = test_client.post(url, json={"filter": {"filter_type": "image"}})
-    assert response.status_code == 200
-    assert response.json() == {"available": 1, "outside_filter": 0}
     response = test_client.post(
-        url,
-        json={
-            "filter": {
-                "filter_type": "image",
-                "sample_filter": {"sample_ids": [str(images[1].sample_id)]},
-            }
-        },
+        f"/api/collections/{collection.collection_id}/sampling/preselection/{tag.tag_id}",
+        json=scope,
     )
     assert response.status_code == 200
-    assert response.json() == {"available": 0, "outside_filter": 1}
+    assert response.json() == expected_counts
 
 
 def test_count_sampling_preselection__other_collection(
@@ -1410,17 +1427,65 @@ def test_count_sampling_preselection__other_collection(
     assert response.json()["error"] == "Invalid preselected sample tag."
 
 
-def test_sampling_preselection__similarity_search(
+@pytest.mark.parametrize(
+    ("tag_unembedded_image", "expected_counts"),
+    [
+        pytest.param(False, {"available": 1, "outside_filter": 0}, id="empty-tag"),
+        pytest.param(True, {"available": 1, "outside_filter": 1}, id="unembedded-image-tagged"),
+    ],
+)
+def test_count_sampling_preselection__similarity_search(
+    test_client: TestClient,
+    db_session: Session,
+    tag_unembedded_image: bool,
+    expected_counts: dict[str, int],
+) -> None:
+    collection_id, tag_id, unembedded_id = _create_similarity_search_candidates(
+        db_session=db_session
+    )
+    if tag_unembedded_image:
+        tag_resolver.add_sample_ids_to_tag_id(
+            session=db_session, tag_id=tag_id, sample_ids=[unembedded_id]
+        )
+    response = test_client.post(
+        f"/api/collections/{collection_id}/sampling/preselection/{tag_id}",
+        json={"similarity_search": True},
+    )
+    assert response.status_code == 200
+    assert response.json() == expected_counts
+
+
+def test_create_combination_sampling__similarity_search_excludes_unembedded_preselection(
     test_client: TestClient, db_session: Session
 ) -> None:
+    collection_id, tag_id, unembedded_id = _create_similarity_search_candidates(
+        db_session=db_session
+    )
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=tag_id, sample_ids=[unembedded_id]
+    )
+    request = _sampling_request_data(
+        n_samples_to_select=1, sampling_result_tag_name="result", preselected_tag_id=tag_id
+    )
+    response = test_client.post(
+        f"/api/collections/{collection_id}/sampling", json={**request, "similarity_search": True}
+    )
+    assert response.status_code == 400
+    assert (
+        response.json()["error"]
+        == "All samples in the preselected tag must match the current filters."
+    )
+
+
+def _create_similarity_search_candidates(db_session: Session) -> tuple[UUID, UUID, UUID]:
     collection = helpers_resolvers.create_collection(session=db_session)
-    cid = collection.collection_id
+    collection_id = collection.collection_id
     model = helpers_resolvers.create_embedding_model(
-        session=db_session, collection_id=cid, set_as_default=True
+        session=db_session, collection_id=collection_id, set_as_default=True
     )
     visible, hidden = helpers_resolvers.create_images(
         db_session=db_session,
-        collection_id=cid,
+        collection_id=collection_id,
         images=[ImageStub(path="visible.jpg"), ImageStub(path="hidden.jpg")],
     )
     helpers_resolvers.create_sample_embedding(
@@ -1429,21 +1494,7 @@ def test_sampling_preselection__similarity_search(
         embedding_model_id=model.embedding_model_id,
         embedding=[1.0, 0.0],
     )
-    tag = helpers_resolvers.create_tag(session=db_session, collection_id=cid, tag_name="previous")
-    url = f"/api/collections/{cid}/sampling"
-    counts = test_client.post(f"{url}/preselection/{tag.tag_id}", json={"similarity_search": True})
-    assert counts.json() == {"available": 1, "outside_filter": 0}
-    tag_resolver.add_sample_ids_to_tag_id(
-        session=db_session, tag_id=tag.tag_id, sample_ids=[hidden.sample_id]
+    tag = helpers_resolvers.create_tag(
+        session=db_session, collection_id=collection_id, tag_name="previous"
     )
-    counts = test_client.post(f"{url}/preselection/{tag.tag_id}", json={"similarity_search": True})
-    assert counts.json() == {"available": 1, "outside_filter": 1}
-    request = _sampling_request_data(
-        n_samples_to_select=1, sampling_result_tag_name="result", preselected_tag_id=tag.tag_id
-    )
-    response = test_client.post(url, json={**request, "similarity_search": True})
-    assert response.status_code == 400
-    assert (
-        response.json()["error"]
-        == "All samples in the preselected tag must match the current filters."
-    )
+    return collection_id, tag.tag_id, hidden.sample_id
