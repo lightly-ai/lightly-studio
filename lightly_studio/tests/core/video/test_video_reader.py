@@ -21,6 +21,7 @@ def test_decode__device_priority_and_midstream_fallback(mocker: MockerFixture) -
     file = BytesIO(b"video")
     hwaccel = mocker.patch.object(av.codec, "hwaccel", create=True)
     hwaccel.hwdevices_available.return_value = ["videotoolbox", "cuda"]
+    hwaccel.HWAccel.side_effect = [mocker.sentinel.cuda, mocker.sentinel.videotoolbox]
     hardware, software = mocker.MagicMock(), mocker.MagicMock()
     hardware.streams.video = [None, mocker.MagicMock()]
     software.streams.video = [None, mocker.MagicMock()]
@@ -45,7 +46,11 @@ def test_decode__device_priority_and_midstream_fallback(mocker: MockerFixture) -
         assert reader.stream.codec_context.thread_count == 3
 
     assert [call.args[0] for call in hwaccel.HWAccel.call_args_list] == ["cuda", "videotoolbox"]
-    open_video.assert_called_with(file, mode="r")
+    assert open_video.call_args_list == [
+        mocker.call(file, mode="r", hwaccel=mocker.sentinel.cuda),
+        mocker.call(file, mode="r", hwaccel=mocker.sentinel.videotoolbox),
+        mocker.call(file, mode="r"),
+    ]
     hardware.decode.assert_called_once_with(hardware.streams.video[1])
     software.decode.assert_called_once_with(software.streams.video[1])
     hardware.close.assert_called_once()
@@ -72,6 +77,9 @@ def test_decode__without_hardware(
 
 
 def test_to_rgb_image__full_range_hardware_frame(mocker: MockerFixture) -> None:
+    if not hasattr(pytest.importorskip("av.codec.hwaccel").HWAccel, "is_hw_owned"):
+        pytest.skip("This PyAV build does not support hardware-owned frames")
+
     # After download NV12 loses its range metadata. Luma 16 is gray in a full-range video.
     nv12 = np.array([[16, 16], [16, 16], [128, 128]], dtype=np.uint8)
     downloaded = VideoFrame.from_ndarray(nv12, format="nv12")
