@@ -436,8 +436,10 @@ combine them.
   <source src="https://storage.googleapis.com/lightly-public/studio/sampling_workflow.mp4" type="video/mp4">
 </video>
 
-Choose a **Preselected Tag** to extend an earlier batch. With 48 matching samples and 10 already in
-the tag, entering **100%** requests all 38 remaining samples.
+Choose a **Preselected Tag** to extend an earlier batch. Every sample in the tag must match the
+current filters. If any fall outside the filters, adjust the filters or choose another tag.
+For example, if 48 samples match and those include all 10 samples in the tag, entering **100%**
+requests the remaining 38.
 
 If your strategies require embeddings, every sample in the preselected tag must have all the required
 embeddings. The run fails if any tagged sample is missing one, or if no matching sample has all the
