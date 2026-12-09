@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { CameraProjectionView } from '$lib/api/lightly_studio_local/types.gen';
+import type { AnnotationView, CameraProjectionView } from '$lib/api/lightly_studio_local/types.gen';
 import type { PointBatch } from '$lib/components/PointCloudViewer';
 import { createSegmentedPointBatch } from '$lib/hooks/useCloudPointFrame/createSegmentedPointBatch';
 import { mergePointBatches } from '$lib/hooks/useCloudPointFrame/mergePointBatches';
+import { DEFAULT_PROJECTION_SETTINGS } from './projectionSettings';
 import {
+    DASH_PATTERN_PX,
+    drawProjectionOverlay,
     projectCuboid,
     projectCuboidFaces,
     projectCuboidWireframe,
@@ -161,5 +164,59 @@ describe('projectionOverlay', () => {
             [start, end].some(({ x, y }) => x === 0 || x === 100 || y === 0 || y === 80)
         );
         expect(clippedEdges).toHaveLength(4);
+    });
+});
+
+function createCuboidAnnotation(sourceId: string): AnnotationView {
+    return {
+        annotation_collection_id: sourceId,
+        annotation_label: { annotation_label_name: 'car' },
+        cuboid_3d_details: { px: 0, py: 0, pz: 5, sx: 1, sy: 1, sz: 1, qx: 0, qy: 0, qz: 0, qw: 1 }
+    } as unknown as AnnotationView;
+}
+
+// Records the canvas state at each draw call.
+function createRecordingContext() {
+    const calls = {
+        fillAlphas: [] as number[],
+        strokeAlphas: [] as number[],
+        lineDashes: [] as number[][]
+    };
+    const context = {
+        globalAlpha: 1,
+        clearRect: () => {},
+        beginPath: () => {},
+        moveTo: () => {},
+        lineTo: () => {},
+        closePath: () => {},
+        fill() {
+            calls.fillAlphas.push(this.globalAlpha);
+        },
+        stroke() {
+            calls.strokeAlphas.push(this.globalAlpha);
+        },
+        setLineDash: (pattern: number[]) => calls.lineDashes.push(pattern)
+    };
+    return { context: context as unknown as CanvasRenderingContext2D, calls };
+}
+
+describe('drawProjectionOverlay', () => {
+    it('draws each cuboid with the line style and opacity of its source', () => {
+        const { context, calls } = createRecordingContext();
+
+        drawProjectionOverlay(
+            context,
+            projection,
+            undefined,
+            [createCuboidAnnotation('pred'), createCuboidAnnotation('gt')],
+            { ...DEFAULT_PROJECTION_SETTINGS, showPoints: false },
+            [],
+            { pred: { lineStyle: 'dashed', opacity: 0.5 } }
+        );
+
+        expect(calls.strokeAlphas).toEqual([0.5, 1]);
+        expect(new Set(calls.fillAlphas.slice(0, 6))).toEqual(new Set([0.1]));
+        expect(new Set(calls.fillAlphas.slice(6))).toEqual(new Set([0.2]));
+        expect(calls.lineDashes).toEqual([DASH_PATTERN_PX, []]);
     });
 });

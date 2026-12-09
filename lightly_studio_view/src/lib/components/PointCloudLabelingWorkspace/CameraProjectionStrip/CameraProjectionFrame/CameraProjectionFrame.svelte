@@ -8,6 +8,7 @@
     import type { PointBatch } from '$lib/components/PointCloudViewer';
     import type { ProjectionSettings } from '../projectionSettings';
     import type { AnnotationClassColor } from '../projectionOverlay';
+    import type { SourceStylesById } from '../../useSourceStyles';
     import { useCameraFrame } from './useCameraFrame/useCameraFrame.svelte';
     interface Props {
         datasetId: string;
@@ -20,6 +21,8 @@
         batch?: PointBatch;
         annotations?: readonly AnnotationView[];
         annotationClasses?: readonly AnnotationClassColor[];
+        /** Line style and opacity of the annotation sources, by source ID. */
+        sourceStyles?: SourceStylesById;
         projection?: CameraProjectionView;
         onEnlarge?: () => void;
         projectionSettings?: ProjectionSettings;
@@ -37,6 +40,7 @@
         batch,
         annotations = [],
         annotationClasses = [],
+        sourceStyles = {},
         projection,
         onEnlarge,
         projectionSettings,
@@ -82,6 +86,7 @@
                     {batch}
                     {annotations}
                     {annotationClasses}
+                    {sourceStyles}
                     {projection}
                     settings={projectionSettings}
                 />
