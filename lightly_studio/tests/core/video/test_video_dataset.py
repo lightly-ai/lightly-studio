@@ -9,6 +9,7 @@ from lightly_studio_serve.embedder import Capability
 from pytest_mock import MockerFixture
 
 from lightly_studio.analytics import tracking
+from lightly_studio.core.video import video_reader
 from lightly_studio.core.video.video_dataset import VideoDataset
 from lightly_studio.database import db_manager
 from lightly_studio.embed import embedder_registry
@@ -53,7 +54,9 @@ class TestDataset:
         self,
         patch_collection: None,  # noqa: ARG002
         tmp_path: Path,
+        mocker: MockerFixture,
     ) -> None:
+        open_hardware = mocker.patch.object(video_reader, "_open_hardware", return_value=None)
         create_video_file(
             output_path=tmp_path / "test_video_1.mp4",
             width=640,
@@ -72,6 +75,7 @@ class TestDataset:
         dataset = VideoDataset.create(name="test_dataset")
         dataset.add_videos_from_path(path=tmp_path)
 
+        assert open_hardware.call_count == 2
         # Verify frames are in the database
         videos = video_resolver.get_all_by_collection_id(
             session=db_manager.persistent_session(),
@@ -102,16 +106,25 @@ class TestDataset:
         tmp_path: Path,
     ) -> None:
         mock_track = mocker.patch.object(tracking, "track")
+        open_hardware = mocker.spy(video_reader, "_open_hardware")
         create_video_file(
             output_path=tmp_path / "test_video.mp4", width=64, height=48, num_frames=2, fps=2
         )
 
         dataset = VideoDataset.create(name="test_dataset")
-        dataset.add_videos_from_path(path=tmp_path, embed=False, embed_frames=False)
+        dataset.add_videos_from_path(
+            path=tmp_path, embed=False, embed_frames=False, use_hardware_decoder=False
+        )
 
+        open_hardware.assert_not_called()
         mock_track.assert_called_once_with(
             event="samples_ingested",
-            properties={"source": "local", "sample_type": "video", "format": "folder"},
+            properties={
+                "source": "local",
+                "sample_type": "video",
+                "format": "folder",
+                "use_hardware_decoder": False,
+            },
         )
 
     @pytest.mark.parametrize(
