@@ -128,6 +128,45 @@ describe('CombinedMetadataDimensionsFilters', () => {
         expect(rowOrder(container)[0]).toBe('numeric:score');
     });
 
+    it('holds the order when the first key press changes a field', async () => {
+        const { container } = render(CombinedMetadataDimensionsFilters, defaultProps);
+        const initialOrder = rowOrder(container);
+        await fireEvent.click(screen.getByRole('button', { name: 'score' }));
+
+        // The slider commits the value in its own keydown handler, before the event bubbles.
+        await fireEvent.keyDown(screen.getAllByRole('slider')[0], { key: 'ArrowRight' });
+        await tick();
+
+        expect(rowOrder(container)).toEqual(initialOrder);
+    });
+
+    it('holds the order while the focus moves between the rows', async () => {
+        const { container } = render(CombinedMetadataDimensionsFilters, defaultProps);
+        const rows = screen.getByTestId('metadata-field-rows');
+        const initialOrder = rowOrder(container);
+
+        await fireEvent.keyDown(rows, { key: 'Tab' });
+        narrowScore();
+        await fireEvent.focusOut(rows, {
+            relatedTarget: screen.getByRole('checkbox', { name: 'split filter' })
+        });
+
+        expect(rowOrder(container)).toEqual(initialOrder);
+    });
+
+    it('after keyboard input, holds the order when the pointer passes over the rows', async () => {
+        const { container } = render(CombinedMetadataDimensionsFilters, defaultProps);
+        const rows = screen.getByTestId('metadata-field-rows');
+        const initialOrder = rowOrder(container);
+
+        await fireEvent.keyDown(rows, { key: ' ' });
+        narrowScore();
+        await fireEvent.pointerEnter(rows);
+        await fireEvent.pointerLeave(rows);
+
+        expect(rowOrder(container)).toEqual(initialOrder);
+    });
+
     it('hides the separator when every field is active', () => {
         narrowScore();
         useDimensions().updateDimensionsValues({

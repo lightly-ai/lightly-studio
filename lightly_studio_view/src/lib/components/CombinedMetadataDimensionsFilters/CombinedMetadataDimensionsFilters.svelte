@@ -134,7 +134,7 @@
             data-testid="metadata-field-rows"
             onpointerenter={held.onpointerenter}
             onpointerleave={held.onpointerleave}
-            onkeydown={held.onkeydown}
+            onkeydowncapture={held.onkeydown}
             onfocusout={held.onfocusout}
         >
             {#each ordered.fields as field, index (field.id)}
