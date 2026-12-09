@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Frontend only. Paths below are relative to `lightly_studio_view/src/lib/components/`, except `CHANGELOG.md` at the repository root. Load `frontend-guide` and `clean-code` before editing; components stay under 100 lines, so new key handlers go into hooks.
+- Frontend only. Paths below are relative to `lightly_studio_view/src/lib/components/`, except `CHANGELOG.md` at the repository root. Load `frontend-guide` and `clean-code` before editing; components stay under 100 lines, so new key handlers go into hooks. `AnnotationDetailsPanel.svelte` is already over (120 lines): add to it only hook calls, listeners and the state they need.
 - Run only the affected vitest files, never the full suite.
 - The sample view's behavior does not change: delete with undo, Escape via the annotation card.
 - On the details page, the Delete key works in Edit mode with any tool. No undo; confirm runs the button's existing flow.
