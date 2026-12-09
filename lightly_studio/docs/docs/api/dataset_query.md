@@ -9,6 +9,8 @@ description: Python API reference for LightlyStudio's DatasetQuery, used to filt
 ::: lightly_studio.core.dataset_query.dataset_query
     options:
         members: [DatasetQuery]
+        # The transport members are internal.
+        filters: ["!^_[^_]", "!^slice_limit$", "!^build_export_request$", "!^build_evaluation_request$"]
 
 ## ImageSampleField
 
@@ -54,6 +56,25 @@ and brackets for array indices: `metadata["odometry.speed"]` selects the `speed`
 ::: lightly_studio.core.dataset_query.classification_query
     options:
         members: [ClassificationQuery]
+
+## VideoEventField
+
+::: lightly_studio.core.dataset_query.video_event_query
+    options:
+        members: [VideoEventField]
+        show_if_no_docstring: true
+
+## VideoEventQuery
+
+::: lightly_studio.core.dataset_query.video_event_query
+    options:
+        members: [VideoEventQuery]
+
+## VideoFrameQuery
+
+::: lightly_studio.core.dataset_query.video_frame_query
+    options:
+        members: [VideoFrameQuery]
 
 ## ObjectDetectionField
 

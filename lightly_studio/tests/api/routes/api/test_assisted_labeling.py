@@ -13,6 +13,9 @@ from httpx import Response
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.api.app import app
+from lightly_studio.api.dependencies import identity
+from lightly_studio.api.dependencies.identity import Identity, Role
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_BAD_GATEWAY,
     HTTP_STATUS_NOT_FOUND,
@@ -27,7 +30,10 @@ from lightly_studio.assisted_labeling.provider import (
     ProviderError,
     SegmentationPrompt,
 )
+from lightly_studio.models.collection import SampleType
+from lightly_studio.usage import usage_reporter
 from tests.helpers_resolvers import create_collection, create_image
+from tests.resolvers.video.helpers import VideoStub, create_video_with_frames
 from tests.services.assisted_labeling_service.helpers import StubProvider
 
 POSITIVE_POINT = {"x": 0.5, "y": 0.5, "positive": True}
@@ -123,6 +129,33 @@ def test_create_interactive_annotation_preview__provider_thread(
     assert response.json() == {"prediction": None}
     assert len(thread_names) == 1
     assert thread_names[0].startswith("assisted_labeling")
+
+
+@pytest.mark.usefixtures("stub_provider")
+@pytest.mark.parametrize("user_email", ["ada@example.com", None])
+def test_create_interactive_annotation_preview__reports_usage(
+    user_email: str | None,
+    db_session: Session,
+    media_test_client: TestClient,
+    mocker: MockerFixture,
+) -> None:
+    report = mocker.patch.object(usage_reporter, "report")
+    if user_email is not None:
+        _use_identity(mocker=mocker, email=user_email)
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+
+    response = _post_interactive(
+        client=media_test_client,
+        collection_id=collection.collection_id,
+        sample_id=image.sample_id,
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    (event,) = report.call_args.kwargs["events"]
+    assert event.user_email == user_email
+    assert event.operation == "segment_interactive"
+    assert event.collection_id == collection.collection_id
 
 
 def test_create_interactive_annotation_preview__points_and_boxes(
@@ -253,6 +286,56 @@ def test_create_instances_annotation_preview(
     assert [prediction["score"] for prediction in predictions] == [0.8]
 
 
+def test_create_instances_annotation_preview__video_frame(
+    db_session: Session, media_test_client: TestClient, stub_provider: StubProvider
+) -> None:
+    mask = np.zeros((50, 100), dtype=np.bool_)
+    mask[20:31, 45:56] = True
+    stub_provider.predictions = [Prediction(mask=mask, score=0.8)]
+    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    video = create_video_with_frames(
+        session=db_session,
+        collection_id=collection.collection_id,
+        video=VideoStub(width=100, height=50, duration_s=1.0, fps=1.0),
+    )
+
+    response = _post_instances(
+        client=media_test_client,
+        collection_id=video.video_frames_collection_id,
+        sample_id=video.frame_sample_ids[0],
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    predictions = response.json()["predictions"]
+    assert [prediction["bbox"] for prediction in predictions] == [
+        {"x": 45, "y": 20, "width": 11, "height": 11}
+    ]
+
+
+@pytest.mark.usefixtures("stub_provider")
+def test_create_instances_annotation_preview__reports_usage(
+    db_session: Session,
+    media_test_client: TestClient,
+    mocker: MockerFixture,
+) -> None:
+    report = mocker.patch.object(usage_reporter, "report")
+    _use_identity(mocker=mocker, email="ada@example.com")
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+
+    response = _post_instances(
+        client=media_test_client,
+        collection_id=collection.collection_id,
+        sample_id=image.sample_id,
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    (event,) = report.call_args.kwargs["events"]
+    assert event.user_email == "ada@example.com"
+    assert event.operation == "segment_instances"
+    assert event.collection_id == collection.collection_id
+
+
 def test_create_instances_annotation_preview__too_many_instances(
     db_session: Session, media_test_client: TestClient
 ) -> None:
@@ -315,7 +398,7 @@ def _post_interactive(
     sample_id: UUID,
     boxes: list[dict[str, float]] | None = None,
 ) -> Response:
-    return client.post(
+    response: Response = client.post(
         "/api/annotate/interactive",
         json={
             "collection_id": str(collection_id),
@@ -324,10 +407,15 @@ def _post_interactive(
             "boxes": boxes,
         },
     )
+    return response
 
 
-def _post_instances(client: TestClient, collection_id: UUID, sample_id: UUID) -> Response:
-    return client.post(
+def _post_instances(
+    client: TestClient,
+    collection_id: UUID,
+    sample_id: UUID,
+) -> Response:
+    response: Response = client.post(
         "/api/annotate/instances",
         json={
             "collection_id": str(collection_id),
@@ -335,3 +423,9 @@ def _post_instances(client: TestClient, collection_id: UUID, sample_id: UUID) ->
             "text_prompt": "dog",
         },
     )
+    return response
+
+
+def _use_identity(mocker: MockerFixture, email: str) -> None:
+    user = Identity(email=email, role=Role.LABELER, user_id=None)
+    mocker.patch.dict(app.dependency_overrides, {identity.get_identity: lambda: user})

@@ -1,6 +1,6 @@
 <script lang="ts">
     import { Button, Typography } from '$lib/components';
-    import { Pencil } from '@lucide/svelte';
+    import Pencil from '@lucide/svelte/icons/pencil';
 
     interface Props {
         configuration: Record<string, unknown> | null;
@@ -10,16 +10,27 @@
     const entries = $derived(Object.entries(configuration ?? {}));
     const labels: Record<string, string> = {
         iou_threshold: 'Minimum overlap (IoU)',
-        classwise: 'Class matching'
+        classwise: 'Class matching',
+        compute_average_precision: 'Average precision'
     };
-    const formatValue = (key: string, value: unknown): string => {
-        if (key === 'classwise' && typeof value === 'boolean') {
-            return value ? 'Same class only' : 'Any class';
-        }
-        if (key === 'iou_threshold' && typeof value === 'number') return value.toFixed(2);
+    type SettingFormatter = (value: unknown) => string | undefined;
+    const formatBoolean =
+        (trueText: string, falseText: string): SettingFormatter =>
+        (value) => {
+            if (typeof value !== 'boolean') return undefined;
+            return value ? trueText : falseText;
+        };
+    const settingFormatters = new Map<string, SettingFormatter>([
+        ['classwise', formatBoolean('Same class only', 'Any class')],
+        ['compute_average_precision', formatBoolean('Computed', 'Not computed')],
+        ['iou_threshold', (value) => (typeof value === 'number' ? value.toFixed(2) : undefined)]
+    ]);
+    const formatRawValue = (value: unknown): string => {
         if (value === null || value === undefined) return '—';
         return typeof value === 'object' ? JSON.stringify(value) : String(value);
     };
+    const formatValue = (key: string, value: unknown): string =>
+        settingFormatters.get(key)?.(value) ?? formatRawValue(value);
 </script>
 
 <section>
@@ -30,9 +41,9 @@
         {/if}
     </div>
     {#if entries.length === 0}
-        <Typography variant="body2" className="text-muted-foreground"
-            >No configuration recorded.</Typography
-        >
+        <Typography variant="body2" className="text-muted-foreground">
+            No configuration recorded.
+        </Typography>
     {:else}
         <dl
             class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2"

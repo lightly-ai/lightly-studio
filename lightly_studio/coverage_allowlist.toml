@@ -1,0 +1,40 @@
+# Files allowed below 90% line coverage, with the minimum each must keep.
+# Lower a floor or add a file only with a reason in the pull request.
+# Remove an entry once its file reaches 90%; CI fails until you do.
+# Regenerate: python ../.github/scripts/check_coverage.py --report coverage.json --write-allowlist coverage_allowlist.toml
+
+[floors]
+"src/lightly_studio/api/routes/api/collection_tag.py" = 75
+"src/lightly_studio/api/routes/api/export.py" = 85
+"src/lightly_studio/api/routes/api/settings.py" = 80
+"src/lightly_studio/api/routes/mcap_sequences/delete_sequence_track.py" = 75
+"src/lightly_studio/api/routes/mcap_sequences/extend_sequence_track.py" = 80
+"src/lightly_studio/api/routes/mcap_sequences/get_sequence_tracks.py" = 70
+"src/lightly_studio/api/routes/mcap_sequences/start_sequence_track.py" = 80
+"src/lightly_studio/api/routes/video_media.py" = 35
+"src/lightly_studio/core/lightly_train_helpers/generate_train_script.py" = 70
+"src/lightly_studio/core/mcap/reader/range_cache.py" = 85
+"src/lightly_studio/core/video/add_videos.py" = 85
+"src/lightly_studio/dataset/file_utils.py" = 85
+"src/lightly_studio/export/video_frame_dataset_export.py" = 85
+"src/lightly_studio/export_schema.py" = 0
+"src/lightly_studio/export_version.py" = 75
+"src/lightly_studio/few_shot_classifier/classifier_manager.py" = 80
+"src/lightly_studio/metadata/complex_metadata.py" = 85
+"src/lightly_studio/resolvers/annotation_resolver/update_cuboid_3d.py" = 85
+"src/lightly_studio/resolvers/annotation_resolver/update_polygons.py" = 85
+"src/lightly_studio/resolvers/annotation_resolver/update_segmentation_mask.py" = 75
+"src/lightly_studio/resolvers/annotation_resolver/update_temporal_span.py" = 80
+"src/lightly_studio/resolvers/collection_resolver/create.py" = 85
+"src/lightly_studio/resolvers/collection_resolver/update.py" = 80
+"src/lightly_studio/resolvers/image_resolver/delete.py" = 45
+"src/lightly_studio/resolvers/sample_embedding_resolver.py" = 80
+"src/lightly_studio/resolvers/sample_resolver/delete_caption_samples.py" = 50
+"src/lightly_studio/resolvers/similarity_utils.py" = 85
+"src/lightly_studio/resolvers/tag_resolver/get_tags_by_sample.py" = 85
+"src/lightly_studio/services/annotations_service/update_temporal_span.py" = 85
+"src/lightly_studio/services/recording_service/encode_point_cloud_message.py" = 70
+"src/lightly_studio/services/recording_service/extend_sequence_track.py" = 85
+"src/lightly_studio/services/recording_service/get_sequence_tracks.py" = 65
+"src/lightly_studio/services/recording_service/get_tick_data.py" = 85
+"src/lightly_studio/services/recording_service/get_tick_details.py" = 85

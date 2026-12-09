@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DataError, IntegrityError, OperationalError
@@ -14,15 +15,28 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_BAD_GATEWAY,
     HTTP_STATUS_BAD_REQUEST,
     HTTP_STATUS_CONFLICT,
+    HTTP_STATUS_FORBIDDEN,
     HTTP_STATUS_INTERNAL_SERVER_ERROR,
     HTTP_STATUS_NOT_FOUND,
+    HTTP_STATUS_NOT_IMPLEMENTED,
     HTTP_STATUS_SERVICE_UNAVAILABLE,
+    HTTP_STATUS_UNAUTHORIZED,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
 from lightly_studio.assisted_labeling.provider import ProviderError, ProviderUnavailableError
+from lightly_studio.core.mcap.errors import McapAccessError
 from lightly_studio.embed.errors import QueryEmbedderError, RemoteEmbedderUnavailableError
 from lightly_studio.embed.remote.errors import RemoteEmbedderError
-from lightly_studio.errors import NotFoundError, QueryExprError, UnknownImageSizeError
+from lightly_studio.errors import (
+    AnnotationSourceInUseError,
+    EvaluationTaskTypeNotSupportedError,
+    ExportError,
+    ForbiddenError,
+    NotFoundError,
+    QueryExprError,
+    UnauthenticatedError,
+    UnknownImageSizeError,
+)
 
 # Set up logger for error handling
 logger = logging.getLogger("lightly_studio.api.exceptions")
@@ -38,7 +52,7 @@ def _report_error(
     tracking.track_exception(exc)
 
 
-def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901
+def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
     """Register exception handlers for the FastAPI app."""
 
     @app.exception_handler(IntegrityError)
@@ -105,6 +119,13 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901
         )
         return JSONResponse(status_code=HTTP_STATUS_BAD_REQUEST, content={"error": str(_exc)})
 
+    @app.exception_handler(EvaluationTaskTypeNotSupportedError)
+    async def _evaluation_task_type_not_supported_error_handler(
+        _request: Request, _exc: EvaluationTaskTypeNotSupportedError
+    ) -> JSONResponse:
+        """Handle a read that the task type of an evaluation run does not support."""
+        return JSONResponse(status_code=HTTP_STATUS_NOT_IMPLEMENTED, content={"error": str(_exc)})
+
     @app.exception_handler(RequestValidationError)
     async def _request_validation_error_handler(
         request: Request, exc: RequestValidationError
@@ -123,7 +144,7 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901
         )
         return JSONResponse(
             status_code=HTTP_STATUS_UNPROCESSABLE_ENTITY,
-            content={"detail": exc.errors()},
+            content={"detail": jsonable_encoder(exc.errors())},
         )
 
     @app.exception_handler(NotFoundError)
@@ -137,6 +158,37 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901
             status_code=HTTP_STATUS_NOT_FOUND,
             content={"error": str(_exc) or "Resource not found."},
         )
+
+    @app.exception_handler(AnnotationSourceInUseError)
+    async def _annotation_source_in_use_error_handler(
+        _request: Request, _exc: AnnotationSourceInUseError
+    ) -> JSONResponse:
+        """Handle the delete of an annotation source that other rows use."""
+        _report_error(
+            exc=_exc,
+            status_code=HTTP_STATUS_CONFLICT,
+        )
+        return JSONResponse(
+            status_code=HTTP_STATUS_CONFLICT,
+            content={"error": str(_exc)},
+        )
+
+    # An auth failure is an expected client error, so it is logged but not reported.
+    @app.exception_handler(UnauthenticatedError)
+    async def _unauthenticated_error_handler(
+        request: Request, exc: UnauthenticatedError
+    ) -> JSONResponse:
+        """Handle a request without a valid user identity."""
+        logger.warning(f"Unauthenticated request to {request.url.path}: {exc}")
+        return JSONResponse(
+            status_code=HTTP_STATUS_UNAUTHORIZED,
+            content={"error": "The request has no valid user identity."},
+        )
+
+    @app.exception_handler(ForbiddenError)
+    async def _forbidden_error_handler(_request: Request, _exc: ForbiddenError) -> JSONResponse:
+        """Handle a user who may not do the requested operation."""
+        return JSONResponse(status_code=HTTP_STATUS_FORBIDDEN, content={"error": str(_exc)})
 
     @app.exception_handler(UnknownImageSizeError)
     async def _unknown_image_size_error_handler(
@@ -159,6 +211,21 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901
             status_code=HTTP_STATUS_BAD_REQUEST,
             content={"error": str(_exc) or "Invalid query expression."},
         )
+
+    @app.exception_handler(ExportError)
+    async def _export_error_handler(_request: Request, _exc: ExportError) -> JSONResponse:
+        """Handle an export that cannot be written."""
+        _report_error(
+            exc=_exc,
+            status_code=HTTP_STATUS_BAD_REQUEST,
+        )
+        return JSONResponse(status_code=HTTP_STATUS_BAD_REQUEST, content={"error": str(_exc)})
+
+    @app.exception_handler(McapAccessError)
+    async def _mcap_access_error_handler(_request: Request, _exc: McapAccessError) -> JSONResponse:
+        """Handle an MCAP recording that cannot be read."""
+        _report_error(exc=_exc, status_code=HTTP_STATUS_BAD_REQUEST)
+        return JSONResponse(status_code=HTTP_STATUS_BAD_REQUEST, content={"error": str(_exc)})
 
     @app.exception_handler(QueryEmbedderError)
     async def _query_embedder_error_handler(

@@ -5,12 +5,13 @@
     import Select from '$lib/components/Select/Select.svelte';
     import { Button } from '$lib/components';
     import { useAnnotationCollections } from '$lib/hooks/useAnnotationCollections/useAnnotationCollections';
-    import ObjectDetectionConfigFields from './ObjectDetectionConfigFields.svelte';
+    import MatchingSettingsFields from './MatchingSettingsFields.svelte';
     import { useTriggerEvaluation } from './useTriggerEvaluation.svelte';
     import {
         buildEvaluationRunBody,
         canSubmitEvaluation,
         defaultEvaluationRunName,
+        hasMatchingSettings,
         sourceMatchesTask,
         type EvaluationTaskType
     } from './TriggerEvaluationDialog.helpers';
@@ -32,6 +33,7 @@
 
     const taskTypeItems: { value: TaskType; label: string }[] = [
         { value: 'object_detection', label: 'Object Detection' },
+        { value: 'instance_segmentation', label: 'Instance Segmentation' },
         { value: 'classification', label: 'Classification' },
         { value: 'semantic_segmentation', label: 'Semantic Segmentation' }
     ];
@@ -169,8 +171,8 @@
                         </p>
                     {/if}
 
-                    {#if taskType === 'object_detection'}
-                        <ObjectDetectionConfigFields bind:iouThreshold bind:classwise />
+                    {#if hasMatchingSettings(taskType)}
+                        <MatchingSettingsFields bind:iouThreshold bind:classwise />
                     {/if}
                 </div>
 

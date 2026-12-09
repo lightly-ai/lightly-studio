@@ -1,7 +1,12 @@
 <script lang="ts">
-    import { useColorPicker } from '$lib/hooks';
+    import {
+        hasMinimumRole,
+        useAuth,
+        useClassColorPicker,
+        useSaveAnnotationClassColor
+    } from '$lib/hooks';
     import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-    import { getColorByLabel, rgbaToHex } from '$lib/utils';
+    import { getColorByLabel } from '$lib/utils';
     import { ColorPicker } from '../ui/color-picker';
 
     const {
@@ -16,25 +21,15 @@
         testId?: string;
     } = $props();
 
-    const { getCustomColor, hasCustomColor, customLabelColorsStore } = useCustomLabelColors();
-    const picker = useColorPicker(() => labelName);
+    const { user } = useAuth();
+    // Changing a class color is editor-only in enterprise. Others see the color only.
+    const canChangeColor = $derived(hasMinimumRole(user?.role, 'editor'));
 
-    function getInitialColor(label: string) {
-        if (hasCustomColor(label)) {
-            const customColor = getCustomColor(label);
-            return customColor?.color || '#ff0000';
-        }
-
-        return rgbaToHex(getColorByLabel(label, 1).color) ?? '#ff0000';
-    }
-
-    function getInitialAlpha(label: string) {
-        if (hasCustomColor(label)) {
-            const customColor = getCustomColor(label);
-            return customColor?.alpha || 1.0;
-        }
-        return 0.4;
-    }
+    const { customLabelColorsStore } = useCustomLabelColors();
+    const { saveClassColor } = useSaveAnnotationClassColor();
+    const picker = useClassColorPicker(() => labelName, {
+        onCommit: (color) => saveClassColor(labelName, color)
+    });
 
     const colorInfos = $derived.by(() => {
         const colors = $customLabelColorsStore;
@@ -44,32 +39,38 @@
             const custom = colors[label];
             out[label] = {
                 borderColor: custom.color,
-                backgroundColor: getColorByLabel(label, 0.4).color
+                backgroundColor: getColorByLabel(label, selected ? 1 : 0.4).color
             };
         }
         return out;
     });
 </script>
 
+{#snippet swatch(cursorClass: string)}
+    <div
+        class={`${className} ${cursorClass} rounded-sm border`}
+        style={`
+            border-color: ${colorInfos[labelName]?.borderColor ?? getColorByLabel(labelName).color};
+            background-color: ${
+                colorInfos[labelName]?.backgroundColor ??
+                getColorByLabel(labelName, selected ? 1 : 0.4).color
+            };
+        `}
+    ></div>
+{/snippet}
+
 <div class="color-picker-container" data-testid={testId}>
-    <ColorPicker
-        initialColor={getInitialColor(labelName)}
-        initialAlpha={getInitialAlpha(labelName)}
-        onChange={picker.setColor}
-        onClose={picker.finishColorChange}
-    >
-        <div
-            class={`${className} cursor-pointer rounded-sm border`}
-            style={`
-                                    border-color: ${
-                                        colorInfos[labelName]?.borderColor ??
-                                        getColorByLabel(labelName).color
-                                    };
-                                    background-color: ${
-                                        colorInfos[labelName]?.backgroundColor ??
-                                        getColorByLabel(labelName, selected ? 1 : 0.4).color
-                                    };
-                                `}
-        ></div>
-    </ColorPicker>
+    {#if canChangeColor}
+        <ColorPicker
+            initialColor={picker.initialColor}
+            initialAlpha={picker.initialAlpha}
+            triggerLabel={`Change the color of ${labelName}`}
+            onChange={picker.setColor}
+            onClose={picker.finishColorChange}
+        >
+            {@render swatch('cursor-pointer')}
+        </ColorPicker>
+    {:else}
+        {@render swatch('')}
+    {/if}
 </div>

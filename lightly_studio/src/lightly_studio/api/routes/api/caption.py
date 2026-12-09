@@ -5,9 +5,11 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Body, HTTPException, Path
+from fastapi import APIRouter, Body, Depends, HTTPException, Path
 from pydantic import BaseModel
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.models.caption import CaptionCreate, CaptionTable, CaptionView
@@ -37,7 +39,11 @@ class CaptionUpdateInput(BaseModel):
 captions_router = APIRouter(prefix="/collections/{collection_id}", tags=["captions"])
 
 
-@captions_router.put("/captions/{sample_id}", response_model=CaptionView)
+@captions_router.put(
+    "/captions/{sample_id}",
+    response_model=CaptionView,
+    dependencies=[Depends(authorization.require(action=Action.CAPTION_WRITE))],
+)
 def update_caption(
     session: SessionDep,
     sample_id: Annotated[
@@ -72,6 +78,7 @@ def get_caption(
 @captions_router.post(
     "/captions",
     response_model=CaptionView,
+    dependencies=[Depends(authorization.require(action=Action.CAPTION_WRITE))],
 )
 def create_caption(
     session: SessionDep,
@@ -98,13 +105,17 @@ def create_caption(
             ),
         ],
     )
-    assert len(sample_ids) == 1, "Expected exactly one caption to be created."
+    if len(sample_ids) != 1:
+        raise RuntimeError("Expected exactly one caption to be created.")
 
     # Fetch and return the created caption
     return caption_resolver.get_by_ids(session=session, sample_ids=sample_ids)[0]
 
 
-@captions_router.delete("/captions/{sample_id}")
+@captions_router.delete(
+    "/captions/{sample_id}",
+    dependencies=[Depends(authorization.require(action=Action.CAPTION_WRITE))],
+)
 def delete_caption(
     session: SessionDep,
     sample_id: Annotated[UUID, Path(title="Caption ID", description="ID of the caption to delete")],

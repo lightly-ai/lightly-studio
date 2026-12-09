@@ -1,13 +1,23 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCaption } from './useCaption';
 
-const { mutateAsync } = vi.hoisted(() => ({ mutateAsync: vi.fn() }));
+const { mutateAsync, invalidateRedo } = vi.hoisted(() => ({
+    mutateAsync: vi.fn(),
+    invalidateRedo: vi.fn()
+}));
+vi.mock('$lib/hooks/useReversibleActions', () => ({
+    useReversibleActions: () => ({ invalidateRedo })
+}));
 vi.mock('@tanstack/svelte-query', () => ({ createMutation: () => ({ mutateAsync }) }));
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 const { toast } = await import('svelte-sonner');
 
 describe('useCaption', () => {
+    beforeEach(() => {
+        invalidateRedo.mockClear();
+    });
+
     it('sends the new text as a structured update body', async () => {
         const onUpdate = vi.fn();
         const { updateCaptionText } = useCaption({ sampleId: 'sample-1', onUpdate });
@@ -28,5 +38,16 @@ describe('useCaption', () => {
         await updateCaptionText('new text');
 
         expect(toast.error).toHaveBeenCalledWith('Failed to update caption: boom');
+    });
+
+    it('clears the redo history after a successful update only', async () => {
+        const { updateCaptionText } = useCaption({ sampleId: 'sample-1' });
+
+        mutateAsync.mockRejectedValueOnce(new Error('boom'));
+        await updateCaptionText('new text');
+        expect(invalidateRedo).not.toHaveBeenCalled();
+
+        await updateCaptionText('new text');
+        expect(invalidateRedo).toHaveBeenCalledOnce();
     });
 });

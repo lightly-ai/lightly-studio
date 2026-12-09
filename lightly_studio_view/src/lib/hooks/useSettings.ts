@@ -1,6 +1,7 @@
 import type { GridViewSampleRenderingType, SettingView } from '$lib/api/lightly_studio_local';
 import { derived, get, writable } from 'svelte/store';
 import { getSettings, setSettings } from '$lib/api/lightly_studio_local';
+import { getErrorMessage } from '$lib/api/ApiError';
 
 type UpdateSettingsResult = { success: boolean; error?: string };
 
@@ -24,8 +25,13 @@ const DEFAULT_SETTINGS: SettingView = {
     key_toolbar_bounding_box: 'b',
     key_toolbar_segmentation_mask: 'm',
     key_toolbar_slic: 'a',
+    key_toolbar_polygon: 'p',
     key_toolbar_brush: 'r',
-    key_toolbar_eraser: 'x'
+    key_toolbar_eraser: 'x',
+    key_previous_camera: '[',
+    key_next_camera: ']',
+    key_point_cloud_select: 'q',
+    key_point_cloud_create_cuboid: 'c'
 };
 
 // Create stores for settings state
@@ -43,11 +49,6 @@ const gridViewSampleRenderingStore = derived(
 const showAnnotationTextLabelsStore = derived(
     settingsStore,
     ($settings) => $settings.show_annotation_text_labels
-);
-
-const showSampleFilenamesStore = derived(
-    settingsStore,
-    ($settings) => $settings.show_sample_filenames
 );
 
 const showBoundingBoxesForSegmentationStore = derived(
@@ -108,7 +109,7 @@ const saveSettings = async (
         });
 
         if (response.error) {
-            const errorMsg = JSON.stringify(response.error);
+            const errorMsg = getErrorMessage(response.error, 'Failed to save settings');
             console.error('Settings API error:', errorMsg);
             errorStore.set(errorMsg);
             return { success: false, error: errorMsg };
@@ -161,7 +162,6 @@ export function useSettings() {
         // Derived stores
         gridViewSampleRenderingStore,
         showAnnotationTextLabelsStore,
-        showSampleFilenamesStore,
         showBoundingBoxesForSegmentationStore,
         enforceColoringByClassStore,
         gridViewThumbnailQualityStore,

@@ -32,6 +32,7 @@ export interface SampleClassificationPill {
     label: string;
     displayLabel: string;
     colorKey: string;
+    colorBySource: boolean;
     title: string;
 }
 
@@ -39,7 +40,7 @@ function isClassificationAnnotation(annotation: AnnotationView): boolean {
     return annotation.annotation_type === AnnotationType.CLASSIFICATION;
 }
 
-function getSourceName(
+export function getSourceName(
     annotationCollectionId: string,
     collectionIdToName: Record<string, string>
 ): string {
@@ -61,6 +62,7 @@ function createSampleClassificationPill({
         label,
         displayLabel: truncateDisplayLabel(label),
         colorKey,
+        colorBySource: showSourceColors,
         title
     };
 }

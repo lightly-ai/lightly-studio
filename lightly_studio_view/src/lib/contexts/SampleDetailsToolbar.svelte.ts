@@ -1,11 +1,13 @@
+import { DEFAULT_BRUSH_SIZE } from './brushSize';
 import { getContext, setContext } from 'svelte';
 
 export type BrushMode = 'brush' | 'eraser';
 export type SlicLevel = 'coarse' | 'medium' | 'fine';
 export type SlicStatus = 'idle' | 'computing' | 'ready' | 'error';
-export type AssistedLabelingStatus = 'smart-select';
+export type AssistedLabelingStatus = 'smart-select' | 'find-instances' | 'label-with-model';
 export type ToolbarStatus =
     | 'bounding-box'
+    | 'polygon'
     | 'brush'
     | 'eraser'
     | 'drag'
@@ -19,6 +21,7 @@ export type SampleDetailsToolbarContext = {
     panFrom?: ToolbarStatus;
     brush: {
         mode: BrushMode;
+        // Diameter in image pixels.
         size: number;
     };
     slic: {
@@ -32,7 +35,7 @@ const CONTEXT_KEY = 'sample-details-toolbar-type';
 export function createSampleDetailsToolbarContext(
     initiaValue: SampleDetailsToolbarContext = {
         status: 'cursor',
-        brush: { mode: 'brush', size: 50 },
+        brush: { mode: 'brush', size: DEFAULT_BRUSH_SIZE },
         slic: { level: 'medium', status: 'idle' }
     }
 ): SampleDetailsToolbarContext {
@@ -91,4 +94,8 @@ export function useSampleDetailsToolbarContext(): {
 }
 
 export const isAssistedLabelingStatus = (status: ToolbarStatus): status is AssistedLabelingStatus =>
-    status === 'smart-select';
+    status === 'smart-select' || status === 'find-instances' || status === 'label-with-model';
+
+/** The tool in use: a Space pan keeps the tool it interrupts. */
+export const getActiveTool = (context: SampleDetailsToolbarContext): ToolbarStatus | undefined =>
+    context.status === 'drag' ? context.panFrom : context.status;

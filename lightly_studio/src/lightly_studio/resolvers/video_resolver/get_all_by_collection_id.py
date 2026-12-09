@@ -111,7 +111,9 @@ def convert_video_table_to_view(
     """
     first_frame_view = None
     if first_frame:
-        first_frame_view = build_frame_view(first_frame)
+        first_frame_view = build_frame_view(
+            vf=first_frame, video_width=video.width, video_height=video.height
+        )
 
     return VideoView(
         width=video.width,
@@ -365,6 +367,8 @@ def _get_load_options() -> list[LoaderOption]:
                 joinedload(AnnotationBaseTable.annotation_label),
                 joinedload(AnnotationBaseTable.object_detection_details),
                 joinedload(AnnotationBaseTable.segmentation_details),
+                joinedload(AnnotationBaseTable.polygon_details),
+                joinedload(AnnotationBaseTable.cuboid_3d_details),
                 selectinload(AnnotationBaseTable.sample).options(selectinload(SampleTable.tags)),
             ),
         ),
@@ -377,6 +381,7 @@ def _get_load_options() -> list[LoaderOption]:
             # to join object_detection_details or segmentation_details here.
             selectinload(SampleTable.annotations).options(
                 joinedload(AnnotationBaseTable.annotation_label),
+                joinedload(AnnotationBaseTable.cuboid_3d_details),
                 selectinload(AnnotationBaseTable.sample).options(selectinload(SampleTable.tags)),
             ),
         ),

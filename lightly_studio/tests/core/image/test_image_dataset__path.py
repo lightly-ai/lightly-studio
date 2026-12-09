@@ -10,9 +10,11 @@ from pytest_mock import MockerFixture as Mocker
 from lightly_studio import ImageDataset
 from lightly_studio.core.file_outcome_report import AllInputFilesFailedError
 from lightly_studio.core.image import add_images
+from lightly_studio.database import db_manager
 from lightly_studio.embed import embedder_registry
 from lightly_studio.embed.embedder_registry import EmbedderRegistry
 from lightly_studio.embed.random_embedder import RandomEmbedder
+from tests.helpers_resolvers import count_sample_embeddings
 
 
 class TestDataset:
@@ -48,7 +50,13 @@ class TestDataset:
             "image6.jpg",
         }
         # Check that embeddings were created
-        assert all(len(sample.sample_table.embeddings) == 1 for sample in samples)
+        assert all(
+            count_sample_embeddings(
+                session=db_manager.persistent_session(), sample_id=sample.sample_id
+            )
+            == 1
+            for sample in samples
+        )
 
     def test_dataset_add_images_from_path__file_path(
         self,
@@ -199,7 +207,12 @@ class TestDataset:
         # Check that embeddings were not created
         samples = dataset.query().to_list()
         assert len(samples) == 1
-        assert len(samples[0].sample_table.embeddings) == 0
+        assert (
+            count_sample_embeddings(
+                session=db_manager.persistent_session(), sample_id=samples[0].sample_id
+            )
+            == 0
+        )
 
     def test_dataset_add_images_from_path__embedder_dimension_mismatch(
         self,
@@ -310,7 +323,7 @@ class TestDataset:
         dataset.add_images_from_path(path=str(tmp_path), tag_depth=0, embed=False)
 
         spy_tagger.assert_called_once_with(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             input_path=str(tmp_path),
             sample_ids=mocker.ANY,
@@ -333,6 +346,8 @@ def _patch_registry(mocker: Mocker, embedder: RandomEmbedder) -> None:
 
 def _embedding_count_by_file_name(dataset: ImageDataset) -> dict[str, int]:
     return {
-        sample.file_name: len(sample.sample_table.embeddings)
+        sample.file_name: count_sample_embeddings(
+            session=db_manager.persistent_session(), sample_id=sample.sample_id
+        )
         for sample in dataset.query().to_list()
     }

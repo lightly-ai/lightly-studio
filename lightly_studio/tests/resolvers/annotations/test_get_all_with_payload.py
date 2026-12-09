@@ -7,6 +7,7 @@ from sqlmodel import Session
 
 from lightly_studio.api.routes.api.validators import Paginated
 from lightly_studio.models.annotation.annotation_base import (
+    AnnotationType,
     ImageAnnotationView,
     VideoFrameAnnotationView,
 )
@@ -217,6 +218,64 @@ def test_get_all_with_payload__with_video_frame(db_session: Session) -> None:
         annotations_page.annotations[1].parent_sample_data.sample_id
         == video_frame_data.frame_sample_ids[1]
     )
+
+
+@pytest.mark.parametrize(("rotation_deg", "expected_size"), [(0, (64, 32)), (90, (32, 64))])
+def test_get_all_with_payload__video_frame_display_size(
+    db_session: Session, rotation_deg: int, expected_size: tuple[int, int]
+) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    video_frame_data = create_video_with_frames(
+        session=db_session,
+        collection_id=collection.collection_id,
+        video=VideoStub(width=64, height=32, duration_s=1.0, fps=1.0, rotation_deg=rotation_deg),
+    )
+    label = create_annotation_label(
+        session=db_session, root_collection_id=collection.collection_id, label_name="car"
+    )
+    annotation = create_annotation(
+        session=db_session,
+        sample_id=video_frame_data.frame_sample_ids[0],
+        annotation_label_id=label.annotation_label_id,
+        collection_id=collection.collection_id,
+    )
+
+    annotations_page = annotation_resolver.get_all_with_payload(
+        session=db_session, collection_id=annotation.sample.collection_id
+    )
+
+    parent_sample_data = annotations_page.annotations[0].parent_sample_data
+    assert isinstance(parent_sample_data, VideoFrameAnnotationView)
+    assert (parent_sample_data.width, parent_sample_data.height) == expected_size
+    assert (parent_sample_data.video.width, parent_sample_data.video.height) == (64, 32)
+
+
+def test_get_all_with_payload__polygon_details(db_session: Session) -> None:
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    label = create_annotation_label(
+        session=db_session, root_collection_id=collection.collection_id, label_name="cat"
+    )
+    annotation = create_annotation(
+        session=db_session,
+        collection_id=collection.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.POLYGON,
+        polygons=[[(0.0, 0.0), (2.0, 0.0), (2.0, 2.0)]],
+    )
+
+    annotations_page = annotation_resolver.get_all_with_payload(
+        session=db_session,
+        collection_id=annotation.sample.collection_id,
+    )
+
+    assert len(annotations_page.annotations) == 1
+    polygon_details = annotations_page.annotations[0].annotation.polygon_details
+    assert polygon_details is not None
+    assert polygon_details.polygons == [[(0.0, 0.0), (2.0, 0.0), (2.0, 2.0)]]
+    assert (polygon_details.x, polygon_details.y) == (0, 0)
+    assert (polygon_details.width, polygon_details.height) == (2, 2)
 
 
 def test_get_all_with_payload__orders_by_text_embedding_similarity(

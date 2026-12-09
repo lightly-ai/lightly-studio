@@ -1,3 +1,4 @@
+import pytest
 from sqlmodel import Session
 
 from lightly_studio.models.annotation.annotation_base import AnnotationType
@@ -11,7 +12,7 @@ from tests.helpers_resolvers import (
     create_annotations,
     create_collection,
 )
-from tests.resolvers.video.helpers import VideoStub, create_videos
+from tests.resolvers.video.helpers import VideoStub, create_video_with_frames, create_videos
 
 
 def test_get_view_by_id(db_session: Session) -> None:
@@ -36,6 +37,27 @@ def test_get_view_by_id(db_session: Session) -> None:
 
     assert result is not None
     assert result.file_name == "sample1.mp4"
+
+
+@pytest.mark.parametrize(("rotation_deg", "expected_size"), [(0, (64, 32)), (90, (32, 64))])
+def test_get_view_by_id__first_frame_display_size(
+    db_session: Session, rotation_deg: int, expected_size: tuple[int, int]
+) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    video_with_frames = create_video_with_frames(
+        session=db_session,
+        collection_id=collection.collection_id,
+        video=VideoStub(width=64, height=32, duration_s=1.0, fps=1.0, rotation_deg=rotation_deg),
+    )
+
+    result = video_resolver.get_view_by_id(
+        session=db_session, sample_id=video_with_frames.video_sample_id
+    )
+
+    assert result is not None
+    assert result.frame is not None
+    assert (result.frame.width, result.frame.height) == expected_size
+    assert (result.width, result.height) == (64, 32)
 
 
 def test_get_view_by_id__with_classification_annotation(db_session: Session) -> None:

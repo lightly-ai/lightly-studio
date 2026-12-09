@@ -2,25 +2,35 @@ from __future__ import annotations
 
 import json
 import re
+import ssl
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+import fsspec
 import pytest
+from fsspec.spec import AbstractFileSystem
 from labelformat.types import ParseError
 from PIL import Image
 from pytest_mock import MockerFixture
 
 from lightly_studio import ImageDataset
 from lightly_studio.analytics import tracking
+from lightly_studio.core.annotation.object_detection import ObjectDetectionAnnotation
+from lightly_studio.core.annotation.polygon import PolygonAnnotation
+from lightly_studio.core.annotation.segmentation_mask import SegmentationMaskAnnotation
+from lightly_studio.core.annotation_file_task import AnnotationFileTask
 from lightly_studio.core.file_outcome_report import AllInputFilesFailedError
 from lightly_studio.core.image import add_images
+from lightly_studio.database import db_manager
 from lightly_studio.models.annotation.annotation_base import AnnotationType
-from lightly_studio.models.annotation.object_detection import ObjectDetectionAnnotationTable
+from lightly_studio.models.annotation.polygon import Polygons
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     collection_resolver,
 )
+from tests.helpers_resolvers import count_sample_embeddings
 
 
 def get_coco_annotation_dict_valid() -> dict[str, Any]:
@@ -68,7 +78,7 @@ class TestDataset:
         dataset.add_samples_from_coco(
             annotations_json=annotations_path,
             images_path=images_path,
-            annotation_type=AnnotationType.OBJECT_DETECTION,
+            annotation_task=AnnotationFileTask.OBJECT_DETECTION,
         )
         assert dataset.name == "test_dataset"
         samples = list(dataset)
@@ -77,28 +87,28 @@ class TestDataset:
         assert len(samples) == 2
         assert {s.file_name for s in samples} == {"image1.jpg", "image2.jpg"}
         assert all(
-            len(s.sample_table.embeddings) == 1 for s in samples
+            count_sample_embeddings(session=db_manager.persistent_session(), sample_id=s.sample_id)
+            == 1
+            for s in samples
         )  # Embeddings should be generated
 
         # Verify the first sample and annotation
-        bbox = samples[0].sample_table.annotations[0].object_detection_details
-        annotation = samples[0].sample_table.annotations[0].annotation_label
-        assert isinstance(bbox, ObjectDetectionAnnotationTable)
-        assert bbox.height == 200.0
-        assert bbox.width == 200.0
-        assert bbox.x == 100.0
-        assert bbox.y == 100.0
-        assert annotation.annotation_label_name == "cat"
+        annotation = samples[0].annotations[0]
+        assert isinstance(annotation, ObjectDetectionAnnotation)
+        assert annotation.height == 200
+        assert annotation.width == 200
+        assert annotation.x == 100
+        assert annotation.y == 100
+        assert annotation.class_name == "cat"
 
         # Verify the second sample and annotation
-        bbox = samples[1].sample_table.annotations[0].object_detection_details
-        annotation = samples[1].sample_table.annotations[0].annotation_label
-        assert isinstance(bbox, ObjectDetectionAnnotationTable)
-        assert bbox.height == 250.0
-        assert bbox.width == 250.0
-        assert bbox.x == 150.0
-        assert bbox.y == 150.0
-        assert annotation.annotation_label_name == "dog"
+        annotation = samples[1].annotations[0]
+        assert isinstance(annotation, ObjectDetectionAnnotation)
+        assert annotation.height == 250
+        assert annotation.width == 250
+        assert annotation.x == 150
+        assert annotation.y == 150
+        assert annotation.class_name == "dog"
 
     def test_add_samples_from_coco__tracks_ingest(
         self,
@@ -151,7 +161,7 @@ class TestDataset:
         dataset.add_samples_from_coco(
             annotations_json=annotations_path,
             images_path=images_path,
-            annotation_type=AnnotationType.OBJECT_DETECTION,
+            annotation_task=AnnotationFileTask.OBJECT_DETECTION,
         )
         assert len(list(dataset)) == 2
 
@@ -168,9 +178,76 @@ class TestDataset:
         dataset.add_samples_from_coco(
             annotations_json=annotations_path,
             images_path=images_path,
-            annotation_type=AnnotationType.SEGMENTATION_MASK,
+            annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION,
         )
         assert len(list(dataset)) == 2
+
+    def test_add_samples_from_coco__instance_segmentation_polygon_and_rle(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+    ) -> None:
+        annotations_path = tmp_path / "annotations.json"
+        annotations_path.write_text(
+            json.dumps(
+                _coco_dict_polygon_and_rle(
+                    polygon_segmentation=[[1, 1, 5, 1, 5, 5], [6, 6, 9, 6, 9, 9]]
+                )
+            )
+        )
+        images_path = _create_valid_samples(tmp_path)
+
+        dataset = ImageDataset.create(name="test_dataset")
+        dataset.add_samples_from_coco(
+            annotations_json=annotations_path,
+            images_path=images_path,
+            annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION,
+        )
+
+        assert _polygons_and_mask_counts(dataset=dataset) == (
+            [[[(1.0, 1.0), (5.0, 1.0), (5.0, 5.0)], [(6.0, 6.0), (9.0, 6.0), (9.0, 9.0)]]],
+            1,
+        )
+
+    def test_add_samples_from_coco__deprecated_annotation_type(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+    ) -> None:
+        annotations_path = tmp_path / "annotations.json"
+        annotations_path.write_text(
+            json.dumps(_coco_dict_polygon_and_rle(polygon_segmentation=[[1, 1, 5, 1, 5, 5]]))
+        )
+        images_path = _create_valid_samples(tmp_path)
+
+        dataset = ImageDataset.create(name="test_dataset")
+        with pytest.warns(DeprecationWarning, match="annotation_type is deprecated") as record:
+            dataset.add_samples_from_coco(
+                annotations_json=annotations_path,
+                images_path=images_path,
+                annotation_type=AnnotationType.SEGMENTATION_MASK,
+            )
+
+        assert record[0].filename == __file__
+        assert len(_polygons_and_mask_counts(dataset=dataset)[0]) == 1
+
+    def test_add_samples_from_coco__both_parameters(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+    ) -> None:
+        annotations_path = tmp_path / "annotations.json"
+        annotations_path.write_text(json.dumps(get_coco_annotation_dict_valid()))
+        images_path = _create_valid_samples(tmp_path)
+
+        dataset = ImageDataset.create(name="test_dataset")
+        with pytest.raises(ValueError, match="not both"):
+            dataset.add_samples_from_coco(
+                annotations_json=annotations_path,
+                images_path=images_path,
+                annotation_type=AnnotationType.SEGMENTATION_MASK,
+                annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION,
+            )
 
     def test_add_samples_from_coco__limit(
         self,
@@ -219,11 +296,14 @@ class TestDataset:
         images_path = _create_valid_samples(tmp_path)
 
         dataset = ImageDataset.create(name="test_dataset")
-        with pytest.raises(ValueError, match="Invalid annotation type: None"):
+        with (
+            pytest.warns(DeprecationWarning, match="annotation_type is deprecated"),
+            pytest.raises(ValueError, match=r"Invalid annotation type: .*CLASSIFICATION"),
+        ):
             dataset.add_samples_from_coco(
                 annotations_json=annotations_path,
                 images_path=images_path,
-                annotation_type=None,  # type: ignore[arg-type]
+                annotation_type=AnnotationType.CLASSIFICATION,
             )
 
     def test_add_samples_from_coco__broken_structure(
@@ -246,7 +326,7 @@ class TestDataset:
             dataset.add_samples_from_coco(
                 annotations_json=annotations_path,
                 images_path=images_path,
-                annotation_type=AnnotationType.OBJECT_DETECTION,
+                annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             )
 
     def test_add_samples_from_coco__broken_categories(
@@ -268,7 +348,7 @@ class TestDataset:
             dataset.add_samples_from_coco(
                 annotations_json=annotations_path,
                 images_path=images_path,
-                annotation_type=AnnotationType.OBJECT_DETECTION,
+                annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             )
 
     def test_add_samples_from_coco__broken_image(
@@ -288,7 +368,7 @@ class TestDataset:
             dataset.add_samples_from_coco(
                 annotations_json=annotations_path,
                 images_path=images_path,
-                annotation_type=AnnotationType.OBJECT_DETECTION,
+                annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             )
 
     def test_add_samples_from_coco__bbox_on_broken_seg(
@@ -309,7 +389,7 @@ class TestDataset:
         dataset.add_samples_from_coco(
             annotations_json=annotations_path,
             images_path=images_path,
-            annotation_type=AnnotationType.OBJECT_DETECTION,
+            annotation_task=AnnotationFileTask.OBJECT_DETECTION,
         )
         assert len(list(dataset)) == 2
 
@@ -330,7 +410,7 @@ class TestDataset:
             dataset.add_samples_from_coco(
                 annotations_json=annotations_path,
                 images_path=images_path,
-                annotation_type=AnnotationType.OBJECT_DETECTION,
+                annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             )
 
     def test_add_samples_from_coco__insseg_on_broken_seg(
@@ -354,7 +434,7 @@ class TestDataset:
             dataset.add_samples_from_coco(
                 annotations_json=annotations_path,
                 images_path=images_path,
-                annotation_type=AnnotationType.SEGMENTATION_MASK,
+                annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION,
             )
 
     def test_add_samples_from_coco__insseg_on_broken_bbox(
@@ -373,7 +453,7 @@ class TestDataset:
         dataset.add_samples_from_coco(
             annotations_json=annotations_path,
             images_path=images_path,
-            annotation_type=AnnotationType.SEGMENTATION_MASK,
+            annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION,
         )
         assert len(list(dataset)) == 2
 
@@ -391,7 +471,7 @@ class TestDataset:
             dataset.add_samples_from_coco(
                 annotations_json=annotations_path,
                 images_path=images_path,
-                annotation_type=AnnotationType.OBJECT_DETECTION,
+                annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             )
 
     # TODO(Jonas 9/25): This case should be revisited in the future --> should warn and assert to 1
@@ -411,7 +491,7 @@ class TestDataset:
         dataset.add_samples_from_coco(
             annotations_json=annotations_path,
             images_path=images_path,
-            annotation_type=AnnotationType.OBJECT_DETECTION,
+            annotation_task=AnnotationFileTask.OBJECT_DETECTION,
         )
         # The missing image2.jpg is recorded as missing and skipped; only image1.jpg is added.
         assert len(list(dataset)) == 1
@@ -432,7 +512,7 @@ class TestDataset:
             dataset.add_samples_from_coco(
                 annotations_json=annotations_path,
                 images_path=images_path,
-                annotation_type=AnnotationType.OBJECT_DETECTION,
+                annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             )
         assert len(list(dataset)) == 0
 
@@ -451,7 +531,47 @@ class TestDataset:
             dataset.add_samples_from_coco(
                 annotations_json=annotations_path,
                 images_path=images_path,
-                annotation_type=AnnotationType.OBJECT_DETECTION,
+                annotation_task=AnnotationFileTask.OBJECT_DETECTION,
+            )
+
+    def test_add_samples_from_coco__annotations_json_parent_is_file(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+    ) -> None:
+        (tmp_path / "file").write_text("")
+        annotations_path = tmp_path / "file" / "annotations.json"
+        images_path = tmp_path / "images"
+
+        dataset = ImageDataset.create(name="test_dataset")
+        with pytest.raises(
+            FileNotFoundError, match=f"COCO annotations json file not found: '{annotations_path}'"
+        ):
+            dataset.add_samples_from_coco(
+                annotations_json=annotations_path,
+                images_path=images_path,
+                annotation_task=AnnotationFileTask.OBJECT_DETECTION,
+            )
+
+    def test_add_samples_from_coco__annotations_json_access_error(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        mocker: MockerFixture,
+    ) -> None:
+        # The base `isfile` returns False for every error, as in s3fs. A TLS error
+        # must not become a "file not found" error.
+        fs = AbstractFileSystem()
+        mocker.patch.object(
+            fs, "info", side_effect=ssl.SSLCertVerificationError("CERTIFICATE_VERIFY_FAILED")
+        )
+        mocker.patch.object(fsspec.core, "url_to_fs", return_value=(fs, "bucket/annotations.json"))
+
+        dataset = ImageDataset.create(name="test_dataset")
+        with pytest.raises(ssl.SSLCertVerificationError, match="CERTIFICATE_VERIFY_FAILED"):
+            dataset.add_samples_from_coco(
+                annotations_json="s3://bucket/annotations.json",
+                images_path="s3://bucket/images",
+                annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             )
 
     def test_add_samples_from_coco__annotations_json_wrong_suffix(
@@ -470,7 +590,7 @@ class TestDataset:
             dataset.add_samples_from_coco(
                 annotations_json=annotations_path,
                 images_path=images_path,
-                annotation_type=AnnotationType.OBJECT_DETECTION,
+                annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             )
 
     def test_add_samples_from_coco__dont_embed(
@@ -487,13 +607,19 @@ class TestDataset:
         dataset.add_samples_from_coco(
             annotations_json=annotations_path,
             images_path=images_path,
-            annotation_type=AnnotationType.OBJECT_DETECTION,
+            annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             embed=False,
         )
 
         # Check that an embedding was not created
         samples = list(dataset)
-        assert all(len(sample.sample_table.embeddings) == 0 for sample in samples)
+        assert all(
+            count_sample_embeddings(
+                session=db_manager.persistent_session(), sample_id=sample.sample_id
+            )
+            == 0
+            for sample in samples
+        )
 
     def test_add_samples_from_coco__tags_created_for_split(
         self,
@@ -508,7 +634,7 @@ class TestDataset:
         dataset.add_samples_from_coco(
             annotations_json=annotations_path,
             images_path=images_path,
-            annotation_type=AnnotationType.OBJECT_DETECTION,
+            annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             split="train",
         )
 
@@ -530,7 +656,7 @@ class TestDataset:
         dataset.add_samples_from_coco(
             annotations_json=annotations_path,
             images_path=images_path,
-            annotation_type=AnnotationType.OBJECT_DETECTION,
+            annotation_task=AnnotationFileTask.OBJECT_DETECTION,
         )
 
         samples = list(dataset)
@@ -578,7 +704,7 @@ class TestDataset:
         dataset.add_samples_from_coco(
             annotations_json=annotations_path,
             images_path=images_path,
-            annotation_type=AnnotationType.OBJECT_DETECTION,
+            annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             tag_depth=2,
             split="train",
             embed=False,
@@ -608,7 +734,7 @@ class TestDataset:
             dataset.add_samples_from_coco(
                 annotations_json=annotations_path,
                 images_path=images_path,
-                annotation_type=AnnotationType.OBJECT_DETECTION,
+                annotation_task=AnnotationFileTask.OBJECT_DETECTION,
                 tag_depth=tag_depth,
             )
 
@@ -631,19 +757,19 @@ class TestDataset:
         dataset.add_samples_from_coco(
             annotations_json=tmp_path / "annotations.json",
             images_path=images_path,
-            annotation_type=AnnotationType.OBJECT_DETECTION,
+            annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             embed=False,
         )
 
         samples = list(dataset)
         cov_id = collection_resolver.get_or_create_child_collection(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_type=SampleType.ANNOTATION,
         )
         covered = set(
             annotation_collection_coverage_resolver.list_by_collection_id(
-                session=dataset.session, annotation_collection_id=cov_id
+                session=db_manager.persistent_session(), annotation_collection_id=cov_id
             )
         )
         assert covered == {s.sample_id for s in samples}
@@ -661,7 +787,7 @@ class TestDataset:
         dataset.add_samples_from_coco(
             annotations_json=annotations_path,
             images_path=images_path,
-            annotation_type=AnnotationType.OBJECT_DETECTION,
+            annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             embed=False,
             annotation_source="ground_truth",
         )
@@ -683,7 +809,7 @@ class TestDataset:
         dataset.add_samples_from_coco(
             annotations_json=annotations_path,
             images_path=images_path,
-            annotation_type=AnnotationType.OBJECT_DETECTION,
+            annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             embed=False,
         )
 
@@ -707,7 +833,7 @@ class TestDataset:
         dataset.add_samples_from_coco(
             annotations_json=annotations_path,
             images_path="images",
-            annotation_type=AnnotationType.OBJECT_DETECTION,
+            annotation_task=AnnotationFileTask.OBJECT_DETECTION,
             embed=False,
         )
 
@@ -715,6 +841,41 @@ class TestDataset:
         assert len(samples) == 2
         assert Path(samples[0].file_path_abs).is_absolute()
         assert Path(samples[1].file_path_abs).is_absolute()
+
+
+def _coco_dict_polygon_and_rle(polygon_segmentation: Sequence[Sequence[float]]) -> dict[str, Any]:
+    """Return a COCO dict with one polygon annotation and one RLE annotation."""
+    return {
+        "images": [{"id": 1, "file_name": "image1.jpg", "width": 10, "height": 10}],
+        "annotations": [
+            {
+                "id": 1,
+                "image_id": 1,
+                "category_id": 1,
+                "bbox": [1, 1, 8, 8],
+                "area": 20,
+                "iscrowd": 0,
+                "segmentation": polygon_segmentation,
+            },
+            {
+                "id": 2,
+                "image_id": 1,
+                "category_id": 1,
+                "bbox": [0, 0, 10, 2],
+                "area": 10,
+                "iscrowd": 0,
+                "segmentation": {"counts": [20, 10, 70], "size": [10, 10]},
+            },
+        ],
+        "categories": [{"id": 1, "name": "cat"}],
+    }
+
+
+def _polygons_and_mask_counts(dataset: ImageDataset) -> tuple[list[Polygons], int]:
+    annotations = [a for sample in dataset for a in sample.annotations]
+    polygons = [a.polygons for a in annotations if isinstance(a, PolygonAnnotation)]
+    mask_count = sum(isinstance(a, SegmentationMaskAnnotation) for a in annotations)
+    return polygons, mask_count
 
 
 def _create_sample_images(image_paths: list[Path]) -> None:

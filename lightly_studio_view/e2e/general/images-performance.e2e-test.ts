@@ -210,7 +210,7 @@ test('annotation details renders within 5 seconds', async ({
         await annotationDetailsPage.waitForNavigation();
         const renderTimeMs = await measureElementRendering(
             page,
-            annotationDetailsPage.getAnnotationBox()
+            annotationDetailsPage.getAnnotationShape()
         );
         const memoryUsageMb = await measureMemoryConsumption(page);
         return { renderTimeMs, memoryUsageMb };

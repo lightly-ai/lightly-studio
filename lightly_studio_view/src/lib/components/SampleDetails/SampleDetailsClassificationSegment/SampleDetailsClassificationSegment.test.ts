@@ -4,7 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { toast } from 'svelte-sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SampleDetailsClassificationSegment from './SampleDetailsClassificationSegment.svelte';
+import { AnnotationClassNotAvailableError } from '$lib/hooks/useCreateLabel/useCreateLabel';
 import SampleDetailsSidePanelAnnotation from '$lib/components/SampleDetails/SampleDetailsSidePanel/SampleDetailsSidePanelAnnotation/SampleDetailsSidePanelAnnotation.svelte';
+
+vi.mock('$lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svelte', () => ({
+    useSaveAnnotationClassColor: () => ({ saveClassColor: vi.fn().mockResolvedValue(undefined) })
+}));
 
 const mocks = vi.hoisted(() => ({
     collections: [] as { collection_id: string; name: string }[],
@@ -101,7 +106,8 @@ vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
     useDeleteAnnotation: vi.fn(() => ({ deleteAnnotation: mocks.deleteAnnotation }))
 }));
 
-vi.mock('$lib/hooks/useCreateLabel/useCreateLabel', () => ({
+vi.mock('$lib/hooks/useCreateLabel/useCreateLabel', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('$lib/hooks/useCreateLabel/useCreateLabel')>()),
     useCreateLabel: vi.fn(() => ({ createLabel: mocks.createLabel }))
 }));
 
@@ -121,6 +127,7 @@ vi.mock('$lib/hooks/useCustomLabelColors', async () => {
     const { writable } = await import('svelte/store');
     return {
         useCustomLabelColors: () => ({
+            customColorsStore: writable({}),
             customLabelColorsStore: writable({}),
             getCustomColor: () => undefined,
             setCustomColor: vi.fn(),
@@ -166,7 +173,10 @@ describe('SampleDetailsClassificationSegment', () => {
         mocks.lastCreatedAnnotationId = null;
         mocks.annotationLabels = [];
         mocks.deleteAnnotation.mockReset().mockResolvedValue(undefined);
-        mocks.createAnnotation.mockReset().mockResolvedValue({ sample_id: 'created-1' });
+        mocks.createAnnotation.mockReset().mockResolvedValue({
+            sample_id: 'created-1',
+            annotation_label: { annotation_label_name: 'cat' }
+        });
         mocks.createLabel.mockReset();
         mocks.updateAnnotations.mockReset().mockResolvedValue(undefined);
         mocks.addReversibleAction.mockReset();
@@ -234,7 +244,9 @@ describe('SampleDetailsClassificationSegment', () => {
         await userEvent.click(screen.getByLabelText('Duplicate to another annotation source'));
         expect(onClick).not.toHaveBeenCalled();
         const input = screen.getByRole('combobox', { name: 'Annotation source' });
-        await userEvent.type(input, ' {Enter}');
+        // A blank name and the annotation's own source offer nothing to pick.
+        await userEvent.type(input, ' ');
+        expect(screen.queryByRole('option', { name: /Create:/ })).not.toBeInTheDocument();
         await userEvent.type(input, `${groundTruthSource.name}{Enter}`);
         expect(screen.queryByRole('option', { name: /Create:/ })).not.toBeInTheDocument();
         expect(mocks.createAnnotation).not.toHaveBeenCalled();
@@ -507,11 +519,11 @@ describe('SampleDetailsClassificationSegment', () => {
 
             expect(mocks.deleteAnnotation).toHaveBeenCalledTimes(1);
             expect(mocks.deleteAnnotation).toHaveBeenCalledWith('c1', 'classification');
-            expect(mocks.addReversibleAction).toHaveBeenCalledTimes(1);
             expect(deleteButton()).toBeDisabled();
 
             resolveDelete();
             await waitFor(() => expect(deleteButton()).not.toBeDisabled());
+            expect(mocks.addReversibleAction).toHaveBeenCalledTimes(1);
         });
 
         it('allows another attempt once a failed delete settles', async () => {
@@ -520,6 +532,7 @@ describe('SampleDetailsClassificationSegment', () => {
 
             await user.click(deleteButton());
             await waitFor(() => expect(toast.error).toHaveBeenCalled());
+            expect(mocks.addReversibleAction).not.toHaveBeenCalled();
             await user.click(deleteButton());
 
             expect(mocks.deleteAnnotation).toHaveBeenCalledTimes(2);
@@ -547,6 +560,7 @@ describe('SampleDetailsClassificationSegment', () => {
         });
 
         it('creates the class first when the typed name is new', async () => {
+            mocks.userRole = 'editor';
             mocks.createLabel.mockResolvedValue({
                 annotation_label_id: 'label-otter',
                 annotation_label_name: 'otter'
@@ -563,6 +577,22 @@ describe('SampleDetailsClassificationSegment', () => {
             );
             expect(mocks.createAnnotation).toHaveBeenCalledWith(
                 expect.objectContaining({ annotation_label_id: 'label-otter' })
+            );
+        });
+
+        it('shows the class error when the class cannot be created', async () => {
+            mocks.userRole = 'editor';
+            mocks.createLabel.mockRejectedValue(new AnnotationClassNotAvailableError('zebra'));
+            const user = await openDraftRow();
+
+            await user.type(screen.getByTestId('select-list-input'), 'zebra{Enter}');
+
+            await waitFor(() => expect(toast.error).toHaveBeenCalled());
+            expect(mocks.createLabel).toHaveBeenCalled();
+            expect(mocks.createAnnotation).not.toHaveBeenCalled();
+            expect(toast.error).toHaveBeenCalledTimes(1);
+            expect(toast.error).toHaveBeenCalledWith(
+                'Class "zebra" is no longer available. Choose another class.'
             );
         });
 
@@ -604,8 +634,7 @@ describe('SampleDetailsClassificationSegment', () => {
                     }
                 ])
             );
-            // The undo entry is pushed before the request, so the old class can be restored.
-            expect(mocks.addReversibleAction).toHaveBeenCalledTimes(1);
+            await waitFor(() => expect(mocks.addReversibleAction).toHaveBeenCalledTimes(1));
         });
 
         it('reports an error when the update fails', async () => {
@@ -616,6 +645,7 @@ describe('SampleDetailsClassificationSegment', () => {
             await user.click(screen.getByRole('option', { name: 'dog' }));
 
             await waitFor(() => expect(toast.error).toHaveBeenCalled());
+            expect(mocks.addReversibleAction).not.toHaveBeenCalled();
         });
     });
 

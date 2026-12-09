@@ -1,9 +1,12 @@
 import { readCollection } from '$lib/api/lightly_studio_local/sdk.gen';
+import { IMAGE_ADJUSTMENT_DEFAULTS } from '$lib/constants';
 import type { GridType } from '$lib/types';
 import { derived, get, writable } from 'svelte/store';
 import type { TagView as Tag } from '$lib/services/types';
 import type { ClassifierInfo } from '$lib/services/types';
 import { useSessionStorage } from './useSessionStorage/useSessionStorage';
+import { useLocalStorage } from './useLocalStorage/useLocalStorage';
+import { removeForCollection, renameForCollection } from '$lib/utils/namePerCollection';
 import type { MetadataInfo } from '$lib/services/types';
 import type { MetadataBounds } from '$lib/services/types';
 import type { MetadataValues } from '$lib/services/types';
@@ -58,6 +61,12 @@ const filterPanelCollapsed = useSessionStorage<boolean>(
     false
 );
 
+// Whether the right side panel in sample/video details is collapsed.
+const isSampleDetailsSidePanelCollapsed = useSessionStorage<boolean>(
+    'lightlyStudio_isSampleDetailsSidePanelCollapsed',
+    false
+);
+
 // Metadata stores
 const metadataBounds = useSessionStorage<MetadataBounds>('lightlyStudio_metadata_bounds', {});
 const metadataValues = useSessionStorage<MetadataValues>('lightlyStudio_metadata_values', {});
@@ -67,8 +76,8 @@ const categoricalMetadataValues = useSessionStorage<CategoricalMetadataValues>(
 );
 const metadataInfo = useSessionStorage<MetadataInfo[]>('lightlyStudio_metadata_info', []);
 
-// Store the most recently selected annotation label.
-const lastAnnotationLabel = useSessionStorage<Record<string, string>>(
+// Store the class for the next annotation, kept across sessions.
+const lastAnnotationLabel = useLocalStorage<Record<string, string>>(
     'lightlyStudio_last_annotation_label',
     {}
 );
@@ -79,9 +88,9 @@ const lastAnnotationSource = useSessionStorage<Record<string, string>>(
     {}
 );
 
-// Store the most recently selected annotation brush size.
-const lastAnnotationBrushSize = useSessionStorage<Record<string, number>>(
-    'lightlyStudio_last_annotation_brush_size',
+// Store the most recently selected mask brush diameter in pixels, per collection.
+const lastAnnotationBrushDiameter = useSessionStorage<Record<string, number>>(
+    'lightlyStudio_last_annotation_brush_diameter',
     {}
 );
 
@@ -96,8 +105,9 @@ const setIsEditingMode = (isEditing: boolean) => {
     isEditingMode.set(isEditing);
 };
 
-const imageBrightness = writable<number>(1);
-const imageContrast = writable<number>(1);
+const imageBrightness = writable<number>(IMAGE_ADJUSTMENT_DEFAULTS.brightness);
+const imageContrast = writable<number>(IMAGE_ADJUSTMENT_DEFAULTS.contrast);
+const maskOpacity = writable<number>(IMAGE_ADJUSTMENT_DEFAULTS.maskOpacity);
 
 const collections = writable<
     Record<
@@ -120,7 +130,8 @@ export type PanelType =
     | 'embeddingPlot'
     | 'evaluationRuns'
     | 'queryEditor'
-    | 'distribution';
+    | 'distribution'
+    | 'sampling';
 
 const activePanel = writable<PanelType>('none');
 const showEmbeddingPlot = derived(activePanel, ($p) => $p === 'embeddingPlot');
@@ -367,6 +378,9 @@ export const useGlobalStorage = () => {
                 return state;
             });
         },
+        replaceSelectedAnnotationFilterIds: (annotationFilterIds: Iterable<string>) => {
+            selectedAnnotationFilterIds.set(new Set(annotationFilterIds));
+        },
         clearSelectedAnnotationFilterIds: () => {
             selectedAnnotationFilterIds.update((state) => {
                 state.clear();
@@ -408,6 +422,13 @@ export const useGlobalStorage = () => {
             filterPanelCollapsed.update((collapsed) => !collapsed);
         },
 
+        // Right side panel collapse state (sample/video details)
+        isSampleDetailsSidePanelCollapsed,
+        openSampleDetailsSidePanel: () => isSampleDetailsSidePanelCollapsed.set(false),
+        toggleSampleDetailsSidePanelCollapsed: () => {
+            isSampleDetailsSidePanelCollapsed.update((collapsed) => !collapsed);
+        },
+
         activePanel,
         setActivePanel: (panel: PanelType) => activePanel.set(panel),
         showEmbeddingPlot,
@@ -426,6 +447,7 @@ export const useGlobalStorage = () => {
 
         imageBrightness,
         imageContrast,
+        maskOpacity,
 
         setCollection,
         retrieveParentCollection,
@@ -438,6 +460,13 @@ export const useGlobalStorage = () => {
                 return value;
             });
         },
+        // Keeps the class for new annotations right when Settings renames or deletes the class.
+        renameLastAnnotationLabel: (collectionId: string, oldName: string, newName: string) =>
+            lastAnnotationLabel.update((value) =>
+                renameForCollection(value, collectionId, oldName, newName)
+            ),
+        removeLastAnnotationLabel: (collectionId: string, name: string) =>
+            lastAnnotationLabel.update((value) => removeForCollection(value, collectionId, name)),
         lastAnnotationSource,
         updateLastAnnotationSource: (collectionId: string, source: string) => {
             lastAnnotationSource.update((value) => {
@@ -445,10 +474,13 @@ export const useGlobalStorage = () => {
                 return value;
             });
         },
-        lastAnnotationBrushSize,
-        updateLastAnnotationBrushSize: (collectionId: string, size: number) => {
-            lastAnnotationBrushSize.update((value) => {
-                value[collectionId] = size;
+        // Follows a delete of the source that new annotations go to.
+        removeLastAnnotationSource: (collectionId: string, name: string) =>
+            lastAnnotationSource.update((value) => removeForCollection(value, collectionId, name)),
+        lastAnnotationBrushDiameter,
+        updateLastAnnotationBrushDiameter: (collectionId: string, diameter: number) => {
+            lastAnnotationBrushDiameter.update((value) => {
+                value[collectionId] = diameter;
                 return value;
             });
         },

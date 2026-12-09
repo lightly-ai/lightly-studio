@@ -2,12 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import AnnotationCanvas from './AnnotationCanvas.svelte';
+import { setAnnotationClasses } from '$lib/hooks/useCustomLabelColors';
 
 vi.mock('$lib/utils', async (importOriginal) => ({
     ...(await importOriginal<typeof import('$lib/utils')>()),
     getColorByLabel: vi.fn(() => ({
         color: 'rgba(10, 20, 30, 0.5)',
         contrastColor: 'rgba(245, 235, 225, 1)'
+    })),
+    getColorBySource: vi.fn(() => ({
+        color: 'rgba(200, 100, 50, 1)',
+        contrastColor: 'rgba(55, 155, 205, 1)'
     }))
 }));
 
@@ -22,6 +27,16 @@ type Mock2dContext = {
     save: ReturnType<typeof vi.fn>;
     restore: ReturnType<typeof vi.fn>;
     strokeRect: ReturnType<typeof vi.fn>;
+    beginPath: ReturnType<typeof vi.fn>;
+    moveTo: ReturnType<typeof vi.fn>;
+    lineTo: ReturnType<typeof vi.fn>;
+    closePath: ReturnType<typeof vi.fn>;
+    rect: ReturnType<typeof vi.fn>;
+    clip: ReturnType<typeof vi.fn>;
+    fill: ReturnType<typeof vi.fn>;
+    stroke: ReturnType<typeof vi.fn>;
+    fillStylesAtFill: string[];
+    strokeStylesAtStroke: string[];
 };
 
 class MockWorker {
@@ -71,18 +86,35 @@ class MockImageData {
 
 describe('AnnotationCanvas', () => {
     let canvasContexts: WeakMap<HTMLCanvasElement, Mock2dContext>;
-    const createMockContext = (): Mock2dContext => ({
-        fillStyle: 'rgba(0, 0, 0, 0)',
-        strokeStyle: 'rgba(0, 0, 0, 0)',
-        lineWidth: 1,
-        clearRect: vi.fn(),
-        fillRect: vi.fn(),
-        getImageData: vi.fn(() => ({ data: new Uint8ClampedArray([10, 20, 30, 128]) })),
-        putImageData: vi.fn(),
-        save: vi.fn(),
-        restore: vi.fn(),
-        strokeRect: vi.fn()
-    });
+    const createMockContext = (): Mock2dContext => {
+        const context: Mock2dContext = {
+            fillStyle: 'rgba(0, 0, 0, 0)',
+            strokeStyle: 'rgba(0, 0, 0, 0)',
+            lineWidth: 1,
+            clearRect: vi.fn(),
+            fillRect: vi.fn(),
+            // Reads back the last rgba() fillStyle.
+            getImageData: vi.fn(() => {
+                const [r, g, b, a] = context.fillStyle.match(/[\d.]+/g)!.map(Number);
+                return { data: new Uint8ClampedArray([r, g, b, Math.round(a * 255)]) };
+            }),
+            putImageData: vi.fn(),
+            save: vi.fn(),
+            restore: vi.fn(),
+            strokeRect: vi.fn(),
+            beginPath: vi.fn(),
+            moveTo: vi.fn(),
+            lineTo: vi.fn(),
+            closePath: vi.fn(),
+            rect: vi.fn(),
+            clip: vi.fn(),
+            fill: vi.fn(() => context.fillStylesAtFill.push(context.fillStyle)),
+            stroke: vi.fn(() => context.strokeStylesAtStroke.push(context.strokeStyle)),
+            fillStylesAtFill: [],
+            strokeStylesAtStroke: []
+        };
+        return context;
+    };
 
     beforeEach(() => {
         MockWorker.instances = [];
@@ -152,6 +184,30 @@ describe('AnnotationCanvas', () => {
         expect(canvas).toHaveAttribute('height', '200');
         expect(context?.clearRect).toHaveBeenCalledWith(0, 0, 200, 200);
         expect(context?.strokeRect).toHaveBeenCalledWith(25, 50, 75, 100);
+    });
+
+    it('colors an annotation by its source name when set', async () => {
+        const { container } = render(AnnotationCanvas, {
+            props: {
+                sampleId: 'sample-source-color',
+                sourceWidth: 100,
+                sourceHeight: 100,
+                annotations: [
+                    {
+                        annotation_type: 'object_detection',
+                        annotation_label_name: 'car',
+                        sourceName: 'Predictions',
+                        object_detection_details: { x: 10, y: 20, width: 30, height: 40 }
+                    }
+                ]
+            }
+        });
+
+        await tick();
+
+        const canvas = container.querySelector('canvas');
+        const context = canvasContexts.get(canvas as HTMLCanvasElement);
+        expect(context?.strokeStyle).toMatch(/^rgba\(200, 100, 50,/);
     });
 
     it('keeps source-sized canvas defaults for consumers without output dimensions', async () => {
@@ -594,5 +650,191 @@ describe('AnnotationCanvas', () => {
         const firstImageData = firstContext?.putImageData.mock.calls[0][0] as ImageData;
         const secondImageData = secondContext?.putImageData.mock.calls[0][0] as ImageData;
         expect(firstImageData.data).not.toEqual(secondImageData.data);
+    });
+
+    describe('polygons', () => {
+        const polygonAnnotation = {
+            annotation_type: 'polygon' as const,
+            annotation_label_name: 'car',
+            polygons: [
+                [
+                    [10, 10],
+                    [50, 10],
+                    [50, 40]
+                ] as Array<[number, number]>
+            ]
+        };
+        const customColorDatasetId = 'dataset-polygon';
+        const setCustomCarColor = (alpha: number) =>
+            setAnnotationClasses(customColorDatasetId, [
+                {
+                    annotation_label_id: 'class-car',
+                    annotation_label_name: 'car',
+                    dataset_id: customColorDatasetId,
+                    color: 'rgba(255, 0, 0, 1)',
+                    alpha
+                }
+            ]);
+
+        afterEach(() => {
+            setAnnotationClasses(customColorDatasetId, []);
+        });
+
+        it('draws a polygon on the main-thread canvas when there are no masks', async () => {
+            const { container } = render(AnnotationCanvas, {
+                props: {
+                    sampleId: 'sample-polygon',
+                    sourceWidth: 100,
+                    sourceHeight: 100,
+                    outputWidth: 200,
+                    outputHeight: 200,
+                    annotations: [polygonAnnotation]
+                }
+            });
+            await tick();
+
+            const context = canvasContexts.get(container.querySelector('canvas')!);
+            expect(MockWorker.instances).toHaveLength(0);
+            expect(context?.moveTo).toHaveBeenCalledWith(20, 20);
+            expect(context?.lineTo).toHaveBeenCalledWith(100, 20);
+            expect(context?.lineTo).toHaveBeenCalledWith(100, 80);
+            expect(context?.fill).toHaveBeenCalledWith('nonzero');
+            expect(context?.strokeRect).not.toHaveBeenCalled();
+        });
+
+        it('colors a polygon stroke by its source name', async () => {
+            const { container } = render(AnnotationCanvas, {
+                props: {
+                    sampleId: 'sample-polygon-source',
+                    sourceWidth: 100,
+                    sourceHeight: 100,
+                    annotations: [{ ...polygonAnnotation, sourceName: 'Predictions' }]
+                }
+            });
+            await tick();
+
+            const context = canvasContexts.get(container.querySelector('canvas')!);
+            expect(context?.strokeStylesAtStroke[0]).toMatch(/^rgba\(200, 100, 50,/);
+        });
+
+        it('keeps a polygon stroke opaque when the custom class color is transparent', async () => {
+            setCustomCarColor(0);
+            const { container } = render(AnnotationCanvas, {
+                props: {
+                    sampleId: 'sample-polygon-transparent',
+                    sourceWidth: 100,
+                    sourceHeight: 100,
+                    annotations: [polygonAnnotation]
+                }
+            });
+            await tick();
+
+            const context = canvasContexts.get(container.querySelector('canvas')!);
+            expect(context?.strokeStylesAtStroke[0]).toBe('rgba(255, 0, 0, 1)');
+        });
+
+        it('applies the custom class opacity only to the polygon fill', async () => {
+            setCustomCarColor(0.5);
+            const { container } = render(AnnotationCanvas, {
+                props: {
+                    sampleId: 'sample-polygon-half-opacity',
+                    sourceWidth: 100,
+                    sourceHeight: 100,
+                    annotations: [polygonAnnotation]
+                }
+            });
+            await tick();
+
+            const context = canvasContexts.get(container.querySelector('canvas')!);
+            // Fill alpha is 0.5 * 0.4 = 0.2, stored as the byte 51.
+            expect(context?.fillStylesAtFill[0]).toBe('rgba(255, 0, 0, 0.2)');
+            expect(context?.strokeStylesAtStroke[0]).toBe('rgba(255, 0, 0, 1)');
+        });
+
+        it('sends polygons to the worker when masks are present', async () => {
+            render(AnnotationCanvas, {
+                props: {
+                    sampleId: 'sample-polygon-mask',
+                    sourceWidth: 16,
+                    sourceHeight: 8,
+                    outputWidth: 8,
+                    outputHeight: 4,
+                    annotations: [
+                        {
+                            annotation_type: 'segmentation_mask',
+                            annotation_label_name: 'road',
+                            segmentation_mask: [0, 3, 2]
+                        },
+                        polygonAnnotation
+                    ]
+                }
+            });
+            await tick();
+
+            const renderMessage = MockWorker.instances
+                .flatMap((instance) => instance.postMessage.mock.calls.map(([message]) => message))
+                .find((message) => message?.type === 'render');
+            expect(renderMessage.polygons).toHaveLength(1);
+            expect(renderMessage.polygons[0].parts).toEqual(polygonAnnotation.polygons);
+        });
+
+        it('draws worker polygons on the main-thread canvas after the mask pixels', async () => {
+            const { container } = render(AnnotationCanvas, {
+                props: {
+                    sampleId: 'sample-polygon-worker-image',
+                    sourceWidth: 4,
+                    sourceHeight: 4,
+                    outputWidth: 4,
+                    outputHeight: 4,
+                    annotations: [
+                        {
+                            annotation_type: 'segmentation_mask',
+                            annotation_label_name: 'road',
+                            segmentation_mask: [0, 4, 12]
+                        },
+                        polygonAnnotation
+                    ]
+                }
+            });
+            await tick();
+
+            const worker = MockWorker.instances.find((instance) =>
+                instance.postMessage.mock.calls.some(([message]) => message?.type === 'render')
+            );
+            const renderMessage = worker?.postMessage.mock.calls
+                .map(([message]) => message)
+                .find((message) => message?.type === 'render');
+            worker?.dispatchMessage({
+                type: 'image',
+                canvasId: renderMessage.canvasId,
+                width: 4,
+                height: 4,
+                data: new Uint8ClampedArray(4 * 4 * 4),
+                boxes: [],
+                polygons: [
+                    {
+                        parts: [
+                            [
+                                [0, 0],
+                                [3, 0],
+                                [3, 3]
+                            ]
+                        ],
+                        strokeColor: [255, 0, 0, 255],
+                        fillColor: [255, 0, 0, 102]
+                    }
+                ],
+                polygonClipRect: { x: 0, y: 0, width: 4, height: 4 }
+            });
+
+            const context = canvasContexts.get(container.querySelector('canvas')!);
+            expect(context?.clip).toHaveBeenCalled();
+            expect(context?.rect).toHaveBeenCalledWith(0, 0, 4, 4);
+            expect(context?.moveTo).toHaveBeenCalledWith(0, 0);
+            expect(context?.fill).toHaveBeenCalledWith('nonzero');
+            expect(context?.putImageData.mock.invocationCallOrder[0]).toBeLessThan(
+                context?.fill.mock.invocationCallOrder[0] as number
+            );
+        });
     });
 });

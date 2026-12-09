@@ -1,15 +1,29 @@
 import type { PanelType } from '$lib/hooks/useGlobalStorage';
 
+interface PanelVisibilityOptions {
+    isImages: boolean;
+    hasMediaWithEmbeddings: boolean;
+    supportsDistribution: boolean;
+    supportsQuery?: boolean;
+    supportsSampling?: boolean;
+}
+
 export function isPanelVisible(
     activePanel: PanelType,
-    isImages: boolean,
-    hasMediaWithEmbeddings: boolean,
-    supportsDistribution: boolean
+    {
+        isImages,
+        hasMediaWithEmbeddings,
+        supportsDistribution,
+        supportsSampling = false,
+        supportsQuery = isImages
+    }: PanelVisibilityOptions
 ): boolean {
-    return (
-        (activePanel === 'evaluationRuns' && isImages) ||
-        (activePanel === 'embeddingPlot' && hasMediaWithEmbeddings) ||
-        (activePanel === 'queryEditor' && isImages) ||
-        (activePanel === 'distribution' && supportsDistribution)
-    );
+    return {
+        none: false,
+        sampling: isImages && supportsSampling,
+        evaluationRuns: isImages,
+        embeddingPlot: hasMediaWithEmbeddings,
+        queryEditor: supportsQuery,
+        distribution: supportsDistribution
+    }[activePanel];
 }

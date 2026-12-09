@@ -28,11 +28,17 @@ from lightly_studio.models.collection_embedding_model import (
 from lightly_studio.models.embedding_model import (
     EmbeddingModelTable,  # noqa: F401, required for SQLModel to work properly
 )
+from lightly_studio.models.embedding_plot import (
+    EmbeddingPlotTable,  # noqa: F401, required for SQLModel to work properly
+)
 from lightly_studio.models.group_component_definition import (
     GroupComponentDefinitionTable,  # noqa: F401, required for SQLModel to work properly
 )
 from lightly_studio.models.image import (
     ImageTable,  # noqa: F401, required for SQLModel to work properly
+)
+from lightly_studio.models.labeling_model import (
+    LabelingModelTable,  # noqa: F401, required for SQLModel to work properly
 )
 from lightly_studio.models.mcap import (
     McapTable,  # noqa: F401, required for SQLModel to work properly
@@ -71,9 +77,6 @@ from lightly_studio.models.static_transform import (
 from lightly_studio.models.tag import (
     TagTable,  # noqa: F401, required for SQLModel to work properly
 )
-from lightly_studio.models.two_dim_embedding import (
-    TwoDimEmbeddingTable,  # noqa: F401, required for SQLModel to work properly
-)
 from lightly_studio.models.evaluation_run import (
     EvaluationRunTable,  # noqa: F401, required for SQLModel to work properly
 )
@@ -91,4 +94,7 @@ from lightly_studio.models.temporal_span import (
 )
 from lightly_studio.models.export_job import (
     ExportJobTable,  # noqa: F401, required for SQLModel to work properly
+)
+from lightly_studio.models.user_account import (
+    UserAccountTable,  # noqa: F401, required for SQLModel to work properly
 )

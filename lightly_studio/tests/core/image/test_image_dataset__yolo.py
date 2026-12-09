@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from random import choice
 from typing import Any
@@ -9,12 +10,16 @@ import yaml
 from PIL import Image
 
 from lightly_studio import ImageDataset
-from lightly_studio.models.annotation.object_detection import ObjectDetectionAnnotationTable
+from lightly_studio.core.annotation.object_detection import ObjectDetectionAnnotation
+from lightly_studio.core.annotation.polygon import PolygonAnnotation
+from lightly_studio.core.annotation_file_task import AnnotationFileTask
+from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     collection_resolver,
 )
+from tests.helpers_resolvers import count_sample_embeddings
 
 
 def get_yolo_yaml_dict_valid() -> dict[str, Any]:
@@ -67,28 +72,28 @@ class TestDataset:
         assert len(samples) == 2
         assert {s.file_name for s in samples} == {"image1.jpg", "image2.jpg"}
         assert all(
-            len(s.sample_table.embeddings) == 1 for s in samples
+            count_sample_embeddings(session=db_manager.persistent_session(), sample_id=s.sample_id)
+            == 1
+            for s in samples
         )  # Embeddings should be generated
 
         # Verify first annotation
-        bbox = samples[0].sample_table.annotations[0].object_detection_details
-        annotation = samples[0].sample_table.annotations[0].annotation_label
-        assert isinstance(bbox, ObjectDetectionAnnotationTable)
-        assert bbox.height == 4.0
-        assert bbox.width == 4.0
-        assert bbox.x == 3.0
-        assert bbox.y == 3.0
-        assert annotation.annotation_label_name in ("class_0", "class_1", "class_2")
+        annotation = samples[0].annotations[0]
+        assert isinstance(annotation, ObjectDetectionAnnotation)
+        assert annotation.height == 4
+        assert annotation.width == 4
+        assert annotation.x == 3
+        assert annotation.y == 3
+        assert annotation.class_name in ("class_0", "class_1", "class_2")
 
         # Verify second annotation
-        bbox = samples[1].sample_table.annotations[0].object_detection_details
-        annotation = samples[1].sample_table.annotations[0].annotation_label
-        assert isinstance(bbox, ObjectDetectionAnnotationTable)
-        assert bbox.height == 4.0
-        assert bbox.width == 4.0
-        assert bbox.x == 3.0
-        assert bbox.y == 3.0
-        assert annotation.annotation_label_name in ("class_0", "class_1", "class_2")
+        annotation = samples[1].annotations[0]
+        assert isinstance(annotation, ObjectDetectionAnnotation)
+        assert annotation.height == 4
+        assert annotation.width == 4
+        assert annotation.x == 3
+        assert annotation.y == 3
+        assert annotation.class_name in ("class_0", "class_1", "class_2")
 
     def test_add_samples_from_yolo__valid(
         self,
@@ -328,7 +333,7 @@ class TestDataset:
         assert len(samples) == 2
 
         for sample in samples:
-            assert len(sample.sample_table.annotations) == 0
+            assert len(sample.annotations) == 0
 
     # TODO(Jonas 9/25): We might want a warning here --> since no dir exists
     def test_add_samples_from_yolo__train_path_invalid(
@@ -452,7 +457,12 @@ class TestDataset:
         # No embedding should be created
         samples = list(dataset)
         assert len(samples) == 1
-        assert len(samples[0].sample_table.embeddings) == 0
+        assert (
+            count_sample_embeddings(
+                session=db_manager.persistent_session(), sample_id=samples[0].sample_id
+            )
+            == 0
+        )
 
     def test_add_samples_from_yolo__records_broken_image(
         self,
@@ -570,7 +580,7 @@ class TestDataset:
         assert ("probe.jpg" in names) == probe_added
 
         # The anchor contributes one annotation; the probe adds its expected count on top.
-        total_annotations = sum(len(sample.sample_table.annotations) for sample in samples)
+        total_annotations = sum(len(sample.annotations) for sample in samples)
         assert total_annotations == 1 + probe_annotations
 
         # A broken probe image is recorded BROKEN exactly once; other states record none.
@@ -603,19 +613,90 @@ class TestDataset:
         image2_sample = next((s for s in samples if "image2" in s.file_path_abs), None)
         assert image1_sample is not None, "image1 must be loaded"
         assert image2_sample is not None, "image2 (empty label) must be loaded"
-        assert len(image2_sample.sample_table.annotations) == 0
+        assert len(image2_sample.annotations) == 0
 
         cov_id = collection_resolver.get_or_create_child_collection(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_type=SampleType.ANNOTATION,
         )
         covered = set(
             annotation_collection_coverage_resolver.list_by_collection_id(
-                session=dataset.session, annotation_collection_id=cov_id
+                session=db_manager.persistent_session(), annotation_collection_id=cov_id
             )
         )
         assert covered == {image1_sample.sample_id, image2_sample.sample_id}
+
+    def test_add_samples_from_yolo__instance_segmentation(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+    ) -> None:
+        data_yaml = _write_segmentation_dataset(
+            tmp_path=tmp_path,
+            image_size=(100, 50),
+            label_line="0 0.1 0.1 0.5 0.1 0.5 0.5",
+            label_names=["image1"],
+        )
+
+        dataset = ImageDataset.create(name="test_dataset")
+        dataset.add_samples_from_yolo(
+            data_yaml=data_yaml,
+            input_split="train",
+            annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION,
+        )
+
+        (sample,) = list(dataset)
+        (annotation,) = sample.annotations
+        assert isinstance(annotation, PolygonAnnotation)
+        assert annotation.polygons == [[(10.0, 5.0), (50.0, 5.0), (50.0, 25.0)]]
+
+    def test_add_samples_from_yolo__instance_segmentation_blank_line(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+    ) -> None:
+        data_yaml = _write_segmentation_dataset(
+            tmp_path=tmp_path,
+            image_size=(100, 50),
+            label_line="\n0 0.1 0.1 0.5 0.1 0.5 0.5",
+            label_names=["image1"],
+        )
+
+        dataset = ImageDataset.create(name="test_dataset")
+        dataset.add_samples_from_yolo(
+            data_yaml=data_yaml,
+            input_split="train",
+            annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION,
+        )
+
+        (sample,) = list(dataset)
+        (annotation,) = sample.annotations
+        assert isinstance(annotation, PolygonAnnotation)
+        assert annotation.polygons == [[(10.0, 5.0), (50.0, 5.0), (50.0, 25.0)]]
+
+    def test_add_samples_from_yolo__instance_segmentation_missing_label_file(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+    ) -> None:
+        # image2.jpg has no label file.
+        data_yaml = _write_segmentation_dataset(
+            tmp_path=tmp_path,
+            image_size=(100, 50),
+            label_line="0 0.1 0.1 0.5 0.1 0.5 0.5",
+            label_names=["image1"],
+            image_names=["image1", "image2"],
+        )
+
+        dataset = ImageDataset.create(name="test_dataset")
+        dataset.add_samples_from_yolo(
+            data_yaml=data_yaml,
+            input_split="train",
+            annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION,
+        )
+
+        assert [s.file_name for s in dataset] == ["image1.jpg"]
 
 
 def _create_sample_images(image_paths: list[Path]) -> None:
@@ -658,3 +739,23 @@ def _create_labels(
         [labels_path_train / f"{name}.txt" for name in label_file_names],
         class_sample_pool=class_sample_pool,
     )
+
+
+def _write_segmentation_dataset(
+    tmp_path: Path,
+    image_size: tuple[int, int],
+    label_line: str,
+    label_names: Sequence[str],
+    image_names: Sequence[str] | None = None,
+) -> Path:
+    data_yaml = tmp_path / "data.yaml"
+    data_yaml.write_text(yaml.dump({"train": "../train/images", "nc": 1, "names": ["class_0"]}))
+    images_path = tmp_path / "train" / "images"
+    labels_path = tmp_path / "train" / "labels"
+    images_path.mkdir(parents=True)
+    labels_path.mkdir(parents=True)
+    for name in image_names or label_names:
+        Image.new("RGB", image_size).save(images_path / f"{name}.jpg")
+    for name in label_names:
+        (labels_path / f"{name}.txt").write_text(f"{label_line}\n")
+    return data_yaml

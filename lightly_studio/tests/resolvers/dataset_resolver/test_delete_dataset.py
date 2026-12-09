@@ -9,12 +9,14 @@ from sqlmodel import Session, col, select
 
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
+from lightly_studio.models.annotation.polygon import PolygonAnnotationTable
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.evaluation_annotation_metric import EvaluationAnnotationMetricCreate
 from lightly_studio.models.evaluation_class_metric import EvaluationClassMetricCreate
 from lightly_studio.models.evaluation_run import EvaluationRunCreate, EvaluationTaskType
 from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricCreate
 from lightly_studio.models.group_component_definition import GroupComponentDefinitionTable
+from lightly_studio.models.labeling_model import LabelingModelCreate
 from lightly_studio.models.mcap_group_component_definition import (
     McapDataType,
     McapGroupComponentDefinitionTable,
@@ -35,6 +37,7 @@ from lightly_studio.resolvers import (
     evaluation_run_resolver,
     evaluation_sample_metric_resolver,
     export_job_resolver,
+    labeling_model_resolver,
     mcap_group_sequence_resolver,
     metadata_resolver,
     object_track_resolver,
@@ -167,6 +170,45 @@ def test_delete_dataset__with_images_and_annotations(db_session: Session) -> Non
         collection_resolver.get_by_id(session=db_session, collection_id=child_collection_id) is None
     )
     assert annotation_label_resolver.get_by_id(session=db_session, label_id=label_id) is None
+
+
+def test_delete_dataset__with_polygon_annotations(db_session: Session) -> None:
+    dataset = create_collection(session=db_session, collection_name="to_delete")
+    image = create_image(
+        session=db_session, collection_id=dataset.collection_id, file_path_abs="/a.png"
+    )
+    label = create_annotation_label(
+        session=db_session, root_collection_id=dataset.collection_id, label_name="cat"
+    )
+    create_annotation(
+        session=db_session,
+        collection_id=dataset.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.POLYGON,
+        polygons=[[(0.0, 0.0), (2.0, 0.0), (2.0, 2.0)]],
+    )
+    other_dataset = create_collection(session=db_session, collection_name="other")
+    other_image = create_image(
+        session=db_session, collection_id=other_dataset.collection_id, file_path_abs="/b.png"
+    )
+    other_label = create_annotation_label(
+        session=db_session, root_collection_id=other_dataset.collection_id, label_name="dog"
+    )
+    other_annotation = create_annotation(
+        session=db_session,
+        collection_id=other_dataset.collection_id,
+        sample_id=other_image.sample_id,
+        annotation_label_id=other_label.annotation_label_id,
+        annotation_type=AnnotationType.POLYGON,
+        polygons=[[(0.0, 0.0), (3.0, 0.0), (3.0, 3.0)]],
+    )
+    other_annotation_id = other_annotation.sample_id  # Capture before delete
+
+    dataset_resolver.delete_dataset(session=db_session, dataset_id=dataset.dataset_id)
+
+    remaining = db_session.exec(select(PolygonAnnotationTable)).all()
+    assert [row.sample_id for row in remaining] == [other_annotation_id]
 
 
 def test_delete_dataset__with_video_and_frames(db_session: Session) -> None:
@@ -633,7 +675,7 @@ def test_delete_dataset__with_export_job__leaves_artifact_outside_temp_dir(
 ) -> None:
     # Arrange - the fake temp directory does not contain the export artifact below
     mocker.patch(
-        "lightly_studio.resolvers.dataset_resolver.delete_dataset.tempfile.gettempdir",
+        "lightly_studio.export.export_artifact.tempfile.gettempdir",
         return_value=str(tmp_path / "temp"),
     )
     dataset = create_collection(session=db_session, collection_name="to_delete")
@@ -889,3 +931,27 @@ def test_delete_dataset__raises_for_nonexistent_dataset(db_session: Session) -> 
             session=db_session,
             dataset_id=nonexistent_id,
         )
+
+
+def test_delete_dataset__with_labeling_model(db_session: Session) -> None:
+    dataset = create_collection(session=db_session, collection_name="to_delete")
+    dataset_id = dataset.dataset_id  # Capture before delete
+    other_dataset_id = create_collection(session=db_session, collection_name="to_keep").dataset_id
+    for labeling_dataset_id in (dataset_id, other_dataset_id):
+        labeling_model_resolver.set_remote(
+            session=db_session,
+            labeling_model=LabelingModelCreate(
+                dataset_id=labeling_dataset_id, model_id="car-detector", url="http://labeling.test"
+            ),
+        )
+
+    dataset_resolver.delete_dataset(session=db_session, dataset_id=dataset_id)
+
+    assert (
+        labeling_model_resolver.get_all_by_dataset_id(session=db_session, dataset_id=dataset_id)
+        == []
+    )
+    kept = labeling_model_resolver.get_all_by_dataset_id(
+        session=db_session, dataset_id=other_dataset_id
+    )
+    assert [labeling_model.model_id for labeling_model in kept] == ["car-detector"]

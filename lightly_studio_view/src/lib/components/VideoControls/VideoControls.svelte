@@ -5,9 +5,16 @@
      * Owns no playback state; calls back on user intent (see {@link VideoPlayer}).
      */
     import type { Snippet } from 'svelte';
-    import { Play, Pause, Volume2, VolumeX, Maximize, Minimize } from '@lucide/svelte';
+    import Play from '@lucide/svelte/icons/play';
+    import Pause from '@lucide/svelte/icons/pause';
+    import Volume2 from '@lucide/svelte/icons/volume-2';
+    import VolumeX from '@lucide/svelte/icons/volume-x';
+    import Maximize from '@lucide/svelte/icons/maximize';
+    import Minimize from '@lucide/svelte/icons/minimize';
     import { cn } from '$lib/utils/shadcn.js';
-    import { formatTime, clampPercent, timeFromClientX } from './VideoControls.helpers';
+    import { formatDuration } from '$lib/utils';
+    import { clampPercent, timeFromClientX } from './VideoControls.helpers';
+    import { PlaybackRateSelect } from './PlaybackRateSelect';
 
     interface VideoControlsProps {
         currentTimeS: number;
@@ -15,10 +22,12 @@
         isPlaying: boolean;
         isMuted: boolean;
         isFullscreen: boolean;
+        playbackRate: number;
         onPlayPause: () => void;
         onSeek: (timeS: number) => void;
         onToggleMute: () => void;
         onToggleFullscreen: () => void;
+        onPlaybackRateChange: (rate: number) => void;
         /**
          * Optional content (e.g. an event bar) rendered below the transport
          * buttons. It sits in the same padded, full-width column as the scrubber,
@@ -34,10 +43,12 @@
         isPlaying,
         isMuted,
         isFullscreen,
+        playbackRate,
         onPlayPause,
         onSeek,
         onToggleMute,
         onToggleFullscreen,
+        onPlaybackRateChange,
         children,
         class: className
     }: VideoControlsProps = $props();
@@ -105,7 +116,7 @@
         aria-valuemin={0}
         aria-valuemax={durationS}
         aria-valuenow={currentTimeS}
-        aria-valuetext={`${formatTime(currentTimeS)} of ${formatTime(durationS)}`}
+        aria-valuetext={`${formatDuration(currentTimeS)} of ${formatDuration(durationS)}`}
         onpointerdown={handlePointerDown}
         onpointermove={handlePointerMove}
         onpointerup={(event) => stopDragging(event.pointerId)}
@@ -139,10 +150,12 @@
         </button>
 
         <span class="tabular-nums text-white/90">
-            {formatTime(currentTimeS)} / {formatTime(durationS)}
+            {formatDuration(currentTimeS)} / {formatDuration(durationS)}
         </span>
 
         <div class="flex-1"></div>
+
+        <PlaybackRateSelect {playbackRate} {onPlaybackRateChange} />
 
         <button
             type="button"

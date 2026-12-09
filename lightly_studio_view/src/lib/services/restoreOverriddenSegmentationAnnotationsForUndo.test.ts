@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import { ApiError } from '$lib/api/ApiError';
+import { HISTORY_REQUEST } from '$lib/hooks/useReversibleActions';
 import { restoreOverriddenSegmentationAnnotationsForUndo } from './restoreOverriddenSegmentationAnnotationsForUndo';
 
 vi.mock('$lib/components/SampleAnnotation/utils', () => ({
@@ -48,19 +50,24 @@ describe('restoreOverriddenSegmentationAnnotationsForUndo', () => {
             createAnnotation
         });
 
-        expect(updateAnnotations).toHaveBeenCalledWith([
-            {
-                annotation_id: 'annotation-1',
-                collection_id: 'collection-id',
-                bounding_box: { x: 3, y: 4, width: 5, height: 6 },
-                segmentation_mask: [1, 0, 2]
-            }
-        ]);
+        expect(updateAnnotations).toHaveBeenCalledWith(
+            [
+                {
+                    annotation_id: 'annotation-1',
+                    collection_id: 'collection-id',
+                    bounding_box: { x: 3, y: 4, width: 5, height: 6 },
+                    segmentation_mask: [1, 0, 2]
+                }
+            ],
+            HISTORY_REQUEST
+        );
         expect(createAnnotation).not.toHaveBeenCalled();
     });
 
     it('recreates an annotation when update reports it as missing', async () => {
-        const updateAnnotations = vi.fn().mockRejectedValue({ status: 404 });
+        const updateAnnotations = vi
+            .fn()
+            .mockRejectedValue(new ApiError('Missing annotation', 404));
         const createAnnotation = vi.fn().mockResolvedValue(undefined);
 
         await restoreOverriddenSegmentationAnnotationsForUndo({
@@ -77,16 +84,19 @@ describe('restoreOverriddenSegmentationAnnotationsForUndo', () => {
         });
 
         expect(updateAnnotations).toHaveBeenCalledTimes(1);
-        expect(createAnnotation).toHaveBeenCalledWith({
-            parent_sample_id: 'parent-sample-id',
-            annotation_type: 'segmentation_mask',
-            annotation_label_id: 'label-car',
-            x: 3,
-            y: 4,
-            width: 5,
-            height: 6,
-            segmentation_mask: [1, 0, 2]
-        });
+        expect(createAnnotation).toHaveBeenCalledWith(
+            {
+                parent_sample_id: 'parent-sample-id',
+                annotation_type: 'segmentation_mask',
+                annotation_label_id: 'label-car',
+                x: 3,
+                y: 4,
+                width: 5,
+                height: 6,
+                segmentation_mask: [1, 0, 2]
+            },
+            HISTORY_REQUEST
+        );
     });
 
     it('throws when update fails with a non-not-found error', async () => {
@@ -107,7 +117,9 @@ describe('restoreOverriddenSegmentationAnnotationsForUndo', () => {
     });
 
     it('skips recreation when no label id can be resolved', async () => {
-        const updateAnnotations = vi.fn().mockRejectedValue({ status: 404 });
+        const updateAnnotations = vi
+            .fn()
+            .mockRejectedValue(new ApiError('Missing annotation', 404));
         const createAnnotation = vi.fn().mockResolvedValue(undefined);
         const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 

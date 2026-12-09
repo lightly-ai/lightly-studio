@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
-import { writable } from 'svelte/store';
+import { fromStore, writable, type Writable } from 'svelte/store';
 import * as appState from '$app/state';
 import { tick } from 'svelte';
 import '@testing-library/jest-dom';
@@ -8,16 +8,29 @@ import '@testing-library/jest-dom';
 import { APP_ROUTES } from '$lib/routes';
 import type { PanelType } from '$lib/hooks/useGlobalStorage';
 import {
+    setAnnotationSourceDataset,
     useImageAnnotationCounts,
     useImageAnnotationCountsBySampleTags,
+    useMcapSequenceAnnotationCounts,
+    useMcapSequenceFilters,
     useMetadataDistributionsBySampleTags
 } from '$lib/hooks';
 import { useAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
+import { EMPTY_PLOT_SELECTION } from '$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection';
+import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
+import { useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
+import { useSelectAll } from '$lib/hooks/useSelectAll/useSelectAll';
 import { SampleType } from '$lib/api/lightly_studio_local';
 import type { LayoutLoadResult } from './+layout';
 import LayoutWorkspaceTestWrapper from './LayoutWorkspaceTestWrapper.test.svelte';
 
-vi.mock('$app/environment', () => ({ browser: false }));
+// Tests that need the window listeners of the layout set `isBrowser` to true.
+const environment = vi.hoisted(() => ({ isBrowser: false }));
+vi.mock('$app/environment', () => ({
+    get browser() {
+        return environment.isBrowser;
+    }
+}));
 vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn() }));
 
 vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
@@ -30,11 +43,13 @@ vi.mock('$lib/workers/maskRendererPool', () => ({
 vi.mock('$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations', () => ({
     clearAnnotationPlotSelection: vi.fn()
 }));
-vi.mock('$lib/utils/buildImageFilter', () => ({
-    buildImageFilter: vi.fn(() => ({}))
+vi.mock('./imageAnnotationCountsFilter', () => ({
+    buildImageAnnotationCountsFilter: vi.fn(() => ({}))
+}));
+vi.mock('./videoAnnotationCountsFilter', () => ({
+    buildVideoAnnotationCountsFilter: vi.fn(() => ({}))
 }));
 vi.mock('$lib/utils/buildAnnotationCountsFilters', () => ({
-    buildVideoAnnotationCountsFilter: vi.fn(() => ({})),
     buildVideoFrameAnnotationCountsFilter: vi.fn(() => ({}))
 }));
 vi.mock('$lib/components/GridItem', () => ({
@@ -49,14 +64,17 @@ vi.mock('$lib/components', async () => {
     const { default: Stub } = await import('./LayoutStub.test.svelte');
     // The footer text is asserted in the tests, so it renders for real.
     const { default: Footer } = await import('$lib/components/Footer/Footer.svelte');
+    // The filter panel buttons render inside the title bar, so it renders for real.
+    const { default: PanelTitleBar } =
+        await import('$lib/components/PanelTitleBar/PanelTitleBar.svelte');
     return {
         Button: Stub,
         CombinedMetadataDimensionsFilters: Stub,
         DatasetGridHeader: Stub,
         Footer,
         LabelsMenu: Stub,
-        MetadataFilterChips: Stub,
         Onboarding: Stub,
+        PanelTitleBar,
         SelectionPill: Stub,
         ShowFiltersButton: Stub,
         TagsMenu: Stub,
@@ -114,6 +132,8 @@ vi.mock('$lib/hooks/useAnnotationsFilter/useAnnotationsFilter', () => ({
         annotationFilterRows: [],
         toggleAnnotationFilterSelection: vi.fn(),
         setAnnotationCounts: vi.fn(),
+        setUnannotatedSampleCount: vi.fn(),
+        includeUnannotatedSamples: writable(false),
         pruneInvalidSelections: vi.fn()
     }))
 }));
@@ -146,10 +166,21 @@ vi.mock('$lib/hooks/useVideosBounds/useVideosBounds.js', () => ({
     useVideoBounds: vi.fn(() => ({ videoBoundsValues: writable({}) }))
 }));
 vi.mock('$lib/hooks/useImageFilters/useImageFilters', () => ({
-    useImageFilters: vi.fn(() => ({ imageFilter: writable(null) }))
+    useImageFilters: vi.fn(() => ({
+        imageFilter: writable(null),
+        filterParams: writable(null),
+        imageQueryExpression: writable(null),
+        imageSortBy: writable(null),
+        updateQueryExpr: vi.fn()
+    }))
 }));
 vi.mock('$lib/hooks/useVideoFilters/useVideoFilters', () => ({
-    useVideoFilters: vi.fn(() => ({ videoFilter: writable(null), filterParams: writable(null) })),
+    useVideoFilters: vi.fn(() => ({
+        videoFilter: writable(null),
+        filterParams: writable(null),
+        videoQueryExpression: writable(null),
+        updateQueryExpr: vi.fn()
+    })),
     buildVideoFilter: vi.fn(() => null)
 }));
 vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter', () => ({
@@ -160,19 +191,23 @@ vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilte
 }));
 // The panels also import these hooks through the barrel, so reuse their mocks from above.
 vi.mock('$lib/hooks', async () => ({
+    ...(await import('$lib/hooks/useGlobalStorage')),
     ...(await import('$lib/hooks/useMetadataFilters/useMetadataFilters.js')),
     ...(await import('$lib/hooks/useVideoFilters/useVideoFilters')),
     ...(await import('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter')),
     ...(await import('$lib/hooks/useVideoAnnotationsCount/useVideoAnnotationsCount.js')),
+    ...(await import('$lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters')),
     useSelectionSummary: vi.fn(() => ({
         selectedCount: writable(0),
         clearSelection: vi.fn()
     })),
     useImageAnnotationCounts: vi.fn(() => ({ data: undefined })),
+    useMcapSequenceAnnotationCounts: vi.fn(() => ({ data: undefined })),
     useImageAnnotationCountsQueryKey: ['imageAnnotationCounts'],
     useNumericMetadataDistribution: vi.fn(() => ({
         data: { score: { binEdges: [0, 1], counts: [1] } }
     })),
+    useImageFieldDistribution: vi.fn(() => ({ data: undefined, isFetching: false })),
     useCategoricalMetadataDistribution: vi.fn(() => ({
         data: undefined,
         isFetching: false,
@@ -181,8 +216,13 @@ vi.mock('$lib/hooks', async () => ({
     })),
     usePostHog: vi.fn(() => ({ trackEvent: vi.fn() })),
     useFeatureFlags: vi.fn(() => ({ featureFlags: writable([]), ready: Promise.resolve() })),
+    useInvalidateAnnotationGridQueries: () => vi.fn(),
     useTrackSampleInspected: vi.fn(),
     useSeedAnnotationSourceFilter: vi.fn(),
+    setAnnotationClasses: vi.fn(),
+    setAnnotationSourceDataset: vi.fn(),
+    useUnannotatedSampleCount: vi.fn(() => ({ data: undefined })),
+    useUnannotatedSamplesFilter: vi.fn(() => ({ scopeToCollection: vi.fn() })),
     useImageAnnotationCountsBySampleTags: vi.fn(() => ({
         data: undefined,
         isFetching: false,
@@ -251,6 +291,7 @@ function setPageRoute(routeId: string | null): void {
 
 beforeEach(() => {
     vi.clearAllMocks();
+    environment.isBrowser = false;
 
     mockActivePanel = writable<PanelType>('none');
     mockFilterPanelCollapsed = writable(false);
@@ -333,6 +374,31 @@ describe('video distribution panel', () => {
     });
 });
 
+describe('distribution plot selection', () => {
+    // Opening a sample unmounts the panel like closing it does, so a reopen covers both.
+    it.each([APP_ROUTES.images, APP_ROUTES.videos])(
+        'keeps the picked plot, not a loading fallback, when the panel opens again on %s',
+        async (route) => {
+            setPageRoute(route);
+            mockActivePanel.set('distribution');
+            render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+
+            (await screen.findByTestId('distribution-pick-metadata-city')).click();
+            await tick();
+            // While its groups load, the panel reports a fallback group.
+            screen.getByTestId('distribution-select-metadata-undefined').click();
+            await tick();
+            mockActivePanel.set('none');
+            await tick();
+            mockActivePanel.set('distribution');
+
+            expect(await screen.findByTestId('distribution-selected')).toHaveTextContent(
+                'metadata/city'
+            );
+        }
+    );
+});
+
 describe('annotation label pruning', () => {
     it('waits for the counts refetch before pruning selected labels', async () => {
         vi.mocked(useImageAnnotationCounts).mockReturnValue({
@@ -348,6 +414,79 @@ describe('annotation label pruning', () => {
             vi.mocked(useAnnotationsFilter).mock.results[0].value;
         expect(setAnnotationCounts).toHaveBeenCalled();
         expect(pruneInvalidSelections).not.toHaveBeenCalled();
+    });
+});
+
+describe('mcap-sequences annotation counts', () => {
+    it('feeds the sequence counts to the label filter', async () => {
+        const sequenceCounts = [{ label_name: 'car', total_count: 2, current_count: 1 }];
+        vi.mocked(useMcapSequenceAnnotationCounts).mockReturnValue({
+            data: sequenceCounts,
+            isFetching: false
+        } as unknown as ReturnType<typeof useMcapSequenceAnnotationCounts>);
+        setPageRoute(APP_ROUTES.mcapSequences);
+
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        const { setAnnotationCounts } = vi.mocked(useAnnotationsFilter).mock.results[0].value;
+        expect(setAnnotationCounts).toHaveBeenCalledWith(sequenceCounts);
+    });
+
+    it('waits for the sequence filter of the shown collection', async () => {
+        // The grid page sets the filter collection after the layout reads the new route.
+        useMcapSequenceFilters().setCollectionId('previous-collection-id');
+        setPageRoute(APP_ROUTES.mcapSequences);
+
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        const [[getParams]] = vi.mocked(useMcapSequenceAnnotationCounts).mock.calls;
+        expect(getParams().enabled).toBe(false);
+        useMcapSequenceFilters().setCollectionId('test-collection-id');
+        expect(getParams().enabled).toBe(true);
+    });
+});
+
+describe('mcap-sequences select all', () => {
+    it('uses the mcap_sequences grid', async () => {
+        setPageRoute(APP_ROUTES.mcapSequences);
+
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        expect(defaultProps.data.globalStorage.setLastGridType).toHaveBeenCalledWith(
+            'mcap_sequences'
+        );
+    });
+
+    it('selects all sequences on Ctrl+A', async () => {
+        environment.isBrowser = true;
+        setPageRoute(APP_ROUTES.mcapSequences);
+
+        const { unmount } = render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true }));
+
+        expect(useSelectAll).toHaveBeenLastCalledWith('test-collection-id', 'mcap_sequences');
+        const { handleSelectAll } = vi.mocked(useSelectAll).mock.results.at(-1)!.value;
+        expect(handleSelectAll).toHaveBeenCalledOnce();
+        unmount();
+    });
+
+    it('does not select all on Ctrl+A on a route without select all', async () => {
+        environment.isBrowser = true;
+        setPageRoute(APP_ROUTES.groups);
+
+        const { unmount } = render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true }));
+
+        const selectAllCalls = vi
+            .mocked(useSelectAll)
+            .mock.results.flatMap((result) => result.value.handleSelectAll.mock.calls);
+        expect(selectAllCalls).toEqual([]);
+        unmount();
     });
 });
 
@@ -371,6 +510,27 @@ const defaultProps = {
 };
 
 // Collection-grid workspace rendering
+
+describe('annotation source colors', () => {
+    it('loads the source colors of the dataset of the collection', async () => {
+        setPageRoute(APP_ROUTES.images);
+        render(LayoutWorkspaceTestWrapper, {
+            props: {
+                data: {
+                    ...defaultProps.data,
+                    // Not the route's dataset_id param: the effect must use the collection.
+                    collection: {
+                        ...defaultProps.data.collection,
+                        dataset_id: 'collection-dataset-id'
+                    }
+                }
+            }
+        });
+        await tick();
+
+        expect(setAnnotationSourceDataset).toHaveBeenCalledWith('collection-dataset-id');
+    });
+});
 
 describe('+layout.svelte collection-grid workspace', () => {
     it('shows the caption count in the footer on the captions route', async () => {
@@ -431,8 +591,8 @@ describe('+layout.svelte collection-grid workspace', () => {
         expect(screen.getByTestId('filter-panel-body')).toBeInTheDocument();
     });
 
-    it('renders the filter panel on point-clouds route', async () => {
-        setPageRoute(APP_ROUTES.pointClouds);
+    it('renders the filter panel on mcap-sequences route', async () => {
+        setPageRoute(APP_ROUTES.mcapSequences);
         render(LayoutWorkspaceTestWrapper, { props: defaultProps });
         await tick();
 
@@ -574,6 +734,14 @@ describe('right panel – main content stability', () => {
         expect(screen.queryByTestId('pane-group-layout')).not.toBeInTheDocument();
     });
 
+    it('opens the sampling wizard alongside the image grid', async () => {
+        setPageRoute(APP_ROUTES.images);
+        mockActivePanel.set('sampling');
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        expect(await screen.findByRole('region', { name: 'Sampling wizard' })).toBeInTheDocument();
+        expect(screen.getByTestId('layout-test-child')).toBeInTheDocument();
+    });
+
     it('child content is still present after opening an evaluationRuns panel', async () => {
         setPageRoute(APP_ROUTES.images);
         mockActivePanel.set('none');
@@ -612,14 +780,14 @@ describe('right panel – main content stability', () => {
         expect(screen.queryByTestId('pane-group-layout')).not.toBeInTheDocument();
     });
 
-    it('queryEditor panel is not shown on videos route even when requested', async () => {
+    it('opens the query editor panel on the videos route', async () => {
         setPageRoute(APP_ROUTES.videos);
         mockActivePanel.set('queryEditor');
 
         render(LayoutWorkspaceTestWrapper, { props: defaultProps });
         await tick();
 
-        expect(screen.queryByTestId('pane-group-layout')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('pane-group-layout')).toBeInTheDocument();
     });
 });
 
@@ -674,5 +842,90 @@ describe('SidePanelTabs availability', () => {
         await tick();
 
         expect(screen.getByTestId('side-panel-tabs')).toBeInTheDocument();
+    });
+});
+
+describe('leaving a collection', () => {
+    // fromStore makes the mocked page reactive, so a new collection ID reruns the layout effects.
+    function openCollection(collectionId: Writable<string>): void {
+        const shownCollectionId = fromStore(collectionId);
+        vi.spyOn(appState, 'page', 'get').mockReturnValue({
+            route: { id: APP_ROUTES.images },
+            get params() {
+                return { dataset_id: 'test-dataset-id', collection_id: shownCollectionId.current };
+            }
+        } as unknown as typeof appState.page);
+    }
+
+    interface FilteredCollectionIds {
+        image: string;
+        video: string;
+    }
+
+    function mockPlotFilters(filteredCollectionIds: FilteredCollectionIds) {
+        const updateImagePlotSelection = vi.fn();
+        const updateVideoPlotSelection = vi.fn();
+        vi.mocked(useImageFilters).mockReturnValueOnce({
+            ...useImageFilters(),
+            filterParams: writable({ collection_id: filteredCollectionIds.image }),
+            updatePlotSelection: updateImagePlotSelection
+        } as unknown as ReturnType<typeof useImageFilters>);
+        vi.mocked(useVideoFilters).mockReturnValueOnce({
+            ...useVideoFilters(),
+            filterParams: writable({ collection_id: filteredCollectionIds.video }),
+            updatePlotSelection: updateVideoPlotSelection
+        });
+        return { updateImagePlotSelection, updateVideoPlotSelection };
+    }
+
+    it('clears the image and video plot selections of the collection it leaves', async () => {
+        const collectionId = writable('c1');
+        openCollection(collectionId);
+        const { updateImagePlotSelection, updateVideoPlotSelection } = mockPlotFilters({
+            image: 'c1',
+            video: 'c1'
+        });
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        collectionId.set('c2');
+        await tick();
+
+        expect(updateImagePlotSelection).toHaveBeenCalledWith(EMPTY_PLOT_SELECTION);
+        expect(updateVideoPlotSelection).toHaveBeenCalledWith(EMPTY_PLOT_SELECTION);
+    });
+
+    it('clears only the filter that holds the collection it leaves', async () => {
+        const collectionId = writable('c1');
+        openCollection(collectionId);
+        const { updateImagePlotSelection, updateVideoPlotSelection } = mockPlotFilters({
+            image: 'c1',
+            video: 'v1'
+        });
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        collectionId.set('c2');
+        await tick();
+
+        expect(updateImagePlotSelection).toHaveBeenCalledWith(EMPTY_PLOT_SELECTION);
+        expect(updateVideoPlotSelection).not.toHaveBeenCalled();
+    });
+
+    it('keeps the plot selections of the collection it enters', async () => {
+        const collectionId = writable('c1');
+        openCollection(collectionId);
+        const { updateImagePlotSelection, updateVideoPlotSelection } = mockPlotFilters({
+            image: 'c2',
+            video: 'c2'
+        });
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        collectionId.set('c2');
+        await tick();
+
+        expect(updateImagePlotSelection).not.toHaveBeenCalled();
+        expect(updateVideoPlotSelection).not.toHaveBeenCalled();
     });
 });

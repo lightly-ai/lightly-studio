@@ -68,6 +68,14 @@
             } satisfies AnnotationCanvasAnnotation;
         }
 
+        if (annotation.annotation_type === 'polygon' && annotation.polygon_details) {
+            return {
+                annotation_type: 'polygon',
+                annotation_label_name,
+                polygons: annotation.polygon_details.polygons
+            } satisfies AnnotationCanvasAnnotation;
+        }
+
         return null;
     };
 
@@ -96,7 +104,9 @@
                 if (!canvas) return null;
                 if (colorBySource) {
                     const collectionName = idToName[annotation.annotation_collection_id];
-                    if (collectionName) return { ...canvas, annotation_label_name: collectionName };
+                    if (collectionName) {
+                        return { ...canvas, sourceName: collectionName };
+                    }
                 }
                 return canvas;
             })

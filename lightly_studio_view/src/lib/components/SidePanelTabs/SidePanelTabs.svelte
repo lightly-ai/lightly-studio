@@ -1,28 +1,34 @@
 <script lang="ts">
     import { cn } from '$lib/utils/shadcn';
-    import { ChartColumn, ChartNetwork, Gauge, SearchCode } from '@lucide/svelte';
+    import ChartColumn from '@lucide/svelte/icons/chart-column';
+    import ChartNetwork from '@lucide/svelte/icons/chart-network';
+    import Gauge from '@lucide/svelte/icons/gauge';
+    import SearchCode from '@lucide/svelte/icons/search-code';
+    import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
     import { Tooltip } from '$lib/components/ui/tooltip';
     import { useSidePanelTabs } from './useSidePanelTabs';
 
     interface Props {
         collectionId: string;
-        isImages: boolean;
+        supportsQuery: boolean;
         hasMediaWithEmbeddings: boolean;
         supportsEvaluation: boolean;
         supportsDistribution: boolean;
+        supportsSampling?: boolean;
     }
     const {
         collectionId,
-        isImages,
+        supportsQuery,
         hasMediaWithEmbeddings,
         supportsEvaluation,
-        supportsDistribution
+        supportsDistribution,
+        supportsSampling = false
     }: Props = $props();
 
     const { activePanel, toggle } = useSidePanelTabs({ getCollectionId: () => collectionId });
 </script>
 
-<div class="flex w-14 flex-col gap-2 rounded-xl bg-card p-1.5">
+<div class="flex w-14 flex-col gap-2 rounded-panel bg-card p-1.5">
     {#if hasMediaWithEmbeddings}
         <Tooltip
             content="Explore the embedding space"
@@ -47,7 +53,7 @@
             </button>
         </Tooltip>
     {/if}
-    {#if isImages}
+    {#if supportsQuery}
         <Tooltip
             content="Write a query expression to filter your dataset"
             position="left"
@@ -70,6 +76,24 @@
                 <span>Query</span>
             </button>
         </Tooltip>
+    {/if}
+    {#if supportsSampling}
+        <button
+            class={cn(
+                'flex aspect-square w-full flex-col items-center justify-center gap-0.5 rounded-md p-1.5 text-[10px] font-medium transition-colors',
+                $activePanel === 'sampling'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+            )}
+            data-testid="side-panel-tabs-sampling"
+            aria-label="Sampling wizard"
+            title="Open the sampling wizard"
+            aria-pressed={$activePanel === 'sampling'}
+            onclick={() => toggle($activePanel, 'sampling')}
+        >
+            <WandSparkles class="size-4" />
+            <span>Sample</span>
+        </button>
     {/if}
     {#if supportsEvaluation}
         <Tooltip

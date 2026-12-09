@@ -1,7 +1,9 @@
 <script lang="ts">
-    import { ArrowLeft, Plus, X } from '@lucide/svelte';
-    import { Button, Spinner, Typography } from '$lib/components';
-    import { usePostHog } from '$lib/hooks';
+    import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+    import Plus from '@lucide/svelte/icons/plus';
+    import X from '@lucide/svelte/icons/x';
+    import { Button, PanelTitleBar, Spinner, Typography } from '$lib/components';
+    import { hasMinimumRole, useAuth, usePostHog } from '$lib/hooks';
 
     import EvaluationRunItem from './EvaluationRunItem/EvaluationRunItem.svelte';
     import TriggerEvaluationDialog from './TriggerEvaluationDialog/TriggerEvaluationDialog.svelte';
@@ -33,7 +35,11 @@
 
     const { trackEvent } = usePostHog();
 
-    const canTrigger = $derived(!!datasetId && !!collectionId);
+    const { user } = useAuth();
+    // Evaluation writes are editor-only in enterprise. Without a role (OSS) they are allowed.
+    const canTrigger = $derived(
+        !!datasetId && !!collectionId && hasMinimumRole(user?.role, 'editor')
+    );
     let dialogOpen = $state(false);
 
     let expandedRunId = $state<string | null>(null);
@@ -56,11 +62,11 @@
 </script>
 
 <div
-    class="flex min-h-0 flex-1 flex-col rounded-[1vw] bg-card p-4"
+    class="flex min-h-0 flex-1 flex-col rounded-panel bg-card p-4"
     data-testid="evaluation-runs-panel"
 >
-    <div class="mb-5 mt-2 flex items-center justify-between">
-        <div class="flex min-w-0 items-center gap-1">
+    <PanelTitleBar title="Evaluations" class="mb-5">
+        {#snippet leading()}
             {#if expandedRun}
                 <Button
                     variant="ghost"
@@ -74,11 +80,8 @@
                     }}
                 />
             {/if}
-            <Typography variant="h5" component="h2" className="text-foreground">
-                Evaluations
-            </Typography>
-        </div>
-        <div class="flex items-center gap-1">
+        {/snippet}
+        {#snippet actions()}
             <Button
                 variant="ghost"
                 icon={X}
@@ -90,8 +93,8 @@
                     'data-testid': 'evaluation-runs-close-button'
                 }}
             />
-        </div>
-    </div>
+        {/snippet}
+    </PanelTitleBar>
 
     {#if canTrigger}
         <div class="mb-4">
@@ -102,8 +105,10 @@
                     size: 'sm',
                     onclick: () => (dialogOpen = true),
                     'data-testid': 'evaluation-runs-add-button'
-                }}>New evaluation</Button
+                }}
             >
+                New evaluation
+            </Button>
         </div>
     {/if}
     <div class="flex min-h-0 flex-1 flex-col overflow-y-auto dark:[color-scheme:dark]">

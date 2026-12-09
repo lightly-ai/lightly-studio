@@ -45,12 +45,21 @@ from lightly_studio.resolvers.annotation_resolver.get_by_id import get_by_id, ge
 from lightly_studio.resolvers.annotation_resolver.get_by_id_with_payload import (
     get_by_id_with_payload,
 )
+from lightly_studio.resolvers.annotation_resolver.get_cuboid_frame_ids_by_sequence_ids import (
+    get_cuboid_frame_ids_by_sequence_ids,
+)
 from lightly_studio.resolvers.annotation_resolver.get_label_ids_by_sample_ids import (
     get_label_ids_by_sample_ids,
+)
+from lightly_studio.resolvers.annotation_resolver.get_manual_cuboid_seq_numbers import (
+    get_manual_cuboid_seq_numbers,
 )
 from lightly_studio.resolvers.annotation_resolver.get_sample_ids import (
     build_sample_ids_query,
     get_sample_ids,
+)
+from lightly_studio.resolvers.annotation_resolver.get_track_cuboids_in_sequence import (
+    get_track_cuboids_in_sequence,
 )
 from lightly_studio.resolvers.annotation_resolver.get_unembedded_annotation_ids import (
     get_unembedded_annotation_ids,
@@ -63,6 +72,12 @@ from lightly_studio.resolvers.annotation_resolver.update_bounding_box import (
 )
 from lightly_studio.resolvers.annotation_resolver.update_cuboid_3d import (
     update_cuboid_3d,
+)
+from lightly_studio.resolvers.annotation_resolver.update_label_by_object_track_id import (
+    update_label_by_object_track_id,
+)
+from lightly_studio.resolvers.annotation_resolver.update_polygons import (
+    update_polygons,
 )
 from lightly_studio.resolvers.annotation_resolver.update_segmentation_mask import (
     update_segmentation_mask,
@@ -93,12 +108,17 @@ __all__ = [
     "get_by_id",
     "get_by_id_with_payload",
     "get_by_ids",
+    "get_cuboid_frame_ids_by_sequence_ids",
     "get_label_ids_by_sample_ids",
+    "get_manual_cuboid_seq_numbers",
     "get_sample_ids",
+    "get_track_cuboids_in_sequence",
     "get_unembedded_annotation_ids",
     "update_annotation_label",
     "update_bounding_box",
     "update_cuboid_3d",
+    "update_label_by_object_track_id",
+    "update_polygons",
     "update_segmentation_mask",
     "update_temporal_span",
 ]

@@ -17,6 +17,7 @@ import logging
 import threading
 from collections.abc import Generator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from typing import Annotated, Any
@@ -41,6 +42,16 @@ class DatabaseBackend(str, Enum):
     POSTGRESQL = "postgresql"
 
 
+class SchemaSetup(str, Enum):
+    """What a new PostgreSQL engine does with the schema. DuckDB has no migrations."""
+
+    MIGRATE = "migrate"
+    """Create the database if necessary and apply the pending migrations."""
+
+    CHECK_HEAD = "check_head"
+    """Change nothing. Raise if the schema is not at the head revision of this package."""
+
+
 class DatabaseEngine:
     """Database engine wrapper."""
 
@@ -56,6 +67,7 @@ class DatabaseEngine:
         cleanup_existing: bool = False,
         must_exist: bool = False,
         single_threaded: bool = False,
+        schema_setup: SchemaSetup = SchemaSetup.MIGRATE,
     ) -> None:
         """Create a new instance of the DatabaseEngine.
 
@@ -65,10 +77,12 @@ class DatabaseEngine:
             cleanup_existing: If True, removes the existing database before use.
             must_exist: If True, raises FileNotFoundError when the database does not exist.
             single_threaded: If True, creates a single-threaded engine suitable for testing.
+            schema_setup: What a PostgreSQL engine does with the schema.
 
         Raises:
             FileNotFoundError: If must_exist is True and the database does not exist.
-            RuntimeError: If the DuckDB file is already open in another process.
+            RuntimeError: If the DuckDB file is already open in another process, or if
+                schema_setup is CHECK_HEAD and the schema is not at the head revision.
         """
         # Guards every access to the persistent session. A SQLAlchemy Session is not
         # thread-safe, and the session below is reached from many threads at once: FastAPI
@@ -104,7 +118,12 @@ class DatabaseEngine:
         # In tests (where single_threaded=True): Disable preparing, cause constant
         # database recreations under a single connection cause prepared statements to
         # become invalid, leading to "cached plan must not change result type" errors.
-        connect_args: dict[str, Any] = {}
+        # Keep files readable by DuckDB 1.x when created or updated with DuckDB 2.x.
+        connect_args: dict[str, Any] = (
+            {"config": {"storage_compatibility_version": "v1.0.0"}}
+            if self._backend == DatabaseBackend.DUCKDB
+            else {}
+        )
         if single_threaded and self._backend == DatabaseBackend.POSTGRESQL:
             connect_args["prepare_threshold"] = None
 
@@ -115,7 +134,11 @@ class DatabaseEngine:
                 connect_args=connect_args,
             )
         else:
-            engine_kwargs: dict[str, Any] = {"pool_size": 10, "max_overflow": 40}
+            engine_kwargs: dict[str, Any] = {
+                "pool_size": 10,
+                "max_overflow": 40,
+                "connect_args": connect_args,
+            }
             if self._backend == DatabaseBackend.POSTGRESQL:
                 # A session can hold one Postgres connection open and idle across a long stretch.
                 # A middlebox (e.g., firewalls, VPNs) can silently drop idle connections,
@@ -135,11 +158,12 @@ class DatabaseEngine:
         # For DuckDB, create_engine will create the database file if it does not exist.
         # For Postgres, we need to create the database.
         if self._backend == DatabaseBackend.POSTGRESQL:
-            _initialize_postgres_schema(
+            _set_up_postgres_schema(
                 engine=self._engine,
                 engine_url=self._engine_url,
                 db_exists=db_exists,
                 cleanup_existing=cleanup_existing,
+                schema_setup=schema_setup,
             )
         else:
             _create_duckdb_schema(engine=self._engine, engine_url=self._engine_url)
@@ -224,16 +248,33 @@ class DatabaseEngine:
                 persistent_session.commit()
 
 
+@dataclass
+class _ClientMode:
+    """Holds whether the Python client uses a remote transport. The client then has no database."""
+
+    remote: bool = False
+
+
 # Global database engine instance instantiated lazily.
 _engine: DatabaseEngine | None = None
+_client_mode = _ClientMode()
+
+
+def set_remote_client(remote: bool) -> None:
+    """Block access to the database while the Python client uses a remote transport."""
+    _client_mode.remote = remote
 
 
 def get_engine() -> DatabaseEngine:
     """Get the database engine.
 
     If the engine does not exist yet, it is newly created with the default settings.
+
+    Raises:
+        NotImplementedError: If the Python client uses a remote transport.
     """
     global _engine  # noqa: PLW0603
+    _check_local()
     if _engine is None:
         _engine = DatabaseEngine()
         atexit.register(close)
@@ -268,7 +309,9 @@ def connect(
 
     Raises:
         ValueError: If both db_file and db_url are provided.
+        NotImplementedError: If the Python client uses a remote transport.
     """
+    _check_local()
     if db_file is not None and db_url is not None:
         raise ValueError("Cannot specify both db_file and db_url")
 
@@ -283,15 +326,39 @@ def connect(
     set_engine(engine=engine)
 
 
+def connect_without_migrations(db_url: str) -> None:
+    """Set up the connection to a PostgreSQL database that a server owns.
+
+    Does not create the database and does not apply migrations. The client can have
+    fewer privileges than the server, and the server migrates the database.
+
+    Args:
+        db_url: Full PostgreSQL database URL.
+
+    Raises:
+        ValueError: If db_url is not a PostgreSQL URL.
+        RuntimeError: If the schema of the database is not at the head revision of this
+            package.
+        NotImplementedError: If the Python client uses a remote transport.
+    """
+    _check_local()
+    if _detect_backend_from_url(engine_url=db_url) != DatabaseBackend.POSTGRESQL:
+        raise ValueError("Only a PostgreSQL database URL is supported.")
+    engine = DatabaseEngine(engine_url=db_url, schema_setup=SchemaSetup.CHECK_HEAD)
+    set_engine(engine=engine)
+
+
 @contextmanager
 def session() -> Generator[Session, None, None]:
     """Create a short-lived database session. The session is autoclosed."""
+    _check_local()
     with get_engine().session() as session:
         yield session
 
 
 def persistent_session() -> Session:
     """Create a persistent session."""
+    _check_local()
     return get_engine().get_persistent_session()
 
 
@@ -309,6 +376,15 @@ def get_backend() -> DatabaseBackend:
     return get_engine().backend
 
 
+def get_session_backend(session: Session) -> DatabaseBackend:
+    """Returns the database backend that `session` is bound to.
+
+    Uses the bind of the session, not the global engine, so it is correct in tests with
+    per-test engines.
+    """
+    return DatabaseBackend(session.get_bind().dialect.name)
+
+
 def require_postgres_backend(session: Session) -> None:
     """Raise unless ``session`` is bound to a PostgreSQL backend.
 
@@ -321,13 +397,35 @@ def require_postgres_backend(session: Session) -> None:
     Raises:
         NotImplementedError: If the session is not bound to PostgreSQL.
     """
-    bind = session.get_bind()
-    dialect_name = bind.dialect.name if bind is not None else None
-    if dialect_name != DatabaseBackend.POSTGRESQL.value:
+    backend = get_session_backend(session=session)
+    if backend != DatabaseBackend.POSTGRESQL:
         raise NotImplementedError(
             "This operation is only supported on the PostgreSQL backend. "
-            f"Current backend: {dialect_name or 'unknown'}."
+            f"Current backend: {backend.value}."
         )
+
+
+def _set_up_postgres_schema(
+    engine: Engine,
+    engine_url: str,
+    db_exists: bool,
+    cleanup_existing: bool,
+    schema_setup: SchemaSetup,
+) -> None:
+    if schema_setup == SchemaSetup.CHECK_HEAD:
+        try:
+            db_migrations.ensure_database_at_head(engine=engine)
+        except Exception:
+            # The pool keeps the connection of the failed check open.
+            engine.dispose()
+            raise
+        return
+    _initialize_postgres_schema(
+        engine=engine,
+        engine_url=engine_url,
+        db_exists=db_exists,
+        cleanup_existing=cleanup_existing,
+    )
 
 
 def _initialize_postgres_schema(
@@ -437,3 +535,8 @@ def _session_dependency() -> Generator[Session, None, None]:
 
 
 SessionDep = Annotated[Session, Depends(_session_dependency)]
+
+
+def _check_local() -> None:
+    if _client_mode.remote:
+        raise NotImplementedError("This is not supported with a remote connection yet.")

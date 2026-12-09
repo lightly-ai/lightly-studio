@@ -3,7 +3,7 @@
     import * as Command from '$lib/components/ui/command';
     import * as Popover from '$lib/components/ui/popover';
     import { useAnnotationCollections } from '$lib/hooks';
-    import { CopyPlus } from '@lucide/svelte';
+    import CopyPlus from '@lucide/svelte/icons/copy-plus';
     import { useCopyAnnotationToSource } from './useCopyAnnotationToSource.svelte';
 
     type Props = ReturnType<Parameters<typeof useCopyAnnotationToSource>[0]>;
@@ -39,8 +39,9 @@
             disabled={$pending || !sources.isSuccess}
             aria-label="Duplicate to another annotation source"
             onclick={(event) => event.stopPropagation()}
-            ><CopyPlus class="size-4" /></Popover.Trigger
         >
+            <CopyPlus class="size-4" />
+        </Popover.Trigger>
     </Tooltip>
     <Popover.Content class="w-64 p-0" align="end">
         <Command.Root label="Annotation source">

@@ -9,7 +9,9 @@ from fastapi import APIRouter, Depends, Path, Query
 from pydantic import BaseModel, Field
 
 from lightly_studio.api.routes.api.validators import Paginated
+from lightly_studio.core.video import frame_decoding
 from lightly_studio.database.db_manager import SessionDep
+from lightly_studio.errors import NotFoundError
 from lightly_studio.models.annotation.annotation_base import AnnotationView
 from lightly_studio.models.caption import CaptionView
 from lightly_studio.models.metadata import SampleMetadataView
@@ -146,9 +148,13 @@ def get_frame_by_id(
 
     Returns:
         A frame corresponding to the given sample ID.
+
+    Raises:
+        NotFoundError: If no video frame has the sample ID.
     """
     result = video_frame_resolver.get_by_id(session=session, sample_id=sample_id)
-
+    if result is None:
+        raise NotFoundError(f"Video frame {sample_id} not found.")
     return _build_video_frame_view(result)
 
 
@@ -208,20 +214,36 @@ def _build_video_view(video: VideoTable) -> VideoView:
 
 
 def _build_video_frame_view(vf: VideoFrameTable) -> VideoFrameView:
+    width, height = frame_decoding.get_display_size(
+        width=vf.video.width, height=vf.video.height, rotation_deg=vf.rotation_deg
+    )
     return VideoFrameView(
         frame_number=vf.frame_number,
         frame_timestamp_s=vf.frame_timestamp_s,
         sample_id=vf.sample_id,
+        width=width,
+        height=height,
         video=_build_video_view(vf.video),
         sample=_build_sample_view(vf.sample),
     )
 
 
-def build_frame_view(vf: VideoFrameTable) -> FrameView:
-    """Create a FrameView."""
+def build_frame_view(vf: VideoFrameTable, video_width: int, video_height: int) -> FrameView:
+    """Create a FrameView.
+
+    Args:
+        vf: The video frame.
+        video_width: Encoded width of the parent video, in pixels.
+        video_height: Encoded height of the parent video, in pixels.
+    """
+    width, height = frame_decoding.get_display_size(
+        width=video_width, height=video_height, rotation_deg=vf.rotation_deg
+    )
     return FrameView(
         frame_number=vf.frame_number,
         frame_timestamp_s=vf.frame_timestamp_s,
         sample_id=vf.sample_id,
+        width=width,
+        height=height,
         sample=_build_sample_view(vf.sample),
     )

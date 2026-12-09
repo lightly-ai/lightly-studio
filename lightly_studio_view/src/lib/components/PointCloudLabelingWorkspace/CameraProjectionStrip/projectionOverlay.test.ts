@@ -1,7 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import type { CameraProjectionView } from '$lib/api/lightly_studio_local/types.gen';
+import { describe, expect, it, vi } from 'vitest';
+import type {
+    AnnotationView,
+    CameraProjectionView,
+    Cuboid3dAnnotationView
+} from '$lib/api/lightly_studio_local/types.gen';
 import type { PointBatch } from '$lib/components/PointCloudViewer';
+import { createSegmentedPointBatch } from '$lib/hooks/useCloudPointFrame/createSegmentedPointBatch';
+import { mergePointBatches } from '$lib/hooks/useCloudPointFrame/mergePointBatches';
 import {
+    drawProjectionOverlay,
     projectCuboid,
     projectCuboidFaces,
     projectCuboidWireframe,
@@ -9,6 +16,7 @@ import {
     projectPointCloud,
     projectPointCloudData
 } from './projectionOverlay';
+import { DEFAULT_PROJECTION_SETTINGS } from './projectionSettings';
 
 const projection: CameraProjectionView = {
     width: 100,
@@ -18,6 +26,28 @@ const projection: CameraProjectionView = {
 };
 
 describe('projectionOverlay', () => {
+    it('keeps camera projections identical when the scene retains separate sensor batches', () => {
+        const segments = [
+            {
+                positions: new Float32Array([0, 0, 2]),
+                intensities: new Float32Array([10]),
+                count: 1
+            },
+            {
+                positions: new Float32Array([1, 0, 2]),
+                intensities: new Float32Array([20]),
+                count: 1
+            }
+        ];
+        const packed = mergePointBatches(segments);
+        const retained = createSegmentedPointBatch(segments);
+        expect(projectPointCloudData(retained, projection, 5000, true)).toEqual(
+            projectPointCloudData(packed, projection, 5000, true)
+        );
+        expect(projectPointCloud(retained, projection)).toEqual(
+            projectPointCloud(packed, projection)
+        );
+    });
     it('projects a point with the camera matrix', () => {
         expect(projectPoint([1, 2, 2], projection)).toEqual({ x: 55, y: 50 });
     });
@@ -139,3 +169,137 @@ describe('projectionOverlay', () => {
         expect(clippedEdges).toHaveLength(4);
     });
 });
+
+describe('drawProjectionOverlay', () => {
+    const cuboid: Cuboid3dAnnotationView = {
+        frame_id: 'scene',
+        px: 0,
+        py: 0,
+        pz: 10,
+        qx: 0,
+        qy: 0,
+        qz: 0,
+        qw: 1,
+        sx: 2,
+        sy: 2,
+        sz: 2,
+        interpolated: false
+    };
+    const annotationSettings = { ...DEFAULT_PROJECTION_SETTINGS, showPoints: false };
+
+    it('draws a cuboid in the color of its annotation class', () => {
+        const canvas = createRecordingContext();
+
+        drawProjectionOverlay(
+            canvas.context,
+            projection,
+            undefined,
+            [createAnnotation('car', cuboid)],
+            annotationSettings,
+            [{ id: 'car', color: 'blue' }]
+        );
+
+        expect(canvas.fillColors).toHaveLength(6);
+        expect(new Set(canvas.fillColors)).toEqual(new Set(['blue']));
+        expect(canvas.strokeColors).toEqual(['blue']);
+    });
+
+    it('draws a cuboid without an annotation class color in the default color', () => {
+        const canvas = createRecordingContext();
+
+        drawProjectionOverlay(
+            canvas.context,
+            projection,
+            undefined,
+            [createAnnotation('car', cuboid)],
+            annotationSettings
+        );
+
+        expect(canvas.strokeColors).toEqual(['#ff5c5c']);
+    });
+
+    it('skips annotations without a cuboid', () => {
+        const canvas = createRecordingContext();
+
+        drawProjectionOverlay(
+            canvas.context,
+            projection,
+            undefined,
+            [createAnnotation('car', null)],
+            annotationSettings
+        );
+
+        expect(canvas.fillColors).toEqual([]);
+        expect(canvas.strokeColors).toEqual([]);
+    });
+
+    it('colors points with their RGB values in RGB mode', () => {
+        const canvas = createRecordingContext();
+        const batch: PointBatch = {
+            positions: new Float32Array([0, 0, 2]),
+            intensities: new Float32Array(1),
+            colors: new Float32Array([1, 0, 0.5]),
+            count: 1
+        };
+
+        drawProjectionOverlay(canvas.context, projection, batch, [], {
+            ...DEFAULT_PROJECTION_SETTINGS,
+            colorMode: 'rgb',
+            showAnnotations: false
+        });
+
+        expect(canvas.fillColors).toEqual(['rgba(0, 0, 0, 0.8)', 'rgb(255,0,128)']);
+    });
+
+    it('colors points without RGB values gray in RGB mode', () => {
+        const canvas = createRecordingContext();
+        const batch: PointBatch = {
+            positions: new Float32Array([0, 0, 2]),
+            intensities: new Float32Array(1),
+            count: 1
+        };
+
+        drawProjectionOverlay(canvas.context, projection, batch, [], {
+            ...DEFAULT_PROJECTION_SETTINGS,
+            colorMode: 'rgb',
+            showAnnotations: false
+        });
+
+        expect(canvas.fillColors).toEqual(['rgba(0, 0, 0, 0.8)', 'rgb(128,128,128)']);
+    });
+});
+
+function createAnnotation(
+    annotationLabelName: string,
+    cuboid: Cuboid3dAnnotationView | null
+): AnnotationView {
+    return {
+        annotation_label: { annotation_label_name: annotationLabelName },
+        cuboid_3d_details: cuboid
+    } as unknown as AnnotationView;
+}
+
+/** Records the color of each fill and stroke on a fake canvas context. */
+function createRecordingContext() {
+    const fillColors: string[] = [];
+    const strokeColors: string[] = [];
+    const context = {
+        fillStyle: '',
+        strokeStyle: '',
+        globalAlpha: 1,
+        lineWidth: 1,
+        clearRect: vi.fn(),
+        beginPath: vi.fn(),
+        moveTo: vi.fn(),
+        lineTo: vi.fn(),
+        closePath: vi.fn(),
+        fillRect: () => fillColors.push(context.fillStyle),
+        fill: () => fillColors.push(context.fillStyle),
+        stroke: () => strokeColors.push(context.strokeStyle)
+    };
+    return {
+        context: context as unknown as CanvasRenderingContext2D,
+        fillColors,
+        strokeColors
+    };
+}

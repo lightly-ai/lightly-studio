@@ -167,6 +167,30 @@ test('text search stays active until submit or explicit clear', async ({ page, s
     await expect(searchInput).toHaveValue('');
 });
 
+test('Deduplication preserves partially typed distances', async ({ samplesPage }) => {
+    const { page } = samplesPage;
+    await page.getByTestId('menu-trigger').click();
+    await page.getByTestId('menu-sampling').click();
+    await page.getByTestId('add-strategy-button').click();
+    await page.getByTestId('add-strategy-deduplication').click();
+    await page.getByTestId('sampling-dialog-n-samples-input').fill('1');
+    await page.getByTestId('sampling-dialog-tag-name-input').fill('deduplication keyboard test');
+    const distance = page.getByLabel('Minimum Distance');
+    const submit = page.getByTestId('sampling-dialog-submit');
+
+    await distance.clear();
+    await distance.pressSequentially('1e');
+    await expect(submit).toBeDisabled();
+    await distance.pressSequentially('-4');
+    await expect(distance).toHaveValue('1e-4');
+    await expect(submit).toBeEnabled();
+
+    await distance.clear();
+    await distance.pressSequentially('-0.1');
+    await expect(distance).toHaveValue('-0.1');
+    await expect(submit).toBeDisabled();
+});
+
 test('Diversity sampling creates tag with correct number of samples', async ({
     page,
     samplesPage
@@ -205,7 +229,7 @@ test('Typicality sampling creates tag with correct number of samples', async ({
 
     // Metadata preparation and selection now complete in one sampling request.
     const samplingPromise = page.waitForResponse(
-        (response) => response.url().includes('/sampling') && response.status() === 204
+        (response) => response.url().includes('/sampling') && response.status() === 200
     );
 
     // Create typicality sampling.
@@ -240,7 +264,7 @@ test('Similarity sampling creates tag with correct number of samples', async ({
     expect(queryTagId).toBeTruthy();
 
     const samplingPromise = page.waitForResponse(
-        (response) => response.url().includes('/sampling') && response.status() === 204
+        (response) => response.url().includes('/sampling') && response.status() === 200
     );
 
     await samplesPage.createSampling(

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { QueryClient, setQueryClientContext } from '@tanstack/svelte-query';
     import Layout from './+layout.svelte';
     import type { LayoutLoadResult } from './+layout';
 
@@ -6,6 +7,7 @@
         data: LayoutLoadResult;
     }
 
+    setQueryClientContext(new QueryClient());
     let { data }: Props = $props();
 </script>
 

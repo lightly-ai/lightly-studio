@@ -1,0 +1,61 @@
+"""v1 routes to read collections."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from uuid import UUID
+
+from fastapi import APIRouter
+from sqlmodel import Session
+
+from lightly_studio.database.db_manager import SessionDep
+from lightly_studio.errors import NotFoundError
+from lightly_studio.models.collection import CollectionTable, CollectionWithoutChildrenView
+from lightly_studio.resolvers import collection_resolver, sample_resolver
+
+collections_router = APIRouter()
+
+
+@collections_router.get("/collections", response_model=list[CollectionWithoutChildrenView])
+def v1_read_collections(
+    session: SessionDep, parent_collection_id: UUID | None = None, name: str | None = None
+) -> list[CollectionTable]:
+    """Get the child collections of a parent. Without a parent, get the root collections."""
+    return collection_resolver.get_all_by_parent(
+        session=session, parent_collection_id=parent_collection_id, name=name
+    )
+
+
+@collections_router.get(
+    "/collections/{collection_id}", response_model=CollectionWithoutChildrenView
+)
+def v1_read_collection(session: SessionDep, collection_id: UUID) -> CollectionTable:
+    """Get a collection by ID."""
+    return get_collection(session=session, collection_id=collection_id)
+
+
+def get_collection(session: Session, collection_id: UUID) -> CollectionTable:
+    """Get a collection by ID.
+
+    Raises:
+        NotFoundError: If the collection does not exist.
+    """
+    collection = collection_resolver.get_by_id(session=session, collection_id=collection_id)
+    if collection is None:
+        raise NotFoundError(f"Collection with ID {collection_id} not found.")
+    return collection
+
+
+def validate_samples_in_collection(
+    session: Session, collection_id: UUID, sample_ids: Sequence[UUID]
+) -> None:
+    """Make sure that all samples exist and are in the collection.
+
+    Raises:
+        ValueError: If a sample does not exist or is in a different collection.
+    """
+    unique_ids = list(dict.fromkeys(sample_ids))
+    samples = sample_resolver.get_many_by_id(session=session, sample_ids=unique_ids)
+    has_all_samples = len(samples) == len(unique_ids)
+    if not has_all_samples or any(sample.collection_id != collection_id for sample in samples):
+        raise ValueError(f"A sample does not exist or is not in collection {collection_id}.")

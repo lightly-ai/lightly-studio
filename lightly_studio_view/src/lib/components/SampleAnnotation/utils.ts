@@ -1,19 +1,29 @@
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import {
     isObjectDetectionAnnotation,
+    isPolygonAnnotation,
     isSegmentationMaskAnnotation,
-    type Annotation,
-    type ObjectDetectionAnnotationView
+    type Annotation
 } from '$lib/services/types';
+import type { CustomColor } from '$lib/hooks/createCustomColorStore';
 import type { BoundingBox } from '$lib/types';
+import {
+    getColorByLabel,
+    getColorBySource,
+    MIN_POLYGON_PART_VERTICES,
+    normalizePolygonWinding,
+    withAlpha
+} from '$lib/utils';
 
 export function getBoundingBox(annotation: Annotation): BoundingBox {
-    let boundingBox: ObjectDetectionAnnotationView | null | undefined;
+    let boundingBox: BoundingBox | null | undefined;
 
     if (isObjectDetectionAnnotation(annotation)) {
         boundingBox = annotation.object_detection_details;
     } else if (isSegmentationMaskAnnotation(annotation)) {
         boundingBox = annotation.segmentation_details;
+    } else if (isPolygonAnnotation(annotation)) {
+        boundingBox = annotation.polygon_details;
     } else {
         throw new Error(
             `Annotation type is not supported for bounding box extraction: ${annotation.annotation_type}`
@@ -27,6 +37,55 @@ export function getBoundingBox(annotation: Annotation): BoundingBox {
         height: Math.round(boundingBox.height)
     };
 }
+
+const STROKE_ALPHA = 1;
+const FILL_ALPHA = 0.4;
+const DISABLED_ALPHA = 0.1;
+
+export type AnnotationHighlight = 'active' | 'disabled' | 'auto';
+
+interface AnnotationColorSettings {
+    colorBySource: boolean;
+    collectionIdToName: Record<string, string>;
+    customLabelColors: Record<string, CustomColor>;
+    customSourceColors: Record<string, CustomColor>;
+    highlight: AnnotationHighlight;
+}
+
+/** The colors of an annotation: by its source or by its class, a custom color first. */
+export const getAnnotationColors = (
+    annotation: Pick<Annotation, 'annotation_label' | 'annotation_collection_id'>,
+    settings: AnnotationColorSettings
+) => {
+    const label = annotation.annotation_label.annotation_label_name;
+    const colorSource = settings.colorBySource
+        ? settings.collectionIdToName[annotation.annotation_collection_id]
+        : undefined;
+    const customColor =
+        colorSource !== undefined
+            ? settings.customSourceColors[colorSource]
+            : settings.customLabelColors[label];
+    const getColor = (alpha: number) =>
+        colorSource !== undefined
+            ? getColorBySource(colorSource, alpha)
+            : getColorByLabel(label, alpha);
+
+    const stroke = customColor?.color ?? getColor(STROKE_ALPHA).color;
+    const fill = customColor?.color ?? getColor(FILL_ALPHA).color;
+    const isDisabled = settings.highlight === 'disabled';
+    return {
+        colorText: getColor(STROKE_ALPHA),
+        colorStroke: isDisabled ? withAlpha(stroke, DISABLED_ALPHA) : stroke,
+        colorFill: getHighlightedFill(fill, settings.highlight),
+        customAlpha: customColor?.alpha
+    };
+};
+
+const getHighlightedFill = (fill: string, highlight: AnnotationHighlight) => {
+    if (highlight === 'disabled') return withAlpha(fill, DISABLED_ALPHA);
+    if (highlight === 'active') return withAlpha(fill, 0);
+    return fill;
+};
 
 /*
 We do have situations when smaller annotations can be covered by bigger one, 
@@ -189,6 +248,14 @@ export const rleToSvgPath = (rle: number[], width: number): string => {
     });
     return strips.join('');
 };
+
+// Convert polygon parts to a closed SVG subpath each. All parts get the same winding, so the
+// `nonzero` fill rule fills them all and never cuts a hole.
+export const polygonsToSvgPath = (polygons: Array<Array<[number, number]>>): string =>
+    normalizePolygonWinding(polygons)
+        .filter((part) => part.length >= MIN_POLYGON_PART_VERTICES)
+        .map((part) => `M${part.map(([x, y]) => `${x} ${y}`).join('L')}Z`)
+        .join('');
 
 const getRunStrips = (start: number, count: number, width: number): string[] => {
     const strips: string[] = [];

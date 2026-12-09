@@ -1,7 +1,13 @@
 <script lang="ts">
+    import { AnnotationTargetCaption } from '$lib/components/SampleDetails/AnnotationTargetCaption';
+    import { useCanCreateAnnotationClass } from '$lib/hooks';
     import { CopyAnnotationToSource } from '$lib/components/CopyAnnotationToSource';
     // TODO (Mihnea, 06/2026): Refactor this component, as it is way past the 100-line guideline.
-    import { AnnotationType, type AnnotationView } from '$lib/api/lightly_studio_local';
+    import {
+        AnnotationType,
+        type AnnotationCreateInput,
+        type AnnotationView
+    } from '$lib/api/lightly_studio_local';
     import { Button, SampleDetailsAnnotationSourceGroup, Segment } from '$lib/components';
     import LabelNotFound from '$lib/components/LabelNotFound/LabelNotFound.svelte';
     import SelectList from '$lib/components/SelectList/SelectList.svelte';
@@ -10,12 +16,17 @@
         cn,
         countVisibleSources,
         formatConfidence,
-        resolveEffectiveColorBySource
+        resolveEffectiveColorBySource,
+        trackClassCreatedInPicker
     } from '$lib/utils';
     import { addAnnotationCreateToUndoStack } from '$lib/services/addAnnotationCreateToUndoStack';
     import { addAnnotationDeleteToUndoStack } from '$lib/services/addAnnotationDeleteToUndoStack';
     import { addAnnotationLabelChangeToUndoStack } from '$lib/services/addAnnotationLabelChangeToUndoStack';
-    import { useAnnotationCollections, useAnnotationCollectionsFilter } from '$lib/hooks';
+    import {
+        isAnnotationSourceBlocked,
+        useAnnotationCollections,
+        useAnnotationCollectionsFilter
+    } from '$lib/hooks';
     import {
         computeSeededHiddenIds,
         groupAnnotationsBySource,
@@ -23,9 +34,10 @@
     } from '../SampleDetailsAnnotationSegment/SampleDetailsAnnotationSegment.helpers';
     import { useAnnotationLabels } from '$lib/hooks/useAnnotationLabels/useAnnotationLabels';
     import { useCreateAnnotation } from '$lib/hooks/useCreateAnnotation/useCreateAnnotation';
-    import { useCreateLabel } from '$lib/hooks/useCreateLabel/useCreateLabel';
+    import { getCreateLabelErrorMessage, useCreateLabel } from '$lib/hooks';
     import { useDeleteAnnotation } from '$lib/hooks/useDeleteAnnotation/useDeleteAnnotation';
     import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+    import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
     import { useUpdateAnnotationsMutation } from '$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
@@ -34,7 +46,7 @@
     import { useSettings } from '$lib/hooks';
     import AnnotationColorLegend from '$lib/components/AnnotationColorLegend/AnnotationColorLegend.svelte';
     import { page } from '$app/state';
-    import { Trash2 } from '@lucide/svelte';
+    import Trash2 from '@lucide/svelte/icons/trash-2';
     import { toast } from 'svelte-sonner';
     type SampleDetailsClassificationSegmentProps = {
         collectionId: string;
@@ -52,9 +64,16 @@
     const canEdit = $derived(hasMinimumRole(user?.role, 'labeler'));
 
     const annotationLabels = useAnnotationLabels(() => ({ collectionId }));
+    const canCreateClass = useCanCreateAnnotationClass();
     const { createAnnotation } = useCreateAnnotation({ getCollectionId: () => collectionId });
     const { deleteAnnotation } = useDeleteAnnotation({ getCollectionId: () => collectionId });
     const { createLabel } = useCreateLabel({ getCollectionId: () => collectionId });
+    // The undo stack sends request options in place of the collection ID.
+    const deleteAnnotationWithOptions = (
+        annotationId: string,
+        annotationType: string,
+        options: EditRequestOptions
+    ) => deleteAnnotation(annotationId, annotationType, undefined, options);
     const { updateAnnotations } = useUpdateAnnotationsMutation({
         getCollectionId: () => collectionId
     });
@@ -117,16 +136,16 @@
         deletingAnnotationIds = [...deletingAnnotationIds, annotationId];
 
         try {
+            await deleteAnnotation(annotationId, annotation.annotation_type);
             addAnnotationDeleteToUndoStack({
                 annotation,
                 labels: annotationLabels.data!,
                 sources: annotationSources,
                 addReversibleAction,
                 createAnnotation,
+                deleteAnnotation: deleteAnnotationWithOptions,
                 refetch
             });
-
-            await deleteAnnotation(annotationId, annotation.annotation_type);
             toast.success('Classification deleted successfully');
             refetch();
         } catch (error) {
@@ -139,25 +158,27 @@
 
     const createClassificationAnnotation = async (labelName: string) => {
         if (!annotationLabels.data) return false;
-
-        let label = annotationLabels.data.find(
-            (labelItem) => labelItem.annotation_label_name === labelName
-        );
-
-        if (!label) {
-            label = await createLabel({
-                dataset_id: datasetId,
-                annotation_label_name: labelName
-            });
-        }
+        if (isAnnotationSourceBlocked(annotationLabelContext)) return false;
 
         try {
-            const newAnnotation = await createAnnotation({
+            let label = annotationLabels.data.find(
+                (labelItem) => labelItem.annotation_label_name === labelName
+            );
+
+            if (!label) {
+                label = await createLabel({
+                    dataset_id: datasetId,
+                    annotation_label_name: labelName
+                });
+            }
+
+            const input: AnnotationCreateInput = {
                 parent_sample_id: sampleId,
                 annotation_type: AnnotationType.CLASSIFICATION,
                 annotation_label_id: label.annotation_label_id!,
                 annotation_collection_name: annotationLabelContext.annotationSource ?? undefined
-            });
+            };
+            const newAnnotation = await createAnnotation(input);
 
             if (annotations.length === 0) {
                 refetchRootCollection();
@@ -166,8 +187,9 @@
             addAnnotationCreateToUndoStack({
                 annotation: newAnnotation,
                 addReversibleAction,
-                deleteAnnotation,
-                refetch
+                deleteAnnotation: deleteAnnotationWithOptions,
+                refetch,
+                redoWith: { createAnnotation, input }
             });
 
             refetch();
@@ -177,28 +199,18 @@
             toast.success('Classification created successfully');
             return true;
         } catch (error) {
-            toast.error('Failed to create classification. Please try again.');
+            toast.error(
+                getCreateLabelErrorMessage(
+                    error,
+                    'Failed to create classification. Please try again.'
+                )
+            );
             console.error('Error creating classification:', error);
             return false;
         }
     };
 
     const updateClassificationLabel = async (annotation: AnnotationView, labelName: string) => {
-        addAnnotationLabelChangeToUndoStack({
-            annotations: [
-                {
-                    sample_id: annotation.sample_id,
-                    annotation_label: {
-                        annotation_label_name: annotation.annotation_label.annotation_label_name
-                    }
-                }
-            ],
-            collectionId,
-            addReversibleAction,
-            updateAnnotations,
-            refresh: refetch
-        });
-
         try {
             await updateAnnotations([
                 {
@@ -207,6 +219,22 @@
                     label_name: labelName
                 }
             ]);
+            addAnnotationLabelChangeToUndoStack({
+                annotations: [
+                    {
+                        sample_id: annotation.sample_id,
+                        annotation_label: {
+                            annotation_label_name: annotation.annotation_label.annotation_label_name
+                        }
+                    }
+                ],
+                nextLabelName: labelName,
+                collectionId,
+                addReversibleAction,
+                updateAnnotations: (inputs, options) =>
+                    updateAnnotations(inputs, undefined, options),
+                refresh: refetch
+            });
             refetch();
         } catch (error) {
             toast.error('Failed to update classification label. Please try again.');
@@ -257,12 +285,16 @@
                 <span class="flex min-w-0 flex-1 flex-col gap-1">
                     {#if $isEditingMode}
                         <SelectList
+                            onCreate={trackClassCreatedInPicker}
+                            allowCreate={canCreateClass}
                             {items}
                             selectedItem={items.find(
                                 (i) => i.value === getLabelValue(annotation)?.value
                             )}
                             name="classification-label"
-                            placeholder="Select or create a class"
+                            placeholder={canCreateClass
+                                ? 'Select or create a class'
+                                : 'Select a class'}
                             className="h-8 w-full min-w-0 px-3"
                             contentClassName="w-full min-w-0"
                             onSelect={async (item) => {
@@ -270,7 +302,7 @@
                             }}
                         >
                             {#snippet notFound({ inputValue })}
-                                <LabelNotFound label={inputValue} />
+                                <LabelNotFound label={inputValue} allowCreate={canCreateClass} />
                             {/snippet}
                         </SelectList>
                     {:else}
@@ -282,14 +314,14 @@
                     {/if}
                     {#if annotation.confidence != null}
                         {@const formattedConfidence = formatConfidence(annotation.confidence)}
-                        <span class="text-xs text-muted-foreground"
-                            >Confidence: {formattedConfidence}</span
-                        >
+                        <span class="text-xs text-muted-foreground">
+                            Confidence: {formattedConfidence}
+                        </span>
                     {/if}
                     {#if annotation.object_track_number != null}
-                        <span class="shrink-0 font-mono text-xs opacity-80"
-                            >#{annotation.object_track_number}</span
-                        >
+                        <span class="shrink-0 font-mono text-xs opacity-80">
+                            #{annotation.object_track_number}
+                        </span>
                     {/if}
                 </span>
             </span>
@@ -364,9 +396,13 @@
                         <span class="flex min-w-0 flex-1 flex-col gap-1">
                             <span class="min-w-0 text-sm font-medium">
                                 <SelectList
+                                    onCreate={trackClassCreatedInPicker}
+                                    allowCreate={canCreateClass}
                                     {items}
                                     name="classification-label"
-                                    placeholder="Select or create a class"
+                                    placeholder={canCreateClass
+                                        ? 'Select or create a class'
+                                        : 'Select a class'}
                                     className="h-8 w-full min-w-0 px-3"
                                     contentClassName="w-full min-w-0"
                                     onSelect={async (item) => {
@@ -379,7 +415,10 @@
                                     }}
                                 >
                                     {#snippet notFound({ inputValue })}
-                                        <LabelNotFound label={inputValue} />
+                                        <LabelNotFound
+                                            label={inputValue}
+                                            allowCreate={canCreateClass}
+                                        />
                                     {/snippet}
                                 </SelectList>
                             </span>
@@ -404,13 +443,19 @@
                     ariaLabel="Add classification"
                     buttonProps={{
                         type: 'button',
-                        class: 'mb-2 h-8 justify-center rounded-sm bg-card px-2 py-0 text-base font-normal text-diffuse-foreground hover:bg-primary hover:text-primary-foreground',
+                        class: 'mb-2 h-8 w-full justify-center rounded-sm bg-card px-2 py-0 text-base font-normal text-diffuse-foreground hover:bg-primary hover:text-primary-foreground',
                         onclick: addDraftClassification,
                         'data-testid': 'add-classification-button'
                     }}
                 >
                     +
                 </Button>
+                {#if isGrouped}
+                    <AnnotationTargetCaption
+                        targetSource={annotationLabelContext.annotationSource ?? null}
+                        blockedReason={annotationLabelContext.annotationSourceBlockedReason ?? null}
+                    />
+                {/if}
             {/if}
         </div>
     </div>

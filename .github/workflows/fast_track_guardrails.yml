@@ -49,59 +49,45 @@ jobs:
         uses: dorny/paths-filter@fbd0ab8f3e69293af611ebaee6363fc25e6d187d # v4.0.1
         with:
           filters: |
-            # Every Python workspace member: the backend guardrails judge all of them, so a
-            # change to any one needs the Python toolchain.
-            python:
-              - 'lightly_studio/**'
-              - 'lightly_studio_serve/**'
-            backend:
-              - 'lightly_studio/**'
-            # Superset of the backend/coverage guardrail's own scope, so the full
+            # Superset of the frontend/coverage guardrail's own scope, so the full
             # suite runs only for PRs that guardrail will actually judge.
-            backend_src:
-              - 'lightly_studio/src/lightly_studio/**/*.py'
-            # The same, for lightly_studio_serve's half of that guardrail.
-            backend_serve_src:
-              - 'lightly_studio_serve/src/lightly_studio_serve/**/*.py'
-            frontend:
-              - 'lightly_studio_view/**'
-            # Same idea as backend_src, for the frontend/coverage guardrail.
             frontend_src:
               - 'lightly_studio_view/src/**'
 
       # --- Backend toolchain -------------------------------------------------
-      # Full backend venv for backend guardrails (e.g. backend/complexity, backend/coverage);
-      # frontend PRs need it too, to export the schema for their generated API client.
+      # The frontend/coverage guardrail needs the backend only to export the schema for
+      # the generated API client.
       - name: Set Up Python
-        if: steps.changes.outputs.python == 'true' || steps.changes.outputs.frontend == 'true'
+        if: steps.changes.outputs.frontend_src == 'true'
         uses: actions/setup-python@v6
         with:
-          python-version: "3.9"
+          python-version: "3.11"
 
       - name: Set Up uv
-        if: steps.changes.outputs.python == 'true' || steps.changes.outputs.frontend == 'true'
+        if: steps.changes.outputs.frontend_src == 'true'
         uses: astral-sh/setup-uv@v10.0.1
         with:
-          version: "0.12.6"
-          python-version: "3.9"
+          version: "0.13.6"
+          python-version: "3.11"
           enable-cache: true
+          cache-dependency-glob: uv.lock
           save-cache: false
 
       - name: Install backend dependencies
-        if: steps.changes.outputs.backend == 'true' || steps.changes.outputs.frontend == 'true'
+        if: steps.changes.outputs.frontend_src == 'true'
         working-directory: lightly_studio
         run: make install-optional-deps
 
-      # Only frontend PRs need the schema — it feeds their generated API client.
+      # The schema feeds the generated API client of the frontend/coverage guardrail.
       - name: Export schema from backend
-        if: steps.changes.outputs.frontend == 'true'
+        if: steps.changes.outputs.frontend_src == 'true'
         working-directory: lightly_studio
         run: |
           make export-schema
           make export-version
 
       # Pin Node from .nvmrc. Serves both the fast_track guardrail runner (a Node/tsx program)
-      # and the frontend guardrails' npm ci — both pin the same version.
+      # and the frontend/coverage guardrail's npm ci — both pin the same version.
       - name: Set Up Node
         uses: actions/setup-node@v6
         with:
@@ -111,45 +97,19 @@ jobs:
             fast_track/package-lock.json
             lightly_studio_view/package-lock.json
 
-      # Build the webapp so backend guardrails can import the app: pytest's conftest imports
-      # the full app, and the webapp route raises at import time unless the dist exists.
-      - name: Build webapp for backend guardrails
-        if: steps.changes.outputs.backend == 'true'
-        working-directory: lightly_studio
-        run: make build-lightly_studio_view
-
-      # The backend/coverage guardrail only reads a report; the suite runs here. A failing
-      # suite must not kill the job — the guardrail turns it into a fail verdict, and the
-      # bot still needs the artifact to explain itself.
-      - name: Run backend tests with coverage
-        id: backend-tests
-        if: steps.changes.outputs.backend_src == 'true'
-        continue-on-error: true
-        working-directory: lightly_studio
-        run: make test-coverage
-
-      # Same arrangement as the studio's step above, for the other half of backend/coverage.
-      - name: Run lightly-studio-serve tests with coverage
-        id: backend-serve-tests
-        if: steps.changes.outputs.backend_serve_src == 'true'
-        continue-on-error: true
-        working-directory: lightly_studio_serve
-        run: make test-coverage
-
       # --- Frontend toolchain ------------------------------------------------
-      # Deps and generated API client for frontend guardrails (e.g. frontend/complexity,
-      # frontend/coverage). prebuild is the app build's generation step, without the
-      # production bundle the guardrails don't use.
+      # Deps and generated API client for the frontend/coverage guardrail. prebuild is the
+      # app build's generation step, without the production bundle the guardrail doesn't use.
       - name: Install frontend dependencies
-        if: steps.changes.outputs.frontend == 'true'
+        if: steps.changes.outputs.frontend_src == 'true'
         working-directory: lightly_studio_view
         run: |
           npm ci
           npm run prebuild
 
-      # Same arrangement as the backend step above, for frontend/coverage: the guardrail
-      # only reads coverage/coverage-final.json, and a failing suite becomes a fail verdict
-      # rather than killing the job.
+      # The frontend/coverage guardrail only reads coverage/coverage-final.json; the suite
+      # runs here. A failing suite must not kill the job: the guardrail turns it into a
+      # fail verdict, and the bot still needs the artifact to explain itself.
       - name: Run frontend tests with coverage
         id: frontend-tests
         if: steps.changes.outputs.frontend_src == 'true'
@@ -165,17 +125,10 @@ jobs:
       - name: Run Fast Track Guardrails
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          # backend/coverage reads the report the test step wrote. Both vars are set
+          # frontend/coverage reads the report the test step wrote. Both vars are set
           # unconditionally: when that step is skipped the guardrail finds no file in
           # scope and passes before consulting either. `!= 'failure'` (not `== 'success'`)
           # so a skipped step does not read as a failing suite.
-          BACKEND_COVERAGE_JSON: ${{ github.workspace }}/lightly_studio/coverage.json
-          BACKEND_TESTS_PASSED: ${{ steps.backend-tests.outcome != 'failure' }}
-          # The same pair for the other Python member, read by the same guardrail.
-          BACKEND_SERVE_COVERAGE_JSON: ${{ github.workspace }}/lightly_studio_serve/coverage.json
-          BACKEND_SERVE_TESTS_PASSED: ${{ steps.backend-serve-tests.outcome != 'failure' }}
-          # frontend/coverage mirrors the backend vars, reading the report the frontend
-          # test step wrote.
           FRONTEND_COVERAGE_JSON: ${{ github.workspace }}/lightly_studio_view/coverage/coverage-final.json
           FRONTEND_TESTS_PASSED: ${{ steps.frontend-tests.outcome != 'failure' }}
         run: npm run guardrails-ci

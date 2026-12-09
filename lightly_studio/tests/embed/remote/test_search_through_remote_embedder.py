@@ -88,13 +88,13 @@ def dataset(local_dataset: ImageDataset, server_url: str) -> ImageDataset:
 
 
 @pytest.fixture
-def client(local_dataset: ImageDataset) -> Iterator[TestClient]:
-    """A client whose requests use the session of the dataset.
+def client() -> Iterator[TestClient]:
+    """A client whose requests use the persistent session.
 
     The test database shares one connection, so a second session cannot open a transaction
-    while the dataset session holds one.
+    while the persistent session holds one.
     """
-    app.dependency_overrides[db_manager._session_dependency] = lambda: local_dataset.session
+    app.dependency_overrides[db_manager._session_dependency] = db_manager.persistent_session
     yield TestClient(app)
     app.dependency_overrides.clear()
 
@@ -144,7 +144,7 @@ def test_register_remote_embedder__wrong_api_key(
         )
 
     (embedding_model,) = embedding_model_resolver.get_all_by_dataset_id(
-        session=local_dataset.session, dataset_id=local_dataset.dataset_id
+        session=db_manager.persistent_session(), dataset_id=local_dataset.dataset_id
     )
     assert embedding_model.remote_embedder_url is None
     assert embedding_model.api_key is None
@@ -199,15 +199,18 @@ def _embed_query(
     client: TestClient, dataset: ImageDataset, image_paths: dict[str, Path], kind: str
 ) -> Response:
     """Embed the text "red" or the green image file as a search query of ``dataset``."""
+    response: Response
     if kind == "text":
-        return client.get(
+        response = client.get(
             f"/api/text_embedding/for_collection/{dataset.collection_id}",
             params={"query_text": "red"},
         )
-    return client.post(
-        f"/api/image_embedding/from_file/for_collection/{dataset.collection_id}",
-        files={"file": ("query.png", image_paths["green"].read_bytes(), "image/png")},
-    )
+    else:
+        response = client.post(
+            f"/api/image_embedding/from_file/for_collection/{dataset.collection_id}",
+            files={"file": ("query.png", image_paths["green"].read_bytes(), "image/png")},
+        )
+    return response
 
 
 def _ranked_file_names(

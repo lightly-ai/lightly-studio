@@ -1,13 +1,14 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import { page } from '$app/stores';
-    import { derived as storeDerived } from 'svelte/store';
+    import { page } from '$app/state';
+    import { toStore } from 'svelte/store';
     import { Button } from '$lib/components';
     import * as Dialog from '$lib/components/ui/dialog';
-    import { LoaderCircle as Loader2 } from '@lucide/svelte';
+    import Loader2 from '@lucide/svelte/icons/loader-circle';
     import {
         executeOperator,
         getOperatorParameters,
+        type OperatorResult,
         type RegisteredOperatorMetadata
     } from '$lib/api/lightly_studio_local';
     import { toast } from 'svelte-sonner';
@@ -25,6 +26,8 @@
     } from '$lib/hooks/useOperatorContext/useOperatorContext';
     import type { SampleType } from '$lib/api/lightly_studio_local';
     import { useTags } from '$lib/hooks/useTags/useTags';
+    import { useClearAllFilters } from '$lib/components/ClearAllFiltersButton';
+    import { isImagesRoute, isVideoFramesRoute, isVideosRoute } from '$lib/routes';
     import { useQueryClient } from '@tanstack/svelte-query';
     import { useOperatorsDialog } from '$lib/hooks/useOperatorsDialog/useOperatorsDialog';
 
@@ -43,26 +46,36 @@
     let executionError = $state<string | undefined>(undefined);
     let executionSuccess = $state<string | undefined>(undefined);
 
-    const pageContext = storeDerived(
-        page,
-        ($p) =>
+    const pageContext = toStore(
+        () =>
             ({
-                routeId: $p.route.id,
-                collectionId: $p.params.collection_id!,
-                sampleId: $p.params.sampleId || $p.params.sample_id || null,
-                annotationId: $p.params.annotationId || null,
-                sampleType: ($p.params.collection_type as SampleType) ?? null
+                routeId: page.route.id,
+                collectionId: page.params.collection_id!,
+                sampleId: page.params.sampleId || page.params.sample_id || null,
+                annotationId: page.params.annotationId || null,
+                sampleType: (page.params.collection_type as SampleType) ?? null
             }) satisfies PageContext
     );
 
     const queryClient = useQueryClient();
     const { setPluginExecuting } = useOperatorsDialog();
 
-    const collectionId = $page.params.collection_id!;
-
-    const { tagsSelected } = useTags({ collection_id: collectionId });
-
-    const { scopeLabel, contextFilter } = useOperatorContext(pageContext, tagsSelected);
+    // The dialog stays mounted across navigation, so the hooks are created again whenever the
+    // collection or the grid changes.
+    const collectionId = $derived(page.params.collection_id!);
+    const isImages = $derived(isImagesRoute(page.route.id));
+    const isVideos = $derived(isVideosRoute(page.route.id));
+    const isVideoFrames = $derived(isVideoFramesRoute(page.route.id));
+    const { scopeLabel, contextFilter } = $derived.by(() => {
+        const { tagsSelected } = useTags({ collection_id: collectionId, autoLoad: false });
+        const { hasActiveFilters } = useClearAllFilters({
+            collectionId,
+            isImages,
+            isVideos,
+            isVideoFrames
+        });
+        return useOperatorContext(pageContext, tagsSelected, hasActiveFilters);
+    });
 
     function resetExecutionState() {
         executionError = undefined;
@@ -127,30 +140,8 @@
         executionSuccess = undefined;
 
         try {
-            const response = await executeOperator({
-                path: { operator_id: operator.id },
-                body: {
-                    parameters,
-                    context: {
-                        collection_id: currentCollectionId,
-                        ...($contextFilter !== undefined && { context_filter: $contextFilter })
-                    }
-                }
-            });
-
-            if (response.error) {
-                throw new Error(String(response.error) || 'Execution failed');
-            }
-            if (!response.data) throw new Error('Operator execution returned no result.');
-
-            if (response.data.success) {
-                executionSuccess = response.data.message || 'Execution succeeded.';
-                toast.success('Operator executed', { description: executionSuccess });
-                queryClient.invalidateQueries();
-            } else {
-                executionError = response.data.message || 'Execution failed.';
-                toast.error('Operator execution failed', { description: executionError });
-            }
+            const result = await requestExecution(operator.id, currentCollectionId);
+            showExecutionResult(result);
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             executionError = message;
@@ -159,6 +150,38 @@
             isExecuting = false;
             setPluginExecuting(false);
         }
+    }
+
+    async function requestExecution(
+        operatorId: string,
+        collectionId: string
+    ): Promise<OperatorResult> {
+        const response = await executeOperator({
+            path: { operator_id: operatorId },
+            body: {
+                parameters,
+                context: {
+                    collection_id: collectionId,
+                    ...($contextFilter !== undefined && { context_filter: $contextFilter })
+                }
+            }
+        });
+        if (response.error) {
+            throw new Error(String(response.error) || 'Execution failed');
+        }
+        if (!response.data) throw new Error('Operator execution returned no result.');
+        return response.data;
+    }
+
+    function showExecutionResult(result: OperatorResult) {
+        if (result.success) {
+            executionSuccess = result.message || 'Execution succeeded.';
+            toast.success('Operator executed', { description: executionSuccess });
+            queryClient.invalidateQueries();
+            return;
+        }
+        executionError = result.message || 'Execution failed.';
+        toast.error('Operator execution failed', { description: executionError });
     }
 
     const isFormValid = $derived.by(() => {

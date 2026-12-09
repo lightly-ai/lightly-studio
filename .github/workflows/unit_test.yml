@@ -7,51 +7,70 @@ on:
   pull_request:
   merge_group:
   workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *" # Daily at 03:17 UTC
 
 env:
   NODE_OPTIONS: --max-old-space-size=4096
   # Every run restores the uv cache, only main writes one: per-ref copies are
   # ~3.4GB each and blew the 10GB quota, evicting the caches the e2e skip needs.
-  # The Python version is part of the uv cache key, so each step passes the one its job runs:
-  # the 3.9 jobs share an entry instead of the release-tooling key, whose deps are ~30MB.
+  # Workspace jobs share the uv.lock key for their Python version.
   UV_SAVE_CACHE: ${{ github.ref == 'refs/heads/main' }}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Each push checks only its own diff, so later pushes must let it finish.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: true
 
-  
 jobs:
   detect:
     name: Detect changes
     runs-on: ubuntu-latest
+    env:
+      # GitHub uses the null SHA when a push creates or deletes a ref.
+      NULL_SHA: '0000000000000000000000000000000000000000'
     outputs:
-      # Empty when the filter is skipped (non-PR/MG events), so `|| 'true'`
-      # runs everything. A real 'false' is non-empty and preserved.
-      backend: ${{ steps.filter.outputs.backend || 'true' }}
-      frontend: ${{ steps.filter.outputs.frontend || 'true' }}
-      docs: ${{ steps.filter.outputs.docs || 'true' }}
-      fast_track: ${{ steps.filter.outputs.fast_track || 'true' }}
-      release_tooling: ${{ steps.filter.outputs.release_tooling || 'true' }}
-      lightly_studio_serve: ${{ steps.filter.outputs.lightly_studio_serve || 'true' }}
+      filtered-push: ${{ github.event_name == 'push' && steps.filter.outcome == 'success' }}
+      # Manual and scheduled runs, and pushes with no usable diff, run all suites.
+      backend: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.backend || 'true' }}
+      frontend: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.frontend || 'true' }}
+      docs: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.docs || 'true' }}
+      fast_track: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.fast_track || 'true' }}
+      release_tooling: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.release_tooling || 'true' }}
+      lightly_studio_serve: ${{ steps.filter.outcome == 'success' && steps.filter.outputs.lightly_studio_serve || 'true' }}
     steps:
-      - name: Checkout Code # Needed for merge_group event
+      - name: Check out code for change detection
+        id: checkout
+        if: >-
+          github.event_name == 'pull_request' || github.event_name == 'merge_group' || (
+            github.event_name == 'push' &&
+            github.event.before && github.event.before != env.NULL_SHA &&
+            github.event.after && github.event.after != env.NULL_SHA
+          )
+        continue-on-error: ${{ github.event_name == 'push' }}
         uses: actions/checkout@v7
 
       - name: Filter changed paths
         id: filter
-        # Other events have no base to diff; they fall back to running all jobs.
-        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        if: steps.checkout.outcome == 'success'
+        continue-on-error: ${{ github.event_name == 'push' }}
         uses: dorny/paths-filter@fbd0ab8f3e69293af611ebaee6363fc25e6d187d # v4.0.1
         with:
+          # A single push can land several queued commits.
+          base: ${{ github.event_name == 'push' && github.event.before || '' }}
+          ref: ${{ github.event_name == 'push' && github.event.after || '' }}
           filters: |
-            # List paths in `lightly_studio/` to exclude triggering on docs.
-            # E2E tests and examples are included for static checks.
+            # Backend static checks also cover Python files outside src and tests.
             backend:
+              - '.github/actions/runner-info/**'
+              - '.github/scripts/check_coverage.py'
               - '.github/workflows/unit_test.yml'
               - 'Makefile'
+              - 'lightly_studio/**/*.py'
               - 'lightly_studio/Makefile'
+              - 'lightly_studio/USAGE.md'
               - 'lightly_studio/alembic.ini'
+              - 'lightly_studio/coverage_allowlist.toml'
               - 'lightly_studio/dataset_examples/**'
               - 'lightly_studio/e2e-tests/**'
               - 'lightly_studio/pyproject.toml'
@@ -59,10 +78,15 @@ jobs:
               - 'lightly_studio/ruff.toml'
               - 'lightly_studio/src/**'
               - 'lightly_studio/tests/**'
+              - 'lightly_studio_serve/README.md'
+              - 'lightly_studio_serve/pyproject.toml'
+              - 'lightly_studio_serve/src/**'
               - 'make/**'
               - 'pyproject.toml'
               - 'uv.lock'
             frontend:
+              - '.github/actions/frontend-build-cache/**'
+              - '.github/workflows/frontend_checks.yml'
               - '.github/workflows/unit_test.yml'
               - 'lightly_studio_view/**'
             docs:
@@ -72,12 +96,16 @@ jobs:
             fast_track:
               - '.github/workflows/unit_test.yml'
               - 'fast_track/**'
-            # Release tooling: CI-internal, so it has its own toolchain.
+            # Release-tooling tests read both published changelogs.
             release_tooling:
               - '.github/scripts/**'
               - '.github/workflows/unit_test.yml'
+              - '.python-version'
+              - 'CHANGELOG.md'
+              - 'lightly_studio_serve/CHANGELOG.md'
             # The embedding server package. Shares the lockfile, not the dependencies.
             lightly_studio_serve:
+              - '.github/scripts/check_coverage.py'
               - '.github/workflows/unit_test.yml'
               - 'Makefile'
               - 'lightly_studio/ruff.toml'
@@ -85,6 +113,10 @@ jobs:
               - 'make/**'
               - 'pyproject.toml'
               - 'uv.lock'
+
+      - name: Warn when push change detection falls back to all suites
+        if: github.event_name == 'push' && steps.filter.outcome != 'success'
+        run: echo "::warning::Could not determine the changed paths for this push. Running all Unit suites."
 
   check-python:
     name: Static Checks Python
@@ -100,15 +132,16 @@ jobs:
       - name: Set Up uv
         uses: astral-sh/setup-uv@v10.0.1
         with:
-          version: "0.12.6"
-          python-version: "3.9"
+          version: "0.13.6"
+          python-version: "3.11"
           enable-cache: true
+          cache-dependency-glob: uv.lock
           save-cache: ${{ env.UV_SAVE_CACHE }}
 
       - name: Set Up Python
         uses: actions/setup-python@v6
         with:
-          python-version: "3.9"
+          python-version: "3.11"
 
       - name: Install LightlyStudio dependencies
         working-directory: lightly_studio
@@ -119,55 +152,10 @@ jobs:
         run: make static-checks
 
   check-typescript:
-    name: Static Checks Typescript
     needs: detect
     # Backend changes can alter the exported schema/version, hence the generated TS.
     if: needs.detect.outputs.frontend == 'true' || needs.detect.outputs.backend == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v7
-        with:
-          submodules: recursive
-
-      - name: Set Up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.9"
-
-      - name: Set Up uv
-        uses: astral-sh/setup-uv@v10.0.1
-        with:
-          version: "0.12.6"
-          python-version: "3.9"
-          enable-cache: true
-          save-cache: ${{ env.UV_SAVE_CACHE }}
-
-      - name: Set Up Node
-        uses: actions/setup-node@v6
-        with:
-          node-version-file: lightly_studio_view/.nvmrc
-          cache: npm
-          cache-dependency-path: lightly_studio_view/package-lock.json
-
-      - name: Install LightlyStudio dependencies
-        working-directory: lightly_studio
-        run: make install-optional-deps
-
-      - name: Export schema and generate version file from backend
-        working-directory: lightly_studio
-        run: |
-          make export-schema
-          make export-version
-
-      # `make build` installs deps (build: install) before building.
-      - name: Build app to get svelte types
-        working-directory: lightly_studio_view
-        run:  make build
-
-      - name: Make static checks
-        working-directory: lightly_studio_view
-        run: make static-checks
+    uses: ./.github/workflows/frontend_checks.yml
 
   test-backend:
     name: Backend (${{ matrix.python }}, ${{ matrix.database }})
@@ -177,43 +165,43 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Postgres is only tested on 3.14 because PostgreSQL dialect/driver
-          # behavior doesn't vary by Python version.
-          - python: "3.9"
-            database: DuckDB
-            make_target: test
-          - python: "3.14"
-            database: DuckDB
-            make_target: test
-          - python: "3.14"
-            database: Postgres
-            make_target: test-postgres
+        # PRs cover 3.11/Postgres. Scheduled runs cover all four combinations.
+        # The queue, manual runs, and pushes without a diff cover the other three.
+        # Filtered pushes keep the wheel build and the migration check.
+        python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11"]' || '["3.11", "3.15"]') }}
+        database: ${{ fromJSON(github.event_name == 'pull_request' && '["Postgres"]' || '["DuckDB", "Postgres"]') }}
+        exclude: >-
+          ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'pull_request') &&
+            '[]' || needs.detect.outputs.filtered-push == 'true' &&
+            '[{"python": "3.11", "database": "Postgres"}, {"python": "3.15", "database": "DuckDB"}]' ||
+            '[{"python": "3.11", "database": "Postgres"}]') }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
         with:
           submodules: recursive
 
+      - name: Log runner hardware
+        uses: ./.github/actions/runner-info
+        with:
+          mode: start
+
       - name: Set Up uv
         uses: astral-sh/setup-uv@v10.0.1
         with:
-          version: "0.12.6"
+          version: "0.13.6"
           python-version: ${{ matrix.python }}
           enable-cache: true
+          cache-dependency-glob: uv.lock
           save-cache: ${{ env.UV_SAVE_CACHE }}
+          # Other jobs on the same Python install fewer packages and finish first. With a shared
+          # key their small cache wins, and on 3.15 this job then builds packages from source.
+          cache-suffix: backend
 
       - name: Set Up Python
         uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
-
-      - name: Set Up Node
-        uses: actions/setup-node@v6
-        with:
-          node-version-file: lightly_studio_view/.nvmrc
-          cache: npm
-          cache-dependency-path: lightly_studio_view/package-lock.json
 
       - name: Install LightlyStudio dependencies
         working-directory: lightly_studio
@@ -228,11 +216,39 @@ jobs:
           UV_PYTHON: ${{ matrix.python }}
         run: make migration-check-postgresql
 
+      # Catches packaging errors before a release. The wheel is pure Python, so one job is enough.
+      - name: Build Python package
+        if: matrix.python == '3.11'
+        working-directory: lightly_studio
+        env:
+          UV_PYTHON: ${{ matrix.python }}
+        run: uv build --out-dir dist
+
       - name: Run Tests for LightlyStudio
         working-directory: lightly_studio
         env:
           UV_PYTHON: ${{ matrix.python }}
-        run: make ${{ matrix.make_target }}
+          # Lists the slowest tests and saves the time of every test.
+          PYTEST_ADDOPTS: --durations=30 --junitxml=pytest-report.xml
+          # One allowlist serves both Python versions, so only 3.11 asks for entries at 90% to be
+          # removed.
+          COVERAGE_CHECK_ARGS: ${{ matrix.python != '3.11' && '--allow-entries-at-target' || '' }}
+        run: make ${{ matrix.database == 'Postgres' && 'test-postgres-coverage' || 'test' }}
+
+      - name: Upload test timings
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Pytest Report (${{ matrix.python }}, ${{ matrix.database }})
+          path: lightly_studio/pytest-report.xml
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Log runner memory use
+        if: always()
+        uses: ./.github/actions/runner-info
+        with:
+          mode: end
 
   test-frontend:
     name: Frontend Tests
@@ -248,17 +264,23 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Log runner hardware
+        uses: ./.github/actions/runner-info
+        with:
+          mode: start
+
       - name: Set Up Python
         uses: actions/setup-python@v6
         with:
-          python-version: "3.9"
+          python-version: "3.11"
 
       - name: Set Up uv
         uses: astral-sh/setup-uv@v10.0.1
         with:
-          version: "0.12.6"
-          python-version: "3.9"
+          version: "0.13.6"
+          python-version: "3.11"
           enable-cache: true
+          cache-dependency-glob: uv.lock
           save-cache: ${{ env.UV_SAVE_CACHE }}
 
       - name: Set Up Node
@@ -280,14 +302,26 @@ jobs:
           make export-schema
           make export-version
 
-      # `make build` installs deps (build: install) before building.
-      - name: Build app
+      # Tests need only the generated sources, not `vite build`. Other jobs build the app.
+      - name: Install dependencies and generate sources
         working-directory: lightly_studio_view
-        run: make build
+        run: |
+          npm ci
+          npm run generate-language
+          npm run generate-api-client
 
       - name: Run Tests for lightly_studio_view
         working-directory: lightly_studio_view
-        run: make test
+        # Lists the slowest imports, they take most of the test time.
+        run: >-
+          make test VITEST_ARGS="--experimental.importDurations.print
+          --experimental.importDurations.limit=30"
+
+      - name: Log runner memory use
+        if: always()
+        uses: ./.github/actions/runner-info
+        with:
+          mode: end
 
   check-docs:
     name: Build Docs
@@ -304,15 +338,16 @@ jobs:
       - name: Set Up uv
         uses: astral-sh/setup-uv@v10.0.1
         with:
-          version: "0.12.6"
-          python-version: "3.9"
+          version: "0.13.6"
+          python-version: "3.11"
           enable-cache: true
+          cache-dependency-glob: uv.lock
           save-cache: ${{ env.UV_SAVE_CACHE }}
 
       - name: Set Up Python
         uses: actions/setup-python@v6
         with:
-          python-version: "3.9"
+          python-version: "3.11"
 
       - name: Install LightlyStudio dependencies
         working-directory: lightly_studio
@@ -375,8 +410,13 @@ jobs:
       - name: Set Up uv
         uses: astral-sh/setup-uv@v10.0.1
         with:
-          version: "0.12.6"
+          version: "0.13.6"
           enable-cache: true
+          # Release tooling installs its own tools with uv run --no-project.
+          cache-dependency-glob: |
+            .github/scripts/Makefile
+            .github/scripts/pyproject.toml
+            .python-version
           save-cache: ${{ env.UV_SAVE_CACHE }}
 
       - name: Static checks
@@ -393,9 +433,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The floor and the ceiling of `requires-python`; nothing in the package is version
-        # specific.
-        python: ["3.9", "3.14"]
+        # The lowest Python that CI runs and the ceiling of `requires-python`; nothing in the
+        # package is version specific.
+        python: ["3.11", "3.15"]
     # This job runs Makefile targets the pull request itself supplies. The repository default is
     # a write-scoped token, so it is pinned to read-only and kept out of .git/config, the same
     # way check-release-tooling is.
@@ -413,9 +453,10 @@ jobs:
       - name: Set Up uv
         uses: astral-sh/setup-uv@v10.0.1
         with:
-          version: "0.12.6"
+          version: "0.13.6"
           python-version: ${{ matrix.python }}
           enable-cache: true
+          cache-dependency-glob: uv.lock
           save-cache: ${{ env.UV_SAVE_CACHE }}
 
       - name: Set Up Python
@@ -433,7 +474,10 @@ jobs:
       - name: Tests
         env:
           UV_PYTHON: ${{ matrix.python }}
-        run: make test
+          # One allowlist serves both Python versions, so only 3.11 asks for entries at 90% to be
+          # removed.
+          COVERAGE_CHECK_ARGS: ${{ matrix.python != '3.11' && '--allow-entries-at-target' || '' }}
+        run: make test-coverage
 
   # The single required status check: always runs, so gated jobs can be skipped
   # without stranding the merge queue. Require this in the branch ruleset.

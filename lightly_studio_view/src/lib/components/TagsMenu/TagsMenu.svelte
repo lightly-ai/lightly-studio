@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { GridType } from '$lib/types';
     import Segment from '$lib/components/Segment/Segment.svelte';
-    import { Checkbox } from '$lib/components';
+    import { FilterList } from '$lib/components/FilterList';
     import type { TagView } from '$lib/services/types';
     import { useTags } from '$lib/hooks/useTags/useTags.js';
     import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
@@ -17,7 +17,7 @@
     import TagActionMenu from './TagActionMenu.svelte';
     import { toast } from 'svelte-sonner';
     import { get } from 'svelte/store';
-    import { usePostHog } from '$lib/hooks';
+    import { useInvalidateAnnotationGridQueries, usePostHog } from '$lib/hooks';
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
 
@@ -33,8 +33,16 @@
 
     const isAnnotationGrid = $derived(gridType === 'annotations');
 
-    const { tags, tagsSelected, tagSelectionToggle, loadTags, clearTagSelected } = $derived(
-        useTags({ collection_id })
+    const { tags, tagsSelected, tagSelectionToggle, setTagsSelected, loadTags, clearTagSelected } =
+        $derived(useTags({ collection_id }));
+
+    const tagById = $derived(new Map($tags.map((tag) => [tag.tag_id, tag])));
+    const tagItems = $derived(
+        $tags.map((tag) => ({
+            id: tag.tag_id,
+            label: tag.name,
+            selected: $tagsSelected.has(tag.tag_id)
+        }))
     );
 
     const {
@@ -57,6 +65,13 @@
     );
 
     const { trackEvent } = usePostHog();
+    const invalidateGridQueries = useInvalidateAnnotationGridQueries();
+
+    // "Show on thumbnails" can show the tags of each sample, so the grids load again too.
+    function refreshAfterTagChange() {
+        loadTags();
+        invalidateGridQueries(collection_id);
+    }
     const { user } = useAuth();
     const canManageTags = $derived(hasMinimumRole(user?.role, 'labeler'));
 
@@ -132,7 +147,7 @@
                 }
                 trackTagged(true);
             }
-            loadTags();
+            refreshAfterTagChange();
         } catch (error) {
             console.error('Failed to assign tag', error);
             toast.error('Failed to assign tag. Please try again.');
@@ -160,7 +175,7 @@
             }
 
             clearTagSelected(tag.tag_id);
-            loadTags();
+            refreshAfterTagChange();
             toast.success('Tag deleted successfully');
         } catch {
             toast.error('Failed to delete tag. Please try again.');
@@ -197,7 +212,7 @@
             }
 
             cancelRename();
-            loadTags();
+            refreshAfterTagChange();
         } catch {
             toast.error('Failed to rename tag. Please try again.');
         } finally {
@@ -207,57 +222,52 @@
 </script>
 
 <Segment title="Tags">
-    <div class="mb-3 w-full space-y-1">
-        <div class="space-y-1">
-            {#each $tags as tag (tag.tag_id)}
-                <div
-                    class="flex items-center gap-2 py-0.5"
-                    data-testid="tag-menu-item"
-                    data-onboarding-tag
-                >
-                    <div class="min-w-0 flex-1">
-                        {#if editingTagId === tag.tag_id}
-                            <TagRenameInput
-                                {tag}
-                                {renamingTagId}
-                                tagsSelected={$tagsSelected}
-                                onTagSelectionToggle={tagSelectionToggle}
-                                onSave={handleRename}
-                                onCancel={cancelRename}
-                            />
-                        {:else}
-                            <Checkbox
-                                name={tag.tag_id}
-                                isChecked={$tagsSelected.has(tag.tag_id)}
-                                label={tag.name}
-                                onCheckedChange={() => tagSelectionToggle(tag.tag_id)}
-                            />
-                        {/if}
-                    </div>
-                    {#if canManageTags && editingTagId !== tag.tag_id}
-                        <TagActionMenu
-                            {tag}
-                            open={openActionsTagId === tag.tag_id}
-                            {deletingTagId}
-                            {renamingTagId}
-                            onOpenChange={(open) => {
-                                openActionsTagId = open ? tag.tag_id : null;
-                            }}
-                            onCloseAutoFocus={(event) => {
-                                if (suppressCloseAutoFocusTagId === tag.tag_id) {
-                                    event.preventDefault();
-                                    suppressCloseAutoFocusTagId = null;
-                                }
-                            }}
-                            onRename={openRename}
-                            onDelete={handleDeleteTag}
-                        />
-                    {/if}
-                </div>
-            {:else}
-                <p>No tags yet</p>
-            {/each}
-        </div>
+    <div class="mb-3 w-full space-y-2">
+        <FilterList
+            items={tagItems}
+            onToggle={tagSelectionToggle}
+            onSelectionChange={setTagsSelected}
+            testId="tags-menu"
+            showSearch
+            searchPlaceholder="Search tags…"
+            emptyText="No tags yet"
+            customRowId={editingTagId}
+            paged={false}
+        >
+            {#snippet customRow(item)}
+                {@const tag = tagById.get(item.id)!}
+                <TagRenameInput
+                    {tag}
+                    {renamingTagId}
+                    tagsSelected={$tagsSelected}
+                    onTagSelectionToggle={tagSelectionToggle}
+                    onSave={handleRename}
+                    onCancel={cancelRename}
+                />
+            {/snippet}
+            {#snippet trailing(item)}
+                {@const tag = tagById.get(item.id)!}
+                {#if canManageTags}
+                    <TagActionMenu
+                        {tag}
+                        open={openActionsTagId === tag.tag_id}
+                        {deletingTagId}
+                        {renamingTagId}
+                        onOpenChange={(open) => {
+                            openActionsTagId = open ? tag.tag_id : null;
+                        }}
+                        onCloseAutoFocus={(event) => {
+                            if (suppressCloseAutoFocusTagId === tag.tag_id) {
+                                event.preventDefault();
+                                suppressCloseAutoFocusTagId = null;
+                            }
+                        }}
+                        onRename={openRename}
+                        onDelete={handleDeleteTag}
+                    />
+                {/if}
+            {/snippet}
+        </FilterList>
 
         {#if canManageTags && allowAssign}
             <TagAssignInput

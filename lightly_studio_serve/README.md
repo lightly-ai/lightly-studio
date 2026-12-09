@@ -83,6 +83,36 @@ Nothing is published to PyPI yet. Once it is released, installing it will be:
 pip install lightly-studio-serve
 ```
 
+## Serve a labeling model
+
+A labeling model suggests annotations in the LightlyStudio GUI. Subclass `LabelingModel` and
+pass an instance as `labeling_model`:
+
+```python
+from lightly_studio_serve import LabelingModel, ModelTask, PredictedAnnotation, serve
+from PIL.Image import Image
+
+
+class MyModel(LabelingModel):
+    model_id = "my-detector"
+    task = ModelTask.OBJECT_DETECTION
+    class_names = ["car", "person"]
+
+    def predict(self, image: Image, threshold: float) -> list[PredictedAnnotation]:
+        # Run your model here.
+        return [PredictedAnnotation(class_name="car", box=(10, 20, 110, 80), score=0.9)]
+
+
+serve(labeling_model=MyModel(), api_key="your-secret-key")
+```
+
+The server mounts `GET /v1/labeling/describe` and `POST /v1/labeling/predict`. The API key, TLS
+and the limits work as for an embedder. To serve an embedder and a labeling model from one
+server, pass both to `serve`. The conformance kit below checks embedders only.
+
+To connect a dataset to the server, see
+[Label with Your Own Model](https://docs.lightly.ai/studio/workflows/labeling_models/).
+
 ## Check your implementation
 
 The protocol is the contract, so a server in any language can serve LightlyStudio. Point

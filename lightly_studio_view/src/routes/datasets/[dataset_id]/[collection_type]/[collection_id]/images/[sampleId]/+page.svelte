@@ -1,7 +1,7 @@
 <script lang="ts">
     import { page } from '$app/state';
     import { createSampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
-    import { ImageDetails } from '$lib/components';
+    import { ImageDetails, SampleDetailsPageContainer } from '$lib/components';
     import GroupsComponentsMenu from '$lib/components/GroupsComponentsMenu/GroupsComponentsMenu.svelte';
     import LayoutCard from '$lib/components/LayoutCard/LayoutCard.svelte';
     import { useTrackSampleInspected } from '$lib/hooks';
@@ -43,17 +43,11 @@
         </div>
     </div>
 {:else}
-    <div
-        class="flex h-full w-full space-x-4 px-4 pb-4"
-        data-testid="sample-details"
-        data-onboarding-detail
-    >
-        <div class="h-full w-full space-y-6 rounded-[1vw] bg-card p-4">
-            <ImageDetails {sampleId} {collection}>
-                {#if children}
-                    {@render children()}
-                {/if}
-            </ImageDetails>
-        </div>
-    </div>
+    <SampleDetailsPageContainer data-testid="sample-details" data-onboarding-detail>
+        <ImageDetails {sampleId} {collection}>
+            {#if children}
+                {@render children()}
+            {/if}
+        </ImageDetails>
+    </SampleDetailsPageContainer>
 {/if}

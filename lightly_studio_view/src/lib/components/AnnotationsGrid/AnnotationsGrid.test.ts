@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom';
 import { type Writable } from 'svelte/store';
@@ -10,6 +10,8 @@ import {
     type AnnotationWithPayloadView,
     type ImageAnnotationView
 } from '$lib/api/lightly_studio_local';
+import { useTileFields } from '$lib/hooks';
+import { HISTORY_REQUEST } from '$lib/hooks/useReversibleActions';
 import AnnotationsGrid from './AnnotationsGrid.svelte';
 
 const SORT_BY: AnnotationEvaluationMetricSortExpr = {
@@ -22,7 +24,8 @@ const SORT_BY: AnnotationEvaluationMetricSortExpr = {
 const mocks = vi.hoisted(() => ({
     annotationsData: [] as AnnotationWithPayloadView[],
     sortedAnnotationsData: [] as AnnotationWithPayloadView[],
-    updateAnnotations: vi.fn(),
+    relabelAnnotations: vi.fn(),
+    selectAllAnnotationSnapshot: null as unknown as Writable<unknown>,
     updateAnnotationsRaw: vi.fn(),
     refresh: vi.fn(),
     isPendingStore: null as unknown as Writable<boolean>,
@@ -88,6 +91,7 @@ vi.mock('$lib/hooks/useGlobalStorage', async () => {
     mocks.isPendingStore = writable(false);
     mocks.pickedAnnotationIds = writable({});
     mocks.textEmbeddingStore = writable(undefined);
+    mocks.selectAllAnnotationSnapshot = writable(null);
     return {
         useGlobalStorage: vi.fn(() => ({
             getCollectionVersion: mocks.getCollectionVersion,
@@ -97,7 +101,8 @@ vi.mock('$lib/hooks/useGlobalStorage', async () => {
             textEmbedding: mocks.textEmbeddingStore,
             selectedSampleAnnotationCropIds: mocks.pickedAnnotationIds,
             toggleSampleAnnotationCropSelection: mocks.toggleSampleAnnotationCropSelection,
-            clearSelectedSampleAnnotationCrops: mocks.clearSelectedSampleAnnotationCrops
+            clearSelectedSampleAnnotationCrops: mocks.clearSelectedSampleAnnotationCrops,
+            getSelectAllAnnotationSnapshot: () => mocks.selectAllAnnotationSnapshot
         }))
     };
 });
@@ -106,7 +111,8 @@ vi.mock('$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations', async 
     const { writable } = await import('svelte/store');
     return {
         useAnnotationPlotSelection: vi.fn(() => ({
-            annotationPlotRegion: writable(null)
+            annotationPlotRegion: writable(null),
+            annotationPlotPickedSampleIds: writable([])
         }))
     };
 });
@@ -144,8 +150,13 @@ vi.mock('$lib/hooks/useAnnotationsInfinite/useAnnotationsInfinite', () => ({
             isFetchingNextPage: false,
             fetchNextPage: vi.fn()
         },
-        updateAnnotations: mocks.updateAnnotations,
-        refresh: mocks.refresh,
+        refresh: mocks.refresh
+    }))
+}));
+
+vi.mock('$lib/hooks/useBulkRelabelAnnotations/useBulkRelabelAnnotations', () => ({
+    useBulkRelabelAnnotations: vi.fn(() => ({
+        relabelAnnotations: mocks.relabelAnnotations,
         isPending: mocks.isPendingStore
     }))
 }));
@@ -251,6 +262,11 @@ describe('AnnotationsGrid', () => {
         mocks.hasEmbeddings = false;
         mocks.textEmbeddingStore.set(undefined);
         mocks.sortBy = null;
+        mocks.selectAllAnnotationSnapshot.set(null);
+        useTileFields().tileFields.set({});
+        mocks.relabelAnnotations.mockResolvedValue({
+            data: { previous_labels: [{ annotation_id: 'cls-1', label_name: 'cat' }] }
+        });
     });
 
     function renderWithSortSelection() {
@@ -284,6 +300,27 @@ describe('AnnotationsGrid', () => {
         expect(screen.getByTestId('mock-grid-scroll-reset-key')).not.toHaveTextContent('sort:');
     });
 
+    it('shows the class name chip on the tiles by default', () => {
+        mocks.annotationsData = [buildClassificationAnnotation('cls-1', 'cat')];
+
+        renderGrid();
+
+        expect(
+            within(screen.getByTestId('tile-field-chips')).getByTestId('tile-field-chip')
+        ).toHaveTextContent('cat');
+    });
+
+    it('keeps the class name chip when the images grid of the collection shows other fields', () => {
+        mocks.annotationsData = [buildClassificationAnnotation('cls-1', 'cat')];
+        useTileFields().tileFields.set({ 'col-1': ['filename'] });
+
+        renderGrid();
+
+        expect(
+            within(screen.getByTestId('tile-field-chips')).getByTestId('tile-field-chip')
+        ).toHaveTextContent('cat');
+    });
+
     it('renders two separate tiles for two classification annotations', () => {
         mocks.annotationsData = [
             buildClassificationAnnotation('cls-1', 'cat'),
@@ -309,36 +346,85 @@ describe('AnnotationsGrid', () => {
         expect(mocks.toggleSampleAnnotationCropSelection).toHaveBeenCalledWith('col-1', 'cls-1');
     });
 
-    it('calls updateAnnotations with the selected classification annotation on bulk relabel', async () => {
+    it('relabels every selected annotation, including ones not loaded', async () => {
         mocks.annotationsData = [buildClassificationAnnotation('cls-1')];
-        mocks.pickedAnnotationIds.set({ 'col-1': new Set(['cls-1']) });
+        mocks.pickedAnnotationIds.set({ 'col-1': new Set(['cls-1', 'not-loaded']) });
         mocks.isEditingModeStore.set(true);
 
         renderGrid();
 
-        const button = screen.getByTestId('mock-select-label');
-        await fireEvent.click(button);
+        await fireEvent.click(screen.getByTestId('mock-select-label'));
 
-        expect(mocks.updateAnnotations).toHaveBeenCalledWith([
-            expect.objectContaining({ annotation_id: 'cls-1', label_name: 'new-label' })
-        ]);
+        expect(mocks.relabelAnnotations).toHaveBeenCalledWith({
+            collectionId: 'col-1',
+            selectedIds: new Set(['cls-1', 'not-loaded']),
+            selectAllSnapshot: null,
+            labelName: 'new-label'
+        });
+        expect(mocks.clearSelectedSampleAnnotationCrops).toHaveBeenCalledWith('col-1');
     });
 
-    it('populates the undo stack after bulk relabel on a classification selection', async () => {
+    it('passes the annotation select-all snapshot to the relabel', async () => {
+        const snapshot = { filter: { filter_type: 'annotations' }, size: 2 };
+        mocks.selectAllAnnotationSnapshot.set(snapshot);
         mocks.annotationsData = [buildClassificationAnnotation('cls-1')];
-        mocks.pickedAnnotationIds.set({ 'col-1': new Set(['cls-1']) });
+        mocks.pickedAnnotationIds.set({ 'col-1': new Set(['cls-1', 'not-loaded']) });
         mocks.isEditingModeStore.set(true);
 
         renderGrid();
 
-        const button = screen.getByTestId('mock-select-label');
-        await fireEvent.click(button);
+        await fireEvent.click(screen.getByTestId('mock-select-label'));
+
+        expect(mocks.relabelAnnotations).toHaveBeenCalledWith(
+            expect.objectContaining({ selectAllSnapshot: snapshot })
+        );
+    });
+
+    it('undoes the relabel with the previous labels from the server', async () => {
+        mocks.relabelAnnotations.mockResolvedValue({
+            data: {
+                previous_labels: [
+                    { annotation_id: 'cls-1', label_name: 'cat' },
+                    { annotation_id: 'not-loaded', label_name: 'dog' }
+                ]
+            }
+        });
+        mocks.annotationsData = [buildClassificationAnnotation('cls-1')];
+        mocks.pickedAnnotationIds.set({ 'col-1': new Set(['cls-1', 'not-loaded']) });
+        mocks.isEditingModeStore.set(true);
+
+        renderGrid();
+
+        await fireEvent.click(screen.getByTestId('mock-select-label'));
 
         expect(mocks.addReversibleAction).toHaveBeenCalledWith(
             expect.objectContaining({
-                description: 'Undo label change for 1 annotation',
+                description: 'Change annotation class of 2 annotations',
                 groupId: 'annotation-label-change'
             })
         );
+        await mocks.addReversibleAction.mock.calls[0][0].execute();
+        expect(mocks.updateAnnotationsRaw).toHaveBeenCalledWith(
+            [
+                { annotation_id: 'cls-1', label_name: 'cat', collection_id: 'col-1' },
+                { annotation_id: 'not-loaded', label_name: 'dog', collection_id: 'col-1' }
+            ],
+            undefined,
+            HISTORY_REQUEST
+        );
+    });
+
+    it('keeps the selection and adds no undo when the relabel fails', async () => {
+        mocks.relabelAnnotations.mockResolvedValue({ error: { detail: 'Boom' } });
+        mocks.annotationsData = [buildClassificationAnnotation('cls-1')];
+        mocks.pickedAnnotationIds.set({ 'col-1': new Set(['cls-1']) });
+        mocks.isEditingModeStore.set(true);
+
+        renderGrid();
+
+        await fireEvent.click(screen.getByTestId('mock-select-label'));
+
+        expect(mocks.addReversibleAction).not.toHaveBeenCalled();
+        expect(mocks.clearSelectedSampleAnnotationCrops).not.toHaveBeenCalled();
     });
 });

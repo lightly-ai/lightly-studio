@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import {
     createSampleDetailsToolbarContext,
+    getActiveTool,
     isAssistedLabelingStatus,
     useSampleDetailsToolbarContext
 } from './SampleDetailsToolbar.svelte';
@@ -32,5 +33,13 @@ it('initializes and reuses toolbar state and applies tool settings', () => {
 
 it('tells the assisted labeling statuses apart', () => {
     expect(isAssistedLabelingStatus('smart-select')).toBe(true);
+    expect(isAssistedLabelingStatus('find-instances')).toBe(true);
     expect(isAssistedLabelingStatus('brush')).toBe(false);
+});
+
+it('the active tool is the tool that a Space pan interrupts, else the status', () => {
+    const context = createSampleDetailsToolbarContext();
+    expect(getActiveTool({ ...context, status: 'drag', panFrom: 'brush' })).toBe('brush');
+    expect(getActiveTool({ ...context, status: 'drag' })).toBeUndefined();
+    expect(getActiveTool({ ...context, status: 'slic' })).toBe('slic');
 });

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from typing import Any, NamedTuple
 from uuid import UUID
 
@@ -19,7 +19,7 @@ from lightly_studio.models.sample_embedding import (
     SampleEmbeddingCreate,
     SampleEmbeddingTable,
 )
-from lightly_studio.resolvers import embedding_model_resolver
+from lightly_studio.resolvers import embedding_model_resolver, embedding_plot_resolver
 from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
 from lightly_studio.utils import batching
 
@@ -46,6 +46,11 @@ class SampleProjectionRow(NamedTuple):
 def create(session: Session, sample_embedding: SampleEmbeddingCreate) -> SampleEmbeddingTable:
     """Create a new SampleEmbedding in the database."""
     db_sample_embedding = SampleEmbeddingTable.model_validate(sample_embedding)
+    embedding_plot_resolver.mark_dirty(
+        session=session,
+        sample_ids=[sample_embedding.sample_id],
+        embedding_model_id=sample_embedding.embedding_model_id,
+    )
     session.add(db_sample_embedding)
     session.commit()
     session.refresh(db_sample_embedding)
@@ -67,6 +72,13 @@ def create_many(
             transaction that the caller commits, so multiple calls stay atomic.
     """
     rows = [SampleEmbeddingTable.model_validate(e).model_dump() for e in sample_embeddings]
+    sample_ids_by_model: dict[UUID, list[UUID]] = {}
+    for embedding in sample_embeddings:
+        sample_ids_by_model.setdefault(embedding.embedding_model_id, []).append(embedding.sample_id)
+    for model_id, sample_ids in sample_ids_by_model.items():
+        embedding_plot_resolver.mark_dirty(
+            session=session, sample_ids=sample_ids, embedding_model_id=model_id
+        )
     db_insert.insert_ignoring_conflicts(session=session, table=SampleEmbeddingTable, rows=rows)
     if commit:
         session.commit()
@@ -128,6 +140,34 @@ def get_by_sample_ids(
     # Return embeddings in the same order as the input IDs
     embedding_map = {embedding.sample_id: embedding for embedding in results}
     return [embedding_map[id_] for id_ in sample_ids if id_ in embedding_map]
+
+
+def get_embedded_sample_ids(
+    session: Session,
+    sample_ids: Iterable[UUID],
+    embedding_model_id: UUID,
+) -> set[UUID]:
+    """Get the IDs of the given samples that have an embedding of the model.
+
+    Reads only the sample IDs, not the embedding vectors.
+
+    Args:
+        session: The database session.
+        sample_ids: Sample IDs to check.
+        embedding_model_id: The embedding model ID to filter by.
+
+    Returns:
+        The subset of ``sample_ids`` with an embedding of the model.
+    """
+    embedded_sample_ids: set[UUID] = set()
+    for batch in batching.batched(items=sample_ids):
+        statement = (
+            select(col(SampleEmbeddingTable.sample_id))
+            .where(col(SampleEmbeddingTable.sample_id).in_(batch))
+            .where(col(SampleEmbeddingTable.embedding_model_id) == embedding_model_id)
+        )
+        embedded_sample_ids.update(session.exec(statement).all())
+    return embedded_sample_ids
 
 
 def get_all_by_collection_id(

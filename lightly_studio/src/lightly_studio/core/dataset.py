@@ -2,27 +2,31 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
+import warnings
 from abc import ABC, abstractmethod
-from collections.abc import Iterator, Mapping
-from typing import Any, Generic
+from collections.abc import Iterator, Mapping, Sequence
+from typing import Any, Generic, Self, TypeVar
 from uuid import UUID
 
-from typing_extensions import Self, TypeVar
+import numpy as np
+from numpy.typing import ArrayLike
+from sqlmodel import Session
 
+from lightly_studio.analytics import tracking
+from lightly_studio.core import sample_writes
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.dataset_query.match_expression import MatchExpression
 from lightly_studio.core.dataset_query.order_by import OrderByExpression
 from lightly_studio.core.sample import Sample
 from lightly_studio.database import db_manager
-from lightly_studio.metadata import compute_similarity, compute_typicality
-from lightly_studio.models.collection import CollectionCreate, CollectionTable, SampleType
-from lightly_studio.resolvers import (
-    collection_embedding_model_resolver,
-    collection_resolver,
-    metadata_resolver,
-    tag_resolver,
+from lightly_studio.models.collection import (
+    CollectionCreate,
+    CollectionWithoutChildrenView,
+    SampleType,
 )
+from lightly_studio.transport import active_transport
 
 logger = logging.getLogger(__name__)
 
@@ -38,12 +42,20 @@ T = TypeVar("T", bound=Sample)
 class Dataset(Generic[T], ABC):
     """A LightlyStudio Dataset, a generic base for all dataset classes."""
 
-    def __init__(self, collection: CollectionTable) -> None:
+    def __init__(self, collection: CollectionWithoutChildrenView) -> None:
         """Initialize a LightlyStudio Dataset."""
         self._inner = collection
-        # TODO(Michal, 09/2025): Do not store the session. Instead, use the
-        # dataset object session.
-        self.session = db_manager.persistent_session()
+
+    @property
+    def session(self) -> Session:
+        """Deprecated: the database session of the Python API. Not supported in remote mode."""
+        warnings.warn(
+            "dataset.session is deprecated and will be removed in a future version. "
+            "Use the methods of the dataset, for example `dataset.query()`.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return db_manager.persistent_session()
 
     @staticmethod
     @abstractmethod
@@ -59,9 +71,24 @@ class Dataset(Generic[T], ABC):
         """Iterate over samples in the dataset."""
         return self.query().__iter__()
 
-    @abstractmethod
     def get_sample(self, sample_id: UUID) -> T:
-        """Get a single sample from the dataset by its ID."""
+        """Get a single sample from the dataset by its ID.
+
+        Args:
+            sample_id: The UUID of the sample to retrieve.
+
+        Returns:
+            A single sample object.
+
+        Raises:
+            IndexError: If no sample is found with the given sample_id.
+        """
+        records = active_transport.get_transport().samples.get_records(
+            sample_type=self.sample_type(), sample_ids=[sample_id], include=[]
+        )
+        if not records:
+            raise IndexError(f"No sample found for sample_id: {sample_id}")
+        return self.sample_class()(record=records[0])
 
     @property
     def collection_id(self) -> UUID:
@@ -84,9 +111,7 @@ class Dataset(Generic[T], ABC):
         Returns:
             A DatasetQuery instance for querying samples in this dataset.
         """
-        return DatasetQuery(
-            dataset=self._inner, session=self.session, sample_class=self.sample_class()
-        )
+        return DatasetQuery(dataset=self._inner, sample_class=self.sample_class())
 
     def match(self, match_expression: MatchExpression) -> DatasetQuery[T]:
         """Create a query on the dataset and store a field condition for filtering.
@@ -154,15 +179,9 @@ class Dataset(Generic[T], ABC):
                 The name of the metadata to store the typicality values in. If not give, the default
                 name "typicality" is used.
         """
-        embedding_model_id = collection_embedding_model_resolver.get_model_id_by_name(
-            session=self.session,
+        active_transport.get_transport().compute.compute_typicality(
             collection_id=self.collection_id,
             embedding_model_name=embedding_model_name,
-        )
-        compute_typicality.compute_typicality_metadata(
-            session=self.session,
-            collection_id=self.collection_id,
-            embedding_model_id=embedding_model_id,
             metadata_name=metadata_name,
         )
 
@@ -187,21 +206,10 @@ class Dataset(Generic[T], ABC):
         Returns:
             The name of the metadata storing the similarity values.
         """
-        embedding_model_id = collection_embedding_model_resolver.get_model_id_by_name(
-            session=self.session,
+        return active_transport.get_transport().compute.compute_similarity(
             collection_id=self.collection_id,
+            query_tag_name=query_tag_name,
             embedding_model_name=embedding_model_name,
-        )
-        query_tag = tag_resolver.get_by_name(
-            session=self.session, tag_name=query_tag_name, collection_id=self.collection_id
-        )
-        if query_tag is None:
-            raise ValueError("Query tag not found")
-        return compute_similarity.compute_similarity_metadata(
-            session=self.session,
-            key_collection_id=self.collection_id,
-            embedding_model_id=embedding_model_id,
-            query_tag_id=query_tag.tag_id,
             metadata_name=metadata_name,
         )
 
@@ -230,10 +238,91 @@ class Dataset(Generic[T], ABC):
             ])
             ```
         """
-        metadata_resolver.bulk_update_metadata(
-            session=self.session,
-            sample_metadata=sample_metadata,
+        active_transport.get_transport().metadata.update(sample_metadata=sample_metadata)
+
+    def add_embeddings(
+        self,
+        sample_ids: Sequence[UUID],
+        embeddings: ArrayLike,
+        embedding_model_name: str,
+    ) -> None:
+        """Add embeddings that you computed, for example with your own embedding model.
+
+        Use the embeddings in sampling and similarity with `embedding_model_name`, for example
+        `dataset.compute_typicality_metadata(embedding_model_name="my_model")`. The default
+        embedding model of the dataset does not change. A sample that already has an embedding
+        of the embedding model keeps it, and a warning gives the number of these samples. A
+        remote server gets the embeddings in parts. If a part fails, the parts before it stay
+        stored. A retry with the same arguments is safe, because those samples keep their
+        embeddings.
+
+        N is the number of samples and D is the dimension of the embeddings.
+
+        Args:
+            sample_ids: The N samples of the dataset, one for each row of `embeddings`.
+            embeddings: The embeddings of shape (N, D) as an array-like, for example a NumPy
+                array, a detached CPU tensor or a list of lists.
+            embedding_model_name: The name of the embedding model. If the dataset has no
+                embedding model with this name, it is created with the dimension of
+                `embeddings`. It must not be the name of an embedding model that an embedder
+                computes, for example a built-in model.
+
+        Raises:
+            ValueError: If `embeddings` is not a 2-D array of finite numbers with one row for
+                each sample, a row is a zero vector, a sample ID is not unique, a sample is not
+                in the dataset, an embedder computes the embedding model, or the embedding
+                model has a different dimension.
+
+        Example:
+            ```python
+            samples = list(dataset)
+            embeddings = np.array([my_model.embed(sample.file_path_abs) for sample in samples])
+            dataset.add_embeddings(
+                sample_ids=[sample.sample_id for sample in samples],
+                embeddings=embeddings,
+                embedding_model_name="my_model",
+            )
+            dataset.compute_typicality_metadata(embedding_model_name="my_model")
+            ```
+        """
+        active_transport.get_transport().embeddings.add(
+            collection_id=self.collection_id,
+            embedding_model_name=embedding_model_name,
+            sample_ids=sample_ids,
+            embeddings=np.asarray(embeddings),
         )
+        tracking.track(
+            event=tracking.EMBEDDINGS_ADDED,
+            properties={
+                "source": "sdk",
+                "sample_count": len(sample_ids),
+                "remote": active_transport.is_remote(),
+            },
+        )
+
+    @contextlib.contextmanager
+    def batch(self) -> Iterator[None]:
+        """Collect the sample writes in a `with` block and send them as bulk calls at the end.
+
+        Use it to change many samples with few requests:
+        ```python
+        with dataset.batch():
+            for sample in dataset:
+                sample.add_tag("reviewed")
+                sample.metadata["score"] = 0.5
+        ```
+
+        The block collects the writes of tags, metadata, captions, annotations and fields, for
+        example `sample.width = 640`, of all samples. If an exception leaves the outermost
+        block, the collected writes are not sent, but the samples can still show them. A nested
+        block joins the outer block. Reads in the block can return the data from before the
+        block. Other writes, for example `dataset.update_metadata` or `annotation.x = 10`, are
+        sent at once, before the collected writes. The bulk calls are not atomic: if one call
+        fails, the calls before it stay stored.
+        """
+        sample_writes.reset_single_write_count()
+        with sample_writes.batch(transport=active_transport.get_transport()):
+            yield
 
 
 class BaseSampleDataset(Dataset[T], ABC):
@@ -249,8 +338,7 @@ class BaseSampleDataset(Dataset[T], ABC):
         if name is None:
             name = DEFAULT_DATASET_NAME
 
-        collection = collection_resolver.create(
-            session=db_manager.persistent_session(),
+        collection = active_transport.get_transport().collections.create(
             collection=CollectionCreate(name=name, sample_type=cls.sample_type()),
         )
         return cls(collection=collection)
@@ -278,7 +366,7 @@ class BaseSampleDataset(Dataset[T], ABC):
 
 def load_root_collection(
     sample_type: SampleType, name: str | None = None
-) -> CollectionTable | None:
+) -> CollectionWithoutChildrenView | None:
     """Load an existing root collection.
 
     Args:
@@ -291,22 +379,14 @@ def load_root_collection(
     if name is None:
         name = DEFAULT_DATASET_NAME
 
-    # Search for root collections only using parent_collection_id=None
-    collection_id = collection_resolver.get_by_name(
-        session=db_manager.persistent_session(), name=name, parent_collection_id=None
+    collection = active_transport.get_transport().collections.get_by_name(
+        name=name, parent_collection_id=None
     )
-    if collection_id is None:
+    if collection is None:
         return None
-
-    # Root collection exists, verify the sample type matches.
-    collection = collection_resolver.get_by_id(
-        session=db_manager.persistent_session(), collection_id=collection_id
-    )
-    assert collection is not None
     if collection.sample_type != sample_type:
         raise ValueError(
             f"Dataset with name '{name}' already exists with sample type "
             f"'{collection.sample_type.value}', but '{sample_type.value}' was requested."
         )
-
     return collection

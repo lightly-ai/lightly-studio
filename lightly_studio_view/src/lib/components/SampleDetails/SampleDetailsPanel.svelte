@@ -1,15 +1,19 @@
 <script lang="ts">
     import { afterNavigate } from '$app/navigation';
     import { page } from '$app/state';
-    import { Card, CardContent, SampleDetailsSidePanel } from '$lib/components';
-    import { ImageAdjustments } from '$lib/components/ImageAdjustments';
+    import {
+        Card,
+        CardContent,
+        SampleDetailsSidePanel,
+        SidePanelToggleButton
+    } from '$lib/components';
+    import BreadcrumbHeaderActions from './BreadcrumbHeaderActions/BreadcrumbHeaderActions.svelte';
     import Separator from '$lib/components/ui/separator/separator.svelte';
     import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
     import { useHideAnnotations } from '$lib/hooks/useHideAnnotations';
-    import { useSettings } from '$lib/hooks/useSettings';
-    import { onMount, untrack, type Snippet } from 'svelte';
+    import { untrack, type Snippet } from 'svelte';
 
-    import { get } from 'svelte/store';
+    import { cn } from '$lib/utils/shadcn';
     import { getAnnotations } from '../SampleAnnotation/utils';
     import Spinner from '../Spinner/Spinner.svelte';
     import {
@@ -22,13 +26,17 @@
     import SampleDetailsSelectableBox from './SampleDetailsSelectableBox/SampleDetailsSelectableBox.svelte';
     import SampleDetailsImageContainer from './SampleDetailsImageContainer/SampleDetailsImageContainer.svelte';
     import { createAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+    import { DEFAULT_BRUSH_SIZE } from '$lib/contexts/brushSize';
     import {
         createSampleDetailsToolbarContext,
         isAssistedLabelingStatus,
         useSampleDetailsToolbarContext
     } from '$lib/contexts/SampleDetailsToolbar.svelte';
     import { useAnnotationSelection } from '$lib/hooks/useAnnotationSelection/useAnnotationSelection';
-    import { isOverlayTarget, isTextInputTarget } from '$lib/utils';
+    import { useAnnotationTarget, useDeleteAnnotationWithUndo } from '$lib/hooks';
+    import useAuth from '$lib/hooks/useAuth/useAuth';
+    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
+    import { isDeleteKey, isOverlayTarget, isTextInputTarget } from '$lib/utils';
 
     const {
         sampleId,
@@ -70,15 +78,14 @@
     const {
         toggleSampleSelection,
         clearReversibleActions,
-        lastAnnotationBrushSize,
-        imageBrightness,
-        imageContrast,
-        toggleSampleAnnotationCropSelection
+        lastAnnotationBrushDiameter,
+        toggleSampleAnnotationCropSelection,
+        isSampleDetailsSidePanelCollapsed,
+        openSampleDetailsSidePanel
     } = useGlobalStorage();
 
     const { handleKeyEvent } = useHideAnnotations();
-    const { settingsStore } = useSettings();
-    const { isEditingMode, lastAnnotationLabel, lastAnnotationSource } = useGlobalStorage();
+    const { isEditingMode } = useGlobalStorage();
 
     // Annotation details must use the first annotation from sample.annotations.
     // isOnAnnotationDetailsView is re-synced via $effect when the prop changes.
@@ -91,15 +98,34 @@
     $effect(() => {
         annotationLabelContext.isOnAnnotationDetailsView = isOnAnnotationDetailsView;
     });
+    // Locks apply to one sample. The panel stays mounted when the next sample is in the cache.
+    $effect(() => {
+        void sampleId;
+        annotationLabelContext.lockedAnnotationIds = new Set();
+    });
     createSampleDetailsToolbarContext();
 
-    const { context: sampleDetailsToolbarContext, setStatus } = useSampleDetailsToolbarContext();
+    const {
+        context: sampleDetailsToolbarContext,
+        setStatus,
+        setBrushSize
+    } = useSampleDetailsToolbarContext();
 
     const { selectAnnotation } = useAnnotationSelection();
+
+    const { user } = useAuth();
+    const canEdit = $derived(hasMinimumRole(user?.role, 'labeler'));
+    const { deleteWithUndo } = useDeleteAnnotationWithUndo(() => collectionId);
 
     let isPanModeEnabled = $state(false);
 
     let annotationsIdsToHide = $state<Set<string>>(new Set());
+    // Always mounted, also without the Annotations panel, so drawing is always guarded.
+    useAnnotationTarget({
+        getCollectionId: () => collectionId,
+        getAnnotations: () => sample?.annotations ?? [],
+        getHiddenIds: () => annotationsIdsToHide
+    });
     let previousAnnotationType: AnnotationType | null | undefined;
     // Handle keyboard events
     const handleKeyDownEvent = (event: KeyboardEvent) => {
@@ -107,8 +133,7 @@
         if (isTextInputTarget(event.target) || isOverlayTarget(event.target)) return;
 
         switch (event.key) {
-            // Check for escape key
-            case get(settingsStore).key_go_back:
+            case 'Escape':
                 if ($isEditingMode) {
                     if (
                         annotationLabelContext.annotationType ||
@@ -120,36 +145,78 @@
                     handleEscape();
                 }
                 break;
-            // Add spacebar handling for selection toggle
-            case ' ': // Space key
-                // Prevent default space behavior (like page scrolling)
-                event.preventDefault();
-                event.stopPropagation();
-
-                // Toggle selection based on context
-                if (!$isEditingMode) {
-                    if (isOnAnnotationDetailsView) {
-                        toggleSampleAnnotationCropSelection(
-                            collectionId,
-                            sample.annotations![0].sample_id
-                        );
-                    } else {
-                        toggleSampleSelection(sampleId, collectionId);
-                    }
-                } else {
-                    if (!isPanModeEnabled) {
-                        previousAnnotationType = annotationLabelContext.annotationType;
-                        sampleDetailsToolbarContext.panFrom = sampleDetailsToolbarContext.status;
-                        sampleDetailsToolbarContext.status = 'drag';
-                        annotationLabelContext.annotationType = null;
-                    }
-                    isPanModeEnabled = true;
-                }
+            case ' ':
+                handleSpaceKeyDown(event);
+                break;
+            case 'Delete':
+            case 'Backspace':
+                handleDeleteKeyDown(event);
                 break;
         }
 
         // Always pass to the hide annotations handler
         handleKeyEvent(event);
+    };
+
+    /** Delete works with the selection, Polygon or Drag tool. */
+    const isDeleteToolActive = $derived(
+        sampleDetailsToolbarContext.status === 'cursor' ||
+            sampleDetailsToolbarContext.status === 'polygon' ||
+            sampleDetailsToolbarContext.status === 'drag'
+    );
+    const canDeleteAnnotation = $derived(
+        $isEditingMode &&
+            canEdit &&
+            !annotationLabelContext.isOnAnnotationDetailsView &&
+            isDeleteToolActive
+    );
+
+    /** Delete or Backspace deletes the selected annotation while editing. */
+    const handleDeleteKeyDown = async (event: KeyboardEvent) => {
+        // The polygon edit layer used the key.
+        if (event.defaultPrevented) return;
+        if (!isDeleteKey(event) || !canDeleteAnnotation) return;
+        const annotationId = annotationLabelContext.annotationId;
+        const annotation = sample.annotations?.find((a) => a.sample_id === annotationId);
+        if (!annotation) return;
+
+        event.preventDefault();
+        const isDeleted = await deleteWithUndo(annotation, refetch);
+        if (isDeleted && annotationLabelContext.annotationId === annotationId) {
+            annotationLabelContext.annotationId = null;
+        }
+    };
+
+    /** Space toggles the selection, or starts pan mode while editing. */
+    const handleSpaceKeyDown = (event: KeyboardEvent) => {
+        // Opted-out buttons, such as the display adjustments trigger, open on Space natively.
+        if (
+            event.target instanceof HTMLElement &&
+            event.target.closest('[data-ignore-space-shortcut]')
+        )
+            return;
+
+        // Space would scroll the page.
+        event.preventDefault();
+        event.stopPropagation();
+
+        if ($isEditingMode) {
+            if (!isPanModeEnabled) {
+                previousAnnotationType = annotationLabelContext.annotationType;
+                sampleDetailsToolbarContext.panFrom = sampleDetailsToolbarContext.status;
+                sampleDetailsToolbarContext.status = 'drag';
+                annotationLabelContext.annotationType = null;
+            }
+            isPanModeEnabled = true;
+            return;
+        }
+
+        if (isOnAnnotationDetailsView) {
+            toggleSampleAnnotationCropSelection(collectionId, sample.annotations![0].sample_id);
+            return;
+        }
+
+        toggleSampleSelection(sampleId, collectionId);
     };
 
     const handleKeyUpEvent = (event: KeyboardEvent) => {
@@ -191,8 +258,7 @@
             return;
         selectAnnotation({
             annotationId,
-            annotations: sample.annotations ?? [],
-            collectionId
+            annotations: sample.annotations ?? []
         });
     };
 
@@ -209,15 +275,23 @@
         sampleDetailsToolbarContext.brush.mode === 'eraser' &&
             annotationType === AnnotationType.SEGMENTATION_MASK
     );
-    let brushRadius = $derived(
-        $lastAnnotationBrushSize[collectionId] ?? sampleDetailsToolbarContext.brush.size
-    );
+    // Restore the brush size saved for the collection, or the default when none is saved.
+    // Later saves must not re-run this.
+    $effect(() => {
+        const savedBrushSize = untrack(() => $lastAnnotationBrushDiameter)[collectionId];
+        setBrushSize(savedBrushSize ?? DEFAULT_BRUSH_SIZE);
+    });
 
     $effect(() => {
-        if (!isEditingMode) {
-            sampleDetailsToolbarContext.status = 'cursor';
-            sampleDetailsToolbarContext.brush.mode = 'brush';
-            annotationLabelContext.lastCreatedAnnotationId = undefined;
+        if ($isEditingMode) return;
+        setStatus('cursor');
+        sampleDetailsToolbarContext.brush.mode = 'brush';
+        annotationLabelContext.lastCreatedAnnotationId = undefined;
+        // A running pan would restore its tool on the Space release and open the next edit
+        // session with it.
+        if (untrack(() => isPanModeEnabled)) {
+            isPanModeEnabled = false;
+            sampleDetailsToolbarContext.panFrom = undefined;
         }
     });
 
@@ -236,9 +310,11 @@
         }
     });
 
-    onMount(() => {
-        annotationLabelContext.annotationLabel = $lastAnnotationLabel[collectionId];
-        annotationLabelContext.annotationSource = $lastAnnotationSource[collectionId];
+    // Auto-open the side panel when an annotation is created while collapsed.
+    $effect(() => {
+        if (annotationLabelContext.lastCreatedAnnotationId) {
+            openSampleDetailsSidePanel();
+        }
     });
 </script>
 
@@ -248,12 +324,10 @@
             {#if datasetCollection}
                 {@render breadcrumb({ collection: datasetCollection })}
             {/if}
-            {#if $isEditingMode}
-                <ImageAdjustments
-                    bind:brightness={$imageBrightness}
-                    bind:contrast={$imageContrast}
-                />
-            {/if}
+            <div class="flex items-center gap-1">
+                <BreadcrumbHeaderActions {collectionId} />
+                <SidePanelToggleButton />
+            </div>
         </div>
         <Separator class="bg-border-hard" />
 
@@ -285,7 +359,7 @@
                                     {isEraser}
                                     selectedAnnotationId={annotationLabelContext?.annotationId}
                                     annotationLabel={annotationLabelContext.annotationLabel}
-                                    {brushRadius}
+                                    brushSize={sampleDetailsToolbarContext.brush.size}
                                     {refetch}
                                     {annotationType}
                                     {toggleAnnotationSelection}
@@ -295,7 +369,12 @@
                     </CardContent>
                 </Card>
             </div>
-            <div class="relative w-[375px]">
+            <div
+                class={cn(
+                    'relative w-[375px]',
+                    $isSampleDetailsSidePanelCollapsed ? 'hidden' : 'flex'
+                )}
+            >
                 {#if sidePanelItem}
                     {@render sidePanelItem()}
                 {:else}
