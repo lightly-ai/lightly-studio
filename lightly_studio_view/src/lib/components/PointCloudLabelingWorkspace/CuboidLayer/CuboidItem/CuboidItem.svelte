@@ -5,6 +5,7 @@
     import { CuboidFaceResize } from '../CuboidFaceResize';
     import { useCuboidLayerContext } from '../cuboidLayerContext';
     import { highlightCuboidColor, resolveCuboidColor } from '../cuboidColors';
+    import { getSourceStyle } from '../../useSourceStyles';
     import { getCuboidEditModes, buildCuboidTransformPayload } from '../cuboidTransform';
     import type { createCuboidRenderItems } from '../cuboidRenderItems';
     /** Geometry and annotation metadata for one cuboid instance. */
@@ -20,6 +21,9 @@
     );
     const isSelected = $derived(layer.selectedAnnotationId === item.annotation.id);
     const isHovered = $derived(layer.hoveredAnnotationId === item.annotation.id);
+    const sourceStyle = $derived(
+        getSourceStyle(layer.sourceStyles, item.annotation.annotationSourceId)
+    );
     const editModes = $derived(
         getCuboidEditModes({
             tool: layer.activeTool,
@@ -76,6 +80,8 @@
         headingOrigin={showsResizeHandles ? item.raisedHeadingOrigin : item.headingOrigin}
         baseColor={base}
         edgeColor={highlightCuboidColor(base, isSelected, isHovered)}
+        lineStyle={sourceStyle.lineStyle}
+        opacity={sourceStyle.opacity}
         {isHovered}
         {isSelected}
         onhit={(id, vol) => {
