@@ -35,10 +35,12 @@
     const current = $derived(preview.variables?.signal === request.signal);
     const busy = $derived(current && preview.isPending);
 
+    let actions = $state<SamplingActions>();
+    const saveLocked = $derived(actions?.isSaveLocked() ?? false);
     const previewAction = $derived({ run: requestPreview, disabled: !valid || busy, busy });
 
     function requestPreview() {
-        if (!scope || !count || !valid || busy) return;
+        if (!scope || !count || !valid || busy || saveLocked) return;
         snapshot = undefined;
         preview.mutate({
             path: { collection_id: collectionId },
@@ -71,6 +73,7 @@
             type="number"
             min="1"
             max={available}
+            disabled={saveLocked}
             value={count ?? ''}
             oninput={({ currentTarget: input }) => {
                 editedCount = input.value ? input.valueAsNumber : undefined;
@@ -91,6 +94,6 @@
         <p role="alert">No images were selected. Check embedding coverage and try again.</p>
     {/if}
     {#key result}
-        <SamplingActions {result} {viewParams} preview={previewAction} />
+        <SamplingActions bind:this={actions} {result} {viewParams} preview={previewAction} />
     {/key}
 </section>

@@ -265,6 +265,10 @@ it('keeps a conflicting tag intact and retries a partial save on the newly creat
     await fireEvent.click(saveButton());
     await screen.findByText(/tag was created/i);
     expect(screen.getByLabelText('Result tag')).toBeDisabled();
+    expect(screen.getByRole('spinbutton')).toBeDisabled();
+    expect(preview()).toBeDisabled();
+    await fireEvent.click(preview());
+    expect(previewSampling).toHaveBeenCalledTimes(1);
     expect(loadTags).not.toHaveBeenCalled();
     await fireEvent.click(saveButton());
     await screen.findByText('Saved 2 images to Batch 1.');
@@ -284,6 +288,8 @@ it('keeps a conflicting tag intact and retries a partial save on the newly creat
     ]);
     expect(screen.getByLabelText('Result tag')).toBeEnabled();
     expect(saveButton()).toBeDisabled();
+    expect(screen.getByRole('spinbutton')).toBeEnabled();
+    expect(preview()).toBeEnabled();
 });
 
 it('discards the saved preview candidate when the user edits the requested count', async () => {

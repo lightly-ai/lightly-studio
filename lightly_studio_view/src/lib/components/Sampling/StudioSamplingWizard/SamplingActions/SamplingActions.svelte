@@ -23,7 +23,9 @@
     const matches = usePreviewMatchCount(snapshot, () => viewParams);
     let name = $state('');
     let submitting = $state(false);
-    const nameLocked = $derived(submitting || save.error instanceof TagAssignmentError);
+    export function isSaveLocked() {
+        return submitting || save.error instanceof TagAssignmentError;
+    }
     const tagName = $derived(name.trim());
     const submitted = $derived(save.variables === tagName);
     const canSave = $derived(result && tagName && !submitting && !(submitted && save.isSuccess));
@@ -47,12 +49,16 @@
         {/if}
         <label class="space-y-1 text-sm font-medium">
             Result tag
-            <Input bind:value={name} disabled={nameLocked} placeholder="New tag name" />
+            <Input bind:value={name} disabled={isSaveLocked()} placeholder="New tag name" />
         </label>
         <p class="text-sm text-muted-foreground">Save all {ids.length} previewed {quantity}.</p>
     {/if}
     <div class="grid grid-cols-2 gap-2">
-        <Button variant="outline" disabled={preview.disabled || submitting} onclick={preview.run}>
+        <Button
+            variant="outline"
+            disabled={preview.disabled || isSaveLocked()}
+            onclick={preview.run}
+        >
             {preview.busy ? 'Previewing…' : 'Preview'}
         </Button>
         <Button type="submit" disabled={!canSave}>{submitting ? 'Saving…' : 'Save tag'}</Button>
