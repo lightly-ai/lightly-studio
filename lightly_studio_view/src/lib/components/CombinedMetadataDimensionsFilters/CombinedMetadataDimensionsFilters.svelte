@@ -84,7 +84,10 @@
     let listElement = $state<HTMLElement>();
     keepFocusOnMove(
         () => listElement,
-        () => ordered.fields.map((field) => field.id)
+        () => ordered.fields.map((field) => field.id),
+        // Chrome focuses a clicked control. When the pointer leaves, keeping that row on screen
+        // would scroll the panel under the pointer.
+        () => !held.isReleasingByPointer
     );
     const hasActiveField = $derived(list.fields.some(isFieldActive));
 

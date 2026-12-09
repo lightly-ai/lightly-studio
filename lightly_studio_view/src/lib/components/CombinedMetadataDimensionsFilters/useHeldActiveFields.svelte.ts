@@ -1,6 +1,10 @@
+import { tick } from 'svelte';
+
 interface UseHeldActiveFieldsReturn {
     /** Whether the field counts as active for the order of the rows. */
     isActive: (id: string, active: boolean) => boolean;
+    /** Whether the order changes now because the pointer left the rows. */
+    readonly isReleasingByPointer: boolean;
     onpointerenter: () => void;
     onpointerleave: () => void;
     onkeydown: () => void;
@@ -16,6 +20,7 @@ export function useHeldActiveFields(getActiveIds: () => string[]): UseHeldActive
     let held = $state<Set<string>>();
     let pointerInside = false;
     let keyboardInside = false;
+    let releasingByPointer = false;
 
     const hold = () => {
         held ??= new Set(getActiveIds());
@@ -26,13 +31,21 @@ export function useHeldActiveFields(getActiveIds: () => string[]): UseHeldActive
 
     return {
         isActive: (id, active) => (held ? held.has(id) : active),
+        get isReleasingByPointer() {
+            return releasingByPointer;
+        },
         onpointerenter: () => {
             pointerInside = true;
             hold();
         },
         onpointerleave: () => {
             pointerInside = false;
+            releasingByPointer = true;
             release();
+            // `tick` resolves after the rows have moved.
+            void tick().then(() => {
+                releasingByPointer = false;
+            });
         },
         onkeydown: () => {
             keyboardInside = true;

@@ -3,6 +3,7 @@ interface Snapshot {
     row: HTMLElement | null;
     top: number;
     innerScroll: [HTMLElement, number][];
+    keepsRowOnScreen: boolean;
 }
 
 /**
@@ -12,11 +13,13 @@ interface Snapshot {
  * scroll positions inside the row. After the update it restores focus, scrolls the nearest
  * scrollable ancestor so the row is at the same screen position, and restores the inner
  * scroll positions. Moving a node in a keyed `{#each}` can blur it and reset its scroll.
- * Nothing happens while the order stays the same.
+ * Nothing happens while the order stays the same. While `getKeepsRowOnScreen()` is false, the
+ * ancestor does not scroll.
  */
 export function keepFocusOnMove(
     getContainer: () => HTMLElement | undefined,
-    getOrder: () => string[]
+    getOrder: () => string[],
+    getKeepsRowOnScreen: () => boolean = () => true
 ): void {
     let previousKey = getOrder().join('\0');
     let snapshot: Snapshot | undefined;
@@ -28,7 +31,7 @@ export function keepFocusOnMove(
         const active = document.activeElement;
         snapshot =
             moved && active instanceof HTMLElement && getContainer()?.contains(active)
-                ? takeSnapshot(active)
+                ? takeSnapshot(active, getKeepsRowOnScreen())
                 : undefined;
     });
 
@@ -39,13 +42,13 @@ export function keepFocusOnMove(
         if (!saved?.focused.isConnected) return;
         if (document.activeElement !== saved.focused) saved.focused.focus({ preventScroll: true });
         for (const [element, scrollTop] of saved.innerScroll) element.scrollTop = scrollTop;
-        if (!saved.row) return;
+        if (!saved.row || !saved.keepsRowOnScreen) return;
         const scroller = findScrollParent(saved.row);
         if (scroller) scroller.scrollTop += saved.row.getBoundingClientRect().top - saved.top;
     });
 }
 
-const takeSnapshot = (focused: HTMLElement): Snapshot => {
+const takeSnapshot = (focused: HTMLElement, keepsRowOnScreen: boolean): Snapshot => {
     const row = focused.closest<HTMLElement>('[data-field-id]');
     const inner = row ? [...row.querySelectorAll<HTMLElement>('*')] : [];
     return {
@@ -54,7 +57,8 @@ const takeSnapshot = (focused: HTMLElement): Snapshot => {
         top: row?.getBoundingClientRect().top ?? 0,
         innerScroll: inner
             .filter((element) => element.scrollTop > 0)
-            .map((element) => [element, element.scrollTop])
+            .map((element) => [element, element.scrollTop]),
+        keepsRowOnScreen
     };
 };
 

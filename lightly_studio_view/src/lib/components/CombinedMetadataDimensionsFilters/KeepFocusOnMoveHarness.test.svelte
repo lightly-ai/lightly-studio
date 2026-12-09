@@ -5,14 +5,21 @@
         order: string[];
         blurOnChange?: boolean;
         resetScrollOnChange?: boolean;
+        keepsRowOnScreen?: boolean;
     }
 
-    let { order, blurOnChange = false, resetScrollOnChange = false }: Props = $props();
+    let {
+        order,
+        blurOnChange = false,
+        resetScrollOnChange = false,
+        keepsRowOnScreen = true
+    }: Props = $props();
     let container = $state<HTMLElement>();
 
     keepFocusOnMove(
         () => container,
-        () => order
+        () => order,
+        () => keepsRowOnScreen
     );
 
     // Simulates the browser dropping focus and inner scroll when a node is moved.
