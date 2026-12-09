@@ -39,6 +39,14 @@
 
     const { image, refetch } = useImage(() => ({ sampleId }));
 
+    const toSampleHref = (targetSampleId: string) =>
+        routeHelpers.toSample({
+            sampleId: targetSampleId,
+            datasetId,
+            collectionType,
+            collectionId
+        });
+
     let sampleURL = $derived(getImageURLById(sampleId));
     const sampleImage = $derived(image.data as ImageView | undefined);
 </script>
@@ -59,7 +67,7 @@
     >
         {#if children}
             {@render children()}
-            <ExtensionSlot name="sample.details.navigation" props={{ sampleId }}>
+            <ExtensionSlot name="sample.details.navigation" props={{ sampleId, toSampleHref }}>
                 {#snippet children(hrefs?: NavigationHrefs)}
                     <SampleDetailsNavigation {hrefs} />
                 {/snippet}

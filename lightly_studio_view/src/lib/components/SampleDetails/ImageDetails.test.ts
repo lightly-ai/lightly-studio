@@ -4,11 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SlotRegistry } from '$lib/extensions';
 import type { Collection } from '$lib/services/types';
 import { registry } from '$lib/extensions/registry';
-import FakeSlotWrapper from '$lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
-import {
-    fakeSlotWrapper,
-    resetFakeSlotWrapper
-} from '$lib/extensions/ExtensionSlot/fakeSlotWrapper.svelte';
+import FakeSlotWrapper, {
+    resetFakeSlotWrapper,
+    setFakeSlotWrapper
+} from '$lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
 import ImageDetails from './ImageDetails.svelte';
 
 const { gotoMock } = vi.hoisted(() => ({ gotoMock: vi.fn() }));
@@ -67,7 +66,7 @@ describe('ImageDetails extension slots', () => {
 
     it('lets a registered breadcrumb component replace the breadcrumb', () => {
         registry['sample.details.breadcrumb'] = FakeSlotWrapper;
-        fakeSlotWrapper.rendersFallback = false;
+        setFakeSlotWrapper({ rendersFallback: false });
         render(ImageDetails, { props: defaultProps });
 
         expect(screen.getByTestId('fake-slot-wrapper')).toHaveTextContent('sample-1');
@@ -76,12 +75,16 @@ describe('ImageDetails extension slots', () => {
 
     it('sends previous and next to the hrefs of a registered navigation component', async () => {
         registry['sample.details.navigation'] = FakeSlotWrapper;
-        fakeSlotWrapper.hrefs = { previousHref: null, nextHref: '/other-next' };
+        setFakeSlotWrapper({ hrefs: { previousHref: null, nextHref: '/other-next' } });
         render(ImageDetails, { props: defaultProps });
 
         await fireEvent.click(screen.getByRole('button', { name: 'Next sample' }));
 
         expect(gotoMock).toHaveBeenCalledExactlyOnceWith('/other-next');
+        expect(screen.getByTestId('fake-slot-wrapper')).toHaveAttribute(
+            'data-target-href',
+            '/datasets/dataset-1/images/collection-1/images/target-sample'
+        );
         expect(screen.queryByRole('button', { name: 'Previous sample' })).not.toBeInTheDocument();
     });
 });
