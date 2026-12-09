@@ -6,6 +6,7 @@ import {
     createImagesInfiniteOptions,
     type ImagesInfiniteParams
 } from '$lib/hooks/useImagesInfinite';
+import { useInvalidateAnnotationGridQueries } from '$lib/hooks/useInvalidateAnnotationGridQueries';
 import StudioSamplingWizard from './SamplingWizardHarness.test.svelte';
 
 const {
@@ -40,6 +41,7 @@ vi.mock('$lib/hooks', () => ({
         setAllSelectedSampleIds,
         selectedSampleIdsByCollection
     }),
+    useInvalidateAnnotationGridQueries,
     useTags: () => ({ loadTags }),
     usePostHog: () => ({ trackEvent })
 }));
@@ -251,6 +253,46 @@ it('saves the completed preview after the view and grid selection change', async
     expect(loadTags).toHaveBeenCalledTimes(1);
     expect(previewSampling).toHaveBeenCalledTimes(1);
 });
+
+it.each(['loaded', 'pending'] as const)(
+    'refreshes a %s match count after saving the tag used by the current view',
+    async (initialCount) => {
+        const { rerender } = await previewTwo();
+        const tagName = 'Batch 1';
+        const tagged = new Set<string>();
+        readImages.mockImplementation(async ({ body }) => ({
+            data: { total_count: body.sample_ids.filter((id: string) => tagged.has(id)).length }
+        }));
+        const firstCount = Promise.withResolvers<{ data: { total_count: number } }>();
+        if (initialCount === 'pending') readImages.mockReturnValueOnce(firstCount.promise);
+        addSampleIdsToTagId.mockImplementation(async ({ body }) => {
+            for (const id of body.sample_ids) tagged.add(id);
+            return { data: true };
+        });
+        const viewParams: ImagesInfiniteParams = {
+            ...props.viewParams,
+            query_expr: {
+                match_expr: {
+                    type: 'tags_contains_expr',
+                    field: { table: 'image', name: 'tags' },
+                    tag_name: tagName
+                }
+            }
+        };
+        await rerender({ ...props, viewParams });
+        if (initialCount === 'loaded') {
+            await screen.findByText('0 of 2 previewed images match the current view.');
+        } else {
+            await waitFor(() => expect(readImages).toHaveBeenCalledTimes(1));
+        }
+        await nameTag(tagName);
+        await fireEvent.click(saveButton());
+        await screen.findByText('Saved 2 images to Batch 1.');
+        firstCount.resolve({ data: { total_count: 0 } });
+        await screen.findByText('2 of 2 previewed images match the current view.');
+        expect([...tagged]).toEqual(['a', 'b']);
+    }
+);
 
 it('keeps a conflicting tag intact and retries a partial save on the newly created tag', async () => {
     await previewTwo();

@@ -216,6 +216,7 @@ vi.mock('$lib/hooks', async () => ({
     })),
     usePostHog: vi.fn(() => ({ trackEvent: vi.fn() })),
     useFeatureFlags: vi.fn(() => ({ featureFlags: writable([]), ready: Promise.resolve() })),
+    useInvalidateAnnotationGridQueries: () => vi.fn(),
     useTrackSampleInspected: vi.fn(),
     useSeedAnnotationSourceFilter: vi.fn(),
     setAnnotationClasses: vi.fn(),
