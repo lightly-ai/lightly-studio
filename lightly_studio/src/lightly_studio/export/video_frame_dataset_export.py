@@ -192,7 +192,7 @@ def _export_frames_from_video(  # noqa: PLR0913
     zero_padding = len(str(total_frame_count))
     video_filename = Path(video_path).name
     # A path-derived token keeps output names unique when two videos share a basename.
-    video_token = _video_path_token(video_path)
+    video_token = _video_path_token(video_path=video_path)
     pil_format = _EXTENSION_TO_PIL_FORMAT[extension]
     exported_paths: list[str] = []
 

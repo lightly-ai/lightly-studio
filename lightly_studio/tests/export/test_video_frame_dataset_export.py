@@ -116,7 +116,9 @@ class TestVideoFrameDatasetExport:
         frames = dataset.frames()
         exported_paths = frames.export(frames.query()).to_image_files(output_dir=output_dir)
 
-        video_token = video_frame_dataset_export._video_path_token(str(tmp_path / "test_video.mp4"))
+        video_token = video_frame_dataset_export._video_path_token(
+            video_path=str(tmp_path / "test_video.mp4")
+        )
         expected_names = [f"test_video-{video_token}-{index}-mp4.png" for index in range(3)]
         assert exported_paths == [
             f"{output_dir}/{name}".replace("\\", "/") for name in expected_names
@@ -136,9 +138,9 @@ class TestVideoFrameDatasetExport:
         dataset = VideoDataset.create(name="test_video_dataset")
         for name in ("video_a", "video_b", "video_c"):
             video_path = tmp_path / f"{name}.mp4"
-            create_video_file(video_path, width=100, height=100, num_frames=3, fps=30)
+            create_video_file(output_path=video_path, width=100, height=100, num_frames=3, fps=30)
             create_video_with_frames(
-                session=dataset.session,
+                session=db_manager.persistent_session(),
                 collection_id=dataset.collection_id,
                 video=VideoStub(
                     path=str(video_path), width=100, height=100, duration_s=3 / 30.0, fps=30.0
@@ -150,7 +152,9 @@ class TestVideoFrameDatasetExport:
         exported_paths = frames.export(frames.query()).to_image_files(output_dir=output_dir)
 
         tokens = {
-            name: video_frame_dataset_export._video_path_token(str(tmp_path / f"{name}.mp4"))
+            name: video_frame_dataset_export._video_path_token(
+                video_path=str(tmp_path / f"{name}.mp4")
+            )
             for name in ("video_a", "video_b", "video_c")
         }
         expected_names = [
@@ -173,9 +177,9 @@ class TestVideoFrameDatasetExport:
         for subdir in ("dir_a", "dir_b"):
             video_path = tmp_path / subdir / "clip.mp4"
             video_path.parent.mkdir()
-            create_video_file(video_path, width=100, height=100, num_frames=2, fps=30)
+            create_video_file(output_path=video_path, width=100, height=100, num_frames=2, fps=30)
             create_video_with_frames(
-                session=dataset.session,
+                session=db_manager.persistent_session(),
                 collection_id=dataset.collection_id,
                 video=VideoStub(
                     path=str(video_path), width=100, height=100, duration_s=2 / 30.0, fps=30.0
@@ -202,7 +206,9 @@ class TestVideoFrameDatasetExport:
         query = frames.query().match(VideoFrameSampleField.frame_number == 0)
         exported_paths = frames.export(query).to_image_files(output_dir=output_dir)
 
-        video_token = video_frame_dataset_export._video_path_token(str(tmp_path / "test_video.mp4"))
+        video_token = video_frame_dataset_export._video_path_token(
+            video_path=str(tmp_path / "test_video.mp4")
+        )
         assert exported_paths == [
             f"{output_dir}/test_video-{video_token}-0-mp4.png".replace("\\", "/")
         ]
@@ -298,9 +304,9 @@ def test_video_frame_filename() -> None:
 
 
 def test_video_path_token__is_stable_and_path_specific() -> None:
-    token = video_frame_dataset_export._video_path_token
-    assert token("/a/clip.mp4") == token("/a/clip.mp4")
-    assert token("/a/clip.mp4") != token("/b/clip.mp4")
+    token_a = video_frame_dataset_export._video_path_token(video_path="/a/clip.mp4")
+    assert token_a == video_frame_dataset_export._video_path_token(video_path="/a/clip.mp4")
+    assert token_a != video_frame_dataset_export._video_path_token(video_path="/b/clip.mp4")
 
 
 def test_frame_to_pil_image__applies_rotation(mocker: MockerFixture) -> None:
