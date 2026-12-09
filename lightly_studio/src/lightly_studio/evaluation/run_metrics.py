@@ -7,6 +7,7 @@ from uuid import UUID
 
 from sqlmodel import Session
 
+from lightly_studio.errors import EvaluationTaskTypeNotSupportedError
 from lightly_studio.evaluation import aggregate_metrics, average_precision, object_detection_metric
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable, AnnotationType
 from lightly_studio.models.evaluation_metrics import EvaluationMetrics
@@ -36,7 +37,8 @@ def compute_run_metrics(session: Session, evaluation_run: EvaluationRunTable) ->
         The aggregate metrics for the run.
 
     Raises:
-        NotImplementedError: If the run's task type has no confusion matrix.
+        EvaluationTaskTypeNotSupportedError: If the run's task type has no confusion matrix. It
+            is a NotImplementedError.
     """
     metrics = _confusion_metrics(session=session, evaluation_run=evaluation_run, tag_id=None)
     if evaluation_run.task_type != EvaluationTaskType.OBJECT_DETECTION:
@@ -69,7 +71,8 @@ def compute_slice_metrics(
         The aggregate metrics of the run on the tagged images.
 
     Raises:
-        NotImplementedError: If the run's task type has no confusion matrix.
+        EvaluationTaskTypeNotSupportedError: If the run's task type has no confusion matrix. It
+            is a NotImplementedError.
     """
     metrics = _confusion_metrics(session=session, evaluation_run=evaluation_run, tag_id=tag_id)
     if not _has_average_precision(evaluation_run=evaluation_run):
@@ -104,7 +107,7 @@ def _confusion_metrics(
     if not evaluation_annotation_metric_resolver.supports_confusion_matrix(
         evaluation_run.task_type
     ):
-        raise NotImplementedError(
+        raise EvaluationTaskTypeNotSupportedError(
             f"Evaluation task type {evaluation_run.task_type.value!r} has no confusion matrix."
         )
     matrix = evaluation_annotation_metric_resolver.get_confusion_matrix(

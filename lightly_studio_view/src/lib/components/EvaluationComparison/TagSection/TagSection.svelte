@@ -39,9 +39,9 @@
             <Tabs.Root value={activeMetric} onValueChange={(value) => (selectedMetric = value)}>
                 <Tabs.List>
                     {#each metrics as metric (metric)}
-                        <Tabs.Trigger value={metric}
-                            >{LEADERBOARD_METRIC_LABELS[metric]}</Tabs.Trigger
-                        >
+                        <Tabs.Trigger value={metric}>
+                            {LEADERBOARD_METRIC_LABELS[metric]}
+                        </Tabs.Trigger>
                     {/each}
                 </Tabs.List>
             </Tabs.Root>

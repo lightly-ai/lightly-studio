@@ -72,9 +72,9 @@
         <Tabs.Root value={view} onValueChange={selectView}>
             <Tabs.List>
                 {#each PER_CLASS_VIEWS as viewOption (viewOption)}
-                    <Tabs.Trigger value={viewOption}
-                        >{PER_CLASS_VIEW_LABELS[viewOption]}</Tabs.Trigger
-                    >
+                    <Tabs.Trigger value={viewOption}>
+                        {PER_CLASS_VIEW_LABELS[viewOption]}
+                    </Tabs.Trigger>
                 {/each}
             </Tabs.List>
         </Tabs.Root>

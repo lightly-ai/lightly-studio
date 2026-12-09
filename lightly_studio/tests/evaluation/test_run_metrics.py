@@ -5,6 +5,7 @@ from uuid import UUID
 import pytest
 from sqlmodel import Session
 
+from lightly_studio.errors import EvaluationTaskTypeNotSupportedError
 from lightly_studio.evaluation import run_metrics
 from lightly_studio.evaluation.image_dataset_evaluate import ObjectDetectionEvaluationConfig
 from lightly_studio.models.annotation.annotation_base import AnnotationType
@@ -81,7 +82,7 @@ def test_compute_run_metrics__instance_segmentation(db_session: Session) -> None
 def test_compute_run_metrics__semantic_segmentation_raises(db_session: Session) -> None:
     run, _ = _create_run(session=db_session, task_type=EvaluationTaskType.SEMANTIC_SEGMENTATION)
 
-    with pytest.raises(NotImplementedError, match="semantic_segmentation"):
+    with pytest.raises(EvaluationTaskTypeNotSupportedError, match="semantic_segmentation"):
         run_metrics.compute_run_metrics(session=db_session, evaluation_run=run)
 
 

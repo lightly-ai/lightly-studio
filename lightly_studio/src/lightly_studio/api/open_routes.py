@@ -76,6 +76,7 @@ OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/collections/{video_frame_collection_id}/frame/{sample_id}"),
         ("GET", "/api/datasets/{dataset_id}/evaluation/metrics/sample/info"),
         ("GET", "/api/datasets/{dataset_id}/evaluation/runs"),
+        ("GET", "/api/datasets/{dataset_id}/evaluation/runs/metrics"),
         ("GET", "/api/datasets/{dataset_id}/evaluation/runs/{evaluation_run_id}/confusion-matrix"),
         ("GET", "/api/datasets/{dataset_id}/tracks"),
         ("GET", "/api/features"),

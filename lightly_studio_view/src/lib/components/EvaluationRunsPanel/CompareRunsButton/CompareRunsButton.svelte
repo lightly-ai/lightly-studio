@@ -25,5 +25,7 @@
         title: selectionProblem ? SELECTION_PROBLEM_MESSAGES[selectionProblem] : undefined,
         onclick: () => onCompare(selectedRuns.map((run) => run.id)),
         'data-testid': 'compare-evaluation-runs-button'
-    }}>Compare ({selectedRuns.length})</Button
+    }}
 >
+    Compare ({selectedRuns.length})
+</Button>

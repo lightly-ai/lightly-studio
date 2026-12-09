@@ -36,8 +36,9 @@
         <tr class="border-b text-left text-muted-foreground">
             <th class="py-2 pr-4 font-medium">Run</th>
             {#each columns as column (column)}
-                <th class="px-3 py-2 text-right font-medium">{LEADERBOARD_METRIC_LABELS[column]}</th
-                >
+                <th class="px-3 py-2 text-right font-medium">
+                    {LEADERBOARD_METRIC_LABELS[column]}
+                </th>
             {/each}
         </tr>
     </thead>
