@@ -202,6 +202,7 @@
                 onPick={sourcePicker && isPickableSource(group.sourceId, annotationSources)
                     ? () => sourcePicker.onPick(group.sourceName)
                     : undefined}
+                showStyleButton={isPickableSource(group.sourceId, annotationSources)}
                 isHidden={isSourceHidden(group.sourceId)}
                 onToggleVisibility={onToggleSourceVisibility
                     ? () => onToggleSourceVisibility(group.sourceId)

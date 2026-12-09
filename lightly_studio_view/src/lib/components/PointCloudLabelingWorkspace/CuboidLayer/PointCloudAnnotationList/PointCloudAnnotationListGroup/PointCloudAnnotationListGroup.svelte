@@ -9,6 +9,7 @@
     import { slide } from 'svelte/transition';
     import type { Snippet } from 'svelte';
     import AnnotationVisibilityButton from '../AnnotationVisibilityButton';
+    import SourceStyleButton from '../SourceStyleButton';
 
     interface Props {
         /** Display name of the annotation source group. */
@@ -29,6 +30,8 @@
         needsPick?: boolean;
         /** Picks this source for new cuboids. Without it, the group has no radio. */
         onPick?: () => void;
+        /** Whether the group shows the button that edits the line style and opacity of the source. */
+        showStyleButton?: boolean;
     }
 
     let {
@@ -40,7 +43,8 @@
         children,
         isTarget = false,
         needsPick = false,
-        onPick
+        onPick,
+        showStyleButton = false
     }: Props = $props();
 
     let open = $state(true);
@@ -71,6 +75,9 @@
                 />
             </div>
         </CollapsibleTrigger>
+        {#if showStyleButton}
+            <SourceStyleButton sourceName={name} />
+        {/if}
         {#if onToggleVisibility}
             <AnnotationVisibilityButton noun="source" {isHidden} onToggle={onToggleVisibility} />
         {/if}
