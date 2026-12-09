@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { WrapSlotComponentProps } from '$lib/extensions/slots';
+    import type { WrapSlotComponentProps } from '$lib/extensions';
     import { fakeSlotWrapper } from './fakeSlotWrapper.svelte';
 
     const { sampleId, fallback }: WrapSlotComponentProps<'sample.details.navigation'> = $props();

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { SlotProps } from '$lib/extensions/slots';
+    import type { SlotProps } from '$lib/extensions';
 
     const { sampleId }: SlotProps['sample.details.side-panel'] = $props();
 </script>
