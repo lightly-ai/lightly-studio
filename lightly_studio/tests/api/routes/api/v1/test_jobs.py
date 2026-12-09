@@ -46,6 +46,7 @@ def test_v1_read_job(
         "progress_total": 2,
         "result": {"count": 2},
         "error": None,
+        "invalid_input": False,
     }
 
 

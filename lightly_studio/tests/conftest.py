@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import time
 from collections.abc import Callable, Generator, Sequence
 from typing import Any
 from uuid import UUID
@@ -591,7 +592,7 @@ def connect_transport(
 
 @pytest.fixture(params=["local", "remote"])
 def both_transports(
-    request: pytest.FixtureRequest, persistent_session: Session
+    request: pytest.FixtureRequest, persistent_session: Session, mocker: MockerFixture
 ) -> Generator[None, None, None]:
     """Run the test in the default local configuration and with `HttpTransport`.
 
@@ -603,8 +604,14 @@ def both_transports(
         if request.node.get_closest_marker("local_only"):
             pytest.skip("The test checks the local transport.")
         _xfail_remote_unsupported(request=request)
-        # Only the app gets the session, so a client access to the local database still fails.
+        # Only the app gets the session dependency, so a client `persistent_session()` still fails.
         app.dependency_overrides[db_manager._session_dependency] = lambda: persistent_session
+        # A route that opens its own sessions gets the same session.
+        mocker.patch.object(
+            db_manager, "session", return_value=contextlib.nullcontext(persistent_session)
+        )
+        # `Job.wait` polls the job state each second.
+        mocker.patch.object(time, "sleep")
         active_transport.set_transport(transport=HttpTransport(client=TestClient(app)))
     yield
     active_transport.set_transport(transport=None)

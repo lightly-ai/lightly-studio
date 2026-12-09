@@ -44,6 +44,7 @@
     const {
         tags,
         nSamplesToSelect,
+        availability,
         percentageToSelect,
         updateAbsolute,
         updatePercentage,
@@ -212,14 +213,16 @@
                                     Number of Samples
                                 </Label>
                                 <FieldTooltip
-                                    content="How many samples will be written to the output tag. Cannot exceed the number of samples matching the current filters."
+                                    content="Number of additional samples to select from the current filters. The result also includes all samples in the preselected tag."
                                 />
                             </div>
                             <SampleCountInput
                                 count={$nSamplesToSelect}
                                 percentage={$percentageToSelect}
                                 onCountChange={updateAbsolute}
-                                onPercentageChange={updatePercentage}
+                                onPercentageChange={$availability.count === null
+                                    ? undefined
+                                    : updatePercentage}
                             />
                         </div>
 
@@ -240,9 +243,10 @@
                             />
                         </div>
 
-                        <!-- TODO: Validate the preselected tag against the active filters before allowing submission. -->
                         <PreselectedTagField
                             tags={$tags}
+                            status={$availability.status}
+                            available={$notEnoughSamples ? null : $availability.count}
                             value={$preselectedTagId}
                             onValueChange={(value) => preselectedTagId.set(value)}
                         />
@@ -261,7 +265,7 @@
                                 class="text-sm text-destructive-text"
                                 data-testid="sampling-dialog-not-enough-samples-warning"
                             >
-                                Only {$filteredSampleCount} samples are available, but
+                                Only {$availability.count} samples are available, but
                                 {$nSamplesToSelect} were requested.
                             </p>
                         {/if}
@@ -295,7 +299,8 @@
                         disabledReason={$createButtonTooltip}
                         buttonProps={{
                             type: 'submit',
-                            disabled: $notEnoughSamples || $noSamples,
+                            disabled:
+                                $notEnoughSamples || $noSamples || $availability.count === null,
                             'data-testid': 'sampling-dialog-submit'
                         }}
                     >

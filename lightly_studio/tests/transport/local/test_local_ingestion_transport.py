@@ -10,6 +10,7 @@ from pytest_mock import MockerFixture
 from lightly_studio.core.file_outcome_report import FileOutcome
 from lightly_studio.core.group.group_dataset import GroupDataset
 from lightly_studio.core.image.create_image import CreateImage
+from lightly_studio.core.mcap import matching
 from lightly_studio.core.mcap.mcap_dataset import McapDataset
 from lightly_studio.database import db_manager
 from lightly_studio.embed import embed_samples
@@ -228,7 +229,7 @@ class TestLocalIngestionTransport:
             path=str(tmp_path),
             sync_component=POINT_CLOUD_COMPONENT,
             components=COMPONENTS,
-            max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+            sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
             limit=None,
             reference_frame_ids=None,
             embed=False,

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -12,8 +12,9 @@ from numpy.typing import NDArray
 from sqlmodel import Session
 from tqdm import tqdm
 
+from lightly_studio.database import db_manager
 from lightly_studio.embed import embedder_registry, embedding_validation
-from lightly_studio.errors import NotFoundError
+from lightly_studio.errors import EmbeddingModelNotFoundError, NotFoundError
 from lightly_studio.models.embedding_model import EmbeddingModelCreate, EmbeddingModelTable
 from lightly_studio.models.sample_embedding import SampleEmbeddingCreate
 from lightly_studio.resolvers import (
@@ -31,6 +32,8 @@ logger = logging.getLogger(__name__)
 # round-trips but higher peak memory. 1024 balances the two.
 EMBEDDING_INSERTION_BATCH_SIZE = 1024
 _MAX_SAMPLE_IDS_IN_ERROR = 5
+# Number of embeddings read per database round-trip. It limits the memory of a streamed read.
+EMBEDDING_READ_BATCH_SIZE = 1024
 
 
 def store_embeddings(
@@ -149,6 +152,101 @@ def add_embeddings(
     except Exception:
         session.rollback()
         raise
+
+
+def get_embedding_model(
+    session: Session, collection_id: UUID, embedding_model_name: str | None
+) -> EmbeddingModelTable:
+    """Get an embedding model of a collection by name. None gets the default model.
+
+    Raises:
+        EmbeddingModelNotFoundError: If the collection has no such embedding model.
+    """
+    embedding_model_id = collection_embedding_model_resolver.get_model_id_by_name(
+        session=session, collection_id=collection_id, embedding_model_name=embedding_model_name
+    )
+    embedding_model = embedding_model_resolver.get_by_id(
+        session=session, embedding_model_id=embedding_model_id
+    )
+    if embedding_model is None:
+        raise EmbeddingModelNotFoundError(f"Embedding model {embedding_model_id} not found.")
+    return embedding_model
+
+
+def get_embeddings(
+    session: Session,
+    collection_id: UUID,
+    embedding_model_name: str | None,
+    sample_ids: Sequence[UUID],
+) -> tuple[list[UUID], NDArray[np.float32]]:
+    """Get the embeddings of samples, in the order of `sample_ids`.
+
+    N is the number of samples with an embedding of the model and D is the dimension of the
+    model. A sample without an embedding of the model is left out. If no sample has one, the
+    shape is (0, D). The collection selects the model. The function does not check that the
+    samples are in the collection.
+
+    Returns:
+        The N sample IDs and their embeddings, a float32 array of shape (N, D).
+
+    Raises:
+        EmbeddingModelNotFoundError: If the collection has no such embedding model.
+        ValueError: If a stored embedding does not have the dimension of the model.
+    """
+    embedding_model = get_embedding_model(
+        session=session, collection_id=collection_id, embedding_model_name=embedding_model_name
+    )
+    rows = sample_embedding_resolver.get_by_sample_ids(
+        session=session,
+        sample_ids=list(sample_ids),
+        embedding_model_id=embedding_model.embedding_model_id,
+    )
+    if any(len(row.embedding) != embedding_model.embedding_dimension for row in rows):
+        raise ValueError(
+            f"A stored embedding of the embedding model '{embedding_model.name}' does not have "
+            f"the dimension {embedding_model.embedding_dimension} of the model."
+        )
+    embeddings = np.array([row.embedding for row in rows], dtype=np.float32)
+    return (
+        [row.sample_id for row in rows],
+        embeddings.reshape(len(rows), embedding_model.embedding_dimension),
+    )
+
+
+def iter_embeddings(
+    embedding_model_id: UUID,
+    embedding_model_name: str,
+    embedding_dimension: int,
+    sample_ids: Sequence[UUID],
+) -> Iterator[tuple[list[UUID], NDArray[np.float32]]]:
+    """Read the embeddings of samples from the database in batches, in the order of `sample_ids`.
+
+    Each batch reads in its own short session, closed before the batch is yielded, so a slow
+    consumer holds no database connection.
+
+    Each batch has N sample IDs and their embeddings of shape (N, D), D is
+    `embedding_dimension`. A batch is never empty. A sample without an embedding of the model is
+    left out.
+
+    Raises:
+        ValueError: If a stored embedding does not have the dimension of the model.
+    """
+    for batch in batching.batched(items=sample_ids, batch_size=EMBEDDING_READ_BATCH_SIZE):
+        with db_manager.session() as session:
+            rows = sample_embedding_resolver.get_by_sample_ids(
+                session=session, sample_ids=batch, embedding_model_id=embedding_model_id
+            )
+        if not rows:
+            continue
+        if any(len(row.embedding) != embedding_dimension for row in rows):
+            raise ValueError(
+                f"A stored embedding of the embedding model '{embedding_model_name}' does not "
+                f"have the dimension {embedding_dimension} of the model."
+            )
+        yield (
+            [row.sample_id for row in rows],
+            np.array([row.embedding for row in rows], dtype=np.float32),
+        )
 
 
 def _check_dimension(session: Session, model_id: UUID, embeddings: NDArray[np.float32]) -> None:

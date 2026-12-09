@@ -57,9 +57,9 @@ def update_parent_track(
     if track is None:
         raise NotFoundError(f"Track {track_id} not found.")
 
-    # Re-fetch the enriched view so the response includes the class name.
-    tracks = object_track_resolver.get_all_with_class_name_by_dataset_id(
-        session=session,
-        dataset_id=dataset_id,
+    track_view = object_track_resolver.get_with_class_name_by_id(
+        session=session, object_track_id=track.object_track_id
     )
-    return next(t for t in tracks if t.object_track_id == track.object_track_id)
+    if track_view is None:
+        raise NotFoundError(f"Track {track_id} not found.")
+    return track_view

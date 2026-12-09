@@ -5,12 +5,31 @@ class NotFoundError(Exception):
     """Exception signaling that a requested resource has not been found."""
 
 
-class TagNotFoundError(Exception):
-    """Exception signaling that a tag has not been found."""
+class TagNotFoundError(ValueError):
+    """Exception signaling that a tag has not been found. It is a ValueError."""
 
 
 class EmbeddingModelNotFoundError(ValueError):
     """Exception signaling that an embedding model of a collection has not been found."""
+
+
+class CollectionMismatchError(ValueError):
+    """Exception signaling that a request body is for another collection than the path.
+
+    It is a ValueError, so the ValueError handler of the routes gives status 400.
+    """
+
+
+class EvaluationNotFoundError(NotFoundError, ValueError):
+    """Exception signaling that a collection or an evaluation run of an evaluation does not exist.
+
+    The NotFoundError handler of the routes gives status 404. It is also a ValueError, the error
+    of the Python API for this case.
+    """
+
+
+class EvaluationTaskTypeNotSupportedError(NotImplementedError):
+    """Exception signaling that the task type of an evaluation run does not support a read."""
 
 
 class QueryExprError(Exception):
@@ -35,3 +54,7 @@ class UnauthenticatedError(Exception):
 
 class ForbiddenError(Exception):
     """The user of the request may not do the requested operation."""
+
+
+class SamplingFilterError(ValueError):
+    """Sampling does not support this collection or filter type."""

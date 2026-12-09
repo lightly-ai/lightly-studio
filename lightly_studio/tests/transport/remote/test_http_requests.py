@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import json
 import time
 from collections.abc import Sequence
@@ -9,6 +10,24 @@ import pytest
 from pytest_mock import MockerFixture, MockType
 
 from lightly_studio.transport.remote import http_requests
+
+
+class TestResponseBody:
+    def test_readinto__across_chunks(self) -> None:
+        response = httpx.Response(status_code=200, content=iter([b"abc", b"", b"defg"]))
+        body = http_requests.ResponseBody(response=response)
+        buffer = bytearray(2)
+
+        sizes = [body.readinto(buffer) for _ in range(5)]
+
+        assert sizes == [2, 1, 2, 2, 0]
+
+    def test_readinto__buffered_reader(self) -> None:
+        response = httpx.Response(status_code=200, content=iter([b"abc", b"defg"]))
+
+        content = io.BufferedReader(http_requests.ResponseBody(response=response))
+
+        assert content.read() == b"abcdefg"
 
 
 def test_get() -> None:
@@ -68,6 +87,15 @@ def test_post__rejected__raises(status_code: int, body: object, message: str) ->
     client = _client(status_code=status_code, body=body)
 
     with pytest.raises(ValueError, match=message):
+        http_requests.post(client=client, path="/x", body={})
+
+
+def test_post__not_implemented__raises() -> None:
+    client = _client(
+        status_code=httpx.codes.NOT_IMPLEMENTED, body={"error": "No confusion matrix."}
+    )
+
+    with pytest.raises(NotImplementedError, match=r"^No confusion matrix\.$"):
         http_requests.post(client=client, path="/x", body={})
 
 
@@ -185,6 +213,29 @@ def test_stream__retries(
         assert response.read() == b"a"
     assert len(sent) == 2
     mock_sleep.assert_called_once_with(wait_seconds)
+
+
+def test_post_stream() -> None:
+    sent: list[httpx.Request] = []
+    client = _client(status_code=200, body=b"\x00\x01", sent=sent)
+
+    with http_requests.post_stream(
+        client=client, path="/collections/1/embeddings:query", body={"limit": 2}
+    ) as response:
+        assert response.read() == b"\x00\x01"
+    assert sent[0].method == "POST"
+    assert sent[0].url.path == "/api/v1/collections/1/embeddings:query"
+    assert json.loads(sent[0].content) == {"limit": 2}
+
+
+def test_post_stream__rejected__raises() -> None:
+    client = _client(status_code=400, body={"error": "bad model"})
+
+    with (
+        pytest.raises(ValueError, match="bad model"),
+        http_requests.post_stream(client=client, path="/x", body={}),
+    ):
+        pass
 
 
 @pytest.mark.parametrize(

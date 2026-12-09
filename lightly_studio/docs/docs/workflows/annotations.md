@@ -33,6 +33,27 @@ Annotations are shown in sample detail view and in the annotation-focused views.
   ></iframe>
 </div>
 
+### Draw and Edit Polygons
+
+In sample detail view, click `Edit Annotations` and select the Polygon tool (`P`):
+
+- Click or drag to place vertices.
+- Press Backspace to remove the last vertex, or Escape to cancel.
+- Press Enter or click the first vertex to close the polygon.
+- Hold Shift and draw on a selected polygon to add a part to it.
+
+To edit a polygon, select it:
+
+- Drag a vertex to move it. Drag the fill to move the whole polygon, or click a part to select
+  it and then drag that part.
+- Click an edge to add a vertex.
+- Select a vertex or a part and press Delete or Backspace to delete it. Without a selected vertex or
+  part, the key deletes the whole polygon.
+
+<video autoplay loop muted playsinline controls style="width: 100%;">
+  <source src="https://storage.googleapis.com/lightly-public/studio/docs/polygon_editing_v1.5.0.mp4" type="video/mp4">
+</video>
+
 ## Manage Annotation Classes
 
 To add, rename, recolor, or delete the annotation classes of a dataset, open `Menu` > `Settings` >

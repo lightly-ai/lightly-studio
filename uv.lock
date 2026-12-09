@@ -2365,7 +2365,7 @@ wheels = [
 
 [[package]]
 name = "lightly-studio"
-version = "1.5.0"
+version = "1.6.0"
 source = { editable = "lightly_studio" }
 default-groups = ["cpu", "dev"]
 dependencies = [
@@ -2567,7 +2567,7 @@ gpu = [
 
 [[package]]
 name = "lightly-studio-serve"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "lightly_studio_serve" }
 dependencies = [
     { name = "fastapi" },

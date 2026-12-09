@@ -1,12 +1,10 @@
 import { createSampling } from '$lib/api/lightly_studio_local/sdk.gen';
-import type { SamplingRequest, SamplingResponse } from '$lib/api/lightly_studio_local/types.gen';
+import type { SamplingResponse } from '$lib/api/lightly_studio_local/types.gen';
 import { get, readonly, writable, type Readable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 import type { TagView } from '$lib/services/types';
-import type { StrategyInstance } from '$lib/hooks/useStrategyBuilder';
 import { usePostHog } from '$lib/hooks';
-import { getMetadataComputations } from './getMetadataComputations';
-import { toApiStrategy } from './strategyApiMapping';
+import { buildSamplingRequest, type SamplingRequestParams } from './buildSamplingRequest';
 import { getErrorMessage } from '$lib/api/ApiError';
 
 interface UseSubmitCombinationSelectionParams {
@@ -17,14 +15,10 @@ interface UseSubmitCombinationSelectionParams {
     filteredSampleCount: Readable<number>;
 }
 
-interface SubmitParams {
+interface SubmitParams extends SamplingRequestParams {
     collectionId: string;
     isVideoCollection: boolean;
-    instances: StrategyInstance[];
-    nSamplesToSelect: number;
     selectionResultTagName: string;
-    selectionFilter: SamplingRequest['filter'];
-    preselectedTagId?: string;
 }
 
 function showSamplingCreatedToast(samplingResponse: SamplingResponse | undefined): void {
@@ -70,9 +64,7 @@ export function useSubmitCombinationSelection(params: UseSubmitCombinationSelect
             isVideoCollection,
             instances,
             nSamplesToSelect,
-            selectionResultTagName,
-            selectionFilter,
-            preselectedTagId
+            selectionResultTagName
         } = submitParams;
 
         const filteredCount = get(filteredSampleCount);
@@ -106,12 +98,8 @@ export function useSubmitCombinationSelection(params: UseSubmitCombinationSelect
             const response = await createSampling({
                 path: { collection_id: collectionId },
                 body: {
-                    n_samples_to_select: nSamplesToSelect,
-                    sampling_result_tag_name: selectionResultTagName,
-                    strategies: instances.map(toApiStrategy),
-                    metadata_computations: getMetadataComputations(instances),
-                    filter: selectionFilter ?? undefined,
-                    preselected_tag_id: preselectedTagId
+                    ...buildSamplingRequest(submitParams),
+                    sampling_result_tag_name: selectionResultTagName
                 }
             });
 

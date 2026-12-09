@@ -17,6 +17,9 @@ from lightly_studio.transport.remote import http_requests
 _DEFAULT_POLL_INTERVAL_SECONDS = 1.0
 _ACTIVE_STATUSES = frozenset({JobStatus.QUEUED, JobStatus.RUNNING})
 
+# A job that does not report its number of steps shows only the elapsed time.
+_ELAPSED_TIME_FORMAT = "{desc}: {elapsed}"
+
 
 class JobFailedError(Exception):
     """A background job failed. The message says why."""
@@ -50,11 +53,14 @@ class Job:
         """Wait until the job ends and show its progress. Return the result of the job.
 
         Raises:
-            JobFailedError: If the job fails.
+            ValueError: If the job fails because its input is not valid.
+            JobFailedError: If the job fails for a different reason.
             NotFoundError: If the job does not exist.
         """
-        with tqdm(unit="step") as progress_bar:
+        with tqdm(desc="Job", unit="step", bar_format=_ELAPSED_TIME_FORMAT) as progress_bar:
             job = self._wait_until_done(progress_bar=progress_bar)
+        if job.status == JobStatus.FAILED and job.invalid_input:
+            raise ValueError(job.error)
         if job.status == JobStatus.FAILED:
             raise JobFailedError(job.error)
         return job.result
@@ -75,6 +81,9 @@ class Job:
 
 
 def _show_progress(progress_bar: tqdm[Any], job: JobView) -> None:
+    if job.progress_total is not None:
+        # The default format shows the bar and the steps.
+        progress_bar.bar_format = None
     progress_bar.total = job.progress_total
     progress_bar.n = job.progress_current
     progress_bar.refresh()

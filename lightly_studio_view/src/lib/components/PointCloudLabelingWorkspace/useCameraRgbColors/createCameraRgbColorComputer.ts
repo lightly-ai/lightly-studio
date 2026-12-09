@@ -22,6 +22,11 @@ interface WorkerResult {
     cancelled?: boolean;
 }
 
+interface PendingRequest {
+    batch: PointBatch;
+    signature: string;
+}
+
 const MAX_CACHED_BATCHES = 2;
 
 /**
@@ -39,7 +44,7 @@ export function createCameraRgbColorComputer(deps: ComputerDeps) {
         (() => new Worker(new URL('./cameraRgbWorker.ts', import.meta.url), { type: 'module' }));
 
     const cache = new Map<PointBatch, { signature: string; colors: Float32Array }>();
-    const pending = new Map<number, { batch: PointBatch; signature: string }>();
+    const pending = new Map<number, PendingRequest>();
     const blobIds = new WeakMap<Blob, number>();
     let nextBlobId = 1;
     let latestBatch: PointBatch | undefined;
@@ -50,39 +55,42 @@ export function createCameraRgbColorComputer(deps: ComputerDeps) {
 
     function startWorker(): Worker {
         const instance = createWorker();
-        instance.onmessage = (event: MessageEvent<WorkerResult>) => {
-            const request = pending.get(event.data.id);
-            if (!request) return;
-            pending.delete(event.data.id);
-            if (event.data.cancelled) return;
-            if (event.data.error || !event.data.colors) {
-                if (request.batch === latestBatch && request.signature === latestSignature) {
-                    onColors(null);
-                }
-                console.error(
-                    'Failed to decode camera images for RGB projection',
-                    event.data.error
-                );
-                return;
-            }
-            cache.delete(request.batch);
-            cache.set(request.batch, { signature: request.signature, colors: event.data.colors });
-            if (cache.size > MAX_CACHED_BATCHES) {
-                const oldestBatch = cache.keys().next().value;
-                if (oldestBatch) cache.delete(oldestBatch);
-            }
-            // Only apply to the on-screen batch if both it and its cameras are still current:
-            // a newer request may have changed the cameras while this batch stayed displayed.
-            if (request.batch === latestBatch && request.signature === latestSignature) {
-                onColors(event.data.colors);
-            }
-        };
+        instance.onmessage = (event: MessageEvent<WorkerResult>) => handleWorkerResult(event.data);
         // A worker crash would otherwise strand its in-flight requests in `pending`, so later
         // requests for the same batch dedupe against them and never recompute. Drop them and
         // replace the worker so the next request can run on a fresh instance.
         instance.onerror = recoverFromWorkerFailure;
         instance.onmessageerror = recoverFromWorkerFailure;
         return instance;
+    }
+
+    function handleWorkerResult(result: WorkerResult): void {
+        const request = pending.get(result.id);
+        if (!request) return;
+        pending.delete(result.id);
+        if (result.cancelled) return;
+        if (result.error || !result.colors) {
+            if (isLatestRequest(request)) onColors(null);
+            console.error('Failed to decode camera images for RGB projection', result.error);
+            return;
+        }
+        cacheColors(request, result.colors);
+        // Only apply to the on-screen batch if both it and its cameras are still current:
+        // a newer request may have changed the cameras while this batch stayed displayed.
+        if (isLatestRequest(request)) onColors(result.colors);
+    }
+
+    function isLatestRequest(request: PendingRequest): boolean {
+        return request.batch === latestBatch && request.signature === latestSignature;
+    }
+
+    function cacheColors({ batch, signature }: PendingRequest, colors: Float32Array): void {
+        cache.delete(batch);
+        cache.set(batch, { signature, colors });
+        if (cache.size > MAX_CACHED_BATCHES) {
+            const oldestBatch = cache.keys().next().value;
+            if (oldestBatch) cache.delete(oldestBatch);
+        }
     }
 
     function recoverFromWorkerFailure(): void {
@@ -117,12 +125,7 @@ export function createCameraRgbColorComputer(deps: ComputerDeps) {
     /** Requests colors for `batch`. Pass `undefined` batch (or no cameras) to clear to neutral. */
     function request(batch: PointBatch | undefined, cameraPairs: readonly CameraPair[]): void {
         if (!batch || cameraPairs.length === 0) {
-            latestBatch = undefined;
-            latestSignature = undefined;
-            pending.clear();
-            worker?.terminate();
-            worker = undefined;
-            onColors(null);
+            clear();
             return;
         }
 
@@ -130,26 +133,50 @@ export function createCameraRgbColorComputer(deps: ComputerDeps) {
         const signature = cameraSignature(cameraPairs);
         latestSignature = signature;
 
-        const cached = cache.get(batch);
-        if (cached?.signature === signature) {
-            cache.delete(batch);
-            cache.set(batch, cached);
-            onColors(cached.colors);
+        const cachedColors = getCachedColors(batch, signature);
+        if (cachedColors) {
+            onColors(cachedColors);
             return;
         }
-        if (cached) cache.delete(batch);
-
         // Already computing this exact batch; keep the current state instead of duplicating work.
-        for (const inFlight of pending.values()) {
-            if (inFlight.batch === batch && inFlight.signature === signature) return;
-        }
+        if (isPending(batch, signature)) return;
 
         // New batch: show the neutral fallback until its own colors are ready, rather than
         // mis-applying the previous batch's colors to a different set of points.
         onColors(null);
-        const requestId = nextRequestId++;
-        pending.set(requestId, { batch, signature });
+        postRequest({ batch, signature }, cameraPairs);
+    }
 
+    function clear(): void {
+        latestBatch = undefined;
+        latestSignature = undefined;
+        pending.clear();
+        worker?.terminate();
+        worker = undefined;
+        onColors(null);
+    }
+
+    /** Returns the colors cached for `batch` and `signature`, and marks them as recently used. */
+    function getCachedColors(batch: PointBatch, signature: string): Float32Array | undefined {
+        const cached = cache.get(batch);
+        if (!cached) return undefined;
+        cache.delete(batch);
+        if (cached.signature !== signature) return undefined;
+        cache.set(batch, cached);
+        return cached.colors;
+    }
+
+    function isPending(batch: PointBatch, signature: string): boolean {
+        return [...pending.values()].some(
+            (inFlight) => inFlight.batch === batch && inFlight.signature === signature
+        );
+    }
+
+    function postRequest(pendingRequest: PendingRequest, cameraPairs: readonly CameraPair[]): void {
+        const requestId = nextRequestId++;
+        pending.set(requestId, pendingRequest);
+
+        const { batch } = pendingRequest;
         const cameras: CameraInput[] = cameraPairs.map(({ projection, blob }) => ({
             sceneToCamera: new Float64Array(projection.scene_to_camera.slice(0, 12)),
             cameraMatrix: new Float64Array(projection.camera_matrix),

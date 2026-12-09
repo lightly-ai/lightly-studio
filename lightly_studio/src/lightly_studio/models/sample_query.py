@@ -88,6 +88,34 @@ class SampleQueryRequest(BaseModel):
         return self
 
 
+class EmbeddingQueryBody(BaseModel):
+    """The body of a request to get the embeddings of the matching samples of a collection.
+
+    Attributes:
+        request: The filter, the sort and the offset of the samples. The `cursor` and the
+            `limit` of the request are not used.
+        limit: The maximum number of matching samples. None uses all.
+        embedding_model_name: The embedding model. None uses the default model.
+    """
+
+    request: SampleQueryRequest
+    limit: int | None = pydantic.Field(default=None, ge=0)
+    embedding_model_name: str | None = None
+
+
+class MetadataQueryBody(BaseModel):
+    """The body of a request to get the metadata of the matching samples of a collection.
+
+    Attributes:
+        request: The filter, the sort and the offset of the samples. The `cursor`, the `limit`
+            and the `include` of the request are not used.
+        limit: The maximum number of matching samples. None uses all.
+    """
+
+    request: SampleQueryRequest
+    limit: int | None = pydantic.Field(default=None, ge=0)
+
+
 class MetadataRecord(BaseModel):
     """The metadata of a sample, as stored in JSON.
 

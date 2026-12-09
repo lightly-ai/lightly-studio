@@ -1,5 +1,4 @@
 <script lang="ts">
-    import { PUBLIC_SAMPLES_URL } from '$env/static/public';
     import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
     import type { ImageSample } from '$lib/services/types';
     import { cn, getGridImageURL, getGridThumbnailRequestSize } from '$lib/utils';
@@ -40,29 +39,16 @@
 
     const thumbnailUrl = $derived.by(() => {
         const devicePixelRatio = globalThis.window?.devicePixelRatio || 1;
-        const renderedWidth =
-            thumbnailWidth != null
-                ? getGridThumbnailRequestSize(thumbnailWidth, devicePixelRatio)
-                : undefined;
-        const renderedHeight =
-            thumbnailHeight != null
-                ? getGridThumbnailRequestSize(thumbnailHeight, devicePixelRatio)
-                : undefined;
-
-        if (
-            thumbnailQuality === 'high' &&
-            ((renderedWidth ?? 0) > 0 || (renderedHeight ?? 0) > 0)
-        ) {
-            return getGridImageURL({
-                sampleId: sample.sample_id,
-                quality: thumbnailQuality,
-                renderedWidth,
-                renderedHeight,
-                cacheBuster: collectionVersion
-            });
-        }
-
-        return `${PUBLIC_SAMPLES_URL}/sample/${sample.sample_id}${collectionVersion ? `?v=${collectionVersion}` : ''}`;
+        const renderedWidth = getGridThumbnailRequestSize(thumbnailWidth ?? 0, devicePixelRatio);
+        const renderedHeight = getGridThumbnailRequestSize(thumbnailHeight ?? 0, devicePixelRatio);
+        const hasRenderedSize = renderedWidth > 0 || renderedHeight > 0;
+        return getGridImageURL({
+            sampleId: sample.sample_id,
+            quality: hasRenderedSize ? thumbnailQuality : 'raw',
+            renderedWidth,
+            renderedHeight,
+            cacheBuster: collectionVersion
+        });
     });
 </script>
 

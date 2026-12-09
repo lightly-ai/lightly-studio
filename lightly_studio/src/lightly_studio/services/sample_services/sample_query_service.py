@@ -1,8 +1,8 @@
-"""Query the image samples of a collection, one page at a time.
+"""Query the samples of a collection.
 
-Sorts on sample fields use keyset paging. Sorts on metadata or on evaluation metrics use offset
-paging, because their values can be NULL or of mixed types. With offset paging, a page can skip
-or repeat samples if samples change between the requests.
+The pages of image samples use keyset paging for sorts on sample fields. Sorts on metadata or on
+evaluation metrics use offset paging, because their values can be NULL or of mixed types. With
+offset paging, a page can skip or repeat samples if samples change between the requests.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import copy
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, TypeVar
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -25,8 +25,15 @@ from lightly_studio.core.dataset_query.order_by import OrderByExpression
 from lightly_studio.errors import QueryExprError
 from lightly_studio.models.annotation.annotation_base import AnnotationView
 from lightly_studio.models.caption import CaptionView
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.image import ImageTable
-from lightly_studio.models.query_expr import ANNOTATION_TABLES, FieldRef, QueryExpr
+from lightly_studio.models.query_expr import (
+    ANNOTATION_TABLES,
+    FieldRef,
+    QueryExpr,
+    VideoEventMatchExpr,
+    VideoFrameMatchExpr,
+)
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.sample_query import (
     EvaluationMetricSortKey,
@@ -38,9 +45,11 @@ from lightly_studio.models.sample_query import (
     SortKey,
 )
 from lightly_studio.models.sort_direction import SortDirection
+from lightly_studio.models.video import VideoFrameTable, VideoTable
 from lightly_studio.resolvers import (
     annotation_resolver,
     caption_resolver,
+    collection_resolver,
     metadata_resolver,
     tag_resolver,
 )
@@ -48,7 +57,22 @@ from lightly_studio.services.sample_services import sample_query_cursor
 
 _SORT_FIELDS = {"file_name", "file_path_abs", "created_at", "width", "height"}
 _DEFAULT_SORT_KEY = SortKey(field=FieldRef(table="image", name="created_at"))
+_DEFAULT_VIDEO_SORT_KEY = SortKey(field=FieldRef(table="video", name="created_at"))
 _IncludeLoader = Callable[[Session, Sequence[UUID]], Mapping[UUID, object]]
+_Table = TypeVar("_Table", bound=ImageTable | VideoTable | VideoFrameTable)
+_TABLES: dict[SampleType, type[ImageTable | VideoTable | VideoFrameTable]] = {
+    SampleType.IMAGE: ImageTable,
+    SampleType.VIDEO: VideoTable,
+    SampleType.VIDEO_FRAME: VideoFrameTable,
+}
+# The match expressions whose criteria use the fields of another table.
+_SCOPED_TABLES: Mapping[type[BaseModel], str] = {
+    **ANNOTATION_TABLES,
+    VideoEventMatchExpr: "event",
+    VideoFrameMatchExpr: "video_frame",
+}
+# The fields of the parent video are valid in the scope of its frames.
+_RELATED_TABLES: Mapping[str, frozenset[str]] = {"video_frame": frozenset({"parent_video"})}
 
 
 @dataclass(frozen=True)
@@ -70,7 +94,9 @@ def query_samples(session: Session, collection_id: UUID, request: SampleQueryReq
         QueryExprError: If the filter or the sort uses an unknown field.
     """
     hash_ = sample_query_cursor.query_hash(collection_id=collection_id, request=request)
-    query = _filtered_query(collection_id=collection_id, request=request)
+    query = _filtered_query(
+        table=ImageTable, sample_type=SampleType.IMAGE, collection_id=collection_id, request=request
+    )
     if any(_needs_offset_paging(key=key) for key in request.sort):
         page, next_cursor = _offset_page(
             session=session, query=query, request=request, query_hash=hash_
@@ -91,19 +117,45 @@ def query_samples(session: Session, collection_id: UUID, request: SampleQueryReq
 
 
 def get_sample_ids(
-    session: Session, collection_id: UUID, request: SampleQueryRequest, limit: int | None
+    session: Session,
+    collection_id: UUID,
+    sample_type: SampleType,
+    request: SampleQueryRequest,
+    limit: int | None,
 ) -> list[UUID]:
-    """Get the IDs of the image samples of a collection that match a request, in sort order.
+    """Get the IDs of the samples of a collection that match a request, in sort order.
 
-    The IDs start after `request.offset` samples. `limit` sets the maximum number of IDs, and
-    None gets all. The `cursor` and the `limit` of the request are not used.
+    The samples are images, videos or video frames. Without a sort, images and videos are in
+    order of creation and video frames are in order of video path and frame number, as in the SQL
+    path of the dataset query. The IDs start after `request.offset` samples.
+    `limit` sets the maximum number of IDs, and None gets all. The `cursor` and the `limit` of
+    the request are not used.
 
     Raises:
+        ValueError: If the sample type is not supported.
         QueryExprError: If the filter or the sort uses an unknown field.
     """
-    query = _sorted_query(collection_id=collection_id, request=request)
+    if sample_type not in _TABLES:
+        raise ValueError(f"The sample query does not support samples of type {sample_type.value}.")
+    query = _sorted_query(
+        table=_TABLES[sample_type],
+        sample_type=sample_type,
+        collection_id=collection_id,
+        request=request,
+    )
     sample_ids = query.with_only_columns(col(SampleTable.sample_id))
     return list(session.scalars(sample_ids.offset(request.offset).limit(limit)).all())
+
+
+def check_image_collection(session: Session, collection_id: UUID) -> None:
+    """Make sure that the collection exists and is an image collection.
+
+    Raises:
+        ValueError: If the collection does not exist or is not an image collection.
+    """
+    collection = collection_resolver.get_by_id(session=session, collection_id=collection_id)
+    if collection is None or collection.sample_type != SampleType.IMAGE:
+        raise ValueError(f"Collection {collection_id} is not an image collection.")
 
 
 def get_images(
@@ -116,7 +168,9 @@ def get_images(
     Raises:
         QueryExprError: If the filter or the sort uses an unknown field.
     """
-    query = _sorted_query(collection_id=collection_id, request=request)
+    query = _sorted_query(
+        table=ImageTable, sample_type=SampleType.IMAGE, collection_id=collection_id, request=request
+    )
     query = query.options(orm.contains_eager(ImageTable.sample))
     return list(session.exec(query.offset(request.offset).limit(limit)).all())
 
@@ -164,7 +218,7 @@ def _offset_page(
     if request.cursor is not None:
         offset = sample_query_cursor.decode_offset(cursor=request.cursor, query_hash=query_hash)
     for key in request.sort:
-        query = _to_order_by(key=key).apply(query=query)
+        query = _to_order_by(key=key, table="image").apply(query=query)
     # The sample ID breaks ties, as in the SQL path of the dataset query.
     query = query.order_by(col(SampleTable.sample_id))
     images = session.exec(query.offset(offset).limit(request.limit + 1)).all()
@@ -176,43 +230,68 @@ def _offset_page(
     return page, next_cursor
 
 
-def to_image_match_expression(query_expr: QueryExpr) -> MatchExpression:
-    """Translate a query expression on image samples to a match expression.
+def _to_match_expression(query_expr: QueryExpr, sample_type: SampleType) -> MatchExpression:
+    """Translate a query expression on samples of the sample type to a match expression.
 
     Raises:
-        QueryExprError: If the expression uses a field that is not valid for images.
+        QueryExprError: If the expression uses a field that is not valid for the sample type.
     """
-    _check_filter_fields(value=query_expr, table="image")
-    return query_translation.to_match_expression(expr=query_expr.match_expr)
+    _check_filter_fields(value=query_expr, table=sample_type.value)
+    return query_translation.to_match_expression(
+        expr=query_expr.match_expr, sample_type=sample_type
+    )
 
 
-def _filtered_query(collection_id: UUID, request: SampleQueryRequest) -> SelectOfScalar[ImageTable]:
+def _filtered_query(
+    table: type[_Table], sample_type: SampleType, collection_id: UUID, request: SampleQueryRequest
+) -> SelectOfScalar[_Table]:
     query = (
-        select(ImageTable)
-        .join(SampleTable, col(SampleTable.sample_id) == col(ImageTable.sample_id))
+        select(table)
+        .join(SampleTable, col(SampleTable.sample_id) == col(table.sample_id))
         .where(SampleTable.collection_id == collection_id)
     )
     if request.query_expr is None:
         return query
-    match = to_image_match_expression(query_expr=request.query_expr)
+    match = _to_match_expression(query_expr=request.query_expr, sample_type=sample_type)
     return query.where(match.get())
 
 
-def _sorted_query(collection_id: UUID, request: SampleQueryRequest) -> SelectOfScalar[ImageTable]:
-    query = _filtered_query(collection_id=collection_id, request=request)
-    for key in request.sort or [_DEFAULT_SORT_KEY]:
-        query = _to_order_by(key=key).apply(query=query)
+def _sorted_query(
+    table: type[_Table], sample_type: SampleType, collection_id: UUID, request: SampleQueryRequest
+) -> SelectOfScalar[_Table]:
+    query = _filtered_query(
+        table=table, sample_type=sample_type, collection_id=collection_id, request=request
+    )
+    if not request.sort:
+        query = _default_order(query=query, sample_type=sample_type)
+    for key in request.sort:
+        query = _to_order_by(key=key, table=sample_type.value).apply(query=query)
     return query.order_by(col(SampleTable.sample_id))
+
+
+def _default_order(
+    query: SelectOfScalar[_Table], sample_type: SampleType
+) -> SelectOfScalar[_Table]:
+    """Order as `dataset_query_service.get_samples` does without a sort."""
+    if sample_type == SampleType.IMAGE:
+        return _to_order_by(key=_DEFAULT_SORT_KEY, table="image").apply(query=query)
+    if sample_type == SampleType.VIDEO:
+        return _to_order_by(key=_DEFAULT_VIDEO_SORT_KEY, table="video").apply(query=query)
+    if sample_type == SampleType.VIDEO_FRAME:
+        return query.join(VideoFrameTable.video).order_by(
+            col(VideoTable.file_path_abs), col(VideoFrameTable.frame_number)
+        )
+    return query
 
 
 def _check_filter_fields(value: object, table: str) -> None:
     """Reject fields of tables that are not in the scope of the expression."""
     if isinstance(value, FieldRef):
-        if value.table != table:
+        if value.table != table and value.table not in _RELATED_TABLES.get(table, frozenset()):
             raise QueryExprError(f"The field {value.table}.{value.name} is not valid here.")
         return
     if isinstance(value, BaseModel):
-        scope = ANNOTATION_TABLES.get(type(value), table)
+        scope = _SCOPED_TABLES.get(type(value), table)
         for child in vars(value).values():
             _check_filter_fields(value=child, table=scope)
     elif isinstance(value, list):
@@ -246,12 +325,12 @@ def _needs_offset_paging(key: SortKey | EvaluationMetricSortKey) -> bool:
     return isinstance(key, EvaluationMetricSortKey) or key.field.table == "metadata"
 
 
-def _to_order_by(key: SortKey | EvaluationMetricSortKey) -> OrderByExpression:
+def _to_order_by(key: SortKey | EvaluationMetricSortKey, table: str) -> OrderByExpression:
     if isinstance(key, EvaluationMetricSortKey):
         return sort_translation.evaluation_metric_sort_to_order_by(
             evaluation_run_name=key.run_name, metric_name=key.metric_name, direction=key.direction
         )
-    if key.field.table not in {"image", "metadata"}:
+    if key.field.table not in {table, "metadata"}:
         raise QueryExprError(f"Unknown sort field: {key.field.table}.{key.field.name}")
     return sort_translation.sort_to_order_by(
         key=(key.field.table, key.field.name), direction=key.direction

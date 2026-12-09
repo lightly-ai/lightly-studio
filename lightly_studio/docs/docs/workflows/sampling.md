@@ -102,10 +102,16 @@ The right value for `stopping_condition_minimum_distance` depends on the embeddi
     sample by that number. A common case is active learning: keep the images your model is least
     confident about. See [Metadata](metadata.md) for how to attach or compute such fields.
 
-Metadata weighting simply prefers samples with a higher (or, with a negative `strength`, lower) value of one numeric metadata field. It does not balance or spread the selection in any way. Any float or int metadata field can be used as the weight.
+Use a nonnegative integer or float field for the sampling weights. Positive `strength` favors higher
+values, and negative `strength` favors lower values. If the field contains negative values, subtract
+the minimum candidate value from every value and store the results in a new metadata field. This
+preserves the ordering. Use the new field as `metadata_key`.
+
+The examples below assume that `sharpness` is nonnegative.
 
 ```py
 import lightly_studio as ls
+from lightly_studio.sampling.sampling_config import MetadataWeightingStrategy
 
 dataset = ls.ImageDataset.load_or_create()
 
@@ -117,11 +123,10 @@ dataset.query().sampling().metadata_weighting(
 )
 
 # Sample the 5 items with the lowest value of a custom "sharpness" metadata field.
-dataset.query().sampling().metadata_weighting(
+dataset.query().sampling().multi_strategies(
     n_samples_to_select=5,
     sampling_result_tag_name="blurriest_samples",
-    metadata_key="sharpness",
-    strength=-1
+    sampling_strategies=[MetadataWeightingStrategy(metadata_key="sharpness", strength=-1)],
 )
 ```
 
@@ -150,6 +155,7 @@ Typicality is a per-sample score derived from embeddings. Samples that are close
 
 ```py
 import lightly_studio as ls
+from lightly_studio.sampling.sampling_config import MetadataWeightingStrategy
 
 # Load your dataset
 dataset = ls.ImageDataset.load_or_create()
@@ -165,12 +171,11 @@ dataset.query().sampling().metadata_weighting(
     metadata_key="typicality",
 )
 
-# Sample 5 outliers.
-dataset.query().sampling().metadata_weighting(
+# With nonnegative typicality scores, select the 5 lowest-scoring images as outliers.
+dataset.query().sampling().multi_strategies(
     n_samples_to_select=5,
     sampling_result_tag_name="outlier_sampling",
-    metadata_key="typicality",
-    strength=-1
+    sampling_strategies=[MetadataWeightingStrategy(metadata_key="typicality", strength=-1)],
 )
 ```
 
@@ -346,6 +351,10 @@ apply to the values of the metadata field:
 | `"input"` | Mirrors the value distribution of the candidate input set |
 | `{value: ratio, ...}` | Explicit target ratios. Give a ratio to only some values; the other values then share the remainder to 1.0 |
 
+In the sampling dialog, choose **Dictionary** to enter custom targets. For a field with three values, setting rainy to `0` and sunny to `0.125` leaves a target of `0.875` for cloudy.
+
+![Custom weather targets in the sampling dialog](../_static/sampling_metadata_weights.png)
+
 A boolean field is balanced over its two values. Name them with `True` and `False`, or with
 the lowercase strings `"true"` and `"false"`:
 
@@ -422,7 +431,14 @@ need reusable, configurable, or combined sampling in code.
 
 ### In the GUI
 
-Open the dialog from the `Menu` button in the top-right corner and select `Sampling`. The dialog
+To preview a diverse subset on the image grid, apply the filters you want and open **Sample** in the right sidebar.
+Choose the number of images and click **Preview**. The preview replaces your grid selection and leaves your tags unchanged.
+
+To keep the preview, enter a new **Result tag** and click **Save tag**. The tag contains every image from that preview, even if you change the grid filters or clear the grid selection before saving.
+
+![Four previewed images ready to save to a new tag](../_static/diverse_sampling_preview.png)
+
+To run a configurable strategy, open **Menu > Sampling** in the top-right corner. This dialog
 shows a dropdown with the sampling strategies available in the GUI. Specify the number of samples and
 the tag name to store the result under. [Python](#in-python) supports more strategies and lets you
 combine them.
@@ -430,6 +446,18 @@ combine them.
 <video autoplay loop muted playsinline controls style="width: 100%;">
   <source src="https://storage.googleapis.com/lightly-public/studio/sampling_workflow.mp4" type="video/mp4">
 </video>
+
+Choose a **Preselected Tag** to extend an earlier batch. Every sample in the tag must match the
+current filters. If any fall outside the filters, adjust the filters or choose another tag.
+For example, if 48 samples match and those include all 10 samples in the tag, entering **100%**
+requests the remaining 38.
+
+If your strategies require embeddings, every sample in the preselected tag must have all the required
+embeddings. The run fails if any tagged sample is missing one, or if no matching sample has all the
+required embeddings. Otherwise, sampling skips new candidates with missing embeddings, so you may
+receive fewer than 38 new samples.
+
+![Sampling dialog warning when 40 new samples are requested and 38 are available](../_static/sampling_preselected_count.png)
 
 ### In Python
 

@@ -9,11 +9,13 @@ it processed the request, so a POST is not sent again after a 503.
 from __future__ import annotations
 
 import contextlib
+import io
 import time
 from collections.abc import Iterator, Mapping
 from typing import Any
 
 import httpx
+from typing_extensions import Buffer  # collections.abc.Buffer needs Python 3.12.
 
 API_PREFIX = "/api/v1"
 
@@ -33,6 +35,32 @@ _GET_RETRY_STATUSES = _RETRY_STATUSES | {httpx.codes.SERVICE_UNAVAILABLE}
 _NOT_SENT_ERRORS = (httpx.ConnectError, httpx.ConnectTimeout)
 
 
+class ResponseBody(io.RawIOBase):
+    """A raw readable file of the body of a streamed response.
+
+    Wrap it in `io.BufferedReader`, because pyarrow needs reads that fill the buffer.
+    """
+
+    def __init__(self, response: httpx.Response) -> None:
+        """Create the file. The response must not be read yet."""
+        self._chunks = (memoryview(chunk) for chunk in response.iter_bytes() if chunk)
+        self._pending = memoryview(b"")
+
+    def readable(self) -> bool:
+        """Return True: the file is readable."""
+        return True
+
+    def readinto(self, buffer: Buffer) -> int:
+        """Read the next bytes of the body into `buffer`. Return 0 at the end of the body."""
+        if not self._pending:
+            self._pending = next(self._chunks, memoryview(b""))
+        target = memoryview(buffer).cast("B")
+        size = min(len(target), len(self._pending))
+        target[:size] = self._pending[:size]
+        self._pending = self._pending[size:]
+        return size
+
+
 def get(client: httpx.Client, path: str, params: Mapping[str, Any] | None = None) -> Any:
     """Send a GET request to a v1 path and return the JSON body.
 
@@ -41,6 +69,7 @@ def get(client: httpx.Client, path: str, params: Mapping[str, Any] | None = None
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
+        NotImplementedError: If the server does not support the request, with status 501.
     """
     query = {key: value for key, value in (params or {}).items() if value is not None}
     request = client.build_request(method="GET", url=API_PREFIX + path, params=query)
@@ -59,6 +88,7 @@ def post(client: httpx.Client, path: str, body: Any, timeout: httpx.Timeout | No
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
+        NotImplementedError: If the server does not support the request, with status 501.
     """
     timeout_or_default = httpx.USE_CLIENT_DEFAULT if timeout is None else timeout
     request = client.build_request(
@@ -77,6 +107,7 @@ def post_content(
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
+        NotImplementedError: If the server does not support the request, with status 501.
     """
     request = client.build_request(
         method="POST",
@@ -100,9 +131,29 @@ def stream(
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
+        NotImplementedError: If the server does not support the request, with status 501.
     """
     timeout_or_default = httpx.USE_CLIENT_DEFAULT if timeout is None else timeout
     request = client.build_request(method="GET", url=API_PREFIX + path, timeout=timeout_or_default)
+    with _stream(client=client, request=request) as response:
+        yield response
+
+
+@contextlib.contextmanager
+def post_stream(client: httpx.Client, path: str, body: Any) -> Iterator[httpx.Response]:
+    """Send a POST request to a v1 path and give the response before the client reads the body.
+
+    Raises:
+        ValueError: If the server rejects the request with status 400 or 422.
+        NotImplementedError: If the server does not support the request, with status 501.
+    """
+    request = client.build_request(method="POST", url=API_PREFIX + path, json=body)
+    with _stream(client=client, request=request) as response:
+        yield response
+
+
+@contextlib.contextmanager
+def _stream(client: httpx.Client, request: httpx.Request) -> Iterator[httpx.Response]:
     response = _send(client=client, request=request)
     try:
         if response.is_error:
@@ -133,6 +184,8 @@ def _send(client: httpx.Client, request: httpx.Request) -> httpx.Response:
 def _check_status(response: httpx.Response) -> None:
     if response.status_code in (httpx.codes.BAD_REQUEST, httpx.codes.UNPROCESSABLE_ENTITY):
         raise ValueError(_error_message(response=response))
+    if response.status_code == httpx.codes.NOT_IMPLEMENTED:
+        raise NotImplementedError(_error_message(response=response))
     response.raise_for_status()
 
 

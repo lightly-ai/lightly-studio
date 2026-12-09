@@ -90,6 +90,7 @@
     } from '$lib/hooks';
     import { useSelectAll } from '$lib/hooks/useSelectAll/useSelectAll';
     import { isEditableTarget, isSelectAllShortcut } from './selectAllShortcut';
+    import { gridTypeOfRoute } from './gridTypeOfRoute';
     import { shutdownMaskRendererPool } from '$lib/workers/maskRendererPool';
     import { GRID_IMAGE_SEARCH_DROP_EVENT, type GridItemDragData } from '$lib/components/GridItem';
     import { readAnnotationEmbedding } from '$lib/api/lightly_studio_local/sdk.gen';
@@ -99,6 +100,7 @@
     import { EMPTY_PLOT_SELECTION } from '$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection';
     import { useCreateClassifiersPanel } from '$lib/hooks/useClassifiers/useCreateClassifiersPanel';
     import { useRefineClassifiersPanel } from '$lib/hooks/useClassifiers/useRefineClassifiersPanel';
+    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
     import { isPanelVisible } from './panelVisibility';
     import { useOnboarding } from '$lib/hooks';
     import { getLightlyEnterpriseSession } from '$lib/hooks/useAuth/getLightlyEnterpriseSession/getLightlyEnterpriseSession';
@@ -156,6 +158,9 @@
     // Evaluation is currently supported for image collections only. The panel is
     // reachable even with zero runs so users can trigger the first one from the GUI.
     const supportsEvaluation = $derived(isImages);
+    const supportsSampling = $derived(
+        isImages && hasMinimumRole(getLightlyEnterpriseSession()?.user.role, 'editor')
+    );
     const isGroups = $derived(isGroupsRoute(page.route.id));
     const isGroupDetails = $derived(isGroupDetailsRoute(page.route.id));
     const isAnnotations = $derived(isAnnotationsRoute(page.route.id));
@@ -175,7 +180,9 @@
     // The distribution panel is available on the images and videos grids.
     const supportsDistribution = $derived(isImages || isVideos);
     const supportsQuery = $derived(isImages || isVideos);
-    const canSelectAll = $derived(isImages || isVideos || isVideoFrames || isAnnotations);
+    const canSelectAll = $derived(
+        isImages || isVideos || isVideoFrames || isAnnotations || isPointClouds
+    );
     const showAnnotationVisibilityToggle = $derived(
         isAnnotations || isImages || isVideos || isVideoFrames
     );
@@ -188,7 +195,7 @@
 
     function handleSelectAllKeydown(event: KeyboardEvent) {
         if (isEditableTarget(event.target) || !isSelectAllShortcut(event)) return;
-        if (!isImages && !isVideos && !isVideoFrames && !isAnnotations) return;
+        if (!canSelectAll) return;
 
         event.preventDefault();
         selectAllHandle.handleSelectAll();
@@ -294,21 +301,7 @@
         }
     });
     $effect(() => {
-        let nextGridType: GridType | null = null;
-        if (isAnnotations) {
-            nextGridType = 'annotations';
-        } else if (isImages) {
-            nextGridType = 'images';
-        } else if (isCaptions) {
-            nextGridType = 'captions';
-        } else if (isVideoFrames) {
-            nextGridType = 'video_frames';
-        } else if (isVideos) {
-            nextGridType = 'videos';
-        } else if (isGroups) {
-            nextGridType = 'groups';
-        }
-
+        const nextGridType = gridTypeOfRoute(page.route.id);
         if (!nextGridType) {
             return;
         }
@@ -382,6 +375,7 @@
     const {
         imageFilter: imageFilterFromHook,
         filterParams: imageFilterParams,
+        imageSortBy,
         imageQueryExpression,
         updateQueryExpr: updateImageQueryExpr,
         updatePlotSelection: updateImagePlotSelection
@@ -602,6 +596,7 @@
             isImages,
             hasMediaWithEmbeddings,
             supportsDistribution,
+            supportsSampling,
             supportsQuery
         })
     );
@@ -831,6 +826,7 @@
                                 {isImages}
                                 {isVideos}
                                 {isAnnotations}
+                                isMcapSequences={isPointClouds}
                                 {hasMediaWithEmbeddings}
                                 collectionDatasetId={collection.dataset_id}
                                 onSelectAll={selectAllHandle.handleSelectAll}
@@ -881,7 +877,23 @@
                         {@render paneResizer()}
 
                         <Pane defaultSize={35} minSize={25} class="flex min-h-0 flex-col">
-                            {#if $activePanel === 'evaluationRuns' && supportsEvaluation}
+                            {#if $activePanel === 'sampling' && supportsSampling}
+                                {#await import('$lib/components/Sampling/StudioSamplingWizard/StudioSamplingWizard.svelte') then { default: StudioSamplingWizard }}
+                                    {#key collectionId}
+                                        <StudioSamplingWizard
+                                            {collectionId}
+                                            viewParams={{
+                                                ...$imageFilterParams,
+                                                query_expr: $imageQueryExpression?.query_expr,
+                                                sort_by: $textEmbedding
+                                                    ? undefined
+                                                    : ($imageSortBy ?? undefined)
+                                            }}
+                                            onClose={() => setActivePanel('none')}
+                                        />
+                                    {/key}
+                                {/await}
+                            {:else if $activePanel === 'evaluationRuns' && supportsEvaluation}
                                 {#await import('$lib/components/EvaluationRunsPanel/EvaluationRunsPanel.svelte') then { default: EvaluationRunsPanel }}
                                     <EvaluationRunsPanel
                                         onClose={() => setActivePanel('none')}
@@ -966,6 +978,7 @@
                         {supportsQuery}
                         {hasMediaWithEmbeddings}
                         {supportsEvaluation}
+                        {supportsSampling}
                         {supportsDistribution}
                     />
                 </div>

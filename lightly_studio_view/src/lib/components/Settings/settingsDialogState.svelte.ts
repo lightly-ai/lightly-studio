@@ -31,7 +31,6 @@ interface SettingsDialogFormState {
     gridViewThumbnailQuality: ThumbnailQualityMode;
     imageInterpolation: boolean;
     showAnnotationTextLabels: boolean;
-    showSampleFilenames: boolean;
     showBoundingBoxesForSegmentation: boolean;
     enforceColoringByClass: boolean;
 }
@@ -63,7 +62,6 @@ export function createSettingsDialogFormState(settings: SettingView): SettingsDi
         gridViewThumbnailQuality: settings.grid_view_thumbnail_quality,
         imageInterpolation: settings.image_interpolation,
         showAnnotationTextLabels: settings.show_annotation_text_labels,
-        showSampleFilenames: settings.show_sample_filenames,
         showBoundingBoxesForSegmentation: settings.show_bounding_boxes_for_segmentation,
         enforceColoringByClass: settings.enforce_coloring_by_class
     };
@@ -79,7 +77,6 @@ export function createSettingsSavePayload(
         grid_view_thumbnail_quality: formState.gridViewThumbnailQuality,
         image_interpolation: formState.imageInterpolation,
         show_annotation_text_labels: formState.showAnnotationTextLabels,
-        show_sample_filenames: formState.showSampleFilenames,
         show_bounding_boxes_for_segmentation: formState.showBoundingBoxesForSegmentation,
         enforce_coloring_by_class: formState.enforceColoringByClass,
         key_toolbar_selection: formState.shortcutSettings.keyToolbarSelection,
@@ -164,7 +161,6 @@ export class SettingsDialogState {
     gridViewThumbnailQuality: ThumbnailQualityMode = $state('raw');
     imageInterpolation = $state(true);
     showAnnotationTextLabels = $state(false);
-    showSampleFilenames = $state(false);
     showBoundingBoxesForSegmentation = $state(true);
     enforceColoringByClass = $state(false);
     recordingShortcut: ShortcutSettingKey | null = $state(null);
@@ -188,7 +184,6 @@ export class SettingsDialogState {
         this.gridViewThumbnailQuality = formState.gridViewThumbnailQuality;
         this.imageInterpolation = formState.imageInterpolation;
         this.showAnnotationTextLabels = formState.showAnnotationTextLabels;
-        this.showSampleFilenames = formState.showSampleFilenames;
         this.showBoundingBoxesForSegmentation = formState.showBoundingBoxesForSegmentation;
         this.enforceColoringByClass = formState.enforceColoringByClass;
         this.savedPayload = createSettingsSavePayload(formState);
@@ -248,7 +243,6 @@ export class SettingsDialogState {
             gridViewThumbnailQuality: this.gridViewThumbnailQuality,
             imageInterpolation: this.imageInterpolation,
             showAnnotationTextLabels: this.showAnnotationTextLabels,
-            showSampleFilenames: this.showSampleFilenames,
             showBoundingBoxesForSegmentation: this.showBoundingBoxesForSegmentation,
             enforceColoringByClass: this.enforceColoringByClass
         });

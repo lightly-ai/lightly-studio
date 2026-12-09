@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import type { AnnotationView, CameraProjectionView } from '$lib/api/lightly_studio_local/types.gen';
+import { describe, expect, it, vi } from 'vitest';
+import type {
+    AnnotationView,
+    CameraProjectionView,
+    Cuboid3dAnnotationView
+} from '$lib/api/lightly_studio_local/types.gen';
 import type { PointBatch } from '$lib/components/PointCloudViewer';
 import { createSegmentedPointBatch } from '$lib/hooks/useCloudPointFrame/createSegmentedPointBatch';
 import { mergePointBatches } from '$lib/hooks/useCloudPointFrame/mergePointBatches';
@@ -167,56 +171,170 @@ describe('projectionOverlay', () => {
     });
 });
 
-function createCuboidAnnotation(sourceId: string): AnnotationView {
-    return {
-        annotation_collection_id: sourceId,
-        annotation_label: { annotation_label_name: 'car' },
-        cuboid_3d_details: { px: 0, py: 0, pz: 5, sx: 1, sy: 1, sz: 1, qx: 0, qy: 0, qz: 0, qw: 1 }
-    } as unknown as AnnotationView;
-}
-
-// Records the canvas state at each draw call.
-function createRecordingContext() {
-    const calls = {
-        fillAlphas: [] as number[],
-        strokeAlphas: [] as number[],
-        lineDashes: [] as number[][]
-    };
-    const context = {
-        globalAlpha: 1,
-        clearRect: () => {},
-        beginPath: () => {},
-        moveTo: () => {},
-        lineTo: () => {},
-        closePath: () => {},
-        fill() {
-            calls.fillAlphas.push(this.globalAlpha);
-        },
-        stroke() {
-            calls.strokeAlphas.push(this.globalAlpha);
-        },
-        setLineDash: (pattern: number[]) => calls.lineDashes.push(pattern)
-    };
-    return { context: context as unknown as CanvasRenderingContext2D, calls };
-}
-
 describe('drawProjectionOverlay', () => {
-    it('draws each cuboid with the line style and opacity of its source', () => {
-        const { context, calls } = createRecordingContext();
+    const cuboid: Cuboid3dAnnotationView = {
+        frame_id: 'scene',
+        px: 0,
+        py: 0,
+        pz: 10,
+        qx: 0,
+        qy: 0,
+        qz: 0,
+        qw: 1,
+        sx: 2,
+        sy: 2,
+        sz: 2,
+        interpolated: false
+    };
+    const annotationSettings = { ...DEFAULT_PROJECTION_SETTINGS, showPoints: false };
+
+    it('draws a cuboid in the color of its annotation class', () => {
+        const canvas = createRecordingContext();
 
         drawProjectionOverlay(
-            context,
+            canvas.context,
             projection,
             undefined,
-            [createCuboidAnnotation('pred'), createCuboidAnnotation('gt')],
-            { ...DEFAULT_PROJECTION_SETTINGS, showPoints: false },
+            [createAnnotation('car', cuboid)],
+            annotationSettings,
+            [{ id: 'car', color: 'blue' }]
+        );
+
+        expect(canvas.fillColors).toHaveLength(6);
+        expect(new Set(canvas.fillColors)).toEqual(new Set(['blue']));
+        expect(canvas.strokeColors).toEqual(['blue']);
+    });
+
+    it('draws a cuboid without an annotation class color in the default color', () => {
+        const canvas = createRecordingContext();
+
+        drawProjectionOverlay(
+            canvas.context,
+            projection,
+            undefined,
+            [createAnnotation('car', cuboid)],
+            annotationSettings
+        );
+
+        expect(canvas.strokeColors).toEqual(['#ff5c5c']);
+    });
+
+    it('skips annotations without a cuboid', () => {
+        const canvas = createRecordingContext();
+
+        drawProjectionOverlay(
+            canvas.context,
+            projection,
+            undefined,
+            [createAnnotation('car', null)],
+            annotationSettings
+        );
+
+        expect(canvas.fillColors).toEqual([]);
+        expect(canvas.strokeColors).toEqual([]);
+    });
+
+    it('colors points with their RGB values in RGB mode', () => {
+        const canvas = createRecordingContext();
+        const batch: PointBatch = {
+            positions: new Float32Array([0, 0, 2]),
+            intensities: new Float32Array(1),
+            colors: new Float32Array([1, 0, 0.5]),
+            count: 1
+        };
+
+        drawProjectionOverlay(canvas.context, projection, batch, [], {
+            ...DEFAULT_PROJECTION_SETTINGS,
+            colorMode: 'rgb',
+            showAnnotations: false
+        });
+
+        expect(canvas.fillColors).toEqual(['rgba(0, 0, 0, 0.8)', 'rgb(255,0,128)']);
+    });
+
+    it('colors points without RGB values gray in RGB mode', () => {
+        const canvas = createRecordingContext();
+        const batch: PointBatch = {
+            positions: new Float32Array([0, 0, 2]),
+            intensities: new Float32Array(1),
+            count: 1
+        };
+
+        drawProjectionOverlay(canvas.context, projection, batch, [], {
+            ...DEFAULT_PROJECTION_SETTINGS,
+            colorMode: 'rgb',
+            showAnnotations: false
+        });
+
+        expect(canvas.fillColors).toEqual(['rgba(0, 0, 0, 0.8)', 'rgb(128,128,128)']);
+    });
+
+    it('draws each cuboid with the line style and opacity of its source', () => {
+        const canvas = createRecordingContext();
+
+        drawProjectionOverlay(
+            canvas.context,
+            projection,
+            undefined,
+            [createAnnotation('car', cuboid, 'pred'), createAnnotation('car', cuboid, 'gt')],
+            annotationSettings,
             [],
             { pred: { lineStyle: 'dashed', opacity: 0.5 } }
         );
 
-        expect(calls.strokeAlphas).toEqual([0.5, 1]);
-        expect(new Set(calls.fillAlphas.slice(0, 6))).toEqual(new Set([0.1]));
-        expect(new Set(calls.fillAlphas.slice(6))).toEqual(new Set([0.2]));
-        expect(calls.lineDashes).toEqual([DASH_PATTERN_PX, []]);
+        expect(canvas.strokeAlphas).toEqual([0.5, 1]);
+        expect(new Set(canvas.fillAlphas.slice(0, 6))).toEqual(new Set([0.1]));
+        expect(new Set(canvas.fillAlphas.slice(6))).toEqual(new Set([0.2]));
+        expect(canvas.lineDashes).toEqual([DASH_PATTERN_PX, []]);
     });
 });
+
+function createAnnotation(
+    annotationLabelName: string,
+    cuboid: Cuboid3dAnnotationView | null,
+    annotationSourceId = 'source'
+): AnnotationView {
+    return {
+        annotation_collection_id: annotationSourceId,
+        annotation_label: { annotation_label_name: annotationLabelName },
+        cuboid_3d_details: cuboid
+    } as unknown as AnnotationView;
+}
+
+/** Records the color and opacity of each fill and stroke, and the line dashes, on a fake canvas context. */
+function createRecordingContext() {
+    const fillColors: string[] = [];
+    const strokeColors: string[] = [];
+    const fillAlphas: number[] = [];
+    const strokeAlphas: number[] = [];
+    const lineDashes: number[][] = [];
+    const context = {
+        fillStyle: '',
+        strokeStyle: '',
+        globalAlpha: 1,
+        lineWidth: 1,
+        clearRect: vi.fn(),
+        beginPath: vi.fn(),
+        moveTo: vi.fn(),
+        lineTo: vi.fn(),
+        closePath: vi.fn(),
+        fillRect: () => fillColors.push(context.fillStyle),
+        fill: () => {
+            fillColors.push(context.fillStyle);
+            fillAlphas.push(context.globalAlpha);
+        },
+        stroke: () => {
+            strokeColors.push(context.strokeStyle);
+            strokeAlphas.push(context.globalAlpha);
+        },
+        setLineDash: (pattern: number[]) => lineDashes.push(pattern)
+    };
+    return {
+        context: context as unknown as CanvasRenderingContext2D,
+        fillColors,
+        strokeColors,
+        fillAlphas,
+        strokeAlphas,
+        lineDashes
+    };
+}

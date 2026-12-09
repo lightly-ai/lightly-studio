@@ -1,16 +1,30 @@
 import { isEqual } from 'lodash-es';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationHighlight } from '$lib/components/SampleAnnotation/utils';
 import type { ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import { isPolygonAnnotation } from '$lib/services/types';
+
+/** The tools that show a crosshair at the pointer while editing. */
+export const CROSSHAIR_TOOLS: ToolbarStatus[] = ['brush', 'bounding-box', 'polygon', 'slic'];
 
 interface IsPanEnabledParams {
+    status: ToolbarStatus;
     isDrawing?: boolean;
     isErasing?: boolean;
     // Set by an assisted labeling tool that uses drags on the image.
     blocksPan: boolean;
 }
 
-export const isPanEnabled = ({ isDrawing, isErasing, blocksPan }: IsPanEnabledParams): boolean =>
-    !(isDrawing || isErasing || blocksPan);
+/**
+ * The Drag tool and a Space pan always pan: no tool draws in the 'drag' status, but the Polygon
+ * tool keeps its draft, and so `isDrawing`, during a Space pan.
+ */
+export const isPanEnabled = ({
+    status,
+    isDrawing,
+    isErasing,
+    blocksPan
+}: IsPanEnabledParams): boolean => status === 'drag' || !(isDrawing || isErasing || blocksPan);
 
 /**
  * Keeps the previous object for every annotation that did not change. TanStack cannot do
@@ -61,3 +75,54 @@ export const canClearSelectionOnCanvasClick = ({
     isOnAnnotationDetailsView
 }: CanClearSelectionOnCanvasClickParams): boolean =>
     !isOnAnnotationDetailsView && (!isEditingMode || toolbarStatus === 'cursor');
+
+interface GetEditablePolygonParams {
+    annotations: AnnotationView[];
+    selectedId: string | null | undefined;
+    isEditingMode: boolean;
+    activeTool: ToolbarStatus | undefined;
+    isOnAnnotationDetailsView: boolean;
+    isLocked: (annotationId: string) => boolean;
+}
+
+/**
+ * The selected polygon, when the selection tool or the Polygon tool can edit it. The annotation
+ * details view and locked annotations stay read-only.
+ */
+export const getEditablePolygon = ({
+    annotations,
+    selectedId,
+    isEditingMode,
+    activeTool,
+    isOnAnnotationDetailsView,
+    isLocked
+}: GetEditablePolygonParams): AnnotationView | undefined => {
+    const isEditTool = activeTool === 'cursor' || activeTool === 'polygon';
+    const canEdit = isEditingMode && isEditTool && !isOnAnnotationDetailsView;
+    if (!canEdit || !selectedId || isLocked(selectedId)) return undefined;
+    const selected = annotations.find((annotation) => annotation.sample_id === selectedId);
+    return selected && isPolygonAnnotation(selected) ? selected : undefined;
+};
+
+interface GetAnnotationHighlightParams {
+    annotationId: string;
+    selectedId: string | null | undefined;
+    isDrawing: boolean;
+    addPartTargetId: string | null;
+}
+
+/**
+ * The polygon that gets a new part stays highlighted. Drawing or adding a part fades the other
+ * annotations. Otherwise a selection fades the other annotations.
+ */
+export const getAnnotationHighlight = ({
+    annotationId,
+    selectedId,
+    isDrawing,
+    addPartTargetId
+}: GetAnnotationHighlightParams): AnnotationHighlight => {
+    if (annotationId === addPartTargetId) return 'active';
+    if (isDrawing || addPartTargetId) return 'disabled';
+    if (!selectedId) return 'auto';
+    return annotationId === selectedId ? 'active' : 'disabled';
+};
