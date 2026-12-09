@@ -133,6 +133,33 @@ describe('scene snapshot consistency', () => {
     });
 });
 
+describe('current tick points', () => {
+    it('keeps the same batch when annotations reload on the same accumulated frame', () => {
+        const { workspace, data } = setup();
+        const tickBatch = {
+            positions: new Float32Array(9),
+            intensities: new Float32Array(3),
+            count: 3
+        };
+        workspace.cloudPointFrame.data = {
+            ...frame(),
+            batch: tickBatch,
+            currentTickBatches: [tickBatch]
+        };
+        flushSync();
+        const points = data.currentTickPoints;
+
+        workspace.tickDetails.data = {
+            ...workspace.tickDetails.data,
+            annotations: [annotation('reloaded')]
+        };
+        flushSync();
+
+        expect(data.currentTickPoints).toBe(points);
+        expect(data.cuboids.map(({ id }) => id)).toEqual(['reloaded']);
+    });
+});
+
 describe('annotation sources', () => {
     it('has no source names until the sources load', () => {
         collectionsQuery.current = { data: undefined, isError: false, refetch: vi.fn() };
