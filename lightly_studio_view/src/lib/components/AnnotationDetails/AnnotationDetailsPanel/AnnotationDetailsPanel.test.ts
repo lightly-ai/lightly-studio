@@ -22,7 +22,8 @@ vi.mock('$app/state', async () => {
         }
     };
 });
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('$lib/hooks', async (importOriginal) => ({
+    ...((await importOriginal()) as object),
     useGlobalStorage: () => ({ openSampleDetailsSidePanel: mocks.openSampleDetailsSidePanel })
 }));
 vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
@@ -84,8 +85,22 @@ describe('AnnotationDetailsPanel Delete key', () => {
         await fireEvent.click(await screen.findByTestId('confirm-delete-annotation'));
 
         await waitFor(() => expect(mocks.gotoNextAnnotation).toHaveBeenCalledTimes(1));
-        expect(mocks.deleteAnnotation).toHaveBeenCalledWith('annotation', 'polygon');
+        expect(mocks.deleteAnnotation).toHaveBeenCalledWith('annotation', 'polygon', undefined, {
+            trigger: 'keyboard'
+        });
         await waitFor(() => expect(isConfirmationOpen()).toBe(false));
+    });
+
+    it('reports the button as the trigger when the button opened the confirmation', async () => {
+        renderPanel();
+
+        await fireEvent.click(screen.getByTestId('delete-annotation-trigger'));
+        await fireEvent.click(await screen.findByTestId('confirm-delete-annotation'));
+
+        await waitFor(() => expect(mocks.deleteAnnotation).toHaveBeenCalledTimes(1));
+        expect(mocks.deleteAnnotation).toHaveBeenCalledWith('annotation', 'polygon', undefined, {
+            trigger: 'button'
+        });
     });
 
     it('closes without deleting on cancel', async () => {

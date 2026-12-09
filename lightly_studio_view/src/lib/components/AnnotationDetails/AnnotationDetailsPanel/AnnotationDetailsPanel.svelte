@@ -30,7 +30,9 @@
 
     const handleDeleteAnnotation = async () => {
         try {
-            await deleteAnnotation(annotation.sample_id, annotation.annotation_type);
+            await deleteAnnotation(annotation.sample_id, annotation.annotation_type, undefined, {
+                trigger: deleteTrigger
+            });
 
             toast.success('Annotation deleted successfully');
 
@@ -53,10 +55,17 @@
     );
 
     let showDeleteConfirmation = $state(false);
+    let deleteTrigger: 'keyboard' | 'button' = $state('button');
+    $effect(() => {
+        if (!showDeleteConfirmation) deleteTrigger = 'button';
+    });
 
     const { handleKeyDown } = useDeleteKeyConfirmation({
         getIsEditingMode: () => $isEditingMode,
-        open: () => (showDeleteConfirmation = true)
+        open: () => {
+            deleteTrigger = 'keyboard';
+            showDeleteConfirmation = true;
+        }
     });
 </script>
 

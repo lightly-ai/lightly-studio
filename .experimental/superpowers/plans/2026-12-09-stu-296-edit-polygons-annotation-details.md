@@ -46,23 +46,24 @@ Stacked: each PR's base is the previous PR's branch (the first one targets `main
 
 **Files:**
 - Create: `AnnotationDetails/AnnotationDetailsPanel/useDeleteKeyConfirmation/useDeleteKeyConfirmation.ts`
-- Modify: `AnnotationDetails/AnnotationDetailsPanel/AnnotationDetailsPanel.svelte` (already 120 lines: add only the hook call and `<svelte:window>`)
+- Modify: `AnnotationDetails/AnnotationDetailsPanel/AnnotationDetailsPanel.svelte` (already 120 lines: add only the hook call, `<svelte:window>` and the `deleteTrigger` state)
 - Create: `AnnotationDetails/AnnotationDetailsPanel/AnnotationDetailsPanel.test.ts`
+- Modify: `hooks/useDeleteAnnotation/useDeleteAnnotation.ts` and its test
 - Modify: `CHANGELOG.md`
 
 **Interfaces:**
 - Produces: `useDeleteKeyConfirmation({ getIsEditingMode: () => boolean, open: () => void }): { handleKeyDown: (event: KeyboardEvent) => Promise<void> }`. On the details page, a Delete/Backspace that nobody prevented opens the popover with `data-testid="confirm-delete-annotation"`. Task 2 relies on this to receive annotation-removing polygon deletes.
 
 - [ ] **Step 1: Write failing tests** in `AnnotationDetailsPanel.test.ts`, through the panel so the real popover is covered.
-  - Setup: `vi.mock` `../../SegmentTags/SegmentTags.svelte` and `./AnnotationMetadata/AnnotationMetadata.svelte` with stubs; both create TanStack queries or mutations and fail without a query client.
+  - Setup: `vi.mock` `../../SegmentTags/SegmentTags.svelte` and `./AnnotationMetadata/AnnotationMetadata.svelte` with the existing `AnnotationDetails/SampleDetailsPanelStub.test.svelte`; both create TanStack queries or mutations and fail without a query client. Also mock `useGlobalStorage` (via a `$lib/hooks` partial mock), `useDeleteAnnotation` and `useAnnotationDeleteNavigation`.
   - Delete and Backspace in edit mode open the confirmation and call `openSampleDetailsSidePanel`; nothing is deleted yet.
-  - Confirm deletes and calls `gotoNextAnnotation`; Cancel closes without deleting.
+  - Confirm deletes with `trigger: 'keyboard'` and calls `gotoNextAnnotation`; confirm after the button opened it sends `trigger: 'button'`; Cancel closes without deleting.
   - Delete fired on the focused confirm button: `openSampleDetailsSidePanel` still called once, nothing deleted, confirmation open.
   - Ignored (`it.each`): not in edit mode; already prevented (a `window` capture listener calls `preventDefault()`, dispatch with `cancelable: true`); `repeat: true`; target is an `<input>`.
 - [ ] **Step 2: Run** the test file — expect FAIL.
 - [ ] **Step 3: Implement** the hook. `handleKeyDown` returns early on `event.defaultPrevented`, a text-input or overlay target, `!isDeleteKey(event)`, or not editing. No tool check: the page has one annotation, and no tool on it uses the key. Otherwise `preventDefault()`, `openSampleDetailsSidePanel()`, `await tick()` (the trigger must be laid out before the popover anchors to it), then `open()`. The panel passes `open: () => (showDeleteConfirmation = true)`.
 - [ ] **Step 4: Run** the test file, `SampleDetails/SampleDetailsPanel.test.ts`, and `make static-checks` in `lightly_studio_view` — expect PASS.
-- [ ] **Step 5: Check analytics** with the `adding-analytics-events` skill.
+- [ ] **Step 5: Analytics.** The key is a new way to do an existing action, so `useDeleteAnnotation`'s options take `trigger?: 'keyboard' | 'button'`, sent as a property of `annotation_deleted` when given (test in `useDeleteAnnotation.test.ts`). The panel tracks how the confirmation opened (`deleteTrigger`, reset to `'button'` when it closes) and passes it on confirm.
 - [ ] **Step 6: Changelog** entry (load the `changelog` skill): the Delete key on the annotation details page.
 - [ ] **Step 7: Commit.**
 

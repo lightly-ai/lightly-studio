@@ -1,5 +1,5 @@
 import { tick } from 'svelte';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+import { useGlobalStorage } from '$lib/hooks';
 import { isDeleteKey, isOverlayTarget, isTextInputTarget } from '$lib/utils';
 
 interface UseDeleteKeyConfirmationParams {
