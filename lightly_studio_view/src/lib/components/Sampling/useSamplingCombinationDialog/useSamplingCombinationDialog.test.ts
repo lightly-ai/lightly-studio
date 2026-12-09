@@ -1,4 +1,4 @@
-import { derived, get, writable, type Readable } from 'svelte/store';
+import { get, toStore, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { StrategyInstance } from '$lib/hooks/useStrategyBuilder';
 import { useSamplingCombinationDialog } from './useSamplingCombinationDialog';
@@ -17,8 +17,8 @@ vi.mock('./useSamplingAvailability', () => ({
         _collection: unknown,
         _filter: unknown,
         _tag: unknown,
-        count: Readable<number>
-    ) => derived(count, ($count) => ({ status: 'idle', count: $count }))
+        getCount: () => number
+    ) => toStore(() => ({ status: 'idle', count: getCount() }))
 }));
 vi.mock('./useSelectionFilter', () => ({ useSelectionFilter: vi.fn() }));
 

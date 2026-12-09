@@ -57,11 +57,13 @@ export function useSamplingCombinationDialog({
     const selectionResultTagName = writable('');
     const preselectedTagId = writable<string | undefined>();
 
+    const tag = fromStore(preselectedTagId);
+    const total = fromStore(filteredSampleCount);
     const availability = useSamplingAvailability(
         getCollectionId,
         () => ({ filter: buildSelectionFilter(), similarity_search: hasSimilaritySearch() }),
-        preselectedTagId,
-        filteredSampleCount
+        () => tag.current,
+        () => total.current
     );
 
     const percentageToSelect = derived(

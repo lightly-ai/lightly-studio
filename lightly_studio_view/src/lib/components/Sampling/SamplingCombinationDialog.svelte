@@ -246,15 +246,10 @@
                         <PreselectedTagField
                             tags={$tags}
                             status={$availability.status}
+                            available={$notEnoughSamples ? null : $availability.count}
                             value={$preselectedTagId}
                             onValueChange={(value) => preselectedTagId.set(value)}
                         />
-
-                        {#if $availability.status === 'eligible' && !$notEnoughSamples}
-                            <p class="text-sm text-muted-foreground">
-                                Additional samples available: {$availability.count}
-                            </p>
-                        {/if}
 
                         {#if $noSamples}
                             <p

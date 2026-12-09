@@ -8,6 +8,18 @@ const tags = [
 ];
 
 describe('PreselectedTagField', () => {
+    it('shows zero available samples when the selected tag covers the whole pool', () => {
+        render(PreselectedTagField, {
+            tags,
+            value: 'tag-1',
+            status: 'eligible',
+            available: 0,
+            onValueChange: vi.fn()
+        });
+
+        expect(screen.getByText('Additional samples available: 0')).toBeVisible();
+    });
+
     it('selects a sample tag', async () => {
         const onValueChange = vi.fn();
         render(PreselectedTagField, { tags, onValueChange });

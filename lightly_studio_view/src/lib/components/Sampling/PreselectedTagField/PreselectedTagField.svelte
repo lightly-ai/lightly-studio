@@ -16,9 +16,10 @@
         onValueChange: (value: string | undefined) => void;
         status?: PreselectionValidationStatus;
         error?: string | null;
+        available?: number | null;
     }
 
-    let { tags, value, onValueChange, status = 'idle', error = null }: Props = $props();
+    let { tags, value, onValueChange, status = 'idle', error = null, available }: Props = $props();
     const items = $derived(tags.map((tag) => ({ value: tag.tag_id, label: tag.name })));
 </script>
 
@@ -39,7 +40,9 @@
         selectProps={{ id: 'preselected-tag' }}
         onValueChange={(selected) => onValueChange(selected || undefined)}
     />
-    {#if status === 'loading'}
+    {#if status === 'eligible' && available != null}
+        <p class="text-sm text-muted-foreground">Additional samples available: {available}</p>
+    {:else if status === 'loading'}
         <p class="text-xs text-muted-foreground" data-testid="preselected-tag-loading">
             Checking selected samples…
         </p>

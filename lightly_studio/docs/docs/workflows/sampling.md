@@ -436,7 +436,7 @@ combine them.
   <source src="https://storage.googleapis.com/lightly-public/studio/sampling_workflow.mp4" type="video/mp4">
 </video>
 
-Choose a **Preselected Tag** to extend an earlier batch. With 48 matching samples and 10 already in the tag, you can add up to 38. Entering **100%** selects all 38.
+Choose a **Preselected Tag** to extend an earlier batch. With 48 matching samples and 10 already in the tag, you can add up to 38. Entering **100%** requests all 38. Sampling skips candidates that lack an embedding required by the selected strategy, so the result can include fewer new samples.
 
 ![Sampling dialog warning when 40 new samples are requested and 38 are available](../_static/sampling_preselected_count.png)
 

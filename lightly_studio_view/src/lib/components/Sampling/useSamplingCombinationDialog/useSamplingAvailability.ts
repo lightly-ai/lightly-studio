@@ -1,5 +1,5 @@
 import { createQuery } from '@tanstack/svelte-query';
-import { fromStore, toStore, type Readable } from 'svelte/store';
+import { toStore } from 'svelte/store';
 import { countSamplingPreselectionOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
 import type { SamplingScope } from '$lib/api/lightly_studio_local/types.gen';
 
@@ -10,22 +10,20 @@ type Availability =
 export function useSamplingAvailability(
     getCollectionId: () => string,
     getScope: () => SamplingScope,
-    preselectedTagId: Readable<string | undefined>,
-    filteredSampleCount: Readable<number>
+    getTagId: () => string | undefined,
+    getFilteredCount: () => number
 ) {
-    const tag = fromStore(preselectedTagId);
-    const total = fromStore(filteredSampleCount);
     const query = createQuery(() => ({
         ...countSamplingPreselectionOptions({
-            path: { collection_id: getCollectionId(), tag_id: tag.current ?? '' },
+            path: { collection_id: getCollectionId(), tag_id: getTagId() ?? '' },
             body: getScope()
         }),
-        enabled: !!tag.current,
+        enabled: !!getTagId(),
         gcTime: 0
     }));
 
     return toStore((): Availability => {
-        if (!tag.current) return { status: 'idle', count: total.current };
+        if (!getTagId()) return { status: 'idle', count: getFilteredCount() };
         if (query.isError) return { status: 'error', count: null };
         if (!query.data || query.isFetching) return { status: 'loading', count: null };
         if (query.data.outside_filter > 0) return { status: 'ineligible', count: null };
