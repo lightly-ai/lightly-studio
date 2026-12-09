@@ -29,10 +29,11 @@ supported, see [Using Cloud Storage](../ecosystem/cloud_storage.md) for more det
 When indexing frames, LightlyStudio tries NVIDIA NVDEC first, then Apple VideoToolbox.
 If the installed PyAV build or hardware cannot decode the video, indexing continues on the CPU.
 Pass `use_hardware_decoder=False` to `add_videos_from_path` or `ls.CreateVideo` to use the CPU.
-This can be faster on Apple silicon when indexing without embeddings.
+On Apple silicon, CPU decoding can be faster when both video and frame embeddings are disabled
+(`embed=False, embed_frames=False` in `add_videos_from_path`).
 
 Videos are automatically embedded so that embedding plot and video search
-are enabled. To skip embedding, pass `embed=False` to the method.
+are enabled. To skip whole-video embeddings, pass `embed=False` to the method.
 See the [API reference](../api/dataset.md#lightly_studio.VideoDataset.add_videos_from_path) for
 the full list of arguments.
 

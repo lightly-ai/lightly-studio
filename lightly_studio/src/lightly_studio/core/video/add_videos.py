@@ -562,12 +562,19 @@ def _create_video_frame_samples(
     time_base = video_stream.time_base if video_stream.time_base else None
     original_fps = float(video_stream.average_rate) if video_stream.average_rate else 0.0
 
-    # Decode all frames, persisting only the subset selected by the target fps.
-    for decoded_index, frame in enumerate(reader.decode()):
+    def prepare_frame(
+        decoded_index: int, frame: AVVideoFrame
+    ) -> tuple[AVVideoFrame, Image.Image | None] | None:
         if not _should_keep_frame(
             decoded_index=decoded_index, target_fps=target_fps, original_fps=original_fps
         ):
+            return None
+        return frame, video_reader.to_rgb_image(frame=frame) if context.embed_frames else None
+
+    for decoded_index, prepared in enumerate(reader.decode_with(convert=prepare_frame)):
+        if prepared is None:
             continue
+        frame, image = prepared
 
         # Get the presentation timestamp in seconds from the frame
         # Convert frame.pts from time base units to seconds
@@ -585,8 +592,8 @@ def _create_video_frame_samples(
             rotation_deg=_get_frame_rotation_deg(frame=frame),
         )
         samples_to_create.append(sample)
-        if context.embed_frames:
-            pil_frames.append(video_reader.to_rgb_image(frame=frame))
+        if image is not None:
+            pil_frames.append(image)
 
         if len(samples_to_create) >= SAMPLE_BATCH_SIZE:
             created_sample_ids.extend(
