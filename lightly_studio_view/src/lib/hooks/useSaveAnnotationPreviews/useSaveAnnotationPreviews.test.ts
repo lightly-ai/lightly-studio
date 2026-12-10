@@ -14,7 +14,8 @@ const mocks = vi.hoisted(() => ({
     createLabel: vi.fn(),
     fetchQuery: vi.fn(),
     invalidateQueries: vi.fn(),
-    refetch: vi.fn()
+    refetch: vi.fn(),
+    refetchSample: vi.fn()
 }));
 
 vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
@@ -24,15 +25,21 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
         invalidateQueries: mocks.invalidateQueries
     })
 }));
-vi.mock('$lib/hooks', () => ({
-    useCreateAnnotation: () => ({
-        createAnnotation: mocks.createAnnotation,
-        refetch: mocks.refetch
-    }),
-    useCreateLabel: () => ({ createLabel: mocks.createLabel }),
-    useDeleteAnnotation: () => ({ deleteAnnotation: mocks.deleteAnnotation }),
-    useGlobalStorage: () => ({ addReversibleAction: mocks.addReversibleAction })
-}));
+vi.mock('$lib/hooks', async () => {
+    const { useReversibleActions } = await import('$lib/hooks/useReversibleActions');
+    return {
+        useCreateAnnotation: () => ({
+            createAnnotation: mocks.createAnnotation,
+            refetch: mocks.refetch
+        }),
+        useCreateLabel: () => ({ createLabel: mocks.createLabel }),
+        useDeleteAnnotation: () => ({ deleteAnnotation: mocks.deleteAnnotation }),
+        useGlobalStorage: () => ({
+            addReversibleAction: mocks.addReversibleAction,
+            getHistoryGeneration: useReversibleActions().getHistoryGeneration
+        })
+    };
+});
 
 const makePreview = (x: number) => ({
     bbox: { x, y: 0, width: 1, height: 1 },
@@ -42,14 +49,18 @@ const makePreview = (x: number) => ({
 const first = makePreview(1);
 const second = makePreview(2);
 
+const hookParams = {
+    getCollectionId: () => 'collection-1',
+    getDatasetId: () => 'dataset-1',
+    getRefetchSample: () => mocks.refetchSample
+};
+const SKIP_REFRESH_HISTORY_REQUEST = { ...HISTORY_REQUEST, skipRefetch: true };
+
 const getUndoEntries = () =>
     mocks.addReversibleAction.mock.calls.map(([action]) => action as ReversibleAction);
 
 const save = (onPreviewSaved: (preview: unknown) => void) =>
-    useSaveAnnotationPreviews({
-        getCollectionId: () => 'collection-1',
-        getDatasetId: () => 'dataset-1'
-    }).saveAnnotationPreviews({
+    useSaveAnnotationPreviews(hookParams).saveAnnotationPreviews({
         sampleId: 'sample-1',
         saveAs: 'mask',
         annotationSource: 'source',
@@ -91,15 +102,53 @@ describe('useSaveAnnotationPreviews', () => {
             .mockResolvedValueOnce({ sample_id: 'a2', annotation_type: 'segmentation_mask' });
 
         await save(vi.fn());
+        mocks.refetch.mockClear();
         const [entry] = getUndoEntries();
         await entry.execute();
 
         expect(getUndoEntries()).toHaveLength(1);
         expect(entry.description).toBe('Create 2 annotations');
         expect(mocks.deleteAnnotation.mock.calls).toEqual([
-            ['a1', 'segmentation_mask', undefined, HISTORY_REQUEST],
-            ['a2', 'segmentation_mask', undefined, HISTORY_REQUEST]
+            ['a1', 'segmentation_mask', undefined, SKIP_REFRESH_HISTORY_REQUEST],
+            ['a2', 'segmentation_mask', undefined, SKIP_REFRESH_HISTORY_REQUEST]
         ]);
+        expect(mocks.refetch).toHaveBeenCalledOnce();
+        expect(mocks.refetchSample).toHaveBeenCalledOnce();
+    });
+
+    it('re-creates the annotations on redo without a refresh for each one', async () => {
+        mocks.createAnnotation
+            .mockResolvedValueOnce({ sample_id: 'a1', annotation_type: 'segmentation_mask' })
+            .mockResolvedValueOnce({ sample_id: 'a2', annotation_type: 'segmentation_mask' });
+        await save(vi.fn());
+        const [entry] = getUndoEntries();
+        await entry.execute();
+        mocks.createAnnotation.mockClear().mockResolvedValue({ sample_id: 'r' });
+
+        await entry.redo!();
+
+        expect(mocks.createAnnotation.mock.calls.map(([, options]) => options)).toEqual([
+            SKIP_REFRESH_HISTORY_REQUEST,
+            SKIP_REFRESH_HISTORY_REQUEST
+        ]);
+    });
+
+    it('adds no undo entry when the history is cleared while a create is pending', async () => {
+        let resolveCreate: (annotation: object) => void = () => {};
+        mocks.createAnnotation.mockReturnValue(
+            new Promise((resolve) => {
+                resolveCreate = resolve;
+            })
+        );
+
+        const pendingSave = save(vi.fn());
+        await vi.waitFor(() => expect(mocks.createAnnotation).toHaveBeenCalled());
+        useReversibleActions().clearReversibleActions();
+        resolveCreate({ sample_id: 'a1', annotation_type: 'segmentation_mask' });
+        await pendingSave;
+
+        expect(mocks.addReversibleAction).not.toHaveBeenCalled();
+        expect(mocks.refetch).toHaveBeenCalledOnce();
     });
 
     it('refreshes the labels when a class creation fails after another one', async () => {
@@ -112,10 +161,7 @@ describe('useSaveAnnotationPreviews', () => {
             .mockRejectedValueOnce(new Error('create failed'));
 
         await expect(
-            useSaveAnnotationPreviews({
-                getCollectionId: () => 'collection-1',
-                getDatasetId: () => 'dataset-1'
-            }).saveAnnotationPreviews({
+            useSaveAnnotationPreviews(hookParams).saveAnnotationPreviews({
                 sampleId: 'sample-1',
                 saveAs: 'mask',
                 annotationSource: 'source',
@@ -194,10 +240,7 @@ describe('useSaveAnnotationPreviews', () => {
     });
 
     it('reuses a class created by a failed call on retry', async () => {
-        const hook = useSaveAnnotationPreviews({
-            getCollectionId: () => 'collection-1',
-            getDatasetId: () => 'dataset-1'
-        });
+        const hook = useSaveAnnotationPreviews(hookParams);
         const params = {
             sampleId: 'sample-1',
             saveAs: 'mask' as const,

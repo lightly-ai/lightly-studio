@@ -100,6 +100,15 @@ describe('useDeleteAnnotation', () => {
         expect(trackEvent).toHaveBeenCalledTimes(1);
     });
 
+    it('skips the refresh when the caller refreshes later', async () => {
+        const { deleteAnnotation } = useDeleteAnnotation({ getCollectionId: () => 'col-1' });
+        await deleteAnnotation('ann-1', 'classification', undefined, { skipRefetch: true });
+
+        expect(mockMutateAsync).toHaveBeenCalledOnce();
+        expect(invalidateAnnotationGridQueries).not.toHaveBeenCalled();
+        expect(invalidateQueries).not.toHaveBeenCalled();
+    });
+
     it('clears the redo history after a successful delete', async () => {
         const { deleteAnnotation } = useDeleteAnnotation({ getCollectionId: () => 'col-1' });
         await deleteAnnotation('ann-1', 'classification');

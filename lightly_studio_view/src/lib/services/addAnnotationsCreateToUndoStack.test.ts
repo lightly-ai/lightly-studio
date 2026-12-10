@@ -16,14 +16,8 @@ const makeInput = (x: number): AnnotationCreateInput => ({
 });
 
 const created = [
-    {
-        annotation: { sample_id: 'a1', annotation_type: 'segmentation_mask' as const },
-        input: makeInput(1)
-    },
-    {
-        annotation: { sample_id: 'a2', annotation_type: 'segmentation_mask' as const },
-        input: makeInput(2)
-    }
+    { annotationId: 'a1', annotationType: 'segmentation_mask', input: makeInput(1) },
+    { annotationId: 'a2', annotationType: 'segmentation_mask', input: makeInput(2) }
 ];
 
 const setup = () => {
@@ -71,7 +65,7 @@ describe('addAnnotationsCreateToUndoStack', () => {
     });
 
     it('re-creates every annotation on redo and deletes the new IDs on the next undo', async () => {
-        const { action, deleteAnnotation, createAnnotation } = setup();
+        const { action, deleteAnnotation, createAnnotation, refetch } = setup();
 
         await action.execute();
         await action.redo!();
@@ -83,31 +77,35 @@ describe('addAnnotationsCreateToUndoStack', () => {
             [makeInput(2), HISTORY_REQUEST]
         ]);
         expect(deleteAnnotation.mock.calls.map(([id]) => id)).toEqual(['r1', 'r2']);
+        expect(refetch).toHaveBeenCalledTimes(3);
     });
 
-    it('deletes only the remaining annotations when an undo is retried after a failure', async () => {
-        const { action, deleteAnnotation } = setup();
+    it('refreshes once and deletes only the remaining annotations on a retried undo', async () => {
+        const { action, deleteAnnotation, refetch } = setup();
         deleteAnnotation
             .mockResolvedValueOnce(undefined)
             .mockRejectedValueOnce(new Error('network'));
 
         await expect(action.execute()).rejects.toThrow('network');
+        expect(refetch).toHaveBeenCalledTimes(1);
         deleteAnnotation.mockClear();
         await action.execute();
 
         expect(deleteAnnotation.mock.calls.map(([id]) => id)).toEqual(['a2']);
     });
 
-    it('re-creates only the missing annotations when a redo is retried after a failure', async () => {
-        const { action, createAnnotation } = setup();
+    it('refreshes once and re-creates only the missing annotations on a retried redo', async () => {
+        const { action, createAnnotation, refetch } = setup();
         await action.execute();
         createAnnotation.mockReset();
         createAnnotation
             .mockResolvedValueOnce({ sample_id: 'r1' })
             .mockRejectedValueOnce(new Error('network'))
             .mockResolvedValueOnce({ sample_id: 'r2' });
+        refetch.mockClear();
 
         await expect(action.redo!()).rejects.toThrow('network');
+        expect(refetch).toHaveBeenCalledTimes(1);
         await action.redo!();
 
         expect(createAnnotation.mock.calls.map(([input]) => input)).toEqual([

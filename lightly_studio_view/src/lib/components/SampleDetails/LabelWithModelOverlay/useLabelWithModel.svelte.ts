@@ -20,6 +20,8 @@ interface UseLabelWithModelParams {
     annotationSource: string | null | undefined;
     annotationSourceBlockedReason?: string | null;
     onSaved: () => void;
+    /** Refreshes the shown sample after an undo or a redo of the save. */
+    refetchSample: () => void;
 }
 
 interface UseLabelWithModelReturn {
@@ -56,7 +58,8 @@ export const useLabelWithModel = (
     const mutation = createMutation(() => createModelAnnotationPreviewMutation());
     const { saveAnnotationPreviews } = useSaveAnnotationPreviews({
         getCollectionId: () => getParams().collectionId,
-        getDatasetId: () => page.params.dataset_id!
+        getDatasetId: () => page.params.dataset_id!,
+        getRefetchSample: () => getParams().refetchSample
     });
 
     const cancelRun = () => {

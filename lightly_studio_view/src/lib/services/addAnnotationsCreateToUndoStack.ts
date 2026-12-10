@@ -11,7 +11,8 @@ import { ANNOTATION_CREATE_GROUP_ID } from '$lib/services/addAnnotationCreateToU
 import { annotationIds } from '$lib/services/annotationIdMap';
 
 interface CreatedAnnotation {
-    annotation: Pick<CreateAnnotationResponse, 'sample_id' | 'annotation_type'>;
+    annotationId: string;
+    annotationType: string;
     /** The exact input of the create, so a redo can send it again. */
     input: AnnotationCreateInput;
 }
@@ -19,11 +20,13 @@ interface CreatedAnnotation {
 interface AddAnnotationsCreateToUndoStackParams {
     created: CreatedAnnotation[];
     addReversibleAction: (action: ReversibleAction) => void;
+    /** Must not refresh: the entry refreshes once for all the annotations. */
     deleteAnnotation: (
         annotationId: string,
         annotationType: string,
         options: EditRequestOptions
     ) => Promise<void>;
+    /** Must not refresh: the entry refreshes once for all the annotations. */
     createAnnotation: (
         input: AnnotationCreateInput,
         options: EditRequestOptions
@@ -47,34 +50,40 @@ export const addAnnotationsCreateToUndoStack = ({
     const entries = created.map((item) => ({ ...item, isDeleted: false }));
 
     const execute = async () => {
-        for (const entry of entries) {
-            if (entry.isDeleted) continue;
-            await deleteAnnotation(
-                annotationIds.resolve(entry.annotation.sample_id),
-                entry.annotation.annotation_type,
-                HISTORY_REQUEST
-            );
-            entry.isDeleted = true;
+        try {
+            for (const entry of entries) {
+                if (entry.isDeleted) continue;
+                await deleteAnnotation(
+                    annotationIds.resolve(entry.annotationId),
+                    entry.annotationType,
+                    HISTORY_REQUEST
+                );
+                entry.isDeleted = true;
+            }
+        } finally {
+            refetch();
         }
-        refetch();
     };
 
     const redo = async () => {
-        for (const entry of entries) {
-            if (!entry.isDeleted) continue;
-            const restored = await createAnnotation(entry.input, HISTORY_REQUEST);
-            // Later entries for this annotation must use the new ID.
-            annotationIds.replace(
-                annotationIds.resolve(entry.annotation.sample_id),
-                restored.sample_id
-            );
-            entry.isDeleted = false;
+        try {
+            for (const entry of entries) {
+                if (!entry.isDeleted) continue;
+                const restored = await createAnnotation(entry.input, HISTORY_REQUEST);
+                // Later entries for this annotation must use the new ID.
+                annotationIds.replace(
+                    annotationIds.resolve(entry.annotationId),
+                    restored.sample_id
+                );
+                entry.isDeleted = false;
+            }
+        } finally {
+            refetch();
         }
-        refetch();
     };
 
     addReversibleAction({
-        id: `annotations-create-${created[0]?.annotation.sample_id}-${Date.now()}`,
+        id: `annotations-create-${created[0]?.annotationId}-${Date.now()}`,
         description,
         execute,
         redo,

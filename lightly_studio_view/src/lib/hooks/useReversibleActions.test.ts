@@ -455,6 +455,14 @@ describe('useReversibleActions', () => {
             expect(annotationIds.resolve('a')).toBe('a');
         });
 
+        it('clearReversibleActions starts a new history generation', () => {
+            const generationBefore = storage.getHistoryGeneration();
+
+            storage.clearReversibleActions();
+
+            expect(storage.getHistoryGeneration()).not.toBe(generationBefore);
+        });
+
         it('clearReversibleActionsByGroupId removes the group from both stacks', async () => {
             const undoneKept = { ...createAction('undone-kept'), groupId: 'other' };
             const keptOnUndo = { ...createAction('kept-on-undo'), groupId: 'other' };
