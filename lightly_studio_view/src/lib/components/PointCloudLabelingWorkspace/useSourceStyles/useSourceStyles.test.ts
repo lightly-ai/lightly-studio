@@ -13,6 +13,15 @@ const getKey = (datasetId: string, name: string) =>
 
 const getStyles = () => get(useSourceStyles().sourceStylesStore);
 
+const SOLID = { lineStyle: 'solid', opacity: 0.8 } as const;
+
+// Another tab saves a style; jsdom does not send storage events between windows.
+const saveInOtherTab = (datasetId: string, name: string, style: typeof DASHED) => {
+    const key = getKey(datasetId, name);
+    localStorage.setItem(key, JSON.stringify(style));
+    window.dispatchEvent(new StorageEvent('storage', { key, newValue: JSON.stringify(style) }));
+};
+
 describe('useSourceStyles', () => {
     beforeEach(() => {
         openNewDataset();
@@ -65,5 +74,41 @@ describe('useSourceStyles', () => {
 
         expect(Object.hasOwn(getStyles(), '__proto__')).toBe(true);
         expect(getStyles()['__proto__']).toEqual(DASHED);
+    });
+
+    test('loads a style that another tab saves', () => {
+        setSourceStyleDataset('ds1');
+
+        saveInOtherTab('ds1', 'pred', DASHED);
+
+        expect(getStyles().pred).toEqual(DASHED);
+    });
+
+    test('ignores storage events of another dataset', () => {
+        setSourceStyleDataset('ds1');
+
+        saveInOtherTab('ds2', 'pred', DASHED);
+
+        expect(Object.hasOwn(getStyles(), 'pred')).toBe(false);
+    });
+
+    test('a late storage event does not bring back an older style', () => {
+        setSourceStyleDataset('ds1');
+        const key = getKey('ds1', 'pred');
+        localStorage.setItem(key, JSON.stringify(DASHED));
+
+        window.dispatchEvent(new StorageEvent('storage', { key, newValue: JSON.stringify(SOLID) }));
+
+        expect(getStyles().pred).toEqual(DASHED);
+    });
+
+    test('removes the styles when another tab clears the storage', () => {
+        setSourceStyleDataset('ds1');
+        useSourceStyles().setSourceStyle('pred', DASHED);
+        localStorage.clear();
+
+        window.dispatchEvent(new StorageEvent('storage', { key: null }));
+
+        expect(Object.keys(getStyles())).toEqual([]);
     });
 });

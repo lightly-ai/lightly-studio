@@ -9,8 +9,12 @@ import type { ArrowHelper, Material } from 'three';
  */
 export function setHeadingArrowOpacity(arrow: ArrowHelper, opacity: number): void {
     const materials: Material[] = [arrow.line.material, arrow.cone.material].flat();
+    const transparent = opacity < 1;
     for (const material of materials) {
         material.opacity = opacity;
-        material.transparent = opacity < 1;
+        if (material.transparent === transparent) continue;
+        material.transparent = transparent;
+        // An opaque shader sets the alpha to 1, so a change of transparency needs a new shader.
+        material.needsUpdate = true;
     }
 }

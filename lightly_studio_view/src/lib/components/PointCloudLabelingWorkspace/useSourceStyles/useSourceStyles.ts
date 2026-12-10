@@ -20,6 +20,19 @@ interface UseSourceStylesReturn {
     resetSourceStyle: (sourceName: string) => void;
 }
 
+// An event can arrive after a newer save, so the store loads the stored value, not the event value.
+// A null key means that another tab cleared the storage.
+if (typeof window !== 'undefined') {
+    window.addEventListener('storage', (event) => {
+        const datasetId = currentDatasetId;
+        if (datasetId === undefined) return;
+        const isOtherKey =
+            event.key !== null && !event.key.startsWith(getDatasetKeyPrefix(datasetId));
+        if (isOtherKey) return;
+        styles.set(readStoredStyles(datasetId));
+    });
+}
+
 /** The MCAP workspace styles of the annotation sources, saved in the browser per dataset. */
 export function useSourceStyles(): UseSourceStylesReturn {
     return { sourceStylesStore: styles, setSourceStyle, resetSourceStyle };

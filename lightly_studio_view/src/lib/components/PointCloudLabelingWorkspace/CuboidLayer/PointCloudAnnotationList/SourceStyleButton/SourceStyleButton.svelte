@@ -4,7 +4,7 @@
     import { Button } from '$lib/components/ui/button';
     import { Popover, PopoverContent, PopoverTrigger } from '$lib/components/ui/popover';
     import { Tooltip } from '$lib/components/ui/tooltip';
-    import AdjustmentSlider from '$lib/components/DisplayAdjustmentsPopover/AdjustmentSlider/AdjustmentSlider.svelte';
+    import { AdjustmentSlider } from '$lib/components/DisplayAdjustmentsPopover';
     import {
         DEFAULT_SOURCE_STYLE,
         MIN_SOURCE_OPACITY,
