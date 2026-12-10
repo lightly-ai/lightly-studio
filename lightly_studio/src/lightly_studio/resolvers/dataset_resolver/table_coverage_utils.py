@@ -12,7 +12,9 @@ from sqlmodel import SQLModel
 #   before the collection is deleted); deep_copy intentionally leaves it alone since a job
 #   is a transient download token, not data worth duplicating.
 # - embedding_plot is deleted with its dataset; copies rebuild plots with their new sample IDs.
-_HANDLED_TABLES_COUNT = 41
+# - change_action and change_record are deleted with their dataset. deep_copy does not copy
+#   them: the copied annotations get new IDs, so a copy starts with an empty history.
+_HANDLED_TABLES_COUNT = 43
 
 # Tables not relevant for collection operations:
 # - setting (application-level, not collection-specific)
