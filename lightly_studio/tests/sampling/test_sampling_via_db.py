@@ -20,7 +20,7 @@ from lightly_studio.resolvers import (
 )
 from lightly_studio.resolvers.image_filter import ImageFilter
 from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
-from lightly_studio.sampling import sampling_helpers, sampling_via_db
+from lightly_studio.sampling import sampling_via_db
 from lightly_studio.sampling.mundig import Mundig
 from lightly_studio.sampling.sampling_config import (
     AnnotationClassBalancingStrategy,
@@ -35,7 +35,6 @@ from lightly_studio.sampling.sampling_config import (
 from lightly_studio.sampling.sampling_via_db import (
     SamplingResult,
     _aggregate_class_distributions,
-    _get_result_tag_id,
     _get_subpart_embeddings,
     sampling_via_database,
 )
@@ -719,36 +718,6 @@ def test_sampling_via_database__tag_name_already_exists(
         )
 
 
-def test_sampling_via_database__tag_created_during_selection(
-    db_session: Session, mocker: MockerFixture
-) -> None:
-    collection_id, sample_ids = helpers_sampling.create_images_with_embeddings(
-        session=db_session, embeddings_per_image=[{}, {}]
-    )
-    config = SamplingConfig(
-        collection_id=collection_id,
-        n_samples_to_select=1,
-        sampling_result_tag_name="batch",
-        strategies=[EmbeddingDiversityStrategy()],
-    )
-
-    def select_while_another_editor_creates_tag(**_kwargs: object) -> tuple[list[UUID], int]:
-        create_tag(session=db_session, collection_id=collection_id, tag_name="batch")
-        return [sample_ids[0]], 0
-
-    mocker.patch.object(
-        sampling_via_db, "select_sample_ids", select_while_another_editor_creates_tag
-    )
-    with pytest.raises(ValueError, match="already in use"):
-        sampling_via_database(db_session, config, input_sample_ids=sample_ids)
-
-    tag = tag_resolver.get_by_name(
-        session=db_session, collection_id=collection_id, tag_name="batch"
-    )
-    assert tag is not None
-    assert tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=tag.tag_id) == []
-
-
 def test_sampling_via_database__preselection_matches_single_sampling(
     db_session: Session,
     mocker: MockerFixture,
@@ -779,7 +748,7 @@ def test_sampling_via_database__preselection_matches_single_sampling(
     preselected_sample_ids = tag_resolver.get_sample_ids_by_tag_id(
         session=db_session, tag_id=first_tag.tag_id
     )
-    spy_create_result_tag = mocker.spy(sampling_helpers, "create_result_tag")
+    spy_create_result_tag = mocker.spy(tag_resolver, "create_result_tag")
 
     sampling_via_database(
         session=db_session,
@@ -1520,7 +1489,7 @@ def test_sampling_via_database_with_annotation_class_balancing_input(
     assert samples_in_tag[0].sample_id == sample_ids[0]
 
 
-def test_get_result_tag_id__existing_tag_is_not_the_preselected_one(
+def test_sampling_via_database__existing_tag_is_not_the_preselected_one(
     db_session: Session,
 ) -> None:
     """Raises when the result tag exists and a different tag is preselected."""
@@ -1529,9 +1498,11 @@ def test_get_result_tag_id__existing_tag_is_not_the_preselected_one(
     )
     create_tag(session=db_session, collection_id=collection_id, tag_name="result")
 
+    create_tag(session=db_session, collection_id=collection_id, tag_name="preselected")
     with pytest.raises(ValueError, match="Tag with name result already exists"):
-        _get_result_tag_id(
+        sampling_via_db.sampling_via_database(
             session=db_session,
+            input_sample_ids=[],
             config=SamplingConfig(
                 collection_id=collection_id,
                 n_samples_to_select=1,

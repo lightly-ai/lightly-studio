@@ -33,6 +33,7 @@ from lightly_studio.resolvers.video_resolver.video_filter import VideoFilter
 from lightly_studio.sampling import sampling_via_db
 from lightly_studio.sampling.sampling_config import EmbeddingDiversityStrategy
 from lightly_studio.sampling.sampling_via_db import SamplingResult
+from lightly_studio.services import sampling_metadata
 from tests import helpers_resolvers
 from tests.helpers_resolvers import ImageStub
 from tests.resolvers.video import helpers as video_helpers
@@ -126,6 +127,40 @@ def test_create_combination_sampling__preselected_tag(
     )
     assert len(result_ids) == 5
     assert set(sample_ids[:2]).issubset(result_ids)
+
+
+def test_create_sampling__replacement_tag_after_api_validation(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture
+) -> None:
+    collection_id, _ = helpers_sampling.create_images_with_embeddings(
+        session=db_session, embeddings_per_image=[{"test_embedding_model": [0.0]}]
+    )
+    original = helpers_resolvers.create_tag(
+        session=db_session, collection_id=collection_id, tag_name="batch"
+    )
+    original_id = original.tag_id
+
+    def replace_tag(session: Session, **_kwargs: object) -> None:
+        tag_resolver.rename(session=session, tag_id=original_id, new_name="renamed")
+        helpers_resolvers.create_tag(session=session, collection_id=collection_id, tag_name="batch")
+
+    mocker.patch.object(sampling_metadata, "compute_metadata", replace_tag)
+    response = test_client.post(
+        f"/api/collections/{collection_id}/sampling",
+        json=_sampling_request_data(
+            n_samples_to_select=1, sampling_result_tag_name="batch", preselected_tag_id=original_id
+        ),
+    )
+
+    assert response.status_code == 400
+    assert "already exists" in response.json()["error"]
+    replacement = tag_resolver.get_by_name(
+        session=db_session, collection_id=collection_id, tag_name="batch"
+    )
+    assert replacement is not None
+    assert (
+        tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=replacement.tag_id) == []
+    )
 
 
 def test_create_combination_sampling__preselected_samples_outside_filter(

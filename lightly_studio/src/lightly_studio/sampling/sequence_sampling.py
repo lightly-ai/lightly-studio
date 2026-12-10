@@ -11,7 +11,7 @@ from numpy.typing import NDArray
 from sqlmodel import Session
 
 from lightly_studio.models.collection import SampleType
-from lightly_studio.resolvers import collection_resolver, video_frame_resolver
+from lightly_studio.resolvers import collection_resolver, tag_resolver, video_frame_resolver
 from lightly_studio.sampling import sampling_helpers, sequence_selection
 from lightly_studio.sampling.mundig import Mundig
 from lightly_studio.sampling.sampling_config import EmbeddingDiversityStrategy, SamplingConfig
@@ -74,7 +74,7 @@ def sampling_via_database_sequences(
             f"{sequence_length} candidate frame(s) outside the preselection."
         )
         if preselected_sample_ids:
-            sampling_helpers.create_result_tag(
+            tag_resolver.create_result_tag(
                 session=session,
                 collection_id=config.collection_id,
                 tag_name=config.sampling_result_tag_name,
@@ -115,7 +115,7 @@ def sampling_via_database_sequences(
         for index in selected_sequence_indices[len(preselected_sequences) :]
         for sample_id in sequences[index]
     ]
-    sampling_helpers.create_result_tag(
+    tag_resolver.create_result_tag(
         session=session,
         collection_id=config.collection_id,
         tag_name=config.sampling_result_tag_name,

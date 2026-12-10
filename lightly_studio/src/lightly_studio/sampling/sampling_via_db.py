@@ -247,6 +247,7 @@ def sampling_via_database(
     config: SamplingConfig,
     input_sample_ids: list[UUID],
     required_embedding_model_names: Sequence[str | None] = (),
+    preselected_tag_id: UUID | None = None,
 ) -> SamplingResult:
     """Run sampling using the provided candidate sample ids.
 
@@ -267,6 +268,7 @@ def sampling_via_database(
         session: Database session used to resolve and store sampling data.
         config: Sampling configuration.
         input_sample_ids: Candidate sample IDs.
+        preselected_tag_id: Tag ID already validated by the API, when available.
         required_embedding_model_names: Embedding models that the strategies read
             indirectly, for example through precomputed metadata. ``None`` stands for
             the default embedding model of the collection.
@@ -281,14 +283,14 @@ def sampling_via_database(
             input sample lacks an embedding of a needed model, or if the result tag
             name is taken by a tag other than the preselected one.
     """
-    existing_tag_id = _get_result_tag_id(session=session, config=config)
+    preselected_tag_id, preselected_sample_ids = _get_preselection(
+        session=session, config=config, preselected_tag_id=preselected_tag_id
+    )
+    existing_tag_id = _get_result_tag_id(
+        session=session, config=config, preselected_tag_id=preselected_tag_id
+    )
 
     if config.selected_sequence_length is not None:
-        preselected_sample_ids = _get_preselected_sample_ids(
-            session=session,
-            collection_id=config.collection_id,
-            preselected_tag_name=config.preselected_tag_name,
-        )
         n_samples_selected = sequence_sampling.sampling_via_database_sequences(
             session=session,
             config=config,
@@ -299,13 +301,14 @@ def sampling_via_database(
         return SamplingResult(n_samples_without_embedding=0, n_samples_selected=n_samples_selected)
 
     selected_sample_ids, n_samples_without_embedding = select_sample_ids(
+        preselected_sample_ids=preselected_sample_ids,
         session=session,
         config=config,
         input_sample_ids=input_sample_ids,
         required_embedding_model_names=required_embedding_model_names,
     )
     if selected_sample_ids:
-        sampling_helpers.create_result_tag(
+        tag_resolver.create_result_tag(
             session=session,
             collection_id=config.collection_id,
             tag_name=config.sampling_result_tag_name,
@@ -323,13 +326,11 @@ def select_sample_ids(
     config: SampleSelectionConfig,
     input_sample_ids: Sequence[UUID],
     required_embedding_model_names: Sequence[str | None],
+    preselected_sample_ids: list[UUID] | None = None,
 ) -> tuple[list[UUID], int]:
     """Select samples and return their IDs and the number missing embeddings."""
-    preselected_sample_ids = _get_preselected_sample_ids(
-        session=session,
-        collection_id=config.collection_id,
-        preselected_tag_name=config.preselected_tag_name,
-    )
+    if preselected_sample_ids is None:
+        _, preselected_sample_ids = _get_preselection(session=session, config=config)
 
     _check_preselection(
         input_sample_ids=input_sample_ids, preselected_sample_ids=preselected_sample_ids
@@ -381,29 +382,30 @@ def select_sample_ids(
     return selected_sample_ids, n_samples_without_embedding
 
 
-def _get_preselected_sample_ids(
-    session: Session,
-    collection_id: UUID,
-    preselected_tag_name: str | None,
-) -> list[UUID]:
-    """Resolve sample IDs from an optional preselected sample tag."""
-    if preselected_tag_name is None:
-        return []
+def _get_preselection(
+    session: Session, config: SampleSelectionConfig, preselected_tag_id: UUID | None = None
+) -> tuple[UUID | None, list[UUID]]:
+    """Read membership using the validated API tag ID or the SDK tag name."""
+    if preselected_tag_id is not None:
+        tag = tag_resolver.get_by_id(session=session, tag_id=preselected_tag_id)
+        if tag is None or tag.collection_id != config.collection_id:
+            raise ValueError("Invalid preselected sample tag.")
+    elif config.preselected_tag_name is not None:
+        tag = tag_resolver.get_by_name(
+            session=session,
+            tag_name=config.preselected_tag_name,
+            collection_id=config.collection_id,
+        )
+        if tag is None:
+            raise ValueError(f"Preselected tag with name {config.preselected_tag_name} not found.")
+    else:
+        return None, []
+    return tag.tag_id, tag_resolver.get_sample_ids_by_tag_id(session=session, tag_id=tag.tag_id)
 
-    preselected_tag = tag_resolver.get_by_name(
-        session=session,
-        tag_name=preselected_tag_name,
-        collection_id=collection_id,
-    )
-    if preselected_tag is None:
-        raise ValueError(f"Preselected tag with name {preselected_tag_name} not found.")
-    return tag_resolver.get_sample_ids_by_tag_id(
-        session=session,
-        tag_id=preselected_tag.tag_id,
-    )
 
-
-def _get_result_tag_id(session: Session, config: SamplingConfig) -> UUID | None:
+def _get_result_tag_id(
+    session: Session, config: SamplingConfig, preselected_tag_id: UUID | None
+) -> UUID | None:
     """Return the ID of the preselected tag when extending it, or None for a new tag.
 
     Reusing the preselected tag name is allowed: the run extends the preselection it
@@ -418,10 +420,12 @@ def _get_result_tag_id(session: Session, config: SamplingConfig) -> UUID | None:
         tag_name=config.sampling_result_tag_name,
         collection_id=config.collection_id,
     )
+    if config.sampling_result_tag_name == config.preselected_tag_name and (
+        existing_tag is None or existing_tag.tag_id == preselected_tag_id
+    ):
+        return preselected_tag_id
     if existing_tag is None:
         return None
-    if config.sampling_result_tag_name == config.preselected_tag_name:
-        return existing_tag.tag_id
     msg = (
         f"Tag with name {config.sampling_result_tag_name} already exists in the "
         f"collection {config.collection_id}. Please use a different tag name."
