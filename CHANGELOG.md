@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Holding Escape on a polygon vertex or part now steps up one level only, instead of also deselecting the annotation.
+- Undo and Redo now include annotations saved with "Smart select", "Find all instances", and "Auto-label". One Undo removes all the annotations of one save.
 
 ### Security
 
