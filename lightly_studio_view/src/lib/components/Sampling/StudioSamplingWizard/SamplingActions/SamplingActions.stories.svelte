@@ -38,6 +38,12 @@
                     );
                 };
             }
+            if (path === collection + '/sampling')
+                options.fetch = async () =>
+                    Response.json({
+                        n_samples_selected: imageIds.length,
+                        n_samples_without_embedding: 0
+                    });
             if (path === collection + '/images/list')
                 options.fetch = async () => Response.json({ data: [], total_count: 1 });
             if (path === '/api/features') options.fetch = async () => Response.json([]);
@@ -50,7 +56,7 @@
     const { Story } = defineMeta({
         title: 'Components/Sampling/SamplingActions',
         component: SamplingActions,
-        args: { preview: { run: fn(), disabled: false, busy: false } },
+        args: { preview: { run: fn(), reset: fn(), disabled: false, busy: false } },
         beforeEach: ({ args }) => {
             const collectionId = args.viewParams.collection_id;
             const { setAllSelectedSampleIds } = useGlobalStorage();
@@ -72,7 +78,16 @@
 
 <Story
     name="Before preview"
-    args={{ viewParams: previewArgs('story-before-preview').viewParams }}
+    args={{
+        viewParams: previewArgs('story-before-preview').viewParams,
+        direct: {
+            body: {
+                n_samples_to_select: imageIds.length,
+                strategies: [{ strategy_name: 'diversity' }]
+            },
+            filteredCount: imageIds.length
+        }
+    }}
     {template}
 />
 

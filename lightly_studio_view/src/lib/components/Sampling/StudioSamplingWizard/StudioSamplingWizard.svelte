@@ -8,6 +8,8 @@
     import { useSamplingPreview } from './useSamplingPreview';
     import { observeSamplingGrid, type SamplingResult } from './samplingViewCounts';
     import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
+    import { createStrategyInstance } from '$lib/hooks/useStrategyBuilder';
+    import { buildSamplingRequest } from '$lib/hooks/useSubmitCombinationSelection/buildSamplingRequest';
     import { samplingScope } from './samplingScope';
 
     const DEFAULT_PREVIEW_COUNT = 8;
@@ -18,6 +20,8 @@
         onClose: () => void;
     }
     let { collectionId, viewParams, onClose }: Props = $props();
+    const strategies = [createStrategyInstance('diversity')];
+    let tagDraft = $state({ collectionId: '', name: '' });
     let snapshot = $state.raw<SamplingResult>();
     const preview = useSamplingPreview((ids) => (snapshot = { ids, view: viewParams }));
     const result = $derived(snapshot?.view.collection_id === collectionId ? snapshot : undefined);
@@ -31,24 +35,39 @@
     const valid = $derived(
         scope && count != null && Number.isInteger(count) && count > 0 && count <= (available ?? 0)
     );
-    const request = $derived({ scope, count, valid, signal: getAbortSignal() });
+    const body = $derived(
+        scope && count && valid
+            ? buildSamplingRequest({
+                  instances: strategies,
+                  nSamplesToSelect: count,
+                  selectionFilter: scope.filter,
+                  similaritySearch: scope.similarity_search
+              })
+            : undefined
+    );
+    const direct = $derived(
+        body && available !== undefined ? { body, filteredCount: available } : undefined
+    );
+    const request = $derived({ body, signal: getAbortSignal() });
     const current = $derived(preview.variables?.signal === request.signal);
     const busy = $derived(current && preview.isPending);
 
     let actions = $state<SamplingActions>();
     const saveLocked = $derived(actions?.isSaveLocked() ?? false);
-    const previewAction = $derived({ run: requestPreview, disabled: !valid || busy, busy });
+    const previewAction = $derived({
+        run: requestPreview,
+        reset: preview.reset,
+        disabled: !valid || busy,
+        busy
+    });
 
     function requestPreview() {
-        if (!scope || !count || !valid || busy || saveLocked) return;
+        if (!request.body || busy || saveLocked) return;
+        actions?.clearSaveFeedback();
         snapshot = undefined;
         preview.mutate({
             path: { collection_id: collectionId },
-            body: {
-                ...scope,
-                n_samples_to_select: count,
-                strategies: [{ strategy_name: 'diversity' }]
-            },
+            body: request.body,
             signal: request.signal
         });
     }
@@ -93,7 +112,17 @@
     {:else if current && preview.isSuccess && !preview.data.length}
         <p role="alert">No images were selected. Check embedding coverage and try again.</p>
     {/if}
-    {#key result}
-        <SamplingActions bind:this={actions} {result} {viewParams} preview={previewAction} />
+    {#key result ?? viewParams.collection_id}
+        <SamplingActions
+            bind:this={actions}
+            bind:name={
+                () => (tagDraft.collectionId === collectionId ? tagDraft.name : ''),
+                (name) => (tagDraft = { collectionId, name })
+            }
+            {direct}
+            {result}
+            {viewParams}
+            preview={previewAction}
+        />
     {/key}
 </section>
