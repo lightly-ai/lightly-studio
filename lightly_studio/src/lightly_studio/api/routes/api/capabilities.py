@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import functools
+import operator
+import types
 from collections.abc import Sequence
-from typing import Any, Union
+from typing import Any
 
+import pydantic
 from fastapi import APIRouter
-from pydantic import BaseModel, create_model
+from pydantic import BaseModel
 
 from lightly_studio.api.dependencies.authorization import Action, ActionBase, PolicyDep
 from lightly_studio.api.dependencies.identity import IdentityDep
@@ -20,8 +24,8 @@ def create_capabilities_router(actions: Sequence[type[ActionBase]] = ()) -> APIR
             ones of `Action`, and its response model is typed with them.
     """
     enums: list[type[ActionBase]] = [Action, *actions]
-    actions_type: Any = list[Union[tuple(enums)]]  # type: ignore[misc]  # noqa: UP007
-    capabilities_view = create_model(
+    actions_type: Any = types.GenericAlias(list, functools.reduce(operator.or_, enums))
+    capabilities_view = pydantic.create_model(
         "CapabilitiesView",
         __doc__="The actions the current user may do.",
         actions=(actions_type, ...),

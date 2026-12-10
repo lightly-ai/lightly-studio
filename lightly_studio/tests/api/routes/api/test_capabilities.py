@@ -8,31 +8,36 @@ from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.routes.api.status import HTTP_STATUS_OK
 from tests.api.dependencies import helpers
 
+_ACTIONS = [
+    "annotation.write",
+    "annotation_label.write",
+    "caption.write",
+    "classifier.write",
+    "collection.create",
+    "collection.delete",
+    "collection.update",
+    "dataset.delete",
+    "embedding.write",
+    "evaluation.write",
+    "export.write",
+    "metadata.write",
+    "operator.run",
+    "sampling.run",
+    "settings.write",
+    "tag.write",
+]
+
+
+class _OtherAction(authorization.ActionBase):
+    MEMBER_INVITE = "member.invite"
+    MEMBER_REMOVE = "member.remove"
+
 
 def test_get_capabilities(test_client: TestClient) -> None:
     response = test_client.get("/api/capabilities")
 
     assert response.status_code == HTTP_STATUS_OK
-    assert response.json() == {
-        "actions": [
-            "annotation.write",
-            "annotation_label.write",
-            "caption.write",
-            "classifier.write",
-            "collection.create",
-            "collection.delete",
-            "collection.update",
-            "dataset.delete",
-            "embedding.write",
-            "evaluation.write",
-            "export.write",
-            "metadata.write",
-            "operator.run",
-            "sampling.run",
-            "settings.write",
-            "tag.write",
-        ]
-    }
+    assert response.json() == {"actions": _ACTIONS}
 
 
 def test_get_capabilities__override_denies(test_client: TestClient) -> None:
@@ -44,9 +49,12 @@ def test_get_capabilities__override_denies(test_client: TestClient) -> None:
     assert response.json() == {"actions": []}
 
 
-class _OtherAction(authorization.ActionBase):
-    MEMBER_INVITE = "member.invite"
-    MEMBER_REMOVE = "member.remove"
+def test_get_capabilities__schema() -> None:
+    schema = app_module.create_app().openapi()
+
+    view = schema["components"]["schemas"]["CapabilitiesView"]
+    assert view["properties"]["actions"]["items"] == {"$ref": "#/components/schemas/Action"}
+    assert schema["components"]["schemas"]["Action"]["enum"] == _ACTIONS
 
 
 def test_get_capabilities__extra_actions() -> None:
@@ -56,7 +64,7 @@ def test_get_capabilities__extra_actions() -> None:
 
     assert response.status_code == HTTP_STATUS_OK
     assert response.json()["actions"] == [
-        *(action.value for action in authorization.Action),
+        *_ACTIONS,
         "member.invite",
         "member.remove",
     ]
@@ -83,7 +91,7 @@ def test_get_capabilities__extra_actions_in_schema() -> None:
         for value in schema["components"]["schemas"][item["$ref"].split("/")[-1]]["enum"]
     ]
     assert values == [
-        *(action.value for action in authorization.Action),
+        *_ACTIONS,
         "member.invite",
         "member.remove",
     ]
