@@ -71,7 +71,7 @@
                     selectProps={{ id: group + '-source' }}
                     value={objectSource || allSources}
                     triggerLabel={objectSource && !sources.some(({ id }) => id === objectSource)
-                        ? 'Source unavailable'
+                        ? 'Annotation source unavailable'
                         : undefined}
                     onValueChange={(value) => chooseSource(value === allSources ? '' : value)}
                 />

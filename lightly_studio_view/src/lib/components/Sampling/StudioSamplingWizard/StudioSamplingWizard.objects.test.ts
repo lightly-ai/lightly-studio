@@ -105,7 +105,7 @@ it('discards an in-flight object preview if its source disappears', async () => 
     setSources([masks]);
     await waitFor(() => expect(previewSampling.mock.lastCall![0].signal.aborted).toBe(true));
     pending.resolve({ data: ['old-image'] });
-    expect(source).toHaveTextContent('Source unavailable');
+    expect(source).toHaveTextContent('Annotation source unavailable');
     expect(preview()).toBeDisabled();
     await chooseSource('All eligible sources');
     expect(preview()).toBeEnabled();
@@ -123,7 +123,7 @@ it('saves the captured whole-image IDs after the preview source disappears', asy
     await fireEvent.click(preview());
     await screen.findByText('Save all 2 previewed images.');
     setSources([]);
-    await waitFor(() => expect(sourcePicker()).toHaveTextContent('Source unavailable'));
+    await waitFor(() => expect(sourcePicker()).toHaveTextContent('Annotation source unavailable'));
     expect(preview()).toBeDisabled();
     createTag.mockResolvedValue({ data: { tag_id: 'captured' } });
     addSampleIdsToTagId.mockResolvedValue({ data: true });
