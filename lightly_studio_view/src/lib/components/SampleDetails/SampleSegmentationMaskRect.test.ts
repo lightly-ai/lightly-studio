@@ -13,7 +13,8 @@ const {
     useSegmentationMaskBrushMock,
     decodeRLEToBinaryMaskMock,
     getImageCoordsFromMouseMock,
-    withAlphaMock
+    withAlphaMock,
+    trackEventMock
 } = vi.hoisted(() => {
     const context = {
         annotationId: null as string | null,
@@ -47,9 +48,15 @@ const {
         useSegmentationMaskBrushMock: brushHookMock,
         decodeRLEToBinaryMaskMock: decodeRLEToBinaryMask,
         getImageCoordsFromMouseMock: getImageCoordsFromMouse,
-        withAlphaMock: withAlpha
+        withAlphaMock: withAlpha,
+        trackEventMock: vi.fn()
     };
 });
+
+vi.mock('$lib/hooks', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('$lib/hooks')>()),
+    usePostHog: () => ({ trackEvent: trackEventMock })
+}));
 
 vi.mock('$app/state', () => ({
     page: {
@@ -177,6 +184,8 @@ const getPreviewLayer = (container: HTMLElement): SVGForeignObjectElement => {
 
 const MASK_SIZE = 20;
 const ORIGINAL_PIXEL = 0;
+const PRESSED_POINT = { x: 10, y: 12 };
+const MOVED_POINT = { x: 15, y: 12 };
 
 const pixelIndex = (point: { x: number; y: number }) => point.y * MASK_SIZE + point.x;
 
@@ -189,7 +198,7 @@ interface SavedStroke {
 // saves only then.
 const recordSavedStrokes = (): SavedStroke[] => {
     const savedStrokes: SavedStroke[] = [];
-    useSegmentationMaskBrushMock.mockImplementation(() => ({
+    useSegmentationMaskBrushMock.mockImplementationOnce(() => ({
         finishBrush: vi.fn((mask: Uint8Array) => {
             savedStrokes.push({ mask, isDrawing: mockAnnotationContext.isDrawing });
         })
@@ -587,9 +596,7 @@ describe('SampleSegmentationMaskRect', () => {
         await fireEvent.pointerUp(drawingRect, { pointerId: 1 });
 
         const savedMask = savedStrokes.at(-1)!.mask;
-        expect([savedMask[ORIGINAL_PIXEL], savedMask[pixelIndex({ x: 10, y: 12 })]]).toEqual([
-            1, 1
-        ]);
+        expect([savedMask[ORIGINAL_PIXEL], savedMask[pixelIndex(PRESSED_POINT)]]).toEqual([1, 1]);
         expect(savedStrokes).toHaveLength(1);
     });
 
@@ -604,13 +611,29 @@ describe('SampleSegmentationMaskRect', () => {
             ...props,
             sample: { ...props.sample, annotations: [createMaskAnnotation()] }
         });
-        getImageCoordsFromMouseMock.mockReturnValueOnce({ x: 15, y: 12 });
+        getImageCoordsFromMouseMock.mockReturnValueOnce(MOVED_POINT);
         await fireEvent.pointerMove(drawingRect, { pointerId: 1 });
         await fireEvent.pointerUp(drawingRect, { pointerId: 1 });
 
         expect(savedStrokes).toHaveLength(1);
         const { mask, isDrawing } = savedStrokes[0];
         expect(isDrawing).toBe(true);
-        expect([mask[ORIGINAL_PIXEL], mask[pixelIndex({ x: 15, y: 12 })]]).toEqual([1, 1]);
+        expect([mask[ORIGINAL_PIXEL], mask[pixelIndex(MOVED_POINT)]]).toEqual([1, 1]);
+    });
+
+    it('tracks the draw start of the stroke after a cancelled stroke', async () => {
+        const { container, rerender, props } = renderWithMask();
+        const drawingRect = getDrawingRect(container);
+
+        await fireEvent.pointerDown(drawingRect, { pointerId: 1 });
+        // The annotation is gone, so the stroke is cancelled.
+        await rerender({ ...props, sample: { ...props.sample, annotations: [] } });
+        await fireEvent.pointerUp(drawingRect, { pointerId: 1 });
+        await fireEvent.pointerDown(drawingRect, { pointerId: 1 });
+
+        const drawStartEvents = trackEventMock.mock.calls.filter(
+            ([eventName]) => eventName === 'annotation_draw_started'
+        );
+        expect(drawStartEvents).toHaveLength(2);
     });
 });

@@ -38,7 +38,7 @@ const createPixelContext = (canvas: HTMLCanvasElement) => {
     return context;
 };
 
-// Gives each canvas its own pixel context. fillRect draws one row, so use a brush size of 1.
+// Gives each canvas its own pixel context. fillRect ignores the height argument, so it fills one row per call.
 export const usePixelCanvases = () => {
     const contexts = new WeakMap<HTMLCanvasElement, ReturnType<typeof createPixelContext>>();
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (

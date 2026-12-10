@@ -173,6 +173,7 @@
 
     const cancelStroke = () => {
         activeStroke = null;
+        drawStartFired = false;
         resetPreviewState();
     };
 
@@ -293,7 +294,6 @@
 
     const handleStrokeCancel = (e: PointerEvent) => {
         releasePointerCapture(e);
-        drawStartFired = false;
         cancelStroke();
     };
 </script>
