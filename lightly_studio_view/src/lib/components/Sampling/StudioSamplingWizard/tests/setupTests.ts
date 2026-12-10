@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { vi } from 'vitest';
 import { writable } from 'svelte/store';
+import { readAnnotationCollectionsOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import type { AnnotationCollectionView } from '$lib/api/lightly_studio_local';
 import { QueryClient } from '@tanstack/svelte-query';
 import {
     createImagesInfiniteOptions,
@@ -13,6 +15,7 @@ const {
     createSampling,
     createTag,
     addSampleIdsToTagId,
+    readAnnotationCollections,
     readImages,
     loadTags,
     previewSampling,
@@ -23,6 +26,7 @@ const {
     createSampling: vi.fn(),
     createTag: vi.fn(),
     addSampleIdsToTagId: vi.fn(),
+    readAnnotationCollections: vi.fn(),
     readImages: vi.fn(),
     loadTags: vi.fn(),
     previewSampling: vi.fn(),
@@ -35,7 +39,8 @@ vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
     createSampling,
     createTag,
     addSampleIdsToTagId,
-    readImages
+    readImages,
+    readAnnotationCollections
 }));
 const selectedSampleIdsByCollection = writable<Record<string, Set<string>>>({});
 vi.mock('$lib/hooks', async () => ({
@@ -46,6 +51,7 @@ vi.mock('$lib/hooks', async () => ({
         setAllSelectedSampleIds,
         selectedSampleIdsByCollection
     }),
+    ...(await import('$lib/hooks/useAnnotationCollections/useAnnotationCollections')),
     useInvalidateAnnotationGridQueries,
     useTags: () => ({ loadTags }),
     usePostHog: () => ({ trackEvent })
@@ -64,6 +70,13 @@ function publishCount(view: ImagesInfiniteParams, count: number) {
         pageParams: [0]
     });
 }
+export function setSources(sources: AnnotationCollectionView[]) {
+    readAnnotationCollections.mockResolvedValue({ data: sources });
+    props.client.setQueryData(
+        readAnnotationCollectionsOptions({ path: { collection_id: collectionId } }).queryKey,
+        sources
+    );
+}
 beforeEach(() => {
     vi.resetAllMocks();
     selectedSampleIdsByCollection.set({});
@@ -71,6 +84,7 @@ beforeEach(() => {
         selectedSampleIdsByCollection.update((all) => ({ ...all, [id]: ids }));
     });
     props.client.clear();
+    setSources([]);
     publishCount(props.viewParams, 4);
 });
 

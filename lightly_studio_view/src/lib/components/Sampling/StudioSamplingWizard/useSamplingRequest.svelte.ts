@@ -1,5 +1,6 @@
 import { getAbortSignal } from 'svelte';
-import { buildSamplingRequest, createStrategyInstance } from '$lib/hooks';
+import { buildSamplingRequest } from '$lib/hooks';
+import type { StrategyInstance } from '$lib/hooks/useStrategyBuilder';
 import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
 import type { PanelGoal } from '../samplingGoals';
 import { samplingScope } from './samplingScope';
@@ -8,22 +9,17 @@ import { observeSamplingGrid } from './samplingViewCounts';
 const DEFAULT_PREVIEW_COUNT = 8;
 
 function validCount(count: number | null | undefined, available = 0) {
-    return count != null && Number.isInteger(count) && count > 0 && count <= available;
+    return count != null && Number.isInteger(count) && count > 0 && count <= available
+        ? count
+        : undefined;
 }
 
 export function useSamplingRequest(
     collection: () => string,
     view: () => ImagesInfiniteParams,
-    goal: () => PanelGoal
+    goal: () => PanelGoal,
+    strategies: () => StrategyInstance[]
 ) {
-    const typical = createStrategyInstance('typicality');
-    const outliers = structuredClone(typical);
-    outliers.params.strength = -1;
-    const presets = {
-        diverse: [createStrategyInstance('diversity')],
-        typical: [typical],
-        outliers: [outliers]
-    };
     const grid = observeSamplingGrid(view);
     const available = $derived(grid.data?.pages[0]?.total_count);
     let editedCount = $state<number | undefined | null>(null);
@@ -31,12 +27,12 @@ export function useSamplingRequest(
         editedCount === null && available ? Math.min(DEFAULT_PREVIEW_COUNT, available) : editedCount
     );
     const scope = $derived(samplingScope(collection(), view()));
-    const valid = $derived(validCount(count, available));
+    const requestedCount = $derived(validCount(count, available));
     const body = $derived(
-        scope && count && valid
+        scope && requestedCount && strategies().length
             ? buildSamplingRequest({
-                  instances: presets[goal()],
-                  nSamplesToSelect: count,
+                  instances: strategies(),
+                  nSamplesToSelect: requestedCount,
                   selectionFilter: scope.filter,
                   similaritySearch: scope.similarity_search
               })

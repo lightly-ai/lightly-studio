@@ -8,7 +8,7 @@ export function useSamplingPreview(goal: () => PanelGoal, onPreview: (ids: strin
     const { trackEvent } = usePostHog();
     return createMutation(() => ({
         ...previewSamplingMutation(),
-        onSuccess: (ids, { path, signal }) => {
+        onSuccess: (ids, { path, signal, body }) => {
             if (signal?.aborted || !ids.length) return;
             onPreview(ids);
             clearSelectAllSnapshot(path.collection_id);
@@ -16,6 +16,7 @@ export function useSamplingPreview(goal: () => PanelGoal, onPreview: (ids: strin
             trackEvent('sampling_preview_created', {
                 collection_id: path.collection_id,
                 goal: goal(),
+                strategies: body.strategies.map((strategy) => strategy.strategy_name),
                 scope: 'current_view',
                 sample_count: ids.length
             });
