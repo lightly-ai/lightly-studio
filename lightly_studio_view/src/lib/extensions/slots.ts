@@ -19,7 +19,9 @@ export interface SlotProps {
     // hrefs of the previous and the next sample. Build the hrefs with toSampleHref, which gives
     // the href of a sample in this screen. A null href hides or disables that direction. Without
     // hrefs, the screen uses its own order. On the MCAP screen the fallback is the full
-    // workspace: always render it, and put nothing around it.
+    // workspace: always render it, and put nothing around it. Render it in exactly one place,
+    // and show loading or the own order through its argument: a second render site mounts the
+    // workspace again and loses unsaved work.
     'sample.details.navigation': { sampleId: string; toSampleHref: (sampleId: string) => string };
     // Add. Top of the details side panel, above the tags. Each component is a block of the panel
     // width and scrolls with the panel.
