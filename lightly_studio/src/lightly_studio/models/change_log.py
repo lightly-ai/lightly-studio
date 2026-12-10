@@ -1,16 +1,12 @@
-"""The change log: who changed an annotation or caption, when, and what it was before.
-
-One `ChangeActionTable` row is one thing a user does, for example "moved a box". It has one
-`ChangeRecordTable` row for each entity that the action changed, with the full entity before
-and after.
-"""
+"""The change log: who changed an annotation or caption, when, and what it was before."""
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from sqlalchemy import JSON, Column, Index
 from sqlmodel import AutoString, Field, SQLModel
@@ -42,7 +38,7 @@ class ChangeEntityType(str, Enum):
 
 
 class ChangeActionTable(SQLModel, table=True):
-    """One action of a user, for example "moved a box" or "imported 10k annotations".
+    """One action of a user, for example "moved a box" or "added 10k annotations".
 
     The actor columns have no foreign key: the local user has no row, and an auth proxy does
     not always send a user id.
@@ -64,9 +60,9 @@ class ChangeActionTable(SQLModel, table=True):
 
     __tablename__ = "change_action"
 
-    action_id: UUID = Field(default_factory=uuid4, primary_key=True)
+    action_id: UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    dataset_id: UUID | None = Field(default=None, index=True)
+    dataset_id: UUID = Field(index=True)
     collection_id: UUID | None = None
     actor_user_id: UUID | None = None
     actor_email: str | None = None
@@ -74,7 +70,7 @@ class ChangeActionTable(SQLModel, table=True):
     source: ChangeSource = Field(sa_type=AutoString)
     action_type: str
     group_id: UUID | None = None
-    summary: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
+    summary: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON(none_as_null=True)))
     reverts_action_id: UUID | None = None
 
 
@@ -103,7 +99,7 @@ class ChangeRecordTable(SQLModel, table=True):
         Index("ix_change_record_owner_sample_id_created_at", "owner_sample_id", "created_at"),
     )
 
-    record_id: UUID = Field(default_factory=uuid4, primary_key=True)
+    record_id: UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     action_id: UUID = Field(index=True)
     created_at: datetime
     owner_sample_id: UUID
@@ -111,5 +107,5 @@ class ChangeRecordTable(SQLModel, table=True):
     entity_id: UUID = Field(index=True)
     op: ChangeOp = Field(sa_type=AutoString)
     frame_index: int | None = None
-    before: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
-    after: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
+    before: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON(none_as_null=True)))
+    after: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON(none_as_null=True)))

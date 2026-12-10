@@ -1,7 +1,4 @@
-"""Add the change log.
-
-Adds ``change_action`` and ``change_record``. An action is one thing a user does. A record is the
-change of one annotation or caption in that action, with the full entity before and after.
+"""Add the change_action and change_record tables of the change log.
 
 Revision ID: 6c1e4a9b2d70
 Revises: c7d1e5a9b302
@@ -27,7 +24,7 @@ def upgrade() -> None:
         "change_action",
         sa.Column("action_id", sa.Uuid(), nullable=False),
         sa.Column("created_at", sa.DateTime(), nullable=False),
-        sa.Column("dataset_id", sa.Uuid(), nullable=True),
+        sa.Column("dataset_id", sa.Uuid(), nullable=False),
         sa.Column("collection_id", sa.Uuid(), nullable=True),
         sa.Column("actor_user_id", sa.Uuid(), nullable=True),
         sa.Column("actor_email", AutoString(), nullable=True),
@@ -39,9 +36,7 @@ def upgrade() -> None:
         sa.Column("reverts_action_id", sa.Uuid(), nullable=True),
         sa.PrimaryKeyConstraint("action_id"),
     )
-    op.create_index(
-        op.f("ix_change_action_dataset_id"), "change_action", ["dataset_id"], unique=False
-    )
+    op.create_index(op.f("ix_change_action_dataset_id"), "change_action", ["dataset_id"])
     op.create_table(
         "change_record",
         sa.Column("record_id", sa.Uuid(), nullable=False),
@@ -56,17 +51,12 @@ def upgrade() -> None:
         sa.Column("after", sa.JSON(), nullable=True),
         sa.PrimaryKeyConstraint("record_id"),
     )
-    op.create_index(
-        op.f("ix_change_record_action_id"), "change_record", ["action_id"], unique=False
-    )
-    op.create_index(
-        op.f("ix_change_record_entity_id"), "change_record", ["entity_id"], unique=False
-    )
+    op.create_index(op.f("ix_change_record_action_id"), "change_record", ["action_id"])
+    op.create_index(op.f("ix_change_record_entity_id"), "change_record", ["entity_id"])
     op.create_index(
         "ix_change_record_owner_sample_id_created_at",
         "change_record",
         ["owner_sample_id", "created_at"],
-        unique=False,
     )
 
 

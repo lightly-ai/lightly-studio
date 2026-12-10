@@ -632,27 +632,28 @@ def test_delete_dataset__with_change_log(db_session: Session) -> None:
     img = create_image(
         session=db_session, collection_id=dataset.collection_id, file_path_abs="/a.png"
     )
-    action = _add_change_action(session=db_session, dataset_id=dataset.dataset_id)
-    db_session.add(
-        ChangeRecordTable(
-            action_id=action.action_id,
-            created_at=action.created_at,
-            owner_sample_id=img.sample_id,
-            entity_type=ChangeEntityType.ANNOTATION,
-            entity_id=uuid.uuid4(),
-            op=ChangeOp.CREATE,
-            after={"x": 1},
-        )
+    other_img = create_image(
+        session=db_session, collection_id=other_dataset.collection_id, file_path_abs="/b.png"
+    )
+    _add_change_record(
+        session=db_session,
+        action=_add_change_action(session=db_session, dataset_id=dataset.dataset_id),
+        owner_sample_id=img.sample_id,
     )
     other_action = _add_change_action(session=db_session, dataset_id=other_dataset.dataset_id)
+    other_record = _add_change_record(
+        session=db_session, action=other_action, owner_sample_id=other_img.sample_id
+    )
     db_session.commit()
     other_action_id = other_action.action_id
+    other_record_id = other_record.record_id
 
     # Act
     dataset_resolver.delete_dataset(session=db_session, dataset_id=dataset.dataset_id)
 
     # Assert - only the history of the deleted dataset is gone
-    assert db_session.exec(select(ChangeRecordTable)).all() == []
+    remaining_record_ids = db_session.exec(select(ChangeRecordTable.record_id)).all()
+    assert remaining_record_ids == [other_record_id]
     remaining_action_ids = db_session.exec(select(ChangeActionTable.action_id)).all()
     assert remaining_action_ids == [other_action_id]
 
@@ -1002,3 +1003,19 @@ def _add_change_action(session: Session, dataset_id: uuid.UUID) -> ChangeActionT
     )
     session.add(action)
     return action
+
+
+def _add_change_record(
+    session: Session, action: ChangeActionTable, owner_sample_id: uuid.UUID
+) -> ChangeRecordTable:
+    record = ChangeRecordTable(
+        action_id=action.action_id,
+        created_at=action.created_at,
+        owner_sample_id=owner_sample_id,
+        entity_type=ChangeEntityType.ANNOTATION,
+        entity_id=uuid.uuid4(),
+        op=ChangeOp.CREATE,
+        after={"x": 1},
+    )
+    session.add(record)
+    return record
