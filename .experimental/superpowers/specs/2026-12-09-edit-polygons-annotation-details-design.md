@@ -52,7 +52,7 @@ confirmation, these polygon deletes have a place to go, and the page has one del
 - **Escape steps up** from a vertex or part to the whole polygon. In the sample view the
   annotation card does this, but the card is not shown on this page, so here the edit layer
   does it. At the whole-polygon level, Escape falls through to the page's handler; the
-  annotation is never deselected.
+  annotation is never deselected. A held Escape steps up once, here and in the sample view.
 
 ## Tests
 

@@ -14,7 +14,7 @@
 
 - Frontend only. Paths below are relative to `lightly_studio_view/src/lib/components/`, except `CHANGELOG.md` at the repository root. Load `frontend-guide` and `clean-code` before editing; components stay under 100 lines, so new key handlers go into hooks. `AnnotationDetailsPanel.svelte` is already over (120 lines): add to it only hook calls, listeners and the state they need.
 - Run only the affected vitest files, never the full suite.
-- The sample view's behavior does not change: delete with undo, Escape via the annotation card.
+- The sample view's behavior does not change: delete with undo, Escape via the annotation card. One fix found in review: a held Escape steps up only once there too.
 - On the details page, the Delete key works in Edit mode with any tool. No undo; confirm runs the button's existing flow.
 - The Polygon tool stays hidden on the details page; no annotation is ever created there.
 
@@ -25,6 +25,7 @@
 3. Delete during a polygon drag → the layer swallows the key, no confirmation. Test in Task 2.
 4. A held Delete (`event.repeat`) → no confirmation. Test in Task 1.
 5. Escape at the whole-polygon level on the details page → not consumed by the layer, the annotation stays selected. Tests in Tasks 2 and 3.
+6. A held Escape (`event.repeat`) → steps up once, on the details page and in the sample view. Tests in Task 2.
 
 Not covered by automated tests: that the collapsed side panel is laid out before the popover anchors to its trigger (jsdom has no layout). Task 3's manual check covers it.
 
@@ -71,18 +72,20 @@ Stacked: each PR's base is the previous PR's branch (the first one targets `main
 
 **Files:**
 - Modify: `SampleDetails/PolygonEditLayer/usePolygonDeleteKey/usePolygonDeleteKey.ts` (+ its test)
-- Create: `SampleDetails/PolygonEditLayer/usePolygonEscapeKey/usePolygonEscapeKey.ts` (+ `.test.ts`)
+- Create: `SampleDetails/PolygonEditLayer/usePolygonEscapeKey/usePolygonEscapeKey.ts` (+ `.test.ts` and an `index.ts` barrel)
+- Create: `SampleDetails/PolygonEditLayer/usePolygonEditKeys/usePolygonEditKeys.ts` (+ an `index.ts` barrel)
+- Modify: `SampleDetails/AnnotationCard/AnnotationCardCompact/AnnotationCardCompact.svelte` (+ `AnnotationCard.svelte.test.ts`): a held Escape steps up once in the sample view too
 - Modify: `SampleDetails/PolygonEditLayer/PolygonEditLayer.svelte` (97 lines: add only the hook call)
 
 **Interfaces:**
 - Consumes: `labelContext.isOnAnnotationDetailsView` from `useAnnotationLabelContext()`; `stepUpPolygonSelection` from `$lib/utils`.
-- Produces: `usePolygonEscapeKey({ getSelection: () => PolygonSelection, select: (selection: PolygonSelection) => void }): { handleKeyDown: (event: KeyboardEvent) => boolean }`. `PolygonEditLayer.handleKeyDown` becomes `deleteKey.handleKeyDown(event) || escapeKey.handleKeyDown(event)`.
+- Produces: `usePolygonEscapeKey({ getSelection: () => PolygonSelection, select: (selection: PolygonSelection) => void }): { handleKeyDown: (event: KeyboardEvent) => boolean }`. A small `usePolygonEditKeys` hook (`PolygonEditLayer/usePolygonEditKeys/` with an `index.ts` barrel, same params as `usePolygonDeleteKey`) composes both, so the layer stays under 100 lines: `PolygonEditLayer.handleKeyDown` is `deleteKey.handleKeyDown(event) || escapeKey.handleKeyDown(event)` inside it.
 
 - [ ] **Step 1: Write failing tests** (mock `isOnAnnotationDetailsView` on the label context, `false` by default).
   - `usePolygonDeleteKey`, on the details page: at the annotation level and on a vertex of a lone triangle → returns `false`, no save, no `deleteWithUndo`; a part of two → still saves `delete_part`; during a drag → returns `true`, no save.
-  - `usePolygonEscapeKey`: on the details page, a vertex selected from its part steps up to the part and returns `true`; at the annotation level returns `false`. In the sample view it returns `false` and does not select, because the annotation card steps up there and two step-ups would skip a level.
+  - `usePolygonEscapeKey`: on the details page, a vertex selected from its part steps up to the part and returns `true`; a held Escape (`event.repeat`) returns `true` without selecting; at the annotation level returns `false`. In the sample view it returns `false` and does not select, because the annotation card steps up there and two step-ups would skip a level.
 - [ ] **Step 2: Run** both test files — expect FAIL.
-- [ ] **Step 3: Implement.** In `usePolygonDeleteKey`, return `false` when `getPolygonDeleteEdit` returns `null` on the details page, after the `isMovingAnnotation` check. `usePolygonEscapeKey` acts only on Escape on the details page.
+- [ ] **Step 3: Implement.** In `usePolygonDeleteKey`, return `false` when `getPolygonDeleteEdit` returns `null` on the details page, after the `isMovingAnnotation` check. `usePolygonEscapeKey` acts only on Escape on the details page, and selects only when the key is not repeated. In `AnnotationCardCompact`, a repeated Escape is still prevented and stopped, but does not call `onEscape`.
 - [ ] **Step 4: Run** both test files and `PolygonEditLayer.test.ts` — expect PASS.
 - [ ] **Step 5: Commit.**
 
@@ -105,10 +108,10 @@ Stacked: each PR's base is the previous PR's branch (the first one targets `main
     - Hoist the `deleteWithUndo` mock, which is an inline `vi.fn()` now.
   - Delete on a part of two: the key is prevented and one save is sent.
   - Delete at the annotation level: assert the edit layer is shown first (without it the test passes before the change), then the key is not prevented, nothing is saved, and `deleteWithUndo` is not called.
-  - Escape steps up from a vertex and is prevented; at the annotation level it is not prevented and `annotationLabelContext.annotationId` stays `'polygon-1'`.
+  - Escape steps up from a vertex (straight to the annotation level) and is prevented; then, at the annotation level, it is not prevented and `annotationLabelContext.annotationId` stays `'polygon-1'`.
 - [ ] **Step 2: Run** the test file — expect FAIL (no edit layer on the details page).
 - [ ] **Step 3: Implement.** Remove the parameter from the helper, its call site and the helper test's details-view case. vitest does not check types, so the removal is verified by `make static-checks`.
 - [ ] **Step 4: Run** both container test files, `SampleDetailsPanel.test.ts`, and `make static-checks` in `lightly_studio_view` — expect PASS.
-- [ ] **Step 5: Manual check** with the `run` skill on an image and a video-frame polygon annotation details page: move, insert and delete a vertex, delete a part, undo each; delete a vertex of a lone triangle → confirmation; with the side panel collapsed, Delete opens the panel and the confirmation at its trigger; Delete with the brush on a mask → confirmation; Escape steps up; sample view unchanged.
+- [ ] **Step 5: Manual check** with the `run` skill on an image and a video-frame polygon annotation details page: move, insert and delete a vertex, delete a part, undo each; delete a vertex of a lone triangle → confirmation; with the side panel collapsed, Delete opens the panel and the confirmation at its trigger; Delete with the brush on a mask → confirmation; Escape steps up, and a held Escape steps up once; sample view unchanged apart from the held Escape.
 - [ ] **Step 6: Changelog** entry: editing polygons on the annotation details page.
 - [ ] **Step 7: Commit.**
