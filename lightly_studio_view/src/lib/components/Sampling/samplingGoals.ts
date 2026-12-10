@@ -55,6 +55,7 @@ export const unavailableReasons: Partial<Record<SamplingGoal, string>> = {
 export const panelGoals = samplingGoals.filter(
     (goal) =>
         goal.id === 'diverse' ||
+        goal.id === 'deduplicate' ||
         goal.id === 'typical' ||
         goal.id === 'outliers' ||
         goal.id === 'representative'

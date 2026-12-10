@@ -1,12 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/sveltekit';
 import { fn } from 'storybook/test';
 import GoalSettings from './GoalSettings.svelte';
+import { defaultPresetSettings } from '../useSamplingRequest.svelte';
 
 const meta = {
     title: 'Components/Sampling/GoalSettings',
     component: GoalSettings,
     args: {
-        goal: 'diverse',
+        ...defaultPresetSettings,
         sources: [{ id: 'boxes', name: 'Ground truth' }],
         disabled: false,
         onchange: fn()

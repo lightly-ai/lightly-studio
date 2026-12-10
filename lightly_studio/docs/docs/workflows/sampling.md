@@ -431,12 +431,18 @@ need reusable, configurable, or combined sampling in code.
 
 ### In the GUI
 
-Apply filters on the image grid and open **Sample** in the right sidebar. Under **Goal**, choose **Select a diverse subset** to cover different scenes, **Select typical examples** to favor images that resemble many others, or **Find outliers** to favor unusual images.
+Apply filters on the image grid and open **Sample** in the right sidebar. Under **Goal**, choose **Select a diverse subset** to cover different scenes, **Select typical examples** to favor images that resemble many others, **Find outliers** to favor unusual images, or **Remove near-duplicates** to keep distinct images.
 For a diverse subset, **Scenes** compares whole-image embeddings. Choose **Annotated objects** to compare crop embeddings and return whole images. This option is available for annotation sources with object detections, segmentation masks, or polygons. Use **All eligible sources** or select one **Annotation source**.
 
 ![Sampling annotated objects across all eligible sources](../_static/annotated_object_sampling.png)
 
-Choose the number of images, enter a new **Result tag** name, and click **Save tag**. The panel samples from the full filtered view and reports how many images it saved and how many it skipped because they lack embeddings.
+Choose **Remove near-duplicates** to keep images that are at least the **Minimum Distance** apart in embedding space. The distance starts at `0.2`. Leave **Maximum images to keep** blank to use the full filtered view, or enter a total cap. When fewer images meet the distance threshold, Preview and Save report the actual count.
+
+![Near-duplicate removal in the image sampling panel](../_static/near_duplicate_sampling.png)
+
+For goals that request an exact count, choose the **Number of images**.
+
+To save the selection for any goal, enter a new **Result tag** name and click **Save tag**. The panel samples from the full filtered view and reports how many images it saved and how many it skipped because they lack embeddings.
 
 ![Sampling goals available for the filtered image view](../_static/direct_sampling_tag.png)
 

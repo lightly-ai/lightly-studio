@@ -7,11 +7,31 @@ import { createSamplingPresets } from './createSamplingPresets';
 import { samplingScope } from './samplingScope';
 import { observeSamplingGrid } from './samplingViewCounts';
 
+interface PresetSettings {
+    goal: PanelGoal;
+    objectSource?: string;
+    minimumDistance: number;
+}
+
+const DEFAULT_MINIMUM_DISTANCE = 0.2;
+export const defaultPresetSettings: PresetSettings = {
+    goal: 'diverse',
+    minimumDistance: DEFAULT_MINIMUM_DISTANCE
+};
+
 const DEFAULT_PREVIEW_COUNT = 8;
 
-function validCount(count: number | null | undefined, available = 0) {
-    return count != null && Number.isInteger(count) && count > 0 && count <= available
-        ? count
+function displayCount(edited: number | null | undefined, available?: number) {
+    return edited === null && available ? Math.min(DEFAULT_PREVIEW_COUNT, available) : edited;
+}
+
+function validCount(count: number | null | undefined, goal: PanelGoal, available = 0) {
+    const requested = goal === 'deduplicate' && count === undefined ? available : count;
+    return requested != null &&
+        Number.isInteger(requested) &&
+        requested > 0 &&
+        requested <= available
+        ? requested
         : undefined;
 }
 
@@ -22,22 +42,22 @@ function hasObjectSource(sources: ReturnType<typeof croppableAnnotationSources>,
 export function useSamplingRequest(
     collection: () => string,
     view: () => ImagesInfiniteParams,
-    goal: () => PanelGoal,
-    objectSource: () => string | undefined
+    settings: PresetSettings
 ) {
     const collections = useAnnotationCollections(() => ({ collectionId: collection() }));
     const sources = $derived(croppableAnnotationSources(collections.data));
-    const eligible = $derived(hasObjectSource(sources, objectSource()));
+    const eligible = $derived(hasObjectSource(sources, settings.objectSource));
     const presetFor = createSamplingPresets();
-    const instances = $derived(presetFor(goal(), objectSource(), eligible));
+    const instances = $derived(
+        presetFor(settings.goal, settings.objectSource, eligible, settings.minimumDistance)
+    );
     const grid = observeSamplingGrid(view);
     const available = $derived(grid.data?.pages[0]?.total_count);
-    let editedCount = $state<number | undefined | null>(null);
-    const count = $derived(
-        editedCount === null && available ? Math.min(DEFAULT_PREVIEW_COUNT, available) : editedCount
-    );
+    const edits = $state<{ count: number | null | undefined; maximum?: number }>({ count: null });
+    const countKey = $derived(settings.goal === 'deduplicate' ? 'maximum' : 'count');
+    const count = $derived(displayCount(edits[countKey], available));
     const scope = $derived(samplingScope(collection(), view()));
-    const requestedCount = $derived(validCount(count, available));
+    const requestedCount = $derived(validCount(count, settings.goal, available));
     const body = $derived(
         scope && requestedCount && instances.length
             ? buildSamplingRequest({
@@ -51,11 +71,16 @@ export function useSamplingRequest(
     const request = $derived({ body, signal: getAbortSignal() });
     const direct = $derived(
         body && available !== undefined
-            ? { body, filteredCount: available, goal: goal() }
+            ? { body, filteredCount: available, goal: settings.goal }
             : undefined
     );
-    function editCount(value: number | undefined) {
-        editedCount = value;
+    function changeGoal(goal: PanelGoal) {
+        if (Number.isNaN(edits.count)) edits.count = null;
+        if (Number.isNaN(edits.maximum)) edits.maximum = undefined;
+        settings.goal = goal;
     }
-    return () => ({ sources, grid, available, count, editCount, request, direct });
+    function editCount(value: number | undefined) {
+        edits[countKey] = value;
+    }
+    return () => ({ sources, grid, available, count, editCount, changeGoal, request, direct });
 }
