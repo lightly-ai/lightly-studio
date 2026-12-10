@@ -1,18 +1,13 @@
 <script lang="ts">
-    import { getAbortSignal } from 'svelte';
     import X from '@lucide/svelte/icons/x';
     import { Button } from '$lib/components/ui/button';
     import { Input } from '$lib/components/ui/input';
     import { getErrorMessage } from '$lib/api/ApiError';
     import SamplingActions from './SamplingActions/SamplingActions.svelte';
     import { useSamplingPreview } from './useSamplingPreview';
-    import { observeSamplingGrid, type SamplingResult } from './samplingViewCounts';
+    import type { SamplingResult } from './samplingViewCounts';
     import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
-    import { createStrategyInstance } from '$lib/hooks/useStrategyBuilder';
-    import { buildSamplingRequest } from '$lib/hooks/useSubmitCombinationSelection/buildSamplingRequest';
-    import { samplingScope } from './samplingScope';
-
-    const DEFAULT_PREVIEW_COUNT = 8;
+    import { useSamplingRequest } from './useSamplingRequest.svelte';
 
     interface Props {
         collectionId: string;
@@ -20,56 +15,26 @@
         onClose: () => void;
     }
     let { collectionId, viewParams, onClose }: Props = $props();
-    const strategies = [createStrategyInstance('diversity')];
     let tagDraft = $state({ collectionId: '', name: '' });
     let snapshot = $state.raw<SamplingResult>();
     const preview = useSamplingPreview((ids) => (snapshot = { ids, view: viewParams }));
     const result = $derived(snapshot?.view.collection_id === collectionId ? snapshot : undefined);
-    const grid = observeSamplingGrid(() => viewParams);
-    const available = $derived(grid.data?.pages[0]?.total_count);
-    let editedCount = $state<number | undefined | null>(null);
-    const count = $derived(
-        editedCount === null && available ? Math.min(DEFAULT_PREVIEW_COUNT, available) : editedCount
+    const readInputs = useSamplingRequest(
+        () => collectionId,
+        () => viewParams
     );
-    const scope = $derived(samplingScope(collectionId, viewParams));
-    const valid = $derived(
-        scope && count != null && Number.isInteger(count) && count > 0 && count <= (available ?? 0)
-    );
-    const body = $derived(
-        scope && count && valid
-            ? buildSamplingRequest({
-                  instances: strategies,
-                  nSamplesToSelect: count,
-                  selectionFilter: scope.filter,
-                  similaritySearch: scope.similarity_search
-              })
-            : undefined
-    );
-    const direct = $derived(
-        body && available !== undefined ? { body, filteredCount: available } : undefined
-    );
-    const request = $derived({ body, signal: getAbortSignal() });
+    const { grid, available, count, editCount, request, direct } = $derived(readInputs());
     const current = $derived(preview.variables?.signal === request.signal);
     const busy = $derived(current && preview.isPending);
 
     let actions = $state<SamplingActions>();
     const saveLocked = $derived(actions?.isSaveLocked() ?? false);
-    const previewAction = $derived({
-        run: requestPreview,
-        reset: preview.reset,
-        disabled: !valid || busy,
-        busy
-    });
-
     function requestPreview() {
-        if (!request.body || busy || saveLocked) return;
+        const { body, signal } = request;
+        if (!body || busy || saveLocked) return;
         actions?.clearSaveFeedback();
         snapshot = undefined;
-        preview.mutate({
-            path: { collection_id: collectionId },
-            body: request.body,
-            signal: request.signal
-        });
+        preview.mutate({ path: { collection_id: collectionId }, body, signal });
     }
 </script>
 
@@ -95,7 +60,7 @@
             disabled={saveLocked}
             value={count ?? ''}
             oninput={({ currentTarget: input }) => {
-                editedCount = input.value ? input.valueAsNumber : undefined;
+                editCount(input.value ? input.valueAsNumber : undefined);
                 snapshot = undefined;
             }}
         />
@@ -122,7 +87,12 @@
             {direct}
             {result}
             {viewParams}
-            preview={previewAction}
+            preview={{
+                run: requestPreview,
+                reset: preview.reset,
+                disabled: !request.body || busy,
+                busy
+            }}
         />
     {/key}
 </section>

@@ -7,7 +7,6 @@
     import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
     import { usePreviewMatchCount, type SamplingResult } from '../samplingViewCounts';
     import { TagAssignmentError, useSaveSamplingTag } from './useSaveSamplingTag';
-
     import type { CurrentViewRequest } from './useSaveCurrentView';
 
     interface Props {
@@ -32,27 +31,26 @@
     export function isSaveLocked() {
         return submitting || save.error instanceof TagAssignmentError;
     }
+    const disablePreview = $derived(preview.disabled || isSaveLocked());
     const tagName = $derived(name.trim());
-    const submitted = $derived(save.variables?.name === tagName);
+    const submitted = $derived(save.variables?.name === tagName || (save.isSuccess && !tagName));
     const savedCount = $derived(save.data?.n_samples_selected ?? 0);
     const skipped = $derived(save.data?.n_samples_without_embedding ?? 0);
-    const canSave = $derived(
-        (result || direct) &&
-            tagName &&
-            !preview.busy &&
-            !submitting &&
-            !(submitted && savedCount > 0)
-    );
+    const ready = $derived((result || direct) && !preview.busy && !submitting);
+    const canSave = $derived(ready && tagName && !(submitted && savedCount > 0));
     const quantity = $derived(ids.length === 1 ? 'image' : 'images');
     function submit(event: SubmitEvent) {
         event.preventDefault();
         if (!canSave) return;
         submitting = true;
         if (!result) preview.reset();
-        save.mutate(
-            { name: tagName, direct: result ? undefined : direct },
-            { onSettled: () => (submitting = false) }
-        );
+        const params = { name: tagName, direct: result ? undefined : direct };
+        save.mutate(params, {
+            onSettled(data) {
+                submitting = false;
+                if (data?.n_samples_selected) name = '';
+            }
+        });
     }
 </script>
 
@@ -74,11 +72,7 @@
         <Input bind:value={name} disabled={isSaveLocked()} placeholder="New tag name" />
     </label>
     <div class="grid grid-cols-2 gap-2">
-        <Button
-            variant="outline"
-            disabled={preview.disabled || isSaveLocked()}
-            onclick={preview.run}
-        >
+        <Button variant="outline" disabled={disablePreview} onclick={preview.run}>
             {preview.busy ? 'Previewing…' : 'Preview'}
         </Button>
         <Button type="submit" disabled={!canSave}>{submitting ? 'Saving…' : 'Save tag'}</Button>
@@ -89,7 +83,7 @@
         {#if savedCount}
             <p role="status">
                 Saved {savedCount}
-                {savedCount === 1 ? 'image' : 'images'} to {tagName}.
+                {savedCount === 1 ? 'image' : 'images'} to {save.variables?.name}.
             </p>
         {:else}
             <p role="alert">No images selected. No tag was created.</p>

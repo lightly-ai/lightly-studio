@@ -432,7 +432,7 @@ need reusable, configurable, or combined sampling in code.
 ### In the GUI
 
 To sample a diverse subset on the image grid, apply the filters you want and open **Sample** in the right sidebar.
-Choose the number of images, enter a new **Result tag** name, and click **Save tag**. The panel samples from the full filtered view and reports how many images it saved.
+Choose the number of images, enter a new **Result tag** name, and click **Save tag**. The panel samples from the full filtered view and reports how many images it saved and how many it skipped because they lack embeddings.
 
 ![Saving a diverse subset from the current view](../_static/direct_sampling_tag.png)
 

@@ -1,3 +1,4 @@
+import { ApiError } from '$lib/api/ApiError';
 import { createSampling, type SamplingPreviewRequest } from '$lib/api/lightly_studio_local';
 import { usePostHog } from '$lib/hooks';
 
@@ -29,7 +30,8 @@ export function useSaveCurrentView(collectionId: string) {
             trackEvent('sampling_triggered', {
                 ...properties,
                 success: false,
-                error_message: 'Could not save the sampled tag.'
+                error_message:
+                    error instanceof ApiError ? 'HTTP ' + error.status : 'Sampling request failed'
             });
             throw error;
         }
