@@ -1,7 +1,9 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import SampleSegmentationMaskRect from './SampleSegmentationMaskRect/SampleSegmentationMaskRect.svelte';
+import { usePixelCanvases } from './mockPixelCanvas';
 
 const {
     mockAnnotationContext,
@@ -28,7 +30,7 @@ const {
 
     const sampleIds: string[] = [];
     const brushHookMock = vi.fn((params: { sampleId: string }) => ({
-        finishBrush: vi.fn((): void | Promise<void> => {
+        finishBrush: vi.fn<(mask: Uint8Array) => void | Promise<void>>(() => {
             sampleIds.push(params.sampleId);
         })
     }));
@@ -171,6 +173,60 @@ const getPreviewLayer = (container: HTMLElement): SVGForeignObjectElement => {
     const previewLayer = container.querySelector('foreignObject');
     expect(previewLayer).not.toBeNull();
     return previewLayer as SVGForeignObjectElement;
+};
+
+const MASK_SIZE = 20;
+const ORIGINAL_PIXEL = 0;
+
+const pixelIndex = (point: { x: number; y: number }) => point.y * MASK_SIZE + point.x;
+
+interface SavedStroke {
+    mask: Uint8Array;
+    isDrawing: boolean;
+}
+
+// Records each saved mask and whether the stroke was still in progress, as finishBrush
+// saves only then.
+const recordSavedStrokes = (): SavedStroke[] => {
+    const savedStrokes: SavedStroke[] = [];
+    useSegmentationMaskBrushMock.mockImplementation(() => ({
+        finishBrush: vi.fn((mask: Uint8Array) => {
+            savedStrokes.push({ mask, isDrawing: mockAnnotationContext.isDrawing });
+        })
+    }));
+    return savedStrokes;
+};
+
+const createMaskAnnotation = (): AnnotationView => ({
+    parent_sample_id: 'parent-sample-1',
+    sample_id: 'annotation-1',
+    annotation_type: 'segmentation_mask',
+    annotation_label: { annotation_label_name: 'label-1' },
+    annotation_collection_id: 'collection-1',
+    created_at: new Date('1970-01-01T00:00:00.000Z'),
+    segmentation_details: {
+        x: 0,
+        y: 0,
+        width: 1,
+        height: 1,
+        segmentation_mask: [ORIGINAL_PIXEL, 1]
+    }
+});
+
+const renderWithMask = () => {
+    mockAnnotationContext.annotationId = 'annotation-1';
+    decodeRLEToBinaryMaskMock.mockImplementation(() => {
+        const mask = new Uint8Array(MASK_SIZE * MASK_SIZE);
+        mask[ORIGINAL_PIXEL] = 1;
+        return mask;
+    });
+    const props = {
+        ...baseProps,
+        brushSize: 1,
+        sampleId: 'sample-1',
+        sample: { width: MASK_SIZE, height: MASK_SIZE, annotations: [createMaskAnnotation()] }
+    };
+    return { ...render(SampleSegmentationMaskRect, { props }), props };
 };
 
 describe('SampleSegmentationMaskRect', () => {
@@ -518,5 +574,43 @@ describe('SampleSegmentationMaskRect', () => {
             operation: 'brush-1',
             isPending: false
         });
+    });
+    it('keeps the mask when a pointer up comes without a pointer down', async () => {
+        usePixelCanvases();
+        const savedStrokes = recordSavedStrokes();
+        const { container } = renderWithMask();
+        const drawingRect = getDrawingRect(container);
+
+        // For example, the mouse button was pressed outside the image.
+        await fireEvent.pointerUp(drawingRect, { pointerId: 1 });
+        await fireEvent.pointerDown(drawingRect, { pointerId: 1 });
+        await fireEvent.pointerUp(drawingRect, { pointerId: 1 });
+
+        const savedMask = savedStrokes.at(-1)!.mask;
+        expect([savedMask[ORIGINAL_PIXEL], savedMask[pixelIndex({ x: 10, y: 12 })]]).toEqual([
+            1, 1
+        ]);
+        expect(savedStrokes).toHaveLength(1);
+    });
+
+    it('completes a stroke when the annotations refresh during the stroke', async () => {
+        usePixelCanvases();
+        const savedStrokes = recordSavedStrokes();
+        const { container, rerender, props } = renderWithMask();
+        const drawingRect = getDrawingRect(container);
+
+        await fireEvent.pointerDown(drawingRect, { pointerId: 1 });
+        await rerender({
+            ...props,
+            sample: { ...props.sample, annotations: [createMaskAnnotation()] }
+        });
+        getImageCoordsFromMouseMock.mockReturnValueOnce({ x: 15, y: 12 });
+        await fireEvent.pointerMove(drawingRect, { pointerId: 1 });
+        await fireEvent.pointerUp(drawingRect, { pointerId: 1 });
+
+        expect(savedStrokes).toHaveLength(1);
+        const { mask, isDrawing } = savedStrokes[0];
+        expect(isDrawing).toBe(true);
+        expect([mask[ORIGINAL_PIXEL], mask[pixelIndex({ x: 15, y: 12 })]]).toEqual([1, 1]);
     });
 });

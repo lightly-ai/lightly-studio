@@ -122,6 +122,8 @@
     let lastBrushPoint = $state<{ x: number; y: number } | null>(null);
     let previewCanvas = $state<HTMLCanvasElement | null>(null);
     let isPreviewVisible = $state(false);
+    // Set by a pointer down on this layer. Other layers also set the shared isDrawing flag.
+    let activeStroke: { annotationId: string | null } | null = null;
 
     const brushCursor = $derived(
         mousePosition ? getBrushCursor(mousePosition, brushSize, sample) : null
@@ -169,9 +171,17 @@
         isPreviewVisible = false;
     };
 
+    const cancelStroke = () => {
+        activeStroke = null;
+        resetPreviewState();
+    };
+
+    const isStrokeOnAnnotation = (annotation: AnnotationView | undefined) =>
+        Boolean(activeStroke && annotation?.sample_id === activeStroke.annotationId);
+
     $effect(() => {
         if (!activeAnnotationId) {
-            resetPreviewState();
+            cancelStroke();
             selectedAnnotation = null;
             baseMask = null;
             return;
@@ -184,8 +194,12 @@
         const ann = sample.annotations?.find((a) => a.sample_id === activeAnnotationId);
 
         const rle = ann?.segmentation_details?.segmentation_mask;
+        // A refetch of the annotations during a stroke must not cancel the stroke.
+        if (!isStrokeOnAnnotation(ann)) {
+            cancelStroke();
+        }
+
         if (!ann) {
-            resetPreviewState();
             const emptyMask = new Uint8Array(sample.width * sample.height);
             baseMask = emptyMask;
             selectedAnnotation = null;
@@ -193,7 +207,6 @@
         }
 
         if (!rle) {
-            resetPreviewState();
             const emptyMask = new Uint8Array(sample.width * sample.height);
             baseMask = emptyMask;
             selectedAnnotation = ann;
@@ -204,7 +217,6 @@
         // Base mask is copied into the source canvas on pointer down.
         baseMask = decodedMask;
         selectedAnnotation = ann;
-        resetPreviewState();
     });
 
     const updateAnnotation = async (input: AnnotationUpdateInput, options?: EditRequestOptions) => {
@@ -239,6 +251,10 @@
 
     const handleStrokeComplete = (e: PointerEvent) => {
         releasePointerCapture(e);
+        // The canvas holds no stroke, so a save would replace the mask with an empty one.
+        if (!activeStroke) return;
+
+        activeStroke = null;
         drawStartFired = false;
         resetPreviewState({ clearDrawing: false });
 
@@ -278,7 +294,7 @@
     const handleStrokeCancel = (e: PointerEvent) => {
         releasePointerCapture(e);
         drawStartFired = false;
-        resetPreviewState();
+        cancelStroke();
     };
 </script>
 
@@ -323,7 +339,7 @@
     {sample}
     cursor="crosshair"
     onpointermove={(e) => {
-        if (!annotationLabelContext.isDrawing) return;
+        if (!activeStroke) return;
         const currentAnnotation = resolveSelectedAnnotation();
         if (
             currentAnnotation &&
@@ -369,6 +385,7 @@
         }
 
         trackDrawStart();
+        activeStroke = { annotationId: activeAnnotationId };
         setIsDrawing(true);
         lastBrushPoint = point;
         isPreviewVisible = false;
