@@ -2,9 +2,12 @@ import { fireEvent, render } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SampleDetailsNavigation from './SampleDetailsNavigation.svelte';
 
-const { gotoMock, preloadDataMock, mockPage } = vi.hoisted(() => ({
+const { gotoMock, preloadDataMock, useAdjacentImagesMock, mockPage } = vi.hoisted(() => ({
     gotoMock: vi.fn(),
     preloadDataMock: vi.fn(),
+    useAdjacentImagesMock: vi.fn(() => ({
+        query: { data: { previous_sample_id: 'sample-2', next_sample_id: 'sample-4' } }
+    })),
     mockPage: {
         params: {
             dataset_id: 'dataset-1',
@@ -31,14 +34,7 @@ vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
 }));
 
 vi.mock('$lib/hooks/useAdjacentImages/useAdjacentImages', () => ({
-    useAdjacentImages: () => ({
-        query: {
-            data: {
-                previous_sample_id: 'sample-2',
-                next_sample_id: 'sample-4'
-            }
-        }
-    })
+    useAdjacentImages: useAdjacentImagesMock
 }));
 
 describe('SampleDetailsNavigation', () => {
@@ -66,5 +62,7 @@ describe('SampleDetailsNavigation', () => {
 
         expect(gotoMock).toHaveBeenCalledExactlyOnceWith('/other-previous');
         expect(queryByRole('button', { name: 'Next sample' })).not.toBeInTheDocument();
+        // The grid order query is derived lazily, so it does not run while hrefs replace it.
+        expect(useAdjacentImagesMock).not.toHaveBeenCalled();
     });
 });

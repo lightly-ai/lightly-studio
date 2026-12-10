@@ -1,11 +1,7 @@
 import { render, screen } from '@testing-library/svelte';
+import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
-import type { SlotRegistry } from '$lib/extensions';
-import { registry } from '$lib/extensions/registry';
-import FakeSlotItem from '$lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
 import SampleDetailsSidePanel from './SampleDetailsSidePanel.svelte';
-
-vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
 vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
     useAnnotationLabelContext: () => ({ context: {} })
 }));
@@ -28,18 +24,20 @@ vi.mock('../SampleDetailsCaptionsSegment/SampleDetailsCaptionSegment.svelte', as
 }));
 
 describe('SampleDetailsSidePanel', () => {
-    it('renders the components registered in the side panel slot', () => {
-        registry['sample.details.side-panel'] = [FakeSlotItem];
+    it('renders the header at the top of the panel', () => {
         render(SampleDetailsSidePanel, {
             props: {
                 sample: { sample_id: 'sample-1' },
                 onUpdate: vi.fn(),
                 annotationsIdsToHide: new Set<string>(),
                 collectionId: 'collection-1',
-                isPanModeEnabled: false
+                isPanModeEnabled: false,
+                header: createRawSnippet(() => ({
+                    render: () => '<span data-testid="side-panel-header">Header</span>'
+                }))
             }
         });
 
-        expect(screen.getByTestId('fake-slot-item')).toHaveTextContent('sample-1');
+        expect(screen.getByTestId('side-panel-header')).toBeInTheDocument();
     });
 });

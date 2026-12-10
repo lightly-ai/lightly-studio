@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SlotRegistry } from '$lib/extensions';
 import type { Collection } from '$lib/services/types';
 import { registry } from '$lib/extensions/registry';
+import FakeSlotItem from '$lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
 import FakeSlotWrapper, {
     resetFakeSlotWrapper,
     setFakeSlotWrapper
@@ -52,6 +53,7 @@ describe('ImageDetails extension slots', () => {
     beforeEach(() => {
         delete registry['sample.details.breadcrumb'];
         delete registry['sample.details.navigation'];
+        delete registry['sample.details.side-panel'];
         resetFakeSlotWrapper();
         gotoMock.mockReset();
     });
@@ -71,6 +73,13 @@ describe('ImageDetails extension slots', () => {
 
         expect(screen.getByTestId('fake-slot-wrapper')).toHaveTextContent('sample-1');
         expect(screen.queryByTestId('sample-details-breadcrumb')).not.toBeInTheDocument();
+    });
+
+    it('renders the components registered in the side panel slot', () => {
+        registry['sample.details.side-panel'] = [FakeSlotItem];
+        render(ImageDetails, { props: defaultProps });
+
+        expect(screen.getByTestId('fake-slot-item')).toHaveTextContent('sample-1');
     });
 
     it('sends previous and next to the hrefs of a registered navigation component', async () => {

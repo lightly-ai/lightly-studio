@@ -78,6 +78,9 @@
                 <SampleDetailsBreadcrumb {rootCollection} />
             </ExtensionSlot>
         {/snippet}
+        {#snippet sidePanelHeader()}
+            <ExtensionSlot name="sample.details.side-panel" props={{ sampleId }} />
+        {/snippet}
         {#snippet metadataValue()}
             <SampleMetadata sample={sampleImage} />
         {/snippet}
