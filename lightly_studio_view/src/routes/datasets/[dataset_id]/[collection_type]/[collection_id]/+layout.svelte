@@ -100,6 +100,7 @@
     import { EMPTY_PLOT_SELECTION } from '$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection';
     import { useCreateClassifiersPanel } from '$lib/hooks/useClassifiers/useCreateClassifiersPanel';
     import { useRefineClassifiersPanel } from '$lib/hooks/useClassifiers/useRefineClassifiersPanel';
+    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
     import { isPanelVisible } from './panelVisibility';
     import { useOnboarding } from '$lib/hooks';
     import { getLightlyEnterpriseSession } from '$lib/hooks/useAuth/getLightlyEnterpriseSession/getLightlyEnterpriseSession';
@@ -157,6 +158,9 @@
     // Evaluation is currently supported for image collections only. The panel is
     // reachable even with zero runs so users can trigger the first one from the GUI.
     const supportsEvaluation = $derived(isImages);
+    const supportsSampling = $derived(
+        isImages && hasMinimumRole(getLightlyEnterpriseSession()?.user.role, 'editor')
+    );
     const isGroups = $derived(isGroupsRoute(page.route.id));
     const isGroupDetails = $derived(isGroupDetailsRoute(page.route.id));
     const isAnnotations = $derived(isAnnotationsRoute(page.route.id));
@@ -371,6 +375,7 @@
     const {
         imageFilter: imageFilterFromHook,
         filterParams: imageFilterParams,
+        imageSortBy,
         imageQueryExpression,
         updateQueryExpr: updateImageQueryExpr,
         updatePlotSelection: updateImagePlotSelection
@@ -591,6 +596,7 @@
             isImages,
             hasMediaWithEmbeddings,
             supportsDistribution,
+            supportsSampling,
             supportsQuery
         })
     );
@@ -876,7 +882,23 @@
                         {@render paneResizer()}
 
                         <Pane defaultSize={35} minSize={25} class="flex min-h-0 flex-col">
-                            {#if $activePanel === 'evaluationRuns' && supportsEvaluation}
+                            {#if $activePanel === 'sampling' && supportsSampling}
+                                {#await import('$lib/components/Sampling/StudioSamplingWizard/StudioSamplingWizard.svelte') then { default: StudioSamplingWizard }}
+                                    {#key collectionId}
+                                        <StudioSamplingWizard
+                                            {collectionId}
+                                            viewParams={{
+                                                ...$imageFilterParams,
+                                                query_expr: $imageQueryExpression?.query_expr,
+                                                sort_by: $textEmbedding
+                                                    ? undefined
+                                                    : ($imageSortBy ?? undefined)
+                                            }}
+                                            onClose={() => setActivePanel('none')}
+                                        />
+                                    {/key}
+                                {/await}
+                            {:else if $activePanel === 'evaluationRuns' && supportsEvaluation}
                                 {#await import('$lib/components/EvaluationRunsPanel/EvaluationRunsPanel.svelte') then { default: EvaluationRunsPanel }}
                                     <EvaluationRunsPanel
                                         onClose={() => setActivePanel('none')}
@@ -961,6 +983,7 @@
                         {supportsQuery}
                         {hasMediaWithEmbeddings}
                         {supportsEvaluation}
+                        {supportsSampling}
                         {supportsDistribution}
                     />
                 </div>

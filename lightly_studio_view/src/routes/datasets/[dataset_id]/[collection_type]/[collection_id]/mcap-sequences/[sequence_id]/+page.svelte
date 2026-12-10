@@ -8,6 +8,7 @@
     import { useSequenceHashState } from './useSequenceHashState.svelte';
     import { routeHelpers } from '$lib/routes';
     import { useAdjacentMcapSequences } from '$lib/hooks/useAdjacentMcapSequences/useAdjacentMcapSequences';
+    import { ExtensionSlot, type NavigationHrefs } from '$lib/extensions';
 
     const { data }: { data: PageData } = $props();
     const {
@@ -63,33 +64,44 @@
     const nextSequenceId = $derived(adjacentSequencesQuery.data?.next_sample_id);
 
     // Opens on the first tick: the tick hash of the current sequence is not carried over.
-    const goToSequence = (targetSequenceId: string) => {
-        void goto(
-            routeHelpers.toPointCloudLabeling({
-                datasetId: page.params.dataset_id!,
-                collectionType,
-                collectionId,
-                sequenceId: targetSequenceId
-            })
-        );
-    };
+    const toSequenceHref = (targetSequenceId: string) =>
+        routeHelpers.toPointCloudLabeling({
+            datasetId: page.params.dataset_id!,
+            collectionType,
+            collectionId,
+            sequenceId: targetSequenceId
+        });
+    const sequencesGridHrefs = $derived({
+        previousHref: previousSequenceId ? toSequenceHref(previousSequenceId) : null,
+        nextHref: nextSequenceId ? toSequenceHref(nextSequenceId) : null
+    });
+
+    // Without a callback, the timeline disables its button.
+    const toNavigationCallback = (href: string | null) =>
+        href ? () => void goto(href) : undefined;
 </script>
 
 <div class="flex h-full min-h-0 w-full flex-1 px-4 pb-4" data-testid="point-cloud-labeling-route">
     <LayoutCard className="min-h-0 overflow-hidden px-4 py-2">
-        <PointCloudLabelingWorkspace
-            {datasetId}
-            {annotationSourceCollectionId}
-            {sequenceId}
-            {sourcePath}
-            tickNumber={hashState.tick}
-            openCamera={hashState.openCamera}
-            onOpenCameraChange={hashState.setOpenCamera}
-            onTickChange={hashState.setTick}
-            onPreviousSequence={previousSequenceId
-                ? () => goToSequence(previousSequenceId)
-                : undefined}
-            onNextSequence={nextSequenceId ? () => goToSequence(nextSequenceId) : undefined}
-        />
+        <ExtensionSlot
+            name="sample.details.navigation"
+            props={{ sampleId: sequenceId, toSampleHref: toSequenceHref }}
+        >
+            {#snippet children(hrefs?: NavigationHrefs)}
+                {@const targets = hrefs ?? sequencesGridHrefs}
+                <PointCloudLabelingWorkspace
+                    {datasetId}
+                    {annotationSourceCollectionId}
+                    {sequenceId}
+                    {sourcePath}
+                    tickNumber={hashState.tick}
+                    openCamera={hashState.openCamera}
+                    onOpenCameraChange={hashState.setOpenCamera}
+                    onTickChange={hashState.setTick}
+                    onPreviousSequence={toNavigationCallback(targets.previousHref)}
+                    onNextSequence={toNavigationCallback(targets.nextHref)}
+                />
+            {/snippet}
+        </ExtensionSlot>
     </LayoutCard>
 </div>
