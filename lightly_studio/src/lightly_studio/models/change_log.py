@@ -13,13 +13,19 @@ from sqlmodel import AutoString, Field, SQLModel
 
 
 class ChangeSource(str, Enum):
-    """The entry point through which a change came."""
+    """The entry point through which a change came.
+
+    Attributes:
+        UI: A request from the GUI, to any route outside the public API under `/api/v1/`.
+        API: A request to the public API under `/api/v1/`.
+        SDK: The Python SDK, in process or through a request that it sends.
+        OPERATOR: An operator run, for example SAM3, also when a user starts it from the GUI.
+    """
 
     UI = "ui"
     API = "api"
     SDK = "sdk"
     OPERATOR = "operator"
-    SYSTEM = "system"
 
 
 class ChangeOp(str, Enum):
