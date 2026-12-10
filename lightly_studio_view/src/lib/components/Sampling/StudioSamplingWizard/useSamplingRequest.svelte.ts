@@ -63,16 +63,17 @@ export function useSamplingRequest(
         settings
     );
     const extension = $derived(readExtension());
-    const remaining = $derived(extension.remaining);
+    const remaining = $derived(available === undefined ? undefined : extension.remaining);
+    const preselectedTagId = $derived(extension.tagId);
     const edits = $state<{ count: number | null | undefined; maximum?: number }>({ count: null });
     const countKey = $derived(settings.goal === 'deduplicate' ? 'maximum' : 'count');
     const count = $derived(displayCount(edits[countKey], remaining));
     const requestedCount = $derived(validCount(count, settings.goal, remaining));
     const body = $derived(
-        scope && available !== undefined && requestedCount && instances.length
+        scope && requestedCount && instances.length
             ? buildSamplingRequest({
                   instances,
-                  preselectedTagId: extension.tagId,
+                  preselectedTagId,
                   nSamplesToSelect: requestedCount,
                   selectionFilter: scope.filter,
                   similaritySearch: scope.similarity_search
