@@ -204,3 +204,21 @@
         await expect(source).toHaveTextContent('Ground truth');
     }}
 />
+
+<Story
+    name="Remove near-duplicates"
+    args={storyArgs('near-duplicates')}
+    {template}
+    play={async ({ canvas, userEvent }) => {
+        await userEvent.click(canvas.getByRole('button', { name: /Change goal/ }));
+        await userEvent.click(canvas.getByRole('button', { name: /^Remove near-duplicates/ }));
+        await expect(canvas.getByRole('spinbutton', { name: /Minimum distance/i })).toHaveValue(
+            0.2
+        );
+        const maximum = canvas.getByRole('spinbutton', { name: 'Maximum images to keep' });
+        await expect(maximum).toHaveValue(null);
+        await userEvent.type(maximum, '2');
+        await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
+        await expect(await canvas.findByText('Save all 2 previewed images.')).toBeVisible();
+    }}
+/>

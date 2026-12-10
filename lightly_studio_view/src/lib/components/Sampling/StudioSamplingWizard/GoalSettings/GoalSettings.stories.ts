@@ -7,6 +7,7 @@ const meta = {
     component: GoalSettings,
     args: {
         goal: 'diverse',
+        minimumDistance: 0.2,
         sources: [{ id: 'boxes', name: 'Ground truth' }],
         disabled: false,
         onchange: fn()

@@ -4,12 +4,11 @@
     import { Button } from '$lib/components/ui/button';
     import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
     import GoalSettings from './GoalSettings/GoalSettings.svelte';
-    import type { PanelGoal } from '../samplingGoals';
     import SamplingActions from './SamplingActions/SamplingActions.svelte';
     import SamplingCountField from './SamplingCountField/SamplingCountField.svelte';
     import type { SamplingResult } from './samplingViewCounts';
     import { useSamplingPreview } from './useSamplingPreview';
-    import { useSamplingRequest } from './useSamplingRequest.svelte';
+    import { useSamplingRequest, type PresetSettings } from './useSamplingRequest.svelte';
 
     interface Props {
         collectionId: string;
@@ -18,21 +17,20 @@
     }
     let { collectionId, viewParams, onClose }: Props = $props();
     let tagDraft = $state({ collectionId: '', name: '' });
-    let goal = $state<PanelGoal>('diverse');
-    let objectSource = $state<string>();
+    const settings = $state<PresetSettings>({ goal: 'diverse', minimumDistance: 0.2 });
     let snapshot = $state.raw<SamplingResult>();
     const preview = useSamplingPreview(
-        () => goal,
+        () => settings.goal,
         (ids) => (snapshot = { ids, view: viewParams })
     );
     const result = $derived(snapshot?.view.collection_id === collectionId ? snapshot : undefined);
     const readInputs = useSamplingRequest(
         () => collectionId,
         () => viewParams,
-        () => goal,
-        () => objectSource
+        settings
     );
-    const { grid, available, count, editCount, request, direct, sources } = $derived(readInputs());
+    const { grid, available, count, editCount, changeGoal, request, direct, sources } =
+        $derived(readInputs());
     const current = $derived(preview.variables?.signal === request.signal);
     const busy = $derived(current && preview.isPending);
 
@@ -58,20 +56,22 @@
         </Button>
     </header>
     <GoalSettings
-        bind:goal
-        bind:objectSource
+        bind:goal={() => settings.goal, changeGoal}
+        bind:minimumDistance={settings.minimumDistance}
+        bind:objectSource={settings.objectSource}
         {sources}
         disabled={saveLocked}
         onchange={clearResult}
     />
     <SamplingCountField
+        isMaximum={settings.goal === 'deduplicate'}
         {count}
         {available}
         isError={grid.isError}
         disabled={saveLocked}
         onchange={(value) => {
             editCount(value);
-            snapshot = undefined;
+            clearResult();
         }}
     />
     {#if current && preview.isError}

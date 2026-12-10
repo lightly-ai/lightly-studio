@@ -1,30 +1,34 @@
 <script lang="ts">
     import { Input } from '$lib/components/ui/input';
     interface Props {
+        isMaximum?: boolean;
         count: number | null | undefined;
         available: number | undefined;
         isError: boolean;
         disabled: boolean;
         onchange: (value: number | undefined) => void;
     }
-    let { count, available, isError, disabled, onchange }: Props = $props();
+    let { isMaximum = false, count, available, isError, disabled, onchange }: Props = $props();
     const statusId = $props.id();
 </script>
 
 <label class="space-y-1 text-sm font-medium">
-    Number of images
+    {isMaximum ? 'Maximum images to keep' : 'Number of images'}
     <Input
         type="number"
         aria-describedby={statusId}
         min="1"
         max={available}
         {disabled}
-        value={count ?? ''}
+        placeholder={isMaximum ? 'No maximum' : undefined}
+        value={Number.isNaN(count) ? null : count}
         oninput={({ currentTarget: input }) =>
-            onchange(input.value ? input.valueAsNumber : undefined)}
+            onchange(input.value || input.validity.badInput ? input.valueAsNumber : undefined)}
     />
 </label>
 <p id={statusId} class="text-sm text-muted-foreground">
+    {#if isMaximum}Leave blank to keep all images that meet the distance threshold. The result can
+        be smaller than the maximum.{/if}
     {#if available === undefined}
         {isError ? 'Could not load the current view.' : 'Waiting for the current view…'}
     {:else}

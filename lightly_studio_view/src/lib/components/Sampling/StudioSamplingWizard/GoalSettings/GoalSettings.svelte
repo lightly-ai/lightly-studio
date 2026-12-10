@@ -1,10 +1,12 @@
 <script lang="ts">
     import { Select } from '$lib/components/Select';
     import type { PanelGoal } from '../../samplingGoals';
+    import { MinimumDistanceField } from '$lib/components/Sampling/forms/MinimumDistanceField';
     import GoalPicker from '../GoalPicker/GoalPicker.svelte';
 
     interface Props {
         goal: PanelGoal;
+        minimumDistance: number;
         objectSource?: string;
         sources: { id: string; name: string }[];
         disabled: boolean;
@@ -12,6 +14,7 @@
     }
     let {
         goal = $bindable(),
+        minimumDistance = $bindable(),
         objectSource = $bindable(),
         sources,
         disabled,
@@ -81,4 +84,13 @@
             </p>
         {/if}
     </fieldset>
+{:else if goal === 'deduplicate'}
+    <MinimumDistanceField
+        distance={minimumDistance}
+        {disabled}
+        onchange={(distance) => {
+            minimumDistance = distance;
+            onchange();
+        }}
+    />
 {/if}

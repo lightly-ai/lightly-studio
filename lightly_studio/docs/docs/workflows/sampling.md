@@ -436,7 +436,11 @@ For a diverse subset, **Scenes** compares whole-image embeddings. Choose **Annot
 
 ![Sampling annotated objects across all eligible sources](../_static/annotated_object_sampling.png)
 
-Choose the number of images, enter a new **Result tag** name, and click **Save tag**. The panel samples from the full filtered view and reports how many images it saved and how many it skipped because they lack embeddings.
+Choose **Remove near-duplicates** to keep images that are at least the **Minimum Distance** apart in embedding space. The distance starts at `0.2`. Leave **Maximum images to keep** blank to use the full filtered view, or enter a total cap. When fewer images meet the distance threshold, Preview and Save report the actual count.
+
+![Near-duplicate removal in the image sampling panel](../_static/near_duplicate_sampling.png)
+
+For the other goals, choose the **Number of images**. Enter a new **Result tag** name and click **Save tag**. The panel samples from the full filtered view and reports how many images it saved and how many it skipped because they lack embeddings.
 
 ![Sampling goals available for the filtered image view](../_static/direct_sampling_tag.png)
 
