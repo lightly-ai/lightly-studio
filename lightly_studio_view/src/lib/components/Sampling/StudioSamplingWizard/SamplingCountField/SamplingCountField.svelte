@@ -2,27 +2,33 @@
     import { Input } from '$lib/components/ui/input';
     interface Props {
         isMaximum?: boolean;
+        additional?: number | null;
         count: number | null | undefined;
         available: number | undefined;
         isError: boolean;
         disabled: boolean;
         onchange: (value: number | undefined) => void;
     }
-    let { isMaximum = false, count, available, isError, disabled, onchange }: Props = $props();
+    let { isMaximum, additional, count, available, isError, disabled, onchange }: Props = $props();
     const statusId = $props.id();
+    const exceedsAdditional = $derived(additional != null && count != null && count > additional);
     const exceedsMaximum = $derived(
         isMaximum && count != null && available !== undefined && available > 0 && count > available
     );
 </script>
 
 <label class="space-y-1 text-sm font-medium">
-    {isMaximum ? 'Maximum images to keep' : 'Number of images'}
+    {isMaximum
+        ? 'Maximum images to keep'
+        : additional !== undefined
+          ? 'Additional images'
+          : 'Number of images'}
     <Input
         type="number"
         aria-describedby={statusId}
-        aria-invalid={exceedsMaximum || undefined}
+        aria-invalid={exceedsMaximum || exceedsAdditional || undefined}
         min="1"
-        max={available}
+        max={additional ?? available}
         {disabled}
         placeholder={isMaximum ? 'No maximum' : undefined}
         value={Number.isNaN(count) ? null : count}
@@ -31,7 +37,9 @@
     />
 </label>
 <p id={statusId} class="text-sm text-muted-foreground">
-    {#if exceedsMaximum}
+    {#if exceedsAdditional}
+        Enter {additional} or fewer additional images.
+    {:else if exceedsMaximum}
         Enter a maximum of {available} or less, or leave it blank.
     {:else if isMaximum}Leave blank to keep all images that meet the distance threshold. The result
         can be smaller than the maximum.{/if}

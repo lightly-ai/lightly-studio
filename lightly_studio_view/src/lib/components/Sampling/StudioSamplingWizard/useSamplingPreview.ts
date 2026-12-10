@@ -16,6 +16,7 @@ export function useSamplingPreview(goal: () => PanelGoal, onPreview: (ids: strin
             trackEvent('sampling_preview_created', {
                 collection_id: path.collection_id,
                 goal: goal(),
+                has_preselection: Boolean(body.preselected_tag_id),
                 strategies: body.strategies.map((strategy) => strategy.strategy_name),
                 scope: 'current_view',
                 sample_count: ids.length

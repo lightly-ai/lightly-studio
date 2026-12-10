@@ -12,6 +12,8 @@
 
     interface Props {
         tags: TagOption[];
+        label?: string;
+        disabled?: boolean;
         value?: string;
         onValueChange: (value: string | undefined) => void;
         status?: PreselectionValidationStatus;
@@ -19,13 +21,14 @@
         available?: number | null;
     }
 
-    let { tags, value, onValueChange, status = 'idle', error = null, available }: Props = $props();
+    const id = $props.id();
+    let { tags, value, onValueChange, status, error, available, disabled, label }: Props = $props();
     const items = $derived(tags.map((tag) => ({ value: tag.tag_id, label: tag.name })));
 </script>
 
 <div class="grid gap-2">
     <div class="flex items-center gap-1.5">
-        <Label for="preselected-tag">Preselected Tag (Optional)</Label>
+        <Label for={id}>{label ?? 'Preselected Tag (Optional)'}</Label>
         <FieldTooltip
             content="Samples in this tag are treated as already selected and included in the result. Only additional samples count toward the requested number."
         />
@@ -37,7 +40,8 @@
         allowDeselect
         class="w-full"
         testId="sampling-preselected-tag-select"
-        selectProps={{ id: 'preselected-tag' }}
+        {disabled}
+        selectProps={{ id }}
         onValueChange={(selected) => onValueChange(selected || undefined)}
     />
     {#if status === 'eligible' && available != null}

@@ -19,7 +19,8 @@ describe('useInvalidateAnnotationGridQueries', () => {
                 }
             ],
             ['readAnnotationsWithPayloadInfinite', 'col-1'],
-            ['sampling-preview-match-count', 'col-1']
+            ['sampling-preview-match-count', 'col-1'],
+            [{ _id: 'countSamplingPreselection', path: { collection_id: 'col-1' } }]
         ]);
     });
 
@@ -34,7 +35,8 @@ describe('useInvalidateAnnotationGridQueries', () => {
         useInvalidateAnnotationGridQueries()('col-1');
 
         expect(cancelQueries.mock.calls).toEqual([
-            [{ queryKey: ['sampling-preview-match-count', 'col-1'] }]
+            [{ queryKey: ['sampling-preview-match-count', 'col-1'] }],
+            [{ queryKey: [{ _id: 'countSamplingPreselection', path: { collection_id: 'col-1' } }] }]
         ]);
         expect(invalidateQueries.mock.calls).toEqual(
             getAnnotationGridQueryKeyPrefixes('col-1').map((queryKey) => [{ queryKey }])

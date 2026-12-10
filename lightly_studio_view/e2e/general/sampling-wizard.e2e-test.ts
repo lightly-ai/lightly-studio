@@ -202,3 +202,40 @@ test('accepts a minimum distance typed in scientific notation', async ({ samples
         })
     ]);
 });
+
+test('extends a tag with an additional image and saves the exact preview', async ({
+    samplesPage,
+    page,
+    createdTags
+}) => {
+    const source = `kept-${randomUUID()}`;
+    await samplesPage.getSamples().first().click();
+    await samplesPage.createTag(source);
+    const original: TagView = await createdTags[0].json();
+    const collectionUrl = createdTags[0].url().replace(/\/tags$/, '');
+    const members = (tagId: string) =>
+        imageIds(page, collectionUrl, { sample_filter: { tag_ids: [tagId] } });
+    const [kept] = await members(original.tag_id);
+    await page.getByTestId('side-panel-tabs-sampling').click();
+    const panel = page.getByRole('region', { name: 'Sampling wizard' });
+    await panel.getByRole('checkbox', { name: 'Extend an existing selection' }).check();
+    await panel.getByRole('button', { name: 'Selection to extend' }).click();
+    await page.getByRole('option', { name: source }).click();
+    await expect(panel.getByText('1 image kept.')).toBeVisible();
+    await panel.getByRole('spinbutton', { name: 'Additional images' }).fill('1');
+    const completed = page.waitForResponse('**/sampling/preview');
+    await panel.getByRole('button', { name: 'Preview', exact: true }).click();
+    const response = await completed;
+    expect(response.ok()).toBe(true);
+    const ids: string[] = await response.json();
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+    expect(ids).toContain(kept);
+    const result = `extended-${randomUUID()}`;
+    await panel.getByLabel('Result tag').fill(result);
+    await panel.getByRole('button', { name: 'Save tag' }).click();
+    await expect(panel.getByText(`Saved 2 images to ${result}.`)).toBeVisible();
+    const saved: TagView = await createdTags[1].json();
+    expect((await members(saved.tag_id)).sort()).toEqual([...ids].sort());
+    expect(await members(original.tag_id)).toEqual([kept]);
+});

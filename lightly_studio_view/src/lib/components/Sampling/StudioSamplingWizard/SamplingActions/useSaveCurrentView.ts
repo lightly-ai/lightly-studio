@@ -15,6 +15,7 @@ export function useSaveCurrentView(collectionId: string) {
         const properties = {
             collection_id: collectionId,
             goal,
+            has_preselection: Boolean(body.preselected_tag_id),
             strategies: body.strategies.map((strategy) => strategy.strategy_name),
             n_samples: body.n_samples_to_select,
             filtered_sample_count: filteredCount,
@@ -24,7 +25,11 @@ export function useSaveCurrentView(collectionId: string) {
         try {
             const { data } = await createSampling({
                 path: { collection_id: collectionId },
-                body: { ...body, sampling_result_tag_name: name },
+                body: {
+                    ...body,
+                    sampling_result_tag_name: name,
+                    require_new_tag: body.preselected_tag_id ? true : undefined
+                },
                 throwOnError: true
             });
             trackEvent('sampling_triggered', { ...properties, success: true, error_message: null });

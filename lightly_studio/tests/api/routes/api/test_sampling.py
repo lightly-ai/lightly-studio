@@ -112,15 +112,19 @@ def test_create_combination_sampling__preselected_tag(
         sample_ids=sample_ids[:2],
     )
 
-    response = test_client.post(
-        f"/api/collections/{collection_id}/sampling",
-        json=_sampling_request_data(
-            n_samples_to_select=3,
-            sampling_result_tag_name="growing_batch",
-            preselected_tag_id=preselected_tag.tag_id,
-        ),
+    request = _sampling_request_data(
+        n_samples_to_select=3,
+        sampling_result_tag_name="growing_batch",
+        preselected_tag_id=preselected_tag.tag_id,
     )
+    url = f"/api/collections/{collection_id}/sampling"
+    conflict = test_client.post(url, json={**request, "require_new_tag": True})
+    assert conflict.status_code == 400
+    assert set(
+        tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=preselected_tag.tag_id)
+    ) == set(sample_ids[:2])
 
+    response = test_client.post(url, json=request)
     assert response.status_code == 200
     result_ids = tag_resolver.get_sample_ids_by_tag_id(
         session=db_session, tag_id=preselected_tag.tag_id

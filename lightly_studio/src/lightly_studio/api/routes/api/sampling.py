@@ -48,6 +48,9 @@ class SamplingRequest(SamplingPreviewRequest):
     """Sampling parameters and destination tag."""
 
     sampling_result_tag_name: str = Field(min_length=1, description="Name for the result tag")
+    require_new_tag: bool = Field(
+        default=False, description="Require a new result tag when extending a preselection"
+    )
 
 
 class SamplingResponse(BaseModel):
@@ -93,6 +96,8 @@ def create_sampling(
     config, input_sample_ids = _prepare_sampling(
         session=session, collection=collection, request=request
     )
+    if request.require_new_tag and request.sampling_result_tag_name == config.preselected_tag_name:
+        raise ValueError("The result tag already exists. Choose a new name.")
     sampling_metadata.compute_metadata(
         session=session, collection=collection, computations=request.metadata_computations
     )

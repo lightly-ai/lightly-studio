@@ -61,6 +61,7 @@ it('selects the returned images in the grid and tracks the successful preview', 
     expect(setAllSelectedSampleIds).toHaveBeenCalledWith(collectionId, new Set(['a', 'b']));
     expect(trackEvent).toHaveBeenCalledTimes(1);
     expect(trackEvent).toHaveBeenCalledWith('sampling_preview_created', {
+        has_preselection: false,
         collection_id: collectionId,
         scope: 'current_view',
         goal: 'diverse',
