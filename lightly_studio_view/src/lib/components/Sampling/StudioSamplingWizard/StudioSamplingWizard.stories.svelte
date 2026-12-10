@@ -2,7 +2,7 @@
     import { defineMeta } from '@storybook/addon-svelte-csf';
     import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
     import type { ComponentProps } from 'svelte';
-    import { expect, fn } from 'storybook/test';
+    import { expect, fn, waitFor } from 'storybook/test';
     import { client } from '$lib/api/lightly_studio_local/client.gen';
     import { useGlobalStorage } from '$lib/hooks';
     import { createImagesInfiniteOptions } from '$lib/hooks/useImagesInfinite';
@@ -65,6 +65,15 @@
                     options.fetch = async () => {
                         await new Promise((resolve) => setTimeout(resolve, REQUEST_LATENCY_MS));
                         return Response.json(true);
+                    };
+                if (pathname === collection + '/sampling')
+                    options.fetch = async () => {
+                        await new Promise((resolve) => setTimeout(resolve, REQUEST_LATENCY_MS));
+                        const { n_samples_to_select } = await request.json();
+                        return Response.json({
+                            n_samples_selected: n_samples_to_select,
+                            n_samples_without_embedding: 0
+                        });
                     };
                 if (pathname === collection + '/sampling/preview')
                     options.fetch = () => previewResponse(args.collectionId, request);
@@ -148,8 +157,23 @@
     {template}
     play={async ({ canvas, userEvent }) => {
         await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
+        await expect(await canvas.findByText('4 images selected in the grid.')).toBeVisible();
         await userEvent.type(await canvas.findByLabelText('Result tag'), 'Batch 1');
         await userEvent.click(canvas.getByRole('button', { name: 'Save tag' }));
+        await expect(await canvas.findByText('Saved 4 images to Batch 1.')).toBeVisible();
+    }}
+/>
+
+<Story
+    name="Save directly from the current view"
+    args={storyArgs('direct-save')}
+    {template}
+    play={async ({ canvas, userEvent }) => {
+        await canvas.findByText('4 images in the current view.');
+        await userEvent.type(canvas.getByLabelText('Result tag'), 'Batch 1');
+        const save = canvas.getByRole('button', { name: 'Save tag' });
+        await waitFor(() => expect(save).toBeEnabled());
+        await userEvent.click(save);
         await expect(await canvas.findByText('Saved 4 images to Batch 1.')).toBeVisible();
     }}
 />

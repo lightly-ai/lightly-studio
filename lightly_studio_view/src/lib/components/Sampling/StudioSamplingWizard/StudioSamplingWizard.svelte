@@ -1,16 +1,13 @@
 <script lang="ts">
-    import { getAbortSignal } from 'svelte';
     import X from '@lucide/svelte/icons/x';
     import { Button } from '$lib/components/ui/button';
     import { Input } from '$lib/components/ui/input';
     import { getErrorMessage } from '$lib/api/ApiError';
     import SamplingActions from './SamplingActions/SamplingActions.svelte';
     import { useSamplingPreview } from './useSamplingPreview';
-    import { observeSamplingGrid, type SamplingResult } from './samplingViewCounts';
+    import type { SamplingResult } from './samplingViewCounts';
     import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
-    import { samplingScope } from './samplingScope';
-
-    const DEFAULT_PREVIEW_COUNT = 8;
+    import { useSamplingRequest } from './useSamplingRequest.svelte';
 
     interface Props {
         collectionId: string;
@@ -18,39 +15,26 @@
         onClose: () => void;
     }
     let { collectionId, viewParams, onClose }: Props = $props();
+    let tagDraft = $state({ collectionId: '', name: '' });
     let snapshot = $state.raw<SamplingResult>();
     const preview = useSamplingPreview((ids) => (snapshot = { ids, view: viewParams }));
     const result = $derived(snapshot?.view.collection_id === collectionId ? snapshot : undefined);
-    const grid = observeSamplingGrid(() => viewParams);
-    const available = $derived(grid.data?.pages[0]?.total_count);
-    let editedCount = $state<number | undefined | null>(null);
-    const count = $derived(
-        editedCount === null && available ? Math.min(DEFAULT_PREVIEW_COUNT, available) : editedCount
+    const readInputs = useSamplingRequest(
+        () => collectionId,
+        () => viewParams
     );
-    const scope = $derived(samplingScope(collectionId, viewParams));
-    const valid = $derived(
-        scope && count != null && Number.isInteger(count) && count > 0 && count <= (available ?? 0)
-    );
-    const request = $derived({ scope, count, valid, signal: getAbortSignal() });
+    const { grid, available, count, editCount, request, direct } = $derived(readInputs());
     const current = $derived(preview.variables?.signal === request.signal);
     const busy = $derived(current && preview.isPending);
 
     let actions = $state<SamplingActions>();
     const saveLocked = $derived(actions?.isSaveLocked() ?? false);
-    const previewAction = $derived({ run: requestPreview, disabled: !valid || busy, busy });
-
     function requestPreview() {
-        if (!scope || !count || !valid || busy || saveLocked) return;
+        const { body, signal } = request;
+        if (!body || busy || saveLocked) return;
+        actions?.clearSaveFeedback();
         snapshot = undefined;
-        preview.mutate({
-            path: { collection_id: collectionId },
-            body: {
-                ...scope,
-                n_samples_to_select: count,
-                strategies: [{ strategy_name: 'diversity' }]
-            },
-            signal: request.signal
-        });
+        preview.mutate({ path: { collection_id: collectionId }, body, signal });
     }
 </script>
 
@@ -76,7 +60,7 @@
             disabled={saveLocked}
             value={count ?? ''}
             oninput={({ currentTarget: input }) => {
-                editedCount = input.value ? input.valueAsNumber : undefined;
+                editCount(input.value ? input.valueAsNumber : undefined);
                 snapshot = undefined;
             }}
         />
@@ -93,7 +77,22 @@
     {:else if current && preview.isSuccess && !preview.data.length}
         <p role="alert">No images were selected. Check embedding coverage and try again.</p>
     {/if}
-    {#key result}
-        <SamplingActions bind:this={actions} {result} {viewParams} preview={previewAction} />
+    {#key result ?? viewParams.collection_id}
+        <SamplingActions
+            bind:this={actions}
+            bind:name={
+                () => (tagDraft.collectionId === collectionId ? tagDraft.name : ''),
+                (name) => (tagDraft = { collectionId, name })
+            }
+            {direct}
+            {result}
+            {viewParams}
+            preview={{
+                run: requestPreview,
+                reset: preview.reset,
+                disabled: !request.body || busy,
+                busy
+            }}
+        />
     {/key}
 </section>
