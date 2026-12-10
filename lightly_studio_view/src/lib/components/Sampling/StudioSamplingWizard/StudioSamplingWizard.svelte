@@ -3,8 +3,8 @@
     import { getErrorMessage } from '$lib/api/ApiError';
     import { Button } from '$lib/components/ui/button';
     import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
+    import GoalSettings from './GoalSettings/GoalSettings.svelte';
     import type { PanelGoal } from '../samplingGoals';
-    import GoalPicker from './GoalPicker/GoalPicker.svelte';
     import SamplingActions from './SamplingActions/SamplingActions.svelte';
     import SamplingCountField from './SamplingCountField/SamplingCountField.svelte';
     import type { SamplingResult } from './samplingViewCounts';
@@ -19,6 +19,7 @@
     let { collectionId, viewParams, onClose }: Props = $props();
     let tagDraft = $state({ collectionId: '', name: '' });
     let goal = $state<PanelGoal>('diverse');
+    let objectSource = $state<string>();
     let snapshot = $state.raw<SamplingResult>();
     const preview = useSamplingPreview(
         () => goal,
@@ -28,19 +29,23 @@
     const readInputs = useSamplingRequest(
         () => collectionId,
         () => viewParams,
-        () => goal
+        () => goal,
+        () => objectSource
     );
-    const { grid, available, count, editCount, request, direct } = $derived(readInputs());
+    const { grid, available, count, editCount, request, direct, sources } = $derived(readInputs());
     const current = $derived(preview.variables?.signal === request.signal);
     const busy = $derived(current && preview.isPending);
 
     let actions = $state<SamplingActions>();
     const saveLocked = $derived(actions?.isSaveLocked() ?? false);
+    function clearResult() {
+        snapshot = undefined;
+        actions?.clearSaveFeedback();
+    }
     function requestPreview() {
         const { body, signal } = request;
         if (!body || busy || saveLocked) return;
-        actions?.clearSaveFeedback();
-        snapshot = undefined;
+        clearResult();
         preview.mutate({ path: { collection_id: collectionId }, body, signal });
     }
 </script>
@@ -52,14 +57,12 @@
             <X />
         </Button>
     </header>
-    <GoalPicker
-        {goal}
+    <GoalSettings
+        bind:goal
+        bind:objectSource
+        {sources}
         disabled={saveLocked}
-        onchoose={(value) => {
-            snapshot = undefined;
-            actions?.clearSaveFeedback();
-            goal = value;
-        }}
+        onchange={clearResult}
     />
     <SamplingCountField
         {count}

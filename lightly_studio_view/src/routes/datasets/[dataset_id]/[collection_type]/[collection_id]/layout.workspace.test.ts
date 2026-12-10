@@ -203,6 +203,7 @@ vi.mock('$lib/hooks', async () => ({
         selectedCount: writable(0),
         clearSelection: vi.fn()
     })),
+    useAnnotationCollections: vi.fn(() => ({ data: [] })),
     useImageAnnotationCounts: vi.fn(() => ({ data: undefined })),
     useMcapSequenceAnnotationCounts: vi.fn(() => ({ data: undefined })),
     useImageAnnotationCountsQueryKey: ['imageAnnotationCounts'],

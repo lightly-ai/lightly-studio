@@ -64,6 +64,7 @@ it('selects the returned images in the grid and tracks the successful preview', 
         collection_id: collectionId,
         scope: 'current_view',
         goal: 'diverse',
+        strategies: ['diversity'],
         sample_count: 2
     });
     expect(screen.getByRole('status')).toHaveTextContent('2 images selected in the grid.');

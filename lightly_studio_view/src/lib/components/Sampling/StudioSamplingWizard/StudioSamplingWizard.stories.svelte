@@ -2,7 +2,7 @@
     import { defineMeta } from '@storybook/addon-svelte-csf';
     import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
     import type { ComponentProps } from 'svelte';
-    import { expect, fn, waitFor } from 'storybook/test';
+    import { expect, fn, waitFor, within } from 'storybook/test';
     import { client } from '$lib/api/lightly_studio_local/client.gen';
     import { useGlobalStorage } from '$lib/hooks';
     import { createImagesInfiniteOptions } from '$lib/hooks/useImagesInfinite';
@@ -58,6 +58,15 @@
             const collection = '/api/collections/' + args.collectionId;
             const id = client.interceptors.request.use((request, options) => {
                 const pathname = new URL(request.url).pathname;
+                if (pathname === collection + '/annotation_collections')
+                    options.fetch = async () =>
+                        Response.json([
+                            {
+                                collection_id: 'boxes',
+                                name: 'Ground truth',
+                                annotation_types: ['object_detection']
+                            }
+                        ]);
                 if (pathname === collection + '/tags')
                     options.fetch = async () =>
                         Response.json(request.method === 'POST' ? { tag_id: 'batch' } : []);
@@ -175,5 +184,23 @@
         await waitFor(() => expect(save).toBeEnabled());
         await userEvent.click(save);
         await expect(await canvas.findByText('Saved 4 images to Batch 1.')).toBeVisible();
+    }}
+/>
+
+<Story
+    name="Annotated objects"
+    args={storyArgs('objects')}
+    {template}
+    play={async ({ canvas, userEvent }) => {
+        const objects = canvas.getByRole('radio', { name: 'Annotated objects' });
+        await waitFor(() => expect(objects).toBeEnabled());
+        await userEvent.click(objects);
+        const source = canvas.getByRole('button', { name: 'Annotation source' });
+        await expect(source).toHaveTextContent('All eligible sources');
+        await userEvent.click(source);
+        await userEvent.click(
+            await within(source.ownerDocument.body).findByRole('option', { name: 'Ground truth' })
+        );
+        await expect(source).toHaveTextContent('Ground truth');
     }}
 />
