@@ -1,3 +1,4 @@
+import { onTestFinished } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import {
     StudioSamplingWizard,
@@ -8,6 +9,7 @@ import {
     createSampling,
     countSamplingPreselection,
     previewSampling,
+    trackEvent,
     publishCount,
     createTag,
     addSampleIdsToTagId,
@@ -36,7 +38,10 @@ it('previews and saves the kept images together with the requested additional im
     expect(count).toHaveValue(3);
     await fireEvent.input(count, { target: { value: '4' } });
     expect(preview()).toBeDisabled();
+    expect(count).toHaveAttribute('aria-invalid', 'true');
+    expect(count).toHaveAccessibleDescription(/Enter 3 or fewer additional images/);
     await fireEvent.input(count, { target: { value: '1' } });
+    expect(count).not.toHaveAttribute('aria-invalid', 'true');
     await nameTag('Keepers');
     createSampling.mockRejectedValueOnce(
         new Error('The result tag already exists. Choose a new name.')
@@ -59,6 +64,12 @@ it('previews and saves the kept images together with the requested additional im
     await fireEvent.click(preview());
     await screen.findByText('Save all 3 previewed images.');
     expect(previewSampling.mock.lastCall![0].body).toEqual(body);
+    for (const event of ['sampling_submitted', 'sampling_triggered', 'sampling_preview_created']) {
+        expect(trackEvent).toHaveBeenCalledWith(
+            event,
+            expect.objectContaining({ has_preselection: true })
+        );
+    }
     createTag.mockResolvedValue({ data: { tag_id: 'snapshot' } });
     await nameTag('Snapshot');
     await fireEvent.click(saveButton());
@@ -75,7 +86,9 @@ it('blocks extension while checking the tag, on error, and when a kept image is 
         data: { available: number; outside_filter: number };
     }>();
     countSamplingPreselection.mockReturnValueOnce(pending.promise);
-    props.client.setDefaultOptions({ queries: { retry: false } });
+    const defaults = props.client.getDefaultOptions();
+    onTestFinished(() => props.client.setDefaultOptions(defaults));
+    props.client.setDefaultOptions({ queries: { ...defaults.queries, retry: false } });
     await extend();
     await nameTag('Extended');
     await screen.findByText('Checking selected samples…');
@@ -109,6 +122,40 @@ it('rechecks the retained tag against a new filter before it allows a request', 
     expect(preview()).toBeDisabled();
 });
 
+it.each([10, 3])(
+    'revalidates a pending extension preview when %i additions remain',
+    async (remaining) => {
+        publishCount(props.viewParams, 18);
+        countSamplingPreselection.mockResolvedValueOnce({
+            data: { available: 16, outside_filter: 0 }
+        });
+        await extend();
+        await screen.findByText('2 images kept.');
+        await fireEvent.input(screen.getByRole('spinbutton', { name: 'Additional images' }), {
+            target: { value: '4' }
+        });
+        const selection = Promise.withResolvers<{ data: string[] }>();
+        previewSampling.mockReturnValue(selection.promise);
+        await fireEvent.click(preview());
+        await screen.findByRole('button', { name: 'Previewing…' });
+        const { signal } = previewSampling.mock.lastCall![0];
+        const check = Promise.withResolvers<{
+            data: { available: number; outside_filter: number };
+        }>();
+        countSamplingPreselection.mockReturnValueOnce(check.promise);
+        publishCount(props.viewParams, 12);
+        await screen.findByText('Checking selected samples…');
+        expect(signal.aborted).toBe(false);
+        check.resolve({ data: { available: remaining, outside_filter: 0 } });
+        await screen.findByText(`Additional samples available: ${remaining}`);
+        expect(signal.aborted).toBe(remaining < 4);
+        selection.resolve({ data: ['a', 'b', 'c', 'd', 'e', 'f'] });
+        await waitFor(() => expect(props.client.isMutating()).toBe(0));
+        expect(Boolean(screen.queryByText('Save all 6 previewed images.'))).toBe(remaining >= 4);
+        expect(previewSampling).toHaveBeenCalledTimes(1);
+    }
+);
+
 it('keeps extension explicit when switching to near-duplicate removal', async () => {
     countSamplingPreselection.mockResolvedValue({ data: { available: 2, outside_filter: 0 } });
     await extend();
@@ -116,6 +163,7 @@ it('keeps extension explicit when switching to near-duplicate removal', async ()
     await fireEvent.click(screen.getByRole('button', { name: /Change goal/ }));
     await fireEvent.click(screen.getByRole('button', { name: /^Remove near-duplicates/ }));
     expect(preview()).toBeDisabled();
+    expect(screen.getByText('Extension is unavailable for near-duplicate removal.')).toBeVisible();
     await fireEvent.click(screen.getByRole('checkbox', { name: 'Extend an existing selection' }));
     expect(preview()).toBeEnabled();
 });
@@ -129,7 +177,11 @@ it('can retry loading the selection tags', async () => {
     tagListLoading.set(false);
     await fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
     expect(loadTags).toHaveBeenCalledTimes(2);
+    tagListLoading.set(true);
+    await screen.findByText('Loading selection tags…');
+    expect(screen.queryByRole('alert')).toBeNull();
     tagListError.set(null);
+    tagListLoading.set(false);
     await screen.findByRole('button', { name: 'Selection to extend' });
     expect(preview()).toBeDisabled();
 });

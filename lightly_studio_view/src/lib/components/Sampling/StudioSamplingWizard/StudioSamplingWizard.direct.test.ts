@@ -76,6 +76,7 @@ it('saves directly from the filtered view and reports actual selected and skippe
     expect(saveButton()).toBeDisabled();
     expect(loadTags).toHaveBeenCalledTimes(1);
     const properties = {
+        has_preselection: false,
         collection_id: collectionId,
         strategies: ['diversity'],
         goal: 'diverse',

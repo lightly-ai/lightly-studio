@@ -3,7 +3,7 @@
     import { getErrorMessage } from '$lib/api/ApiError';
     import { Button } from '$lib/components/ui/button';
     import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
-    import SelectionExtension from './SelectionExtension.svelte';
+    import SelectionExtension from './SelectionExtension/SelectionExtension.svelte';
     import GoalSettings from './GoalSettings/GoalSettings.svelte';
     import SamplingActions from './SamplingActions/SamplingActions.svelte';
     import SamplingCountField from './SamplingCountField/SamplingCountField.svelte';
@@ -77,9 +77,7 @@
             ? (inputs.extension.remaining ?? null)
             : undefined}
         isMaximum={settings.goal === 'deduplicate'}
-        count={inputs.count}
-        available={inputs.available}
-        isError={inputs.grid.isError}
+        {...inputs.field}
         disabled={saveLocked}
         onchange={(value) => {
             inputs.editCount(value);

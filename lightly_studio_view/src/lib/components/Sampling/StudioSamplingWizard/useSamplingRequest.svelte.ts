@@ -1,5 +1,6 @@
 import { getAbortSignal } from 'svelte';
-import { useSelectionExtension } from './useSelectionExtension.svelte';
+import { fromStore } from 'svelte/store';
+import { useSelectionExtension } from './useSelectionExtension/useSelectionExtension';
 import { buildSamplingRequest, useAnnotationCollections } from '$lib/hooks';
 import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
 import type { PanelGoal } from '../samplingGoals';
@@ -56,15 +57,16 @@ export function useSamplingRequest(
     const grid = observeSamplingGrid(view);
     const available = $derived(grid.data?.pages[0]?.total_count);
     const scope = $derived(samplingScope(collection(), view()));
-    const readExtension = useSelectionExtension(
-        collection,
-        () => scope,
-        () => available,
-        settings
+    const stored = fromStore(
+        useSelectionExtension(
+            collection,
+            () => scope,
+            () => available,
+            settings
+        )
     );
-    const extension = $derived(readExtension());
-    const remaining = $derived(available === undefined ? undefined : extension.remaining);
-    const preselectedTagId = $derived(extension.tagId);
+    const extension = $derived(stored.current);
+    const { remaining, tagId: preselectedTagId } = $derived(extension);
     const edits = $state<{ count: number | null | undefined; maximum?: number }>({ count: null });
     const countKey = $derived(settings.goal === 'deduplicate' ? 'maximum' : 'count');
     const count = $derived(displayCount(edits[countKey], remaining));
@@ -80,14 +82,14 @@ export function useSamplingRequest(
               })
             : undefined
     );
-    const request = $derived({ body, signal: getAbortSignal() });
+    const preview = $derived({ body, signal: getAbortSignal() });
+    const request = $derived({
+        body: extension.availability.status === 'loading' ? undefined : preview.body,
+        signal: preview.signal
+    });
     const direct = $derived(
-        body && available !== undefined
-            ? {
-                  body,
-                  filteredCount: available,
-                  goal: settings.goal
-              }
+        request.body && available !== undefined
+            ? { body: request.body, filteredCount: available, goal: settings.goal }
             : undefined
     );
     function changeGoal(goal: PanelGoal) {
@@ -98,15 +100,6 @@ export function useSamplingRequest(
     function editCount(value: number | undefined) {
         edits[countKey] = value;
     }
-    return () => ({
-        sources,
-        grid,
-        available,
-        extension,
-        count,
-        editCount,
-        changeGoal,
-        request,
-        direct
-    });
+    const field = $derived({ count, available, isError: grid.isError });
+    return () => ({ sources, field, extension, editCount, changeGoal, request, direct });
 }

@@ -1,7 +1,7 @@
 <script lang="ts">
     import { Button } from '$lib/components/ui/button';
     import { PreselectedTagField } from '$lib/components/Sampling/PreselectedTagField';
-    import type { SelectionExtensionState } from './useSelectionExtension.svelte';
+    import type { SelectionExtensionState } from '../useSelectionExtension/useSelectionExtension';
 
     interface Props {
         extension: SelectionExtensionState;
@@ -12,11 +12,6 @@
     const { value, supported, availability, tagList, available, retry } = $derived(extension);
     const { tags, loadTags, isLoading, error } = $derived(tagList);
     const active = $derived(value !== undefined);
-    const kept = $derived(
-        availability.status === 'eligible' && available !== undefined
-            ? available - availability.count
-            : undefined
-    );
 </script>
 
 {#if supported || active}
@@ -35,12 +30,12 @@
 {/if}
 {#if active}
     {#if !supported}
-        <p class="text-sm">Choose another goal or turn off extension to remove near-duplicates.</p>
+        <p class="text-sm">Extension is unavailable for near-duplicate removal.</p>
+    {:else if $isLoading}
+        <p role="status">Loading selection tags…</p>
     {:else if $error}
         <p role="alert">Could not load the selection tags.</p>
         <Button variant="outline" onclick={loadTags} {disabled}>Retry</Button>
-    {:else if $isLoading}
-        <p role="status">Loading selection tags…</p>
     {:else}
         <PreselectedTagField
             label="Selection to extend"
@@ -51,11 +46,9 @@
             status={availability.status}
             available={availability.count}
         />
-        {#if kept !== undefined}
-            <p class="text-sm">
-                {kept}
-                {kept === 1 ? 'image' : 'images'} kept.
-            </p>
+        {#if availability.status === 'eligible' && available !== undefined}
+            {@const kept = available - availability.count}
+            <p class="text-sm">{kept} {kept === 1 ? 'image' : 'images'} kept.</p>
         {/if}
         {#if availability.status === 'error'}
             <Button variant="outline" onclick={retry} {disabled}>Retry</Button>

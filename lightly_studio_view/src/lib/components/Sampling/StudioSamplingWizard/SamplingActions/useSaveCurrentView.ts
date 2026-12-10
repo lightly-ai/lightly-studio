@@ -15,6 +15,7 @@ export function useSaveCurrentView(collectionId: string) {
         const properties = {
             collection_id: collectionId,
             goal,
+            has_preselection: Boolean(body.preselected_tag_id),
             strategies: body.strategies.map((strategy) => strategy.strategy_name),
             n_samples: body.n_samples_to_select,
             filtered_sample_count: filteredCount,
