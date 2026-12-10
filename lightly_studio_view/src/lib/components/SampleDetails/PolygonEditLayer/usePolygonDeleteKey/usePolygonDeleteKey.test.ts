@@ -4,7 +4,11 @@ import type { PolygonParts, PolygonSelection } from '$lib/utils';
 import { usePolygonDeleteKey } from './usePolygonDeleteKey';
 
 const { labelContext, setAnnotationId, deleteWithUndo } = vi.hoisted(() => {
-    const labelContext: { annotationId: string | null; isMovingAnnotation?: boolean } = {
+    const labelContext: {
+        annotationId: string | null;
+        isMovingAnnotation?: boolean;
+        isOnAnnotationDetailsView?: boolean;
+    } = {
         annotationId: null
     };
     return {
@@ -36,11 +40,11 @@ const TRIANGLE: PolygonParts[number] = [
 ];
 const ANNOTATION = { sample_id: 'polygon-1' } as AnnotationView;
 
-const setUp = (selection: PolygonSelection) => {
+const setUp = (selection: PolygonSelection, parts: PolygonParts = [SQUARE, TRIANGLE]) => {
     const params = {
         getAnnotation: () => ANNOTATION,
         getCollectionId: () => 'images',
-        getParts: () => [SQUARE, TRIANGLE],
+        getParts: () => parts,
         getSelection: () => selection,
         save: vi.fn(),
         refetch: vi.fn(),
@@ -57,6 +61,7 @@ describe('usePolygonDeleteKey', () => {
     beforeEach(() => {
         labelContext.annotationId = 'polygon-1';
         labelContext.isMovingAnnotation = false;
+        labelContext.isOnAnnotationDetailsView = false;
         setAnnotationId.mockClear();
         deleteWithUndo.mockReset();
         deleteWithUndo.mockResolvedValue(true);
@@ -115,5 +120,45 @@ describe('usePolygonDeleteKey', () => {
 
         expect(params.save).not.toHaveBeenCalled();
         expect(deleteWithUndo).not.toHaveBeenCalled();
+    });
+
+    describe('on the annotation details page', () => {
+        beforeEach(() => {
+            labelContext.isOnAnnotationDetailsView = true;
+        });
+
+        it('leaves a delete that removes the annotation to the delete confirmation', () => {
+            const annotationLevel = setUp({ level: 'annotation' });
+            const loneVertex = setUp(
+                { level: 'vertex', partIndex: 0, vertexIndex: 0, fromPart: false },
+                [TRIANGLE]
+            );
+
+            expect(annotationLevel.handleKeyDown(keyDown('Delete'))).toBe(false);
+            expect(loneVertex.handleKeyDown(keyDown('Delete'))).toBe(false);
+
+            expect(annotationLevel.params.save).not.toHaveBeenCalled();
+            expect(loneVertex.params.save).not.toHaveBeenCalled();
+            expect(deleteWithUndo).not.toHaveBeenCalled();
+        });
+
+        it('still deletes a part of two', () => {
+            const { params, handleKeyDown } = setUp({ level: 'part', partIndex: 0 });
+
+            expect(handleKeyDown(keyDown('Delete'))).toBe(true);
+
+            expect(params.save).toHaveBeenCalledWith(
+                expect.objectContaining({ edit: 'delete_part' })
+            );
+        });
+
+        it('swallows Delete during a drag', () => {
+            labelContext.isMovingAnnotation = true;
+            const { params, handleKeyDown } = setUp({ level: 'annotation' });
+
+            expect(handleKeyDown(keyDown('Delete'))).toBe(true);
+
+            expect(params.save).not.toHaveBeenCalled();
+        });
     });
 });

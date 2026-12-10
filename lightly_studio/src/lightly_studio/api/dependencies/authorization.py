@@ -19,7 +19,14 @@ from lightly_studio.api.dependencies.identity import Identity, IdentityDep
 from lightly_studio.errors import ForbiddenError
 
 
-class Action(str, Enum):
+class ActionBase(str, Enum):
+    """An action that a policy can allow or deny.
+
+    `Action` holds the actions of this package. Another deployment can define more in its own enum.
+    """
+
+
+class Action(ActionBase):
     """An action a user can do. The value is the name the API returns.
 
     Each route that changes data names one action. A route that only reads data names no
@@ -47,7 +54,7 @@ class Action(str, Enum):
 class Policy(Protocol):
     """Decides which actions a user may do."""
 
-    def allows(self, identity: Identity, action: Action) -> bool:
+    def allows(self, identity: Identity, action: ActionBase) -> bool:
         """Returns True if `identity` may do `action`."""
 
 
@@ -55,7 +62,7 @@ class AllowAll(Policy):
     """The policy for one local user: every action is allowed."""
 
     @override
-    def allows(self, identity: Identity, action: Action) -> bool:
+    def allows(self, identity: Identity, action: ActionBase) -> bool:
         """Returns True for every identity and action."""
         return True
 
@@ -68,7 +75,7 @@ def get_policy() -> Policy:
 PolicyDep = Annotated[Policy, Depends(get_policy)]
 
 
-def require(action: Action) -> Callable[[Identity, Policy], None]:
+def require(action: ActionBase) -> Callable[[Identity, Policy], None]:
     """Returns a dependency that rejects a user who may not do `action`.
 
     Usage: `@router.delete(..., dependencies=[Depends(require(action=Action.DATASET_DELETE))])`.

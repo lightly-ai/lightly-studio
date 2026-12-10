@@ -99,6 +99,90 @@ describe('CombinedMetadataDimensionsFilters', () => {
         expect(screen.getByRole('button', { name: 'Clear' })).toBeDisabled();
     });
 
+    it('moves a field only when the pointer leaves the rows', async () => {
+        const { container } = render(CombinedMetadataDimensionsFilters, defaultProps);
+        const rows = screen.getByTestId('metadata-field-rows');
+        const initialOrder = rowOrder(container);
+
+        await fireEvent.pointerEnter(rows);
+        narrowScore();
+        await tick();
+        expect(rowOrder(container)).toEqual(initialOrder);
+        expect(screen.getByRole('checkbox', { name: 'score filter' })).toBeChecked();
+
+        await fireEvent.pointerLeave(rows);
+        expect(rowOrder(container).slice(0, 2)).toEqual(['numeric:score', '---']);
+    });
+
+    it('after keyboard input, moves a field only when the focus leaves the rows', async () => {
+        const { container } = render(CombinedMetadataDimensionsFilters, defaultProps);
+        const rows = screen.getByTestId('metadata-field-rows');
+        const initialOrder = rowOrder(container);
+
+        await fireEvent.keyDown(rows, { key: ' ' });
+        narrowScore();
+        await tick();
+        expect(rowOrder(container)).toEqual(initialOrder);
+
+        await fireEvent.focusOut(rows, { relatedTarget: document.body });
+        expect(rowOrder(container)[0]).toBe('numeric:score');
+    });
+
+    it('holds the order when the first key press changes a field', async () => {
+        const { container } = render(CombinedMetadataDimensionsFilters, defaultProps);
+        const initialOrder = rowOrder(container);
+        await fireEvent.click(screen.getByRole('button', { name: 'score' }));
+
+        // The slider commits the value in its own keydown handler, before the event bubbles.
+        await fireEvent.keyDown(screen.getAllByRole('slider')[0], { key: 'ArrowRight' });
+        await tick();
+
+        expect(screen.getByRole('checkbox', { name: 'score filter' })).toBeChecked();
+        expect(rowOrder(container)).toEqual(initialOrder);
+    });
+
+    it('holds the order while the focus moves between the rows', async () => {
+        const { container } = render(CombinedMetadataDimensionsFilters, defaultProps);
+        const rows = screen.getByTestId('metadata-field-rows');
+        const initialOrder = rowOrder(container);
+
+        await fireEvent.keyDown(rows, { key: 'Tab' });
+        narrowScore();
+        await fireEvent.focusOut(rows, {
+            relatedTarget: screen.getByRole('checkbox', { name: 'split filter' })
+        });
+
+        expect(rowOrder(container)).toEqual(initialOrder);
+    });
+
+    it('after keyboard input, holds the order when the pointer passes over the rows', async () => {
+        const { container } = render(CombinedMetadataDimensionsFilters, defaultProps);
+        const rows = screen.getByTestId('metadata-field-rows');
+        const initialOrder = rowOrder(container);
+
+        screen.getByRole('checkbox', { name: 'split filter' }).focus();
+        await fireEvent.keyDown(rows, { key: ' ' });
+        narrowScore();
+        await fireEvent.pointerEnter(rows);
+        await fireEvent.pointerLeave(rows);
+
+        expect(rowOrder(container)).toEqual(initialOrder);
+    });
+
+    it('moves a field when the pointer leaves after the focus left the rows unnoticed', async () => {
+        const { container } = render(CombinedMetadataDimensionsFilters, defaultProps);
+        const rows = screen.getByTestId('metadata-field-rows');
+
+        // Keyboard input with the focus outside the rows, as after a focused control is removed
+        // in a browser that fires no `focusout` for it.
+        await fireEvent.keyDown(rows, { key: 'Enter' });
+        narrowScore();
+        await fireEvent.pointerEnter(rows);
+        await fireEvent.pointerLeave(rows);
+
+        expect(rowOrder(container)[0]).toBe('numeric:score');
+    });
+
     it('hides the separator when every field is active', () => {
         narrowScore();
         useDimensions().updateDimensionsValues({
