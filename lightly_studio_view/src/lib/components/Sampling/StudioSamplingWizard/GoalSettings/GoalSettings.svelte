@@ -1,18 +1,43 @@
 <script lang="ts">
+    import { Select } from '$lib/components/Select';
+    import type { PanelGoal } from '../../samplingGoals';
     import GoalPicker from '../GoalPicker/GoalPicker.svelte';
-    import type { useSamplingPresets } from '../useSamplingPresets.svelte';
 
     interface Props {
-        presets: ReturnType<typeof useSamplingPresets>;
+        goal: PanelGoal;
+        objectSource?: string;
+        sources: { id: string; name: string }[];
         disabled: boolean;
+        onchange: () => void;
     }
-    let { presets, disabled }: Props = $props();
-    const { sources, objectSource } = $derived(presets);
+    let {
+        goal = $bindable(),
+        objectSource = $bindable(),
+        sources,
+        disabled,
+        onchange
+    }: Props = $props();
+    const allSources = 'all';
+    const items = $derived([
+        { value: allSources, label: 'All eligible sources' },
+        ...sources.map(({ id, name }) => ({ value: id, label: name }))
+    ]);
+    function chooseSource(value: string | undefined) {
+        objectSource = value;
+        onchange();
+    }
     const group = $props.id();
 </script>
 
-<GoalPicker goal={presets.goal} {disabled} onchoose={presets.chooseGoal} />
-{#if presets.goal === 'diverse'}
+<GoalPicker
+    {goal}
+    {disabled}
+    onchoose={(value) => {
+        goal = value;
+        onchange();
+    }}
+/>
+{#if goal === 'diverse'}
     <fieldset {disabled} class="min-w-0 space-y-2 text-sm">
         <legend class="font-medium">Diversity based on</legend>
         <div class="flex flex-wrap gap-x-4 gap-y-1">
@@ -21,7 +46,7 @@
                     type="radio"
                     name={group}
                     checked={objectSource === undefined}
-                    onchange={() => presets.chooseObjectSource(undefined)}
+                    onchange={() => chooseSource(undefined)}
                 />
                 Scenes
             </label>
@@ -31,28 +56,26 @@
                     name={group}
                     checked={objectSource !== undefined}
                     disabled={!sources.length}
-                    onchange={() => presets.chooseObjectSource('')}
+                    onchange={() => chooseSource('')}
                 />
                 Annotated objects
             </label>
         </div>
         {#if objectSource !== undefined}
-            <label class="block space-y-1">
-                <span class="font-medium">Annotation source</span>
-                <select
-                    class="w-full rounded-md border bg-background p-2"
-                    value={objectSource}
-                    onchange={(event) => presets.chooseObjectSource(event.currentTarget.value)}
-                >
-                    {#if objectSource && !sources.some(({ id }) => id === objectSource)}
-                        <option value={objectSource} disabled>Source unavailable</option>
-                    {/if}
-                    <option value="">All eligible sources</option>
-                    {#each sources as source (source.id)}
-                        <option value={source.id}>{source.name}</option>
-                    {/each}
-                </select>
-            </label>
+            <div class="space-y-1">
+                <label for={group + '-source'} class="font-medium">Annotation source</label>
+                <Select
+                    {items}
+                    {disabled}
+                    class="w-full"
+                    selectProps={{ id: group + '-source' }}
+                    value={objectSource || allSources}
+                    triggerLabel={objectSource && !sources.some(({ id }) => id === objectSource)
+                        ? 'Source unavailable'
+                        : undefined}
+                    onValueChange={(value) => chooseSource(value === allSources ? '' : value)}
+                />
+            </div>
             <p class="text-xs text-muted-foreground">
                 Compare annotated objects and return whole images.
             </p>

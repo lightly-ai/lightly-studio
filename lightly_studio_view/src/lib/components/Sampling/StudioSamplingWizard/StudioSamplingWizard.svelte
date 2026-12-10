@@ -4,7 +4,7 @@
     import { Button } from '$lib/components/ui/button';
     import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
     import GoalSettings from './GoalSettings/GoalSettings.svelte';
-    import { useSamplingPresets } from './useSamplingPresets.svelte';
+    import type { PanelGoal } from '../samplingGoals';
     import SamplingActions from './SamplingActions/SamplingActions.svelte';
     import SamplingCountField from './SamplingCountField/SamplingCountField.svelte';
     import type { SamplingResult } from './samplingViewCounts';
@@ -18,20 +18,21 @@
     }
     let { collectionId, viewParams, onClose }: Props = $props();
     let tagDraft = $state({ collectionId: '', name: '' });
-    const presets = useSamplingPresets(() => collectionId, clearResult);
+    let goal = $state<PanelGoal>('diverse');
+    let objectSource = $state<string>();
     let snapshot = $state.raw<SamplingResult>();
     const preview = useSamplingPreview(
-        () => presets.goal,
+        () => goal,
         (ids) => (snapshot = { ids, view: viewParams })
     );
     const result = $derived(snapshot?.view.collection_id === collectionId ? snapshot : undefined);
     const readInputs = useSamplingRequest(
         () => collectionId,
         () => viewParams,
-        () => presets.goal,
-        () => presets.instances
+        () => goal,
+        () => objectSource
     );
-    const { grid, available, count, editCount, request, direct } = $derived(readInputs());
+    const { grid, available, count, editCount, request, direct, sources } = $derived(readInputs());
     const current = $derived(preview.variables?.signal === request.signal);
     const busy = $derived(current && preview.isPending);
 
@@ -56,7 +57,13 @@
             <X />
         </Button>
     </header>
-    <GoalSettings {presets} disabled={saveLocked} />
+    <GoalSettings
+        bind:goal
+        bind:objectSource
+        {sources}
+        disabled={saveLocked}
+        onchange={clearResult}
+    />
     <SamplingCountField
         {count}
         {available}

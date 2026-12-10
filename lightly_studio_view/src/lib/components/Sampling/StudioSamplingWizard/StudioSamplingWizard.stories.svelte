@@ -2,7 +2,7 @@
     import { defineMeta } from '@storybook/addon-svelte-csf';
     import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
     import type { ComponentProps } from 'svelte';
-    import { expect, fn, waitFor } from 'storybook/test';
+    import { expect, fn, waitFor, within } from 'storybook/test';
     import { client } from '$lib/api/lightly_studio_local/client.gen';
     import { useGlobalStorage } from '$lib/hooks';
     import { createImagesInfiniteOptions } from '$lib/hooks/useImagesInfinite';
@@ -195,9 +195,12 @@
         const objects = canvas.getByRole('radio', { name: 'Annotated objects' });
         await waitFor(() => expect(objects).toBeEnabled());
         await userEvent.click(objects);
-        const source = canvas.getByRole('combobox', { name: 'Annotation source' });
-        await expect(source).toHaveDisplayValue('All eligible sources');
-        await userEvent.selectOptions(source, 'Ground truth');
-        await expect(source).toHaveDisplayValue('Ground truth');
+        const source = canvas.getByRole('button', { name: 'Annotation source' });
+        await expect(source).toHaveTextContent('All eligible sources');
+        await userEvent.click(source);
+        await userEvent.click(
+            await within(source.ownerDocument.body).findByRole('option', { name: 'Ground truth' })
+        );
+        await expect(source).toHaveTextContent('Ground truth');
     }}
 />

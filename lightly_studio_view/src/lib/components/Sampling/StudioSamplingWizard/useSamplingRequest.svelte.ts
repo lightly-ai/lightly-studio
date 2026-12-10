@@ -1,8 +1,9 @@
 import { getAbortSignal } from 'svelte';
-import { buildSamplingRequest } from '$lib/hooks';
-import type { StrategyInstance } from '$lib/hooks/useStrategyBuilder';
+import { buildSamplingRequest, useAnnotationCollections } from '$lib/hooks';
 import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
 import type { PanelGoal } from '../samplingGoals';
+import { croppableAnnotationSources } from '../croppableAnnotationSources';
+import { createSamplingPresets } from './createSamplingPresets';
 import { samplingScope } from './samplingScope';
 import { observeSamplingGrid } from './samplingViewCounts';
 
@@ -14,12 +15,21 @@ function validCount(count: number | null | undefined, available = 0) {
         : undefined;
 }
 
+function hasObjectSource(sources: ReturnType<typeof croppableAnnotationSources>, source?: string) {
+    return source ? sources.some(({ id }) => id === source) : sources.length > 0;
+}
+
 export function useSamplingRequest(
     collection: () => string,
     view: () => ImagesInfiniteParams,
     goal: () => PanelGoal,
-    strategies: () => StrategyInstance[]
+    objectSource: () => string | undefined
 ) {
+    const collections = useAnnotationCollections(() => ({ collectionId: collection() }));
+    const sources = $derived(croppableAnnotationSources(collections.data));
+    const eligible = $derived(hasObjectSource(sources, objectSource()));
+    const presetFor = createSamplingPresets();
+    const instances = $derived(presetFor(goal(), objectSource(), eligible));
     const grid = observeSamplingGrid(view);
     const available = $derived(grid.data?.pages[0]?.total_count);
     let editedCount = $state<number | undefined | null>(null);
@@ -29,9 +39,9 @@ export function useSamplingRequest(
     const scope = $derived(samplingScope(collection(), view()));
     const requestedCount = $derived(validCount(count, available));
     const body = $derived(
-        scope && requestedCount && strategies().length
+        scope && requestedCount && instances.length
             ? buildSamplingRequest({
-                  instances: strategies(),
+                  instances,
                   nSamplesToSelect: requestedCount,
                   selectionFilter: scope.filter,
                   similaritySearch: scope.similarity_search
@@ -47,5 +57,5 @@ export function useSamplingRequest(
     function editCount(value: number | undefined) {
         editedCount = value;
     }
-    return () => ({ grid, available, count, editCount, request, direct });
+    return () => ({ sources, grid, available, count, editCount, request, direct });
 }

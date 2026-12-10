@@ -51,7 +51,7 @@ export function useStrategyOptions(getCollectionId: () => string) {
         (annotationCollectionsQuery.data ?? []).map((c) => ({ id: c.collection_id, name: c.name }))
     );
     const croppableAnnotationSourceOptions = $derived(
-        croppableAnnotationSources(annotationCollectionsQuery.data ?? [])
+        croppableAnnotationSources(annotationCollectionsQuery.data)
     );
     const hasCroppableAnnotationSources = $derived(croppableAnnotationSourceOptions.length > 0);
 
