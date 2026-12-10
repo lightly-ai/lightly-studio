@@ -191,4 +191,14 @@ test('accepts a minimum distance typed in scientific notation', async ({ samples
     await distance.pressSequentially('-3');
     await expect(distance).toHaveValue('1e-3');
     await expect(previewButton).toBeEnabled();
+    const completed = page.waitForResponse('**/sampling/preview');
+    await previewButton.click();
+    const response = await completed;
+    expect(response.ok()).toBe(true);
+    expect(response.request().postDataJSON().strategies).toEqual([
+        expect.objectContaining({
+            strategy_name: 'deduplication',
+            stopping_condition_minimum_distance: 0.001
+        })
+    ]);
 });
