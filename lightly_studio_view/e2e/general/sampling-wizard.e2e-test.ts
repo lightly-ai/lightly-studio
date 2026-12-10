@@ -1,10 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Page, Response } from '@playwright/test';
-import type {
-    ImageView,
-    ReadImageSampleIdsRequest,
-    TagView
-} from '../../src/lib/api/lightly_studio_local';
+import type { ImageView, ReadImageSampleIdsRequest, TagView } from '$lib/api/lightly_studio_local';
 import { expect, test as base } from '../utils';
 import { cocoDataset } from './fixtures';
 
@@ -143,7 +139,8 @@ test('preserves a conflicting tag and retries a failed assignment on the newly c
     const originalFilter = { sample_filter: { tag_ids: [original.tag_id] } };
     const originalIds = await imageIds(page, collectionUrl, originalFilter);
     expect(originalIds).toHaveLength(1);
-    const { panel, ids, samplingRequests } = await preview(page, 2);
+    const previewSize = 2;
+    const { panel, ids, samplingRequests } = await preview(page, previewSize);
     const name = panel.getByLabel('Result tag');
     const save = panel.getByRole('button', { name: 'Save tag' });
     const assignments: Response[] = [];
@@ -168,7 +165,7 @@ test('preserves a conflicting tag and retries a failed assignment on the newly c
     expect(await imageIds(page, collectionUrl, resultFilter)).toEqual([]);
 
     await save.click();
-    await expect(panel.getByText(`Saved 2 images to ${result}.`)).toBeVisible();
+    await expect(panel.getByText(`Saved ${previewSize} images to ${result}.`)).toBeVisible();
     expect((await imageIds(page, collectionUrl, resultFilter)).sort()).toEqual([...ids].sort());
     expect(await imageIds(page, collectionUrl, originalFilter)).toEqual(originalIds);
     const assignmentUrl = `${collectionUrl}/tags/${tag.tag_id}/add/samples`;
