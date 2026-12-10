@@ -431,8 +431,16 @@ need reusable, configurable, or combined sampling in code.
 
 ### In the GUI
 
-To preview a diverse subset on the image grid, apply the filters you want and open **Sample** in the right sidebar.
-Choose the number of images and click **Preview**. The preview replaces your grid selection and leaves your tags unchanged.
+Apply filters on the image grid and open **Sample** in the right sidebar. Under **Goal**, choose **Select a diverse subset** to cover different scenes, **Select typical examples** to favor images that resemble many others, or **Find outliers** to favor unusual images.
+For a diverse subset, **Scenes** compares whole-image embeddings. Choose **Annotated objects** to compare crop embeddings and return whole images. This option is available for annotation sources with object detections, segmentation masks, or polygons. Use **All eligible sources** or select one **Annotation source**.
+
+![Sampling annotated objects across all eligible sources](../_static/annotated_object_sampling.png)
+
+Choose the number of images, enter a new **Result tag** name, and click **Save tag**. The panel samples from the full filtered view and reports how many images it saved and how many it skipped because they lack embeddings.
+
+![Sampling goals available for the filtered image view](../_static/direct_sampling_tag.png)
+
+To inspect the selection first, click **Preview**. The preview replaces your grid selection and leaves your tags unchanged.
 
 To keep the preview, enter a new **Result tag** and click **Save tag**. The tag contains every image from that preview, even if you change the grid filters or clear the grid selection before saving.
 

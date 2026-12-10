@@ -1,15 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import { vi } from 'vitest';
-import { writable } from 'svelte/store';
-import { QueryClient } from '@tanstack/svelte-query';
+import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
 import {
-    createImagesInfiniteOptions,
-    type ImagesInfiniteParams
-} from '$lib/hooks/useImagesInfinite';
-import { useInvalidateAnnotationGridQueries } from '$lib/hooks/useInvalidateAnnotationGridQueries';
-import StudioSamplingWizard from './SamplingWizardHarness.test.svelte';
-
-const {
+    StudioSamplingWizard,
+    props,
+    collectionId,
+    preview,
+    nameTag,
+    previewTwo,
+    saveButton,
     createTag,
     addSampleIdsToTagId,
     readImages,
@@ -17,57 +15,10 @@ const {
     previewSampling,
     clearSelectAllSnapshot,
     setAllSelectedSampleIds,
-    trackEvent
-} = vi.hoisted(() => ({
-    createTag: vi.fn(),
-    addSampleIdsToTagId: vi.fn(),
-    readImages: vi.fn(),
-    loadTags: vi.fn(),
-    previewSampling: vi.fn(),
-    clearSelectAllSnapshot: vi.fn(),
-    setAllSelectedSampleIds: vi.fn(),
-    trackEvent: vi.fn()
-}));
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
-    previewSampling,
-    createTag,
-    addSampleIdsToTagId,
-    readImages
-}));
-const selectedSampleIdsByCollection = writable<Record<string, Set<string>>>({});
-vi.mock('$lib/hooks', () => ({
-    useGlobalStorage: () => ({
-        clearSelectAllSnapshot,
-        setAllSelectedSampleIds,
-        selectedSampleIdsByCollection
-    }),
-    useInvalidateAnnotationGridQueries,
-    useTags: () => ({ loadTags }),
-    usePostHog: () => ({ trackEvent })
-}));
-const collectionId = 'c';
-const props = {
-    collectionId,
-    client: new QueryClient(),
-    viewParams: { collection_id: collectionId, mode: 'normal' as const },
-    onClose: vi.fn()
-};
-const preview = () => screen.getByRole('button', { name: 'Preview' });
-function publishCount(view: ImagesInfiniteParams, count: number) {
-    props.client.setQueryData(createImagesInfiniteOptions(view).queryKey, {
-        pages: [{ data: [], total_count: count }],
-        pageParams: [0]
-    });
-}
-beforeEach(() => {
-    vi.resetAllMocks();
-    selectedSampleIdsByCollection.set({});
-    setAllSelectedSampleIds.mockImplementation((id, ids) => {
-        selectedSampleIdsByCollection.update((all) => ({ ...all, [id]: ids }));
-    });
-    props.client.clear();
-    publishCount(props.viewParams, 4);
-});
+    selectedSampleIdsByCollection,
+    trackEvent,
+    publishCount
+} from './tests/setupTests';
 
 it('selects the returned images in the grid and tracks the successful preview', async () => {
     previewSampling.mockResolvedValue({ data: ['a', 'b'] });
@@ -78,7 +29,9 @@ it('selects the returned images in the grid and tracks the successful preview', 
     };
     publishCount(viewParams, 4);
     render(StudioSamplingWizard, { ...props, viewParams });
-    expect(screen.getByRole('radio', { name: 'Select a diverse subset' })).toBeChecked();
+    expect(
+        screen.getByRole('button', { name: 'Change goal: Select a diverse subset' })
+    ).toBeVisible();
     const input = screen.getByRole('spinbutton', { name: 'Number of images' });
     expect(input).toHaveValue(4);
     expect(preview().nextElementSibling).toBe(saveButton());
@@ -91,7 +44,10 @@ it('selects the returned images in the grid and tracks the successful preview', 
             path: { collection_id: collectionId },
             body: {
                 n_samples_to_select: 2,
-                strategies: [{ strategy_name: 'diversity' }],
+                strategies: [
+                    { strategy_name: 'diversity', strength: 1, embedding_model_name: null }
+                ],
+                metadata_computations: [],
                 similarity_search: true,
                 filter: expect.objectContaining({
                     filter_type: 'image',
@@ -108,6 +64,7 @@ it('selects the returned images in the grid and tracks the successful preview', 
         collection_id: collectionId,
         scope: 'current_view',
         goal: 'diverse',
+        strategies: ['diversity'],
         sample_count: 2
     });
     expect(screen.getByRole('status')).toHaveTextContent('2 images selected in the grid.');
@@ -197,20 +154,6 @@ it('preserves a typed count and a valid in-flight preview on a grid count refres
     expect(input).toHaveValue(null);
     expect(preview()).toBeDisabled();
 });
-
-async function previewTwo() {
-    previewSampling.mockResolvedValue({ data: ['a', 'b'] });
-    createTag.mockResolvedValue({ data: { tag_id: 'batch' } });
-    addSampleIdsToTagId.mockResolvedValue({ data: true });
-    const panel = render(StudioSamplingWizard, props);
-    await fireEvent.input(screen.getByRole('spinbutton'), { target: { value: '2' } });
-    await fireEvent.click(preview());
-    await screen.findByText('2 images selected in the grid.');
-    return panel;
-}
-const saveButton = () => screen.getByRole('button', { name: 'Save tag' });
-const nameTag = (value: string) =>
-    fireEvent.input(screen.getByLabelText('Result tag'), { target: { value } });
 
 it('saves the completed preview after the view and grid selection change', async () => {
     const { rerender } = await previewTwo();
@@ -308,6 +251,7 @@ it('keeps a conflicting tag intact and retries a partial save on the newly creat
     await screen.findByText(/tag was created/i);
     expect(screen.getByLabelText('Result tag')).toBeDisabled();
     expect(screen.getByRole('spinbutton')).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Change goal/ })).toBeDisabled();
     expect(preview()).toBeDisabled();
     await fireEvent.click(preview());
     expect(previewSampling).toHaveBeenCalledTimes(1);
@@ -332,13 +276,6 @@ it('keeps a conflicting tag intact and retries a partial save on the newly creat
     expect(saveButton()).toBeDisabled();
     expect(screen.getByRole('spinbutton')).toBeEnabled();
     expect(preview()).toBeEnabled();
-});
-
-it('discards the saved preview candidate when the user edits the requested count', async () => {
-    await previewTwo();
-    expect(screen.getByLabelText('Result tag')).toBeVisible();
-    await fireEvent.input(screen.getByRole('spinbutton'), { target: { value: '3' } });
-    expect(screen.queryByLabelText('Result tag')).toBeNull();
 });
 
 it('restricts the match count to the overlap with classifier membership', async () => {
@@ -386,5 +323,6 @@ it('keeps the form available after tag creation fails', async () => {
         collectionId: 'other',
         viewParams: { collection_id: 'other', mode: 'normal' }
     });
-    expect(screen.queryByLabelText('Result tag')).toBeNull();
+    expect(screen.getByLabelText('Result tag')).toHaveValue('');
+    expect(saveButton()).toBeDisabled();
 });

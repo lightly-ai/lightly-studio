@@ -51,3 +51,12 @@ export const unavailableReasons: Partial<Record<SamplingGoal, string>> = {
     balance: 'Add annotations or categorical metadata to enable this choice.',
     numeric: 'Index a numeric metadata field to enable this choice.'
 };
+
+export const panelGoals = samplingGoals.filter(
+    (goal) =>
+        goal.id === 'diverse' ||
+        goal.id === 'typical' ||
+        goal.id === 'outliers' ||
+        goal.id === 'representative'
+);
+export type PanelGoal = Exclude<(typeof panelGoals)[number]['id'], 'representative'>;
