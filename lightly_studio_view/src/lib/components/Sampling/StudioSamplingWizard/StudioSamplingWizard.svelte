@@ -1,12 +1,14 @@
 <script lang="ts">
     import X from '@lucide/svelte/icons/x';
-    import { Button } from '$lib/components/ui/button';
-    import { Input } from '$lib/components/ui/input';
     import { getErrorMessage } from '$lib/api/ApiError';
-    import SamplingActions from './SamplingActions/SamplingActions.svelte';
-    import { useSamplingPreview } from './useSamplingPreview';
-    import type { SamplingResult } from './samplingViewCounts';
+    import { Button } from '$lib/components/ui/button';
     import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
+    import type { PanelGoal } from '../samplingGoals';
+    import GoalPicker from './GoalPicker/GoalPicker.svelte';
+    import SamplingActions from './SamplingActions/SamplingActions.svelte';
+    import SamplingCountField from './SamplingCountField/SamplingCountField.svelte';
+    import type { SamplingResult } from './samplingViewCounts';
+    import { useSamplingPreview } from './useSamplingPreview';
     import { useSamplingRequest } from './useSamplingRequest.svelte';
 
     interface Props {
@@ -16,12 +18,17 @@
     }
     let { collectionId, viewParams, onClose }: Props = $props();
     let tagDraft = $state({ collectionId: '', name: '' });
+    let goal = $state<PanelGoal>('diverse');
     let snapshot = $state.raw<SamplingResult>();
-    const preview = useSamplingPreview((ids) => (snapshot = { ids, view: viewParams }));
+    const preview = useSamplingPreview(
+        () => goal,
+        (ids) => (snapshot = { ids, view: viewParams })
+    );
     const result = $derived(snapshot?.view.collection_id === collectionId ? snapshot : undefined);
     const readInputs = useSamplingRequest(
         () => collectionId,
-        () => viewParams
+        () => viewParams,
+        () => goal
     );
     const { grid, available, count, editCount, request, direct } = $derived(readInputs());
     const current = $derived(preview.variables?.signal === request.signal);
@@ -38,40 +45,32 @@
     }
 </script>
 
-<section class="flex flex-col gap-4 p-4" aria-label="Sampling wizard">
+<section class="flex min-h-0 flex-col gap-4 overflow-y-auto p-4" aria-label="Sampling wizard">
     <header class="flex items-center justify-between">
         <h2 class="text-lg font-semibold">Sampling</h2>
         <Button variant="ghost" size="icon" aria-label="Close sampling wizard" onclick={onClose}>
             <X />
         </Button>
     </header>
-    <fieldset>
-        <legend class="mb-1 text-sm font-medium">Goal</legend>
-        <label class="flex items-center gap-2">
-            <input type="radio" name="sampling-goal" checked /> Select a diverse subset
-        </label>
-    </fieldset>
-    <label class="space-y-1 text-sm font-medium">
-        Number of images
-        <Input
-            type="number"
-            min="1"
-            max={available}
-            disabled={saveLocked}
-            value={count ?? ''}
-            oninput={({ currentTarget: input }) => {
-                editCount(input.value ? input.valueAsNumber : undefined);
-                snapshot = undefined;
-            }}
-        />
-    </label>
-    <p class="text-sm text-muted-foreground">
-        {#if available === undefined}
-            {grid.isError ? 'Could not load the current view.' : 'Waiting for the current view…'}
-        {:else}
-            {available} {available === 1 ? 'image' : 'images'} in the current view.
-        {/if}
-    </p>
+    <GoalPicker
+        {goal}
+        disabled={saveLocked}
+        onchoose={(value) => {
+            snapshot = undefined;
+            actions?.clearSaveFeedback();
+            goal = value;
+        }}
+    />
+    <SamplingCountField
+        {count}
+        {available}
+        isError={grid.isError}
+        disabled={saveLocked}
+        onchange={(value) => {
+            editCount(value);
+            snapshot = undefined;
+        }}
+    />
     {#if current && preview.isError}
         <p role="alert">{getErrorMessage(preview.error, 'Could not preview the selection.')}</p>
     {:else if current && preview.isSuccess && !preview.data.length}

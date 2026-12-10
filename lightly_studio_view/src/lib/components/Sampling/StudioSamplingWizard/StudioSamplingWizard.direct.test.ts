@@ -78,6 +78,7 @@ it('saves directly from the filtered view and reports actual selected and skippe
     const properties = {
         collection_id: collectionId,
         strategies: ['diversity'],
+        goal: 'diverse',
         n_samples: 4,
         filtered_sample_count: 5,
         trigger: 'sampling_panel'
