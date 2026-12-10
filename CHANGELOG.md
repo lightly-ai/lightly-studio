@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Press Delete or Backspace on the annotation details page to delete the annotation in Edit mode. A confirmation opens first.
+- Edit polygons on the annotation details page: move, add, and delete vertices, and move and delete parts, as in the sample view.
+
 ### Changed
 
 ### Deprecated
@@ -17,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Holding Escape on a polygon vertex or part now steps up one level only, instead of also deselecting the annotation.
 - Press Enter on a focused tile in the image, annotation, group, or MCAP sequence grid to open it.
 
 ### Security
