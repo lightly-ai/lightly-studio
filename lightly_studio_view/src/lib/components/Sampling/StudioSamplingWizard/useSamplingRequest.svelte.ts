@@ -7,11 +7,17 @@ import { createSamplingPresets } from './createSamplingPresets';
 import { samplingScope } from './samplingScope';
 import { observeSamplingGrid } from './samplingViewCounts';
 
-export interface PresetSettings {
+interface PresetSettings {
     goal: PanelGoal;
     objectSource?: string;
     minimumDistance: number;
 }
+
+const DEFAULT_MINIMUM_DISTANCE = 0.2;
+export const defaultPresetSettings: PresetSettings = {
+    goal: 'diverse',
+    minimumDistance: DEFAULT_MINIMUM_DISTANCE
+};
 
 const DEFAULT_PREVIEW_COUNT = 8;
 
@@ -69,6 +75,7 @@ export function useSamplingRequest(
             : undefined
     );
     function changeGoal(goal: PanelGoal) {
+        if (Number.isNaN(edits.count)) edits.count = null;
         if (Number.isNaN(edits.maximum)) edits.maximum = undefined;
         settings.goal = goal;
     }

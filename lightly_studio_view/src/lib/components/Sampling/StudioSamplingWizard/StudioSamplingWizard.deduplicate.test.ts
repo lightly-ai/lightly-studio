@@ -83,6 +83,7 @@ it('validates distance and optional maximum before preview and save', async () =
         expect(preview()).toBeDisabled();
         expect(saveButton()).toBeDisabled();
     }
+    expect(maximum()).toHaveAccessibleDescription(/Enter a maximum of 4 or less/);
     await edit(maximum(), '');
     expect(saveButton()).toBeEnabled();
     publishCount(props.viewParams, 0);
@@ -102,11 +103,12 @@ it('keeps the normal count independent from the maximum and discards a pending o
     await edit(maximum(), '1');
     expect(previewSampling.mock.lastCall![0].signal.aborted).toBe(true);
     pending.resolve({ data: ['obsolete'] });
+    await waitFor(() => expect(props.client.isMutating()).toBe(0));
+    expect(screen.queryByText(/Save all .* previewed/)).toBeNull();
     await choose('Select a diverse subset');
     expect(screen.getByRole('spinbutton', { name: 'Number of images' })).toHaveValue(2);
     await choose('Remove near-duplicates');
     expect(maximum()).toHaveValue(1);
-    expect(screen.queryByText(/Save all .* previewed/)).toBeNull();
 });
 
 it('clears an unfinished maximum when its input is left behind on a goal change', async () => {
@@ -117,5 +119,17 @@ it('clears an unfinished maximum when its input is left behind on a goal change'
     await choose('Select a diverse subset');
     await choose('Remove near-duplicates');
     expect(maximum()).toHaveValue(null);
+    expect(preview()).toBeEnabled();
+});
+
+it('restores the default image count after leaving an unfinished number', async () => {
+    render(StudioSamplingWizard, props);
+    const count = () => screen.getByRole('spinbutton', { name: 'Number of images' });
+    Object.defineProperty(count(), 'validity', { configurable: true, value: { badInput: true } });
+    await edit(count(), '');
+    expect(preview()).toBeDisabled();
+    await choose('Remove near-duplicates');
+    await choose('Select a diverse subset');
+    expect(count()).toHaveValue(4);
     expect(preview()).toBeEnabled();
 });

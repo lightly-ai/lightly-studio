@@ -26,7 +26,7 @@ it('shows the default goal and explains why the combined preset is unavailable',
     await fireEvent.click(picker());
     expect(screen.getByRole('button', { name: /Diverse and representative/ })).toBeDisabled();
     expect(screen.getByText('Unavailable while preset weights are being evaluated.')).toBeVisible();
-    expect(screen.queryByRole('button', { name: /Find more like my examples/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Remove near-duplicates/ })).toBeEnabled();
 });
 
 it.each([

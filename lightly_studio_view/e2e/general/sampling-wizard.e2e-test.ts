@@ -176,3 +176,19 @@ test('preserves a conflicting tag and retries a failed assignment on the newly c
     expect(createdTags).toHaveLength(2);
     expect(samplingRequests).toHaveLength(1);
 });
+
+test('accepts a minimum distance typed in scientific notation', async ({ samplesPage, page }) => {
+    await expect(samplesPage.getSamples().first()).toBeVisible();
+    await page.getByTestId('side-panel-tabs-sampling').click();
+    const panel = page.getByRole('region', { name: 'Sampling wizard' });
+    await panel.getByRole('button', { name: /Change goal/ }).click();
+    await panel.getByRole('button', { name: /^Remove near-duplicates/ }).click();
+    const distance = panel.getByRole('spinbutton', { name: /minimum distance/i });
+    const previewButton = panel.getByRole('button', { name: 'Preview', exact: true });
+    await distance.fill('');
+    await distance.pressSequentially('1e');
+    await expect(previewButton).toBeDisabled();
+    await distance.pressSequentially('-3');
+    await expect(distance).toHaveValue('1e-3');
+    await expect(previewButton).toBeEnabled();
+});

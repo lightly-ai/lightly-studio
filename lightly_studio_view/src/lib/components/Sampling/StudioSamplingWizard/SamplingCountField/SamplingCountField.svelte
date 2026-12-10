@@ -10,6 +10,9 @@
     }
     let { isMaximum = false, count, available, isError, disabled, onchange }: Props = $props();
     const statusId = $props.id();
+    const exceedsMaximum = $derived(
+        isMaximum && count != null && available !== undefined && available > 0 && count > available
+    );
 </script>
 
 <label class="space-y-1 text-sm font-medium">
@@ -17,6 +20,7 @@
     <Input
         type="number"
         aria-describedby={statusId}
+        aria-invalid={exceedsMaximum || undefined}
         min="1"
         max={available}
         {disabled}
@@ -27,8 +31,10 @@
     />
 </label>
 <p id={statusId} class="text-sm text-muted-foreground">
-    {#if isMaximum}Leave blank to keep all images that meet the distance threshold. The result can
-        be smaller than the maximum.{/if}
+    {#if exceedsMaximum}
+        Enter a maximum of {available} or less, or leave it blank.
+    {:else if isMaximum}Leave blank to keep all images that meet the distance threshold. The result
+        can be smaller than the maximum.{/if}
     {#if available === undefined}
         {isError ? 'Could not load the current view.' : 'Waiting for the current view…'}
     {:else}

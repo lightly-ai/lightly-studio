@@ -8,7 +8,7 @@
     import SamplingCountField from './SamplingCountField/SamplingCountField.svelte';
     import type { SamplingResult } from './samplingViewCounts';
     import { useSamplingPreview } from './useSamplingPreview';
-    import { useSamplingRequest, type PresetSettings } from './useSamplingRequest.svelte';
+    import { defaultPresetSettings, useSamplingRequest } from './useSamplingRequest.svelte';
 
     interface Props {
         collectionId: string;
@@ -17,7 +17,7 @@
     }
     let { collectionId, viewParams, onClose }: Props = $props();
     let tagDraft = $state({ collectionId: '', name: '' });
-    const settings = $state<PresetSettings>({ goal: 'diverse', minimumDistance: 0.2 });
+    const settings = $state({ ...defaultPresetSettings });
     let snapshot = $state.raw<SamplingResult>();
     const preview = useSamplingPreview(
         () => settings.goal,
