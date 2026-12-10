@@ -36,7 +36,8 @@
         if (event.key === 'Escape' && !inFieldOrMenu) {
             event.preventDefault();
             event.stopPropagation();
-            onEscape();
+            // A held key acts once.
+            if (!event.repeat) onEscape();
         } else if (isRelabelKey(event)) {
             event.preventDefault();
             onSearch();

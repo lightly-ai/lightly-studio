@@ -25,8 +25,9 @@ const annotations: AnnotationView[] = ['reference', 'prediction'].map((source) =
     created_at: new Date()
 }));
 
-const { updateAnnotations, createAnnotation, toastError } = vi.hoisted(() => ({
+const { updateAnnotations, createAnnotation, toastError, deleteWithUndo } = vi.hoisted(() => ({
     updateAnnotations: vi.fn(),
+    deleteWithUndo: vi.fn(),
     createAnnotation: vi.fn(),
     toastError: vi.fn()
 }));
@@ -77,7 +78,7 @@ vi.mock('$lib/hooks/useAnnotation/useAnnotation', () => ({
     })
 }));
 vi.mock('$lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte', () => ({
-    useDeleteAnnotationWithUndo: () => ({ deleteWithUndo: vi.fn() })
+    useDeleteAnnotationWithUndo: () => ({ deleteWithUndo })
 }));
 vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
     useAnnotationLabels: () => ({ data: undefined })
@@ -100,6 +101,20 @@ vi.mock('$lib/components/SampleDetails/LabelWithModelOverlay/useLabelWithModel.s
 }));
 // jsdom lacks the SVG matrix operations used to keep labels the same size while zooming.
 vi.mock('$lib/components/ZoomableContainer/unscale', () => ({ unscale: vi.fn() }));
+
+// jsdom doesn't implement SVGAnimatedRect, so the d3 zoom transition of the auto-focus on the
+// annotation details page crashes when it reads SVGSVGElement.viewBox.baseVal.
+Object.defineProperty(SVGSVGElement.prototype, 'viewBox', {
+    get() {
+        const attr = this.getAttribute('viewBox');
+        if (attr) {
+            const [x, y, width, height] = attr.split(' ').map(Number);
+            return { baseVal: { x, y, width, height } };
+        }
+        return { baseVal: { x: 0, y: 0, width: 0, height: 0 } };
+    },
+    configurable: true
+});
 
 const defaultProps = {
     sample: { width: 100, height: 100, annotations, sampleId: 'image' },
@@ -746,6 +761,59 @@ describe('SampleDetailsImageContainer', () => {
             await waitForSaves(1);
 
             await vi.waitFor(() => expect(parseFloat(card.style.left)).toBe(left + 10));
+        });
+
+        describe('on the annotation details page', () => {
+            const INSIDE_SQUARE: PolygonPoint = [20, 20];
+            const SQUARE_VERTEX_INDEX = 1;
+            const SQUARE_VERTEX = SQUARE[SQUARE_VERTEX_INDEX];
+            const SQUARE_HANDLE_COUNT = SQUARE.length;
+            const POLYGON_HANDLE_COUNT = SQUARE.length + TRIANGLE.length;
+
+            const renderOnDetailsPage = () => {
+                const view = renderEditor();
+                view.annotationLabelContext.isOnAnnotationDetailsView = true;
+                flushSync();
+                return view;
+            };
+            const selectPart = () => {
+                mouse('mousedown', screen.getAllByTestId('polygon-part-fill')[0], ...INSIDE_SQUARE);
+                mouse('mouseup', window, ...INSIDE_SQUARE);
+            };
+
+            it('Delete on a part of two is prevented and saves the other part', async () => {
+                renderOnDetailsPage();
+                selectPart();
+                await vi.waitFor(() => expect(getHandles()).toHaveLength(SQUARE_HANDLE_COUNT));
+
+                expect(await fireEvent.keyDown(window, { key: 'Delete' })).toBe(false);
+
+                await waitForSaves(1);
+                expect(getLastSavedParts()).toEqual([TRIANGLE]);
+            });
+
+            it('Delete at the annotation level is left to the delete confirmation', async () => {
+                renderOnDetailsPage();
+                expect(getHandles()).toHaveLength(POLYGON_HANDLE_COUNT);
+
+                expect(await fireEvent.keyDown(window, { key: 'Delete' })).toBe(true);
+
+                expect(updateAnnotations).not.toHaveBeenCalled();
+                expect(deleteWithUndo).not.toHaveBeenCalled();
+            });
+
+            it('Escape steps up from a vertex, but not from the annotation level', async () => {
+                const { annotationLabelContext } = renderOnDetailsPage();
+                mouse('mousedown', getHandles()[SQUARE_VERTEX_INDEX], ...SQUARE_VERTEX);
+                mouse('mouseup', window, ...SQUARE_VERTEX);
+                expect(get(selection)?.selection.level).toBe('vertex');
+
+                expect(await fireEvent.keyDown(window, { key: 'Escape' })).toBe(false);
+                expect(getHandles()).toHaveLength(POLYGON_HANDLE_COUNT);
+
+                expect(await fireEvent.keyDown(window, { key: 'Escape' })).toBe(true);
+                expect(annotationLabelContext.annotationId).toBe('polygon-1');
+            });
         });
     });
 });

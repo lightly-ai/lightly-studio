@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { getImageTileFieldGroups, getOptionsForFieldIds } from './tileFieldGroups';
+import type { TileFieldId } from '$lib/utils';
+import {
+    getImageTileFieldGroups,
+    getOptionsForFieldIds,
+    isChangedFromDefault
+} from './tileFieldGroups';
 
 const tags = [
     { tag_id: 't1', name: 'train' },
@@ -51,5 +56,17 @@ describe('getOptionsForFieldIds', () => {
         const shown = getOptionsForFieldIds(['metadata:location', 'tag:gone', 'classes'], groups);
 
         expect(shown.map((option) => option.id)).toEqual(['classes', 'metadata:location']);
+    });
+});
+
+describe('isChangedFromDefault', () => {
+    const grid = { groups, defaultFieldIds: ['classifications', 'tag:t1'] as TileFieldId[] };
+
+    it('compares the fields with a row, in any order', () => {
+        expect(isChangedFromDefault(['tag:t1', 'classifications'], grid)).toBe(false);
+        expect(isChangedFromDefault(['tag:t1', 'classifications', 'tag:gone'], grid)).toBe(false);
+        expect(isChangedFromDefault(['tag:t1'], grid)).toBe(true);
+        expect(isChangedFromDefault(['tag:t1', 'classes'], grid)).toBe(true);
+        expect(isChangedFromDefault([], grid)).toBe(true);
     });
 });
