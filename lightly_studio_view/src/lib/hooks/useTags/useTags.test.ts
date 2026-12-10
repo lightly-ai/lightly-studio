@@ -81,19 +81,22 @@ describe('useTags Hook', () => {
         expect(get(tags)).toEqual([]);
     });
 
-    it('should handle error state', async () => {
+    it('recovers from an error when tags load on retry', async () => {
         const testError = new Error('Test error');
 
         // Mock error state
         vi.spyOn(lightly_studio_local, 'readTags').mockRejectedValueOnce(testError);
 
-        const { error, tags } = useTags({ collection_id: 'error-collection' });
+        const { error, tags, loadTags } = useTags({ collection_id: 'error-collection' });
 
         expect(get(tags)).toEqual([]);
 
         await waitFor(() => {
             expect(get(error)).toEqual(testError);
         });
+        await loadTags();
+        expect(get(error)).toBeNull();
+        expect(get(tags)).toEqual(mockTags);
     });
 
     it('loads the tags of all pages', async () => {

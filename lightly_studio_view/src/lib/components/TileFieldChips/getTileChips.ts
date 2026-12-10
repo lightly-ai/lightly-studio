@@ -2,7 +2,7 @@ import { AnnotationType, type ImageView, type ImageViewTag } from '$lib/api/ligh
 import {
     getSampleClassificationPills,
     getSourceName
-} from '$lib/components/SampleClassificationPills/getSampleClassificationPills';
+} from '$lib/components/SampleClassificationPills';
 import type { CustomColor } from '$lib/hooks/useCustomLabelColors';
 import {
     formatMetadataValue,
