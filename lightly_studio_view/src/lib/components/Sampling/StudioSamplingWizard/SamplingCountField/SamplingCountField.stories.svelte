@@ -1,6 +1,7 @@
 <script module lang="ts">
     import { defineMeta } from '@storybook/addon-svelte-csf';
     import { expect, fn } from 'storybook/test';
+    import { fromStore, writable } from 'svelte/store';
     import SamplingCountField from './SamplingCountField.svelte';
 
     const VIEW_SIZE = 12;
@@ -19,10 +20,6 @@
     });
 </script>
 
-<script lang="ts">
-    let count = $state<number | undefined>(1);
-</script>
-
 <Story
     name="Loaded"
     play={async ({ args, canvas, userEvent }) => {
@@ -38,9 +35,10 @@
 <Story name="Disabled" args={{ disabled: true }} />
 <Story
     name="Additional images"
-    args={{ additional: ADDITIONAL_LIMIT }}
-    play={async ({ canvas, userEvent }) => {
+    args={{ count: ADDITIONAL_LIMIT, additional: ADDITIONAL_LIMIT }}
+    play={async ({ args, canvas, userEvent }) => {
         const input = canvas.getByRole('spinbutton', { name: 'Additional images' });
+        await expect(input).toHaveValue(args.count);
         await expect(input).toHaveAttribute('max', String(ADDITIONAL_LIMIT));
         await userEvent.clear(input);
         await userEvent.type(input, String(ADDITIONAL_LIMIT + 1));
@@ -49,6 +47,11 @@
     }}
 >
     {#snippet template(args)}
-        <SamplingCountField {...args} {count} onchange={(value) => (count = value)} />
+        {@const count = fromStore(writable(args.count))}
+        <SamplingCountField
+            {...args}
+            count={count.current}
+            onchange={(value) => (count.current = value)}
+        />
     {/snippet}
 </Story>
