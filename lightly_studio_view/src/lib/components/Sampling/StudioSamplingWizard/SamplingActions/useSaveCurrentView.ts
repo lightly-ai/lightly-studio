@@ -1,17 +1,20 @@
 import { ApiError } from '$lib/api/ApiError';
 import { createSampling, type SamplingPreviewRequest } from '$lib/api/lightly_studio_local';
 import { usePostHog } from '$lib/hooks';
+import type { PanelGoal } from '../../samplingGoals';
 
 export interface CurrentViewRequest {
     body: SamplingPreviewRequest;
     filteredCount: number;
+    goal: PanelGoal;
 }
 
 export function useSaveCurrentView(collectionId: string) {
     const { trackEvent } = usePostHog();
-    return async (name: string, { body, filteredCount }: CurrentViewRequest) => {
+    return async (name: string, { body, filteredCount, goal }: CurrentViewRequest) => {
         const properties = {
             collection_id: collectionId,
+            goal,
             strategies: body.strategies.map((strategy) => strategy.strategy_name),
             n_samples: body.n_samples_to_select,
             filtered_sample_count: filteredCount,

@@ -1,8 +1,9 @@
 import { createMutation } from '@tanstack/svelte-query';
 import { previewSamplingMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
 import { useGlobalStorage, usePostHog } from '$lib/hooks';
+import type { PanelGoal } from '../samplingGoals';
 
-export function useSamplingPreview(onPreview: (ids: string[]) => void) {
+export function useSamplingPreview(goal: () => PanelGoal, onPreview: (ids: string[]) => void) {
     const { clearSelectAllSnapshot, setAllSelectedSampleIds } = useGlobalStorage();
     const { trackEvent } = usePostHog();
     return createMutation(() => ({
@@ -14,7 +15,7 @@ export function useSamplingPreview(onPreview: (ids: string[]) => void) {
             setAllSelectedSampleIds(path.collection_id, new Set(ids));
             trackEvent('sampling_preview_created', {
                 collection_id: path.collection_id,
-                goal: 'diverse',
+                goal: goal(),
                 scope: 'current_view',
                 sample_count: ids.length
             });

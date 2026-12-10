@@ -29,7 +29,9 @@ it('selects the returned images in the grid and tracks the successful preview', 
     };
     publishCount(viewParams, 4);
     render(StudioSamplingWizard, { ...props, viewParams });
-    expect(screen.getByRole('radio', { name: 'Select a diverse subset' })).toBeChecked();
+    expect(
+        screen.getByRole('button', { name: 'Change goal: Select a diverse subset' })
+    ).toBeVisible();
     const input = screen.getByRole('spinbutton', { name: 'Number of images' });
     expect(input).toHaveValue(4);
     expect(preview().nextElementSibling).toBe(saveButton());
@@ -248,6 +250,7 @@ it('keeps a conflicting tag intact and retries a partial save on the newly creat
     await screen.findByText(/tag was created/i);
     expect(screen.getByLabelText('Result tag')).toBeDisabled();
     expect(screen.getByRole('spinbutton')).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Change goal/ })).toBeDisabled();
     expect(preview()).toBeDisabled();
     await fireEvent.click(preview());
     expect(previewSampling).toHaveBeenCalledTimes(1);

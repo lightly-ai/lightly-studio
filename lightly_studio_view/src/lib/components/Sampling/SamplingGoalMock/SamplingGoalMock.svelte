@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { samplingGoals, unavailableReasons, type SamplingGoal } from './samplingGoals';
+    import { samplingGoals, unavailableReasons, type SamplingGoal } from '../samplingGoals';
     import SamplingGoalSettings from './SamplingGoalSettings.svelte';
     import SamplingOutputMock from './SamplingOutputMock.svelte';
 
