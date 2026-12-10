@@ -8,12 +8,14 @@
         onchange: (value: number | undefined) => void;
     }
     let { count, available, isError, disabled, onchange }: Props = $props();
+    const statusId = $props.id();
 </script>
 
 <label class="space-y-1 text-sm font-medium">
     Number of images
     <Input
         type="number"
+        aria-describedby={statusId}
         min="1"
         max={available}
         {disabled}
@@ -22,7 +24,7 @@
             onchange(input.value ? input.valueAsNumber : undefined)}
     />
 </label>
-<p class="text-sm text-muted-foreground">
+<p id={statusId} class="text-sm text-muted-foreground">
     {#if available === undefined}
         {isError ? 'Could not load the current view.' : 'Waiting for the current view…'}
     {:else}

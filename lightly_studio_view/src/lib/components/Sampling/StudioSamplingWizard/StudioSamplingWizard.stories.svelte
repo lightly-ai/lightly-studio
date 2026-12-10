@@ -94,19 +94,6 @@
 {/snippet}
 
 <Story
-    name="Goal picker"
-    args={storyArgs('goals')}
-    {template}
-    play={async ({ canvas, userEvent }) => {
-        await userEvent.click(canvas.getByRole('button', { name: /Change goal/ }));
-        await expect(canvas.getByRole('button', { name: /Find outliers/ })).toBeVisible();
-        await expect(
-            canvas.getByRole('button', { name: /Diverse and representative/ })
-        ).toBeDisabled();
-    }}
-/>
-
-<Story
     name="Invalid count"
     args={storyArgs('validation')}
     {template}

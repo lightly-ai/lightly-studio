@@ -429,6 +429,30 @@ def test_preview_deduplication_uses_distance(test_client: TestClient, db_session
         assert set(selected).issubset(candidates)
 
 
+@pytest.mark.parametrize("preview", [True, False])
+def test_sampling_typicality_requires_two_embeddings(
+    test_client: TestClient, db_session: Session, preview: bool
+) -> None:
+    collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
+        session=db_session, n_samples=1, embedding_model_names=["test_embedding_model"]
+    )
+    endpoint = f"/api/collections/{collection_id}/sampling"
+    response = test_client.post(
+        endpoint + "/preview" if preview else endpoint,
+        json={
+            "n_samples_to_select": 1,
+            "strategies": [{"strategy_name": "weights", "metadata_key": "typicality"}],
+            "metadata_computations": [{"kind": "typicality", "metadata_name": "typicality"}],
+            **({} if preview else {"sampling_result_tag_name": "outliers"}),
+        },
+    )
+    assert response.status_code == 400
+    assert "at least two embeddings" in response.json()["error"]
+    assert (
+        tag_resolver.get_all_by_collection_id(session=db_session, collection_id=collection_id) == []
+    )
+
+
 @pytest.mark.parametrize("fail_selection", [False, True])
 def test_preview_rolls_back_computed_metadata(
     test_client: TestClient, db_session: Session, fail_selection: bool

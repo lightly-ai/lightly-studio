@@ -9,6 +9,7 @@ import {
     previewSampling,
     trackEvent,
     setAllSelectedSampleIds,
+    selectedSampleIdsByCollection,
     previewTwo,
     createTag
 } from './tests/setupTests';
@@ -72,7 +73,10 @@ it.each([
 it('discards a completed preview on a goal change and keeps the draft name', async () => {
     await previewTwo();
     await nameTag('Outliers');
+    selectedSampleIdsByCollection.set({ [props.collectionId]: new Set(['manually-selected']) });
+    setAllSelectedSampleIds.mockClear();
     await choose('Find outliers');
+    expect(setAllSelectedSampleIds).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Result tag')).toHaveValue('Outliers');
     createSampling.mockResolvedValue({
         data: { n_samples_selected: 1, n_samples_without_embedding: 0 }
@@ -103,4 +107,18 @@ it('keeps the existing preview when the current goal is chosen again', async () 
     await choose('Select a diverse subset');
     expect(screen.getByText('Save all 2 previewed images.')).toBeVisible();
     expect(picker()).toHaveFocus();
+});
+
+it('reuses the typicality computation when switching to outliers', async () => {
+    render(StudioSamplingWizard, props);
+    previewSampling.mockResolvedValue({ data: ['a'] });
+    await choose('Select typical examples');
+    await fireEvent.click(preview());
+    await screen.findByText('1 image selected in the grid.');
+    await choose('Find outliers');
+    await fireEvent.click(preview());
+    await waitFor(() => expect(previewSampling).toHaveBeenCalledTimes(2));
+    const [typical, outliers] = previewSampling.mock.calls.map(([request]) => request.body);
+    expect(outliers.metadata_computations).toEqual(typical.metadata_computations);
+    expect(outliers.strategies[0].metadata_key).toBe(typical.strategies[0].metadata_key);
 });

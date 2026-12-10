@@ -1,7 +1,7 @@
 <script lang="ts">
     import Check from '@lucide/svelte/icons/check';
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
-    import { buttonVariants } from '$lib/components/ui/button';
+    import { Button } from '$lib/components/ui/button';
     import { panelGoals, type PanelGoal } from '../../samplingGoals';
 
     interface Props {
@@ -11,37 +11,37 @@
     }
     let { goal, disabled, onchoose }: Props = $props();
     let expanded = $state(false);
-    let trigger: HTMLButtonElement;
+    let trigger = $state<HTMLButtonElement | null>(null);
     const choicesId = $props.id();
     const title = $derived(panelGoals.find((option) => option.id === goal)?.title);
 
     function choose(value: PanelGoal) {
         if (value !== goal) onchoose(value);
         expanded = false;
-        trigger.focus();
+        trigger?.focus();
     }
 </script>
 
 <fieldset {disabled} class="min-w-0 space-y-2">
     <legend class="text-sm font-medium">Goal</legend>
-    <button
-        type="button"
-        bind:this={trigger}
+    <Button
+        variant="outline"
+        bind:ref={trigger}
         aria-label={`Change goal: ${title}`}
         aria-expanded={expanded}
         aria-controls={choicesId}
-        class={buttonVariants({ variant: 'outline', class: 'w-full justify-between' })}
+        class="w-full justify-between"
         onclick={() => (expanded = !expanded)}
     >
         {title}<ChevronDown class="size-4 shrink-0 text-muted-foreground" />
-    </button>
+    </Button>
     <div id={choicesId} hidden={!expanded} class="overflow-hidden rounded-md border">
         {#each panelGoals as option (option.id)}
             <button
                 type="button"
                 disabled={option.id === 'representative'}
                 aria-pressed={option.id === goal}
-                class="flex w-full items-start gap-2 border-b p-2.5 text-left text-sm last:border-0 hover:bg-accent disabled:opacity-55"
+                class="flex w-full items-start gap-2 border-b p-2.5 text-left text-sm last:border-0 enabled:hover:bg-accent disabled:opacity-55"
                 onclick={() => {
                     if (option.id !== 'representative') choose(option.id);
                 }}
