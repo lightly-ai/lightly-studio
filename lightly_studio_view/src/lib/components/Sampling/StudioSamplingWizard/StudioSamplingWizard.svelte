@@ -3,6 +3,7 @@
     import { getErrorMessage } from '$lib/api/ApiError';
     import { Button } from '$lib/components/ui/button';
     import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
+    import SelectionExtension from './SelectionExtension.svelte';
     import GoalSettings from './GoalSettings/GoalSettings.svelte';
     import SamplingActions from './SamplingActions/SamplingActions.svelte';
     import SamplingCountField from './SamplingCountField/SamplingCountField.svelte';
@@ -29,8 +30,8 @@
         () => viewParams,
         settings
     );
-    const { grid, available, count, editCount, changeGoal, request, direct, sources } =
-        $derived(readInputs());
+    const inputs = $derived(readInputs());
+    const request = $derived(inputs.request);
     const current = $derived(preview.variables?.signal === request.signal);
     const busy = $derived(current && preview.isPending);
 
@@ -56,21 +57,32 @@
         </Button>
     </header>
     <GoalSettings
-        bind:goal={() => settings.goal, changeGoal}
+        bind:goal={() => settings.goal, inputs.changeGoal}
         bind:minimumDistance={settings.minimumDistance}
         bind:objectSource={settings.objectSource}
-        {sources}
+        sources={inputs.sources}
         disabled={saveLocked}
         onchange={clearResult}
     />
+    <SelectionExtension
+        extension={inputs.extension}
+        disabled={saveLocked}
+        onchange={(tag) => {
+            settings.retained = tag;
+            clearResult();
+        }}
+    />
     <SamplingCountField
+        additional={inputs.extension.value !== undefined && inputs.extension.supported
+            ? (inputs.extension.remaining ?? null)
+            : undefined}
         isMaximum={settings.goal === 'deduplicate'}
-        {count}
-        {available}
-        isError={grid.isError}
+        count={inputs.count}
+        available={inputs.available}
+        isError={inputs.grid.isError}
         disabled={saveLocked}
         onchange={(value) => {
-            editCount(value);
+            inputs.editCount(value);
             clearResult();
         }}
     />
@@ -86,7 +98,7 @@
                 () => (tagDraft.collectionId === collectionId ? tagDraft.name : ''),
                 (name) => (tagDraft = { collectionId, name })
             }
-            {direct}
+            direct={inputs.direct}
             {result}
             {viewParams}
             preview={{

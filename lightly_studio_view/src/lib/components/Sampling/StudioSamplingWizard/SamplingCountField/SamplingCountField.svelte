@@ -2,13 +2,14 @@
     import { Input } from '$lib/components/ui/input';
     interface Props {
         isMaximum?: boolean;
+        additional?: number | null;
         count: number | null | undefined;
         available: number | undefined;
         isError: boolean;
         disabled: boolean;
         onchange: (value: number | undefined) => void;
     }
-    let { isMaximum = false, count, available, isError, disabled, onchange }: Props = $props();
+    let { isMaximum, additional, count, available, isError, disabled, onchange }: Props = $props();
     const statusId = $props.id();
     const exceedsMaximum = $derived(
         isMaximum && count != null && available !== undefined && available > 0 && count > available
@@ -16,13 +17,17 @@
 </script>
 
 <label class="space-y-1 text-sm font-medium">
-    {isMaximum ? 'Maximum images to keep' : 'Number of images'}
+    {isMaximum
+        ? 'Maximum images to keep'
+        : additional !== undefined
+          ? 'Additional images'
+          : 'Number of images'}
     <Input
         type="number"
         aria-describedby={statusId}
         aria-invalid={exceedsMaximum || undefined}
         min="1"
-        max={available}
+        max={additional ?? available}
         {disabled}
         placeholder={isMaximum ? 'No maximum' : undefined}
         value={Number.isNaN(count) ? null : count}

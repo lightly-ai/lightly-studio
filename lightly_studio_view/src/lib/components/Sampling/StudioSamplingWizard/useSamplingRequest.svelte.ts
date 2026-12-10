@@ -1,4 +1,5 @@
 import { getAbortSignal } from 'svelte';
+import { useSelectionExtension } from './useSelectionExtension.svelte';
 import { buildSamplingRequest, useAnnotationCollections } from '$lib/hooks';
 import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
 import type { PanelGoal } from '../samplingGoals';
@@ -7,7 +8,8 @@ import { createSamplingPresets } from './createSamplingPresets';
 import { samplingScope } from './samplingScope';
 import { observeSamplingGrid } from './samplingViewCounts';
 
-interface PresetSettings {
+export interface PresetSettings {
+    retained?: string | null;
     goal: PanelGoal;
     objectSource?: string;
     minimumDistance: number;
@@ -53,15 +55,24 @@ export function useSamplingRequest(
     );
     const grid = observeSamplingGrid(view);
     const available = $derived(grid.data?.pages[0]?.total_count);
+    const scope = $derived(samplingScope(collection(), view()));
+    const readExtension = useSelectionExtension(
+        collection,
+        () => scope,
+        () => available,
+        settings
+    );
+    const extension = $derived(readExtension());
+    const remaining = $derived(extension.remaining);
     const edits = $state<{ count: number | null | undefined; maximum?: number }>({ count: null });
     const countKey = $derived(settings.goal === 'deduplicate' ? 'maximum' : 'count');
-    const count = $derived(displayCount(edits[countKey], available));
-    const scope = $derived(samplingScope(collection(), view()));
-    const requestedCount = $derived(validCount(count, settings.goal, available));
+    const count = $derived(displayCount(edits[countKey], remaining));
+    const requestedCount = $derived(validCount(count, settings.goal, remaining));
     const body = $derived(
-        scope && requestedCount && instances.length
+        scope && available !== undefined && requestedCount && instances.length
             ? buildSamplingRequest({
                   instances,
+                  preselectedTagId: extension.tagId,
                   nSamplesToSelect: requestedCount,
                   selectionFilter: scope.filter,
                   similaritySearch: scope.similarity_search
@@ -71,7 +82,11 @@ export function useSamplingRequest(
     const request = $derived({ body, signal: getAbortSignal() });
     const direct = $derived(
         body && available !== undefined
-            ? { body, filteredCount: available, goal: settings.goal }
+            ? {
+                  body,
+                  filteredCount: available,
+                  goal: settings.goal
+              }
             : undefined
     );
     function changeGoal(goal: PanelGoal) {
@@ -82,5 +97,15 @@ export function useSamplingRequest(
     function editCount(value: number | undefined) {
         edits[countKey] = value;
     }
-    return () => ({ sources, grid, available, count, editCount, changeGoal, request, direct });
+    return () => ({
+        sources,
+        grid,
+        available,
+        extension,
+        count,
+        editCount,
+        changeGoal,
+        request,
+        direct
+    });
 }

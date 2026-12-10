@@ -440,7 +440,9 @@ Choose **Remove near-duplicates** to keep images that are at least the **Minimum
 
 ![Near-duplicate removal in the image sampling panel](../_static/near_duplicate_sampling.png)
 
-For goals that request an exact count, choose the **Number of images**.
+For goals that request an exact count, choose the **Number of images**. To keep images from an existing tag and add more, check **Extend an existing selection** and select the tag. Every image in the tag must match the current filters. **Additional images** controls how many more to select. For example, keeping two images and requesting three more can produce a tag of five.
+
+![Extending a tagged selection in the image sampling panel](../_static/extend_sampling_selection.png)
 
 To save the selection for any goal, enter a new **Result tag** name and click **Save tag**. The panel samples from the full filtered view and reports how many images it saved and how many it skipped because they lack embeddings.
 

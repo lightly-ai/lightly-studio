@@ -13,6 +13,7 @@ import StudioSamplingWizard from '../SamplingWizardHarness.test.svelte';
 
 const {
     createSampling,
+    countSamplingPreselection,
     createTag,
     addSampleIdsToTagId,
     readAnnotationCollections,
@@ -24,6 +25,7 @@ const {
     trackEvent
 } = vi.hoisted(() => ({
     createSampling: vi.fn(),
+    countSamplingPreselection: vi.fn(),
     createTag: vi.fn(),
     addSampleIdsToTagId: vi.fn(),
     readAnnotationCollections: vi.fn(),
@@ -37,11 +39,14 @@ const {
 vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
     previewSampling,
     createSampling,
+    countSamplingPreselection,
     createTag,
     addSampleIdsToTagId,
     readImages,
     readAnnotationCollections
 }));
+const tagListLoading = writable(false);
+const tagListError = writable<Error | null>(null);
 const selectedSampleIdsByCollection = writable<Record<string, Set<string>>>({});
 vi.mock('$lib/hooks', async () => ({
     ...(await import('$lib/hooks/useSubmitCombinationSelection/buildSamplingRequest')),
@@ -53,7 +58,12 @@ vi.mock('$lib/hooks', async () => ({
     }),
     ...(await import('$lib/hooks/useAnnotationCollections/useAnnotationCollections')),
     useInvalidateAnnotationGridQueries,
-    useTags: () => ({ loadTags }),
+    useTags: () => ({
+        loadTags,
+        tags: writable([{ tag_id: 'keepers', name: 'Keepers' }]),
+        isLoading: tagListLoading,
+        error: tagListError
+    }),
     usePostHog: () => ({ trackEvent })
 }));
 const collectionId = 'c';
@@ -79,6 +89,8 @@ export function setSources(sources: AnnotationCollectionView[]) {
 }
 beforeEach(() => {
     vi.resetAllMocks();
+    tagListLoading.set(false);
+    tagListError.set(null);
     selectedSampleIdsByCollection.set({});
     setAllSelectedSampleIds.mockImplementation((id, ids) => {
         selectedSampleIdsByCollection.update((all) => ({ ...all, [id]: ids }));
@@ -111,6 +123,7 @@ export {
     previewTwo,
     saveButton,
     createSampling,
+    countSamplingPreselection,
     createTag,
     addSampleIdsToTagId,
     readImages,
@@ -120,5 +133,7 @@ export {
     setAllSelectedSampleIds,
     selectedSampleIdsByCollection,
     trackEvent,
-    publishCount
+    publishCount,
+    tagListLoading,
+    tagListError
 };

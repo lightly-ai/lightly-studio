@@ -1,0 +1,135 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import {
+    StudioSamplingWizard,
+    props,
+    preview,
+    nameTag,
+    saveButton,
+    createSampling,
+    countSamplingPreselection,
+    previewSampling,
+    publishCount,
+    createTag,
+    addSampleIdsToTagId,
+    tagListLoading,
+    tagListError,
+    loadTags
+} from './tests/setupTests';
+
+async function extend() {
+    const panel = render(StudioSamplingWizard, props);
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'Extend an existing selection' }));
+    expect(preview()).toBeDisabled();
+    await fireEvent.keyDown(screen.getByRole('button', { name: 'Selection to extend' }), {
+        key: 'Enter'
+    });
+    await fireEvent.pointerUp(await screen.findByRole('option', { name: 'Keepers' }));
+    return panel;
+}
+
+it('previews and saves the kept images together with the requested additional images', async () => {
+    publishCount(props.viewParams, 5);
+    countSamplingPreselection.mockResolvedValue({ data: { available: 3, outside_filter: 0 } });
+    await extend();
+    await screen.findByText('2 images kept.');
+    const count = screen.getByRole('spinbutton', { name: 'Additional images' });
+    expect(count).toHaveValue(3);
+    await fireEvent.input(count, { target: { value: '4' } });
+    expect(preview()).toBeDisabled();
+    await fireEvent.input(count, { target: { value: '1' } });
+    await nameTag('Keepers');
+    createSampling.mockRejectedValueOnce(
+        new Error('The result tag already exists. Choose a new name.')
+    );
+    await fireEvent.click(saveButton());
+    await screen.findByText(/result tag already exists/);
+    await nameTag('Extended');
+    createSampling.mockResolvedValue({
+        data: { n_samples_selected: 3, n_samples_without_embedding: 0 }
+    });
+    await fireEvent.click(saveButton());
+    await screen.findByText('Saved 3 images to Extended.');
+    const { sampling_result_tag_name, require_new_tag, ...body } =
+        createSampling.mock.lastCall![0].body;
+    expect(sampling_result_tag_name).toBe('Extended');
+    expect(require_new_tag).toBe(true);
+    expect(body).toMatchObject({ preselected_tag_id: 'keepers', n_samples_to_select: 1 });
+    expect(countSamplingPreselection.mock.lastCall![0].body.filter).toEqual(body.filter);
+    previewSampling.mockResolvedValue({ data: ['keep-a', 'keep-b', 'new'] });
+    await fireEvent.click(preview());
+    await screen.findByText('Save all 3 previewed images.');
+    expect(previewSampling.mock.lastCall![0].body).toEqual(body);
+    createTag.mockResolvedValue({ data: { tag_id: 'snapshot' } });
+    await nameTag('Snapshot');
+    await fireEvent.click(saveButton());
+    await screen.findByText('Saved 3 images to Snapshot.');
+    expect(addSampleIdsToTagId.mock.lastCall![0].body.sample_ids).toEqual([
+        'keep-a',
+        'keep-b',
+        'new'
+    ]);
+});
+
+it('blocks extension while checking the tag, on error, and when a kept image is outside the view', async () => {
+    const pending = Promise.withResolvers<{
+        data: { available: number; outside_filter: number };
+    }>();
+    countSamplingPreselection.mockReturnValueOnce(pending.promise);
+    props.client.setDefaultOptions({ queries: { retry: false } });
+    await extend();
+    await nameTag('Extended');
+    await screen.findByText('Checking selected samples…');
+    expect(preview()).toBeDisabled();
+    expect(saveButton()).toBeDisabled();
+    pending.reject(new Error('offline'));
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    countSamplingPreselection.mockResolvedValue({ data: { available: 2, outside_filter: 1 } });
+    await fireEvent.click(retry);
+    await screen.findByText(/outside the current filters/);
+    expect(saveButton()).toBeDisabled();
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'Extend an existing selection' }));
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+});
+
+it('rechecks the retained tag against a new filter before it allows a request', async () => {
+    countSamplingPreselection.mockResolvedValueOnce({ data: { available: 2, outside_filter: 0 } });
+    const panel = await extend();
+    await screen.findByText('2 images kept.');
+    const pending = Promise.withResolvers<{
+        data: { available: number; outside_filter: number };
+    }>();
+    countSamplingPreselection.mockReturnValue(pending.promise);
+    const viewParams = { ...props.viewParams, filters: { tag_ids: ['filtered'] } };
+    publishCount(viewParams, 4);
+    await panel.rerender({ ...props, viewParams });
+    await screen.findByText('Checking selected samples…');
+    expect(preview()).toBeDisabled();
+    pending.resolve({ data: { available: 4, outside_filter: 2 } });
+    await screen.findByText(/outside the current filters/);
+    expect(preview()).toBeDisabled();
+});
+
+it('keeps extension explicit when switching to near-duplicate removal', async () => {
+    countSamplingPreselection.mockResolvedValue({ data: { available: 2, outside_filter: 0 } });
+    await extend();
+    await screen.findByText('2 images kept.');
+    await fireEvent.click(screen.getByRole('button', { name: /Change goal/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Remove near-duplicates/ }));
+    expect(preview()).toBeDisabled();
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'Extend an existing selection' }));
+    expect(preview()).toBeEnabled();
+});
+
+it('can retry loading the selection tags', async () => {
+    tagListLoading.set(true);
+    render(StudioSamplingWizard, props);
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'Extend an existing selection' }));
+    expect(screen.getByText('Loading selection tags…')).toBeVisible();
+    tagListError.set(new Error('offline'));
+    tagListLoading.set(false);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    expect(loadTags).toHaveBeenCalledTimes(2);
+    tagListError.set(null);
+    await screen.findByRole('button', { name: 'Selection to extend' });
+    expect(preview()).toBeDisabled();
+});
