@@ -281,7 +281,7 @@ def sampling_via_database(
             input sample lacks an embedding of a needed model, or if the result tag
             name is taken by a tag other than the preselected one.
     """
-    _check_result_tag_name_free(session=session, config=config)
+    existing_tag_id = _get_result_tag_id(session=session, config=config)
 
     if config.selected_sequence_length is not None:
         preselected_sample_ids = _get_preselected_sample_ids(
@@ -294,6 +294,7 @@ def sampling_via_database(
             config=config,
             input_sample_ids=input_sample_ids,
             preselected_sample_ids=preselected_sample_ids,
+            existing_tag_id=existing_tag_id,
         )
         return SamplingResult(n_samples_without_embedding=0, n_samples_selected=n_samples_selected)
 
@@ -308,6 +309,7 @@ def sampling_via_database(
             session=session,
             collection_id=config.collection_id,
             tag_name=config.sampling_result_tag_name,
+            existing_tag_id=existing_tag_id,
             selected_sample_ids=selected_sample_ids,
         )
     return SamplingResult(
@@ -401,8 +403,8 @@ def _get_preselected_sample_ids(
     )
 
 
-def _check_result_tag_name_free(session: Session, config: SamplingConfig) -> None:
-    """Reject a result tag name that is taken by a tag other than the preselected one.
+def _get_result_tag_id(session: Session, config: SamplingConfig) -> UUID | None:
+    """Return the ID of the preselected tag when extending it, or None for a new tag.
 
     Reusing the preselected tag name is allowed: the run extends the preselection it
     started from. Any other existing tag would silently mix unrelated samples into the
@@ -411,20 +413,20 @@ def _check_result_tag_name_free(session: Session, config: SamplingConfig) -> Non
     Raises:
         ValueError: If the result tag name is taken by another tag.
     """
-    if config.sampling_result_tag_name == config.preselected_tag_name:
-        return
-
     existing_tag = tag_resolver.get_by_name(
         session=session,
         tag_name=config.sampling_result_tag_name,
         collection_id=config.collection_id,
     )
-    if existing_tag is not None:
-        msg = (
-            f"Tag with name {config.sampling_result_tag_name} already exists in the "
-            f"collection {config.collection_id}. Please use a different tag name."
-        )
-        raise ValueError(msg)
+    if existing_tag is None:
+        return None
+    if config.sampling_result_tag_name == config.preselected_tag_name:
+        return existing_tag.tag_id
+    msg = (
+        f"Tag with name {config.sampling_result_tag_name} already exists in the "
+        f"collection {config.collection_id}. Please use a different tag name."
+    )
+    raise ValueError(msg)
 
 
 def _check_preselection(
