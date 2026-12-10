@@ -98,6 +98,7 @@ def create_sampling(
     )
     result = sampling_via_db.sampling_via_database(
         session=session,
+        preselected_tag_id=request.preselected_tag_id,
         config=SamplingConfig(
             **config.model_dump(), sampling_result_tag_name=request.sampling_result_tag_name
         ),
