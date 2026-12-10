@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+from lightly_studio.api import app as app_module
 from lightly_studio.api.app import app
 from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.routes.api.status import HTTP_STATUS_OK
@@ -41,3 +42,48 @@ def test_get_capabilities__override_denies(test_client: TestClient) -> None:
 
     assert response.status_code == HTTP_STATUS_OK
     assert response.json() == {"actions": []}
+
+
+class _OtherAction(authorization.ActionBase):
+    MEMBER_INVITE = "member.invite"
+    MEMBER_REMOVE = "member.remove"
+
+
+def test_get_capabilities__extra_actions() -> None:
+    other_app = app_module.create_app(actions=[_OtherAction])
+
+    response = TestClient(other_app).get("/api/capabilities")
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.json()["actions"] == [
+        *(action.value for action in authorization.Action),
+        "member.invite",
+        "member.remove",
+    ]
+
+
+def test_get_capabilities__extra_actions_denied() -> None:
+    other_app = app_module.create_app(actions=[_OtherAction])
+    other_app.dependency_overrides[authorization.get_policy] = helpers.get_deny_all_policy
+
+    response = TestClient(other_app).get("/api/capabilities")
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.json() == {"actions": []}
+
+
+def test_get_capabilities__extra_actions_in_schema() -> None:
+    schema = app_module.create_app(actions=[_OtherAction]).openapi()
+
+    values = [
+        value
+        for item in schema["components"]["schemas"]["CapabilitiesView"]["properties"]["actions"][
+            "items"
+        ]["anyOf"]
+        for value in schema["components"]["schemas"][item["$ref"].split("/")[-1]]["enum"]
+    ]
+    assert values == [
+        *(action.value for action in authorization.Action),
+        "member.invite",
+        "member.remove",
+    ]
