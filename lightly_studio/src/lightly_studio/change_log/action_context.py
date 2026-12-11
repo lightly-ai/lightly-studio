@@ -7,8 +7,10 @@ actor parameter.
 
 from __future__ import annotations
 
+import contextlib
+from collections.abc import Iterator
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from uuid import UUID
 
@@ -40,6 +42,19 @@ class ActionContext:
 
     source: ChangeSource
     actor_user_id: UUID | None
+
+    def with_source(self, source: ChangeSource) -> ActionContext:
+        """Returns a copy of this context with another source. Keeps the actor."""
+        return replace(self, source=source)
+
+    @contextlib.contextmanager
+    def activate(self) -> Iterator[None]:
+        """Sets this context in the block, and restores the previous context after it."""
+        token = _current_context.set(self)
+        try:
+            yield
+        finally:
+            _current_context.reset(token)
 
 
 # No default: a write path that forgets to set the context must fail, not save a wrong source.
