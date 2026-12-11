@@ -86,20 +86,20 @@ class TestImageDataset:
                 annotations=[details],
                 collection_name=source_name,
             )
-        ground_truth = collection_resolver.get_annotation_source_by_name(
-            session=db_session, dataset_collection_id=collection_id, name="ground_truth"
+        ground_truth_id = collection_resolver.get_by_name(
+            session=db_session, name="ground_truth", parent_collection_id=collection_id
         )
-        predictions = collection_resolver.get_annotation_source_by_name(
-            session=db_session, dataset_collection_id=collection_id, name="predictions"
+        predictions_id = collection_resolver.get_by_name(
+            session=db_session, name="predictions", parent_collection_id=collection_id
         )
-        assert ground_truth is not None
-        assert predictions is not None
+        assert ground_truth_id is not None
+        assert predictions_id is not None
         evaluation_run_resolver.create(
             session=db_session,
             evaluation_run_input=EvaluationRunCreate(
                 name="run_a",
-                gt_annotation_collection_id=ground_truth.collection_id,
-                pred_annotation_collection_id=predictions.collection_id,
+                gt_annotation_collection_id=ground_truth_id,
+                pred_annotation_collection_id=predictions_id,
                 dataset_id=dataset_collection.dataset_id,
                 task_type=EvaluationTaskType.OBJECT_DETECTION,
             ),
