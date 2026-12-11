@@ -1,4 +1,4 @@
-"""v1 routes to add annotations to samples and to delete annotations."""
+"""v1 routes to get and add the annotations of samples and to delete annotations."""
 
 from __future__ import annotations
 
@@ -13,16 +13,40 @@ from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED, HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.database.db_manager import SessionDep
-from lightly_studio.models.annotation.annotation_base import AnnotationCreate
+from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationView
 from lightly_studio.models.annotation.annotation_requests import (
+    AnnotationBatchGetRequest,
+    AnnotationBatchGetResponse,
     AnnotationCreateRequest,
     AnnotationCreateResponse,
     AnnotationDeleteRequest,
 )
-from lightly_studio.resolvers import annotation_label_resolver, object_track_resolver
+from lightly_studio.resolvers import (
+    annotation_label_resolver,
+    annotation_resolver,
+    object_track_resolver,
+)
 from lightly_studio.services import annotations_service
 
 annotations_router = APIRouter()
+
+
+@annotations_router.post("/annotations:batchGet", response_model=AnnotationBatchGetResponse)
+def v1_batch_get_annotations(
+    session: SessionDep, request: AnnotationBatchGetRequest
+) -> AnnotationBatchGetResponse:
+    """Get the annotations of samples."""
+    annotations = annotation_resolver.get_all_by_parent_sample_ids(
+        session=session,
+        parent_sample_ids=request.parent_sample_ids,
+        load_view_relationships=True,
+    )
+    return AnnotationBatchGetResponse(
+        annotations=[
+            AnnotationView.from_annotation_table(annotation=annotation)
+            for annotation in annotations
+        ]
+    )
 
 
 @annotations_router.post(
