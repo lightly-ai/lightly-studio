@@ -1,16 +1,15 @@
 <script lang="ts">
-    import { getAbortSignal } from 'svelte';
     import X from '@lucide/svelte/icons/x';
-    import { Button } from '$lib/components/ui/button';
-    import { Input } from '$lib/components/ui/input';
     import { getErrorMessage } from '$lib/api/ApiError';
-    import SamplingActions from './SamplingActions/SamplingActions.svelte';
-    import { useSamplingPreview } from './useSamplingPreview';
-    import { observeSamplingGrid, type SamplingResult } from './samplingViewCounts';
+    import { Button } from '$lib/components/ui/button';
     import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
-    import { samplingScope } from './samplingScope';
-
-    const DEFAULT_PREVIEW_COUNT = 8;
+    import SelectionExtension from './SelectionExtension/SelectionExtension.svelte';
+    import GoalSettings from './GoalSettings/GoalSettings.svelte';
+    import SamplingActions from './SamplingActions/SamplingActions.svelte';
+    import SamplingCountField from './SamplingCountField/SamplingCountField.svelte';
+    import type { SamplingResult } from './samplingViewCounts';
+    import { useSamplingPreview } from './useSamplingPreview';
+    import { defaultPresetSettings, useSamplingRequest } from './useSamplingRequest.svelte';
 
     interface Props {
         collectionId: string;
@@ -18,82 +17,94 @@
         onClose: () => void;
     }
     let { collectionId, viewParams, onClose }: Props = $props();
+    let tagDraft = $state({ collectionId: '', name: '' });
+    const settings = $state({ ...defaultPresetSettings });
     let snapshot = $state.raw<SamplingResult>();
-    const preview = useSamplingPreview((ids) => (snapshot = { ids, view: viewParams }));
+    const preview = useSamplingPreview(
+        () => settings.goal,
+        (ids) => (snapshot = { ids, view: viewParams })
+    );
     const result = $derived(snapshot?.view.collection_id === collectionId ? snapshot : undefined);
-    const grid = observeSamplingGrid(() => viewParams);
-    const available = $derived(grid.data?.pages[0]?.total_count);
-    let editedCount = $state<number | undefined | null>(null);
-    const count = $derived(
-        editedCount === null && available ? Math.min(DEFAULT_PREVIEW_COUNT, available) : editedCount
+    const readInputs = useSamplingRequest(
+        () => collectionId,
+        () => viewParams,
+        settings
     );
-    const scope = $derived(samplingScope(collectionId, viewParams));
-    const valid = $derived(
-        scope && count != null && Number.isInteger(count) && count > 0 && count <= (available ?? 0)
-    );
-    const request = $derived({ scope, count, valid, signal: getAbortSignal() });
+    const inputs = $derived(readInputs());
+    const request = $derived(inputs.request);
     const current = $derived(preview.variables?.signal === request.signal);
     const busy = $derived(current && preview.isPending);
 
     let actions = $state<SamplingActions>();
     const saveLocked = $derived(actions?.isSaveLocked() ?? false);
-    const previewAction = $derived({ run: requestPreview, disabled: !valid || busy, busy });
-
-    function requestPreview() {
-        if (!scope || !count || !valid || busy || saveLocked) return;
+    function clearResult() {
         snapshot = undefined;
-        preview.mutate({
-            path: { collection_id: collectionId },
-            body: {
-                ...scope,
-                n_samples_to_select: count,
-                strategies: [{ strategy_name: 'diversity' }]
-            },
-            signal: request.signal
-        });
+        actions?.clearSaveFeedback();
+    }
+    function requestPreview() {
+        const { body, signal } = request;
+        if (!body || busy || saveLocked) return;
+        clearResult();
+        preview.mutate({ path: { collection_id: collectionId }, body, signal });
     }
 </script>
 
-<section class="flex flex-col gap-4 p-4" aria-label="Sampling wizard">
+<section class="flex min-h-0 flex-col gap-4 overflow-y-auto p-4" aria-label="Sampling wizard">
     <header class="flex items-center justify-between">
         <h2 class="text-lg font-semibold">Sampling</h2>
         <Button variant="ghost" size="icon" aria-label="Close sampling wizard" onclick={onClose}>
             <X />
         </Button>
     </header>
-    <fieldset>
-        <legend class="mb-1 text-sm font-medium">Goal</legend>
-        <label class="flex items-center gap-2">
-            <input type="radio" name="sampling-goal" checked /> Select a diverse subset
-        </label>
-    </fieldset>
-    <label class="space-y-1 text-sm font-medium">
-        Number of images
-        <Input
-            type="number"
-            min="1"
-            max={available}
-            disabled={saveLocked}
-            value={count ?? ''}
-            oninput={({ currentTarget: input }) => {
-                editedCount = input.value ? input.valueAsNumber : undefined;
-                snapshot = undefined;
-            }}
-        />
-    </label>
-    <p class="text-sm text-muted-foreground">
-        {#if available === undefined}
-            {grid.isError ? 'Could not load the current view.' : 'Waiting for the current view…'}
-        {:else}
-            {available} {available === 1 ? 'image' : 'images'} in the current view.
-        {/if}
-    </p>
+    <GoalSettings
+        bind:goal={() => settings.goal, inputs.changeGoal}
+        bind:minimumDistance={settings.minimumDistance}
+        bind:objectSource={settings.objectSource}
+        sources={inputs.sources}
+        disabled={saveLocked}
+        onchange={clearResult}
+    />
+    <SelectionExtension
+        extension={inputs.extension}
+        disabled={saveLocked}
+        onchange={(tag) => {
+            settings.retained = tag;
+            clearResult();
+        }}
+    />
+    <SamplingCountField
+        additional={inputs.extension.value !== undefined && inputs.extension.supported
+            ? (inputs.extension.remaining ?? null)
+            : undefined}
+        isMaximum={settings.goal === 'deduplicate'}
+        {...inputs.field}
+        disabled={saveLocked}
+        onchange={(value) => {
+            inputs.editCount(value);
+            clearResult();
+        }}
+    />
     {#if current && preview.isError}
         <p role="alert">{getErrorMessage(preview.error, 'Could not preview the selection.')}</p>
     {:else if current && preview.isSuccess && !preview.data.length}
         <p role="alert">No images were selected. Check embedding coverage and try again.</p>
     {/if}
-    {#key result}
-        <SamplingActions bind:this={actions} {result} {viewParams} preview={previewAction} />
+    {#key result ?? viewParams.collection_id}
+        <SamplingActions
+            bind:this={actions}
+            bind:name={
+                () => (tagDraft.collectionId === collectionId ? tagDraft.name : ''),
+                (name) => (tagDraft = { collectionId, name })
+            }
+            direct={inputs.direct}
+            {result}
+            {viewParams}
+            preview={{
+                run: requestPreview,
+                reset: preview.reset,
+                disabled: !request.body || busy,
+                busy
+            }}
+        />
     {/key}
 </section>

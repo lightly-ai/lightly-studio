@@ -2,7 +2,7 @@
     import { defineMeta } from '@storybook/addon-svelte-csf';
     import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
     import type { ComponentProps } from 'svelte';
-    import { expect, fn } from 'storybook/test';
+    import { expect, fn, waitFor, within } from 'storybook/test';
     import { client } from '$lib/api/lightly_studio_local/client.gen';
     import { useGlobalStorage } from '$lib/hooks';
     import { createImagesInfiniteOptions } from '$lib/hooks/useImagesInfinite';
@@ -58,6 +58,15 @@
             const collection = '/api/collections/' + args.collectionId;
             const id = client.interceptors.request.use((request, options) => {
                 const pathname = new URL(request.url).pathname;
+                if (pathname === collection + '/annotation_collections')
+                    options.fetch = async () =>
+                        Response.json([
+                            {
+                                collection_id: 'boxes',
+                                name: 'Ground truth',
+                                annotation_types: ['object_detection']
+                            }
+                        ]);
                 if (pathname === collection + '/tags')
                     options.fetch = async () =>
                         Response.json(request.method === 'POST' ? { tag_id: 'batch' } : []);
@@ -65,6 +74,15 @@
                     options.fetch = async () => {
                         await new Promise((resolve) => setTimeout(resolve, REQUEST_LATENCY_MS));
                         return Response.json(true);
+                    };
+                if (pathname === collection + '/sampling')
+                    options.fetch = async () => {
+                        await new Promise((resolve) => setTimeout(resolve, REQUEST_LATENCY_MS));
+                        const { n_samples_to_select } = await request.json();
+                        return Response.json({
+                            n_samples_selected: n_samples_to_select,
+                            n_samples_without_embedding: 0
+                        });
                     };
                 if (pathname === collection + '/sampling/preview')
                     options.fetch = () => previewResponse(args.collectionId, request);
@@ -148,8 +166,59 @@
     {template}
     play={async ({ canvas, userEvent }) => {
         await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
+        await expect(await canvas.findByText('4 images selected in the grid.')).toBeVisible();
         await userEvent.type(await canvas.findByLabelText('Result tag'), 'Batch 1');
         await userEvent.click(canvas.getByRole('button', { name: 'Save tag' }));
         await expect(await canvas.findByText('Saved 4 images to Batch 1.')).toBeVisible();
+    }}
+/>
+
+<Story
+    name="Save directly from the current view"
+    args={storyArgs('direct-save')}
+    {template}
+    play={async ({ canvas, userEvent }) => {
+        await canvas.findByText('4 images in the current view.');
+        await userEvent.type(canvas.getByLabelText('Result tag'), 'Batch 1');
+        const save = canvas.getByRole('button', { name: 'Save tag' });
+        await waitFor(() => expect(save).toBeEnabled());
+        await userEvent.click(save);
+        await expect(await canvas.findByText('Saved 4 images to Batch 1.')).toBeVisible();
+    }}
+/>
+
+<Story
+    name="Annotated objects"
+    args={storyArgs('objects')}
+    {template}
+    play={async ({ canvas, userEvent }) => {
+        const objects = canvas.getByRole('radio', { name: 'Annotated objects' });
+        await waitFor(() => expect(objects).toBeEnabled());
+        await userEvent.click(objects);
+        const source = canvas.getByRole('button', { name: 'Annotation source' });
+        await expect(source).toHaveTextContent('All eligible sources');
+        await userEvent.click(source);
+        await userEvent.click(
+            await within(source.ownerDocument.body).findByRole('option', { name: 'Ground truth' })
+        );
+        await expect(source).toHaveTextContent('Ground truth');
+    }}
+/>
+
+<Story
+    name="Remove near-duplicates"
+    args={storyArgs('near-duplicates')}
+    {template}
+    play={async ({ canvas, userEvent }) => {
+        await userEvent.click(canvas.getByRole('button', { name: /Change goal/ }));
+        await userEvent.click(canvas.getByRole('button', { name: /^Remove near-duplicates/ }));
+        await expect(canvas.getByRole('spinbutton', { name: /Minimum distance/i })).toHaveValue(
+            0.2
+        );
+        const maximum = canvas.getByRole('spinbutton', { name: 'Maximum images to keep' });
+        await expect(maximum).toHaveValue(null);
+        await userEvent.type(maximum, '2');
+        await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
+        await expect(await canvas.findByText('Save all 2 previewed images.')).toBeVisible();
     }}
 />

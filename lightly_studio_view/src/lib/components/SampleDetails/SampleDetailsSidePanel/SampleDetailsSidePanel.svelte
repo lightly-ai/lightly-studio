@@ -24,6 +24,8 @@
         collectionId: string;
         isPanModeEnabled: boolean;
         metadataItem?: Snippet;
+        /** Content at the top of the panel, above the tags. */
+        header?: Snippet;
     };
     let {
         annotationsIdsToHide = $bindable<Set<string>>(new Set()),
@@ -31,7 +33,8 @@
         onUpdate,
         collectionId,
         isPanModeEnabled,
-        metadataItem
+        metadataItem,
+        header
     }: Props = $props();
 
     const { context: annotationLabelContext } = useAnnotationLabelContext();
@@ -60,6 +63,7 @@
         <div
             class="flex h-full min-h-0 flex-col space-y-4 overflow-y-auto px-1 dark:[color-scheme:dark]"
         >
+            {@render header?.()}
             {#key sample.sample_id}
                 <SegmentTags
                     tags={sample.tags ?? []}

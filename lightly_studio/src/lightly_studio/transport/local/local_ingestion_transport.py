@@ -134,6 +134,7 @@ class LocalIngestionTransport:
         embed_frames: bool,
         target_fps: float | None,
         limit: int | None,
+        use_hardware_decoder: bool = True,
     ) -> None:
         """Add the raw videos from a path to a collection."""
         if target_fps is not None and target_fps <= 0:
@@ -149,6 +150,7 @@ class LocalIngestionTransport:
             collection_id=collection_id,
             video_paths=video_paths,
             num_decode_threads=num_decode_threads,
+            use_hardware_decoder=use_hardware_decoder,
             target_fps=target_fps,
             embed_frames=embed_frames,
         )

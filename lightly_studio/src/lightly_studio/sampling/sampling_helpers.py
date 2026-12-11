@@ -11,7 +11,6 @@ from lightly_studio.database.db_vector import Embedding
 from lightly_studio.resolvers import (
     collection_embedding_model_resolver,
     sample_embedding_resolver,
-    tag_resolver,
 )
 from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
 
@@ -83,25 +82,3 @@ def get_embeddings_by_tag_id(
         filters=SampleFilter(tag_ids=[tag_id]),
     )
     return [embedding.embedding for embedding in embedding_tables]
-
-
-def create_result_tag(
-    session: Session,
-    collection_id: UUID,
-    tag_name: str,
-    selected_sample_ids: Sequence[UUID],
-) -> None:
-    """Attach the selected sample ids to the result sample tag, creating it if needed.
-
-    An existing tag is extended rather than replaced, which is how a run that reuses
-    its preselected tag name grows that tag. Callers must have rejected any other
-    name collision beforehand.
-    """
-    tag = tag_resolver.get_or_create_sample_tag_by_name(
-        session=session,
-        collection_id=collection_id,
-        tag_name=tag_name,
-    )
-    tag_resolver.add_sample_ids_to_tag_id(
-        session=session, tag_id=tag.tag_id, sample_ids=list(selected_sample_ids)
-    )

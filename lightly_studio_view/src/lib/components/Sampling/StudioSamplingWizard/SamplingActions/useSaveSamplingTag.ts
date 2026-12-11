@@ -1,16 +1,23 @@
 import { createMutation } from '@tanstack/svelte-query';
 import { addSampleIdsToTagId, createTag } from '$lib/api/lightly_studio_local';
 import { useInvalidateAnnotationGridQueries, usePostHog, useTags } from '$lib/hooks';
+import { useSaveCurrentView, type CurrentViewRequest } from './useSaveCurrentView';
+
+interface SaveTagParams {
+    name: string;
+    direct?: CurrentViewRequest;
+}
 
 const HTTP_CONFLICT = 409;
 
 export class TagAssignmentError extends Error {}
 
-export function useSavePreviewTag(collectionId: string, ids: string[]) {
+export function useSaveSamplingTag(collectionId: string, ids: string[]) {
     const { loadTags } = useTags({ collection_id: collectionId, autoLoad: false });
     const invalidateGrids = useInvalidateAnnotationGridQueries();
     const { trackEvent } = usePostHog();
     const path = { collection_id: collectionId };
+    const saveCurrentView = useSaveCurrentView(collectionId);
     let pendingTagId: string | undefined;
 
     async function getOrCreateTag(name: string) {
@@ -27,7 +34,8 @@ export function useSavePreviewTag(collectionId: string, ids: string[]) {
     }
 
     return createMutation(() => ({
-        mutationFn: async (name: string) => {
+        mutationFn: async ({ name, direct }: SaveTagParams) => {
+            if (direct) return saveCurrentView(name, direct);
             const tagId = await getOrCreateTag(name);
             try {
                 await addSampleIdsToTagId({
@@ -39,11 +47,13 @@ export function useSavePreviewTag(collectionId: string, ids: string[]) {
                 throw new TagAssignmentError('The tag was created. Click Save tag to retry.');
             }
             pendingTagId = undefined;
-            return name;
+            return { n_samples_selected: ids.length, n_samples_without_embedding: 0 };
         },
-        onSuccess: () => {
+        onSuccess: (response, { direct }) => {
+            if (!response.n_samples_selected) return;
             void loadTags();
             invalidateGrids(collectionId);
+            if (direct) return;
             trackEvent('samples_tagged', {
                 collection_id: collectionId,
                 grid_type: 'images',

@@ -19,7 +19,8 @@ interface UsePolygonDeleteKeyParams {
 }
 
 interface UsePolygonDeleteKeyReturn {
-    /** Delete or Backspace deletes the selection. Returns whether the key was used. */
+    /** Delete or Backspace deletes the selection. Returns whether the key was used. On the
+     * details page, a delete that would remove the annotation is left to the page. */
     handleKeyDown: (event: KeyboardEvent) => boolean;
 }
 
@@ -49,6 +50,8 @@ export function usePolygonDeleteKey({
         const parts = getParts();
         const deleteEdit = getPolygonDeleteEdit(parts, getSelection());
         if (deleteEdit === null) {
+            // The details page confirms before it deletes the annotation.
+            if (labelContext.isOnAnnotationDetailsView) return false;
             void deleteAnnotation();
             return true;
         }
