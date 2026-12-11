@@ -86,7 +86,11 @@ class TestHttpCollectionTransport:
         assert same_child_id == child_id
         child = transport.get_by_id(collection_id=child_id)
         assert child is not None
-        assert (child.name, child.parent_collection_id) == ("labels", root.collection_id)
+        assert (child.name, child.sample_type, child.parent_collection_id) == (
+            "labels",
+            SampleType.ANNOTATION,
+            root.collection_id,
+        )
 
     def test_get_or_create_child__existing_without_create_permission(
         self, test_client: TestClient, db_session: Session
