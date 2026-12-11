@@ -30,7 +30,12 @@ from lightly_studio.models.sample_query import (
     SamplePage,
     SampleQueryRequest,
 )
-from lightly_studio.resolvers import metadata_resolver, tag_resolver
+from lightly_studio.resolvers import (
+    collection_resolver,
+    group_resolver,
+    metadata_resolver,
+    tag_resolver,
+)
 from lightly_studio.services.sample_services import sample_query_service
 from tests.api.dependencies import helpers
 from tests.helpers_resolvers import (
@@ -217,6 +222,57 @@ def test_v1_batch_get_samples__invalid_body(
     response = test_client.post("/api/v1/samples:batchGet", json=body)
 
     assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
+
+
+def test_v1_read_group_component(test_client: TestClient, db_session: Session) -> None:
+    group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+    components = collection_resolver.create_group_components(
+        session=db_session,
+        parent_collection_id=group.collection_id,
+        components=[("front", SampleType.IMAGE), ("back", SampleType.IMAGE)],
+    )
+    image = create_image(
+        session=db_session,
+        collection_id=components["front"].collection_id,
+        file_path_abs="/front.png",
+    )
+    [group_id] = group_resolver.create_many(
+        session=db_session, collection_id=group.collection_id, groups=[{image.sample_id}]
+    )
+    url = f"/api/v1/samples/{group_id}/component"
+
+    front_response = test_client.get(url, params={"key": "front"})
+    back_response = test_client.get(url, params={"key": "back"})
+
+    assert front_response.status_code == HTTP_STATUS_OK
+    assert back_response.status_code == HTTP_STATUS_OK
+    front = front_response.json()
+    back = back_response.json()
+    assert (front["sample_type"], front["sample"]["file_name"]) == ("image", "front.png")
+    assert back == {"sample_type": "image", "sample": None}
+
+
+def test_v1_read_group_component__unknown_key(test_client: TestClient, db_session: Session) -> None:
+    group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+    collection_resolver.create_group_components(
+        session=db_session,
+        parent_collection_id=group.collection_id,
+        components=[("front", SampleType.IMAGE)],
+    )
+    [group_id] = group_resolver.create_many(
+        session=db_session, collection_id=group.collection_id, groups=[set()]
+    )
+
+    response = test_client.get(f"/api/v1/samples/{group_id}/component", params={"key": "side"})
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert "side" in response.json()["error"]
+
+
+def test_v1_read_group_component__group_not_found(test_client: TestClient) -> None:
+    response = test_client.get(f"/api/v1/samples/{uuid.uuid4()}/component", params={"key": "front"})
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
 
 
 def test_v1_update_metadata(test_client: TestClient, db_session: Session) -> None:

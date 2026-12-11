@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 from sqlmodel import Session
@@ -11,6 +11,8 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_BAD_REQUEST,
     HTTP_STATUS_FORBIDDEN,
     HTTP_STATUS_NO_CONTENT,
+    HTTP_STATUS_NOT_FOUND,
+    HTTP_STATUS_OK,
 )
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.mcap_group_component_definition import McapDataType
@@ -37,9 +39,13 @@ def test_v1_create_mcap_components(test_client: TestClient, db_session: Session)
         "front": SampleType.MCAP,
         "lidar": SampleType.MCAP,
     }
-    assert mcap_group_component_definition_resolver.get_named_data_types_by_group_collection_id(
+    created = mcap_group_component_definition_resolver.get_components_by_group_collection_id(
         session=db_session, group_collection_id=group.collection_id
-    ) == [("front", McapDataType.VIDEO_FRAME), ("lidar", McapDataType.POINT_CLOUD)]
+    )
+    assert [(c.name, c.mcap_data_type) for c in created] == [
+        ("front", McapDataType.VIDEO_FRAME),
+        ("lidar", McapDataType.POINT_CLOUD),
+    ]
 
 
 def test_v1_create_mcap_components__not_group(test_client: TestClient, db_session: Session) -> None:
@@ -82,3 +88,61 @@ def test_v1_create_mcap_components__forbidden(test_client: TestClient) -> None:
 
     assert response.status_code == HTTP_STATUS_FORBIDDEN
     assert response.json() == {"error": "The action 'collection.create' is not allowed."}
+
+
+def test_v1_read_mcap_components(test_client: TestClient, db_session: Session) -> None:
+    group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+    components = collection_resolver.create_group_components(
+        session=db_session,
+        parent_collection_id=group.collection_id,
+        components=[("front", SampleType.MCAP), ("pcl_front", SampleType.MCAP)],
+    )
+    # Reverse insertion order, so that the response must follow the group component order.
+    mcap_group_component_definition_resolver.create(
+        session=db_session,
+        collection_id=components["pcl_front"].collection_id,
+        mcap_data_type=McapDataType.POINT_CLOUD,
+    )
+    mcap_group_component_definition_resolver.create(
+        session=db_session,
+        collection_id=components["front"].collection_id,
+        mcap_data_type=McapDataType.VIDEO_FRAME,
+        channel_id=7,
+        frame_id="cam_front",
+    )
+
+    response = test_client.get(f"/api/v1/collections/{group.collection_id}/mcap_components")
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.json() == [
+        {
+            "name": "front",
+            "collection_id": str(components["front"].collection_id),
+            "mcap_data_type": "video_frame",
+            "channel_id": 7,
+            "frame_id": "cam_front",
+        },
+        {
+            "name": "pcl_front",
+            "collection_id": str(components["pcl_front"].collection_id),
+            "mcap_data_type": "point_cloud",
+            "channel_id": None,
+            "frame_id": None,
+        },
+    ]
+
+
+def test_v1_read_mcap_components__not_found(test_client: TestClient) -> None:
+    collection_id = UUID("00000000-0000-0000-0000-000000000001")
+
+    response = test_client.get(f"/api/v1/collections/{collection_id}/mcap_components")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_v1_read_mcap_components__not_group(test_client: TestClient, db_session: Session) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.MCAP)
+
+    response = test_client.get(f"/api/v1/collections/{collection.collection_id}/mcap_components")
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST

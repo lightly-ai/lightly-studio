@@ -114,9 +114,13 @@ class TestHttpIngestionTransport:
             components=[("front", McapDataType.VIDEO_FRAME), ("lidar", McapDataType.POINT_CLOUD)],
         )
 
-        assert mcap_group_component_definition_resolver.get_named_data_types_by_group_collection_id(
+        created = mcap_group_component_definition_resolver.get_components_by_group_collection_id(
             session=db_session, group_collection_id=group.collection_id
-        ) == [("front", McapDataType.VIDEO_FRAME), ("lidar", McapDataType.POINT_CLOUD)]
+        )
+        assert [(c.name, c.mcap_data_type) for c in created] == [
+            ("front", McapDataType.VIDEO_FRAME),
+            ("lidar", McapDataType.POINT_CLOUD),
+        ]
 
     def test_create_mcap_components__not_group(
         self, test_client: TestClient, db_session: Session

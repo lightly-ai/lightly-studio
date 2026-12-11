@@ -13,12 +13,14 @@ from lightly_studio.api.dependencies.jobs import JobRunnerDep
 from lightly_studio.api.routes.api.status import HTTP_STATUS_ACCEPTED, HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.database.db_manager import SessionDep
+from lightly_studio.errors import NotFoundError
 from lightly_studio.jobs import compute_jobs
 from lightly_studio.metadata import metadata_arrow
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.compute_job import SamplingBody
 from lightly_studio.models.job import JobStartedView
 from lightly_studio.models.sample_query import (
+    GroupComponentResponse,
     MetadataQueryBody,
     MetadataUpdateRequest,
     SampleBatchGetRequest,
@@ -63,6 +65,24 @@ def v1_batch_get_samples(
         include=request.include,
     )
     return SampleBatchGetResponse.model_validate({"samples": records})
+
+
+# The key is a query parameter, because a component name can contain a slash.
+@samples_router.get("/samples/{sample_id}/component", response_model=GroupComponentResponse)
+def v1_read_group_component(
+    session: SessionDep, sample_id: UUID, key: str
+) -> GroupComponentResponse:
+    """Get the component of a group sample for a key, without included data.
+
+    A key that is not in the group schema, or a group sample that does not exist, gives status
+    404. A group without a sample for the key gives a component with the sample None.
+    """
+    try:
+        return sample_records.get_group_component(
+            session=session, group_sample_id=sample_id, key=key
+        )
+    except KeyError as error:
+        raise NotFoundError(error.args[0]) from error
 
 
 @samples_router.post(

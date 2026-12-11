@@ -65,9 +65,12 @@ def check_components_match(
     Raises:
         ValueError: If the dataset has other components than the ones asked for.
     """
-    existing = mcap_group_component_definition_resolver.get_named_data_types_by_group_collection_id(
-        session=session, group_collection_id=group_collection_id
+    existing_components = (
+        mcap_group_component_definition_resolver.get_components_by_group_collection_id(
+            session=session, group_collection_id=group_collection_id
+        )
     )
+    existing = [(component.name, component.mcap_data_type) for component in existing_components]
     requested = [(component.name, component.mcap_data_type) for component in components]
     if existing != requested:
         raise ValueError(
