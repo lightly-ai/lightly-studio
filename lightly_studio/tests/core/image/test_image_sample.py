@@ -67,6 +67,7 @@ class TestImageSample:
             ("updated_at", datetime(2026, 1, 3, tzinfo=timezone.utc)),
         ],
     )
+    @pytest.mark.usefixtures("both_transports")
     def test_basic_fields_set(
         self, mocker: MockerFixture, persistent_session: Session, field: str, value: object
     ) -> None:
@@ -85,6 +86,7 @@ class TestImageSample:
         )
         assert getattr(sample, field) == value
 
+    @pytest.mark.usefixtures("both_transports")
     def test_basic_fields_set__in_batch(
         self, mocker: MockerFixture, persistent_session: Session
     ) -> None:
