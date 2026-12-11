@@ -277,10 +277,19 @@ def test_v1_read_group_components(test_client: TestClient, db_session: Session) 
 
     assert response.status_code == HTTP_STATUS_OK
     assert {
-        name: (c["collection_id"], c["sample_type"]) for name, c in response.json().items()
+        name: (c["collection_id"], c["sample_type"], c["group_component_definition"])
+        for name, c in response.json().items()
     } == {
-        "front": (str(components["front"].collection_id), "image"),
-        "back": (str(components["back"].collection_id), "video"),
+        "front": (
+            str(components["front"].collection_id),
+            "image",
+            {"group_component_name": "front", "group_component_index": 0},
+        ),
+        "back": (
+            str(components["back"].collection_id),
+            "video",
+            {"group_component_name": "back", "group_component_index": 1},
+        ),
     }
 
 
