@@ -275,3 +275,19 @@ class TestGroupDataset:
         assert len(list(group_ds[1:3])) == 2
         assert [sample.sample_id for sample in reviewed] == [group_sample.sample_id]
         assert reviewed[0].tags == {"reviewed"}
+
+    @pytest.mark.usefixtures("patch_collection")
+    @pytest.mark.parametrize("connect_transport", ["local"], indirect=True)
+    def test_query_sampling__transport(self, connect_transport: Callable[[], None]) -> None:
+        group_ds = GroupDataset.create(components=[("img", SampleType.IMAGE)], name="groups")
+        for weight in [0.0, 1.0]:
+            group_sample = group_ds.add_group_sample(components={})
+            group_sample.metadata["weight"] = weight
+        connect_transport()
+
+        group_ds.query().sampling().metadata_weighting(
+            n_samples_to_select=1, sampling_result_tag_name="selected", metadata_key="weight"
+        )
+
+        selected = [sample.sample_id for sample in group_ds if "selected" in sample.tags]
+        assert selected == [group_sample.sample_id]
