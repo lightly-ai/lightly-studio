@@ -69,7 +69,8 @@ def get(client: httpx.Client, path: str, params: Mapping[str, Any] | None = None
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
-        NotImplementedError: If the server does not support the request, with status 501.
+        NotImplementedError: If the server does not support the request, with status 501, or
+            with status 404 or 405 for an unknown route.
     """
     query = {key: value for key, value in (params or {}).items() if value is not None}
     request = client.build_request(method="GET", url=API_PREFIX + path, params=query)
@@ -88,7 +89,8 @@ def post(client: httpx.Client, path: str, body: Any, timeout: httpx.Timeout | No
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
-        NotImplementedError: If the server does not support the request, with status 501.
+        NotImplementedError: If the server does not support the request, with status 501, or
+            with status 404 or 405 for an unknown route.
     """
     timeout_or_default = httpx.USE_CLIENT_DEFAULT if timeout is None else timeout
     request = client.build_request(
@@ -107,7 +109,8 @@ def post_content(
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
-        NotImplementedError: If the server does not support the request, with status 501.
+        NotImplementedError: If the server does not support the request, with status 501, or
+            with status 404 or 405 for an unknown route.
     """
     request = client.build_request(
         method="POST",
@@ -131,7 +134,8 @@ def stream(
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
-        NotImplementedError: If the server does not support the request, with status 501.
+        NotImplementedError: If the server does not support the request, with status 501, or
+            with status 404 or 405 for an unknown route.
     """
     timeout_or_default = httpx.USE_CLIENT_DEFAULT if timeout is None else timeout
     request = client.build_request(method="GET", url=API_PREFIX + path, timeout=timeout_or_default)
@@ -145,7 +149,8 @@ def post_stream(client: httpx.Client, path: str, body: Any) -> Iterator[httpx.Re
 
     Raises:
         ValueError: If the server rejects the request with status 400 or 422.
-        NotImplementedError: If the server does not support the request, with status 501.
+        NotImplementedError: If the server does not support the request, with status 501, or
+            with status 404 or 405 for an unknown route.
     """
     request = client.build_request(method="POST", url=API_PREFIX + path, json=body)
     with _stream(client=client, request=request) as response:
@@ -186,7 +191,20 @@ def _check_status(response: httpx.Response) -> None:
         raise ValueError(_error_message(response=response))
     if response.status_code == httpx.codes.NOT_IMPLEMENTED:
         raise NotImplementedError(_error_message(response=response))
+    if _is_unknown_route(response=response):
+        raise NotImplementedError(
+            f"The LightlyStudio server does not support {response.request.method} "
+            f"{response.request.url.path}. Upgrade the server."
+        )
     response.raise_for_status()
+
+
+def _is_unknown_route(response: httpx.Response) -> bool:
+    # The catch-all GET route of the webapp gives a 405 for other methods on an unknown path.
+    if response.status_code == httpx.codes.METHOD_NOT_ALLOWED:
+        return True
+    is_not_found = response.status_code == httpx.codes.NOT_FOUND
+    return is_not_found and not _is_resource_not_found(response=response)
 
 
 def _is_resource_not_found(response: httpx.Response) -> bool:

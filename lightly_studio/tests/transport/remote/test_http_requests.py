@@ -7,6 +7,7 @@ from collections.abc import Sequence
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture, MockType
 
 from lightly_studio.transport.remote import http_requests
@@ -51,7 +52,9 @@ def test_get__not_found__returns_none() -> None:
 def test_get__unknown_route__raises(body: object) -> None:
     client = _client(status_code=404, body=body)
 
-    with pytest.raises(httpx.HTTPStatusError):
+    with pytest.raises(
+        NotImplementedError, match=r"^The LightlyStudio server does not support GET"
+    ):
         http_requests.get(client=client, path="/x")
 
 
@@ -96,6 +99,32 @@ def test_post__not_implemented__raises() -> None:
     )
 
     with pytest.raises(NotImplementedError, match=r"^No confusion matrix\.$"):
+        http_requests.post(client=client, path="/x", body={})
+
+
+@pytest.mark.parametrize(
+    ("status_code", "body"),
+    [(404, {"detail": "Not Found"}), (405, {"detail": "Method Not Allowed"})],
+)
+def test_post__unknown_route__raises(status_code: int, body: object) -> None:
+    client = _client(status_code=status_code, body=body)
+
+    with pytest.raises(
+        NotImplementedError,
+        match=r"^The LightlyStudio server does not support POST /api/v1/x\. Upgrade the server\.$",
+    ):
+        http_requests.post(client=client, path="/x", body={})
+
+
+def test_post__unknown_route_of_app__raises(test_client: TestClient) -> None:
+    with pytest.raises(NotImplementedError, match=r"Upgrade the server"):
+        http_requests.post(client=test_client, path="/unknown-route", body={})
+
+
+def test_post__resource_not_found__raises() -> None:
+    client = _client(status_code=404, body={"error": "Collection not found."})
+
+    with pytest.raises(httpx.HTTPStatusError):
         http_requests.post(client=client, path="/x", body={})
 
 

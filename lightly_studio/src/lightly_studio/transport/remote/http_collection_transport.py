@@ -17,15 +17,25 @@ from lightly_studio.transport.remote import http_requests
 
 
 class HttpCollectionTransport:
-    """Implements `CollectionTransport` over HTTP. Writes are not supported yet."""
+    """Implements `CollectionTransport` over HTTP.
+
+    Child collections from `get_or_create_child` and group components are not supported yet.
+    """
 
     def __init__(self, client: httpx.Client) -> None:
         """Create the transport with an HTTP client for the Studio backend."""
         self._client = client
 
     def create(self, collection: CollectionCreate) -> CollectionWithoutChildrenView:
-        """Create a collection. Not supported over HTTP yet."""
-        raise NotImplementedError("Creating a collection over HTTP is not supported yet.")
+        """Create a collection.
+
+        Raises:
+            ValueError: If the name exists under the same parent or the parent does not exist.
+        """
+        body = http_requests.post(
+            client=self._client, path="/collections", body=collection.model_dump(mode="json")
+        )
+        return CollectionWithoutChildrenView.model_validate(body)
 
     def get_by_id(self, collection_id: UUID) -> CollectionWithoutChildrenView | None:
         """Get a collection by ID, or None if it does not exist."""
