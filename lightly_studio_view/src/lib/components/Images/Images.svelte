@@ -1,6 +1,5 @@
 <script lang="ts">
     import { useDimensions } from '$lib/hooks/useDimensions/useDimensions';
-    import type { DimensionBounds } from '$lib/services/loadDimensionBounds';
     import {
         useAnnotationCollectionsFilter,
         useOnboarding,
@@ -27,6 +26,7 @@
     import type { ImageView } from '$lib/api/lightly_studio_local';
     import { isEqual } from 'lodash-es';
     import { mergeExternalFilters, paramsWithoutExternalFilters } from './syncFilterParams';
+    import { getImagesFilterHash } from './getImagesFilterHash';
     import { clearPlotSelectionForCollection } from '$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection';
     import { GridContainer } from '../GridContainer';
     import { Grid } from '../Grid';
@@ -186,31 +186,24 @@
         $filterParams.mode === 'normal' ? $filterParams.filters?.confusion_cell : undefined
     );
 
-    const filterHash = $derived.by(() => {
-        const parts = [
-            $selectedAnnotationFilterIds.join(','),
-            $imageQueryExpression?.query_expr_str,
-            Array.from($tagsSelected).join(','),
-            ...dimensionsHashParts($dimensions),
+    const filterHash = $derived(
+        getImagesFilterHash({
+            annotationLabelIds: $selectedAnnotationFilterIds,
+            queryExpression: $imageQueryExpression?.query_expr_str,
+            tagIds: $tagsSelected,
+            dimensions: $dimensions,
             // Hash the effective metadata filters, not the raw slider values, so
             // /metadata/info seeding full-range values does not change the scroll
             // key and yank the grid to the top.
-            JSON.stringify(createMetadataFilters($metadataValues, $categoricalMetadataValues)),
-            $textEmbedding?.queryText,
-            confusionCell ? JSON.stringify(confusionCell) : '',
-            filtersUnannotatedImages ? `unannotated:${$selectedAnnotationSourceIds.join(',')}` : '',
-            JSON.stringify($imageSortBy)
-        ];
-
-        return parts.filter(Boolean).join('|');
-    });
-
-    function dimensionsHashParts(dimensions: DimensionBounds | null) {
-        return [
-            `${dimensions?.min_width}-${dimensions?.max_width}`,
-            `${dimensions?.min_height}-${dimensions?.max_height}`
-        ];
-    }
+            metadataFilters: createMetadataFilters($metadataValues, $categoricalMetadataValues),
+            textQuery: $textEmbedding?.queryText,
+            confusionCell,
+            unannotatedSourceIds: filtersUnannotatedImages
+                ? $selectedAnnotationSourceIds
+                : undefined,
+            sortBy: $imageSortBy
+        })
+    );
 
     const initialScrollPosition = $derived(getRestoredPosition(filterHash));
 
@@ -340,7 +333,7 @@
                                         }),
                                         fileName: samples[index].file_name
                                     }}
-                                    ondblclick={() => handleOnDoubleClick(samples[index].sample_id)}
+                                    onOpen={() => handleOnDoubleClick(samples[index].sample_id)}
                                     onSelect={(event) =>
                                         handleGridItemSelect(
                                             event,

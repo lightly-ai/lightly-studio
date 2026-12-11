@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Holding Escape on a polygon vertex or part now steps up one level only, instead of also deselecting the annotation.
 - A mask brush or eraser stroke no longer deletes the rest of the mask after a stray mouse release, for example after pressing Space during a stroke.
 - A mask brush or eraser stroke is now saved when the annotations reload during the stroke, for example on large images.
+- Press Enter on a focused tile in the image, annotation, group, or MCAP sequence grid to open it.
 
 ### Security
 
