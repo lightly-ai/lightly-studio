@@ -1,12 +1,21 @@
 from __future__ import annotations
 
+from uuid import uuid4
+
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
-from lightly_studio.api.routes.api.status import HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_NO_CONTENT
+from lightly_studio.api.app import app
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.routes.api.status import (
+    HTTP_STATUS_BAD_REQUEST,
+    HTTP_STATUS_FORBIDDEN,
+    HTTP_STATUS_NO_CONTENT,
+)
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.mcap_group_component_definition import McapDataType
 from lightly_studio.resolvers import collection_resolver, mcap_group_component_definition_resolver
+from tests.api.dependencies import helpers
 from tests.helpers_resolvers import create_collection
 
 
@@ -77,3 +86,15 @@ def test_v1_create_mcap_component_definition__not_mcap(
     assert response.json() == {
         "error": f"Collection with id {img_id} is having sample type 'image', expected 'mcap'."
     }
+
+
+def test_v1_create_mcap_component_definition__forbidden(test_client: TestClient) -> None:
+    app.dependency_overrides[authorization.get_policy] = helpers.get_deny_all_policy
+
+    response = test_client.post(
+        f"/api/v1/collections/{uuid4()}/mcap_component_definition",
+        json={"mcap_data_type": "point_cloud"},
+    )
+
+    assert response.status_code == HTTP_STATUS_FORBIDDEN
+    assert response.json() == {"error": "The action 'collection.create' is not allowed."}
