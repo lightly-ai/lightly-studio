@@ -11,6 +11,7 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 from lightly_studio.resolvers import tag_resolver
 from tests.helpers_resolvers import create_collection, create_image, create_tag
@@ -111,3 +112,61 @@ def test_v1_remove_tag_from_samples(test_client: TestClient, db_session: Session
     assert names_after_missing == {image.sample_id: ["cat"]}
     assert removed.status_code == HTTP_STATUS_NO_CONTENT
     assert names_after_removed == {}
+
+
+def test_v1_split_samples(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    sample_ids = [
+        create_image(session=db_session, collection_id=collection_id, file_path_abs=path).sample_id
+        for path in ["/a.png", "/b.png", "/c.png"]
+    ]
+    body = {
+        "sample_ids": [str(sample_id) for sample_id in sample_ids],
+        "tag_sizes": {"train": 2, "test": 1},
+        "seed": 7,
+    }
+
+    response = test_client.post(f"/api/v1/collections/{collection_id}/tags:split", json=body)
+
+    assert response.json() == {"tag_counts": {"train": 2, "test": 1}}
+    names = tag_resolver.get_names_by_sample_ids(session=db_session, sample_ids=sample_ids)
+    assert sorted(name for tag_names in names.values() for name in tag_names) == [
+        "test",
+        "train",
+        "train",
+    ]
+
+
+def test_v1_split_samples__sample_of_other_collection(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    other_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.png")
+    other = create_image(session=db_session, collection_id=other_id, file_path_abs="/b.png")
+    sample_ids = [str(image.sample_id), str(other.sample_id)]
+    body = {"sample_ids": sample_ids, "tag_sizes": {"train": 1, "test": 1}}
+
+    response = test_client.post(f"/api/v1/collections/{collection_id}/tags:split", json=body)
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    tag = tag_resolver.get_by_name(
+        session=db_session, tag_name="train", collection_id=collection_id
+    )
+    assert tag is None
+
+
+def test_v1_split_samples__collection_of_video_frames(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO_FRAME
+    ).collection_id
+    body = {"sample_ids": [str(UUID(int=1))], "tag_sizes": {"train": 1, "test": 1}}
+
+    response = test_client.post(f"/api/v1/collections/{collection_id}/tags:split", json=body)
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {
+        "error": "Splitting is only supported for image and video collections."
+    }
