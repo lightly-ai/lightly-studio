@@ -19,11 +19,35 @@ from tests.helpers_resolvers import create_collection, create_image
 
 
 class TestHttpMetadataTransport:
-    def test_get(self, test_client: TestClient) -> None:
+    def test_get__in_batches(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        mocker.patch.object(http_metadata_transport, "MAX_SAMPLE_IDS_PER_REQUEST", 2)
+        collection_id = create_collection(session=db_session).collection_id
+        a, b, c = (
+            create_image(
+                session=db_session, collection_id=collection_id, file_path_abs=path
+            ).sample_id
+            for path in ["/a.png", "/b.png", "/c.png"]
+        )
+        metadata_resolver.bulk_update_metadata(
+            session=db_session,
+            sample_metadata=[(c, {"weather": "sunny"}), (a, {"gps": GPSCoordinate(lat=1, lon=2)})],
+        )
         transport: MetadataTransport = HttpMetadataTransport(client=test_client)
+        post_spy = mocker.spy(http_requests, "post")
 
-        with pytest.raises(NotImplementedError):
-            transport.get(sample_ids=[])
+        metadata = transport.get(sample_ids=[c, b, a])
+
+        assert list(metadata) == [c, a]
+        assert metadata[c] == {"weather": "sunny"}
+        gps = metadata[a]["gps"]
+        assert isinstance(gps, GPSCoordinate)
+        assert gps.as_dict() == {"lat": 1.0, "lon": 2.0}
+        assert [call.kwargs["body"]["sample_ids"] for call in post_spy.call_args_list] == [
+            [str(c), str(b)],
+            [str(a)],
+        ]
 
     def test_query(self, media_test_client: TestClient, db_session: Session) -> None:
         collection_id = create_collection(session=db_session).collection_id

@@ -138,6 +138,26 @@ class MetadataRecord(BaseModel):
         }
 
 
+class MetadataBatchGetRequest(BaseModel):
+    """The samples to get the metadata of.
+
+    Attributes:
+        sample_ids: The IDs of the samples.
+    """
+
+    sample_ids: list[UUID] = pydantic.Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
+
+
+class MetadataBatchGetResponse(BaseModel):
+    """The metadata of samples.
+
+    Attributes:
+        metadata: The metadata of each sample. A sample without metadata is not in it.
+    """
+
+    metadata: dict[UUID, MetadataRecord]
+
+
 class SampleMetadataUpdate(BaseModel):
     """The new metadata of a sample.
 
