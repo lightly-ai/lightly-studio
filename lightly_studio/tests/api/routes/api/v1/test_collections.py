@@ -6,14 +6,18 @@ from uuid import UUID
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
+from lightly_studio.api.app import app
+from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_BAD_REQUEST,
     HTTP_STATUS_CREATED,
+    HTTP_STATUS_FORBIDDEN,
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_OK,
 )
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import collection_resolver
+from tests.api.dependencies import helpers
 from tests.helpers_resolvers import create_collection
 
 
@@ -71,6 +75,17 @@ def test_v1_create_collection__unknown_parent(test_client: TestClient) -> None:
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
     assert response.json() == {"error": f"Parent collection with id {parent_id} not found."}
+
+
+def test_v1_create_collection__forbidden(test_client: TestClient) -> None:
+    app.dependency_overrides[authorization.get_policy] = helpers.get_deny_all_policy
+
+    response = test_client.post(
+        "/api/v1/collections", json={"name": "root", "sample_type": "image"}
+    )
+
+    assert response.status_code == HTTP_STATUS_FORBIDDEN
+    assert response.json() == {"error": "The action 'collection.create' is not allowed."}
 
 
 def test_v1_read_collections(test_client: TestClient, db_session: Session) -> None:
