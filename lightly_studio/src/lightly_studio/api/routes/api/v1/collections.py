@@ -14,6 +14,7 @@ from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.collection import (
+    ChildCollectionGetOrCreateRequest,
     CollectionCreate,
     CollectionTable,
     CollectionWithoutChildrenView,
@@ -35,6 +36,27 @@ def v1_create_collection(session: SessionDep, collection: CollectionCreate) -> C
     A name that exists under the same parent or a parent that does not exist gives status 400.
     """
     return collection_resolver.create(session=session, collection=collection)
+
+
+@collections_router.post(
+    "/collections/{collection_id}/children:getOrCreate",
+    response_model=CollectionWithoutChildrenView,
+    dependencies=[Depends(authorization.require(action=Action.COLLECTION_CREATE))],
+)
+def v1_get_or_create_child_collection(
+    session: SessionDep, collection_id: UUID, request: ChildCollectionGetOrCreateRequest
+) -> CollectionTable:
+    """Get the child collection with a sample type, and create it if it does not exist.
+
+    A parent that does not exist or a name of another sample type gives status 400.
+    """
+    child_id = collection_resolver.get_or_create_child_collection(
+        session=session,
+        collection_id=collection_id,
+        sample_type=request.sample_type,
+        name=request.name,
+    )
+    return get_collection(session=session, collection_id=child_id)
 
 
 @collections_router.get("/collections", response_model=list[CollectionWithoutChildrenView])

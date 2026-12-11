@@ -69,6 +69,32 @@ class TestHttpCollectionTransport:
 
         assert [c.name for c in children] == ["child"]
 
+    def test_get_or_create_child(self, test_client: TestClient, db_session: Session) -> None:
+        root = create_collection(session=db_session, collection_name="root")
+        transport: CollectionTransport = HttpCollectionTransport(client=test_client)
+
+        child_id = transport.get_or_create_child(
+            collection_id=root.collection_id, sample_type=SampleType.ANNOTATION, name="labels"
+        )
+        same_child_id = transport.get_or_create_child(
+            collection_id=root.collection_id, sample_type=SampleType.ANNOTATION, name="labels"
+        )
+
+        assert same_child_id == child_id
+        child = transport.get_by_id(collection_id=child_id)
+        assert child is not None
+        assert (child.name, child.parent_collection_id) == ("labels", root.collection_id)
+
+    def test_get_or_create_child__unknown_parent(self, test_client: TestClient) -> None:
+        transport: CollectionTransport = HttpCollectionTransport(client=test_client)
+
+        with pytest.raises(ValueError, match="not found"):
+            transport.get_or_create_child(
+                collection_id=UUID("00000000-0000-0000-0000-000000000001"),
+                sample_type=SampleType.VIDEO_FRAME,
+                name=None,
+            )
+
     def test_create_group_components(self, test_client: TestClient) -> None:
         transport: CollectionTransport = HttpCollectionTransport(client=test_client)
 

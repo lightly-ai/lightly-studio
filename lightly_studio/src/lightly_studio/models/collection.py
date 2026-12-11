@@ -69,6 +69,13 @@ class CollectionCreate(CollectionBase):
     """Collection class when inserting."""
 
 
+class ChildCollectionGetOrCreateRequest(SQLModel):
+    """Request body to get the child collection with a sample type, or to create it."""
+
+    sample_type: SampleType
+    name: str | None = None
+
+
 class CollectionWithoutChildrenView(CollectionBase):
     """Collection class when retrieving, without the child collections."""
 
