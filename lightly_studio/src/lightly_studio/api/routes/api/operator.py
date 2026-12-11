@@ -12,7 +12,7 @@ from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND
 from lightly_studio.change_log import action_context
-from lightly_studio.change_log.action_context import ActionContext, ChangeSource
+from lightly_studio.change_log.action_context import ChangeSource
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.plugins import operator_context
 from lightly_studio.plugins.base_operator import OperatorResult, OperatorStatus
@@ -139,11 +139,8 @@ def execute_operator(
         )
 
     # The changes of the run come from the operator, on behalf of the user who started it.
-    operator_run_context = ActionContext(
-        source=ChangeSource.OPERATOR,
-        actor_user_id=action_context.current_action_context().actor_user_id,
-    )
-    with action_context.use_action_context(context=operator_run_context):
+    request_context = action_context.current_action_context()
+    with request_context.with_source(source=ChangeSource.OPERATOR).activate():
         return operator.execute(
             session=session,
             context=ExecutionContext(

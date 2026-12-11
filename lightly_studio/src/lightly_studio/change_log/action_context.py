@@ -7,10 +7,10 @@ actor parameter.
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Iterator
-from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from uuid import UUID
 
@@ -43,6 +43,19 @@ class ActionContext:
     source: ChangeSource
     actor_user_id: UUID | None = None
 
+    def with_source(self, source: ChangeSource) -> ActionContext:
+        """Returns a copy of this context with another source. Keeps the actor."""
+        return replace(self, source=source)
+
+    @contextlib.contextmanager
+    def activate(self) -> Iterator[None]:
+        """Sets this context in the block, and restores the previous context after it."""
+        token = _current_context.set(self)
+        try:
+            yield
+        finally:
+            _current_context.reset(token)
+
 
 # No default: a write path that forgets to set the context must fail, not save a wrong source.
 _current_context: ContextVar[ActionContext] = ContextVar("change_log_action_context")
@@ -65,13 +78,3 @@ def current_action_context() -> ActionContext:
 def set_action_context(context: ActionContext) -> None:
     """Sets the context for the rest of the current task or thread context."""
     _current_context.set(context)
-
-
-@contextmanager
-def use_action_context(context: ActionContext) -> Iterator[None]:
-    """Sets the context in the block, and restores the previous context after it."""
-    token = _current_context.set(context)
-    try:
-        yield
-    finally:
-        _current_context.reset(token)
