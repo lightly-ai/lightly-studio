@@ -121,13 +121,30 @@ class TestHttpCollectionTransport:
                 name=None,
             )
 
-    def test_create_group_components(self, test_client: TestClient) -> None:
+    def test_create_group_components(self, test_client: TestClient, db_session: Session) -> None:
+        group = create_collection(
+            session=db_session, collection_name="group", sample_type=SampleType.GROUP
+        )
         transport: CollectionTransport = HttpCollectionTransport(client=test_client)
 
-        with pytest.raises(NotImplementedError):
+        components = transport.create_group_components(
+            parent_collection_id=group.collection_id,
+            components=[("vid", SampleType.VIDEO), ("img", SampleType.IMAGE)],
+        )
+
+        assert list(components) == ["vid", "img"]
+        assert components["vid"].sample_type == SampleType.VIDEO
+        assert components["img"].parent_collection_id == group.collection_id
+
+    def test_create_group_components__not_group(
+        self, test_client: TestClient, db_session: Session
+    ) -> None:
+        root = create_collection(session=db_session, collection_name="root")
+        transport: CollectionTransport = HttpCollectionTransport(client=test_client)
+
+        with pytest.raises(ValueError, match="Can only create group components"):
             transport.create_group_components(
-                parent_collection_id=UUID("00000000-0000-0000-0000-000000000001"),
-                components=[("front", SampleType.IMAGE)],
+                parent_collection_id=root.collection_id, components=[("img", SampleType.IMAGE)]
             )
 
     def test_get_group_components(self, test_client: TestClient) -> None:

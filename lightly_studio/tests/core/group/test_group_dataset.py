@@ -3,6 +3,7 @@ from uuid import UUID
 
 import pytest
 from PIL import Image as PILImage
+from sqlmodel import Session
 
 from lightly_studio.core.group.group_dataset import GroupDataset
 from lightly_studio.core.group.group_sample import GroupSample
@@ -20,10 +21,8 @@ from tests.resolvers.video.helpers import create_video_file
 
 
 class TestGroupDataset:
-    def test_create(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports")
+    def test_create(self, db_session: Session) -> None:
         group_ds = GroupDataset.create(
             components=[
                 ("img", SampleType.IMAGE),
@@ -35,9 +34,8 @@ class TestGroupDataset:
         assert group_ds.sample_type() == SampleType.GROUP
         assert group_ds.sample_class() == GroupSample
 
-        session = db_manager.persistent_session()
         component_cols = collection_resolver.get_group_components(
-            session=session, parent_collection_id=group_ds.collection_id
+            session=db_session, parent_collection_id=group_ds.collection_id
         )
         assert len(component_cols) == 2
         assert component_cols["img"].sample_type == SampleType.IMAGE
@@ -56,10 +54,8 @@ class TestGroupDataset:
         assert loaded_sample.sample_id == group_sample.sample_id
         assert loaded_sample.collection_id == group_ds.collection_id
 
-    def test_get_sample__unknown_id(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports")
+    def test_get_sample__unknown_id(self) -> None:
         group_ds = GroupDataset.create(components=[("img", SampleType.IMAGE)])
         unknown_id = UUID("00000000-0000-0000-0000-000000000001")
 
@@ -80,10 +76,9 @@ class TestGroupDataset:
         assert group_ds.collection_id == group_col.collection_id
         assert group_ds.name == "test_group_dataset"
 
-    def test_load_or_create(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports")
+    @pytest.mark.remote_unsupported(reason="The transport cannot get group components.")
+    def test_load_or_create(self) -> None:
         # First call creates the dataset
         group_ds_1 = GroupDataset.load_or_create(components=[("img", SampleType.IMAGE)])
 

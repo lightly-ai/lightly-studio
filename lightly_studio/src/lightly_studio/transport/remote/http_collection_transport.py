@@ -12,13 +12,14 @@ from lightly_studio.models.collection import (
     CollectionCreate,
     CollectionWithoutChildrenView,
     GroupComponentDefinition,
+    GroupComponentsCreateRequest,
     SampleType,
 )
 from lightly_studio.transport.remote import http_requests
 
 
 class HttpCollectionTransport:
-    """Implements `CollectionTransport` over HTTP. Group components are not supported yet."""
+    """Implements `CollectionTransport` over HTTP. Getting group components is not supported yet."""
 
     def __init__(self, client: httpx.Client) -> None:
         """Create the transport with an HTTP client for the Studio backend."""
@@ -80,8 +81,22 @@ class HttpCollectionTransport:
     def create_group_components(
         self, parent_collection_id: UUID, components: Sequence[GroupComponentDefinition]
     ) -> dict[str, CollectionWithoutChildrenView]:
-        """Create group components. Not supported over HTTP yet."""
-        raise NotImplementedError("Creating group components over HTTP is not supported yet.")
+        """Create the component collections of a group collection.
+
+        Raises:
+            ValueError: If the parent does not exist or is not a group collection, if the parent
+                has components, or if two components have the same name.
+        """
+        request = GroupComponentsCreateRequest(components=list(components))
+        body = http_requests.post(
+            client=self._client,
+            path=f"/collections/{parent_collection_id}/components",
+            body=request.model_dump(mode="json"),
+        )
+        return {
+            name: CollectionWithoutChildrenView.model_validate(collection)
+            for name, collection in body.items()
+        }
 
     def get_group_components(
         self, parent_collection_id: UUID
