@@ -180,6 +180,30 @@ class MetadataUpdateRequest(BaseModel):
     samples: list[SampleMetadataUpdate] = pydantic.Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
 
 
+class SampleFieldsUpdate(BaseModel):
+    """The new field values of a sample.
+
+    Attributes:
+        sample_id: The ID of the sample.
+        fields: The new value of each field, for example `{"width": 640}`.
+    """
+
+    sample_id: UUID
+    fields: dict[str, Any] = pydantic.Field(min_length=1)
+
+
+class SampleFieldsUpdateRequest(BaseModel):
+    """The new field values of samples of one sample type.
+
+    Attributes:
+        sample_type: The type of the samples.
+        samples: The new field values of each sample.
+    """
+
+    sample_type: SampleType
+    samples: list[SampleFieldsUpdate] = pydantic.Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
+
+
 class SampleRecord(BaseModel):
     """The fields of a sample, without a database session.
 
