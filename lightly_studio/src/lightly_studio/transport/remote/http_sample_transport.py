@@ -84,12 +84,23 @@ class HttpSampleTransport:
         return record_class.model_validate(body["sample"])
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
-        """Get one page of the image or group samples of a collection that match a request."""
-        body = http_requests.post(
-            client=self._client,
-            path=f"/collections/{collection_id}/samples:query",
-            body=request.model_dump(mode="json"),
-        )
+        """Get one page of the image or group samples of a collection that match a request.
+
+        Raises:
+            ValueError: If the collection does not exist, or the server rejects the request with
+                status 400 or 422.
+        """
+        try:
+            body = http_requests.post(
+                client=self._client,
+                path=f"/collections/{collection_id}/samples:query",
+                body=request.model_dump(mode="json"),
+            )
+        except httpx.HTTPStatusError as error:
+            if not http_requests.is_resource_not_found(response=error.response):
+                raise
+            # The local transport raises a ValueError for an unknown collection.
+            raise ValueError(f"Collection with ID {collection_id} not found.") from error
         # A server of version 1.6.0 or older sends no sample type and only image pages.
         sample_type = SampleType(body.get("sample_type", SampleType.IMAGE))
         record_class = _RECORD_CLASSES[sample_type]
