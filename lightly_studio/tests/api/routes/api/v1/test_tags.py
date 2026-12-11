@@ -11,6 +11,7 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
+from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 from lightly_studio.resolvers import tag_resolver
 from tests.helpers_resolvers import create_collection, create_image, create_tag
 
@@ -25,6 +26,30 @@ def test_v1_read_tag_by_name(test_client: TestClient, db_session: Session) -> No
 
     assert found.json()["tag_id"] == str(tag.tag_id)
     assert missing.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_v1_batch_get_tag_names(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    tagged = create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.png")
+    untagged = create_image(session=db_session, collection_id=collection_id, file_path_abs="/b.png")
+    for tag_name in ["dog", "cat"]:
+        tag = create_tag(session=db_session, collection_id=collection_id, tag_name=tag_name)
+        tag_resolver.add_sample_ids_to_tag_id(
+            session=db_session, tag_id=tag.tag_id, sample_ids=[tagged.sample_id]
+        )
+    sample_ids = [str(tagged.sample_id), str(untagged.sample_id)]
+
+    response = test_client.post("/api/v1/samples:batchGetTagNames", json={"sample_ids": sample_ids})
+
+    assert response.json() == {"tag_names": {str(tagged.sample_id): ["cat", "dog"]}}
+
+
+def test_v1_batch_get_tag_names__too_many_samples(test_client: TestClient) -> None:
+    sample_ids = [str(UUID(int=i)) for i in range(MAX_SAMPLE_IDS_PER_REQUEST + 1)]
+
+    response = test_client.post("/api/v1/samples:batchGetTagNames", json={"sample_ids": sample_ids})
+
+    assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
 
 
 def test_v1_add_tag_to_samples(test_client: TestClient, db_session: Session) -> None:

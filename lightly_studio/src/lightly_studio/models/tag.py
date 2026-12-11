@@ -41,6 +41,26 @@ class TagSamplesBody(SQLModel):
     sample_ids: list[UUID] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
 
 
+class TagNamesBatchGetRequest(SQLModel):
+    """Request body to get the tag names of samples.
+
+    Attributes:
+        sample_ids: The IDs of the samples, at most `MAX_SAMPLE_IDS_PER_REQUEST`.
+    """
+
+    sample_ids: list[UUID] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
+
+
+class TagNamesBatchGetResponse(SQLModel):
+    """Response body with the tag names of samples.
+
+    Attributes:
+        tag_names: The sorted tag names of each sample. A sample without tags is not in it.
+    """
+
+    tag_names: dict[UUID, list[str]]
+
+
 class TagView(TagBase):
     """Tag model when retrieving."""
 
