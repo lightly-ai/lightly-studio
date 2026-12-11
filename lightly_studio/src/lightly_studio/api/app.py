@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
 from sqlmodel import Session
 
+from lightly_studio.api.dependencies import action_context
 from lightly_studio.api.dependencies.authorization import ActionBase
 from lightly_studio.api.middleware import RequestTimingMiddleware
 from lightly_studio.api.replaceable import Replaceable
@@ -68,6 +69,8 @@ from lightly_studio.dataset.env import (
 from lightly_studio.plugins.operator_registry import operator_registry
 
 SessionDep = Annotated[Session, Depends(db_manager.session)]
+# Each route under `/api` gets these, also the extra routers of `create_app`.
+_API_DEPENDENCIES = [Depends(action_context.set_action_context)]
 
 
 @asynccontextmanager
@@ -110,6 +113,7 @@ def create_app(
 
     Args:
         routers: Extra routers. They are served under `/api`, before the webapp catch-all.
+            They contain only HTTP routes, because each route under `/api` reads the request.
         replace: The replaceable dependencies. Each field that is not its default replaces
             the default in every route of this app. `None` keeps all defaults.
         actions: Extra action enums, for example of another deployment. `GET /api/capabilities`
@@ -164,7 +168,7 @@ def create_app(
     # The extra routers keep their own operation IDs.
     use_route_names_as_operation_ids(app)
     for router in routers:
-        app.include_router(router, prefix="/api", tags=["api"])
+        app.include_router(router, prefix="/api", tags=["api"], dependencies=_API_DEPENDENCIES)
 
     # webapp routes, the catch-all router stays last
     app.include_router(webapp.app_router)
@@ -192,7 +196,11 @@ def _set_replacements(app: FastAPI, replace: Replaceable) -> None:
 
 def _create_api_router(actions: Sequence[type[ActionBase]]) -> APIRouter:
     """Create a new `/api` router. A new router per call keeps apps independent."""
-    api_router = APIRouter(prefix="/api", tags=["api"])
+    api_router = APIRouter(
+        prefix="/api",
+        tags=["api"],
+        dependencies=_API_DEPENDENCIES,
+    )
     api_router.include_router(collection.collection_router)
     api_router.include_router(collection_tag.tag_router)
     api_router.include_router(export.export_router)

@@ -79,7 +79,7 @@ def test_connect__http_client(
     assert isinstance(active_transport.get_transport(), HttpTransport)
     mock_client.assert_called_once_with(
         base_url="http://10.0.0.5:8100",
-        headers={"Authorization": f"Bearer {bearer}"},
+        headers={"X-Action-Source": "sdk", "Authorization": f"Bearer {bearer}"},
         timeout=httpx.Timeout(timeout=60.0, connect=10.0),
     )
     mock_check.assert_called_once_with(client=mock_client.return_value)
