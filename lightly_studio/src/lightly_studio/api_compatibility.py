@@ -1,6 +1,6 @@
 """Versions that decide if a server and a Python client can work together over HTTP."""
 
-API_VERSION = 1
+API_VERSION = 2
 """Version of the `/api/v1` REST API of the server.
 
 It goes up by 1 when a route or a field is added to `/api/v1`. A breaking change goes to a new

@@ -12,7 +12,13 @@ from lightly_studio.api.routes.api.status import HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
-from lightly_studio.models.tag import TagSamplesBody, TagTable, TagView
+from lightly_studio.models.tag import (
+    TagNamesBatchGetRequest,
+    TagNamesBatchGetResponse,
+    TagSamplesBody,
+    TagTable,
+    TagView,
+)
 from lightly_studio.resolvers import tag_resolver
 
 tags_router = APIRouter()
@@ -25,6 +31,15 @@ def v1_read_tag_by_name(session: SessionDep, collection_id: UUID, name: str) -> 
     if tag is None:
         raise NotFoundError(f"Tag '{name}' not found.")
     return tag
+
+
+@tags_router.post("/samples:batchGetTagNames", response_model=TagNamesBatchGetResponse)
+def v1_batch_get_tag_names(
+    session: SessionDep, request: TagNamesBatchGetRequest
+) -> TagNamesBatchGetResponse:
+    """Get the sorted tag names of samples. A sample without tags is not in the result."""
+    tag_names = tag_resolver.get_names_by_sample_ids(session=session, sample_ids=request.sample_ids)
+    return TagNamesBatchGetResponse(tag_names=tag_names)
 
 
 @tags_router.post(
