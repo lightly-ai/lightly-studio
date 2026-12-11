@@ -15,8 +15,8 @@ def test_persistent_session(persistent_session: Session) -> None:
 
 
 @pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+@pytest.mark.usefixtures("patch_collection")
 def test_persistent_session__remote(
-    patch_collection: None,  # noqa: ARG001
     connect_transport: Callable[[], None],
 ) -> None:
     connect_transport()
