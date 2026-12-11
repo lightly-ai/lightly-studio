@@ -1,4 +1,4 @@
-"""v1 routes to read tags and to add them to samples or remove them from samples."""
+"""v1 routes to read tags, to tag and untag samples and to split samples into new tags."""
 
 from __future__ import annotations
 
@@ -12,14 +12,18 @@ from lightly_studio.api.routes.api.status import HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.tag import (
     TagNamesBatchGetRequest,
     TagNamesBatchGetResponse,
     TagSamplesBody,
+    TagSplitRequest,
+    TagSplitResponse,
     TagTable,
     TagView,
 )
 from lightly_studio.resolvers import tag_resolver
+from lightly_studio.resolvers.tag_resolver import SplitDefinition
 
 tags_router = APIRouter()
 
@@ -74,3 +78,35 @@ def v1_remove_tag_from_samples(
         tag_resolver.remove_sample_ids_from_tag_id(
             session=session, tag_id=tag.tag_id, sample_ids=body.sample_ids
         )
+
+
+@tags_router.post(
+    "/collections/{collection_id}/tags:split",
+    response_model=TagSplitResponse,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
+)
+def v1_split_samples(
+    session: SessionDep, collection_id: UUID, body: TagSplitRequest
+) -> TagSplitResponse:
+    """Assign each sample to exactly one of new tags, in the given relative sizes.
+
+    A collection that is not of images or videos, tag sizes that are not valid, a tag that exists,
+    no samples, or a sample of a different collection give status 400.
+    """
+    collection = collections.get_collection(session=session, collection_id=collection_id)
+    if collection.sample_type not in {SampleType.IMAGE, SampleType.VIDEO}:
+        raise ValueError("Splitting is only supported for image and video collections.")
+    collections.validate_samples_in_collection(
+        session=session, collection_id=collection_id, sample_ids=body.sample_ids
+    )
+    tag_counts = tag_resolver.split_samples(
+        session=session,
+        collection_id=collection_id,
+        sample_ids=body.sample_ids,
+        splits=[
+            SplitDefinition(tag_name=name, relative_size=size)
+            for name, size in body.tag_sizes.items()
+        ],
+        seed=body.seed,
+    )
+    return TagSplitResponse(tag_counts=tag_counts)

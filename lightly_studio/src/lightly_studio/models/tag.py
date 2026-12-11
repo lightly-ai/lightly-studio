@@ -61,6 +61,32 @@ class TagNamesBatchGetResponse(SQLModel):
     tag_names: dict[UUID, list[str]]
 
 
+class TagSplitRequest(SQLModel):
+    """Request body to split samples into new tags.
+
+    Attributes:
+        sample_ids: The IDs of the samples to split. The split needs all samples, so the number
+            of sample IDs has no limit.
+        tag_sizes: The names of the new tags and their positive relative sizes, in order. A
+            relative size is a weight, not a number of samples.
+        seed: The seed of the random split. The same seed gives the same split.
+    """
+
+    sample_ids: list[UUID]
+    tag_sizes: dict[str, int]
+    seed: int | None = None
+
+
+class TagSplitResponse(SQLModel):
+    """Response body of a split of samples into new tags.
+
+    Attributes:
+        tag_counts: The number of samples in each new tag, in the order of the request.
+    """
+
+    tag_counts: dict[str, int]
+
+
 class TagView(TagBase):
     """Tag model when retrieving."""
 
