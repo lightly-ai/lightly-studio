@@ -97,6 +97,24 @@ def v1_read_collection(session: SessionDep, collection_id: UUID) -> CollectionTa
     return get_collection(session=session, collection_id=collection_id)
 
 
+@collections_router.get(
+    "/collections/{collection_id}/components",
+    response_model=dict[str, CollectionWithoutChildrenView],
+)
+def v1_read_group_components(
+    session: SessionDep, collection_id: UUID
+) -> dict[str, CollectionTable]:
+    """Get the component collections of a group collection by component name.
+
+    A collection that does not exist gives status 404. A collection that is not a group
+    collection gives status 400.
+    """
+    get_collection(session=session, collection_id=collection_id)
+    return collection_resolver.get_group_components(
+        session=session, parent_collection_id=collection_id
+    )
+
+
 def get_collection(session: Session, collection_id: UUID) -> CollectionTable:
     """Get a collection by ID.
 

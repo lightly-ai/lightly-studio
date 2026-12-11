@@ -1,4 +1,4 @@
-"""v1 routes to create the component collections of an MCAP dataset."""
+"""v1 routes to create and read the MCAP components of a group collection."""
 
 from __future__ import annotations
 
@@ -9,8 +9,13 @@ from fastapi import APIRouter, Depends
 from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.status import HTTP_STATUS_NO_CONTENT
+from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.database.db_manager import SessionDep
-from lightly_studio.models.mcap_group_component_definition import McapComponentsCreateRequest
+from lightly_studio.models.collection import SampleType
+from lightly_studio.models.mcap_group_component_definition import (
+    McapComponentsCreateRequest,
+    McapComponentView,
+)
 from lightly_studio.resolvers import mcap_group_component_definition_resolver
 
 mcap_components_router = APIRouter()
@@ -31,4 +36,21 @@ def v1_create_mcap_components(
     """
     mcap_group_component_definition_resolver.create_components(
         session=session, group_collection_id=collection_id, components=request.components
+    )
+
+
+@mcap_components_router.get(
+    "/collections/{collection_id}/mcap_components", response_model=list[McapComponentView]
+)
+def v1_read_mcap_components(session: SessionDep, collection_id: UUID) -> list[McapComponentView]:
+    """Get the MCAP components of a group collection, in group component order.
+
+    A collection that does not exist gives status 404. A collection that is not a group
+    collection gives status 400. A component without an MCAP definition is left out.
+    """
+    collection = collections.get_collection(session=session, collection_id=collection_id)
+    if collection.sample_type != SampleType.GROUP:
+        raise ValueError("Can only get group components for collections of type GROUP.")
+    return mcap_group_component_definition_resolver.get_components_by_group_collection_id(
+        session=session, group_collection_id=collection_id
     )

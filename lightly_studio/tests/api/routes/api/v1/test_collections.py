@@ -263,3 +263,38 @@ def test_v1_read_collection__not_found(test_client: TestClient) -> None:
     response = test_client.get(f"/api/v1/collections/{collection_id}")
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_v1_read_group_components(test_client: TestClient, db_session: Session) -> None:
+    group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+    components = collection_resolver.create_group_components(
+        session=db_session,
+        parent_collection_id=group.collection_id,
+        components=[("front", SampleType.IMAGE), ("back", SampleType.VIDEO)],
+    )
+
+    response = test_client.get(f"/api/v1/collections/{group.collection_id}/components")
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert {
+        name: (c["collection_id"], c["sample_type"]) for name, c in response.json().items()
+    } == {
+        "front": (str(components["front"].collection_id), "image"),
+        "back": (str(components["back"].collection_id), "video"),
+    }
+
+
+def test_v1_read_group_components__not_found(test_client: TestClient) -> None:
+    collection_id = UUID("00000000-0000-0000-0000-000000000001")
+
+    response = test_client.get(f"/api/v1/collections/{collection_id}/components")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_v1_read_group_components__not_group(test_client: TestClient, db_session: Session) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.IMAGE)
+
+    response = test_client.get(f"/api/v1/collections/{collection.collection_id}/components")
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST

@@ -59,6 +59,25 @@ class McapGroupComponentDefinitionTable(McapGroupComponentDefinitionBase, table=
     )
 
 
+class McapComponentView(BaseModel):
+    """One named MCAP component of a GROUP collection.
+
+    Attributes:
+        name: The name of the component in the group schema, e.g. `"front"`.
+        collection_id: The ID of the component collection.
+        mcap_data_type: Whether the component carries video frames or point clouds.
+        channel_id: The MCAP channel. `None` until the first recording is indexed.
+        frame_id: The coordinate frame of the data. `None` until the first recording is
+            indexed, or if the recording names no frame.
+    """
+
+    name: str
+    collection_id: UUID
+    mcap_data_type: McapDataType
+    channel_id: int | None
+    frame_id: str | None
+
+
 class McapGroupComponentDefinitionView(BaseModel):
     """API view of one MCAP slot on a GROUP collection.
 

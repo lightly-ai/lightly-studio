@@ -310,3 +310,17 @@ class SampleBatchGetResponse(BaseModel):
     """
 
     samples: list[AnySampleRecord]
+
+
+class GroupComponentResponse(BaseModel):
+    """The component of a group sample for one key.
+
+    Attributes:
+        sample_type: The sample type of the component. It gives the record class of `sample`.
+            It can be a type without records if `sample` is None.
+        sample: The component sample, without included data. None if the group has no sample
+            for the key.
+    """
+
+    sample_type: SampleType
+    sample: AnySampleRecord | None
