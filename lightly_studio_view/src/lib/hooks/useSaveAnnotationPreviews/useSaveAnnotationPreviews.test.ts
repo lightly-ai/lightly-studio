@@ -116,21 +116,25 @@ describe('useSaveAnnotationPreviews', () => {
         expect(mocks.refetchSample).toHaveBeenCalledOnce();
     });
 
-    it('re-creates the annotations on redo without a refresh for each one', async () => {
+    it('re-creates the saved annotations on redo and refreshes once', async () => {
         mocks.createAnnotation
             .mockResolvedValueOnce({ sample_id: 'a1', annotation_type: 'segmentation_mask' })
             .mockResolvedValueOnce({ sample_id: 'a2', annotation_type: 'segmentation_mask' });
         await save(vi.fn());
+        const savedInputs = mocks.createAnnotation.mock.calls.map(([input]) => input);
         const [entry] = getUndoEntries();
         await entry.execute();
         mocks.createAnnotation.mockClear().mockResolvedValue({ sample_id: 'r' });
+        mocks.refetch.mockClear();
+        mocks.refetchSample.mockClear();
 
         await entry.redo!();
 
-        expect(mocks.createAnnotation.mock.calls.map(([, options]) => options)).toEqual([
-            SKIP_REFRESH_HISTORY_REQUEST,
-            SKIP_REFRESH_HISTORY_REQUEST
-        ]);
+        expect(mocks.createAnnotation.mock.calls).toEqual(
+            savedInputs.map((input) => [input, SKIP_REFRESH_HISTORY_REQUEST])
+        );
+        expect(mocks.refetch).toHaveBeenCalledOnce();
+        expect(mocks.refetchSample).toHaveBeenCalledOnce();
     });
 
     it('adds no undo entry when the history is cleared while a create is pending', async () => {
@@ -205,7 +209,7 @@ describe('useSaveAnnotationPreviews', () => {
     it('undoes the saved preview before an earlier delete', async () => {
         const history = useReversibleActions();
         history.clearReversibleActions();
-        mocks.addReversibleAction.mockImplementation(history.addReversibleAction);
+        mocks.addReversibleAction.mockImplementationOnce(history.addReversibleAction);
         const restoreDeletedPolygons = vi.fn();
         history.addReversibleAction({
             id: 'delete-polygons',

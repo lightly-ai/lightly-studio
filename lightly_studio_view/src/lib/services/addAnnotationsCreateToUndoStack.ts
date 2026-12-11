@@ -7,8 +7,8 @@ import {
     type EditRequestOptions,
     type ReversibleAction
 } from '$lib/hooks/useReversibleActions';
-import { ANNOTATION_CREATE_GROUP_ID } from '$lib/services/addAnnotationCreateToUndoStack';
-import { annotationIds } from '$lib/services/annotationIdMap';
+import { ANNOTATION_CREATE_GROUP_ID } from './addAnnotationCreateToUndoStack';
+import { annotationIds } from './annotationIdMap';
 
 interface CreatedAnnotation {
     annotationId: string;

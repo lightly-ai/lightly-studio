@@ -107,6 +107,7 @@ describe('useDeleteAnnotation', () => {
         expect(mockMutateAsync).toHaveBeenCalledOnce();
         expect(invalidateAnnotationGridQueries).not.toHaveBeenCalled();
         expect(invalidateQueries).not.toHaveBeenCalled();
+        expect(trackEvent).toHaveBeenCalledOnce();
     });
 
     it('clears the redo history after a successful delete', async () => {
