@@ -5,7 +5,7 @@
     import { CuboidFaceResize } from '../CuboidFaceResize';
     import { useCuboidLayerContext } from '../cuboidLayerContext';
     import { highlightCuboidColor, resolveCuboidColor } from '../cuboidColors';
-    import { getSourceStyle } from '../../useSourceStyles';
+    import { getSourceStyle } from '$lib/components/PointCloudLabelingWorkspace/useSourceStyles';
     import { getCuboidEditModes, buildCuboidTransformPayload } from '../cuboidTransform';
     import type { createCuboidRenderItems } from '../cuboidRenderItems';
     /** Geometry and annotation metadata for one cuboid instance. */

@@ -69,13 +69,6 @@
     });
     const showFill = $derived(isHovered || isSelected);
 
-    let edges: LineSegments2 | undefined = $state();
-    // Dashes need the length along each segment, which depends on the geometry.
-    $effect(() => {
-        void item.geometry;
-        edges?.computeLineDistances();
-    });
-
     function onClick(): void {
         onhit?.(item.annotation.id, volume);
         // No stopPropagation — all overlapping cuboids fire so the layer picks the smallest.
@@ -83,7 +76,7 @@
 </script>
 
 <T.Group>
-    <T is={LineSegments2} geometry={item.geometry} bind:ref={edges}>
+    <T is={LineSegments2} geometry={item.geometry}>
         <!-- Keep the annotation outline visible through dense point-cloud regions. -->
         <T
             is={LineMaterial}

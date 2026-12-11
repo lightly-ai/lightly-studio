@@ -8,7 +8,7 @@
     import type { PointBatch } from '$lib/components/PointCloudViewer';
     import type { ProjectionSettings } from '../projectionSettings';
     import type { AnnotationClassColor } from '../projectionOverlay';
-    import type { SourceStylesById } from '../../useSourceStyles';
+    import type { SourceStylesById } from '$lib/components/PointCloudLabelingWorkspace/useSourceStyles';
     import { useCameraFrame } from './useCameraFrame/useCameraFrame.svelte';
     interface Props {
         datasetId: string;

@@ -1,4 +1,4 @@
-import { Quaternion, Vector3 } from 'three';
+import { InstancedInterleavedBuffer, InterleavedBufferAttribute, Quaternion, Vector3 } from 'three';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import type { Quaternion as DomainQuaternion, Vector3 as DomainVector3 } from '../domain';
 
@@ -55,9 +55,7 @@ export function createCuboidWireframeGeometry(size: DomainVector3): LineSegments
         positions.set(vertices[vertexIndex].toArray(), index * 3);
     });
 
-    const geometry = new LineSegmentsGeometry();
-    geometry.setPositions(positions);
-    return geometry;
+    return createLineSegmentsGeometry(positions);
 }
 
 /**
@@ -87,7 +85,39 @@ export function createCuboidRectangleGeometry(
         corners.flatMap((corner, index) => [...corner, ...corners[(index + 1) % 4]])
     );
 
+    return createLineSegmentsGeometry(positions);
+}
+
+// The line distances are part of the geometry, so a new geometry is always ready for dashes.
+function createLineSegmentsGeometry(positions: Float32Array): LineSegmentsGeometry {
     const geometry = new LineSegmentsGeometry();
     geometry.setPositions(positions);
+    setLineDistances(geometry);
     return geometry;
+}
+
+/** Adds the cumulative segment distances that a dashed `LineMaterial` reads. */
+function setLineDistances(geometry: LineSegmentsGeometry): void {
+    const instanceStart = geometry.getAttribute('instanceStart');
+    const instanceEnd = geometry.getAttribute('instanceEnd');
+    const distances = new Float32Array(2 * instanceStart.count);
+    const start = new Vector3();
+    const end = new Vector3();
+    let total = 0;
+    for (let i = 0; i < instanceStart.count; i++) {
+        start.fromBufferAttribute(instanceStart, i);
+        end.fromBufferAttribute(instanceEnd, i);
+        distances[2 * i] = total;
+        total += start.distanceTo(end);
+        distances[2 * i + 1] = total;
+    }
+    const distanceBuffer = new InstancedInterleavedBuffer(distances, 2, 1);
+    geometry.setAttribute(
+        'instanceDistanceStart',
+        new InterleavedBufferAttribute(distanceBuffer, 1, 0)
+    );
+    geometry.setAttribute(
+        'instanceDistanceEnd',
+        new InterleavedBufferAttribute(distanceBuffer, 1, 1)
+    );
 }

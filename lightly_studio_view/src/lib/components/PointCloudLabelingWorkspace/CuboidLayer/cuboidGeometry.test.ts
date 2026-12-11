@@ -50,6 +50,18 @@ describe('cuboidGeometry', () => {
             geometry.dispose();
         }
     });
+
+    it('adds the line distances that dashed edges need', () => {
+        const geometry = createCuboidWireframeGeometry([4, 2, 6]);
+        const distanceStart = geometry.getAttribute('instanceDistanceStart');
+        const distanceEnd = geometry.getAttribute('instanceDistanceEnd');
+
+        // The first face perimeter is 4 + 2 + 4 + 2 long.
+        expect([distanceStart.getX(0), distanceEnd.getX(0)]).toEqual([0, 4]);
+        expect([distanceStart.getX(3), distanceEnd.getX(3)]).toEqual([10, 12]);
+
+        geometry.dispose();
+    });
 });
 
 describe('createCuboidRectangleGeometry', () => {
@@ -60,5 +72,14 @@ describe('createCuboidRectangleGeometry', () => {
         expect(geometry.attributes.instanceStart.count).toBe(4);
         expect(geometry.boundingBox?.min.toArray()).toEqual([0, -1, -3]);
         expect(geometry.boundingBox?.max.toArray()).toEqual([0, 1, 3]);
+    });
+
+    it('adds the line distances that dashed edges need', () => {
+        const geometry = createCuboidRectangleGeometry([4, 2, 6], 0);
+
+        // Edges along y and z, with lengths 2, 6, 2 and 6.
+        expect(geometry.getAttribute('instanceDistanceEnd').getX(3)).toBe(16);
+
+        geometry.dispose();
     });
 });

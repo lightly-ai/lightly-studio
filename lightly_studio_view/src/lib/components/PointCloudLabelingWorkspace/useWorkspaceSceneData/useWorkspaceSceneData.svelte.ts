@@ -25,6 +25,8 @@ export function useWorkspaceSceneData(
 
     const { sourceStylesStore } = useSourceStyles();
     const savedSourceStyles = fromStore(sourceStylesStore);
+    // The store is shared, so it can still hold the previous dataset before the effect runs.
+    setSourceStyleDataset(getOptions().datasetId);
     $effect.pre(() => setSourceStyleDataset(getOptions().datasetId));
     const sourceStyles = $derived(
         mapSourceStylesToIds(annotationSources, savedSourceStyles.current)

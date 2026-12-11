@@ -1,7 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { setSourceStyleDataset, useSourceStyles } from '../../../useSourceStyles';
+import {
+    setSourceStyleDataset,
+    useSourceStyles
+} from '$lib/components/PointCloudLabelingWorkspace/useSourceStyles';
 import SourceStyleButton from './SourceStyleButton.svelte';
 
 let datasetCounter = 0;

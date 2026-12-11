@@ -10,7 +10,7 @@
         MIN_SOURCE_OPACITY,
         useSourceStyles,
         type SourceLineStyle
-    } from '../../../useSourceStyles';
+    } from '$lib/components/PointCloudLabelingWorkspace/useSourceStyles';
 
     interface Props {
         /** The annotation source whose style the button edits. */
