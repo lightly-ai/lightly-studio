@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationView
+from lightly_studio.models.annotation.polygon import Polygons
 from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 
 MAX_ANNOTATIONS_PER_REQUEST = 1000
@@ -74,3 +75,9 @@ class AnnotationSegmentationMaskUpdateRequest(BaseModel):
     """Request body to replace the segmentation mask of an annotation."""
 
     segmentation_mask: list[int]
+
+
+class AnnotationPolygonsUpdateRequest(BaseModel):
+    """Request body to replace the polygons of an annotation."""
+
+    polygons: Polygons

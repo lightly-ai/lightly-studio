@@ -301,3 +301,53 @@ def test_v1_update_segmentation_mask(test_client: TestClient, db_session: Sessio
     assert annotation is not None
     assert annotation.segmentation_details is not None
     assert annotation.segmentation_details.segmentation_mask == [5, 6]
+
+
+def test_v1_update_polygons(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    annotation_id = create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=create_image(session=db_session, collection_id=collection_id).sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.POLYGON,
+        polygons=[[(0, 0), (4, 0), (4, 4)]],
+    ).sample_id
+
+    response = test_client.post(
+        f"/api/v1/annotations/{annotation_id}:updatePolygons",
+        json={"polygons": [[[1, 2], [9.5, 2], [9.5, 7]]]},
+    )
+
+    assert response.status_code == HTTP_STATUS_NO_CONTENT
+    annotation = annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_id)
+    assert annotation is not None
+    details = annotation.polygon_details
+    assert details is not None
+    assert details.polygons == [[[1, 2], [9.5, 2], [9.5, 7]]]
+    assert (details.x, details.y, details.width, details.height) == (1, 2, 9, 5)
+
+
+def test_v1_update_polygons__invalid(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    annotation_id = create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=create_image(session=db_session, collection_id=collection_id).sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.POLYGON,
+        polygons=[[(0, 0), (4, 0), (4, 4)]],
+    ).sample_id
+
+    response = test_client.post(
+        f"/api/v1/annotations/{annotation_id}:updatePolygons",
+        json={"polygons": [[[0, 0], [4, 0]]]},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    annotation = annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_id)
+    assert annotation is not None
+    assert annotation.polygon_details is not None
+    assert annotation.polygon_details.polygons == [[[0, 0], [4, 0], [4, 4]]]

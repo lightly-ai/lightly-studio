@@ -21,6 +21,7 @@ from lightly_studio.models.annotation.annotation_requests import (
     AnnotationCreateRequest,
     AnnotationCreateResponse,
     AnnotationDeleteRequest,
+    AnnotationPolygonsUpdateRequest,
     AnnotationSegmentationMaskUpdateRequest,
 )
 from lightly_studio.resolvers import (
@@ -122,6 +123,20 @@ def v1_update_segmentation_mask(
     """Replace the segmentation mask of an annotation. Mark the evaluation runs stale."""
     annotations_service.update_segmentation_mask(
         session=session, annotation_id=annotation_id, segmentation_mask=request.segmentation_mask
+    )
+
+
+@annotations_router.post(
+    "/annotations/{annotation_id}:updatePolygons",
+    status_code=HTTP_STATUS_NO_CONTENT,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
+)
+def v1_update_polygons(
+    session: SessionDep, annotation_id: UUID, request: AnnotationPolygonsUpdateRequest
+) -> None:
+    """Replace the polygons of an annotation. Mark the evaluation runs stale."""
+    annotations_service.update_annotation_polygons(
+        session=session, annotation_id=annotation_id, polygons=request.polygons
     )
 
 
