@@ -1,4 +1,4 @@
-"""v1 routes to get and add the annotations of samples and to delete annotations."""
+"""v1 routes to get, add, update and delete annotations and to delete annotation sources."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ from lightly_studio.models.annotation.annotation_requests import (
     AnnotationDeleteRequest,
     AnnotationPolygonsUpdateRequest,
     AnnotationSegmentationMaskUpdateRequest,
+    AnnotationSourceDeleteResponse,
 )
 from lightly_studio.resolvers import (
     annotation_label_resolver,
@@ -30,7 +31,7 @@ from lightly_studio.resolvers import (
     object_track_resolver,
 )
 from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
-from lightly_studio.services import annotations_service
+from lightly_studio.services import annotation_source_service, annotations_service
 
 annotations_router = APIRouter()
 
@@ -138,6 +139,27 @@ def v1_update_polygons(
     annotations_service.update_annotation_polygons(
         session=session, annotation_id=annotation_id, polygons=request.polygons
     )
+
+
+@annotations_router.post(
+    "/collections/{collection_id}/annotation_sources/{annotation_source_id}:delete",
+    response_model=AnnotationSourceDeleteResponse,
+    dependencies=[Depends(authorization.require(action=Action.COLLECTION_DELETE))],
+)
+def v1_delete_annotation_source(
+    session: SessionDep, collection_id: UUID, annotation_source_id: UUID
+) -> AnnotationSourceDeleteResponse:
+    """Delete an annotation source, all its annotations and their captions.
+
+    An unknown annotation source gives status 404. An annotation source that evaluation runs,
+    export jobs or child collections use gives status 409.
+    """
+    deleted_count = annotation_source_service.delete_annotation_source(
+        session=session,
+        dataset_collection_id=collection_id,
+        annotation_source_id=annotation_source_id,
+    )
+    return AnnotationSourceDeleteResponse(deleted_annotation_count=deleted_count)
 
 
 def _validate_labels_in_dataset(
