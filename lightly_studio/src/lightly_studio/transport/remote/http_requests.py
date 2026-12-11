@@ -76,7 +76,7 @@ def get(client: httpx.Client, path: str, params: Mapping[str, Any] | None = None
     request = client.build_request(method="GET", url=API_PREFIX + path, params=query)
     response = _send(client=client, request=request)
     response.read()
-    if is_resource_not_found(response=response):
+    if _is_resource_not_found(response=response):
         return None
     _check_status(response=response)
     return response.json()
@@ -157,18 +157,6 @@ def post_stream(client: httpx.Client, path: str, body: Any) -> Iterator[httpx.Re
         yield response
 
 
-def is_resource_not_found(response: httpx.Response) -> bool:
-    """Return True if the backend reports that the resource does not exist. Read the body first."""
-    # The 404 of an unknown route has no `error` key, the `NotFoundError` handler adds it.
-    if response.status_code != httpx.codes.NOT_FOUND:
-        return False
-    try:
-        body = response.json()
-    except ValueError:
-        return False
-    return isinstance(body, dict) and "error" in body
-
-
 @contextlib.contextmanager
 def _stream(client: httpx.Client, request: httpx.Request) -> Iterator[httpx.Response]:
     response = _send(client=client, request=request)
@@ -216,7 +204,18 @@ def _is_unknown_route(response: httpx.Response) -> bool:
     if response.status_code == httpx.codes.METHOD_NOT_ALLOWED:
         return True
     is_not_found = response.status_code == httpx.codes.NOT_FOUND
-    return is_not_found and not is_resource_not_found(response=response)
+    return is_not_found and not _is_resource_not_found(response=response)
+
+
+def _is_resource_not_found(response: httpx.Response) -> bool:
+    # The 404 of an unknown route has no `error` key, the `NotFoundError` handler adds it.
+    if response.status_code != httpx.codes.NOT_FOUND:
+        return False
+    try:
+        body = response.json()
+    except ValueError:
+        return False
+    return isinstance(body, dict) and "error" in body
 
 
 def _error_message(response: httpx.Response) -> str:
