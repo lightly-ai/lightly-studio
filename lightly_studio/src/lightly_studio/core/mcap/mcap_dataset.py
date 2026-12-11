@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Self
 from uuid import UUID
 
+from sqlmodel import Session
+
 from lightly_studio.analytics import ingest_tracking
 from lightly_studio.analytics.ingest_tracking import IngestFormat
 from lightly_studio.core import dataset
@@ -88,9 +90,6 @@ class McapDataset:
             collection: The root collection of the dataset, of type SEQUENCE.
         """
         self._inner = collection
-        # TODO(Michal, 09/2025): Do not store the session. Instead, use the
-        # dataset object session.
-        self._session = db_manager.persistent_session()
         self._group_dataset: McapGroupDataset | None = None
 
     @classmethod
@@ -185,6 +184,11 @@ class McapDataset:
             dataset_name=collection.name,
         )
         return mcap_dataset
+
+    @property
+    def _session(self) -> Session:
+        # A remote connection has no session. Only the methods that use it fail.
+        return db_manager.persistent_session()
 
     @property
     def collection_id(self) -> UUID:

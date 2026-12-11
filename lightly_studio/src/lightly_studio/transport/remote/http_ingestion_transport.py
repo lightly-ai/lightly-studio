@@ -18,10 +18,11 @@ from lightly_studio.models.mcap_group_component_definition import (
 from lightly_studio.models.sensor_calibration import SensorCalibrationCreate
 from lightly_studio.models.sequence import SampleSequenceLinkCreate
 from lightly_studio.models.static_transform import StaticTransformCreate
+from lightly_studio.transport.remote import http_requests
 
 
 class HttpIngestionTransport:
-    """Implements `IngestionTransport` over HTTP. The v1 API has no ingestion routes yet."""
+    """Implements `IngestionTransport` over HTTP. Only MCAP component definitions are supported."""
 
     def __init__(self, client: httpx.Client) -> None:
         """Create the transport with an HTTP client for the Studio backend."""
@@ -103,8 +104,18 @@ class HttpIngestionTransport:
     def add_mcap_component_definitions(
         self, rows: Sequence[McapGroupComponentDefinitionCreate]
     ) -> None:
-        """Add MCAP component definitions. Not supported over HTTP yet."""
-        raise NotImplementedError("Adding MCAP components over HTTP is not supported yet.")
+        """Add the MCAP definitions of the component collections of an MCAP dataset.
+
+        Raises:
+            ValueError: If a collection is not a component of a group collection or is not of
+                type MCAP.
+        """
+        for row in rows:
+            http_requests.post(
+                client=self._client,
+                path=f"/collections/{row.collection_id}/mcap_component_definition",
+                body=row.model_dump(mode="json", exclude={"collection_id"}),
+            )
 
     def add_mcaps_from_path(  # noqa: PLR0913
         self,

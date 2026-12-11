@@ -46,7 +46,6 @@ COMPONENTS = [
 
 class TestMcapDataset:
     @pytest.mark.usefixtures("both_transports")
-    @pytest.mark.remote_unsupported(reason="The transport cannot add MCAP component definitions.")
     def test_create(self, db_session: Session) -> None:
         mcap_ds = McapDataset.create(components=COMPONENTS, name="perception")
 
