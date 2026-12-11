@@ -219,6 +219,18 @@ class IngestionTransport(Protocol):
                 has components, or if two components have the same name.
         """
 
+    def update_mcap_component_definition(
+        self, collection_id: UUID, channel_id: int | None, frame_id: str | None
+    ) -> None:
+        """Fill the channel and the frame of an MCAP component, first write wins.
+
+        A value that is set already stays. A `None` argument leaves its value untouched. An
+        empty or whitespace-only `frame_id` counts as no value.
+
+        Raises:
+            ValueError: If the collection has no MCAP component definition.
+        """
+
     def add_mcaps_from_path(  # noqa: PLR0913
         self,
         collection_id: UUID,

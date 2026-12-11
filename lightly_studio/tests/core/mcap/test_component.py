@@ -14,9 +14,9 @@ from tests.helpers_resolvers import create_collection
 
 
 class TestMcapComponent:
-    def test_properties(self, db_session: Session) -> None:
+    def test_properties(self, persistent_session: Session) -> None:
         component = _create_component(
-            session=db_session, name="front", mcap_data_type=McapDataType.VIDEO_FRAME
+            session=persistent_session, name="front", mcap_data_type=McapDataType.VIDEO_FRAME
         )
 
         assert component.name == "front"
@@ -25,18 +25,27 @@ class TestMcapComponent:
         assert component.channel_id is None
         assert component.frame_id is None
 
-    def test_properties__without_definition(self, db_session: Session) -> None:
-        collection = create_collection(session=db_session, sample_type=SampleType.MCAP)
+    def test_properties__without_definition(self, persistent_session: Session) -> None:
+        group_collection = create_collection(
+            session=persistent_session, sample_type=SampleType.GROUP
+        )
+        component_collections = collection_resolver.create_group_components(
+            session=persistent_session,
+            parent_collection_id=group_collection.collection_id,
+            components=[("front", SampleType.MCAP)],
+        )
         component = McapComponent(
-            session=db_session, collection_id=collection.collection_id, name="front"
+            group_collection_id=group_collection.collection_id,
+            collection_id=component_collections["front"].collection_id,
+            name="front",
         )
 
         with pytest.raises(RuntimeError, match="has no MCAP component definition"):
             component.mcap_data_type  # noqa: B018
 
-    def test_update_mcap_definition(self, db_session: Session) -> None:
+    def test_update_mcap_definition(self, persistent_session: Session) -> None:
         component = _create_component(
-            session=db_session, name="front", mcap_data_type=McapDataType.VIDEO_FRAME
+            session=persistent_session, name="front", mcap_data_type=McapDataType.VIDEO_FRAME
         )
 
         component.update_mcap_definition(channel_id=7, frame_id="cam_front")
@@ -44,9 +53,9 @@ class TestMcapComponent:
         assert component.channel_id == 7
         assert component.frame_id == "cam_front"
 
-    def test_update_mcap_definition__first_write_wins(self, db_session: Session) -> None:
+    def test_update_mcap_definition__first_write_wins(self, persistent_session: Session) -> None:
         component = _create_component(
-            session=db_session, name="front", mcap_data_type=McapDataType.VIDEO_FRAME
+            session=persistent_session, name="front", mcap_data_type=McapDataType.VIDEO_FRAME
         )
         component.update_mcap_definition(channel_id=7, frame_id="cam_front")
 
@@ -56,9 +65,9 @@ class TestMcapComponent:
         assert component.channel_id == 7
         assert component.frame_id == "cam_front"
 
-    def test_update_mcap_definition__partial(self, db_session: Session) -> None:
+    def test_update_mcap_definition__partial(self, persistent_session: Session) -> None:
         component = _create_component(
-            session=db_session, name="pcl_front", mcap_data_type=McapDataType.POINT_CLOUD
+            session=persistent_session, name="pcl_front", mcap_data_type=McapDataType.POINT_CLOUD
         )
 
         component.update_mcap_definition(channel_id=3)
@@ -79,4 +88,6 @@ def _create_component(session: Session, name: str, mcap_data_type: McapDataType)
     mcap_group_component_definition_resolver.create(
         session=session, collection_id=collection_id, mcap_data_type=mcap_data_type
     )
-    return McapComponent(session=session, collection_id=collection_id, name=name)
+    return McapComponent(
+        group_collection_id=group_collection.collection_id, collection_id=collection_id, name=name
+    )

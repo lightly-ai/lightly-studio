@@ -9,7 +9,11 @@ from sqlmodel import Session
 from lightly_studio.api.app import app
 from lightly_studio.api.dependencies import authorization
 from lightly_studio.models.collection import CollectionCreate, SampleType
-from lightly_studio.resolvers import collection_resolver
+from lightly_studio.models.mcap_group_component_definition import (
+    McapComponentView,
+    McapDataType,
+)
+from lightly_studio.resolvers import collection_resolver, mcap_group_component_definition_resolver
 from lightly_studio.transport.collection_transport import CollectionTransport
 from lightly_studio.transport.remote.http_collection_transport import HttpCollectionTransport
 from tests.api.dependencies import helpers
@@ -180,3 +184,47 @@ class TestHttpCollectionTransport:
 
         with pytest.raises(ValueError, match="collections of type GROUP"):
             transport.get_group_components(parent_collection_id=collection.collection_id)
+
+    def test_get_mcap_components(self, test_client: TestClient, db_session: Session) -> None:
+        group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+        components = collection_resolver.create_group_components(
+            session=db_session,
+            parent_collection_id=group.collection_id,
+            components=[("front", SampleType.MCAP)],
+        )
+        mcap_group_component_definition_resolver.create(
+            session=db_session,
+            collection_id=components["front"].collection_id,
+            mcap_data_type=McapDataType.VIDEO_FRAME,
+            channel_id=7,
+        )
+        transport: CollectionTransport = HttpCollectionTransport(client=test_client)
+
+        found = transport.get_mcap_components(group_collection_id=group.collection_id)
+
+        assert found == [
+            McapComponentView(
+                name="front",
+                collection_id=components["front"].collection_id,
+                mcap_data_type=McapDataType.VIDEO_FRAME,
+                channel_id=7,
+                frame_id=None,
+            )
+        ]
+
+    def test_get_mcap_components__not_found(self, test_client: TestClient) -> None:
+        transport: CollectionTransport = HttpCollectionTransport(client=test_client)
+
+        with pytest.raises(ValueError, match="does not exist"):
+            transport.get_mcap_components(
+                group_collection_id=UUID("00000000-0000-0000-0000-000000000001")
+            )
+
+    def test_get_mcap_components__not_group(
+        self, test_client: TestClient, db_session: Session
+    ) -> None:
+        collection = create_collection(session=db_session, sample_type=SampleType.MCAP)
+        transport: CollectionTransport = HttpCollectionTransport(client=test_client)
+
+        with pytest.raises(ValueError, match="collections of type GROUP"):
+            transport.get_mcap_components(group_collection_id=collection.collection_id)
