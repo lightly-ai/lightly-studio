@@ -8,6 +8,7 @@ from uuid import UUID
 import httpx
 
 from lightly_studio.models.collection import (
+    ChildCollectionGetOrCreateRequest,
     CollectionCreate,
     CollectionWithoutChildrenView,
     GroupComponentDefinition,
@@ -17,10 +18,7 @@ from lightly_studio.transport.remote import http_requests
 
 
 class HttpCollectionTransport:
-    """Implements `CollectionTransport` over HTTP.
-
-    Child collections from `get_or_create_child` and group components are not supported yet.
-    """
+    """Implements `CollectionTransport` over HTTP. Group components are not supported yet."""
 
     def __init__(self, client: httpx.Client) -> None:
         """Create the transport with an HTTP client for the Studio backend."""
@@ -60,8 +58,24 @@ class HttpCollectionTransport:
     def get_or_create_child(
         self, collection_id: UUID, sample_type: SampleType, name: str | None
     ) -> UUID:
-        """Get or create a child collection. Not supported over HTTP yet."""
-        raise NotImplementedError("Creating a collection over HTTP is not supported yet.")
+        """Get the child collection with a sample type, and create it if it does not exist.
+
+        Raises:
+            ValueError: If the parent does not exist or the name belongs to another sample type.
+        """
+        # A reader without the `collection.create` permission can still get an existing child.
+        existing = self.get_by_name(
+            name=name or sample_type.value.lower(), parent_collection_id=collection_id
+        )
+        if existing is not None and existing.sample_type == sample_type:
+            return existing.collection_id
+        request = ChildCollectionGetOrCreateRequest(sample_type=sample_type, name=name)
+        body = http_requests.post(
+            client=self._client,
+            path=f"/collections/{collection_id}/children:getOrCreate",
+            body=request.model_dump(mode="json"),
+        )
+        return CollectionWithoutChildrenView.model_validate(body).collection_id
 
     def create_group_components(
         self, parent_collection_id: UUID, components: Sequence[GroupComponentDefinition]

@@ -88,6 +88,54 @@ def test_v1_create_collection__forbidden(test_client: TestClient) -> None:
     assert response.json() == {"error": "The action 'collection.create' is not allowed."}
 
 
+def test_v1_get_or_create_child_collection(test_client: TestClient, db_session: Session) -> None:
+    root = create_collection(
+        session=db_session, collection_name="root", sample_type=SampleType.VIDEO
+    )
+    path = f"/api/v1/collections/{root.collection_id}/children:getOrCreate"
+
+    created = test_client.post(path, json={"sample_type": "video_frame"})
+    fetched = test_client.post(path, json={"sample_type": "video_frame"})
+
+    assert created.status_code == HTTP_STATUS_OK
+    assert created.json() == fetched.json()
+    body = created.json()
+    assert (body["name"], body["sample_type"]) == ("video_frame", "video_frame")
+    assert body["parent_collection_id"] == str(root.collection_id)
+
+
+def test_v1_get_or_create_child_collection__name_of_other_sample_type(
+    test_client: TestClient, db_session: Session
+) -> None:
+    root = create_collection(session=db_session, collection_name="root")
+    create_collection(
+        session=db_session,
+        collection_name="predictions",
+        sample_type=SampleType.CAPTION,
+        parent_collection_id=root.collection_id,
+    )
+
+    response = test_client.post(
+        f"/api/v1/collections/{root.collection_id}/children:getOrCreate",
+        json={"sample_type": "annotation", "name": "predictions"},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert "belongs to caption samples" in response.json()["error"]
+
+
+def test_v1_get_or_create_child_collection__unknown_parent(test_client: TestClient) -> None:
+    parent_id = UUID("00000000-0000-0000-0000-000000000001")
+
+    response = test_client.post(
+        f"/api/v1/collections/{parent_id}/children:getOrCreate",
+        json={"sample_type": "video_frame"},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": f"Collection with id {parent_id} not found."}
+
+
 def test_v1_read_collections(test_client: TestClient, db_session: Session) -> None:
     newer = create_collection(session=db_session, collection_name="newer")
     older = create_collection(session=db_session, collection_name="older")
