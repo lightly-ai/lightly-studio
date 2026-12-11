@@ -90,7 +90,7 @@ class HttpCollectionTransport:
         request = GroupComponentsCreateRequest(components=list(components))
         body = http_requests.post(
             client=self._client,
-            path=f"/collections/{parent_collection_id}/group_components",
+            path=f"/collections/{parent_collection_id}/components",
             body=request.model_dump(mode="json"),
         )
         return {

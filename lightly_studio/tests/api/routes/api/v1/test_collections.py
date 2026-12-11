@@ -142,7 +142,7 @@ def test_v1_create_group_components(test_client: TestClient, db_session: Session
     )
 
     response = test_client.post(
-        f"/api/v1/collections/{group.collection_id}/group_components",
+        f"/api/v1/collections/{group.collection_id}/components",
         json={"components": [["vid", "video"], ["img", "image"]]},
     )
 
@@ -163,7 +163,7 @@ def test_v1_create_group_components__not_group(
     root = create_collection(session=db_session, collection_name="root")
 
     response = test_client.post(
-        f"/api/v1/collections/{root.collection_id}/group_components",
+        f"/api/v1/collections/{root.collection_id}/components",
         json={"components": [["img", "image"]]},
     )
 
@@ -171,6 +171,17 @@ def test_v1_create_group_components__not_group(
     assert response.json() == {
         "error": "Can only create group components for collections of type GROUP."
     }
+
+
+def test_v1_create_group_components__unknown_parent(test_client: TestClient) -> None:
+    parent_id = UUID("00000000-0000-0000-0000-000000000001")
+
+    response = test_client.post(
+        f"/api/v1/collections/{parent_id}/components", json={"components": [["img", "image"]]}
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": f"Parent collection with id '{parent_id}' does not exist."}
 
 
 def test_v1_create_group_components__duplicate_name(
@@ -181,7 +192,7 @@ def test_v1_create_group_components__duplicate_name(
     )
 
     response = test_client.post(
-        f"/api/v1/collections/{group.collection_id}/group_components",
+        f"/api/v1/collections/{group.collection_id}/components",
         json={"components": [["img", "image"], ["img", "video"]]},
     )
 

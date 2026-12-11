@@ -61,7 +61,7 @@ def v1_get_or_create_child_collection(
 
 
 @collections_router.post(
-    "/collections/{collection_id}/group_components",
+    "/collections/{collection_id}/components",
     status_code=HTTP_STATUS_CREATED,
     response_model=dict[str, CollectionWithoutChildrenView],
     dependencies=[Depends(authorization.require(action=Action.COLLECTION_CREATE))],
