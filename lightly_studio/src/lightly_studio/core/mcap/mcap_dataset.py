@@ -186,11 +186,6 @@ class McapDataset:
         return mcap_dataset
 
     @property
-    def _session(self) -> Session:
-        # A remote connection has no session. Only the methods that use it fail.
-        return db_manager.persistent_session()
-
-    @property
     def collection_id(self) -> UUID:
         """The ID of the root collection of the dataset."""
         return self._inner.collection_id
@@ -459,6 +454,11 @@ class McapDataset:
             recording_id=recording_id,
         )
         return McapSequence(session=self._session, sample_id=sample_id, recording_id=recording_id)
+
+    @property
+    def _session(self) -> Session:
+        # A remote connection has no session. Only the methods that use it fail.
+        return db_manager.persistent_session()
 
     def _group_collection(self) -> CollectionWithoutChildrenView:
         """Return the GROUP child collection holding the groups of the dataset.
