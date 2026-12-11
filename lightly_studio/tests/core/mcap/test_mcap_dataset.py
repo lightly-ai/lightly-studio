@@ -140,9 +140,9 @@ class TestMcapDataset:
         assert loaded.group_dataset.collection_id == created.group_dataset.collection_id
 
     @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection")
     def test_load__transport(
         self,
-        patch_collection: None,  # noqa: ARG002
         connect_transport: Callable[[], None],
         tmp_path: Path,
     ) -> None:
@@ -192,9 +192,9 @@ class TestMcapDataset:
         assert loaded.collection_id == created.collection_id
 
     @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection")
     def test_load_or_create__transport(
         self,
-        patch_collection: None,  # noqa: ARG002
         connect_transport: Callable[[], None],
     ) -> None:
         created = McapDataset.create(components=COMPONENTS, name="perception")
@@ -291,9 +291,9 @@ class TestMcapDataset:
         assert mcap_ds.get_sequences() == []
 
     @pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection")
     def test_get_sequences__remote(
         self,
-        patch_collection: None,  # noqa: ARG002
         connect_transport: Callable[[], None],
     ) -> None:
         McapDataset.create(components=COMPONENTS, name="perception")
