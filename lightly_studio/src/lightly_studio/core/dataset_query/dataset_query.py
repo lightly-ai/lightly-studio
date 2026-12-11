@@ -518,13 +518,14 @@ class DatasetQuery(Generic[T]):
 
         Mutating the query after calling this method does not affect the returned
         Sampling. With the SQL path, the Sampling takes the matching samples now. With the
-        transport, it finds the matching samples when each sampling strategy runs.
+        transport, it finds the matching samples when each sampling strategy runs. Only
+        image queries use the transport.
 
         Returns:
             Sampling interface for the samples that match the current query.
         """
         request = self._transport_request()
-        if request is not None:
+        if request is not None and self.dataset.sample_type == SampleType.IMAGE:
             return Sampling(
                 dataset_id=self.dataset.collection_id, samples=request, limit=self.slice_limit
             )
