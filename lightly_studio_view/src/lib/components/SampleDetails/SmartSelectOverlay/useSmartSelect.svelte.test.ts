@@ -53,6 +53,7 @@ const setup = ({
             annotationClass,
             annotationSource: 'source',
             annotationSourceBlockedReason: blockedReason,
+            refetchSample: vi.fn(),
             onSaved: vi.fn()
         }));
     });

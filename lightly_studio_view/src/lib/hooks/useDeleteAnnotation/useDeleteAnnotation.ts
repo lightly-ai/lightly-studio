@@ -7,6 +7,8 @@ import { useReversibleActions, type EditRequestOptions } from '$lib/hooks/useRev
 interface DeleteAnnotationOptions extends EditRequestOptions {
     /** What started the delete. Left out for deletes that no single action starts. */
     trigger?: 'keyboard' | 'button';
+    /** Skips the refresh, so a caller that deletes many annotations refreshes once at the end. */
+    skipRefetch?: boolean;
 }
 
 export const useDeleteAnnotation = ({ getCollectionId }: { getCollectionId: () => string }) => {
@@ -29,7 +31,7 @@ export const useDeleteAnnotation = ({ getCollectionId }: { getCollectionId: () =
             }
         });
         if (!options.fromHistory) invalidateRedo();
-        refetch(collectionId);
+        if (!options.skipRefetch) refetch(collectionId);
         trackEvent('annotation_deleted', {
             collection_id: collectionId,
             annotation_type: annotationType,

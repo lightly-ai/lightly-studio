@@ -1,8 +1,11 @@
-import { useCreateAnnotation } from '$lib/hooks';
+import type { AnnotationCreateInput } from '$lib/api/lightly_studio_local';
+import { useCreateAnnotation, useDeleteAnnotation, useGlobalStorage } from '$lib/hooks';
+import { addAnnotationsCreateToUndoStack } from '$lib/services';
 import { useLabelIds } from './useLabelIds';
 import { previewToCreateInput } from './useSaveAnnotationPreviews.helpers';
 
 type SavablePreview = Parameters<typeof previewToCreateInput>[0]['preview'];
+type CreatedAnnotation = Parameters<typeof addAnnotationsCreateToUndoStack>[0]['created'][number];
 
 interface SaveAnnotationPreviewsParams<P extends SavablePreview> {
     sampleId: string;
@@ -12,37 +15,72 @@ interface SaveAnnotationPreviewsParams<P extends SavablePreview> {
     onPreviewSaved: (preview: P) => void;
 }
 
+interface UseSaveAnnotationPreviewsParams {
+    getCollectionId: () => string;
+    getDatasetId: () => string;
+    /** Returns the refresh of the shown sample, which an undo and a redo call. */
+    getRefetchSample: () => () => void;
+}
+
 // Saves accepted previews and reports each saved one, so a retry after a failure only has to
 // submit the previews that are left.
 export const useSaveAnnotationPreviews = ({
     getCollectionId,
-    getDatasetId
-}: {
-    getCollectionId: () => string;
-    getDatasetId: () => string;
-}) => {
+    getDatasetId,
+    getRefetchSample
+}: UseSaveAnnotationPreviewsParams) => {
     const { createAnnotation, refetch } = useCreateAnnotation({ getCollectionId });
+    const { deleteAnnotation } = useDeleteAnnotation({ getCollectionId });
+    const { addReversibleAction, getHistoryGeneration } = useGlobalStorage();
     const { getLabelIds } = useLabelIds({ getCollectionId, getDatasetId });
+
+    const addSaveToUndoStack = (created: CreatedAnnotation[]) => {
+        if (created.length === 0) return;
+        const refetchSample = getRefetchSample();
+        addAnnotationsCreateToUndoStack({
+            created,
+            addReversibleAction,
+            deleteAnnotation: (annotationId, annotationType, options) =>
+                deleteAnnotation(annotationId, annotationType, undefined, {
+                    ...options,
+                    skipRefetch: true
+                }),
+            createAnnotation: (input, options) =>
+                createAnnotation(input, { ...options, skipRefetch: true }),
+            refetch: () => {
+                refetch();
+                refetchSample();
+            },
+            description:
+                created.length === 1 ? 'Create annotation' : `Create ${created.length} annotations`
+        });
+    };
 
     const saveAnnotationPreviews = async <P extends SavablePreview>(
         params: SaveAnnotationPreviewsParams<P>
     ) => {
+        const historyGeneration = getHistoryGeneration();
         const labelIds = await getLabelIds(params.previews.map(({ className }) => className));
+        const created: CreatedAnnotation[] = [];
         // Sequential, because one mutation only resolves the callbacks of its last call.
         try {
             for (const { preview, className } of params.previews) {
-                await createAnnotation(
-                    {
-                        parent_sample_id: params.sampleId,
-                        annotation_label_id: labelIds.get(className)!,
-                        annotation_collection_name: params.annotationSource || undefined,
-                        ...previewToCreateInput({ preview, saveAs: params.saveAs })
-                    },
-                    { skipRefetch: true }
-                );
+                const input: AnnotationCreateInput = {
+                    parent_sample_id: params.sampleId,
+                    annotation_label_id: labelIds.get(className)!,
+                    annotation_collection_name: params.annotationSource || undefined,
+                    ...previewToCreateInput({ preview, saveAs: params.saveAs })
+                };
+                const { sample_id, annotation_type } = await createAnnotation(input, {
+                    skipRefetch: true
+                });
+                created.push({ annotationId: sample_id, annotationType: annotation_type, input });
                 params.onPreviewSaved(preview);
             }
         } finally {
+            // Also after a failure, so the annotations that were saved can be undone. A clear,
+            // e.g. on navigation, means that the history belongs to another view.
+            if (getHistoryGeneration() === historyGeneration) addSaveToUndoStack(created);
             refetch();
         }
     };

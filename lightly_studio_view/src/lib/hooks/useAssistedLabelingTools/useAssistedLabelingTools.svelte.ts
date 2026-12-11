@@ -77,6 +77,7 @@ export const useAssistedLabelingTools = (getParams: () => UseAssistedLabelingToo
             annotationClass: smartSelectClass,
             annotationSource: annotationLabelContext.annotationSource,
             annotationSourceBlockedReason: annotationLabelContext.annotationSourceBlockedReason,
+            refetchSample: refetch,
             onSaved: refetch
         };
     });
@@ -91,6 +92,7 @@ export const useAssistedLabelingTools = (getParams: () => UseAssistedLabelingToo
             annotationClass: instancesClass,
             annotationSource: annotationLabelContext.annotationSource,
             annotationSourceBlockedReason: annotationLabelContext.annotationSourceBlockedReason,
+            refetchSample: refetch,
             onSaved: () => {
                 clearInstances();
                 refetch();
@@ -108,6 +110,7 @@ export const useAssistedLabelingTools = (getParams: () => UseAssistedLabelingToo
             saveAs: modelSaveAs,
             annotationSource: annotationLabelContext.annotationSource,
             annotationSourceBlockedReason: annotationLabelContext.annotationSourceBlockedReason,
+            refetchSample: refetch,
             onSaved: refetch
         };
     });
