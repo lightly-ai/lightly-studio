@@ -10,6 +10,7 @@ import type {
     CameraMode,
     WorkspaceTool
 } from '../domain';
+import type { SourceStylesById } from '../useSourceStyles';
 import type { createCuboidTransformState } from '../CuboidLayer/cuboidTransformState';
 import type { CuboidLayerProps } from '../CuboidLayer/cuboidLayerProps';
 import type { EgoRange } from '../EgoRange';
@@ -35,6 +36,8 @@ export interface SceneViewportProps {
     annotationClasses?: readonly AnnotationClass[];
     /** Available annotation sources for the active sequence. */
     annotationSources?: readonly AnnotationSource[];
+    /** Line style and opacity of the annotation sources, by source ID. */
+    sourceStyles?: SourceStylesById;
     /** Transform state shared with the parent; drives the gizmo and face-resize interactions. */
     transforms: ReturnType<typeof createCuboidTransformState>;
     /** World-space bounds for initial camera and ground placement. */

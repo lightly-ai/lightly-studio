@@ -1,6 +1,6 @@
 <script lang="ts">
     import { Input } from '$lib/components/ui/input';
-    import type { SamplingGoal } from './samplingGoals';
+    import type { SamplingGoal } from '../samplingGoals';
 
     interface Props {
         goal: SamplingGoal;

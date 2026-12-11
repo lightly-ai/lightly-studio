@@ -1,9 +1,10 @@
 import { createQuery } from '@tanstack/svelte-query';
 import { toStore } from 'svelte/store';
-import { countSamplingPreselectionOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { countSamplingPreselectionQueryKey } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { countSamplingPreselection } from '$lib/api/lightly_studio_local';
 import type { SamplingScope } from '$lib/api/lightly_studio_local/types.gen';
 
-type Availability =
+export type Availability =
     | { status: 'idle' | 'eligible'; count: number }
     | { status: 'loading' | 'ineligible' | 'error'; count: null };
 
@@ -13,20 +14,27 @@ export function useSamplingAvailability(
     getTagId: () => string | undefined,
     getFilteredCount: () => number
 ) {
-    const query = createQuery(() => ({
-        ...countSamplingPreselectionOptions({
-            path: { collection_id: getCollectionId(), tag_id: getTagId() ?? '' },
+    const query = createQuery(() => {
+        const tagId = getTagId();
+        const request = {
+            path: { collection_id: getCollectionId(), tag_id: tagId ?? '' },
             body: getScope()
-        }),
-        enabled: !!getTagId(),
-        gcTime: 0
-    }));
+        };
+        return {
+            queryKey: [...countSamplingPreselectionQueryKey(request), getFilteredCount()],
+            queryFn: async ({ signal }) =>
+                (await countSamplingPreselection({ ...request, signal, throwOnError: true })).data,
+            enabled: !!tagId,
+            gcTime: 0
+        };
+    });
 
-    return toStore((): Availability => {
+    const availability = toStore((): Availability => {
         if (!getTagId()) return { status: 'idle', count: getFilteredCount() };
         if (query.isError) return { status: 'error', count: null };
         if (!query.data || query.isFetching) return { status: 'loading', count: null };
         if (query.data.outside_filter > 0) return { status: 'ineligible', count: null };
         return { status: 'eligible', count: query.data.available };
     });
+    return Object.assign(availability, { retry: () => query.refetch() });
 }

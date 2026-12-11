@@ -63,6 +63,7 @@ class HttpIngestionTransport:
         embed_frames: bool,
         target_fps: float | None,
         limit: int | None,
+        use_hardware_decoder: bool = True,
     ) -> None:
         """Add the raw videos from a path to a collection. Not supported over HTTP yet."""
         raise NotImplementedError("Adding videos over HTTP is not supported yet.")

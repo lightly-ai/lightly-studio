@@ -12,10 +12,13 @@
     import { createCuboidHoverTracker } from './cuboidHoverTracker';
     import { createCuboidRenderItems, disposeCuboidRenderItems } from './cuboidRenderItems';
     import { addCuboidSelectionListeners } from './cuboidSelection';
+    import type { SourceStylesById } from '../useSourceStyles';
 
     interface Props {
         cuboids: readonly Domain.CuboidAnnotation[];
         annotationClasses: readonly Domain.AnnotationClass[];
+        /** Line style and opacity of the annotation sources, by source ID. */
+        sourceStyles?: SourceStylesById;
         transforms: ReturnType<typeof createCuboidTransformState>;
         selectedAnnotationId?: string | null;
         hoveredAnnotationId?: string | null;
@@ -40,6 +43,7 @@
     let {
         cuboids,
         annotationClasses,
+        sourceStyles = {},
         transforms,
         selectedAnnotationId = null,
         hoveredAnnotationId = null,
@@ -70,6 +74,7 @@
     const hoverTracker = createCuboidHoverTracker((id, handle) => onhover?.(id, handle));
     provideCuboidLayerContext(() => ({
         annotationClasses,
+        sourceStyles,
         transforms,
         activeTool,
         isEditingMode,
