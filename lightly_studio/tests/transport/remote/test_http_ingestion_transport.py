@@ -9,11 +9,8 @@ from sqlmodel import Session
 
 from lightly_studio.core.mcap import matching
 from lightly_studio.models.collection import SampleType
-from lightly_studio.models.mcap_group_component_definition import (
-    McapDataType,
-    McapGroupComponentDefinitionCreate,
-)
-from lightly_studio.resolvers import collection_resolver, mcap_group_component_definition_resolver
+from lightly_studio.models.mcap_group_component_definition import McapDataType
+from lightly_studio.resolvers import mcap_group_component_definition_resolver
 from lightly_studio.transport.ingestion_transport import IngestionTransport
 from lightly_studio.transport.remote.http_ingestion_transport import HttpIngestionTransport
 from tests.helpers_resolvers import create_collection
@@ -106,56 +103,33 @@ class TestHttpIngestionTransport:
             with pytest.raises(NotImplementedError):
                 getattr(transport, method)(rows=[])
 
-    def test_add_mcap_component_definitions(
-        self, test_client: TestClient, db_session: Session
-    ) -> None:
+    def test_create_mcap_components(self, test_client: TestClient, db_session: Session) -> None:
         group = create_collection(
             session=db_session, collection_name="group", sample_type=SampleType.GROUP
         )
-        components = collection_resolver.create_group_components(
-            session=db_session,
-            parent_collection_id=group.collection_id,
-            components=[("front", SampleType.MCAP), ("lidar", SampleType.MCAP)],
-        )
         transport: IngestionTransport = HttpIngestionTransport(client=test_client)
 
-        transport.add_mcap_component_definitions(
-            rows=[
-                McapGroupComponentDefinitionCreate(
-                    collection_id=components["front"].collection_id,
-                    mcap_data_type=McapDataType.VIDEO_FRAME,
-                    frame_id="main",
-                    channel_id=3,
-                ),
-                McapGroupComponentDefinitionCreate(
-                    collection_id=components["lidar"].collection_id,
-                    mcap_data_type=McapDataType.POINT_CLOUD,
-                ),
-            ]
+        transport.create_mcap_components(
+            group_collection_id=group.collection_id,
+            components=[("front", McapDataType.VIDEO_FRAME), ("lidar", McapDataType.POINT_CLOUD)],
         )
 
         assert mcap_group_component_definition_resolver.get_named_data_types_by_group_collection_id(
             session=db_session, group_collection_id=group.collection_id
         ) == [("front", McapDataType.VIDEO_FRAME), ("lidar", McapDataType.POINT_CLOUD)]
-        front = mcap_group_component_definition_resolver.get_by_collection_id(
-            session=db_session, collection_id=components["front"].collection_id
-        )
-        assert front is not None
-        assert (front.frame_id, front.channel_id) == ("main", 3)
 
-    def test_add_mcap_component_definitions__not_component(
+    def test_create_mcap_components__not_group(
         self, test_client: TestClient, db_session: Session
     ) -> None:
         root = create_collection(session=db_session, collection_name="root")
         transport: IngestionTransport = HttpIngestionTransport(client=test_client)
 
-        with pytest.raises(ValueError, match="Group component definition with collection_id"):
-            transport.add_mcap_component_definitions(
-                rows=[
-                    McapGroupComponentDefinitionCreate(
-                        collection_id=root.collection_id, mcap_data_type=McapDataType.VIDEO_FRAME
-                    )
-                ]
+        with pytest.raises(
+            ValueError, match=r"^Can only create group components for collections of type GROUP\.$"
+        ):
+            transport.create_mcap_components(
+                group_collection_id=root.collection_id,
+                components=[("front", McapDataType.VIDEO_FRAME)],
             )
 
     def test_add_mcaps_from_path(self) -> None:

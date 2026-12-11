@@ -13,7 +13,8 @@ from lightly_studio.core.mcap.matching import MatchFunction
 from lightly_studio.models.dynamic_transform import DynamicTransformCreate
 from lightly_studio.models.image import AddImagesResult, ImageCreate
 from lightly_studio.models.mcap_group_component_definition import (
-    McapGroupComponentDefinitionCreate,
+    McapComponentsCreateRequest,
+    McapDataType,
 )
 from lightly_studio.models.sensor_calibration import SensorCalibrationCreate
 from lightly_studio.models.sequence import SampleSequenceLinkCreate
@@ -22,7 +23,7 @@ from lightly_studio.transport.remote import http_requests
 
 
 class HttpIngestionTransport:
-    """Implements `IngestionTransport` over HTTP. Only MCAP component definitions are supported."""
+    """Implements `IngestionTransport` over HTTP. Only MCAP components are supported."""
 
     def __init__(self, client: httpx.Client) -> None:
         """Create the transport with an HTTP client for the Studio backend."""
@@ -101,21 +102,21 @@ class HttpIngestionTransport:
         """Add dynamic transforms. Not supported over HTTP yet."""
         raise NotImplementedError("Adding transforms over HTTP is not supported yet.")
 
-    def add_mcap_component_definitions(
-        self, rows: Sequence[McapGroupComponentDefinitionCreate]
+    def create_mcap_components(
+        self, group_collection_id: UUID, components: Sequence[tuple[str, McapDataType]]
     ) -> None:
-        """Add the MCAP definitions of the component collections of an MCAP dataset.
+        """Create the MCAP component collections of a group collection, with their definitions.
 
         Raises:
-            ValueError: If a collection is not a component of a group collection or is not of
-                type MCAP.
+            ValueError: If the parent does not exist or is not a group collection, if the parent
+                has components, or if two components have the same name.
         """
-        for row in rows:
-            http_requests.post(
-                client=self._client,
-                path=f"/collections/{row.collection_id}/mcap_component_definition",
-                body=row.model_dump(mode="json", exclude={"collection_id"}),
-            )
+        request = McapComponentsCreateRequest(components=list(components))
+        http_requests.post(
+            client=self._client,
+            path=f"/collections/{group_collection_id}/mcap_components",
+            body=request.model_dump(mode="json"),
+        )
 
     def add_mcaps_from_path(  # noqa: PLR0913
         self,
