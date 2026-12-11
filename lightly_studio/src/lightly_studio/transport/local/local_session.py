@@ -18,7 +18,7 @@ def persistent_session(feature: str) -> Session:
         The persistent database session.
 
     Raises:
-        NotImplementedError: If the active transport is remote.
+        NotImplementedError: If the Python client uses a remote transport.
     """
     if active_transport.is_remote():
         raise NotImplementedError(f"{feature} over HTTP is not supported yet.")

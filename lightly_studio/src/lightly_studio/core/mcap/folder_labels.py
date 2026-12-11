@@ -109,6 +109,7 @@ def match_sequence(
 
 @dataclass
 class _LabelingContext:
+    session: Session
     dataset: McapDataset
     topic: str
     suffix: str
@@ -137,11 +138,10 @@ def add_labels_from_folder(  # noqa: PLR0913
     `overwrite`, its cuboids of the annotation source are replaced instead. A sequence
     gets labels from at most one file per call.
     """
-    by_uri, by_file_name = recording_index(
-        session=local_session.persistent_session(feature="Adding MCAP annotations"),
-        dataset_id=dataset.dataset_id,
-    )
+    session = local_session.persistent_session(feature="Adding MCAP annotations")
+    by_uri, by_file_name = recording_index(session=session, dataset_id=dataset.dataset_id)
     context = _LabelingContext(
+        session=session,
         dataset=dataset,
         topic=topic,
         suffix=suffix,
@@ -201,7 +201,7 @@ def _add_labels_from_file(context: _LabelingContext, annotation_uri: str) -> Non
         )
         raise AlreadyPresentInputFileError()
     sequence = McapSequence(
-        session=local_session.persistent_session(feature="Adding MCAP annotations"),
+        session=context.session,
         sample_id=sequence_ref.sample_id,
         recording_id=sequence_ref.recording_id,
     )
