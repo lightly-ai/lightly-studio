@@ -13,8 +13,8 @@ from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.dependencies.identity import IdentityDep
 from lightly_studio.assisted_labeling import (
-    fal_sam3_provider,
     labeling_model_lookup,
+    provider_factory,
     remote_runner_cache,
 )
 from lightly_studio.assisted_labeling.provider import ProviderImage
@@ -48,7 +48,7 @@ MODEL_MAX_WORKERS = 2
 def get_assisted_labeling_status() -> AssistedLabelingStatusView:
     """Returns whether assisted labeling is usable."""
     return AssistedLabelingStatusView(
-        unavailable_reason=fal_sam3_provider.get_provider().unavailable_reason()
+        unavailable_reason=provider_factory.get_provider().unavailable_reason()
     )
 
 
@@ -141,7 +141,7 @@ def _create_interactive_preview(
 ) -> InteractiveAnnotationResponse:
     image = _load_image(collection_id=request.collection_id, sample_id=request.sample_id)
     return assisted_labeling_service.create_interactive_preview(
-        provider=fal_sam3_provider.get_provider(),
+        provider=provider_factory.get_provider(),
         image=image,
         request=request,
         user_email=user_email,
@@ -153,7 +153,7 @@ def _create_instances_preview(
 ) -> InstancesAnnotationResponse:
     image = _load_image(collection_id=request.collection_id, sample_id=request.sample_id)
     return assisted_labeling_service.create_instances_preview(
-        provider=fal_sam3_provider.get_provider(),
+        provider=provider_factory.get_provider(),
         image=image,
         request=request,
         user_email=user_email,
