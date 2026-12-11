@@ -101,6 +101,7 @@ class IngestionTransport(Protocol):
         embed_frames: bool,
         target_fps: float | None,
         limit: int | None,
+        use_hardware_decoder: bool = True,
     ) -> None:
         """Add the raw videos from a path to a collection.
 
@@ -114,6 +115,7 @@ class IngestionTransport(Protocol):
             embed_frames: If True, compute embeddings for the frames of the new videos.
             target_fps: The frame rate of the added frames. None adds all frames.
             limit: The maximum number of videos to add. None adds all videos.
+            use_hardware_decoder: Try available hardware decoders when indexing frames.
 
         Raises:
             ValueError: If `target_fps` or `limit` is not greater than 0.

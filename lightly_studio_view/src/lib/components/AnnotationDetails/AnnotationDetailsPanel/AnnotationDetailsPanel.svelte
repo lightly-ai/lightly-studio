@@ -9,6 +9,7 @@
     import * as Popover from '$lib/components/ui/popover/index.js';
     import { toast } from 'svelte-sonner';
     import { useAnnotationDeleteNavigation } from '$lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation';
+    import { useDeleteKeyConfirmation } from './useDeleteKeyConfirmation';
 
     const {
         annotation,
@@ -29,7 +30,9 @@
 
     const handleDeleteAnnotation = async () => {
         try {
-            await deleteAnnotation(annotation.sample_id, annotation.annotation_type);
+            await deleteAnnotation(annotation.sample_id, annotation.annotation_type, undefined, {
+                trigger: deleteTrigger
+            });
 
             toast.success('Annotation deleted successfully');
 
@@ -52,7 +55,21 @@
     );
 
     let showDeleteConfirmation = $state(false);
+    let deleteTrigger: 'keyboard' | 'button' = $state('button');
+    $effect(() => {
+        if (!showDeleteConfirmation) deleteTrigger = 'button';
+    });
+
+    const { handleKeyDown } = useDeleteKeyConfirmation({
+        getIsEditingMode: () => $isEditingMode,
+        openDeleteConfirmation: () => {
+            deleteTrigger = 'keyboard';
+            showDeleteConfirmation = true;
+        }
+    });
 </script>
+
+<svelte:window onkeydown={handleKeyDown} />
 
 <Card className="h-full">
     <CardContent className="h-full flex flex-col">

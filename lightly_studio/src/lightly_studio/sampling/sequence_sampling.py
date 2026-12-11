@@ -11,7 +11,7 @@ from numpy.typing import NDArray
 from sqlmodel import Session
 
 from lightly_studio.models.collection import SampleType
-from lightly_studio.resolvers import collection_resolver, video_frame_resolver
+from lightly_studio.resolvers import collection_resolver, tag_resolver, video_frame_resolver
 from lightly_studio.sampling import sampling_helpers, sequence_selection
 from lightly_studio.sampling.mundig import Mundig
 from lightly_studio.sampling.sampling_config import EmbeddingDiversityStrategy, SamplingConfig
@@ -24,6 +24,7 @@ def sampling_via_database_sequences(
     config: SamplingConfig,
     input_sample_ids: list[UUID],
     preselected_sample_ids: Sequence[UUID],
+    existing_tag_id: UUID | None = None,
 ) -> int:
     """Run mean-proxy sequence sampling on a VIDEO_FRAME collection.
 
@@ -31,6 +32,7 @@ def sampling_via_database_sequences(
         session: Database session used to resolve and store sampling data.
         config: Sampling configuration. ``selected_sequence_length`` must be set.
         input_sample_ids: Candidate frame sample IDs.
+        existing_tag_id: Validated result tag ID when extending the preselection.
         preselected_sample_ids: Frame sample IDs that should inform the sampling as
             already selected. They need not be candidates and are included in the
             result tag; they are chunked into sequences of their own that seed the
@@ -72,10 +74,11 @@ def sampling_via_database_sequences(
             f"{sequence_length} candidate frame(s) outside the preselection."
         )
         if preselected_sample_ids:
-            sampling_helpers.create_result_tag(
+            tag_resolver.create_result_tag(
                 session=session,
                 collection_id=config.collection_id,
                 tag_name=config.sampling_result_tag_name,
+                existing_tag_id=existing_tag_id,
                 selected_sample_ids=list(preselected_sample_ids),
             )
         return len(preselected_sample_ids)
@@ -112,10 +115,11 @@ def sampling_via_database_sequences(
         for index in selected_sequence_indices[len(preselected_sequences) :]
         for sample_id in sequences[index]
     ]
-    sampling_helpers.create_result_tag(
+    tag_resolver.create_result_tag(
         session=session,
         collection_id=config.collection_id,
         tag_name=config.sampling_result_tag_name,
+        existing_tag_id=existing_tag_id,
         selected_sample_ids=selected_sample_ids,
     )
     return len(selected_sample_ids)

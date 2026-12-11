@@ -14,7 +14,6 @@
 "src/lightly_studio/api/routes/video_media.py" = 35
 "src/lightly_studio/core/lightly_train_helpers/generate_train_script.py" = 70
 "src/lightly_studio/core/mcap/reader/range_cache.py" = 85
-"src/lightly_studio/core/video/add_videos.py" = 85
 "src/lightly_studio/dataset/file_utils.py" = 85
 "src/lightly_studio/export/video_frame_dataset_export.py" = 85
 "src/lightly_studio/export_schema.py" = 0
