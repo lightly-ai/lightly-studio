@@ -7,8 +7,6 @@ actor parameter.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from enum import Enum
@@ -65,13 +63,3 @@ def current_action_context() -> ActionContext:
 def set_action_context(context: ActionContext) -> None:
     """Sets the context for the rest of the current task or thread context."""
     _current_context.set(context)
-
-
-@contextmanager
-def use_action_context(context: ActionContext) -> Iterator[None]:
-    """Sets the context in the block, and restores the previous context after it."""
-    token = _current_context.set(context)
-    try:
-        yield
-    finally:
-        _current_context.reset(token)
