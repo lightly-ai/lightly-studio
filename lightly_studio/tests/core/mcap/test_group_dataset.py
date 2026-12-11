@@ -64,10 +64,10 @@ class TestMcapGroupDataset:
             None,
         )
 
+    @pytest.mark.usefixtures("patch_collection")
     @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
     def test_iter__transport(
         self,
-        patch_collection: None,  # noqa: ARG002
         connect_transport: Callable[[], None],
     ) -> None:
         created = _create_mcap_group_dataset()
