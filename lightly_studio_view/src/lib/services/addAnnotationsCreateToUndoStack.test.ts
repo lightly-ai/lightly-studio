@@ -80,6 +80,17 @@ describe('addAnnotationsCreateToUndoStack', () => {
         expect(refetch).toHaveBeenCalledTimes(3);
     });
 
+    it('keeps the redone IDs when a clear resets the ID map during an undo', async () => {
+        const { action, deleteAnnotation } = setup();
+        await action.execute();
+        await action.redo!();
+        deleteAnnotation.mockClear().mockImplementationOnce(async () => annotationIds.reset());
+
+        await action.execute();
+
+        expect(deleteAnnotation.mock.calls.map(([id]) => id)).toEqual(['r1', 'r2']);
+    });
+
     it('refreshes once and deletes only the remaining annotations on a retried undo', async () => {
         const { action, deleteAnnotation, refetch } = setup();
         deleteAnnotation

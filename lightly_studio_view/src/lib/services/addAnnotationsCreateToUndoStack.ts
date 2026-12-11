@@ -50,14 +50,12 @@ export const addAnnotationsCreateToUndoStack = ({
     const entries = created.map((item) => ({ ...item, isDeleted: false }));
 
     const execute = async () => {
+        // Before the first request, because a clear during the undo resets the ID map.
+        const currentIds = entries.map((entry) => annotationIds.resolve(entry.annotationId));
         try {
-            for (const entry of entries) {
+            for (const [index, entry] of entries.entries()) {
                 if (entry.isDeleted) continue;
-                await deleteAnnotation(
-                    annotationIds.resolve(entry.annotationId),
-                    entry.annotationType,
-                    HISTORY_REQUEST
-                );
+                await deleteAnnotation(currentIds[index], entry.annotationType, HISTORY_REQUEST);
                 entry.isDeleted = true;
             }
         } finally {
