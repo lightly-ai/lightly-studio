@@ -83,6 +83,7 @@
         isActive={() => interaction.isActive}
         cuboids={props.cuboids}
         annotationClasses={props.annotationClasses}
+        sourceStyles={props.sourceStyles}
         transforms={props.transforms}
         groundPlaneBounds={interaction.groundPlaneBounds}
         pointBatch={props.batch}
