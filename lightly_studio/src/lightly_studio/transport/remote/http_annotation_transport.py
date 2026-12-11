@@ -11,6 +11,8 @@ import httpx
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationView
 from lightly_studio.models.annotation.annotation_requests import (
     MAX_ANNOTATIONS_PER_REQUEST,
+    AnnotationBatchGetRequest,
+    AnnotationBatchGetResponse,
     AnnotationCreateRequest,
     AnnotationCreateResponse,
     AnnotationDeleteRequest,
@@ -55,8 +57,17 @@ class HttpAnnotationTransport:
         return labels
 
     def get_by_sample_ids(self, sample_ids: Sequence[UUID]) -> list[AnnotationView]:
-        """Get the annotations of samples. Not supported over HTTP yet."""
-        raise NotImplementedError("Getting annotations over HTTP is not supported yet.")
+        """Get the annotations of samples."""
+        annotations: list[AnnotationView] = []
+        unique_ids = list(dict.fromkeys(sample_ids))
+        for batch in batching.batched(items=unique_ids, batch_size=MAX_SAMPLE_IDS_PER_REQUEST):
+            body = http_requests.post(
+                client=self._client,
+                path="/annotations:batchGet",
+                body=AnnotationBatchGetRequest(parent_sample_ids=batch).model_dump(mode="json"),
+            )
+            annotations.extend(AnnotationBatchGetResponse.model_validate(body).annotations)
+        return annotations
 
     def get_by_sample_ids_and_collection(
         self, sample_ids: Sequence[UUID], annotation_collection_id: UUID

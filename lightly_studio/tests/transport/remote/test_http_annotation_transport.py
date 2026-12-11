@@ -45,11 +45,31 @@ class TestHttpAnnotationTransport:
             ["cat"],
         ]
 
-    def test_get_by_sample_ids(self) -> None:
-        transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
+    def test_get_by_sample_ids__in_batches(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        mocker.patch.object(http_annotation_transport, "MAX_SAMPLE_IDS_PER_REQUEST", 1)
+        collection_id = create_collection(session=db_session).collection_id
+        images = [
+            create_image(session=db_session, collection_id=collection_id, file_path_abs=path)
+            for path in ["/a.png", "/b.png"]
+        ]
+        label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+        for image in images:
+            create_annotation(
+                session=db_session,
+                collection_id=collection_id,
+                sample_id=image.sample_id,
+                annotation_label_id=label.annotation_label_id,
+            )
+        image_ids = [image.sample_id for image in images]
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
+        post_spy = mocker.spy(http_requests, "post")
 
-        with pytest.raises(NotImplementedError):
-            transport.get_by_sample_ids(sample_ids=[uuid.uuid4()])
+        annotations = transport.get_by_sample_ids(sample_ids=[*image_ids, image_ids[0]])
+
+        assert [annotation.parent_sample_id for annotation in annotations] == image_ids
+        assert post_spy.call_count == 2
 
     def test_get_by_sample_ids_and_collection(self) -> None:
         transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
