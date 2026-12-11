@@ -79,6 +79,9 @@ def get_videos(session: Session, collection_id: UUID, query: SqlSampleQuery) -> 
 
 def _get_groups(session: Session, collection_id: UUID, query: SqlSampleQuery) -> list[GroupTable]:
     statement = _select(table=GroupTable, collection_id=collection_id)
+    if not query.order_by:
+        # The default order is by creation, as in the GUI.
+        statement = statement.order_by(col(SampleTable.created_at), col(SampleTable.sample_id))
     return _get(session=session, statement=statement, query=query)
 
 

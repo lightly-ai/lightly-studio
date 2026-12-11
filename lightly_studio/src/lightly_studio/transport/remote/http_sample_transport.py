@@ -90,9 +90,13 @@ class HttpSampleTransport:
             path=f"/collections/{collection_id}/samples:query",
             body=request.model_dump(mode="json"),
         )
-        record_class = _RECORD_CLASSES[SampleType(body["sample_type"])]
+        # A server of version 1.6.0 or older sends no sample type and only image pages.
+        sample_type = SampleType(body.get("sample_type", SampleType.IMAGE))
+        record_class = _RECORD_CLASSES[sample_type]
         samples = [record_class.model_validate(sample) for sample in body["samples"]]
-        return SamplePage.model_validate({**body, "samples": samples})
+        return SamplePage.model_validate(
+            {"sample_type": sample_type, "samples": samples, "next_cursor": body.get("next_cursor")}
+        )
 
     def iter_sql_records(
         self,
