@@ -351,3 +351,26 @@ def test_v1_update_polygons__invalid(test_client: TestClient, db_session: Sessio
     assert annotation is not None
     assert annotation.polygon_details is not None
     assert annotation.polygon_details.polygons == [[[0, 0], [4, 0], [4, 4]]]
+
+
+def test_v1_delete_annotation_source(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    annotation = create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_collection_name="predictions",
+    )
+    source_id = annotation.annotation_collection_id
+    url = f"/api/v1/collections/{collection_id}/annotation_sources"
+
+    missing = test_client.post(f"{url}/{MISSING_ID}:delete")
+    deleted = test_client.post(f"{url}/{source_id}:delete")
+
+    assert missing.status_code == HTTP_STATUS_NOT_FOUND
+    assert deleted.status_code == HTTP_STATUS_OK
+    assert deleted.json() == {"deleted_annotation_count": 1}
+    assert collection_resolver.get_by_id(session=db_session, collection_id=source_id) is None
