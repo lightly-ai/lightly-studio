@@ -241,9 +241,13 @@ def test_v1_read_group_component(test_client: TestClient, db_session: Session) -
     )
     url = f"/api/v1/samples/{group_id}/component"
 
-    front = test_client.get(url, params={"key": "front"}).json()
-    back = test_client.get(url, params={"key": "back"}).json()
+    front_response = test_client.get(url, params={"key": "front"})
+    back_response = test_client.get(url, params={"key": "back"})
 
+    assert front_response.status_code == HTTP_STATUS_OK
+    assert back_response.status_code == HTTP_STATUS_OK
+    front = front_response.json()
+    back = back_response.json()
     assert (front["sample_type"], front["sample"]["file_name"]) == ("image", "front.png")
     assert back == {"sample_type": "image", "sample": None}
 
