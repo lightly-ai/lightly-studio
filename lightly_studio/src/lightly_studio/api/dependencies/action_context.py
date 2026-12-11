@@ -18,8 +18,9 @@ async def set_action_context(request: Request, identity: IdentityDep) -> None:
     The function is async on purpose. FastAPI runs a sync dependency in a copy of the request
     context, so a context variable that it sets is lost before the endpoint runs.
 
-    The source is `api` for the public API under `/api/v1/`, and `ui` for the other routes. A
-    client can only change it to `sdk`, with the `X-Action-Source` header.
+    The source is `api` for the public API under `/api/v1/`, and `ui` for the other routes. An
+    SDK client of the public API marks its requests as `sdk` with the `X-Action-Source: sdk`
+    header. The client sets the header, so the server cannot check it.
     """
     action_context.set_action_context(
         context=ActionContext(
@@ -30,8 +31,10 @@ async def set_action_context(request: Request, identity: IdentityDep) -> None:
 
 
 def _get_source(request: Request) -> ChangeSource:
-    if request.headers.get(_SOURCE_HEADER) == ChangeSource.SDK.value:
+    # Behind a proxy, the URL path starts with the root path of the app, for example `/studio`.
+    path = request.url.path.removeprefix(request.scope.get("root_path", ""))
+    if not path.startswith(_PUBLIC_API_PREFIX):
+        return ChangeSource.UI
+    if request.headers.get(_SOURCE_HEADER, "").lower() == ChangeSource.SDK.value:
         return ChangeSource.SDK
-    if request.url.path.startswith(_PUBLIC_API_PREFIX):
-        return ChangeSource.API
-    return ChangeSource.UI
+    return ChangeSource.API
