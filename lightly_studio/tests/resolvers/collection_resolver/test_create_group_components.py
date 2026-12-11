@@ -98,3 +98,9 @@ def test_create_group_components__duplicate_component_names(db_session: Session)
             parent_collection_id=group.collection_id,
             components=[("comp", SampleType.IMAGE), ("comp", SampleType.VIDEO)],
         )
+    assert (
+        collection_resolver.get_all_by_parent(
+            session=db_session, parent_collection_id=group.collection_id, name=None
+        )
+        == []
+    )
