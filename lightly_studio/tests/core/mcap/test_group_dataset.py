@@ -71,7 +71,8 @@ class TestMcapGroupDataset:
         connect_transport: Callable[[], None],
     ) -> None:
         created = _create_mcap_group_dataset()
-        for channel_id in [1, 2]:
+        # The MCAP fields decrease with creation, so a sort by them gives [1, 2]
+        for channel_id in [2, 1]:
             created.add_group_sample(
                 components={
                     "front": CreateMcap(
@@ -92,7 +93,7 @@ class TestMcapGroupDataset:
             channel_ids.append(front.channel_id)
 
         # The groups are in order of creation.
-        assert channel_ids == [1, 2]
+        assert channel_ids == [2, 1]
 
     def test_get_component__unknown_name(
         self,
