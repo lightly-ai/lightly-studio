@@ -58,3 +58,7 @@ class ForbiddenError(Exception):
 
 class SamplingFilterError(ValueError):
     """Sampling does not support this collection or filter type."""
+
+
+class SampleFieldError(ValueError):
+    """A sample type cannot set a field. It is a ValueError, so the routes give status 400."""
