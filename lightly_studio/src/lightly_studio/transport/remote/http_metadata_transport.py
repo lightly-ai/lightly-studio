@@ -13,6 +13,8 @@ import httpx
 from lightly_studio.metadata import complex_metadata, metadata_arrow
 from lightly_studio.models import metadata
 from lightly_studio.models.sample_query import (
+    MetadataBatchGetRequest,
+    MetadataBatchGetResponse,
     MetadataQueryBody,
     MetadataRecord,
     MetadataUpdateRequest,
@@ -36,8 +38,26 @@ class HttpMetadataTransport:
         self._client = client
 
     def get(self, sample_ids: Sequence[UUID]) -> dict[UUID, dict[str, Any]]:
-        """Get the metadata of samples. Not supported over HTTP yet."""
-        raise NotImplementedError("Getting metadata over HTTP is not supported yet.")
+        """Get the metadata of samples, in the order of `sample_ids`.
+
+        A sample without metadata is not in the result. NaN and infinity come back as None.
+        """
+        metadata: dict[UUID, dict[str, Any]] = {}
+        for batch in batching.batched(items=sample_ids, batch_size=MAX_SAMPLE_IDS_PER_REQUEST):
+            body = http_requests.post(
+                client=self._client,
+                path="/samples:batchGetMetadata",
+                body=MetadataBatchGetRequest(sample_ids=batch).model_dump(mode="json"),
+            )
+            records = MetadataBatchGetResponse.model_validate(body).metadata
+            metadata.update(
+                {
+                    sample_id: records[sample_id].to_values()
+                    for sample_id in batch
+                    if sample_id in records
+                }
+            )
+        return metadata
 
     def query(
         self, collection_id: UUID, request: SampleQueryRequest, limit: int | None

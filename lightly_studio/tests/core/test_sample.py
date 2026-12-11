@@ -454,6 +454,7 @@ class TestSampleMetadata:
             sample_metadata=[(SAMPLE_ID, {"weather": "cloudy"})]
         )
 
+    @pytest.mark.usefixtures("both_transports")
     def test_getitem__read_in_batch(self, persistent_session: Session) -> None:
         collection = create_collection(session=persistent_session)
         image = create_image(session=persistent_session, collection_id=collection.collection_id)
