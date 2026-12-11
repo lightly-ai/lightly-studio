@@ -47,7 +47,7 @@ class LocalSampleTransport:
         return component.sample
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
-        """Get one page of the image samples of a collection that match a request."""
+        """Get one page of the image or group samples of a collection that match a request."""
         return sample_query_service.query_samples(
             session=db_manager.persistent_session(), collection_id=collection_id, request=request
         )

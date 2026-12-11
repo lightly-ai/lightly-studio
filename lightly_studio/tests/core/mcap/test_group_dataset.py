@@ -64,6 +64,35 @@ class TestMcapGroupDataset:
             None,
         )
 
+    @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+    def test_iter__transport(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        connect_transport: Callable[[], None],
+    ) -> None:
+        created = _create_mcap_group_dataset()
+        for channel_id in [1, 2]:
+            created.add_group_sample(
+                components={
+                    "front": CreateMcap(
+                        channel_id=channel_id,
+                        log_time_ns=channel_id,
+                        capture_timestamp_ns=channel_id,
+                    )
+                }
+            )
+        connect_transport()
+        group_dataset = McapGroupDataset.load(name="perception_groups")
+
+        channel_ids = []
+        for group_sample in group_dataset:
+            front = group_sample["front"]
+            assert isinstance(front, McapSample)
+            assert group_sample["pcl_front"] is None
+            channel_ids.append(front.channel_id)
+
+        assert sorted(channel_ids) == [1, 2]
+
     def test_get_component__unknown_name(
         self,
         patch_collection: None,  # noqa: ARG002

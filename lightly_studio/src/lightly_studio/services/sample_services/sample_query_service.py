@@ -1,8 +1,9 @@
 """Query the samples of a collection.
 
-The pages of image samples use keyset paging for sorts on sample fields. Sorts on metadata or on
-evaluation metrics use offset paging, because their values can be NULL or of mixed types. With
-offset paging, a page can skip or repeat samples if samples change between the requests.
+The pages of image and group samples use keyset paging for sorts on sample fields. Sorts on
+metadata or on evaluation metrics use offset paging, because their values can be NULL or of mixed
+types. With offset paging, a page can skip or repeat samples if samples change between the
+requests.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from lightly_studio.errors import QueryExprError
 from lightly_studio.models.annotation.annotation_base import AnnotationView
 from lightly_studio.models.caption import CaptionView
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.group import GroupTable
 from lightly_studio.models.image import ImageTable
 from lightly_studio.models.query_expr import (
     ANNOTATION_TABLES,
@@ -36,9 +38,12 @@ from lightly_studio.models.query_expr import (
 )
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.sample_query import (
+    AnySampleRecord,
     EvaluationMetricSortKey,
+    GroupSampleRecord,
     ImageSampleRecord,
     MetadataRecord,
+    RecordSampleType,
     SampleInclude,
     SamplePage,
     SampleQueryRequest,
@@ -55,11 +60,11 @@ from lightly_studio.resolvers import (
 )
 from lightly_studio.services.sample_services import sample_query_cursor
 
-_SORT_FIELDS = {"file_name", "file_path_abs", "created_at", "width", "height"}
 _DEFAULT_SORT_KEY = SortKey(field=FieldRef(table="image", name="created_at"))
 _DEFAULT_VIDEO_SORT_KEY = SortKey(field=FieldRef(table="video", name="created_at"))
 _IncludeLoader = Callable[[Session, Sequence[UUID]], Mapping[UUID, object]]
-_Table = TypeVar("_Table", bound=ImageTable | VideoTable | VideoFrameTable)
+_Table = TypeVar("_Table", bound=ImageTable | VideoTable | VideoFrameTable | GroupTable)
+_PagedTable = TypeVar("_PagedTable", bound=ImageTable | GroupTable)
 _TABLES: dict[SampleType, type[ImageTable | VideoTable | VideoFrameTable]] = {
     SampleType.IMAGE: ImageTable,
     SampleType.VIDEO: VideoTable,
@@ -76,44 +81,95 @@ _RELATED_TABLES: Mapping[str, frozenset[str]] = {"video_frame": frozenset({"pare
 
 
 @dataclass(frozen=True)
+class _PagedSampleType:
+    """A sample type that `query_samples` supports.
+
+    Attributes:
+        sample_type: The sample type.
+        table: The table of the samples.
+        record_class: The record class of the samples.
+        sort_fields: The fields of `table` that keyset paging can sort by.
+        default_sort: The sort of a request without sort keys. The sample ID breaks ties.
+    """
+
+    sample_type: RecordSampleType
+    table: type[ImageTable | GroupTable]
+    record_class: type[ImageSampleRecord | GroupSampleRecord]
+    sort_fields: frozenset[str]
+    default_sort: tuple[SortKey, ...]
+
+
+_IMAGE_PAGED_TYPE = _PagedSampleType(
+    sample_type=SampleType.IMAGE,
+    table=ImageTable,
+    record_class=ImageSampleRecord,
+    sort_fields=frozenset({"file_name", "file_path_abs", "created_at", "width", "height"}),
+    default_sort=(_DEFAULT_SORT_KEY,),
+)
+# A group has no fields to sort by, so the sample ID sorts the groups.
+_GROUP_PAGED_TYPE = _PagedSampleType(
+    sample_type=SampleType.GROUP,
+    table=GroupTable,
+    record_class=GroupSampleRecord,
+    sort_fields=frozenset(),
+    default_sort=(),
+)
+_PAGED_TYPES: dict[SampleType, _PagedSampleType] = {
+    paged.sample_type: paged for paged in (_IMAGE_PAGED_TYPE, _GROUP_PAGED_TYPE)
+}
+
+
+@dataclass(frozen=True)
 class _SortColumn:
+    table: type[ImageTable | GroupTable]
     name: str
     ascending: bool
     parse: Callable[[Any], Any]
 
     @property
     def column(self) -> Any:
-        return col(getattr(ImageTable, self.name))
+        return col(getattr(self.table, self.name))
 
 
 def query_samples(session: Session, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
-    """Get one page of the image samples of a collection that match a request.
+    """Get one page of the image or group samples of a collection that match a request.
 
     Raises:
-        ValueError: If the cursor is not valid.
+        ValueError: If the collection does not exist, its samples are not images or groups, or
+            the cursor is not valid.
         QueryExprError: If the filter or the sort uses an unknown field.
     """
+    paged = _get_paged_sample_type(session=session, collection_id=collection_id)
     hash_ = sample_query_cursor.query_hash(collection_id=collection_id, request=request)
     query = _filtered_query(
-        table=ImageTable, sample_type=SampleType.IMAGE, collection_id=collection_id, request=request
-    )
+        table=paged.table,
+        sample_type=paged.sample_type,
+        collection_id=collection_id,
+        request=request,
+    ).options(orm.contains_eager(paged.table.sample))
     if any(_needs_offset_paging(key=key) for key in request.sort):
         page, next_cursor = _offset_page(
-            session=session, query=query, request=request, query_hash=hash_
+            session=session, query=query, paged=paged, request=request, query_hash=hash_
         )
     else:
         page, next_cursor = _keyset_page(
-            session=session, query=query, request=request, query_hash=hash_
+            session=session, query=query, paged=paged, request=request, query_hash=hash_
         )
-    sample_ids = [image.sample_id for image in page]
+    sample_ids = [row.sample_id for row in page]
     included = get_included_fields(session=session, sample_ids=sample_ids, include=request.include)
-    records = [
-        ImageSampleRecord(
-            **image.model_dump(), collection_id=collection_id, **included[image.sample_id]
+    records: list[AnySampleRecord] = [
+        paged.record_class.model_validate(
+            {
+                # The row fields come after the sample fields, so that an image keeps its own
+                # creation times.
+                **row.sample.model_dump(include={"collection_id", "created_at", "updated_at"}),
+                **row.model_dump(),
+                **included[row.sample_id],
+            }
         )
-        for image in page
+        for row in page
     ]
-    return SamplePage(samples=records, next_cursor=next_cursor)
+    return SamplePage(sample_type=paged.sample_type, samples=records, next_cursor=next_cursor)
 
 
 def get_sample_ids(
@@ -187,22 +243,30 @@ def get_included_fields(
     return fields
 
 
+def _get_paged_sample_type(session: Session, collection_id: UUID) -> _PagedSampleType:
+    collection = collection_resolver.get_by_id(session=session, collection_id=collection_id)
+    if collection is None or collection.sample_type not in _PAGED_TYPES:
+        raise ValueError(f"Collection {collection_id} is not an image or group collection.")
+    return _PAGED_TYPES[collection.sample_type]
+
+
 def _keyset_page(
     session: Session,
-    query: SelectOfScalar[ImageTable],
+    query: SelectOfScalar[_PagedTable],
+    paged: _PagedSampleType,
     request: SampleQueryRequest,
     query_hash: str,
-) -> tuple[Sequence[ImageTable], str | None]:
-    sort_columns = _sort_columns(sort=request.sort)
+) -> tuple[Sequence[_PagedTable], str | None]:
+    sort_columns = _sort_columns(sort=request.sort, paged=paged)
     if request.cursor is not None:
         after = sample_query_cursor.decode(cursor=request.cursor, query_hash=query_hash)
         query = query.where(_after(sort_columns=sort_columns, values=after))
     query = query.order_by(*(c.column if c.ascending else c.column.desc() for c in sort_columns))
     offset = request.offset if request.cursor is None else 0
-    images = session.exec(query.offset(offset).limit(request.limit + 1)).all()
-    page = images[: request.limit]
+    rows = session.exec(query.offset(offset).limit(request.limit + 1)).all()
+    page = rows[: request.limit]
     next_cursor = None
-    if len(images) > request.limit:
+    if len(rows) > request.limit:
         after = [getattr(page[-1], c.name) for c in sort_columns]
         next_cursor = sample_query_cursor.encode(query_hash=query_hash, after=after)
     return page, next_cursor
@@ -210,21 +274,22 @@ def _keyset_page(
 
 def _offset_page(
     session: Session,
-    query: SelectOfScalar[ImageTable],
+    query: SelectOfScalar[_PagedTable],
+    paged: _PagedSampleType,
     request: SampleQueryRequest,
     query_hash: str,
-) -> tuple[Sequence[ImageTable], str | None]:
+) -> tuple[Sequence[_PagedTable], str | None]:
     offset = request.offset
     if request.cursor is not None:
         offset = sample_query_cursor.decode_offset(cursor=request.cursor, query_hash=query_hash)
     for key in request.sort:
-        query = _to_order_by(key=key, table="image").apply(query=query)
+        query = _to_order_by(key=key, table=paged.sample_type.value).apply(query=query)
     # The sample ID breaks ties, as in the SQL path of the dataset query.
     query = query.order_by(col(SampleTable.sample_id))
-    images = session.exec(query.offset(offset).limit(request.limit + 1)).all()
-    page = images[: request.limit]
+    rows = session.exec(query.offset(offset).limit(request.limit + 1)).all()
+    page = rows[: request.limit]
     next_cursor = None
-    if len(images) > request.limit:
+    if len(rows) > request.limit:
         next_offset = offset + len(page)
         next_cursor = sample_query_cursor.encode_offset(query_hash=query_hash, offset=next_offset)
     return page, next_cursor
@@ -299,24 +364,33 @@ def _check_filter_fields(value: object, table: str) -> None:
             _check_filter_fields(value=child, table=table)
 
 
-def _sort_columns(sort: Sequence[SortKey | EvaluationMetricSortKey]) -> list[_SortColumn]:
-    keys = sort or [_DEFAULT_SORT_KEY]
+def _sort_columns(
+    sort: Sequence[SortKey | EvaluationMetricSortKey], paged: _PagedSampleType
+) -> list[_SortColumn]:
+    keys = sort or paged.default_sort
     columns = []
     for key in keys:
-        field = _keyset_sort_field(key=key)
+        field = _keyset_sort_field(key=key, paged=paged)
         parse = _CURSOR_PARSERS[field.name]
         ascending = key.direction == SortDirection.asc
-        columns.append(_SortColumn(name=field.name, ascending=ascending, parse=parse))
+        columns.append(
+            _SortColumn(table=paged.table, name=field.name, ascending=ascending, parse=parse)
+        )
     # The sample ID breaks ties, so the order is total and no sample is skipped.
-    columns.append(_SortColumn(name="sample_id", ascending=True, parse=_parse_uuid))
+    columns.append(
+        _SortColumn(table=paged.table, name="sample_id", ascending=True, parse=_parse_uuid)
+    )
     return columns
 
 
-def _keyset_sort_field(key: SortKey | EvaluationMetricSortKey) -> FieldRef:
+def _keyset_sort_field(key: SortKey | EvaluationMetricSortKey, paged: _PagedSampleType) -> FieldRef:
     """Get the field of a sort key that keyset paging can use."""
     if isinstance(key, EvaluationMetricSortKey):
         raise QueryExprError("Keyset paging cannot sort by an evaluation metric.")
-    if key.field.table != "image" or key.field.name not in _SORT_FIELDS:
+    is_sort_field = (
+        key.field.table == paged.sample_type.value and key.field.name in paged.sort_fields
+    )
+    if not is_sort_field:
         raise QueryExprError(f"Unknown sort field: {key.field.table}.{key.field.name}")
     return key.field
 
