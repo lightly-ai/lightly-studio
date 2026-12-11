@@ -1,19 +1,40 @@
-"""v1 routes to read collections."""
+"""v1 routes to create and read collections."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from sqlmodel import Session
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
-from lightly_studio.models.collection import CollectionTable, CollectionWithoutChildrenView
+from lightly_studio.models.collection import (
+    CollectionCreate,
+    CollectionTable,
+    CollectionWithoutChildrenView,
+)
 from lightly_studio.resolvers import collection_resolver, sample_resolver
 
 collections_router = APIRouter()
+
+
+@collections_router.post(
+    "/collections",
+    status_code=HTTP_STATUS_CREATED,
+    response_model=CollectionWithoutChildrenView,
+    dependencies=[Depends(authorization.require(action=Action.COLLECTION_CREATE))],
+)
+def v1_create_collection(session: SessionDep, collection: CollectionCreate) -> CollectionTable:
+    """Create a collection. A collection without a parent also creates a dataset.
+
+    A name that exists under the same parent or a parent that does not exist gives status 400.
+    """
+    return collection_resolver.create(session=session, collection=collection)
 
 
 @collections_router.get("/collections", response_model=list[CollectionWithoutChildrenView])

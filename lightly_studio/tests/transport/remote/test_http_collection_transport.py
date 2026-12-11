@@ -13,11 +13,29 @@ from tests.helpers_resolvers import create_collection
 
 
 class TestHttpCollectionTransport:
-    def test_create(self, test_client: TestClient) -> None:
+    def test_create(self, test_client: TestClient, db_session: Session) -> None:
+        root = create_collection(session=db_session, collection_name="root")
         transport: CollectionTransport = HttpCollectionTransport(client=test_client)
 
-        with pytest.raises(NotImplementedError):
-            transport.create(collection=CollectionCreate(name="a", sample_type=SampleType.IMAGE))
+        created = transport.create(
+            collection=CollectionCreate(
+                name="child", sample_type=SampleType.VIDEO, parent_collection_id=root.collection_id
+            )
+        )
+
+        assert (created.name, created.sample_type) == ("child", SampleType.VIDEO)
+        assert (created.parent_collection_id, created.dataset_id) == (
+            root.collection_id,
+            root.dataset_id,
+        )
+        assert transport.get_by_id(collection_id=created.collection_id) == created
+
+    def test_create__duplicate_name(self, test_client: TestClient, db_session: Session) -> None:
+        create_collection(session=db_session, collection_name="root")
+        transport: CollectionTransport = HttpCollectionTransport(client=test_client)
+
+        with pytest.raises(ValueError, match="A dataset named 'root' already exists"):
+            transport.create(collection=CollectionCreate(name="root", sample_type=SampleType.IMAGE))
 
     def test_get_by_id(self, test_client: TestClient, db_session: Session) -> None:
         collection = create_collection(session=db_session, collection_name="root")

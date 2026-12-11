@@ -6,8 +6,71 @@ from uuid import UUID
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
-from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND, HTTP_STATUS_OK
+from lightly_studio.api.routes.api.status import (
+    HTTP_STATUS_BAD_REQUEST,
+    HTTP_STATUS_CREATED,
+    HTTP_STATUS_NOT_FOUND,
+    HTTP_STATUS_OK,
+)
+from lightly_studio.models.collection import SampleType
+from lightly_studio.resolvers import collection_resolver
 from tests.helpers_resolvers import create_collection
+
+
+def test_v1_create_collection(test_client: TestClient, db_session: Session) -> None:
+    response = test_client.post(
+        "/api/v1/collections", json={"name": "root", "sample_type": "video"}
+    )
+
+    assert response.status_code == HTTP_STATUS_CREATED
+    body = response.json()
+    collection = collection_resolver.get_by_id(
+        session=db_session, collection_id=UUID(body["collection_id"])
+    )
+    assert collection is not None
+    assert (collection.name, collection.sample_type) == ("root", SampleType.VIDEO)
+    assert (body["name"], body["parent_collection_id"]) == ("root", None)
+
+
+def test_v1_create_collection__child(test_client: TestClient, db_session: Session) -> None:
+    root = create_collection(session=db_session, collection_name="root")
+
+    response = test_client.post(
+        "/api/v1/collections",
+        json={
+            "name": "child",
+            "sample_type": "image",
+            "parent_collection_id": str(root.collection_id),
+        },
+    )
+
+    assert response.status_code == HTTP_STATUS_CREATED
+    body = response.json()
+    assert body["parent_collection_id"] == str(root.collection_id)
+    assert body["dataset_id"] == str(root.dataset_id)
+
+
+def test_v1_create_collection__duplicate_name(test_client: TestClient, db_session: Session) -> None:
+    create_collection(session=db_session, collection_name="root")
+
+    response = test_client.post(
+        "/api/v1/collections", json={"name": "root", "sample_type": "image"}
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert "A dataset named 'root' already exists." in response.json()["error"]
+
+
+def test_v1_create_collection__unknown_parent(test_client: TestClient) -> None:
+    parent_id = UUID("00000000-0000-0000-0000-000000000001")
+
+    response = test_client.post(
+        "/api/v1/collections",
+        json={"name": "child", "sample_type": "image", "parent_collection_id": str(parent_id)},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": f"Parent collection with id {parent_id} not found."}
 
 
 def test_v1_read_collections(test_client: TestClient, db_session: Session) -> None:
