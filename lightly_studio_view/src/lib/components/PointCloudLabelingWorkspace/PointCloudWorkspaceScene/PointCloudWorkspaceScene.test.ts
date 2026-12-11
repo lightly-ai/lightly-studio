@@ -38,6 +38,7 @@ const defaultProps: Props = {
     onSeekEnd: vi.fn(),
     annotationClasses: [],
     annotationSources: [],
+    sourceStyles: {},
     cuboidTarget: { targetSource: null, blockedReason: null, needsPick: false },
     transforms: createCuboidTransformState({ onTransform: async () => true }),
     isCuboidHidden: () => false,

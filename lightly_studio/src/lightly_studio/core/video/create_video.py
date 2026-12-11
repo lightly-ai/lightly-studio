@@ -24,6 +24,9 @@ class CreateVideo(CreateSample):
     num_decode_threads: int | None = None
     """The number of threads to use for decoding the video."""
 
+    use_hardware_decoder: bool = True
+    """Use hardware decoding when indexing frames, if available."""
+
     def create_in_collection(self, session: Session, collection_id: UUID) -> UUID:
         """Create a video sample in the specified collection.
 
@@ -44,6 +47,7 @@ class CreateVideo(CreateSample):
             video_channel=self.video_channel,
             num_decode_threads=self.num_decode_threads,
             show_progress=False,
+            use_hardware_decoder=self.use_hardware_decoder,
         )
         if len(video_path_to_id) != 1:
             raise ValueError("Failed to create video sample.")

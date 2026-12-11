@@ -89,7 +89,10 @@ def get_source(path: PathLike) -> IngestSource:
 
 
 def track_samples_ingested(
-    source: IngestSource, sample_type: SampleType, ingest_format: IngestFormat
+    source: IngestSource,
+    sample_type: SampleType,
+    ingest_format: IngestFormat,
+    use_hardware_decoder: bool | None = None,
 ) -> None:
     """Report a finished ingest. Never raises.
 
@@ -97,24 +100,15 @@ def track_samples_ingested(
         source: Source of the data, from `get_source`.
         sample_type: Type of the ingested samples.
         ingest_format: Format the ingest method reads.
+        use_hardware_decoder: Whether video ingestion requested hardware decoding.
     """
-    tracking.track(
-        event=tracking.SAMPLES_INGESTED,
-        properties=_to_properties(
-            source=source, sample_type=sample_type, ingest_format=ingest_format
-        ),
-    )
-
-
-def _to_properties(
-    source: IngestSource, sample_type: SampleType, ingest_format: IngestFormat
-) -> dict[str, str]:
-    """Convert the event values to the strings PostHog receives."""
-    properties = {
+    properties: dict[str, object] = {
         "source": source.kind.value,
         "sample_type": sample_type.value,
         "format": ingest_format.value,
     }
     if source.protocol is not None:
         properties["protocol"] = source.protocol
-    return properties
+    if use_hardware_decoder is not None:
+        properties["use_hardware_decoder"] = use_hardware_decoder
+    tracking.track(event=tracking.SAMPLES_INGESTED, properties=properties)

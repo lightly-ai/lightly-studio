@@ -33,6 +33,7 @@ from lightly_studio.resolvers.video_resolver.video_filter import VideoFilter
 from lightly_studio.sampling import sampling_via_db
 from lightly_studio.sampling.sampling_config import EmbeddingDiversityStrategy
 from lightly_studio.sampling.sampling_via_db import SamplingResult
+from lightly_studio.services import sampling_metadata
 from tests import helpers_resolvers
 from tests.helpers_resolvers import ImageStub
 from tests.resolvers.video import helpers as video_helpers
@@ -111,21 +112,59 @@ def test_create_combination_sampling__preselected_tag(
         sample_ids=sample_ids[:2],
     )
 
-    response = test_client.post(
-        f"/api/collections/{collection_id}/sampling",
-        json=_sampling_request_data(
-            n_samples_to_select=3,
-            sampling_result_tag_name="growing_batch",
-            preselected_tag_id=preselected_tag.tag_id,
-        ),
+    request = _sampling_request_data(
+        n_samples_to_select=3,
+        sampling_result_tag_name="growing_batch",
+        preselected_tag_id=preselected_tag.tag_id,
     )
+    url = f"/api/collections/{collection_id}/sampling"
+    conflict = test_client.post(url, json={**request, "require_new_tag": True})
+    assert conflict.status_code == 400
+    assert set(
+        tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=preselected_tag.tag_id)
+    ) == set(sample_ids[:2])
 
+    response = test_client.post(url, json=request)
     assert response.status_code == 200
     result_ids = tag_resolver.get_sample_ids_by_tag_id(
         session=db_session, tag_id=preselected_tag.tag_id
     )
     assert len(result_ids) == 5
     assert set(sample_ids[:2]).issubset(result_ids)
+
+
+def test_create_sampling__replacement_tag_after_api_validation(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture
+) -> None:
+    collection_id, _ = helpers_sampling.create_images_with_embeddings(
+        session=db_session, embeddings_per_image=[{"test_embedding_model": [0.0]}]
+    )
+    original = helpers_resolvers.create_tag(
+        session=db_session, collection_id=collection_id, tag_name="batch"
+    )
+    original_id = original.tag_id
+
+    def replace_tag(session: Session, **_kwargs: object) -> None:
+        tag_resolver.rename(session=session, tag_id=original_id, new_name="renamed")
+        helpers_resolvers.create_tag(session=session, collection_id=collection_id, tag_name="batch")
+
+    mocker.patch.object(sampling_metadata, "compute_metadata", replace_tag)
+    response = test_client.post(
+        f"/api/collections/{collection_id}/sampling",
+        json=_sampling_request_data(
+            n_samples_to_select=1, sampling_result_tag_name="batch", preselected_tag_id=original_id
+        ),
+    )
+
+    assert response.status_code == 400
+    assert "already exists" in response.json()["error"]
+    replacement = tag_resolver.get_by_name(
+        session=db_session, collection_id=collection_id, tag_name="batch"
+    )
+    assert replacement is not None
+    assert (
+        tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=replacement.tag_id) == []
+    )
 
 
 def test_create_combination_sampling__preselected_samples_outside_filter(
@@ -392,6 +431,30 @@ def test_preview_deduplication_uses_distance(test_client: TestClient, db_session
         selected = [UUID(value) for value in response.json()]
         assert len(selected) == expected_count
         assert set(selected).issubset(candidates)
+
+
+@pytest.mark.parametrize("preview", [True, False])
+def test_sampling_typicality_requires_two_embeddings(
+    test_client: TestClient, db_session: Session, preview: bool
+) -> None:
+    collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
+        session=db_session, n_samples=1, embedding_model_names=["test_embedding_model"]
+    )
+    endpoint = f"/api/collections/{collection_id}/sampling"
+    response = test_client.post(
+        endpoint + "/preview" if preview else endpoint,
+        json={
+            "n_samples_to_select": 1,
+            "strategies": [{"strategy_name": "weights", "metadata_key": "typicality"}],
+            "metadata_computations": [{"kind": "typicality", "metadata_name": "typicality"}],
+            **({} if preview else {"sampling_result_tag_name": "outliers"}),
+        },
+    )
+    assert response.status_code == 400
+    assert "at least two embeddings" in response.json()["error"]
+    assert (
+        tag_resolver.get_all_by_collection_id(session=db_session, collection_id=collection_id) == []
+    )
 
 
 @pytest.mark.parametrize("fail_selection", [False, True])

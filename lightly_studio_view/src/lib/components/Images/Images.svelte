@@ -14,7 +14,7 @@
     import { useSettings } from '$lib/hooks/useSettings';
     import { useSelectedAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
     import { useTags } from '$lib/hooks/useTags/useTags';
-    import { routeHelpers } from '$lib/routes';
+    import { openImageDetails } from '$lib/utils/openDetails';
     import { onMount } from 'svelte';
     import type { Readable } from 'svelte/store';
     import {
@@ -24,7 +24,6 @@
     import { useScrollRestoration } from '$lib/hooks/useScrollRestoration/useScrollRestoration';
     import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
     import type { ImageView } from '$lib/api/lightly_studio_local';
-    import { goto } from '$app/navigation';
     import { isEqual } from 'lodash-es';
     import { mergeExternalFilters, paramsWithoutExternalFilters } from './syncFilterParams';
     import { getImagesFilterHash } from './getImagesFilterHash';
@@ -237,15 +236,12 @@
 
     function handleOnDoubleClick(sampleId: string) {
         if (datasetId && collectionType) {
-            useOnboarding().dispatchOpeningSample(collection_id);
-            goto(
-                routeHelpers.toSample({
-                    sampleId,
-                    datasetId,
-                    collectionType,
-                    collectionId: collection_id
-                })
-            );
+            openImageDetails({
+                sampleId,
+                datasetId,
+                collectionType,
+                collectionId: collection_id
+            });
         }
     }
 
