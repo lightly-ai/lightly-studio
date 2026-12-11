@@ -97,17 +97,18 @@ def test_v1_read_mcap_components(test_client: TestClient, db_session: Session) -
         parent_collection_id=group.collection_id,
         components=[("front", SampleType.MCAP), ("pcl_front", SampleType.MCAP)],
     )
+    # Reverse insertion order, so that the response must follow the group component order.
+    mcap_group_component_definition_resolver.create(
+        session=db_session,
+        collection_id=components["pcl_front"].collection_id,
+        mcap_data_type=McapDataType.POINT_CLOUD,
+    )
     mcap_group_component_definition_resolver.create(
         session=db_session,
         collection_id=components["front"].collection_id,
         mcap_data_type=McapDataType.VIDEO_FRAME,
         channel_id=7,
         frame_id="cam_front",
-    )
-    mcap_group_component_definition_resolver.create(
-        session=db_session,
-        collection_id=components["pcl_front"].collection_id,
-        mcap_data_type=McapDataType.POINT_CLOUD,
     )
 
     response = test_client.get(f"/api/v1/collections/{group.collection_id}/mcap_components")
