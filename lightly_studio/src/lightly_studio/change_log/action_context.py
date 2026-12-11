@@ -39,7 +39,7 @@ class ActionContext:
     """
 
     source: ChangeSource
-    actor_user_id: UUID | None = None
+    actor_user_id: UUID | None
 
 
 # No default: a write path that forgets to set the context must fail, not save a wrong source.
