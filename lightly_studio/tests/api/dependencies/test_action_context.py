@@ -21,11 +21,11 @@ def app() -> FastAPI:
     @router.get("/context")
     @router.get("/v1/context")
     def _get_context() -> dict[str, str | None]:
-        context = change_log_action_context.current_action_context()
-        return {
-            "source": context.source.value,
-            "actor_user_id": str(context.actor_user_id) if context.actor_user_id else None,
-        }
+        return _context_json()
+
+    @router.get("/async/context")
+    async def _get_context_async() -> dict[str, str | None]:
+        return _context_json()
 
     app = FastAPI()
     app.include_router(router)
@@ -53,10 +53,34 @@ def test_set_action_context__sdk_header(app: FastAPI) -> None:
     assert response.json()["source"] == "sdk"
 
 
+def test_set_action_context__sdk_header_any_case(app: FastAPI) -> None:
+    response = TestClient(app).get("/api/v1/context", headers={"X-Action-Source": "SDK"})
+
+    assert response.json()["source"] == "sdk"
+
+
+def test_set_action_context__sdk_header_outside_public_api_is_ignored(app: FastAPI) -> None:
+    response = TestClient(app).get("/api/context", headers={"X-Action-Source": "sdk"})
+
+    assert response.json()["source"] == "ui"
+
+
 def test_set_action_context__other_source_header_is_ignored(app: FastAPI) -> None:
     response = TestClient(app).get("/api/context", headers={"X-Action-Source": "operator"})
 
     assert response.json()["source"] == "ui"
+
+
+def test_set_action_context__async_endpoint(app: FastAPI) -> None:
+    response = TestClient(app).get("/api/async/context")
+
+    assert response.json()["source"] == "ui"
+
+
+def test_set_action_context__root_path(app: FastAPI) -> None:
+    response = TestClient(app, root_path="/studio").get("/studio/api/v1/context")
+
+    assert response.json()["source"] == "api"
 
 
 def test_set_action_context__replaced_identity(app: FastAPI) -> None:
@@ -67,3 +91,11 @@ def test_set_action_context__replaced_identity(app: FastAPI) -> None:
     response = TestClient(app).get("/api/context")
 
     assert response.json()["actor_user_id"] == str(_USER_ID)
+
+
+def _context_json() -> dict[str, str | None]:
+    context = change_log_action_context.current_action_context()
+    return {
+        "source": context.source.value,
+        "actor_user_id": str(context.actor_user_id) if context.actor_user_id else None,
+    }
