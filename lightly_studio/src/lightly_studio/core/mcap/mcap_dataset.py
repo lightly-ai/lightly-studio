@@ -301,7 +301,7 @@ class McapDataset:
                 tick of the sequence is skipped, and the annotations are kept.
 
         Raises:
-            NotImplementedError: If the active transport is remote.
+            NotImplementedError: If the Python client uses a remote transport.
         """
         remote_storage.configure_connections(paths=[str(path)])
         folder_labels.add_labels_from_folder(
@@ -344,7 +344,7 @@ class McapDataset:
             ValueError: If the dataset has no annotation source of that name.
             ExportError: If a destination file exists, two sequences map to the same file
                 name, or no `target_frame_id` is given and the recordings share no frame.
-            NotImplementedError: If the active transport is remote.
+            NotImplementedError: If the Python client uses a remote transport.
 
         Example:
             ```python
@@ -385,7 +385,7 @@ class McapDataset:
             The sequences, ordered by the time they were created at.
 
         Raises:
-            NotImplementedError: If the active transport is remote.
+            NotImplementedError: If the Python client uses a remote transport.
         """
         session = local_session.persistent_session(feature="Getting MCAP sequences")
         views = mcap_group_sequence_resolver.get_all_by_collection_id(
@@ -411,7 +411,7 @@ class McapDataset:
 
         Raises:
             ValueError: If no recording of that ID exists.
-            NotImplementedError: If the active transport is remote.
+            NotImplementedError: If the Python client uses a remote transport.
         """
         session = local_session.persistent_session(feature="Getting MCAP recordings")
         recording = recording_resolver.get_by_id(session=session, recording_id=recording_id)
@@ -437,7 +437,7 @@ class McapDataset:
 
         Raises:
             ValueError: If `uri` is empty or only whitespace.
-            NotImplementedError: If the active transport is remote.
+            NotImplementedError: If the Python client uses a remote transport.
         """
         session = local_session.persistent_session(feature="Adding MCAP recordings")
         recording_id = recording_resolver.create(
@@ -462,7 +462,7 @@ class McapDataset:
 
         Raises:
             ValueError: If no recording of that ID exists.
-            NotImplementedError: If the active transport is remote.
+            NotImplementedError: If the Python client uses a remote transport.
         """
         session = local_session.persistent_session(feature="Adding MCAP sequences")
         sample_id = mcap_group_sequence_resolver.create(
