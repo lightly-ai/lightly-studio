@@ -162,7 +162,11 @@ def query_samples(session: Session, collection_id: UUID, request: SampleQueryReq
     ).options(orm.contains_eager(paged.table.sample))
     if any(_needs_offset_paging(key=key) for key in request.sort):
         page, next_cursor = _offset_page(
-            session=session, query=query, paged=paged, request=request, query_hash=hash_
+            session=session,
+            query=query,
+            sample_type=paged.sample_type,
+            request=request,
+            query_hash=hash_,
         )
     else:
         page, next_cursor = _keyset_page(
@@ -287,7 +291,7 @@ def _keyset_page(
 def _offset_page(
     session: Session,
     query: SelectOfScalar[_PagedTable],
-    paged: _PagedSampleType,
+    sample_type: RecordSampleType,
     request: SampleQueryRequest,
     query_hash: str,
 ) -> tuple[Sequence[_PagedTable], str | None]:
@@ -295,7 +299,7 @@ def _offset_page(
     if request.cursor is not None:
         offset = sample_query_cursor.decode_offset(cursor=request.cursor, query_hash=query_hash)
     for key in request.sort:
-        query = _to_order_by(key=key, table=paged.sample_type.value).apply(query=query)
+        query = _to_order_by(key=key, table=sample_type.value).apply(query=query)
     # The sample ID breaks ties, as in the SQL path of the dataset query.
     query = query.order_by(col(SampleTable.sample_id))
     rows = session.exec(query.offset(offset).limit(request.limit + 1)).all()
