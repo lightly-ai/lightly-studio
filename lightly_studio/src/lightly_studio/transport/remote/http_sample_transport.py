@@ -84,13 +84,24 @@ class HttpSampleTransport:
         return record_class.model_validate(body["sample"])
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
-        """Get one page of the image samples of a collection that match a request."""
+        """Get one page of the image or group samples of a collection that match a request.
+
+        Raises:
+            ValueError: If the server rejects the request with status 400 or 422.
+            httpx.HTTPStatusError: If the server fails, or the collection does not exist.
+        """
         body = http_requests.post(
             client=self._client,
             path=f"/collections/{collection_id}/samples:query",
             body=request.model_dump(mode="json"),
         )
-        return SamplePage.model_validate(body)
+        # A server of version 1.6.0 or older sends no sample type and only image pages.
+        sample_type = SampleType(body.get("sample_type", SampleType.IMAGE))
+        record_class = _RECORD_CLASSES[sample_type]
+        samples = [record_class.model_validate(sample) for sample in body["samples"]]
+        return SamplePage.model_validate(
+            {"sample_type": sample_type, "samples": samples, "next_cursor": body.get("next_cursor")}
+        )
 
     def iter_sql_records(
         self,

@@ -112,8 +112,11 @@ class TestLocalSampleTransport:
             request=SampleQueryRequest(limit=1, cursor=page.next_cursor),
         )
 
-        assert [sample.file_name for sample in page.samples] == ["a.png"]
-        assert [sample.file_name for sample in next_page.samples] == ["b.png"]
+        [record] = page.samples
+        [next_record] = next_page.samples
+        assert isinstance(record, ImageSampleRecord)
+        assert isinstance(next_record, ImageSampleRecord)
+        assert (record.file_name, next_record.file_name) == ("a.png", "b.png")
         assert next_page.next_cursor is None
 
     def test_iter_sql_records(self, mocker: MockerFixture) -> None:

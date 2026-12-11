@@ -12,6 +12,7 @@ from lightly_studio.errors import QueryExprError
 from lightly_studio.metadata.gps_coordinate import GPSCoordinate
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.group import GroupTable
 from lightly_studio.models.query_expr import (
     EqualityComparisonOperator,
     FieldRef,
@@ -23,11 +24,14 @@ from lightly_studio.models.query_expr import (
     VideoEventMatchExpr,
     VideoFrameMatchExpr,
 )
+from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.sample_query import (
     EvaluationMetricSortKey,
+    GroupSampleRecord,
     ImageSampleRecord,
     MetadataRecord,
     SampleInclude,
+    SamplePage,
     SampleQueryRequest,
     SortKey,
 )
@@ -78,9 +82,37 @@ def test_query_samples__filter_and_sort(db_session: Session) -> None:
         session=db_session, collection_id=collection_id, request=request
     )
 
-    assert [sample.file_name for sample in page.samples] == ["b.png", "c.png"]
+    assert [sample.file_name for sample in _image_records(page=page)] == ["b.png", "c.png"]
     assert page.samples[0].tags is None
     assert page.next_cursor is None
+
+
+def test_query_samples__groups(db_session: Session) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.GROUP)
+    # The insertion order and the sample ID order are not the order of creation time.
+    for sample_id, day in ((2, 2), (1, 3), (3, 1)):
+        created_at = datetime(2024, 1, day, tzinfo=timezone.utc)
+        db_session.add(
+            SampleTable(
+                sample_id=UUID(int=sample_id),
+                collection_id=collection.collection_id,
+                created_at=created_at,
+            )
+        )
+        db_session.add(GroupTable(sample_id=UUID(int=sample_id)))
+    db_session.commit()
+    request = SampleQueryRequest(limit=2)
+
+    first = sample_query_service.query_samples(
+        session=db_session, collection_id=collection.collection_id, request=request
+    )
+    sample_ids = _all_sample_ids(
+        session=db_session, collection_id=collection.collection_id, request=request
+    )
+
+    assert first.sample_type == SampleType.GROUP
+    assert all(isinstance(sample, GroupSampleRecord) for sample in first.samples)
+    assert sample_ids == [UUID(int=3), UUID(int=2), UUID(int=1)]
 
 
 def test_query_samples__annotation_filter(db_session: Session) -> None:
@@ -149,7 +181,10 @@ def test_query_samples__include_tags(db_session: Session) -> None:
         session=db_session, collection_id=collection_id, request=request
     )
 
-    assert {s.file_name: s.tags for s in page.samples} == {"a.png": ["a", "b"], "b.png": []}
+    assert {s.file_name: s.tags for s in _image_records(page=page)} == {
+        "a.png": ["a", "b"],
+        "b.png": [],
+    }
 
 
 def test_query_samples__include_metadata(db_session: Session) -> None:
@@ -166,7 +201,7 @@ def test_query_samples__include_metadata(db_session: Session) -> None:
         session=db_session, collection_id=collection_id, request=request
     )
 
-    assert {s.file_name: s.metadata for s in page.samples} == {
+    assert {s.file_name: s.metadata for s in _image_records(page=page)} == {
         "a.png": MetadataRecord(
             data={"score": 3, "gps": {"lat": 1.5, "lon": 2.5}},
             metadata_schema={"score": "integer", "gps": "gps_coordinate"},
@@ -218,7 +253,7 @@ def test_query_samples__include_captions(db_session: Session) -> None:
 
     texts = {
         s.file_name: None if s.captions is None else sorted(c.text for c in s.captions)
-        for s in page.samples
+        for s in _image_records(page=page)
     }
     assert texts == {"a.png": ["a cat", "a dog"], "b.png": []}
 
@@ -243,7 +278,7 @@ def test_query_samples__include_annotations(db_session: Session) -> None:
         session=db_session, collection_id=collection_id, request=request
     )
 
-    annotations = {s.file_name: s.annotations for s in page.samples}
+    annotations = {s.file_name: s.annotations for s in _image_records(page=page)}
     assert annotations["b.png"] == []
     [annotation] = annotations["a.png"] or []
     assert annotation.annotation_label.annotation_label_name == "cat"
@@ -288,8 +323,8 @@ def test_query_samples__offset_only_on_first_page(db_session: Session) -> None:
         request=request.model_copy(update={"cursor": first.next_cursor}),
     )
 
-    assert [sample.file_name for sample in first.samples] == ["b.png"]
-    assert [sample.file_name for sample in second.samples] == ["c.png"]
+    assert [sample.file_name for sample in _image_records(page=first)] == ["b.png"]
+    assert [sample.file_name for sample in _image_records(page=second)] == ["c.png"]
 
 
 @pytest.mark.parametrize(
@@ -717,6 +752,12 @@ def _all_sample_ids(
         if page.next_cursor is None:
             return sample_ids
         request = request.model_copy(update={"cursor": page.next_cursor, "offset": 0})
+
+
+def _image_records(page: SamplePage) -> list[ImageSampleRecord]:
+    records = [sample for sample in page.samples if isinstance(sample, ImageSampleRecord)]
+    assert len(records) == len(page.samples)
+    return records
 
 
 def _width_filter(table: str) -> IntegerExpr:

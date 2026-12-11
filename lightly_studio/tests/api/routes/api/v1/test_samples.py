@@ -65,6 +65,7 @@ def test_v1_query_samples__pages(test_client: TestClient, db_session: Session) -
         url, json={"sort": sort, "limit": 2, "cursor": first["next_cursor"]}
     ).json()
 
+    assert first["sample_type"] == "image"
     assert [s["file_name"] for s in first["samples"]] == ["c.png", "b.png"]
     assert [s["file_name"] for s in second["samples"]] == ["a.png"]
     assert second["next_cursor"] is None
@@ -154,6 +155,33 @@ def test_v1_query_samples__bad_request(
     response = test_client.post(f"/api/v1/collections/{collection_id}/samples:query", json=body)
 
     assert response.status_code == status_code
+
+
+def test_v1_query_samples__group_collection(test_client: TestClient, db_session: Session) -> None:
+    group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+    group_ids = group_resolver.create_many(
+        session=db_session, collection_id=group.collection_id, groups=[set(), set()]
+    )
+    tag = create_tag(session=db_session, collection_id=group.collection_id, tag_name="reviewed")
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=tag.tag_id, sample_ids=[group_ids[1]]
+    )
+    tags_filter = {
+        "type": "tags_contains_expr",
+        "field": {"table": "group", "name": "tags"},
+        "tag_name": "reviewed",
+    }
+    body = {"query_expr": {"match_expr": tags_filter}, "include": ["tags"]}
+
+    response = test_client.post(
+        f"/api/v1/collections/{group.collection_id}/samples:query", json=body
+    )
+
+    page = response.json()
+    assert page["sample_type"] == "group"
+    assert [(s["sample_id"], s["tags"]) for s in page["samples"]] == [
+        (str(group_ids[1]), ["reviewed"])
+    ]
 
 
 def test_v1_query_samples__video_collection(test_client: TestClient, db_session: Session) -> None:

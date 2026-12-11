@@ -252,12 +252,12 @@ def test_dataset_query__through_transport(mocker: MockerFixture) -> None:
         OrderByField(ImageSampleField.width).desc()
     )[1:3]
 
-    spy_iter_samples = mocker.spy(transport_query, "iter_samples")
+    spy_iter_pages = mocker.spy(transport_query, "iter_record_pages")
 
     samples = query.to_list()
     query.add_tag("picked")
 
-    requests = [call.kwargs["request"] for call in spy_iter_samples.call_args_list]
+    requests = [call.kwargs["request"] for call in spy_iter_pages.call_args_list]
     assert [request.include for request in requests] == [list(transport_query.ITER_INCLUDE), []]
     assert [sample.file_name for sample in samples] == ["c.png", "b.png"]
     assert [sample.tags for sample in query] == [{"picked"}, {"picked"}]
@@ -323,11 +323,11 @@ def test_dataset_query__metadata_sort_through_transport(
     )
     sql_file_names = [sample.file_name for sample in query]
     connect_transport()
-    spy_iter_samples = mocker.spy(transport_query, "iter_samples")
+    spy_iter_pages = mocker.spy(transport_query, "iter_record_pages")
 
     samples = query.to_list()
 
-    spy_iter_samples.assert_called_once()
+    spy_iter_pages.assert_called_once()
     assert [sample.file_name for sample in samples] == sql_file_names
 
 

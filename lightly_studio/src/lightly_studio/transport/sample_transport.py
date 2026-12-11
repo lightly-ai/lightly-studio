@@ -45,10 +45,12 @@ class SampleTransport(Protocol):
         """
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
-        """Get one page of the image samples of a collection that match a request.
+        """Get one page of the image or group samples of a collection that match a request.
 
         Raises:
-            ValueError: If the cursor is not valid or an include value is not supported.
+            ValueError: If the samples of the collection are not images or groups, the cursor
+                is not valid, or an include value is not supported. The local transport also
+                raises it if the collection does not exist.
             QueryExprError: If the query uses an unknown field.
         """
 
