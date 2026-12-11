@@ -12,7 +12,8 @@ from lightly_studio.models.collection import (
     GroupComponentDefinition,
     SampleType,
 )
-from lightly_studio.resolvers import collection_resolver
+from lightly_studio.models.mcap_group_component_definition import McapComponentView
+from lightly_studio.resolvers import collection_resolver, mcap_group_component_definition_resolver
 
 
 class LocalCollectionTransport:
@@ -90,3 +91,15 @@ class LocalCollectionTransport:
             name: CollectionWithoutChildrenView.model_validate(collection)
             for name, collection in components.items()
         }
+
+    def get_mcap_components(self, group_collection_id: UUID) -> list[McapComponentView]:
+        """Get the MCAP components of a group collection, in group component order."""
+        session = db_manager.persistent_session()
+        group = collection_resolver.get_by_id(session=session, collection_id=group_collection_id)
+        if group is None:
+            raise ValueError(f"Group collection with id '{group_collection_id}' does not exist.")
+        if group.sample_type != SampleType.GROUP:
+            raise ValueError("Can only get group components for collections of type GROUP.")
+        return mcap_group_component_definition_resolver.get_components_by_group_collection_id(
+            session=session, group_collection_id=group_collection_id
+        )
