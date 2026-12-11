@@ -12,13 +12,14 @@ from lightly_studio.models.collection import (
     CollectionCreate,
     CollectionWithoutChildrenView,
     GroupComponentDefinition,
+    GroupComponentsCreateRequest,
     SampleType,
 )
 from lightly_studio.transport.remote import http_requests
 
 
 class HttpCollectionTransport:
-    """Implements `CollectionTransport` over HTTP. Group components are not supported yet."""
+    """Implements `CollectionTransport` over HTTP."""
 
     def __init__(self, client: httpx.Client) -> None:
         """Create the transport with an HTTP client for the Studio backend."""
@@ -80,11 +81,39 @@ class HttpCollectionTransport:
     def create_group_components(
         self, parent_collection_id: UUID, components: Sequence[GroupComponentDefinition]
     ) -> dict[str, CollectionWithoutChildrenView]:
-        """Create group components. Not supported over HTTP yet."""
-        raise NotImplementedError("Creating group components over HTTP is not supported yet.")
+        """Create the component collections of a group collection.
+
+        Raises:
+            ValueError: If the parent does not exist or is not a group collection, if the parent
+                has components, or if two components have the same name.
+        """
+        request = GroupComponentsCreateRequest(components=list(components))
+        body = http_requests.post(
+            client=self._client,
+            path=f"/collections/{parent_collection_id}/group_components",
+            body=request.model_dump(mode="json"),
+        )
+        return {
+            name: CollectionWithoutChildrenView.model_validate(collection)
+            for name, collection in body.items()
+        }
 
     def get_group_components(
         self, parent_collection_id: UUID
     ) -> dict[str, CollectionWithoutChildrenView]:
-        """Get group components. Not supported over HTTP yet."""
-        raise NotImplementedError("Getting group components over HTTP is not supported yet.")
+        """Get the component collections of a group collection by component name.
+
+        Raises:
+            ValueError: If the parent does not exist or is not a group collection.
+        """
+        parent = self.get_by_id(collection_id=parent_collection_id)
+        if parent is None:
+            raise ValueError(f"Parent collection with id '{parent_collection_id}' does not exist.")
+        if parent.sample_type != SampleType.GROUP:
+            raise ValueError("Can only get group components for collections of type GROUP.")
+        children = self.get_all_by_parent(parent_collection_id=parent_collection_id, name=None)
+        return {
+            child.group_component_definition.group_component_name: child
+            for child in children
+            if child.group_component_definition is not None
+        }

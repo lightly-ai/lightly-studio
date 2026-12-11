@@ -136,6 +136,59 @@ def test_v1_get_or_create_child_collection__unknown_parent(test_client: TestClie
     assert response.json() == {"error": f"Collection with id {parent_id} not found."}
 
 
+def test_v1_create_group_components(test_client: TestClient, db_session: Session) -> None:
+    group = create_collection(
+        session=db_session, collection_name="group", sample_type=SampleType.GROUP
+    )
+
+    response = test_client.post(
+        f"/api/v1/collections/{group.collection_id}/group_components",
+        json={"components": [["vid", "video"], ["img", "image"]]},
+    )
+
+    assert response.status_code == HTTP_STATUS_CREATED
+    body = response.json()
+    assert list(body) == ["vid", "img"]
+    assert (body["vid"]["sample_type"], body["img"]["sample_type"]) == ("video", "image")
+    assert body["img"]["parent_collection_id"] == str(group.collection_id)
+    assert body["img"]["group_component_definition"] == {
+        "group_component_name": "img",
+        "group_component_index": 1,
+    }
+
+
+def test_v1_create_group_components__not_group(
+    test_client: TestClient, db_session: Session
+) -> None:
+    root = create_collection(session=db_session, collection_name="root")
+
+    response = test_client.post(
+        f"/api/v1/collections/{root.collection_id}/group_components",
+        json={"components": [["img", "image"]]},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {
+        "error": "Can only create group components for collections of type GROUP."
+    }
+
+
+def test_v1_create_group_components__duplicate_name(
+    test_client: TestClient, db_session: Session
+) -> None:
+    group = create_collection(
+        session=db_session, collection_name="group", sample_type=SampleType.GROUP
+    )
+
+    response = test_client.post(
+        f"/api/v1/collections/{group.collection_id}/group_components",
+        json={"components": [["img", "image"], ["img", "video"]]},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": "Duplicate component name 'img' in group components."}
+
+
 def test_v1_read_collections(test_client: TestClient, db_session: Session) -> None:
     newer = create_collection(session=db_session, collection_name="newer")
     older = create_collection(session=db_session, collection_name="older")

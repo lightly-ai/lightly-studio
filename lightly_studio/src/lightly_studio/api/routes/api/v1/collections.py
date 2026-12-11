@@ -18,6 +18,7 @@ from lightly_studio.models.collection import (
     CollectionCreate,
     CollectionTable,
     CollectionWithoutChildrenView,
+    GroupComponentsCreateRequest,
 )
 from lightly_studio.resolvers import collection_resolver, sample_resolver
 
@@ -57,6 +58,25 @@ def v1_get_or_create_child_collection(
         name=request.name,
     )
     return get_collection(session=session, collection_id=child_id)
+
+
+@collections_router.post(
+    "/collections/{collection_id}/group_components",
+    status_code=HTTP_STATUS_CREATED,
+    response_model=dict[str, CollectionWithoutChildrenView],
+    dependencies=[Depends(authorization.require(action=Action.COLLECTION_CREATE))],
+)
+def v1_create_group_components(
+    session: SessionDep, collection_id: UUID, request: GroupComponentsCreateRequest
+) -> dict[str, CollectionTable]:
+    """Create the component collections of a group collection, by component name.
+
+    A parent that does not exist or is not a group collection, a parent that has components,
+    or a duplicate component name gives status 400.
+    """
+    return collection_resolver.create_group_components(
+        session=session, parent_collection_id=collection_id, components=request.components
+    )
 
 
 @collections_router.get("/collections", response_model=list[CollectionWithoutChildrenView])
