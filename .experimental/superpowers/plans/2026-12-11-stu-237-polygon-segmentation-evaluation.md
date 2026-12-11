@@ -25,7 +25,7 @@
 ## Review Focus
 
 1. A polygon partly outside the image: only the in-image pixels count. Test in Task 5 (`test_decode_binary_mask__clips_polygon_to_image`).
-2. A polygon fully off the image: empty mask, the instance GT becomes an FN, no crash. Tests in Task 5 (`..._off_image_polygon_is_empty`, `test_instance_segmentation_evaluation__off_image_polygon_is_fn`).
+2. A polygon fully off the image: empty mask, the instance GT becomes an FN, no crash, also at `iou_threshold=0`. Tests in Task 5 (`..._off_image_polygon_is_empty`, `test_instance_segmentation_evaluation__off_image_polygon_is_fn`) and Task 10.
 3. A semantic sample whose only annotations are off-image polygons: skipped with the warning, not a crash. Test in Task 5 (`test_segmentation_evaluation__skips_sample_with_only_empty_polygons`).
 4. Object detection validation (`dataset.validate_annotations()`) on a source with polygons still raises. Test in Task 4 (`test_validate_object_detection__raises_on_polygon_source`).
 5. The GUI dialog hides a polygon source for object detection and classification. Test in Task 7.
@@ -37,13 +37,13 @@ Estimates count added non-test lines as the diff shows them: changed lines, docs
 | PR | Branch | Base | Tasks | Est. LOC |
 |----|--------|------|-------|----------|
 | 1 `docs: spec and plan for polygon segmentation evaluation` | `michal-stu-237-1-polygon-segmentation-evaluation-spec` | `main` | spec + this plan | ~345 |
-| 2 `fix: skip semantic segmentation samples with nothing to score` | `michal-stu-237-2-skip-empty-semantic-samples` | PR 1 | 1 | ~20 |
+| 2 `fix: skip empty semantic samples and never match zero-IoU pairs` | `michal-stu-237-2-segmentation-evaluation-fixes` | PR 1 | 1, 10 | ~25 |
 | 3 `refactor: share segmentation mask decoding between metrics` | `michal-stu-237-3-segmentation-mask-decoding` | PR 2 | 2 | ~65 |
 | 4 `feat: evaluate segmentation with polygon annotations` | `michal-stu-237-4-polygon-segmentation-evaluation` | PR 3 | 3, 4, 5, 6, 7 | ~120 |
 | 5 `fix: fill polygon parts with evenodd as evaluation does` | `michal-stu-237-5-polygon-evenodd-fill` | PR 1 | 8 | ~65 |
 
 - **PR 1:** the spec and plan only, so reviewers agree on the design before code. Create the branch from the current `michal-stu-237-polygon-segmentation-evaluation-spec` work. It is over the 215-line guardrail, and a smaller split does not help: the plan alone is about 240 lines. Say in the description that the PR is the design and needs a human review anyway.
-- **PR 2** goes before polygon support, so an off-image polygon never stops a semantic run. Its tests use masks and samples with no annotations only.
+- **PR 2** goes before polygon support, so an off-image polygon never stops a semantic run and is an FN at every threshold. Its tests use boxes, masks and samples with no annotations only.
 - **PR 3:** decoder module ~55 (module docstring, imports, function docstring, RLE branch, shape check), metric call sites ~10. No behavior change, so the existing metric tests pass unchanged. A separate PR because the guidelines keep a refactor out of a behavior change; it also leaves PR 4 room for the unplanned lines that review rounds add. Stacked on PR 2 because both change `semantic_segmentation_metric.py`.
 - **PR 4:** pin 1, resolver ~15 (signature, docstring, filter, eager loads), validators ~40 (type-set map, renamed lookup, error message, docstrings), callers and recompute TODO ~12, polygon branch ~15 (imports, branch, docstring), docs and changelog ~12, dialog ~10. About 105; budget ~120 for wrapping and error-message details. Task 9's results go in its description.
 - **PR 5:** `SampleAnnotationPolygon` group and per-part paths ~25, canvas loop ~12, `polygonPartToSvgPath` ~10, edit and draw layers ~4, moved type and constant plus updated imports ~14. It does not depend on PRs 2–4.
@@ -239,3 +239,20 @@ All hand-worked values use an image of width 4, height 2. "Left square" = polygo
 - [ ] **Step 1:** Pick 20 COCO val2017 images with polygon objects and no `iscrowd=1` annotations. Import ground truth as `gt`; build `pred` as a copy of `gt` with each polygon's vertices shifted by +2 px in x, stored as masks for half the images.
 - [ ] **Step 2:** Write a throwaway script in the session scratchpad (studio code does not use pycocotools) that, per image, rasterizes GT and pred with `decode_binary_mask`, computes `compute_mask_iou_matrix`, and compares it with pycocotools. For pycocotools, take each GT polygon's `segmentation` from the COCO JSON (flat `[x0, y0, x1, y1, …]` per part, not studio's `[[x, y], …]`) and merge its parts into one RLE with `maskUtils.merge(maskUtils.frPyObjects(segmentation, h, w))`, as `COCO.annToRLE` does; encode each mask prediction with `maskUtils.encode(np.asfortranarray(mask.astype(np.uint8)))`; then call `maskUtils.iou(pred_rles, gt_rles, [0] * G)`. Keep only pairs where either IoU is nonzero; zero pairs dominate the matrix and hide errors in a mean. Over those pairs, report the mean and max absolute IoU difference, and the width of each object in a pair that differs by more than 0.05.
 - [ ] **Step 3:** Expected: mean difference over nonzero pairs below 0.02. Outliers are expected mostly on objects under about 2 px wide; report any others, do not treat them as a pass. Paste the script and results in the PR description.
+
+### Task 10: Never match pairs that do not overlap
+
+At `iou_threshold=0`, which the API and GUI accept, the matcher pairs a prediction and a ground truth with IoU 0 and counts a TP. This affects boxes and masks today; polygons add off-image ground truth.
+
+**Files:**
+- Modify: `lightly_studio/src/lightly_studio/evaluation/object_detection_metric.py` (`match_with_iou_matrix`)
+- Modify: `CHANGELOG.md`
+- Test: `lightly_studio/tests/evaluation/test_object_detection.py`, `lightly_studio/tests/evaluation/test_instance_segmentation.py`
+
+- [ ] **Step 1: Write the failing tests:**
+  - `test_match_with_iou_matrix__zero_iou_never_matches`: one prediction, one GT, IoU matrix `[[0.0]]`, `iou_threshold=0` → no matches, one FP, one FN.
+  - `test_match_image__no_match_at_threshold_zero` (instance segmentation): two nonempty masks that do not overlap, and an empty GT mask with a nonempty prediction, `iou_threshold=0` → no matches.
+- [ ] **Step 2:** Run those tests. Expected: FAIL (a TP is found).
+- [ ] **Step 3: Implement:** match only if `iou > 0 and iou >= iou_threshold`. Update the `iou_threshold` docstring: "A pair with IoU 0 never matches."
+- [ ] **Step 4:** Run `uv run pytest tests/evaluation -q`. Expected: PASS.
+- [ ] **Step 5:** Changelog, `### Fixed`: "Evaluation with an IoU threshold of 0 no longer counts a prediction and a ground truth that do not overlap as a match." Run `make static-checks`, then commit `fix: never match a prediction and ground truth that do not overlap` on the PR 2 branch.

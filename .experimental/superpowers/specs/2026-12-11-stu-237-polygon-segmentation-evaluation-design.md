@@ -56,6 +56,8 @@ pycocotools, and a copy in studio were rejected in labelformat's design
   gives an empty mask.
   - Instance segmentation and semantic classes need no change. An empty instance mask has IoU 0
     with everything. A semantic class that is empty on both sides is dropped already.
+  - The matcher pairs IoU 0 at `iou_threshold=0`, for boxes and masks today. Fix it before
+    polygon support, so a pair with IoU 0 never matches and an off-image ground truth stays an FN.
   - A semantic sample with no class left raises today and stops the whole run. Polygons make this
     reachable, and a covered sample with no annotations hits it already. Instead, the sample gets
     no `miou` and the run goes on, for a new run and recompute. Log one warning per run with the
