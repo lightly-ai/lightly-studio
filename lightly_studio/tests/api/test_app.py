@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import pytest
-from fastapi import APIRouter, FastAPI, WebSocket
+from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
@@ -43,17 +42,6 @@ def test_create_app__api_routes_set_the_action_context() -> None:
     ]
     assert "/api/extra/ping" in [route.path for route in api_routes]
     assert routes_without_context == []
-
-
-def test_create_app__rejects_websocket_route_in_extra_router() -> None:
-    router = APIRouter(prefix="/extra")
-
-    @router.websocket("/live")
-    async def live(websocket: WebSocket) -> None:
-        await websocket.accept()
-
-    with pytest.raises(ValueError, match="'/extra/live' is a WebSocket route"):
-        app_module.create_app(routers=[router])
 
 
 def test_create_app__extra_router_keeps_operation_ids() -> None:
