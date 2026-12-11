@@ -22,7 +22,7 @@ from lightly_studio.models.collection import (
     CollectionWithoutChildrenView,
     SampleType,
 )
-from lightly_studio.models.sample_query import SampleQueryRequest
+from lightly_studio.models.sample_query import SampleQueryRequest, SampleRecord
 from lightly_studio.sampling.sample import SampleIdSnapshot, Sampling
 from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
 from lightly_studio.transport import active_transport
@@ -328,13 +328,22 @@ class DatasetQuery(Generic[T]):
             Iterator of Sample objects from the database.
         """
         request = self._transport_request()
-        if request is not None:
-            samples = transport_query.iter_samples(
+        pages: Iterator[Sequence[SampleRecord]]
+        if request is None:
+            pages = active_transport.get_transport().samples.iter_sql_records(
+                collection_id=self.dataset.collection_id,
+                sample_type=self.dataset.sample_type,
+                query=self._sql_query(),
+                include=transport_query.ITER_INCLUDE,
+            )
+        else:
+            pages = transport_query.iter_record_pages(
                 collection_id=self.dataset.collection_id, request=request, limit=self.slice_limit
             )
-            yield from cast(Iterator[T], samples)
-            return
-        yield from self._iter_sql_samples()
+        for records in pages:
+            page_annotations = PageAnnotations(sample_ids=[record.sample_id for record in records])
+            for record in records:
+                yield self._sample_class(record=record, page_annotations=page_annotations)
 
     def iter_sample_ids(self) -> Iterator[UUID]:
         """Iterate over the IDs of the query results, without the data of the samples."""
@@ -346,13 +355,13 @@ class DatasetQuery(Generic[T]):
                 query=self._sql_query(),
             )
             return
-        samples = transport_query.iter_samples(
+        pages = transport_query.iter_record_pages(
             collection_id=self.dataset.collection_id,
             request=request.model_copy(update={"include": []}),
             limit=self.slice_limit,
         )
-        for sample in samples:
-            yield sample.sample_id
+        for records in pages:
+            yield from (record.sample_id for record in records)
 
     def _transport_request(self) -> SampleQueryRequest | None:
         """Get the request for the transport, or None to use SQL."""
@@ -363,18 +372,6 @@ class DatasetQuery(Generic[T]):
             filters_sample_ids=self._sample_ids_subquery is not None,
             offset=self._offset,
         )
-
-    def _iter_sql_samples(self) -> Iterator[T]:
-        pages = active_transport.get_transport().samples.iter_sql_records(
-            collection_id=self.dataset.collection_id,
-            sample_type=self.dataset.sample_type,
-            query=self._sql_query(),
-            include=transport_query.ITER_INCLUDE,
-        )
-        for records in pages:
-            page_annotations = PageAnnotations(sample_ids=[record.sample_id for record in records])
-            for record in records:
-                yield self._sample_class(record=record, page_annotations=page_annotations)
 
     def _build_request(self, order_by: Sequence[OrderByExpression]) -> SampleQueryRequest | None:
         return transport_query.build_export_request(

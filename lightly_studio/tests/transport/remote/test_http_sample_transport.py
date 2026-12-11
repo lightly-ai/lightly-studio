@@ -9,6 +9,7 @@ from sqlmodel import Session
 
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample_query import (
+    GroupSampleRecord,
     ImageSampleRecord,
     McapSampleRecord,
     SampleInclude,
@@ -208,9 +209,27 @@ class TestHttpSampleTransport:
             request=request.model_copy(update={"cursor": first.next_cursor}),
         )
 
-        assert [s.file_name for s in first.samples + second.samples] == ["a.png", "b.png"]
-        assert first.samples[0].tags == []
+        [record] = first.samples
+        [next_record] = second.samples
+        assert isinstance(record, ImageSampleRecord)
+        assert isinstance(next_record, ImageSampleRecord)
+        assert (record.file_name, next_record.file_name) == ("a.png", "b.png")
+        assert record.tags == []
         assert second.next_cursor is None
+
+    def test_query__group_collection(self, test_client: TestClient, db_session: Session) -> None:
+        group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+        [group_id] = group_resolver.create_many(
+            session=db_session, collection_id=group.collection_id, groups=[set()]
+        )
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        page = transport.query(collection_id=group.collection_id, request=SampleQueryRequest())
+
+        [record] = page.samples
+        assert page.sample_type == SampleType.GROUP
+        assert isinstance(record, GroupSampleRecord)
+        assert (record.sample_id, record.collection_id) == (group_id, group.collection_id)
 
     def test_query__bad_cursor(self, test_client: TestClient, db_session: Session) -> None:
         collection_id = create_collection(session=db_session).collection_id

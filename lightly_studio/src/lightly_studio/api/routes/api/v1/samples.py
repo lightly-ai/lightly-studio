@@ -16,7 +16,6 @@ from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.jobs import compute_jobs
 from lightly_studio.metadata import metadata_arrow
-from lightly_studio.models.collection import SampleType
 from lightly_studio.models.compute_job import SamplingBody
 from lightly_studio.models.job import JobStartedView
 from lightly_studio.models.sample_query import (
@@ -39,10 +38,12 @@ samples_router = APIRouter()
 def v1_query_samples(
     session: SessionDep, collection_id: UUID, request: SampleQueryRequest
 ) -> SamplePage:
-    """Get one page of the samples of an image collection."""
-    collection = collections.get_collection(session=session, collection_id=collection_id)
-    if collection.sample_type != SampleType.IMAGE:
-        raise ValueError("The sample query supports only image collections.")
+    """Get one page of the samples of an image or group collection.
+
+    A collection that does not exist gives status 404. A collection of another sample type gives
+    status 400.
+    """
+    collections.get_collection(session=session, collection_id=collection_id)
     return sample_query_service.query_samples(
         session=session, collection_id=collection_id, request=request
     )

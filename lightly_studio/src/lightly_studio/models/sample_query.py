@@ -259,18 +259,6 @@ class McapSampleRecord(SampleRecord):
     keyframe_log_time_ns: int | None = None
 
 
-class SamplePage(BaseModel):
-    """One page of a sample query.
-
-    Attributes:
-        samples: The samples of the page.
-        next_cursor: The cursor of the next page. None on the last page.
-    """
-
-    samples: list[ImageSampleRecord]
-    next_cursor: str | None = None
-
-
 AnySampleRecord: TypeAlias = (
     ImageSampleRecord
     | VideoSampleRecord
@@ -284,6 +272,20 @@ RecordSampleType: TypeAlias = Literal[
     SampleType.IMAGE, SampleType.VIDEO, SampleType.VIDEO_FRAME, SampleType.GROUP, SampleType.MCAP
 ]
 """A sample type that has records."""
+
+
+class SamplePage(BaseModel):
+    """One page of a sample query.
+
+    Attributes:
+        sample_type: The sample type of the collection. It gives the record class of `samples`.
+        samples: The samples of the page.
+        next_cursor: The cursor of the next page. None on the last page.
+    """
+
+    sample_type: RecordSampleType
+    samples: list[AnySampleRecord]
+    next_cursor: str | None = None
 
 
 class SampleBatchGetRequest(BaseModel):

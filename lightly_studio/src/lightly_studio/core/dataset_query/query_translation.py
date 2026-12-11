@@ -27,6 +27,7 @@ from lightly_studio.core.dataset_query.segmentation_mask_query import (
     SegmentationMaskField,
     SegmentationMaskQuery,
 )
+from lightly_studio.core.dataset_query.tags_expression import TagsAccessor
 from lightly_studio.core.dataset_query.video_event_query import VideoEventField, VideoEventQuery
 from lightly_studio.core.dataset_query.video_frame_query import VideoFrameQuery
 from lightly_studio.core.dataset_query.video_frame_sample_field import VideoFrameSampleField
@@ -179,6 +180,7 @@ _TAGS_FIELDS: dict[tuple[str, str], _TagsAccessor] = {
     ("video", "tags"): VideoSampleField.tags,
     ("video_frame", "tags"): VideoFrameSampleField.tags,
     ("parent_video", "tags"): _PARENT_VIDEO.tags,
+    ("group", "tags"): TagsAccessor(),
 }
 
 

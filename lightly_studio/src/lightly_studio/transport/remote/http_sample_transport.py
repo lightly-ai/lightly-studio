@@ -84,13 +84,15 @@ class HttpSampleTransport:
         return record_class.model_validate(body["sample"])
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
-        """Get one page of the image samples of a collection that match a request."""
+        """Get one page of the image or group samples of a collection that match a request."""
         body = http_requests.post(
             client=self._client,
             path=f"/collections/{collection_id}/samples:query",
             body=request.model_dump(mode="json"),
         )
-        return SamplePage.model_validate(body)
+        record_class = _RECORD_CLASSES[SampleType(body["sample_type"])]
+        samples = [record_class.model_validate(sample) for sample in body["samples"]]
+        return SamplePage.model_validate({**body, "samples": samples})
 
     def iter_sql_records(
         self,
