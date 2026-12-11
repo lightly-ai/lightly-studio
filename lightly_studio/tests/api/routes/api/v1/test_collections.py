@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 from sqlmodel import Session
@@ -198,6 +198,17 @@ def test_v1_create_group_components__duplicate_name(
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
     assert response.json() == {"error": "Duplicate component name 'img' in group components."}
+
+
+def test_v1_create_group_components__forbidden(test_client: TestClient) -> None:
+    app.dependency_overrides[authorization.get_policy] = helpers.get_deny_all_policy
+
+    response = test_client.post(
+        f"/api/v1/collections/{uuid4()}/components", json={"components": [["img", "image"]]}
+    )
+
+    assert response.status_code == HTTP_STATUS_FORBIDDEN
+    assert response.json() == {"error": "The action 'collection.create' is not allowed."}
 
 
 def test_v1_read_collections(test_client: TestClient, db_session: Session) -> None:
