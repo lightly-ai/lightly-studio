@@ -10,7 +10,7 @@ from typing import Annotated
 from brotli_asgi import BrotliMiddleware
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.routing import APIRoute
+from fastapi.routing import APIRoute, APIWebSocketRoute
 from sqlmodel import Session
 
 from lightly_studio.api.dependencies import action_context
@@ -113,11 +113,16 @@ def create_app(
 
     Args:
         routers: Extra routers. They are served under `/api`, before the webapp catch-all.
+            They contain only HTTP routes, because each route under `/api` reads the request.
         replace: The replaceable dependencies. Each field that is not its default replaces
             the default in every route of this app. `None` keeps all defaults.
         actions: Extra action enums, for example of another deployment. `GET /api/capabilities`
             lists their allowed members after the ones of `Action`.
+
+    Raises:
+        ValueError: If an extra router contains a WebSocket route.
     """
+    _check_http_only(routers=routers)
     app = FastAPI(lifespan=lifespan)
     if replace is not None:
         _set_replacements(app=app, replace=replace)
@@ -229,6 +234,16 @@ def _create_api_router(actions: Sequence[type[ActionBase]]) -> APIRouter:
     api_router.include_router(version.version_router)
     api_router.include_router(v1_router)
     return api_router
+
+
+def _check_http_only(routers: Sequence[APIRouter]) -> None:
+    for router in routers:
+        for route in router.routes:
+            if isinstance(route, APIWebSocketRoute):
+                raise ValueError(
+                    f"The extra router route '{route.path}' is a WebSocket route. "
+                    "Extra routers can contain only HTTP routes."
+                )
 
 
 app = create_app()

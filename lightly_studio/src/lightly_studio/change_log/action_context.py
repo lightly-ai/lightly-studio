@@ -41,7 +41,7 @@ class ActionContext:
     """
 
     source: ChangeSource
-    actor_user_id: UUID | None = None
+    actor_user_id: UUID | None
 
     def with_source(self, source: ChangeSource) -> ActionContext:
         """Returns a copy of this context with another source. Keeps the actor."""
