@@ -37,13 +37,17 @@ def create(
         The collection_id of the created row.
 
     Raises:
-        ValueError: If the generic group component definition does not exist, or the
-            child collection is not of sample type MCAP.
+        ValueError: If the generic group component definition does not exist, if the
+            child collection is not of sample type MCAP, or if the MCAP definition exists.
     """
     definition = session.get(GroupComponentDefinitionTable, collection_id)
     if definition is None:
         raise ValueError(
             f"Group component definition with collection_id '{collection_id}' does not exist."
+        )
+    if session.get(McapGroupComponentDefinitionTable, collection_id) is not None:
+        raise ValueError(
+            f"MCAP group component definition with collection_id '{collection_id}' already exists."
         )
     collection_resolver.check_collection_type(
         session=session,

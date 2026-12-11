@@ -14,10 +14,7 @@ from lightly_studio.models.collection import (
     CollectionWithoutChildrenView,
     SampleType,
 )
-from lightly_studio.models.mcap_group_component_definition import (
-    McapDataType,
-    McapGroupComponentDefinitionCreate,
-)
+from lightly_studio.models.mcap_group_component_definition import McapDataType
 from lightly_studio.resolvers import mcap_group_component_definition_resolver
 from lightly_studio.transport import active_transport
 
@@ -45,19 +42,9 @@ def create_components(
         ValueError: If the GROUP collection already has components, or if two
             components have the same name.
     """
-    transport = active_transport.get_transport()
-    component_collections = transport.collections.create_group_components(
-        parent_collection_id=group_collection_id,
-        components=[(component.name, SampleType.MCAP) for component in components],
-    )
-    transport.ingestion.add_mcap_component_definitions(
-        rows=[
-            McapGroupComponentDefinitionCreate(
-                collection_id=component_collections[component.name].collection_id,
-                mcap_data_type=component.mcap_data_type,
-            )
-            for component in components
-        ]
+    active_transport.get_transport().ingestion.create_mcap_components(
+        group_collection_id=group_collection_id,
+        components=[(component.name, component.mcap_data_type) for component in components],
     )
 
 

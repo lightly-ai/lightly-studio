@@ -46,7 +46,6 @@ COMPONENTS = [
 
 class TestMcapDataset:
     @pytest.mark.usefixtures("both_transports")
-    @pytest.mark.remote_unsupported(reason="The transport cannot add MCAP component definitions.")
     def test_create(self, db_session: Session) -> None:
         mcap_ds = McapDataset.create(components=COMPONENTS, name="perception")
 
@@ -60,6 +59,9 @@ class TestMcapDataset:
         assert sorted(components) == ["front", "pcl_front"]
         assert components["front"].sample_type == SampleType.MCAP
         assert components["pcl_front"].sample_type == SampleType.MCAP
+        assert mcap_group_component_definition_resolver.get_named_data_types_by_group_collection_id(
+            session=db_session, group_collection_id=group_dataset.collection_id
+        ) == [("front", McapDataType.VIDEO_FRAME), ("pcl_front", McapDataType.POINT_CLOUD)]
 
     def test_create__mcap_definitions(
         self,

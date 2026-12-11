@@ -12,6 +12,7 @@ from lightly_studio.api.routes.api.v1 import (
     evaluation_runs,
     exports,
     jobs,
+    mcap_components,
     metadata,
     samples,
     tags,
@@ -27,6 +28,7 @@ v1_router.include_router(embeddings.embeddings_router)
 v1_router.include_router(evaluation_runs.evaluation_runs_router)
 v1_router.include_router(exports.exports_router)
 v1_router.include_router(jobs.jobs_router)
+v1_router.include_router(mcap_components.mcap_components_router)
 v1_router.include_router(metadata.metadata_router)
 v1_router.include_router(samples.samples_router)
 v1_router.include_router(tags.tags_router)

@@ -20,7 +20,7 @@ from lightly_studio.models.collection import CollectionTable
 from lightly_studio.models.dynamic_transform import DynamicTransformCreate
 from lightly_studio.models.image import AddImagesResult, ImageCreate
 from lightly_studio.models.mcap_group_component_definition import (
-    McapGroupComponentDefinitionCreate,
+    McapDataType,
 )
 from lightly_studio.models.sensor_calibration import SensorCalibrationCreate
 from lightly_studio.models.sequence import SampleSequenceLinkCreate
@@ -227,19 +227,15 @@ class LocalIngestionTransport:
             session=db_manager.persistent_session(), rows=rows
         )
 
-    def add_mcap_component_definitions(
-        self, rows: Sequence[McapGroupComponentDefinitionCreate]
+    def create_mcap_components(
+        self, group_collection_id: UUID, components: Sequence[tuple[str, McapDataType]]
     ) -> None:
-        """Add the MCAP definitions of the component collections of an MCAP dataset."""
-        session = db_manager.persistent_session()
-        for row in rows:
-            mcap_group_component_definition_resolver.create(
-                session=session,
-                collection_id=row.collection_id,
-                mcap_data_type=row.mcap_data_type,
-                channel_id=row.channel_id,
-                frame_id=row.frame_id,
-            )
+        """Create the MCAP component collections of a group collection, with their definitions."""
+        mcap_group_component_definition_resolver.create_components(
+            session=db_manager.persistent_session(),
+            group_collection_id=group_collection_id,
+            components=components,
+        )
 
     def add_mcaps_from_path(  # noqa: PLR0913
         self,
