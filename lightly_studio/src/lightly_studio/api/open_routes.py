@@ -87,6 +87,7 @@ OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/samples/{sample_id}/adjacents"),
         ("GET", "/api/settings"),
         ("GET", "/api/text_embedding/for_collection/{collection_id}"),
+        ("POST", "/api/v1/annotations:batchGet"),
         ("POST", "/api/v1/captions:batchGet"),
         ("GET", "/api/v1/collections"),
         ("GET", "/api/v1/collections/{collection_id}"),

@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from lightly_studio.models.annotation.annotation_base import AnnotationCreate
+from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationView
 from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 
 MAX_ANNOTATIONS_PER_REQUEST = 1000
@@ -39,3 +39,23 @@ class AnnotationDeleteRequest(BaseModel):
     """Request body to delete annotations by ID."""
 
     annotation_ids: list[UUID] = Field(min_length=1, max_length=MAX_ANNOTATIONS_PER_REQUEST)
+
+
+class AnnotationBatchGetRequest(BaseModel):
+    """Request body to get the annotations of samples.
+
+    Attributes:
+        parent_sample_ids: The samples to get the annotations of.
+    """
+
+    parent_sample_ids: list[UUID] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
+
+
+class AnnotationBatchGetResponse(BaseModel):
+    """Response body with the annotations of the samples.
+
+    Attributes:
+        annotations: The annotations of all requested samples.
+    """
+
+    annotations: list[AnnotationView]

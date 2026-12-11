@@ -11,6 +11,7 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_CREATED,
     HTTP_STATUS_NO_CONTENT,
     HTTP_STATUS_NOT_FOUND,
+    HTTP_STATUS_OK,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
@@ -29,6 +30,33 @@ from tests.helpers_resolvers import (
 )
 
 MISSING_ID = UUID("00000000-0000-0000-0000-000000000001")
+
+
+def test_v1_batch_get_annotations(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    unannotated = create_image(
+        session=db_session, collection_id=collection_id, file_path_abs="/b.png"
+    )
+    label = create_annotation_label(
+        session=db_session, root_collection_id=collection_id, label_name="cat"
+    )
+    annotation_id = create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+    ).sample_id
+
+    response = test_client.post(
+        "/api/v1/annotations:batchGet",
+        json={"parent_sample_ids": [str(image.sample_id), str(unannotated.sample_id)]},
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    annotations = response.json()["annotations"]
+    assert [annotation["sample_id"] for annotation in annotations] == [str(annotation_id)]
+    assert annotations[0]["annotation_label"]["annotation_label_name"] == "cat"
 
 
 def test_v1_create_annotations(test_client: TestClient, db_session: Session) -> None:
