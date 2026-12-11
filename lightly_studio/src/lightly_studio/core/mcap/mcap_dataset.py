@@ -178,7 +178,6 @@ class McapDataset:
 
         mcap_dataset = cls(collection=collection)
         dataset_schema.check_components_match(
-            session=db_manager.persistent_session(),
             group_collection_id=mcap_dataset.group_dataset.collection_id,
             components=components,
             dataset_name=collection.name,

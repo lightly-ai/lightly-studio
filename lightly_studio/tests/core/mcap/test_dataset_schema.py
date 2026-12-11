@@ -71,7 +71,6 @@ def test_check_components_match(persistent_session: Session) -> None:
     )
 
     dataset_schema.check_components_match(
-        session=persistent_session,
         group_collection_id=group_collection.collection_id,
         components=COMPONENTS,
         dataset_name="perception",
@@ -87,7 +86,6 @@ def test_check_components_match__other_data_type(persistent_session: Session) ->
 
     with pytest.raises(ValueError, match="were requested"):
         dataset_schema.check_components_match(
-            session=persistent_session,
             group_collection_id=group_collection.collection_id,
             components=[
                 McapComponentSpec(
@@ -106,7 +104,6 @@ def test_check_components_match__no_components(persistent_session: Session) -> N
 
     with pytest.raises(ValueError, match="already exists with the components no components"):
         dataset_schema.check_components_match(
-            session=persistent_session,
             group_collection_id=group_collection.collection_id,
             components=COMPONENTS,
             dataset_name="perception",

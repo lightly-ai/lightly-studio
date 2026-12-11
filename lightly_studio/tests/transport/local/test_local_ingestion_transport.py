@@ -20,6 +20,7 @@ from lightly_studio.models.mcap_group_component_definition import McapDataType
 from lightly_studio.models.recording import RecordingFormat
 from lightly_studio.models.static_transform import StaticTransformCreate
 from lightly_studio.resolvers import (
+    collection_resolver,
     image_resolver,
     mcap_group_component_definition_resolver,
     recording_resolver,
@@ -207,6 +208,30 @@ class TestLocalIngestionTransport:
         assert [(c.name, c.mcap_data_type) for c in created] == [
             ("front", McapDataType.VIDEO_FRAME)
         ]
+
+    def test_update_mcap_component_definition(self) -> None:
+        session = db_manager.persistent_session()
+        group_collection = create_collection(session=session, sample_type=SampleType.GROUP)
+        components = collection_resolver.create_group_components(
+            session=session,
+            parent_collection_id=group_collection.collection_id,
+            components=[("front", SampleType.MCAP)],
+        )
+        collection_id = components["front"].collection_id
+        mcap_group_component_definition_resolver.create(
+            session=session, collection_id=collection_id, mcap_data_type=McapDataType.VIDEO_FRAME
+        )
+        transport: IngestionTransport = LocalIngestionTransport()
+
+        transport.update_mcap_component_definition(
+            collection_id=collection_id, channel_id=7, frame_id="cam_front"
+        )
+
+        definition = mcap_group_component_definition_resolver.get_by_collection_id(
+            session=session, collection_id=collection_id
+        )
+        assert definition is not None
+        assert (definition.channel_id, definition.frame_id) == (7, "cam_front")
 
     def test_add_mcaps_from_path(self, tmp_path: Path) -> None:
         mcap_helpers.write_mcap(tmp_path / "a.mcap")

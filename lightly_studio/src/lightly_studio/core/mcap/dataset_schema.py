@@ -6,8 +6,6 @@ from collections.abc import Sequence
 from typing import TypeAlias
 from uuid import UUID
 
-from sqlmodel import Session
-
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
 from lightly_studio.models.collection import (
     CollectionCreate,
@@ -15,7 +13,6 @@ from lightly_studio.models.collection import (
     SampleType,
 )
 from lightly_studio.models.mcap_group_component_definition import McapDataType
-from lightly_studio.resolvers import mcap_group_component_definition_resolver
 from lightly_studio.transport import active_transport
 
 NamedDataType: TypeAlias = tuple[str, McapDataType]
@@ -49,7 +46,6 @@ def create_components(
 
 
 def check_components_match(
-    session: Session,
     group_collection_id: UUID,
     components: Sequence[McapComponentSpec],
     dataset_name: str,
@@ -57,7 +53,6 @@ def check_components_match(
     """Check that a dataset that exists has the components that were asked for.
 
     Args:
-        session: The database session.
         group_collection_id: The ID of the GROUP collection holding the components.
         components: The components that were asked for, in order.
         dataset_name: The name of the dataset, for the error message.
@@ -65,10 +60,8 @@ def check_components_match(
     Raises:
         ValueError: If the dataset has other components than the ones asked for.
     """
-    existing_components = (
-        mcap_group_component_definition_resolver.get_components_by_group_collection_id(
-            session=session, group_collection_id=group_collection_id
-        )
+    existing_components = active_transport.get_transport().collections.get_mcap_components(
+        group_collection_id=group_collection_id
     )
     existing = [(component.name, component.mcap_data_type) for component in existing_components]
     requested = [(component.name, component.mcap_data_type) for component in components]

@@ -15,6 +15,7 @@ from lightly_studio.models.collection import (
     GroupComponentsCreateRequest,
     SampleType,
 )
+from lightly_studio.models.mcap_group_component_definition import McapComponentView
 from lightly_studio.transport.remote import http_requests
 
 
@@ -111,3 +112,12 @@ class HttpCollectionTransport:
             name: CollectionWithoutChildrenView.model_validate(collection)
             for name, collection in body.items()
         }
+
+    def get_mcap_components(self, group_collection_id: UUID) -> list[McapComponentView]:
+        """Get the MCAP components of a group collection, in group component order."""
+        body = http_requests.get(
+            client=self._client, path=f"/collections/{group_collection_id}/mcap_components"
+        )
+        if body is None:
+            raise ValueError(f"Group collection with id '{group_collection_id}' does not exist.")
+        return [McapComponentView.model_validate(component) for component in body]

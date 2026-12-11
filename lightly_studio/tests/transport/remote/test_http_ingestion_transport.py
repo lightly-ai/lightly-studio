@@ -136,6 +136,15 @@ class TestHttpIngestionTransport:
                 components=[("front", McapDataType.VIDEO_FRAME)],
             )
 
+    def test_update_mcap_component_definition(self) -> None:
+        with httpx.Client() as client:
+            transport: IngestionTransport = HttpIngestionTransport(client=client)
+
+            with pytest.raises(NotImplementedError):
+                transport.update_mcap_component_definition(
+                    collection_id=uuid4(), channel_id=7, frame_id="cam_front"
+                )
+
     def test_add_mcaps_from_path(self) -> None:
         with httpx.Client() as client:
             transport: IngestionTransport = HttpIngestionTransport(client=client)
