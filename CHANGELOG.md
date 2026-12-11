@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Reach the image grid with far fewer Tab presses. Each filter list in the sidebar, such as the annotation classes, is now one Tab stop: use the arrow keys to move between its rows and the buttons in a row.
 - Holding Escape on a polygon vertex or part now steps up one level only, instead of also deselecting the annotation.
 - A mask brush or eraser stroke no longer deletes the rest of the mask after a stray mouse release, for example after pressing Space during a stroke.
 - A mask brush or eraser stroke is now saved when the annotations reload during the stroke, for example on large images.

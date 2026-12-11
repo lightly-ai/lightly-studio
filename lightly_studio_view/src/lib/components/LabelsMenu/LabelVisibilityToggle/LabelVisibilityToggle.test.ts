@@ -34,4 +34,17 @@ describe('LabelVisibilityToggle', () => {
         await userEvent.click(screen.getByLabelText('Hide annotation class car'));
         expect(toggleClassVisibility).toHaveBeenCalledWith('car');
     });
+
+    it('keeps the focus on the button when the class is hidden', async () => {
+        const { rerender } = render(LabelVisibilityToggle, {
+            isHidden: false,
+            labelName: 'car',
+            toggleClassVisibility: vi.fn()
+        });
+        screen.getByLabelText('Hide annotation class car').focus();
+
+        await rerender({ isHidden: true });
+
+        expect(screen.getByLabelText('Show annotation class car')).toHaveFocus();
+    });
 });
