@@ -26,7 +26,6 @@ from lightly_studio.core.mcap.group_dataset import McapGroupDataset
 from lightly_studio.core.mcap.matching import MatchFunction
 from lightly_studio.core.mcap.recording import Recording
 from lightly_studio.core.mcap.sequence import McapSequence
-from lightly_studio.database import db_manager
 from lightly_studio.dataset import remote_storage
 from lightly_studio.errors import ExportError
 from lightly_studio.export import mcap_scene_update_export
@@ -42,6 +41,7 @@ from lightly_studio.resolvers import (
     recording_resolver,
 )
 from lightly_studio.transport import active_transport
+from lightly_studio.transport.local import local_session
 from lightly_studio.type_definitions import PathLike
 
 
@@ -299,6 +299,9 @@ class McapDataset:
                 already has them. By default, such a sequence is skipped. Frame tags
                 that the earlier file added are kept. A file whose labels match no
                 tick of the sequence is skipped, and the annotations are kept.
+
+        Raises:
+            NotImplementedError: If the active transport is remote.
         """
         remote_storage.configure_connections(paths=[str(path)])
         folder_labels.add_labels_from_folder(
@@ -341,6 +344,7 @@ class McapDataset:
             ValueError: If the dataset has no annotation source of that name.
             ExportError: If a destination file exists, two sequences map to the same file
                 name, or no `target_frame_id` is given and the recordings share no frame.
+            NotImplementedError: If the active transport is remote.
 
         Example:
             ```python
@@ -350,17 +354,21 @@ class McapDataset:
             uris = dataset.export_annotations_to_folder(output_dir="s3://bucket/labels")
             ```
         """
+        session = local_session.persistent_session(feature="Exporting MCAP annotations")
         exported = self.get_sequences() if sequences is None else list(sequences)
         sequence_ids = [sequence.sample_id for sequence in exported]
-        annotation_collection = self._annotation_collection(annotation_source=annotation_source)
+        annotation_collection = self._annotation_collection(
+            session=session, annotation_source=annotation_source
+        )
         if target_frame_id is None:
             target_frame_id = self._default_target_frame_id(
+                session=session,
                 sequence_ids=sequence_ids,
                 annotation_collection_id=annotation_collection.collection_id,
             )
         with tempfile.TemporaryDirectory() as local_dir:
             local_paths = mcap_scene_update_export.write_annotation_files(
-                session=self._session,
+                session=session,
                 sequence_ids=sequence_ids,
                 annotation_collection_id=annotation_collection.collection_id,
                 target_frame_id=target_frame_id,
@@ -375,13 +383,17 @@ class McapDataset:
 
         Returns:
             The sequences, ordered by the time they were created at.
+
+        Raises:
+            NotImplementedError: If the active transport is remote.
         """
+        session = local_session.persistent_session(feature="Getting MCAP sequences")
         views = mcap_group_sequence_resolver.get_all_by_collection_id(
-            session=self._session, collection_id=self.collection_id, pagination=None
+            session=session, collection_id=self.collection_id, pagination=None
         )
         return [
             McapSequence(
-                session=self._session,
+                session=session,
                 sample_id=view.sample_id,
                 recording_id=view.recording_id,
             )
@@ -399,11 +411,13 @@ class McapDataset:
 
         Raises:
             ValueError: If no recording of that ID exists.
+            NotImplementedError: If the active transport is remote.
         """
-        recording = recording_resolver.get_by_id(session=self._session, recording_id=recording_id)
+        session = local_session.persistent_session(feature="Getting MCAP recordings")
+        recording = recording_resolver.get_by_id(session=session, recording_id=recording_id)
         if recording is None:
             raise ValueError(f"Recording with id {recording_id} not found.")
-        return Recording(session=self._session, inner=recording)
+        return Recording(session=session, inner=recording)
 
     def create_recording(
         self, uri: str, recording_format: RecordingFormat = RecordingFormat.MCAP
@@ -423,17 +437,19 @@ class McapDataset:
 
         Raises:
             ValueError: If `uri` is empty or only whitespace.
+            NotImplementedError: If the active transport is remote.
         """
+        session = local_session.persistent_session(feature="Adding MCAP recordings")
         recording_id = recording_resolver.create(
-            session=self._session,
+            session=session,
             dataset_id=self.dataset_id,
             uri=uri,
             format_=recording_format,
         )
-        recording = recording_resolver.get_by_id(session=self._session, recording_id=recording_id)
+        recording = recording_resolver.get_by_id(session=session, recording_id=recording_id)
         if recording is None:
             raise RuntimeError("Failed to retrieve the created recording.")
-        return Recording(session=self._session, inner=recording)
+        return Recording(session=session, inner=recording)
 
     def create_sequence(self, recording_id: UUID) -> McapSequence:
         """Add a sequence that orders the groups of one recording.
@@ -446,18 +462,15 @@ class McapDataset:
 
         Raises:
             ValueError: If no recording of that ID exists.
+            NotImplementedError: If the active transport is remote.
         """
+        session = local_session.persistent_session(feature="Adding MCAP sequences")
         sample_id = mcap_group_sequence_resolver.create(
-            session=self._session,
+            session=session,
             collection_id=self.collection_id,
             recording_id=recording_id,
         )
-        return McapSequence(session=self._session, sample_id=sample_id, recording_id=recording_id)
-
-    @property
-    def _session(self) -> Session:
-        # A remote connection has no session. Only the methods that use it fail.
-        return db_manager.persistent_session()
+        return McapSequence(session=session, sample_id=sample_id, recording_id=recording_id)
 
     def _group_collection(self) -> CollectionWithoutChildrenView:
         """Return the GROUP child collection holding the groups of the dataset.
@@ -476,14 +489,14 @@ class McapDataset:
             "`McapDataset.create`."
         )
 
-    def _annotation_collection(self, annotation_source: str) -> CollectionTable:
+    def _annotation_collection(self, session: Session, annotation_source: str) -> CollectionTable:
         """Return the annotation set of that source name.
 
         Raises:
             ValueError: If the dataset has no annotation source of that name.
         """
         collections = collection_resolver.get_annotation_collections(
-            session=self._session, parent_collection_id=self.group_dataset.collection_id
+            session=session, parent_collection_id=self.group_dataset.collection_id
         )
         for collection in collections:
             if collection.name == annotation_source:
@@ -494,7 +507,7 @@ class McapDataset:
         )
 
     def _default_target_frame_id(
-        self, sequence_ids: Sequence[UUID], annotation_collection_id: UUID
+        self, session: Session, sequence_ids: Sequence[UUID], annotation_collection_id: UUID
     ) -> str:
         """Return the first frame of `export_frame_ids` for the sequences.
 
@@ -506,7 +519,7 @@ class McapDataset:
             ExportError: If the recordings share no coordinate frame.
         """
         frame_ids = mcap_scene_update_export.export_frame_ids(
-            session=self._session,
+            session=session,
             sequence_ids=sequence_ids,
             annotation_collection_id=annotation_collection_id,
         )
