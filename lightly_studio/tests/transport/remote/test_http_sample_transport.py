@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from datetime import date, datetime, timezone
 from uuid import uuid4
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
@@ -163,10 +165,53 @@ class TestHttpSampleTransport:
         with pytest.raises(NotImplementedError):
             transport.get_video_ids_by_stems(collection_id=uuid4())
 
-    def test_update_fields(self, test_client: TestClient) -> None:
+    def test_update_fields__in_batches(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        mocker.patch.object(http_sample_transport, "MAX_SAMPLE_IDS_PER_REQUEST", 1)
+        collection_id = create_collection(session=db_session).collection_id
+        images = [
+            create_image(
+                session=db_session, collection_id=collection_id, file_path_abs=path, width=10
+            )
+            for path in ["/a.png", "/b.png"]
+        ]
+        created_at = datetime(2020, 1, 2, 12, tzinfo=timezone.utc)
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+        post_spy = mocker.spy(http_requests, "post")
+
+        transport.update_fields(
+            sample_type=SampleType.IMAGE,
+            sample_fields=[
+                (images[0].sample_id, {"width": 20}),
+                (images[1].sample_id, {"created_at": created_at}),
+            ],
+        )
+
+        db_session.expire_all()
+        assert [image.width for image in images] == [20, 10]
+        assert images[1].created_at.date() == date(2020, 1, 2)
+        assert post_spy.call_count == 2
+
+    def test_update_fields__numpy_scalar(
+        self, test_client: TestClient, db_session: Session
+    ) -> None:
+        collection_id = create_collection(session=db_session).collection_id
+        image = create_image(session=db_session, collection_id=collection_id, width=10)
         transport: SampleTransport = HttpSampleTransport(client=test_client)
 
-        with pytest.raises(NotImplementedError, match="Setting sample fields over HTTP"):
+        transport.update_fields(
+            sample_type=SampleType.IMAGE,
+            sample_fields=[(image.sample_id, {"width": np.int64(640)})],
+        )
+
+        db_session.expire_all()
+        assert image.width == 640
+
+    def test_update_fields__field_that_cannot_be_set(self, test_client: TestClient) -> None:
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        with pytest.raises(ValueError, match="cannot set"):
             transport.update_fields(
-                sample_type=SampleType.IMAGE, sample_fields=[(uuid4(), {"width": 20})]
+                sample_type=SampleType.IMAGE, sample_fields=[(uuid4(), {"sample_id": uuid4()})]
             )

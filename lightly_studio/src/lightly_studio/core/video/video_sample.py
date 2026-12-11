@@ -20,7 +20,7 @@ class VideoSample(Sample):
     ```
 
     The fields are a local copy. A read of a field sees a new value at once, also in a
-    `with dataset.batch():` block. In remote mode, setting a field is not supported yet.
+    `with dataset.batch():` block.
     """
 
     sample_type = SampleType.VIDEO
