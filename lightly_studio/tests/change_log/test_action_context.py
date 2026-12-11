@@ -42,6 +42,18 @@ class TestActionContext:
 
         contextvars.Context().run(_nest)
 
+    def test_activate__restores_after_an_error(self) -> None:
+        outer = ActionContext(source=ChangeSource.UI, actor_user_id=_USER_ID)
+        inner = outer.with_source(source=ChangeSource.OPERATOR)
+
+        def _fail_inside() -> None:
+            with outer.activate():
+                with pytest.raises(ValueError, match="operator failed"), inner.activate():
+                    raise ValueError("operator failed")
+                assert action_context.current_action_context() == outer
+
+        contextvars.Context().run(_fail_inside)
+
 
 def test_current_action_context__raises_without_context() -> None:
     empty_context = contextvars.Context()
