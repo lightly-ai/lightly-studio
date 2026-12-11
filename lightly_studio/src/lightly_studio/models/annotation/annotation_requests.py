@@ -81,3 +81,9 @@ class AnnotationPolygonsUpdateRequest(BaseModel):
     """Request body to replace the polygons of an annotation."""
 
     polygons: Polygons
+
+
+class AnnotationSourceDeleteResponse(BaseModel):
+    """Response body with the number of annotations that the delete removed."""
+
+    deleted_annotation_count: int

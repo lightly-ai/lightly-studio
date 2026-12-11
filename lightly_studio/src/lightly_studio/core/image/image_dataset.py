@@ -44,7 +44,6 @@ from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.validation_report import ValidationReport
 from lightly_studio.resolvers import collection_resolver
-from lightly_studio.services import annotation_source_service
 from lightly_studio.transport import active_transport
 from lightly_studio.type_definitions import PathLike
 from lightly_studio.validation import run_validation
@@ -312,17 +311,14 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             AnnotationSourceInUseError: If evaluation runs or export jobs use the annotation
                 source, or if it has child collections other than captions.
         """
-        source = collection_resolver.get_annotation_source_by_name(
-            session=db_manager.persistent_session(),
-            dataset_collection_id=self.collection_id,
-            name=annotation_source,
+        transport = active_transport.get_transport()
+        source = transport.collections.get_by_name(
+            name=annotation_source, parent_collection_id=self.collection_id
         )
-        if source is None:
+        if source is None or source.sample_type != SampleType.ANNOTATION:
             raise ValueError(f"The dataset has no annotation source '{annotation_source}'.")
-        return annotation_source_service.delete_annotation_source(
-            session=db_manager.persistent_session(),
-            dataset_collection_id=self.collection_id,
-            annotation_source_id=source.collection_id,
+        return transport.annotations.delete_annotation_source(
+            dataset_collection_id=self.collection_id, annotation_source_id=source.collection_id
         )
 
     def add_samples_from_labelformat(  # noqa: PLR0913
