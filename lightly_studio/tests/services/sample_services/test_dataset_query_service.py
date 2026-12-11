@@ -6,6 +6,7 @@ from sqlmodel import Session, col, select
 
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.group import GroupTable
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.video import VideoFrameTable
 from lightly_studio.services.sample_services import dataset_query_service
@@ -22,6 +23,31 @@ def test_get_samples__unsupported_sample_type(db_session: Session) -> None:
             sample_type=SampleType.SEQUENCE,
             query=SqlSampleQuery(),
         )
+
+
+def test_get_samples__groups(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.GROUP
+    ).collection_id
+    # The insertion order and the sample ID order are not the order of creation time.
+    for sample_id, day in ((2, 2), (1, 3), (3, 1)):
+        created_at = datetime(2024, 1, day, tzinfo=timezone.utc)
+        db_session.add(
+            SampleTable(
+                sample_id=UUID(int=sample_id), collection_id=collection_id, created_at=created_at
+            )
+        )
+        db_session.add(GroupTable(sample_id=UUID(int=sample_id)))
+    db_session.commit()
+
+    groups = dataset_query_service.get_samples(
+        session=db_session,
+        collection_id=collection_id,
+        sample_type=SampleType.GROUP,
+        query=SqlSampleQuery(),
+    )
+
+    assert [group.sample_id for group in groups] == [UUID(int=3), UUID(int=2), UUID(int=1)]
 
 
 def test_get_samples__video_frames__sample_id_breaks_ties(db_session: Session) -> None:

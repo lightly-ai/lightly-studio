@@ -81,6 +81,23 @@ _RELATED_TABLES: Mapping[str, frozenset[str]] = {"video_frame": frozenset({"pare
 
 
 @dataclass(frozen=True)
+class _SortColumn:
+    table: type[ImageTable | GroupTable | SampleTable]
+    name: str
+    ascending: bool
+    parse: Callable[[Any], Any]
+
+    @property
+    def column(self) -> Any:
+        return col(getattr(self.table, self.name))
+
+    def value(self, row: ImageTable | GroupTable) -> Any:
+        """Get the value of the column for a row whose sample is loaded."""
+        source = row.sample if self.table is SampleTable else row
+        return getattr(source, self.name)
+
+
+@dataclass(frozen=True)
 class _PagedSampleType:
     """A sample type that `query_samples` supports.
 
@@ -89,14 +106,14 @@ class _PagedSampleType:
         table: The table of the samples.
         record_class: The record class of the samples.
         sort_fields: The fields of `table` that keyset paging can sort by.
-        default_sort: The sort of a request without sort keys. The sample ID breaks ties.
+        default_sort_columns: The sort of a request without sort keys. The sample ID breaks ties.
     """
 
     sample_type: RecordSampleType
     table: type[ImageTable | GroupTable]
     record_class: type[ImageSampleRecord | GroupSampleRecord]
     sort_fields: frozenset[str]
-    default_sort: tuple[SortKey, ...]
+    default_sort_columns: tuple[_SortColumn, ...]
 
 
 _IMAGE_PAGED_TYPE = _PagedSampleType(
@@ -104,31 +121,27 @@ _IMAGE_PAGED_TYPE = _PagedSampleType(
     table=ImageTable,
     record_class=ImageSampleRecord,
     sort_fields=frozenset({"file_name", "file_path_abs", "created_at", "width", "height"}),
-    default_sort=(_DEFAULT_SORT_KEY,),
+    default_sort_columns=(
+        _SortColumn(
+            table=ImageTable, name="created_at", ascending=True, parse=datetime.fromisoformat
+        ),
+    ),
 )
-# A group has no fields to sort by, so the sample ID sorts the groups.
+# The default order of groups is by creation, as in the GUI.
 _GROUP_PAGED_TYPE = _PagedSampleType(
     sample_type=SampleType.GROUP,
     table=GroupTable,
     record_class=GroupSampleRecord,
     sort_fields=frozenset(),
-    default_sort=(),
+    default_sort_columns=(
+        _SortColumn(
+            table=SampleTable, name="created_at", ascending=True, parse=datetime.fromisoformat
+        ),
+    ),
 )
 _PAGED_TYPES: dict[SampleType, _PagedSampleType] = {
     paged.sample_type: paged for paged in (_IMAGE_PAGED_TYPE, _GROUP_PAGED_TYPE)
 }
-
-
-@dataclass(frozen=True)
-class _SortColumn:
-    table: type[ImageTable | GroupTable]
-    name: str
-    ascending: bool
-    parse: Callable[[Any], Any]
-
-    @property
-    def column(self) -> Any:
-        return col(getattr(self.table, self.name))
 
 
 def query_samples(session: Session, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
@@ -160,8 +173,7 @@ def query_samples(session: Session, collection_id: UUID, request: SampleQueryReq
     records: list[AnySampleRecord] = [
         paged.record_class.model_validate(
             {
-                # The row fields come after the sample fields, so that an image keeps its own
-                # creation times.
+                # An image keeps its own creation times.
                 **row.sample.model_dump(include={"collection_id", "created_at", "updated_at"}),
                 **row.model_dump(),
                 **included[row.sample_id],
@@ -267,7 +279,7 @@ def _keyset_page(
     page = rows[: request.limit]
     next_cursor = None
     if len(rows) > request.limit:
-        after = [getattr(page[-1], c.name) for c in sort_columns]
+        after = [c.value(row=page[-1]) for c in sort_columns]
         next_cursor = sample_query_cursor.encode(query_hash=query_hash, after=after)
     return page, next_cursor
 
@@ -367,9 +379,8 @@ def _check_filter_fields(value: object, table: str) -> None:
 def _sort_columns(
     sort: Sequence[SortKey | EvaluationMetricSortKey], paged: _PagedSampleType
 ) -> list[_SortColumn]:
-    keys = sort or paged.default_sort
-    columns = []
-    for key in keys:
+    columns = [] if sort else list(paged.default_sort_columns)
+    for key in sort:
         field = _keyset_sort_field(key=key, paged=paged)
         parse = _CURSOR_PARSERS[field.name]
         ascending = key.direction == SortDirection.asc

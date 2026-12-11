@@ -91,7 +91,8 @@ class TestMcapGroupDataset:
             assert group_sample["pcl_front"] is None
             channel_ids.append(front.channel_id)
 
-        assert sorted(channel_ids) == [1, 2]
+        # The groups are in order of creation.
+        assert channel_ids == [1, 2]
 
     def test_get_component__unknown_name(
         self,

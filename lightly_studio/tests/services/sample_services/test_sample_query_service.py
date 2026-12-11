@@ -12,6 +12,7 @@ from lightly_studio.errors import QueryExprError
 from lightly_studio.metadata.gps_coordinate import GPSCoordinate
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.group import GroupTable
 from lightly_studio.models.query_expr import (
     EqualityComparisonOperator,
     FieldRef,
@@ -23,6 +24,7 @@ from lightly_studio.models.query_expr import (
     VideoEventMatchExpr,
     VideoFrameMatchExpr,
 )
+from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.sample_query import (
     EvaluationMetricSortKey,
     GroupSampleRecord,
@@ -34,7 +36,7 @@ from lightly_studio.models.sample_query import (
     SortKey,
 )
 from lightly_studio.models.sort_direction import SortDirection
-from lightly_studio.resolvers import group_resolver, metadata_resolver, tag_resolver
+from lightly_studio.resolvers import metadata_resolver, tag_resolver
 from lightly_studio.services.sample_services import sample_query_cursor, sample_query_service
 from tests.helpers_resolvers import (
     AnnotationDetails,
@@ -87,9 +89,18 @@ def test_query_samples__filter_and_sort(db_session: Session) -> None:
 
 def test_query_samples__groups(db_session: Session) -> None:
     collection = create_collection(session=db_session, sample_type=SampleType.GROUP)
-    group_ids = group_resolver.create_many(
-        session=db_session, collection_id=collection.collection_id, groups=[set(), set(), set()]
-    )
+    # The insertion order and the sample ID order are not the order of creation time.
+    for sample_id, day in ((2, 2), (1, 3), (3, 1)):
+        created_at = datetime(2024, 1, day, tzinfo=timezone.utc)
+        db_session.add(
+            SampleTable(
+                sample_id=UUID(int=sample_id),
+                collection_id=collection.collection_id,
+                created_at=created_at,
+            )
+        )
+        db_session.add(GroupTable(sample_id=UUID(int=sample_id)))
+    db_session.commit()
     request = SampleQueryRequest(limit=2)
 
     first = sample_query_service.query_samples(
@@ -101,8 +112,7 @@ def test_query_samples__groups(db_session: Session) -> None:
 
     assert first.sample_type == SampleType.GROUP
     assert all(isinstance(sample, GroupSampleRecord) for sample in first.samples)
-    # A group has no fields to sort by, so the sample ID sorts the groups.
-    assert sample_ids == sorted(group_ids)
+    assert sample_ids == [UUID(int=3), UUID(int=2), UUID(int=1)]
 
 
 def test_query_samples__annotation_filter(db_session: Session) -> None:

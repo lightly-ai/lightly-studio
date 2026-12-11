@@ -263,14 +263,15 @@ class TestGroupDataset:
         connect_transport()
         group_ds = GroupDataset.load(name="groups")
 
-        file_names = set()
+        file_names = []
         for sample in group_ds:
             image = sample["img"]
             assert isinstance(image, ImageSample)
-            file_names.add(image.file_name)
+            file_names.append(image.file_name)
         reviewed = list(group_ds.match(ImageSampleField.tags.contains("reviewed")))
 
-        assert file_names == {"image1.jpg", "image2.jpg", "image3.jpg"}
+        # The groups are in order of creation.
+        assert file_names == ["image1.jpg", "image2.jpg", "image3.jpg"]
         assert len(list(group_ds[1:3])) == 2
         assert [sample.sample_id for sample in reviewed] == [group_sample.sample_id]
         assert reviewed[0].tags == {"reviewed"}
