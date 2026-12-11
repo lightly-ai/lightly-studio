@@ -17,15 +17,18 @@ from lightly_studio.models.annotation.annotation_base import AnnotationCreate, A
 from lightly_studio.models.annotation.annotation_requests import (
     AnnotationBatchGetRequest,
     AnnotationBatchGetResponse,
+    AnnotationBoundingBoxUpdateRequest,
     AnnotationCreateRequest,
     AnnotationCreateResponse,
     AnnotationDeleteRequest,
+    AnnotationSegmentationMaskUpdateRequest,
 )
 from lightly_studio.resolvers import (
     annotation_label_resolver,
     annotation_resolver,
     object_track_resolver,
 )
+from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
 from lightly_studio.services import annotations_service
 
 annotations_router = APIRouter()
@@ -90,6 +93,36 @@ def v1_create_annotations(
 def v1_delete_annotations(session: SessionDep, request: AnnotationDeleteRequest) -> None:
     """Delete annotations by ID. Delete nothing and give status 404 if an annotation is missing."""
     annotations_service.delete_annotations(session=session, annotation_ids=request.annotation_ids)
+
+
+@annotations_router.post(
+    "/annotations/{annotation_id}:updateBoundingBox",
+    status_code=HTTP_STATUS_NO_CONTENT,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
+)
+def v1_update_bounding_box(
+    session: SessionDep, annotation_id: UUID, request: AnnotationBoundingBoxUpdateRequest
+) -> None:
+    """Replace the bounding box of an annotation. Mark the evaluation runs stale."""
+    annotations_service.update_annotation_bounding_box(
+        session=session,
+        annotation_id=annotation_id,
+        bounding_box=BoundingBoxCoordinates(**request.model_dump()),
+    )
+
+
+@annotations_router.post(
+    "/annotations/{annotation_id}:updateSegmentationMask",
+    status_code=HTTP_STATUS_NO_CONTENT,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
+)
+def v1_update_segmentation_mask(
+    session: SessionDep, annotation_id: UUID, request: AnnotationSegmentationMaskUpdateRequest
+) -> None:
+    """Replace the segmentation mask of an annotation. Mark the evaluation runs stale."""
+    annotations_service.update_segmentation_mask(
+        session=session, annotation_id=annotation_id, segmentation_mask=request.segmentation_mask
+    )
 
 
 def _validate_labels_in_dataset(
