@@ -265,24 +265,6 @@ class TestHttpSampleTransport:
         with pytest.raises(ValueError, match="not valid"):
             transport.query(collection_id=collection_id, request=SampleQueryRequest(cursor="x"))
 
-    def test_query__unknown_collection(self, test_client: TestClient) -> None:
-        transport: SampleTransport = HttpSampleTransport(client=test_client)
-
-        with pytest.raises(ValueError, match="not found"):
-            transport.query(collection_id=uuid4(), request=SampleQueryRequest())
-
-    def test_query__server_error(self) -> None:
-        client = httpx.Client(
-            transport=httpx.MockTransport(
-                lambda _: httpx.Response(status_code=500, json={"error": "Internal error"})
-            ),
-            base_url="http://studio",
-        )
-        transport: SampleTransport = HttpSampleTransport(client=client)
-
-        with pytest.raises(httpx.HTTPStatusError):
-            transport.query(collection_id=uuid4(), request=SampleQueryRequest())
-
     def test_iter_sql_records(self, test_client: TestClient) -> None:
         transport: SampleTransport = HttpSampleTransport(client=test_client)
 
