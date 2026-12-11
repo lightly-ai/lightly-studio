@@ -14,6 +14,7 @@ from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND
 from lightly_studio.change_log import action_context
 from lightly_studio.change_log.action_context import ChangeSource
 from lightly_studio.database.db_manager import SessionDep
+from lightly_studio.errors import NotFoundError
 from lightly_studio.plugins import operator_context
 from lightly_studio.plugins.base_operator import OperatorResult, OperatorStatus
 from lightly_studio.plugins.operator_context import AnyFilter, ExecutionContext
@@ -99,10 +100,7 @@ def execute_operator(
     # Get the operator
     operator = operator_registry.get_by_id(operator_id=operator_id)
     if operator is None:
-        raise HTTPException(
-            status_code=HTTP_STATUS_NOT_FOUND,
-            detail=f"Operator '{operator_id}' not found",
-        )
+        raise NotFoundError(f"Operator '{operator_id}' not found")
 
     if operator.status != OperatorStatus.READY:
         if operator.status in (OperatorStatus.PENDING, OperatorStatus.STARTING):
@@ -118,10 +116,7 @@ def execute_operator(
     # The context may specify a focused sub-collection; fall back to the route collection.
     collection = collection_resolver.get_by_id(session=session, collection_id=context.collection_id)
     if collection is None:
-        raise HTTPException(
-            status_code=HTTP_STATUS_NOT_FOUND,
-            detail=f"Collection '{context.collection_id}' not found",
-        )
+        raise NotFoundError(f"Collection '{context.collection_id}' not found")
 
     # Get the scopes for the collection and validate against the scopes supported by the operator.
     collection_scopes = operator_context.get_allowed_scopes_for_collection(

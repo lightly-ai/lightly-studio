@@ -184,7 +184,7 @@ def test_execute_operator__operator_not_found(
     )
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
-    assert response.json() == {"detail": "Operator 'missing' not found"}
+    assert response.json() == {"error": "Operator 'missing' not found"}
 
 
 @pytest.mark.parametrize("status", [OperatorStatus.PENDING, OperatorStatus.STARTING])
