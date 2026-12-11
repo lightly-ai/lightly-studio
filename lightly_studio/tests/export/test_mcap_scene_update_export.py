@@ -326,10 +326,31 @@ def test_label_uris(
     _set_recording_uri(session=session, recording_id=sequence.recording_id, uri=recording_uri)
 
     result = mcap_scene_update_export.label_uris(
-        session=session, sequence_ids=[sequence.sample_id], suffix=suffix
+        session=session, sequence_ids=[sequence.sample_id], suffix=suffix, dataset_name=None
     )
 
     assert result == [expected]
+
+
+def test_label_uris__dataset_folder(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    _, sequence, _ = mcap_helpers.index_recording(
+        tmp_path=tmp_path, metadata_records=METADATA_RECORDS
+    )
+    session = db_manager.persistent_session()
+    _set_recording_uri(
+        session=session,
+        recording_id=sequence.recording_id,
+        uri="s3://bucket/recordings/run_1/foo.mcap",
+    )
+
+    result = mcap_scene_update_export.label_uris(
+        session=session, sequence_ids=[sequence.sample_id], suffix="", dataset_name="my_dataset"
+    )
+
+    assert result == ["s3://bucket/labels/my_dataset/run_1/foo.mcap"]
 
 
 @pytest.mark.parametrize(
@@ -354,7 +375,7 @@ def test_label_uris__not_in_recordings_folder_fails(
 
     with pytest.raises(ExportError, match=r"'recordings' folder"):
         mcap_scene_update_export.label_uris(
-            session=session, sequence_ids=[sequence.sample_id], suffix=""
+            session=session, sequence_ids=[sequence.sample_id], suffix="", dataset_name=None
         )
 
 
