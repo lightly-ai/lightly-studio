@@ -42,21 +42,21 @@ def client(app_with_exception_handlers: FastAPI) -> TestClient:
 
 
 def test_register_exception_handlers__integrity_error_handler(
-    app_with_exception_handlers: FastAPI, client: TestClient
+    app_with_exception_handlers: FastAPI, client: TestClient, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Test the integrity error handler."""
-    msg = "Some integrity error."
+    """Test that the integrity error handler logs the SQL statement but does not return it."""
+    statement = "INSERT INTO tag (name) VALUES (?)"
     path = "/test-integrity"
 
-    # Create a test endpoint that raises IntegrityError
     @app_with_exception_handlers.get(path)
     async def test_integrity_error() -> None:
-        raise IntegrityError(msg, "test", BaseException("test"))
+        raise IntegrityError(statement, ("cats",), BaseException("Duplicate key"))
 
     response = client.get(path)
 
     assert response.status_code == HTTP_STATUS_CONFLICT
-    assert response.json() == {"error": msg}
+    assert response.json() == {"error": "Database constraint violated."}
+    assert statement in caplog.text
 
 
 def test_register_exception_handlers__operational_error_handler(
@@ -74,7 +74,7 @@ def test_register_exception_handlers__operational_error_handler(
     response = client.get(path)
 
     assert response.status_code == HTTP_STATUS_INTERNAL_SERVER_ERROR
-    assert response.json() == {"error": msg}
+    assert response.json() == {"error": "Database operation failed."}
 
 
 def test_register_exception_handlers__data_error_handler(
@@ -92,7 +92,7 @@ def test_register_exception_handlers__data_error_handler(
     response = client.get(path)
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
-    assert response.json() == {"error": msg}
+    assert response.json() == {"error": "Invalid response."}
 
 
 def test_register_exception_handlers__validation_error_handler(
