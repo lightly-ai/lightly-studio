@@ -127,6 +127,11 @@ class ExportSceneUpdateWriteBody(ExportSceneUpdatePrepareBody):
     With no prefix, each file mirrors its recording's path in the `labels` folder of the
     same bucket: `s3://bucket/recordings/run_1/foo.mcap` gives `s3://bucket/labels/run_1/`.
     """
+    add_dataset_folder: bool = False
+    """Adds a folder with the dataset name after `labels/`. Used only without `output_uri`.
+
+    For example, `s3://bucket/labels/run_1/` becomes `s3://bucket/labels/{dataset_name}/run_1/`.
+    """
 
 
 class AnnotationCollectionOption(BaseModel):
@@ -387,11 +392,21 @@ def export_collection_scene_update_write(
         collection=collection,
         annotation_collection_id=body.annotation_collection_id,
     )
+    dataset_name = (
+        collection_resolver.get_root_collection(
+            session=session, collection_id=collection.collection_id
+        ).name
+        if body.add_dataset_folder
+        else None
+    )
     # Found before the files are written, so a recording outside a `recordings` folder
     # fails fast.
     label_uris = (
         mcap_scene_update_export.label_uris(
-            session=session, sequence_ids=sequence_ids, suffix=body.suffix
+            session=session,
+            sequence_ids=sequence_ids,
+            suffix=body.suffix,
+            dataset_name=dataset_name,
         )
         if body.output_uri is None
         else []

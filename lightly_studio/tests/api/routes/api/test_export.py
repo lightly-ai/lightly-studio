@@ -1383,6 +1383,27 @@ def test_scene_update_write__recording_path(
     assert mock_upload.call_args.kwargs["destinations"] == [label_uri]
 
 
+def test_scene_update_write__recording_path_with_dataset_folder(
+    scene_update_client: TestClient,
+    tmp_path: Path,
+    mocker: MockerFixture,
+) -> None:
+    dataset = _index_scene_update_recording(tmp_path=tmp_path)
+    _write_cuboid_labels(dataset=dataset, sequence=dataset.get_sequences()[0])
+    mock_label_uris = mocker.patch.object(
+        mcap_scene_update_export, "label_uris", return_value=["s3://bucket/labels/x.mcap"]
+    )
+    mocker.patch.object(mcap_scene_update_export, "upload_to_destinations")
+
+    response = scene_update_client.post(
+        f"/api/collections/{dataset.collection_id}/export/scene-update/write",
+        json={**_prepare_body(dataset=dataset), "add_dataset_folder": True},
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert mock_label_uris.call_args.kwargs["dataset_name"] == dataset.name
+
+
 def test_scene_update_write__recording_path_outside_recordings_folder(
     scene_update_client: TestClient,
     tmp_path: Path,

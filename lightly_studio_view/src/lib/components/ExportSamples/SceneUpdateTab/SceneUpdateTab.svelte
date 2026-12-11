@@ -18,13 +18,15 @@
     interface Props {
         /** The ID of the collection the export runs on. */
         collectionId: string;
+        /** The name of the dataset, shown in the label path. */
+        datasetName?: string;
         /** The recordings to export: one sequence or an MCAP sequence filter. */
         scope: Parameters<typeof exportCollectionSceneUpdateOptions>[0]['body'];
         /** Optional callback invoked when the download button is clicked. */
         onDownloadClick?: () => void;
     }
 
-    let { collectionId, scope, onDownloadClick }: Props = $props();
+    let { collectionId, datasetName, scope, onDownloadClick }: Props = $props();
 
     const { user } = useAuth();
     // Writing to S3 is editor-only in enterprise. The download is open to every role.
@@ -156,7 +158,7 @@
                 {@render downloadButton()}
             </Tabs.Content>
             <Tabs.Content value="cloud">
-                <SceneUpdateS3Write {collectionId} {canExport} {requestBody} />
+                <SceneUpdateS3Write {collectionId} {datasetName} {canExport} {requestBody} />
             </Tabs.Content>
         </Tabs.Root>
     {:else}

@@ -144,17 +144,22 @@ def write_annotation_files(  # noqa: PLR0913
     ]
 
 
-def label_uris(session: Session, sequence_ids: Sequence[UUID], suffix: str) -> list[str]:
+def label_uris(
+    session: Session, sequence_ids: Sequence[UUID], suffix: str, dataset_name: str | None
+) -> list[str]:
     """Returns the URI of the label file of each sequence, next to its recording's path.
 
     The label file mirrors the recording's path in the `labels` folder of the same
     bucket: `s3://bucket/recordings/run_1/foo.mcap` gives
-    `s3://bucket/labels/run_1/foo{suffix}.mcap`.
+    `s3://bucket/labels/run_1/foo{suffix}.mcap`. With a dataset name, the files go into
+    a folder with that name in the `labels` folder:
+    `s3://bucket/labels/{dataset_name}/run_1/foo{suffix}.mcap`.
 
     Args:
         session: The database session.
         sequence_ids: The sequences to export.
         suffix: Inserted before the `.mcap` extension of the recording's file name.
+        dataset_name: The name of the folder after `labels/`, or `None` for no folder.
 
     Returns:
         The label file URIs, in `sequence_ids` order.
@@ -167,6 +172,7 @@ def label_uris(session: Session, sequence_ids: Sequence[UUID], suffix: str) -> l
         _label_uri(
             recording_uri=_sequence_recording(session=session, sequence_id=sequence_id).uri,
             suffix=suffix,
+            dataset_name=dataset_name,
         )
         for sequence_id in sequence_ids
     ]
@@ -249,7 +255,7 @@ def _sequence_recording(session: Session, sequence_id: UUID) -> RecordingTable:
     return recording
 
 
-def _label_uri(recording_uri: str, suffix: str) -> str:
+def _label_uri(recording_uri: str, suffix: str, dataset_name: str | None) -> str:
     """Returns the label file URI that mirrors a recording in the `labels` folder.
 
     Raises:
@@ -264,7 +270,8 @@ def _label_uri(recording_uri: str, suffix: str) -> str:
     file_name = annotation_mcap.annotation_mcap_file_name(
         recording_uri=recording_uri, suffix=suffix
     )
-    return f"{match['bucket']}/{_LABELS_FOLDER}/{match['folder']}{file_name}"
+    labels_folder = _LABELS_FOLDER if dataset_name is None else f"{_LABELS_FOLDER}/{dataset_name}"
+    return f"{match['bucket']}/{labels_folder}/{match['folder']}{file_name}"
 
 
 def _check_no_name_clash(sequence_ids: Sequence[UUID], file_names: Sequence[str]) -> None:

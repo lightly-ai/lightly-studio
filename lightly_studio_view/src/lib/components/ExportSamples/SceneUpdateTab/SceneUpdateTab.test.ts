@@ -192,7 +192,8 @@ describe('SceneUpdateTab', () => {
                     target_frame_id: 'odom',
                     topic: '/perception/detections_3d',
                     suffix: '_labeled',
-                    output_uri: null
+                    output_uri: null,
+                    add_dataset_folder: true
                 }
             });
         });
