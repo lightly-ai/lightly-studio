@@ -10,6 +10,7 @@ from sqlmodel import Session
 from lightly_studio import ImageDataset
 from lightly_studio.core.annotation import Annotation
 from lightly_studio.models.annotation.annotation_base import AnnotationType, AnnotationView
+from lightly_studio.models.annotation.polygon import Polygons
 from lightly_studio.transport import active_transport
 from tests.helpers_resolvers import (
     create_annotation,
@@ -49,7 +50,10 @@ def patch_transport(mocker: MockerFixture) -> MockType:
 
 
 def load_stored_annotation(
-    session: Session, annotation_type: AnnotationType, annotation_data: dict[str, Any]
+    session: Session,
+    annotation_type: AnnotationType,
+    annotation_data: dict[str, Any],
+    polygons: Polygons | None = None,
 ) -> Annotation:
     """Store an annotation of an image in a new dataset. Load it with the dataset."""
     collection_id = create_collection(session=session, collection_name="dataset").collection_id
@@ -62,6 +66,7 @@ def load_stored_annotation(
         annotation_label_id=label.annotation_label_id,
         annotation_type=annotation_type,
         annotation_data=annotation_data,
+        polygons=polygons,
     )
     (sample,) = ImageDataset.load(name="dataset")
     (annotation,) = sample.annotations
