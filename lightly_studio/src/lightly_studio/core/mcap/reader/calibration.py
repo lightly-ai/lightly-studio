@@ -24,6 +24,11 @@ DYNAMIC_TRANSFORM_TOPIC = "/tf"
 # used. The window holds a message of every transform published at 10 Hz or faster.
 DYNAMIC_TRANSFORM_WINDOW_NS = 100_000_000
 
+# Before its first edge and after its last edge, a dynamic transform keeps the pose of that
+# edge for this time. A localization node often starts to publish some hundred
+# milliseconds after the sensors.
+DYNAMIC_TRANSFORM_HOLD_NS = 1_000_000_000
+
 
 def read_intrinsic(messages: Iterable[tuple[int, Any]], topic: str) -> CameraIntrinsics:
     """Reads the camera intrinsics from the first message on a topic.
@@ -126,7 +131,14 @@ def dynamic_transforms_near(
         start_ns=max(timestamp_ns - DYNAMIC_TRANSFORM_WINDOW_NS, 0),
         end_ns=timestamp_ns + DYNAMIC_TRANSFORM_WINDOW_NS + 1,
     )
-    return closest_dynamic_transforms(edges=edges, timestamp_ns=timestamp_ns)
+    # The edges are read by log time. Without the edges outside the window, an edge is
+    # not known to be the first or the last of its child frame, so none is held.
+    edges_in_window = [
+        edge
+        for edge in edges
+        if abs(edge.timestamp_ns - timestamp_ns) <= DYNAMIC_TRANSFORM_WINDOW_NS
+    ]
+    return closest_dynamic_transforms(edges=edges_in_window, timestamp_ns=timestamp_ns)
 
 
 def closest_dynamic_transforms(
@@ -135,17 +147,23 @@ def closest_dynamic_transforms(
     """Returns the edge closest to `timestamp_ns` for each child frame.
 
     An edge captured more than `DYNAMIC_TRANSFORM_WINDOW_NS` from `timestamp_ns` is
-    left out.
+    left out. If all edges of a child frame are captured after `timestamp_ns`, or all
+    before it, its closest edge is used up to `DYNAMIC_TRANSFORM_HOLD_NS` away.
+
+    Give the closest edge before and after the window for each child frame. Then only
+    the first and the last edge of a recording are held, not an edge next to a gap.
     """
-    closest_by_child: dict[str, StaticTransform] = {}
+    edges_by_child: dict[str, list[StaticTransform]] = {}
     for transform in edges:
-        offset_ns = abs(transform.timestamp_ns - timestamp_ns)
-        if offset_ns > DYNAMIC_TRANSFORM_WINDOW_NS:
-            continue
-        closest = closest_by_child.get(transform.child_frame_id)
-        if closest is None or offset_ns < abs(closest.timestamp_ns - timestamp_ns):
-            closest_by_child[transform.child_frame_id] = transform
-    return list(closest_by_child.values())
+        edges_by_child.setdefault(transform.child_frame_id, []).append(transform)
+
+    closest_edges: list[StaticTransform] = []
+    for child_edges in edges_by_child.values():
+        closest = min(child_edges, key=lambda edge: abs(edge.timestamp_ns - timestamp_ns))
+        max_offset_ns = _max_offset_ns(edges=child_edges, timestamp_ns=timestamp_ns)
+        if abs(closest.timestamp_ns - timestamp_ns) <= max_offset_ns:
+            closest_edges.append(closest)
+    return closest_edges
 
 
 def transforms_of_message(
@@ -191,3 +209,13 @@ def _read_dynamic_edges(
             f"Cannot decode the messages of topic '{topic}' in '{path}': {exc}"
         ) from exc
     return edges
+
+
+def _max_offset_ns(edges: Iterable[StaticTransform], timestamp_ns: int) -> int:
+    """Returns how far from `timestamp_ns` the closest edge of one child frame can be."""
+    timestamps_ns = [edge.timestamp_ns for edge in edges]
+    is_before_first_edge = min(timestamps_ns) > timestamp_ns
+    is_after_last_edge = max(timestamps_ns) < timestamp_ns
+    if is_before_first_edge or is_after_last_edge:
+        return DYNAMIC_TRANSFORM_HOLD_NS
+    return DYNAMIC_TRANSFORM_WINDOW_NS

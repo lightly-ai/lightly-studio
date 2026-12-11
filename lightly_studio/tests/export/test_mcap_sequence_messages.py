@@ -223,6 +223,60 @@ def test_build_sequence_messages__transforms_to_target_frame(
     assert cuboid.position == pytest.approx((14.0, 0.0, 0.5))
 
 
+def test_build_sequence_messages__holds_the_first_pose(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    first_ns = helpers.LIDAR_LOG_TIMES_NS[0]
+    # The first pose is captured 250 ms after the first tick, outside the 100 ms window.
+    dataset, sequence, _ = mcap_helpers.index_recording(
+        tmp_path=tmp_path,
+        base_link_poses=(
+            (first_ns + 250_000_000, (10.0, 0.0, 0.0)),
+            (first_ns + 350_000_000, (20.0, 0.0, 0.0)),
+        ),
+    )
+    add_labels.write_sequence_labels(
+        dataset=dataset,
+        sequence=sequence,
+        annotation_mcap_uri="memory://first_pose_labeled.mcap",
+        messages=[
+            (
+                first_ns,
+                SceneUpdateLabels(
+                    cuboids=(
+                        mcap_helpers.cuboid(
+                            timestamp_ns=first_ns,
+                            track_id=7,
+                            frame_id=helpers.BASE_FRAME_ID,
+                            px=4.0,
+                            py=0.0,
+                            pz=0.5,
+                        ),
+                    )
+                ),
+            )
+        ],
+    )
+    session = db_manager.persistent_session()
+    ground_truth = mcap_helpers.annotation_collection(
+        session=session, dataset=dataset, name=add_labels.DEFAULT_ANNOTATION_SOURCE
+    )
+
+    messages = mcap_sequence_messages.build_sequence_messages(
+        session=session,
+        recording=mcap_helpers.recording(session=session, sequence=sequence),
+        sequence_id=sequence.sample_id,
+        annotation_collection_id=ground_truth.collection_id,
+        target_frame_id=helpers.WORLD_FRAME_ID,
+    )
+
+    # The tick uses the first pose, at x = 10 m.
+    cuboid = messages[0][1].cuboids[0]
+    assert cuboid.frame_id == helpers.WORLD_FRAME_ID
+    assert cuboid.position == pytest.approx((14.0, 0.0, 0.5))
+
+
 def test_build_sequence_messages__untransformed_cuboid_fails(
     patch_collection: None,  # noqa: ARG001
     tmp_path: Path,

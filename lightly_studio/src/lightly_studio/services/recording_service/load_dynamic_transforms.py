@@ -26,6 +26,12 @@ class DynamicTransformsByTime:
         """
         self._edges = sorted(edges, key=lambda edge: edge.timestamp_ns)
         self._timestamps_ns = [edge.timestamp_ns for edge in self._edges]
+        edges_by_child: dict[str, list[StaticTransform]] = {}
+        for edge in self._edges:
+            edges_by_child.setdefault(edge.child_frame_id, []).append(edge)
+        self._edges_of_children = [
+            _EdgesOfChild(edges=child_edges) for child_edges in edges_by_child.values()
+        ]
 
     def near(self, timestamp_ns: int) -> list[StaticTransform]:
         """Return the edges captured within ``DYNAMIC_TRANSFORM_WINDOW_NS`` of a time.
@@ -40,6 +46,49 @@ class DynamicTransformsByTime:
         start = bisect.bisect_left(self._timestamps_ns, max(timestamp_ns - window_ns, 0))
         end = bisect.bisect_right(self._timestamps_ns, timestamp_ns + window_ns)
         return self._edges[start:end]
+
+    def around(self, timestamp_ns: int) -> list[StaticTransform]:
+        """Return the edges near a time and the closest edges outside the window.
+
+        ``calibration.closest_dynamic_transforms`` holds the first and the last edge of
+        a child frame only with these outside edges. Load the edges with
+        ``load_dynamic_transforms_around``, so that the outside edges of a child frame
+        are also its closest edges in the recording.
+
+        Args:
+            timestamp_ns: The capture time to look around, in nanoseconds.
+
+        Returns:
+            The edges captured within ``DYNAMIC_TRANSFORM_WINDOW_NS`` of the time, then
+            for each child frame its last edge before and its first edge after the window.
+        """
+        window_ns = calibration.DYNAMIC_TRANSFORM_WINDOW_NS
+        start_ns = max(timestamp_ns - window_ns, 0)
+        end_ns = timestamp_ns + window_ns
+        closest_outside = [
+            edge
+            for edges_of_child in self._edges_of_children
+            for edge in edges_of_child.closest_outside(start_ns=start_ns, end_ns=end_ns)
+        ]
+        return [*self.near(timestamp_ns=timestamp_ns), *closest_outside]
+
+
+class _EdgesOfChild:
+    """The edges of one child frame, sorted by capture time."""
+
+    def __init__(self, edges: Sequence[StaticTransform]) -> None:
+        """Store the edges. ``edges`` must be sorted by capture time."""
+        self._edges = edges
+        self._timestamps_ns = [edge.timestamp_ns for edge in edges]
+
+    def closest_outside(self, start_ns: int, end_ns: int) -> list[StaticTransform]:
+        """Return the last edge before ``start_ns`` and the first edge after ``end_ns``."""
+        first_in_window = bisect.bisect_left(self._timestamps_ns, start_ns)
+        first_after_window = bisect.bisect_right(self._timestamps_ns, end_ns)
+        return [
+            *self._edges[max(first_in_window - 1, 0) : first_in_window],
+            *self._edges[first_after_window : first_after_window + 1],
+        ]
 
 
 def load_dynamic_transforms_near(

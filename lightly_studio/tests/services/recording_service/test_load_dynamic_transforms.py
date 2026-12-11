@@ -37,6 +37,33 @@ class TestDynamicTransformsByTime:
             1_000_000_000 + WINDOW_NS,
         ]
 
+    def test_around(self) -> None:
+        edges = DynamicTransformsByTime(
+            edges=[
+                _edge(timestamp_ns=2_000_000_000),
+                _edge(timestamp_ns=1_500_000_000),
+                _edge(timestamp_ns=1_000_000_000),
+                _edge(timestamp_ns=800_000_000),
+                _edge(timestamp_ns=500_000_000),
+            ]
+        )
+
+        result = edges.around(timestamp_ns=1_000_000_000)
+
+        # The edge in the window, then the closest edges before and after the window.
+        assert [edge.timestamp_ns for edge in result] == [
+            1_000_000_000,
+            800_000_000,
+            1_500_000_000,
+        ]
+
+    def test_around__no_edge_outside_the_window(self) -> None:
+        edges = DynamicTransformsByTime(edges=[_edge(timestamp_ns=1_000_000_000)])
+
+        result = edges.around(timestamp_ns=1_000_000_000)
+
+        assert [edge.timestamp_ns for edge in result] == [1_000_000_000]
+
 
 def test_load_dynamic_transforms_between(db_session: Session) -> None:
     recording_id = create_recording(session=db_session)
