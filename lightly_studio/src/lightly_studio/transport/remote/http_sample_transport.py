@@ -27,7 +27,7 @@ from lightly_studio.transport.remote import http_requests
 if TYPE_CHECKING:
     from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
 
-# The request has the sample type, so the response has records of one known class.
+# The sample type of a request or a response gives the class of its records.
 _RECORD_CLASSES: dict[SampleType, type[SampleRecord]] = {
     SampleType.IMAGE: ImageSampleRecord,
     SampleType.VIDEO: VideoSampleRecord,
@@ -67,8 +67,21 @@ class HttpSampleTransport:
         return records
 
     def get_group_component(self, group_sample_id: UUID, key: str) -> SampleRecord | None:
-        """Get the record of a group component. Not supported over HTTP yet."""
-        raise NotImplementedError("Getting group components over HTTP is not supported yet.")
+        """Get the record of a component of a group sample, without included data."""
+        body = http_requests.get(
+            client=self._client,
+            path=f"/samples/{group_sample_id}/component",
+            params={"key": key},
+        )
+        if body is None:
+            raise KeyError(
+                f"Component with key '{key}' does not exist for group sample with id "
+                f"'{group_sample_id}'."
+            )
+        if body["sample"] is None:
+            return None
+        record_class = _RECORD_CLASSES[SampleType(body["sample_type"])]
+        return record_class.model_validate(body["sample"])
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
         """Get one page of the image samples of a collection that match a request."""
