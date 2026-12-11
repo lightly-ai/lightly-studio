@@ -246,10 +246,10 @@ class TestGroupDataset:
         assert samples[0].tags == {"reviewed"}
         assert samples[0].metadata["weather"] == "rain"
 
+    @pytest.mark.usefixtures("patch_collection")
     @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
     def test_iter__transport(
         self,
-        patch_collection: None,  # noqa: ARG002
         connect_transport: Callable[[], None],
         tmp_path: Path,
     ) -> None:
