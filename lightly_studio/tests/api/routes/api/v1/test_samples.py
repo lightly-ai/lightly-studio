@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import uuid
+from datetime import date
 from uuid import UUID
 
 import pytest
@@ -31,7 +32,7 @@ from lightly_studio.models.sample_query import (
     SampleQueryRequest,
 )
 from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
-from lightly_studio.resolvers import metadata_resolver, tag_resolver
+from lightly_studio.resolvers import image_resolver, metadata_resolver, tag_resolver
 from lightly_studio.services.sample_services import sample_query_service
 from tests.api.dependencies import helpers
 from tests.helpers_resolvers import (
@@ -291,6 +292,42 @@ def test_v1_update_metadata__too_many_samples(test_client: TestClient) -> None:
     samples = [{"sample_id": str(UUID(int=i)), "metadata": {}} for i in range(1001)]
 
     response = test_client.post("/api/v1/samples:updateMetadata", json={"samples": samples})
+
+    assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
+
+
+def test_v1_update_sample_fields(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id, width=10)
+    fields = {"width": 20, "created_at": "2020-01-02T12:00:00Z"}
+    body = {
+        "sample_type": "image",
+        "samples": [{"sample_id": str(image.sample_id), "fields": fields}],
+    }
+
+    response = test_client.post("/api/v1/samples:updateFields", json=body)
+
+    assert response.status_code == HTTP_STATUS_NO_CONTENT
+    db_session.expire_all()
+    image_in_db = image_resolver.get_by_id(session=db_session, sample_id=image.sample_id)
+    assert image_in_db is not None
+    assert (image_in_db.width, image_in_db.created_at.date()) == (20, date(2020, 1, 2))
+
+
+def test_v1_update_sample_fields__field_that_cannot_be_set(test_client: TestClient) -> None:
+    sample = {"sample_id": str(UUID(int=1)), "fields": {"sample_id": str(UUID(int=2))}}
+    body = {"sample_type": "image", "samples": [sample]}
+
+    response = test_client.post("/api/v1/samples:updateFields", json=body)
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": "Samples of type 'image' cannot set ['sample_id']."}
+
+
+def test_v1_update_sample_fields__no_fields(test_client: TestClient) -> None:
+    body = {"sample_type": "image", "samples": [{"sample_id": str(UUID(int=1)), "fields": {}}]}
+
+    response = test_client.post("/api/v1/samples:updateFields", json=body)
 
     assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
 
