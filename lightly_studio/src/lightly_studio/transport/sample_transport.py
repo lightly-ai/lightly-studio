@@ -111,5 +111,6 @@ class SampleTransport(Protocol):
                 `{"width": 640}`.
 
         Raises:
-            ValueError: If samples of the type have no fields to set.
+            ValueError: If samples of the type have no fields to set, a field cannot be set, or
+                a value does not have the type of its field.
         """
