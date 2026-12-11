@@ -1,8 +1,10 @@
+from collections.abc import Callable
 from uuid import UUID
 
 import pytest
 from sqlmodel import Session
 
+from lightly_studio.core.group.group_dataset import GroupDataset
 from lightly_studio.core.group.group_sample import GroupSample
 from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.mcap.mcap_sample import McapSample
@@ -66,6 +68,39 @@ class TestGroupSample:
         assert mcap_sample.channel_id == 3
 
         assert group["extra"] is None
+
+    @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+    def test_getitem__transport(
+        self, persistent_session: Session, connect_transport: Callable[[], None]
+    ) -> None:
+        group_collection = create_collection(
+            session=persistent_session, sample_type=SampleType.GROUP, collection_name="groups"
+        )
+        components = collection_resolver.create_group_components(
+            session=persistent_session,
+            parent_collection_id=group_collection.collection_id,
+            components=[("img", SampleType.IMAGE), ("extra", SampleType.IMAGE)],
+        )
+        image = create_image(
+            session=persistent_session,
+            collection_id=components["img"].collection_id,
+            file_path_abs="front_0.jpg",
+        )
+        [group_id] = group_resolver.create_many(
+            session=persistent_session,
+            collection_id=group_collection.collection_id,
+            groups=[{image.sample_id}],
+        )
+        connect_transport()
+        group = GroupDataset.load(name="groups").get_sample(sample_id=group_id)
+
+        image_sample = group["img"]
+
+        assert isinstance(image_sample, ImageSample)
+        assert (image_sample.sample_id, image_sample.file_name) == (image.sample_id, "front_0.jpg")
+        assert group["extra"] is None
+        with pytest.raises(KeyError, match="non_existing"):
+            group["non_existing"]
 
     def test_getitem__unknown_key(self, persistent_session: Session) -> None:
         group_collection = create_collection(

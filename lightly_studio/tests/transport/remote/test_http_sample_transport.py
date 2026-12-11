@@ -10,15 +10,17 @@ from sqlmodel import Session
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample_query import (
     ImageSampleRecord,
+    McapSampleRecord,
     SampleInclude,
     SampleQueryRequest,
     VideoSampleRecord,
 )
+from lightly_studio.resolvers import collection_resolver, group_resolver
 from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
 from lightly_studio.transport.remote import http_requests, http_sample_transport
 from lightly_studio.transport.remote.http_sample_transport import HttpSampleTransport
 from lightly_studio.transport.sample_transport import SampleTransport
-from tests.helpers_resolvers import create_collection, create_image
+from tests.helpers_resolvers import create_collection, create_image, create_mcap
 from tests.resolvers.video.helpers import VideoStub, create_video
 
 
@@ -102,11 +104,96 @@ class TestHttpSampleTransport:
         with pytest.raises(ValueError, match="have no records"):
             transport.get_records(sample_type=SampleType.ANNOTATION, sample_ids=[], include=[])
 
-    def test_get_group_component(self, test_client: TestClient) -> None:
+    def test_get_group_component(self, test_client: TestClient, db_session: Session) -> None:
+        group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+        components = collection_resolver.create_group_components(
+            session=db_session,
+            parent_collection_id=group.collection_id,
+            components=[
+                ("front", SampleType.VIDEO),
+                ("lidar", SampleType.MCAP),
+                ("back", SampleType.IMAGE),
+            ],
+        )
+        video = create_video(
+            session=db_session,
+            collection_id=components["front"].collection_id,
+            video=VideoStub(path="/front.mp4", fps=25.0),
+        )
+        mcap = create_mcap(
+            session=db_session, collection_id=components["lidar"].collection_id, channel_id=7
+        )
+        [group_id] = group_resolver.create_many(
+            session=db_session,
+            collection_id=group.collection_id,
+            groups=[{video.sample_id, mcap.sample_id}],
+        )
         transport: SampleTransport = HttpSampleTransport(client=test_client)
 
-        with pytest.raises(NotImplementedError, match="Getting group components over HTTP"):
-            transport.get_group_component(group_sample_id=uuid4(), key="img")
+        front = transport.get_group_component(group_sample_id=group_id, key="front")
+        lidar = transport.get_group_component(group_sample_id=group_id, key="lidar")
+        back = transport.get_group_component(group_sample_id=group_id, key="back")
+
+        assert isinstance(front, VideoSampleRecord)
+        assert (front.sample_id, front.file_name, front.fps) == (video.sample_id, "front.mp4", 25.0)
+        assert isinstance(lidar, McapSampleRecord)
+        assert (lidar.sample_id, lidar.channel_id) == (mcap.sample_id, 7)
+        assert back is None
+
+    def test_get_group_component__unknown_key(
+        self, test_client: TestClient, db_session: Session
+    ) -> None:
+        group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+        collection_resolver.create_group_components(
+            session=db_session,
+            parent_collection_id=group.collection_id,
+            components=[("front", SampleType.IMAGE)],
+        )
+        [group_id] = group_resolver.create_many(
+            session=db_session, collection_id=group.collection_id, groups=[set()]
+        )
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        with pytest.raises(KeyError, match="side"):
+            transport.get_group_component(group_sample_id=group_id, key="side")
+
+    def test_get_group_component__empty_type_without_records(
+        self, test_client: TestClient, db_session: Session
+    ) -> None:
+        group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+        collection_resolver.create_group_components(
+            session=db_session,
+            parent_collection_id=group.collection_id,
+            components=[("scene", SampleType.SEQUENCE)],
+        )
+        [group_id] = group_resolver.create_many(
+            session=db_session, collection_id=group.collection_id, groups=[set()]
+        )
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        assert transport.get_group_component(group_sample_id=group_id, key="scene") is None
+
+    def test_get_group_component__key_with_slash(
+        self, test_client: TestClient, db_session: Session
+    ) -> None:
+        group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+        components = collection_resolver.create_group_components(
+            session=db_session,
+            parent_collection_id=group.collection_id,
+            components=[("/camera/front", SampleType.IMAGE)],
+        )
+        image = create_image(
+            session=db_session, collection_id=components["/camera/front"].collection_id
+        )
+        [group_id] = group_resolver.create_many(
+            session=db_session, collection_id=group.collection_id, groups=[{image.sample_id}]
+        )
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        record = transport.get_group_component(group_sample_id=group_id, key="/camera/front")
+
+        assert record is not None
+        assert record.sample_id == image.sample_id
 
     def test_query(self, test_client: TestClient, db_session: Session) -> None:
         collection_id = create_collection(session=db_session).collection_id
