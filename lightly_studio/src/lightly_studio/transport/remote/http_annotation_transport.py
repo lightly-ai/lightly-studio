@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import itertools
 from collections.abc import Sequence
 from uuid import UUID
@@ -13,9 +14,11 @@ from lightly_studio.models.annotation.annotation_requests import (
     MAX_ANNOTATIONS_PER_REQUEST,
     AnnotationBatchGetRequest,
     AnnotationBatchGetResponse,
+    AnnotationBoundingBoxUpdateRequest,
     AnnotationCreateRequest,
     AnnotationCreateResponse,
     AnnotationDeleteRequest,
+    AnnotationSegmentationMaskUpdateRequest,
 )
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.annotation.polygon import Polygons
@@ -118,14 +121,24 @@ class HttpAnnotationTransport:
     def update_bounding_box(
         self, annotation_id: UUID, bounding_box: BoundingBoxCoordinates
     ) -> None:
-        """Replace the bounding box of an annotation. Not supported over HTTP yet."""
-        raise NotImplementedError("Updating annotations over HTTP is not supported yet.")
+        """Replace the bounding box of an annotation. Mark the evaluation runs stale."""
+        request = AnnotationBoundingBoxUpdateRequest(**dataclasses.asdict(bounding_box))
+        http_requests.post(
+            client=self._client,
+            path=f"/annotations/{annotation_id}:updateBoundingBox",
+            body=request.model_dump(mode="json"),
+        )
 
     def update_segmentation_mask(
         self, annotation_id: UUID, segmentation_mask: Sequence[int]
     ) -> None:
-        """Replace the segmentation mask of an annotation. Not supported over HTTP yet."""
-        raise NotImplementedError("Updating annotations over HTTP is not supported yet.")
+        """Replace the segmentation mask of an annotation. Mark the evaluation runs stale."""
+        request = AnnotationSegmentationMaskUpdateRequest(segmentation_mask=list(segmentation_mask))
+        http_requests.post(
+            client=self._client,
+            path=f"/annotations/{annotation_id}:updateSegmentationMask",
+            body=request.model_dump(mode="json"),
+        )
 
     def update_polygons(self, annotation_id: UUID, polygons: Polygons) -> None:
         """Replace the polygons of an annotation. Not supported over HTTP yet."""
