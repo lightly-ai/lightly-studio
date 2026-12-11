@@ -98,6 +98,7 @@
                             {height}
                             {style}
                             dataTestId={`mcap-sequence-grid-item-button-${sequences[index].sampleId}`}
+                            dataIndex={index}
                             tag={onSequenceSelect !== undefined}
                             isSelected={selectedSampleIds.has(sequences[index].sampleId)}
                             onSelect={(event) =>

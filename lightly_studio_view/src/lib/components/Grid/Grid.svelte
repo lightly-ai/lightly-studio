@@ -3,6 +3,7 @@
     import { untrack, type ComponentProps, type Snippet } from 'svelte';
     import type { HTMLAttributes } from 'svelte/elements';
     import { cn } from '$lib/utils';
+    import { useGridKeyboardNavigation } from './useGridKeyboardNavigation.svelte';
 
     const GRID_SCROLL_CLASS = 'grid-scroll';
     const GRID_GAP = 16;
@@ -67,6 +68,17 @@
     const resolvedOverScan = $derived(overScan ?? overscan ?? gridProps?.overScan);
 
     const resolvedOnScroll = $derived(onScroll ?? gridProps?.onscroll);
+
+    const keyboardNavigation = useGridKeyboardNavigation({
+        getLayout: () => ({
+            itemCount,
+            columnCount: safeColumnCount,
+            cellSize,
+            viewportHeight: clientHeight
+        }),
+        getScrollTop,
+        scrollToPosition: (scrollTop) => grid?.scrollToPosition(scrollTop)
+    });
 
     $effect(() => {
         if (!viewport) {
@@ -172,12 +184,41 @@
         }
     }
 
+    function handleScroll(event: UIEvent & { currentTarget: EventTarget & HTMLDivElement }) {
+        keyboardNavigation.trackScrollTop(event.currentTarget.scrollTop);
+        resolvedOnScroll?.(event);
+    }
+
+    // Call the handlers of the caller first. A caller can cancel the arrow-key navigation.
+    function handleViewportKeyDown(
+        event: KeyboardEvent & { currentTarget: EventTarget & HTMLDivElement }
+    ) {
+        viewportProps?.onkeydown?.(event);
+        if (!event.defaultPrevented) {
+            keyboardNavigation.handleKeyDown(event);
+        }
+    }
+
+    function handleViewportFocusIn(
+        event: FocusEvent & { currentTarget: EventTarget & HTMLDivElement }
+    ) {
+        viewportProps?.onfocusin?.(event);
+        keyboardNavigation.handleFocusIn(event);
+    }
+
     function getScrollTop(): number {
         return viewport?.querySelector(`.${GRID_SCROLL_CLASS}`)?.scrollTop ?? 0;
     }
 </script>
 
-<div bind:this={viewport} bind:clientHeight {...viewportProps} class={viewportClassName}>
+<div
+    bind:this={viewport}
+    bind:clientHeight
+    {...viewportProps}
+    class={viewportClassName}
+    onkeydown={handleViewportKeyDown}
+    onfocusin={handleViewportFocusIn}
+>
     <!-- Zero-sized cells can make the virtual grid mount every item and request all thumbnails. -->
     {#if cellSize > 0 && clientHeight > 0}
         <VirtualGrid
@@ -190,7 +231,7 @@
             {itemCount}
             columnCount={safeColumnCount}
             overScan={resolvedOverScan}
-            onscroll={resolvedOnScroll}
+            onscroll={handleScroll}
         >
             {#snippet item({ index, style })}
                 {@render gridItem({
