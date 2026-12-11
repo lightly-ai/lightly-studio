@@ -80,7 +80,7 @@ def test_get_operator_parameters__operator_not_found(
     response = test_client.get("/api/operators/unknown-id/parameters")
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
-    assert response.json() == {"detail": "Operator 'unknown-id' not found"}
+    assert response.json() == {"error": "Operator 'unknown-id' not found"}
 
 
 def test_get_operator_parameters__no_parameters(
@@ -287,7 +287,9 @@ def test_execute_operator__runs_with_the_operator_source(
 ) -> None:
     operator = ActionContextOperator()
     isolated_operator_registry.register(operator)
-    operator_id = _get_operator_id_by_name(isolated_operator_registry, "action-context")
+    operator_id = _get_operator_id_by_name(
+        registry=isolated_operator_registry, target_name="action-context"
+    )
 
     response = test_client.post(
         f"/api/operators/{operator_id}/execute",
@@ -322,6 +324,7 @@ def test_execute_operator__context_collection_not_found(
     )
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert response.json() == {"error": f"Collection '{collection_id}' not found"}
 
 
 def test_execute_operator__scope_mismatch(

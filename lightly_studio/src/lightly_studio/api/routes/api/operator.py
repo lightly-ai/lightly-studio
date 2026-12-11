@@ -5,12 +5,11 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
-from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND
 from lightly_studio.change_log import action_context
 from lightly_studio.change_log.action_context import ChangeSource
 from lightly_studio.database.db_manager import SessionDep
@@ -70,10 +69,7 @@ def get_operator_parameters(operator_id: str) -> list[ParameterView]:
     """Get the parameters for a registered operator."""
     operator = operator_registry.get_by_id(operator_id=operator_id)
     if operator is None:
-        raise HTTPException(
-            status_code=HTTP_STATUS_NOT_FOUND,
-            detail=f"Operator '{operator_id}' not found",
-        )
+        raise NotFoundError(f"Operator '{operator_id}' not found")
     return [_parameter_view(parameter=parameter) for parameter in operator.parameters]
 
 

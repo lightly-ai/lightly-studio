@@ -8,19 +8,21 @@ import pytest
 from lightly_studio.change_log import action_context
 from lightly_studio.change_log.action_context import ActionContext, ChangeSource
 
-_USER_ID = UUID("0b6f3c1e-8f2a-4d4b-9a51-3c2e7d9f1a6b")
-
 
 class TestActionContext:
     def test_with_source(self) -> None:
-        context = ActionContext(source=ChangeSource.UI, actor_user_id=_USER_ID)
+        context = ActionContext(
+            source=ChangeSource.UI, actor_user_id=UUID("0b6f3c1e-8f2a-4d4b-9a51-3c2e7d9f1a6b")
+        )
 
         assert context.with_source(source=ChangeSource.OPERATOR) == ActionContext(
-            source=ChangeSource.OPERATOR, actor_user_id=_USER_ID
+            source=ChangeSource.OPERATOR, actor_user_id=UUID("0b6f3c1e-8f2a-4d4b-9a51-3c2e7d9f1a6b")
         )
 
     def test_activate(self) -> None:
-        context = ActionContext(source=ChangeSource.OPERATOR, actor_user_id=_USER_ID)
+        context = ActionContext(
+            source=ChangeSource.OPERATOR, actor_user_id=UUID("0b6f3c1e-8f2a-4d4b-9a51-3c2e7d9f1a6b")
+        )
 
         def _activate_and_leave() -> None:
             with context.activate():
@@ -31,7 +33,9 @@ class TestActionContext:
         contextvars.Context().run(_activate_and_leave)
 
     def test_activate__nested(self) -> None:
-        outer = ActionContext(source=ChangeSource.UI, actor_user_id=_USER_ID)
+        outer = ActionContext(
+            source=ChangeSource.UI, actor_user_id=UUID("0b6f3c1e-8f2a-4d4b-9a51-3c2e7d9f1a6b")
+        )
         inner = outer.with_source(source=ChangeSource.OPERATOR)
 
         def _nest() -> None:
@@ -43,7 +47,9 @@ class TestActionContext:
         contextvars.Context().run(_nest)
 
     def test_activate__restores_after_an_error(self) -> None:
-        outer = ActionContext(source=ChangeSource.UI, actor_user_id=_USER_ID)
+        outer = ActionContext(
+            source=ChangeSource.UI, actor_user_id=UUID("0b6f3c1e-8f2a-4d4b-9a51-3c2e7d9f1a6b")
+        )
         inner = outer.with_source(source=ChangeSource.OPERATOR)
 
         def _fail_inside() -> None:
