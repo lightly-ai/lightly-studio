@@ -30,7 +30,8 @@ def test_get_samples__groups(db_session: Session) -> None:
         session=db_session, sample_type=SampleType.GROUP
     ).collection_id
     # The insertion order and the sample ID order are not the order of creation time.
-    for sample_id, day in ((2, 2), (1, 3), (3, 1)):
+    # Groups 4 and 2 have the same creation time, so the sample ID breaks the tie.
+    for sample_id, day in ((4, 2), (1, 3), (3, 1), (2, 2)):
         created_at = datetime(2024, 1, day, tzinfo=timezone.utc)
         db_session.add(
             SampleTable(
@@ -47,7 +48,12 @@ def test_get_samples__groups(db_session: Session) -> None:
         query=SqlSampleQuery(),
     )
 
-    assert [group.sample_id for group in groups] == [UUID(int=3), UUID(int=2), UUID(int=1)]
+    assert [group.sample_id for group in groups] == [
+        UUID(int=3),
+        UUID(int=2),
+        UUID(int=4),
+        UUID(int=1),
+    ]
 
 
 def test_get_samples__video_frames__sample_id_breaks_ties(db_session: Session) -> None:
