@@ -63,6 +63,12 @@ class HttpCollectionTransport:
         Raises:
             ValueError: If the parent does not exist or the name belongs to another sample type.
         """
+        # A reader without the `collection.create` permission can still get an existing child.
+        existing = self.get_by_name(
+            name=name or sample_type.value.lower(), parent_collection_id=collection_id
+        )
+        if existing is not None and existing.sample_type == sample_type:
+            return existing.collection_id
         request = ChildCollectionGetOrCreateRequest(sample_type=sample_type, name=name)
         body = http_requests.post(
             client=self._client,
