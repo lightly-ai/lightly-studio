@@ -170,7 +170,12 @@ export interface SourcePicker {
 
 /** Whether new cuboids can go to the source of a group: not to the unknown-source group. */
 export function isPickableSource(sourceId: string, sources: readonly AnnotationSource[]): boolean {
-    return sourceId === PENDING_SOURCE_ID || sources.some(({ id }) => id === sourceId);
+    return sourceId === PENDING_SOURCE_ID || isCreatedSource(sourceId, sources);
+}
+
+/** Whether the source of a group exists: not the pending source or the unknown source. */
+export function isCreatedSource(sourceId: string, sources: readonly AnnotationSource[]): boolean {
+    return sources.some(({ id }) => id === sourceId);
 }
 
 /**

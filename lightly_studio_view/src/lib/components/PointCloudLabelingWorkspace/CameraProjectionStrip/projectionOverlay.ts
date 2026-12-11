@@ -9,6 +9,7 @@ import {
     type ProjectionColorMode,
     type ProjectionSettings
 } from './projectionSettings';
+import { getSourceStyle, type SourceStyle, type SourceStylesById } from '../useSourceStyles';
 
 export interface ProjectedPoint {
     x: number;
@@ -48,6 +49,10 @@ type ColorMetric = 'depth' | 'height' | 'intensity' | 'distance' | 'density';
 
 const NEAR_PLANE = 1e-6;
 const DEFAULT_ANNOTATION_COLOR = '#ff5c5c';
+const FACE_OPACITY = 0.2;
+const EDGE_WIDTH_PX = 2;
+/** Dash and gap lengths of a dashed cuboid edge, in pixels. */
+export const DASH_PATTERN_PX = [8, 6];
 
 const CUBOID_EDGES = [
     [0, 1],
@@ -70,12 +75,13 @@ export function drawProjectionOverlay(
     batch: PointBatch | undefined,
     annotations: readonly AnnotationView[],
     settings: ProjectionSettings = DEFAULT_PROJECTION_SETTINGS,
-    annotationClasses: readonly AnnotationClassColor[] = []
+    annotationClasses: readonly AnnotationClassColor[] = [],
+    sourceStyles: SourceStylesById = {}
 ): void {
     context.clearRect(0, 0, projection.width, projection.height);
     if (batch && settings.showPoints) drawPoints(context, projection, batch, settings);
     if (settings.showAnnotations) {
-        drawAnnotations(context, projection, annotations, annotationClasses);
+        drawAnnotations(context, projection, annotations, annotationClasses, sourceStyles);
     }
 }
 
@@ -109,7 +115,8 @@ function drawAnnotations(
     context: CanvasRenderingContext2D,
     projection: CameraProjectionView,
     annotations: readonly AnnotationView[],
-    annotationClasses: readonly AnnotationClassColor[]
+    annotationClasses: readonly AnnotationClassColor[],
+    sourceStyles: SourceStylesById
 ): void {
     context.globalAlpha = 1;
     for (const annotation of annotations) {
@@ -119,8 +126,9 @@ function drawAnnotations(
             annotation.annotation_label.annotation_label_name,
             annotationClasses
         );
-        drawCuboidFaces(context, projection, cuboid, color);
-        drawCuboidWireframe(context, projection, cuboid, color);
+        const style = getSourceStyle(sourceStyles, annotation.annotation_collection_id);
+        drawCuboidFaces(context, projection, cuboid, color, style);
+        drawCuboidWireframe(context, projection, cuboid, color, style);
     }
 }
 
@@ -138,10 +146,11 @@ function drawCuboidFaces(
     context: CanvasRenderingContext2D,
     projection: CameraProjectionView,
     cuboid: Cuboid3dAnnotationView,
-    color: string
+    color: string,
+    style: SourceStyle
 ): void {
     context.fillStyle = color;
-    context.globalAlpha = 0.2;
+    context.globalAlpha = FACE_OPACITY * style.opacity;
     for (const face of projectCuboidFaces(cuboid, projection)) {
         context.beginPath();
         context.moveTo(face[0].x, face[0].y);
@@ -155,11 +164,13 @@ function drawCuboidWireframe(
     context: CanvasRenderingContext2D,
     projection: CameraProjectionView,
     cuboid: Cuboid3dAnnotationView,
-    color: string
+    color: string,
+    style: SourceStyle
 ): void {
-    context.globalAlpha = 1;
+    context.globalAlpha = style.opacity;
     context.strokeStyle = color;
-    context.lineWidth = 2;
+    context.lineWidth = EDGE_WIDTH_PX;
+    context.setLineDash(style.lineStyle === 'dashed' ? DASH_PATTERN_PX : []);
     context.beginPath();
     for (const segment of projectCuboidWireframe(cuboid, projection)) {
         context.moveTo(segment.start.x, segment.start.y);

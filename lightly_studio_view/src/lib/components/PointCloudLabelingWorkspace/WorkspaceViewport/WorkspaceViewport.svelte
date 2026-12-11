@@ -38,6 +38,7 @@
     cuboids={visibleCuboids}
     annotationClasses={layout.annotationClasses}
     annotationSources={layout.annotationSources}
+    sourceStyles={layout.sourceStyles}
     transforms={layout.transforms}
     pointSize={layout.pointSize}
     showNavigationHelpers={layout.showNavigationHelpers}
