@@ -59,3 +59,18 @@ class AnnotationBatchGetResponse(BaseModel):
     """
 
     annotations: list[AnnotationView]
+
+
+class AnnotationBoundingBoxUpdateRequest(BaseModel):
+    """Request body to replace the bounding box of an annotation, in pixels."""
+
+    x: int
+    y: int
+    width: int
+    height: int
+
+
+class AnnotationSegmentationMaskUpdateRequest(BaseModel):
+    """Request body to replace the segmentation mask of an annotation."""
+
+    segmentation_mask: list[int]

@@ -14,6 +14,7 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_OK,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
+from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import (
@@ -253,3 +254,50 @@ def test_v1_delete_annotations__no_ids(test_client: TestClient) -> None:
     response = test_client.post("/api/v1/annotations:delete", json={"annotation_ids": []})
 
     assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
+
+
+def test_v1_update_bounding_box(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    annotation_id = create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=create_image(session=db_session, collection_id=collection_id).sample_id,
+        annotation_label_id=label.annotation_label_id,
+    ).sample_id
+
+    response = test_client.post(
+        f"/api/v1/annotations/{annotation_id}:updateBoundingBox",
+        json={"x": 1, "y": 2, "width": 3, "height": 4},
+    )
+
+    assert response.status_code == HTTP_STATUS_NO_CONTENT
+    annotation = annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_id)
+    assert annotation is not None
+    details = annotation.object_detection_details
+    assert details is not None
+    assert (details.x, details.y, details.width, details.height) == (1, 2, 3, 4)
+
+
+def test_v1_update_segmentation_mask(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    annotation_id = create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=create_image(session=db_session, collection_id=collection_id).sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.SEGMENTATION_MASK,
+        annotation_data={"segmentation_mask": [1, 2]},
+    ).sample_id
+
+    response = test_client.post(
+        f"/api/v1/annotations/{annotation_id}:updateSegmentationMask",
+        json={"segmentation_mask": [5, 6]},
+    )
+
+    assert response.status_code == HTTP_STATUS_NO_CONTENT
+    annotation = annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_id)
+    assert annotation is not None
+    assert annotation.segmentation_details is not None
+    assert annotation.segmentation_details.segmentation_mask == [5, 6]

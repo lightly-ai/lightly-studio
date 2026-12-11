@@ -150,19 +150,19 @@ class TestHttpAnnotationTransport:
         )
         assert predictions_id is not None
 
-    def test_update_bounding_box(self) -> None:
-        transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
+    def test_update_bounding_box__not_found(self, test_client: TestClient) -> None:
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
 
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(ValueError, match=r"not found"):
             transport.update_bounding_box(
                 annotation_id=uuid.uuid4(),
                 bounding_box=BoundingBoxCoordinates(x=0, y=0, width=1, height=1),
             )
 
-    def test_update_segmentation_mask(self) -> None:
-        transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
+    def test_update_segmentation_mask__not_found(self, test_client: TestClient) -> None:
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
 
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(ValueError, match=r"not found"):
             transport.update_segmentation_mask(annotation_id=uuid.uuid4(), segmentation_mask=[1])
 
     def test_update_polygons(self) -> None:
