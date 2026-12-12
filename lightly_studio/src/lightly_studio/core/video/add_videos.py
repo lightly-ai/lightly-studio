@@ -796,19 +796,24 @@ def _process_video_annotations_segmentation_mask(
     label_map: dict[int, UUID],
     object_track_map: dict[int, UUID],
 ) -> list[AnnotationCreate]:
-    """Process segmentation mask annotations for a single video."""
+    """Process instance segmentation annotations for a single video."""
     annotations = []
+    skipped_polygons = 0
     for frame_number, frame_id in frame_number_to_id.items():
         for obj_idx, obj in enumerate(video_annotation.objects):
             segmentation = obj.segmentations[frame_number]
             if segmentation is not None:
-                annotation = labelformat_helpers.get_segmentation_annotation_create(
+                annotation = labelformat_helpers.get_instance_segmentation_annotation_create(
                     parent_sample_id=frame_id,
                     annotation_label_id=label_map[obj.category.id],
                     segmentation=segmentation,
                     object_track_id=object_track_map.get(obj_idx),
                 )
-                annotations.append(annotation)
+                if annotation is None:
+                    skipped_polygons += 1
+                else:
+                    annotations.append(annotation)
+    labelformat_helpers.warn_skipped_polygons(count=skipped_polygons)
     return annotations
 
 

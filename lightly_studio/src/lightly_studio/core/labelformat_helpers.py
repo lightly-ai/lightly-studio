@@ -75,8 +75,9 @@ def get_instance_segmentation_annotation_create(
     parent_sample_id: UUID,
     annotation_label_id: UUID,
     segmentation: MultiPolygon | BinaryMaskSegmentation,
+    object_track_id: UUID | None = None,
 ) -> AnnotationCreate | None:
-    """Get an AnnotationCreate instance for an instance segmentation of an image.
+    """Get an AnnotationCreate instance for an instance segmentation of an image or video frame.
 
     A `MultiPolygon` becomes a polygon annotation with its valid parts. A
     `BinaryMaskSegmentation` becomes a segmentation mask annotation.
@@ -85,6 +86,7 @@ def get_instance_segmentation_annotation_create(
         parent_sample_id: ID of the parent sample of the annotation.
         annotation_label_id: ID of the label for the annotation.
         segmentation: Instance segmentation in labelformat.
+        object_track_id: The track ID of the object (indicating that it is part of a track).
 
     Returns:
         The AnnotationCreate instance, or None if a `MultiPolygon` has no valid part.
@@ -94,11 +96,13 @@ def get_instance_segmentation_annotation_create(
             parent_sample_id=parent_sample_id,
             annotation_label_id=annotation_label_id,
             multipolygon=segmentation,
+            object_track_id=object_track_id,
         )
     return get_segmentation_annotation_create(
         parent_sample_id=parent_sample_id,
         annotation_label_id=annotation_label_id,
         segmentation=segmentation,
+        object_track_id=object_track_id,
     )
 
 
@@ -174,6 +178,7 @@ def _get_polygon_annotation_create(
     parent_sample_id: UUID,
     annotation_label_id: UUID,
     multipolygon: MultiPolygon,
+    object_track_id: UUID | None = None,
 ) -> AnnotationCreate | None:
     """Get a polygon AnnotationCreate with the valid parts, or None if no part is valid."""
     polygons = _valid_polygon_parts(multipolygon=multipolygon)
@@ -184,6 +189,7 @@ def _get_polygon_annotation_create(
         annotation_label_id=annotation_label_id,
         annotation_type=AnnotationType.POLYGON,
         polygons=polygons,
+        object_track_id=object_track_id,
     )
 
 
