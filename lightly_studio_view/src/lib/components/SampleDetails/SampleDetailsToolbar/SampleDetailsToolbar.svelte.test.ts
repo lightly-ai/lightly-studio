@@ -127,8 +127,8 @@ describe('SampleDetailsToolbar', () => {
                 'Bounding Box Tool',
                 'Polygon tool',
                 'Mask brush',
-                'Smart select',
-                'Find all instances',
+                'Select object',
+                'Find objects',
                 'Auto-label'
             ]) {
                 expect(getByLabelText(label)).toBeDisabled();
@@ -329,7 +329,7 @@ describe('SampleDetailsToolbar', () => {
     it('activates the smart select tool', async () => {
         const { getByLabelText } = render(SampleDetailsToolbar);
 
-        await fireEvent.click(getByLabelText('Smart select'));
+        await fireEvent.click(getByLabelText('Select object'));
 
         expect(mockSampleDetailsToolbarContext.status).toBe('smart-select');
     });
@@ -337,17 +337,17 @@ describe('SampleDetailsToolbar', () => {
     it('explains how smart select works', async () => {
         const view = render(SampleDetailsToolbar);
 
-        await fireEvent.pointerEnter(view.getByLabelText('Smart select').parentElement!);
+        await fireEvent.pointerEnter(view.getByLabelText('Select object').parentElement!);
 
         expect(view.getByRole('tooltip')).toHaveTextContent(
-            'Segments the object that you click or box.'
+            'Click an object or drag a box around it.'
         );
     });
 
     it('activates the find all instances tool', async () => {
         const { getByLabelText } = render(SampleDetailsToolbar);
 
-        await fireEvent.click(getByLabelText('Find all instances'));
+        await fireEvent.click(getByLabelText('Find objects'));
 
         expect(mockSampleDetailsToolbarContext.status).toBe('find-instances');
     });
@@ -355,11 +355,9 @@ describe('SampleDetailsToolbar', () => {
     it('explains how find all instances works', async () => {
         const view = render(SampleDetailsToolbar);
 
-        await fireEvent.pointerEnter(view.getByLabelText('Find all instances').parentElement!);
+        await fireEvent.pointerEnter(view.getByLabelText('Find objects').parentElement!);
 
-        expect(view.getByRole('tooltip')).toHaveTextContent(
-            'Finds all objects that match a text prompt.'
-        );
+        expect(view.getByRole('tooltip')).toHaveTextContent('Find objects by description.');
     });
 
     it('shows and activates the auto-label tool when models are available', async () => {
@@ -386,8 +384,8 @@ describe('SampleDetailsToolbar', () => {
         assistedLabelingStatus.disabledReason = 'Set the FAL_KEY environment variable.';
         const view = render(SampleDetailsToolbar);
 
-        expect(view.queryByLabelText('Smart select')).not.toBeInTheDocument();
-        expect(view.queryByLabelText('Find all instances')).not.toBeInTheDocument();
+        expect(view.queryByLabelText('Select object')).not.toBeInTheDocument();
+        expect(view.queryByLabelText('Find objects')).not.toBeInTheDocument();
     });
 
     it('activates drag tool', async () => {

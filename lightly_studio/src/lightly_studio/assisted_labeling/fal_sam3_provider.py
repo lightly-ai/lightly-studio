@@ -106,7 +106,7 @@ class FalSam3Provider:
                 )
             except fal_client.FalClientHTTPError:
                 # fal.ai can delete the uploaded file, so the next call uploads again
-                self._forget_image_url(sample_id=image.sample_id)
+                self._forget_image_url(sample_id=image.cache_id or image.sample_id)
                 raise
         if not isinstance(output, dict):
             raise _provider_error(message="fal.ai returned unexpected JSON.", details=output)
@@ -126,7 +126,7 @@ class FalSam3Provider:
 
     def _get_image_url(self, client: SyncClient, image: ProviderImage) -> str:
         # The first call uploads and later calls wait for its future, so other samples do not wait
-        sample_id = image.sample_id
+        sample_id = image.cache_id or image.sample_id
         with self._image_urls_lock:
             future = self._image_urls.get(sample_id)
             is_uploader = future is None

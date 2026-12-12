@@ -7,20 +7,20 @@ describe('FindInstancesOverlay.helpers', () => {
         expect(canGenerateInstances({ prompt: 'car' })).toBe(true);
     });
 
-    it('builds the request with a trimmed prompt and omits empty boxes', () => {
+    it('builds the request with a trimmed prompt and defaults to the full image', () => {
         expect(
             buildInstancesRequestBody({
                 collectionId: 'c',
                 sampleId: 's',
                 prompt: ' cars ',
-                boxes: [],
+                searchArea: null,
                 maxInstances: 8
             })
         ).toEqual({
             collection_id: 'c',
             sample_id: 's',
             text_prompt: 'cars',
-            boxes: null,
+            search_area: null,
             max_instances: 8
         });
 
@@ -30,9 +30,9 @@ describe('FindInstancesOverlay.helpers', () => {
                 collectionId: 'c',
                 sampleId: 's',
                 prompt: 'cars',
-                boxes: [box],
+                searchArea: box,
                 maxInstances: 16
             })
-        ).toMatchObject({ text_prompt: 'cars', boxes: [box] });
+        ).toMatchObject({ text_prompt: 'cars', search_area: box });
     });
 });

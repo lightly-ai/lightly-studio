@@ -14,9 +14,9 @@ type Instances = ComponentProps<typeof FindInstancesOverlay>['instances'];
 const mocks = vi.hoisted(() => ({
     instances: {
         predictions: [] as Instances['predictions'],
-        boxes: [] as Instances['boxes'],
+        searchArea: null as Instances['searchArea'],
         isSaving: false,
-        addBox: vi.fn(),
+        setSearchArea: vi.fn(),
         removePrediction: vi.fn(),
         clear: vi.fn()
     }
@@ -53,7 +53,7 @@ describe('FindInstancesOverlay', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         mocks.instances.predictions = [];
-        mocks.instances.boxes = [];
+        mocks.instances.searchArea = null;
         mocks.instances.isSaving = false;
     });
 
@@ -68,7 +68,7 @@ describe('FindInstancesOverlay', () => {
         await firePointer(rect, 'pointermove', 50);
         await firePointer(rect, 'pointerup', 50);
 
-        expect(mocks.instances.addBox).toHaveBeenCalledWith({
+        expect(mocks.instances.setSearchArea).toHaveBeenCalledWith({
             x: 0.1,
             y: 0.1,
             width: 0.4,
@@ -85,7 +85,7 @@ describe('FindInstancesOverlay', () => {
 
         await fireEvent.pointerCancel(getInteractionRect(container));
 
-        expect(mocks.instances.addBox).not.toHaveBeenCalled();
+        expect(mocks.instances.setSearchArea).not.toHaveBeenCalled();
         expect(onDrawEnd).toHaveBeenCalledOnce();
     });
 
@@ -99,7 +99,7 @@ describe('FindInstancesOverlay', () => {
         await firePointer(rect, 'pointerdown', 10);
         await firePointer(rect, 'pointerup', 10);
 
-        expect(mocks.instances.addBox).not.toHaveBeenCalled();
+        expect(mocks.instances.setSearchArea).not.toHaveBeenCalled();
         expect(onDrawEnd).not.toHaveBeenCalled();
     });
 
@@ -145,7 +145,7 @@ describe('FindInstancesOverlay', () => {
         listbox.remove();
     });
 
-    it('clears the boxes and results on Escape before closing the tool', async () => {
+    it('clears the search area and results on Escape before closing the tool', async () => {
         const onWindowKeyDown = vi.fn();
         window.addEventListener('keydown', onWindowKeyDown);
         mocks.instances.predictions = [prediction];
@@ -183,7 +183,7 @@ describe('FindInstancesOverlay', () => {
 
     it('removes the instance of a clicked delete button', async () => {
         mocks.instances.predictions = [prediction];
-        mocks.instances.boxes = [{ x: 0.1, y: 0.1, width: 0.2, height: 0.2 }];
+        mocks.instances.searchArea = { x: 0.1, y: 0.1, width: 0.2, height: 0.2 };
         render(FindInstancesOverlay, { props: { ...defaultProps, isDrawingBox: false } });
 
         await fireEvent.click(screen.getByRole('button', { name: 'Delete instance 1' }));

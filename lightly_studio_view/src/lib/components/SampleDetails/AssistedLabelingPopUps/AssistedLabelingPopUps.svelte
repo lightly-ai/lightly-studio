@@ -35,8 +35,6 @@
         {collectionId}
         prompt={toolState.instancesPrompt}
         onPromptChange={(value) => (toolState.instancesPrompt = value)}
-        maxInstances={toolState.maxInstances}
-        onMaxInstancesChange={(value) => (toolState.maxInstances = value)}
         annotationClass={assistedLabeling.instancesClass}
         onAnnotationClassChange={(value) => (toolState.instancesClass = value)}
         saveAs={toolState.saveAs}

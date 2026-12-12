@@ -14,6 +14,7 @@
         /** Extra hint shown below the shortcut line, e.g. "Hold Space to pan temporarily". */
         hint?: string;
         visible?: boolean;
+        dividerBefore?: boolean;
         disabledReason?: string;
     }
 </script>
@@ -69,6 +70,9 @@
         {#each visibleItems as item (item.id)}
             {@const isActive = item.id === activeTool}
             {@const isDisabled = !!item.disabledReason}
+            {#if item.dividerBefore}
+                <div class="my-0.5 border-t border-border" aria-hidden="true"></div>
+            {/if}
             <ToolbarTooltip
                 label={item.disabledReason ?? item.label}
                 shortcut={isDisabled ? undefined : item.shortcut?.toUpperCase()}
@@ -81,8 +85,8 @@
                     onclick={isDisabled ? undefined : () => onToolChange(item.id, 'click')}
                     aria-label={item.label}
                     aria-pressed={isActive}
-                    class="flex items-center justify-center rounded-md p-2 transition-colors focus:outline-none
-                        {isActive ? 'bg-black/40' : 'hover:bg-black/20'}
+                    class="flex items-center justify-center rounded-md p-2 transition-colors focus-visible:outline-primary
+                        {isActive ? 'bg-primary/15 ring-1 ring-inset ring-primary' : 'hover:bg-black/20'}
                         {isDisabled ? 'pointer-events-none opacity-50' : ''}"
                 >
                     <item.icon

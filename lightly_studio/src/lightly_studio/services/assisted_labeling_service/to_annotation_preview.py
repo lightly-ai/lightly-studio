@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable
 
 import numpy as np
 from numpy.typing import NDArray
@@ -13,7 +13,7 @@ from lightly_studio.models.assisted_labeling import AnnotationPreview, Annotatio
 
 
 def to_sorted_annotation_previews(
-    predictions: Sequence[Prediction], width: int, height: int
+    predictions: Iterable[Prediction], width: int, height: int
 ) -> list[AnnotationPreview]:
     """Returns the previews of the non-empty masks sorted by descending score.
 
