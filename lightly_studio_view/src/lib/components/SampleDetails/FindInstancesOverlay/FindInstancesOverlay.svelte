@@ -13,13 +13,13 @@
     interface Props {
         sample: { width: number; height: number };
         scale: number;
-        // Lets pan events through while keeping the boxes and results.
+        // Lets pan events through while keeping the search area and results.
         isPanning: boolean;
         interactionRect?: SVGRectElement | null;
         saveAs: SaveAs;
         isDrawingBox: boolean;
         onDrawEnd: () => void;
-        // Owned by the parent, so the pop-up reads the same boxes and results.
+        // Owned by the parent, so the pop-up reads the same search area and results.
         instances: ReturnType<typeof useFindInstances>;
     }
 
@@ -36,7 +36,7 @@
 
     const drag = useDragBox(() => ({ interactionRect }));
 
-    // Captured before the panel's handler, so Escape ends the drawing, then clears the boxes
+    // Captured before the panel's handler, so Escape ends the drawing, then clears the search area
     // and results, and only then closes the tool.
     const onKeyDown = (event: KeyboardEvent) => {
         if (isTextInputTarget(event.target) || isOverlayTarget(event.target)) return;
@@ -44,7 +44,7 @@
         if (isDrawingBox) {
             drag.cancel();
             onDrawEnd();
-        } else if (instances.boxes.length > 0 || instances.predictions.length > 0) {
+        } else if (instances.searchArea || instances.predictions.length > 0) {
             instances.clear();
         } else {
             return;
@@ -56,7 +56,7 @@
         const { box } = drag.onPointerUp(event);
         // A click without a drag keeps the tool open.
         if (!box) return;
-        instances.addBox(box);
+        instances.setSearchArea(box);
         onDrawEnd();
     };
 
@@ -74,9 +74,9 @@
 {#if drag.box}
     <NormalizedBoxRect box={drag.box} image={sample} dashed />
 {/if}
-{#each instances.boxes as box (box)}
-    <NormalizedBoxRect {box} image={sample} />
-{/each}
+{#if instances.searchArea}
+    <NormalizedBoxRect box={instances.searchArea} image={sample} />
+{/if}
 {#if isDrawingBox}
     <SampleAnnotationRect
         bind:interactionRect

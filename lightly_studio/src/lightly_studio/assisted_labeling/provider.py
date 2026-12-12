@@ -45,6 +45,8 @@ class ProviderImage:
     height: int
     file_name: str
     read_bytes: Callable[[], bytes]
+    # Cropped images share a sample ID but need separate upload cache entries.
+    cache_id: UUID | None = None
 
 
 @dataclass(frozen=True)

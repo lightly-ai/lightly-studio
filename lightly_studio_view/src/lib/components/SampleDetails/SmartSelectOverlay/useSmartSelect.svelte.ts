@@ -53,7 +53,7 @@ export const useSmartSelect = (getParams: () => UseSmartSelectParams) => {
             if (requestSequence === sequence) preview = result.prediction;
         } catch (error) {
             if (requestSequence !== sequence) return;
-            toast.error(`Smart select failed: ${getAnnotationPreviewErrorMessage(error)}`);
+            toast.error(`Select object failed: ${getAnnotationPreviewErrorMessage(error)}`);
         }
     };
 

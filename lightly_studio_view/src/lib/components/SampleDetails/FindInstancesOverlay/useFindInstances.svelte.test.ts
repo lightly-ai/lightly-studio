@@ -77,10 +77,10 @@ describe('useFindInstances', () => {
 
     afterEach(() => cleanup());
 
-    it('requests instances for the prompt and keeps the drawn boxes', async () => {
+    it('requests instances for the prompt and keeps the search area', async () => {
         const { instances } = setup(' cars ');
         const box = { x: 0.1, y: 0.1, width: 0.2, height: 0.2 };
-        instances.addBox(box);
+        instances.setSearchArea(box);
 
         await generateResults(instances);
 
@@ -89,17 +89,17 @@ describe('useFindInstances', () => {
                 collection_id: 'collection-1',
                 sample_id: 'sample-1',
                 text_prompt: 'cars',
-                boxes: [box],
+                search_area: box,
                 max_instances: 8
             }
         });
-        expect(instances.boxes).toEqual([box]);
+        expect(instances.searchArea).toEqual(box);
         expect(instances.isGenerating).toBe(false);
     });
 
-    it('does not request instances with boxes but without a prompt', async () => {
+    it('does not request instances with a search area but without a prompt', async () => {
         const { instances } = setup('  ');
-        instances.addBox({ x: 0.1, y: 0.1, width: 0.2, height: 0.2 });
+        instances.setSearchArea({ x: 0.1, y: 0.1, width: 0.2, height: 0.2 });
 
         expect(instances.canGenerate).toBe(false);
         await instances.generate();
@@ -107,26 +107,26 @@ describe('useFindInstances', () => {
         expect(mocks.mutateAsync).not.toHaveBeenCalled();
     });
 
-    it('drops the results but keeps the drawn boxes when the prompt changes', async () => {
+    it('drops the results but keeps the search area when the prompt changes', async () => {
         const { instances, params } = setup();
         await generateResults(instances);
         const box = { x: 0.1, y: 0.1, width: 0.2, height: 0.2 };
-        instances.addBox(box);
+        instances.setSearchArea(box);
 
         params.prompt = 'trucks';
         flushSync();
 
         expect(instances.predictions).toEqual([]);
-        expect(instances.boxes).toEqual([box]);
+        expect(instances.searchArea).toEqual(box);
     });
 
-    it('keeps the results when a box is drawn', async () => {
+    it('clears stale results when the search area changes', async () => {
         const { instances } = setup();
         await generateResults(instances);
 
-        instances.addBox({ x: 0.1, y: 0.1, width: 0.2, height: 0.2 });
+        instances.setSearchArea({ x: 0.1, y: 0.1, width: 0.2, height: 0.2 });
 
-        expect(instances.predictions).toEqual([first, second]);
+        expect(instances.predictions).toEqual([]);
     });
 
     it('drops a response that arrives after a box is drawn', async () => {
@@ -135,7 +135,7 @@ describe('useFindInstances', () => {
         mocks.mutateAsync.mockReturnValueOnce(request.promise);
         const generating = instances.generate();
 
-        instances.addBox({ x: 0.1, y: 0.1, width: 0.2, height: 0.2 });
+        instances.setSearchArea({ x: 0.1, y: 0.1, width: 0.2, height: 0.2 });
         request.resolve({ predictions: [first] });
         await generating;
 
@@ -331,7 +331,7 @@ describe('useFindInstances', () => {
         await instances.generate();
         expect(instances.isEmptyResult).toBe(true);
 
-        instances.addBox({ x: 0.1, y: 0.1, width: 0.2, height: 0.2 });
+        instances.setSearchArea({ x: 0.1, y: 0.1, width: 0.2, height: 0.2 });
         expect(instances.isEmptyResult).toBe(false);
 
         mocks.mutateAsync.mockResolvedValueOnce({ predictions: [] });

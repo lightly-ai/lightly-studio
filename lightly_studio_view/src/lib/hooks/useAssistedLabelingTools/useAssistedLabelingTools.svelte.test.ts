@@ -174,7 +174,6 @@ describe('useAssistedLabelingTools', () => {
         tools.state.smartSelectClass = 'car';
         tools.state.instancesClass = 'bus';
         tools.state.instancesPrompt = 'buses';
-        tools.state.maxInstances = 5;
         flushSync();
 
         expect(tools.smartSelectClass).toBe('car');
@@ -183,7 +182,7 @@ describe('useAssistedLabelingTools', () => {
         expect(mocks.getInstancesParams()).toMatchObject({
             collectionId: 'collection-1',
             prompt: 'buses',
-            maxInstances: 5,
+            maxInstances: 16,
             annotationClass: 'bus'
         });
     });

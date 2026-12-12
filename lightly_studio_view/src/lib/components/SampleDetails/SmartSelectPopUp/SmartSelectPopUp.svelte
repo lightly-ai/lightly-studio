@@ -39,7 +39,7 @@
     }: Props = $props();
 </script>
 
-<AnnotationToolPopUp title="Smart select">
+<AnnotationToolPopUp title="Select object">
     {#if isPending}
         <p class="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Loader2 class="size-4 animate-spin" />
@@ -49,7 +49,9 @@
         <p class="text-xs text-muted-foreground">Click the object to add a point first.</p>
     {:else}
         <p class="text-xs text-muted-foreground">
-            Click to add, shift-click to remove. Or drag a box.
+            {canSave || isSaving
+                ? 'Click to include more of the object. Shift-click to exclude.'
+                : 'Click an object or drag a box around it.'}
         </p>
     {/if}
 
@@ -58,10 +60,16 @@
             {collectionId}
             value={annotationClass}
             onChange={onAnnotationClassChange}
-            label="Annotation class"
             className="h-8"
         />
         <SaveAsToggle {saveAs} {onSaveAsChange} />
-        <SaveButtons {canSave} {isSaving} {onSave} {onClear} />
+        <SaveButtons
+            subtleReset
+            saveLabel={`Save ${saveAs}`}
+            {canSave}
+            {isSaving}
+            {onSave}
+            {onClear}
+        />
     {/snippet}
 </AnnotationToolPopUp>

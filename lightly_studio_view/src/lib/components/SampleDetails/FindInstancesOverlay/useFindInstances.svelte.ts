@@ -26,9 +26,9 @@ interface UseFindInstancesParams {
     onSaved: () => void;
 }
 
-// Collects a text prompt and boxes, requests previews of all matching instances and saves them.
+// Collects a text prompt and search area, requests previews of all matching instances and saves them.
 export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
-    let boxes = $state<NormalizedBox[]>([]);
+    let searchArea = $state<NormalizedBox | null>(null);
     let predictions = $state<AnnotationPreview[]>([]);
     let isGenerating = $state(false);
     // Set when the last search returned no instances.
@@ -69,7 +69,7 @@ export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
 
     const reset = ({ isSaveIgnored }: { isSaveIgnored: boolean }) => {
         dropPredictions({ isSaveIgnored });
-        boxes = [];
+        searchArea = null;
     };
 
     const clear = () => reset({ isSaveIgnored: false });
@@ -77,7 +77,7 @@ export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
     const currentSampleId = $derived(getParams().sampleId);
     const currentPrompt = $derived(getParams().prompt.trim());
 
-    // Drops the boxes, requests and results of a previous sample, also while a save runs.
+    // Drops the search area, requests and results of a previous sample, also while a save runs.
     $effect(() => {
         void currentSampleId;
         return () => reset({ isSaveIgnored: true });
@@ -87,7 +87,7 @@ export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
         isDisposed = true;
     });
 
-    // A new prompt starts a new search and keeps the drawn boxes.
+    // A new prompt starts a new search and keeps the search area.
     $effect(() => {
         const prompt = currentPrompt;
         if (prompt === previousPrompt) return;
@@ -107,7 +107,7 @@ export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
                     collectionId,
                     sampleId,
                     prompt,
-                    boxes: $state.snapshot(boxes),
+                    searchArea: $state.snapshot(searchArea),
                     maxInstances
                 })
             });
@@ -116,17 +116,16 @@ export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
             isEmptyResult = predictions.length === 0;
         } catch (error) {
             if (requestSequence !== sequence) return;
-            toast.error(`Find all instances failed: ${getAnnotationPreviewErrorMessage(error)}`);
+            toast.error(`Find objects failed: ${getAnnotationPreviewErrorMessage(error)}`);
         } finally {
             if (requestSequence === sequence) isGenerating = false;
         }
     };
 
-    const addBox = (box: NormalizedBox) => {
+    const setSearchArea = (area: NormalizedBox | null) => {
         if (isSaving) return;
-        // The results stay until the next search replaces them.
-        cancelSearch();
-        boxes = [...boxes, box];
+        dropPredictions();
+        searchArea = area;
     };
 
     const filterOutPrediction = (preview: AnnotationPreview) => {
@@ -170,8 +169,8 @@ export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
     };
 
     return {
-        get boxes() {
-            return boxes;
+        get searchArea() {
+            return searchArea;
         },
         get predictions() {
             return predictions;
@@ -192,7 +191,7 @@ export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
             return canGenerate();
         },
         generate,
-        addBox,
+        setSearchArea,
         removePrediction,
         clear,
         save

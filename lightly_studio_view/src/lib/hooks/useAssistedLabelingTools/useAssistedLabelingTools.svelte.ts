@@ -34,7 +34,6 @@ class AssistedLabelingToolState {
     smartSelectClass = $state<string | null>(null);
     instancesClass = $state<string | null>(null);
     instancesPrompt = $state('');
-    maxInstances = $state(DEFAULT_MAX_INSTANCES);
     isDrawingInstancesBox = $state(false);
     // Null selects the first model of the server.
     modelId = $state<string | null>(null);
@@ -86,7 +85,7 @@ export const useAssistedLabelingTools = (getParams: () => UseAssistedLabelingToo
             collectionId,
             sampleId,
             prompt: state.instancesPrompt,
-            maxInstances: state.maxInstances,
+            maxInstances: DEFAULT_MAX_INSTANCES,
             saveAs: state.saveAs,
             annotationClass: instancesClass,
             annotationSource: annotationLabelContext.annotationSource,

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { Button } from '$lib/components/ui/button';
     import type { ComponentProps } from 'svelte';
     import { AnnotationClassSelect } from '$lib/components/SampleDetails/AnnotationClassSelect';
     import {
@@ -8,7 +9,6 @@
     } from '$lib/components/SampleDetails/AnnotationToolPopUp';
     import type { useFindInstances } from '$lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte';
     import InstancePromptInput from './InstancePromptInput/InstancePromptInput.svelte';
-    import MaxInstancesInput from './MaxInstancesInput/MaxInstancesInput.svelte';
 
     type SaveAs = ComponentProps<typeof SaveAsToggle>['saveAs'];
 
@@ -16,15 +16,13 @@
         collectionId: string;
         prompt: string;
         onPromptChange: (prompt: string) => void;
-        maxInstances: number;
-        onMaxInstancesChange: (value: number) => void;
         annotationClass?: string | null;
         onAnnotationClassChange: (value: string) => void;
         saveAs: SaveAs;
         onSaveAsChange: (saveAs: SaveAs) => void;
         isDrawingBox: boolean;
         onDrawBoxChange: (isDrawingBox: boolean) => void;
-        // Owned by the parent, so the overlay reads the same boxes and results.
+        // Owned by the parent, so the overlay reads the same search area and results.
         instances: ReturnType<typeof useFindInstances>;
         onClear: () => void;
     }
@@ -33,8 +31,6 @@
         collectionId,
         prompt,
         onPromptChange,
-        maxInstances,
-        onMaxInstancesChange,
         annotationClass,
         onAnnotationClassChange,
         saveAs,
@@ -44,39 +40,43 @@
         instances,
         onClear
     }: Props = $props();
+    const count = $derived(instances.predictions.length);
+    const saveLabel = $derived(
+        count > 1 ? `Save ${count} ${saveAs === 'mask' ? 'masks' : 'boxes'}` : `Save ${saveAs}`
+    );
 </script>
 
-<AnnotationToolPopUp title="Find all instances">
-    <p class="text-xs text-muted-foreground">
-        {#if instances.predictions.length > 0}
-            Instances found: {instances.predictions.length}.
-            {#if !annotationClass}Pick a class to save them.{/if}
-        {:else if instances.isEmptyResult}
-            No instances found. Try another prompt or draw boxes.
-        {:else}
-            {#if instances.boxes.length > 0}Boxes drawn: {instances.boxes.length}.{/if}
-            {prompt.trim()
-                ? 'Press Enter to search.'
-                : 'Type a prompt. Draw boxes to show more examples.'}
-        {/if}
-    </p>
+<AnnotationToolPopUp title="Find objects">
     <InstancePromptInput {prompt} {onPromptChange} {isDrawingBox} {onDrawBoxChange} {instances} />
-    <MaxInstancesInput value={maxInstances} onChange={onMaxInstancesChange} />
 
-    {#snippet saveControls()}
+    {#if instances.isEmptyResult}
+        <p role="status" class="text-sm text-muted-foreground">
+            No matches. Try a different description.
+        </p>
+    {/if}
+    {#if count > 0 || instances.isSaving}
+        <div class="h-px bg-border"></div>
         <AnnotationClassSelect
             {collectionId}
             value={annotationClass}
             onChange={onAnnotationClassChange}
-            label="Annotation class"
             className="h-8"
         />
+        {#if !annotationClass}
+            <p class="text-xs text-muted-foreground">Choose an annotation class to save.</p>
+        {/if}
         <SaveAsToggle {saveAs} {onSaveAsChange} />
         <SaveButtons
+            subtleReset
+            {saveLabel}
             canSave={instances.canSave}
             isSaving={instances.isSaving}
             onSave={() => void instances.save()}
             {onClear}
         />
-    {/snippet}
+    {:else if instances.isEmptyResult}
+        <Button variant="ghost" size="sm" class="h-7 justify-self-end text-xs" onclick={onClear}>
+            Reset
+        </Button>
+    {/if}
 </AnnotationToolPopUp>
