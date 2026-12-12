@@ -7,6 +7,8 @@
 
     import EvaluationRunItem from './EvaluationRunItem/EvaluationRunItem.svelte';
     import TriggerEvaluationDialog from './TriggerEvaluationDialog/TriggerEvaluationDialog.svelte';
+    import CompareRunsButton from './CompareRunsButton/CompareRunsButton.svelte';
+    import { isComparableTaskType } from '$lib/components/EvaluationComparison';
     import { type EvaluationRunView } from '$lib/api/lightly_studio_local';
 
     interface Props {
@@ -22,6 +24,8 @@
         datasetId?: string;
         /** Collection (active view) to evaluate on. Required to enable the trigger dialog. */
         collectionId?: string;
+        /** Opens the comparison of the given runs. Enables run selection when set. */
+        onCompare?: (runIds: string[]) => void;
     }
 
     const {
@@ -30,7 +34,8 @@
         isLoading = false,
         error,
         datasetId,
-        collectionId
+        collectionId,
+        onCompare
     }: Props = $props();
 
     const { trackEvent } = usePostHog();
@@ -47,6 +52,8 @@
         expandedRunId ? (evaluationRuns.find((run) => run.id === expandedRunId) ?? null) : null
     );
     const visibleRuns = $derived(expandedRun ? [expandedRun] : evaluationRuns);
+    // Comparing runs only reads data, so viewers can compare too.
+    const showCompare = $derived(!!onCompare && !expandedRun);
     const toggleExpand = (runId: string) => {
         if (expandedRunId !== runId && collectionId) {
             trackEvent('model_evaluation_opened', {
@@ -58,6 +65,14 @@
     };
     const collapseExpanded = () => {
         expandedRunId = null;
+    };
+
+    let compareRunIds = $state<string[]>([]);
+    const compareRuns = $derived(evaluationRuns.filter((run) => compareRunIds.includes(run.id)));
+    const setCompareChecked = (runId: string, checked: boolean) => {
+        compareRunIds = checked
+            ? [...compareRunIds, runId]
+            : compareRunIds.filter((id) => id !== runId);
     };
 </script>
 
@@ -96,19 +111,24 @@
         {/snippet}
     </PanelTitleBar>
 
-    {#if canTrigger}
-        <div class="mb-4">
-            <Button
-                variant="default"
-                icon={Plus}
-                buttonProps={{
-                    size: 'sm',
-                    onclick: () => (dialogOpen = true),
-                    'data-testid': 'evaluation-runs-add-button'
-                }}
-            >
-                New evaluation
-            </Button>
+    {#if canTrigger || showCompare}
+        <div class="mb-4 flex items-center gap-2">
+            {#if canTrigger}
+                <Button
+                    variant="default"
+                    icon={Plus}
+                    buttonProps={{
+                        size: 'sm',
+                        onclick: () => (dialogOpen = true),
+                        'data-testid': 'evaluation-runs-add-button'
+                    }}
+                >
+                    New evaluation
+                </Button>
+            {/if}
+            {#if showCompare && onCompare}
+                <CompareRunsButton selectedRuns={compareRuns} {onCompare} />
+            {/if}
         </div>
     {/if}
     <div class="flex min-h-0 flex-1 flex-col overflow-y-auto dark:[color-scheme:dark]">
@@ -143,6 +163,10 @@
                         {datasetId}
                         expanded={expandedRunId === run.id}
                         onToggle={() => toggleExpand(run.id)}
+                        compareChecked={compareRunIds.includes(run.id)}
+                        onCompareCheckedChange={onCompare && isComparableTaskType(run.task_type)
+                            ? (checked) => setCompareChecked(run.id, checked)
+                            : undefined}
                     />
                 {/each}
             </ul>

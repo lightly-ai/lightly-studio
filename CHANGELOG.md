@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Edit polygons on the annotation details page: move, add, and delete vertices, and move and delete parts, as in the sample view.
 - Click a point in the embedding plot to open its details page.
 
+- Compare evaluation runs side by side: select runs in the Evaluation panel and click Compare to see a leaderboard with mAP, precision, recall and F1, and the metrics of the annotation classes with the largest gap between the runs, as a bar chart or a heatmap.
+- Turn on "Compute average precision" when you create or edit an object detection evaluation in the GUI to get mAP.
+- Evaluate only the images of selected tags from the New evaluation dialog. A rerun of the evaluation keeps the same tags.
+- Compare evaluation runs on tags: the Tags table on the comparison page shows each run's metrics on the full set and on each selected tag.
+
 ### Changed
 
 - Python SDK: `VideoDataset.add_videos_from_path` and `CreateVideo` use hardware decoding when available. Pass `use_hardware_decoder=False` to either to use the CPU.

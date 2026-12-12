@@ -20,11 +20,23 @@
         typeof config.iou_threshold === 'number' ? config.iou_threshold : 0.5
     );
     let classwise = $state(config.classwise === true);
+    let computeAveragePrecision = $state(config.compute_average_precision === true);
+    // Only object detection accepts the average precision setting.
+    const isObjectDetection = untrack(() => run.task_type) === 'object_detection';
+    const averagePrecisionConfig = () =>
+        isObjectDetection ? { compute_average_precision: computeAveragePrecision } : {};
     const { mutation, recompute } = useRecomputeEvaluationRun(() => ({
         datasetId,
         runId: run.id,
         onSuccess: onClose,
-        config: hasIouThreshold ? { ...config, iou_threshold: iouThreshold, classwise } : config
+        config: hasIouThreshold
+            ? {
+                  ...config,
+                  iou_threshold: iouThreshold,
+                  classwise,
+                  ...averagePrecisionConfig()
+              }
+            : config
     }));
     const close = () => {
         if (!mutation.isPending) onClose();
@@ -50,10 +62,16 @@
                 <EvaluationRunSummary
                     groundTruth={run.gt_annotation_source}
                     predictions={run.pred_annotation_source}
+                    scopeTagNames={run.scope_tag_names ?? []}
                 />
                 <fieldset disabled={mutation.isPending} class="grid gap-4">
                     {#if hasIouThreshold}
-                        <MatchingSettingsFields bind:iouThreshold bind:classwise />
+                        <MatchingSettingsFields
+                            bind:iouThreshold
+                            bind:classwise
+                            bind:computeAveragePrecision
+                            showAveragePrecision={isObjectDetection}
+                        />
                     {:else}
                         <p class="text-sm text-muted-foreground">
                             This evaluation has no adjustable parameters.

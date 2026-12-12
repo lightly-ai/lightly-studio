@@ -29,6 +29,46 @@ Evaluation results are accessible in the **Evaluation** panel of the GUI once a 
     - **Red off-diagonal cells** — the model is confusing those two classes.
     - Use the red cells to decide which samples to inspect next in the grid.
 
+### Evaluate on tags
+
+To evaluate only some images, select one or more tags in **Images** in the **New evaluation** dialog. The run evaluates the images that have any of the selected tags. The run shows the tags as **Images: tag A, tag B**.
+
+When you rerun the evaluation, for example after you edit its settings or when it is stale, it uses the same tags again. Images that you added to a tag later are included.
+
+!!! note
+
+    A run created in Python with `dataset.evaluate(query=...)` does not store its query. A rerun of such a run evaluates all images that have both annotation sources.
+
+### Compare evaluation runs
+
+Compare two or more runs side by side to select the best model:
+
+1. In the **Evaluation** panel, select the check box of each run to compare. All runs must have the same task type.
+2. Click **Compare**.
+
+The comparison page shows:
+
+- **Leaderboard**: one row for each run, ranked by the best metric. Object detection shows mAP, mAP@50, mAP@75, precision, recall, and F1. Instance segmentation shows precision, recall, and F1. Classification shows accuracy. The best value in each column is bold.
+- **Per annotation class**: one value for each annotation class and run. Select AP, precision, recall, or F1. The classes with the largest gap between the runs come first. By default, the page shows the top 10 classes. To see more, select **Top 25** or **All classes**. Select **Bar chart** to see grouped bars, or **Heatmap** to see a table with colored cells and the gap of each class.
+
+mAP is available only for object detection runs with **Compute average precision** turned on. This setting is on by default in **New evaluation**. For an older run, turn it on in the run settings and rerun.
+
+#### Compare runs on tags
+
+Select tags under **Tags** to compare the runs on subsets of the images, for example "night" or "small objects". The table has one row for the full set and one row for each tag, and one column for each run. The best run of each row is bold. Select the metric above the table. The link of the page keeps the selected tags.
+
+The values come from the runs that exist. You do not need one run for each tag. LightlyStudio computes the average precision of a tag again each time you open the page, so many tags on a large dataset take longer to load.
+
+!!! warning "Runs that are not comparable"
+
+    The page shows a warning when the runs:
+
+    - use different ground truth annotation sources,
+    - evaluate different images,
+    - use a different IoU threshold or class matching. This changes precision, recall, and F1, but not mAP.
+
+    A stale run has a **Stale** badge. Its annotations changed after the evaluation.
+
 ## Model Evaluation in Python
 
 ### Creating an evaluation run

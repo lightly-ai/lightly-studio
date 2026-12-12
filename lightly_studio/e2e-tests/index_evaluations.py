@@ -59,6 +59,7 @@ def _create_evaluations(dataset: ls.ImageDataset) -> None:
     evaluation_config = ObjectDetectionEvaluationConfig(
         iou_threshold=0.5,
         classwise=True,
+        compute_average_precision=True,
     )
 
     tagged_evaluation_query = dataset.query().match(

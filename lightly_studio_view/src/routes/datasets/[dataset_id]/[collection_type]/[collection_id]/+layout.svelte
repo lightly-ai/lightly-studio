@@ -20,7 +20,7 @@
     import GripVertical from '@lucide/svelte/icons/grip-vertical';
     import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
     import { onDestroy, onMount } from 'svelte';
-    import { afterNavigate } from '$app/navigation';
+    import { afterNavigate, goto } from '$app/navigation';
     import { get, toStore } from 'svelte/store';
     import { Header } from '$lib/components';
     import MenuDialogHost from '$lib/components/Header/MenuDialogHost.svelte';
@@ -48,11 +48,13 @@
         isImagesRoute,
         isMcapSequencesRoute,
         isPointCloudLabelingRoute,
+        isEvaluationCompareRoute,
         isVideoFramesRoute,
         isVideosRoute,
         isGroupsRoute,
         isGroupDetailsRoute,
-        isVideoDetailsRoute
+        isVideoDetailsRoute,
+        routeHelpers
     } from '$lib/routes';
     import type { GridType } from '$lib/types';
     import type { CategoricalMetadataValue } from '$lib/services/types';
@@ -177,6 +179,7 @@
     const isVideoDetails = $derived(isVideoDetailsRoute(page.route.id));
     const isPointClouds = $derived(isMcapSequencesRoute(page.route.id));
     const isPointCloudLabeling = $derived(isPointCloudLabelingRoute(page.route.id));
+    const isEvaluationCompare = $derived(isEvaluationCompareRoute(page.route.id));
     // The distribution panel is available on the images and videos grids.
     const supportsDistribution = $derived(isImages || isVideos);
     const supportsQuery = $derived(isImages || isVideos);
@@ -695,7 +698,7 @@
         {datasetId}
         sampleCount={collection.total_sample_count}
     />
-    {#if isSampleDetails || isAnnotationDetails || isGroupDetails || isVideoDetails || isFrameDetails || isPointCloudLabeling}
+    {#if isSampleDetails || isAnnotationDetails || isGroupDetails || isVideoDetails || isFrameDetails || isPointCloudLabeling || isEvaluationCompare}
         {@render children()}
     {:else}
         <div class="flex min-h-0 flex-1 gap-panel px-panel" data-testid="workspace-body">
@@ -902,6 +905,15 @@
                                         error={evaluationRunsQuery.error?.message}
                                         datasetId={collection.dataset_id}
                                         {collectionId}
+                                        onCompare={(runIds) =>
+                                            goto(
+                                                routeHelpers.toEvaluationCompare(
+                                                    page.params.dataset_id!,
+                                                    page.params.collection_type!,
+                                                    collectionId,
+                                                    runIds
+                                                )
+                                            )}
                                     />
                                 {/await}
                             {:else if $activePanel === 'embeddingPlot' && hasMediaWithEmbeddings}
