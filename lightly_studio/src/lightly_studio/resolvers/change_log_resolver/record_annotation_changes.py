@@ -8,7 +8,6 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from uuid import UUID
 
-from sqlalchemy import event
 from sqlmodel import Session
 
 from lightly_studio.change_log import recorder
@@ -52,9 +51,11 @@ def record_annotation_changes(
     one entity change for each annotation whose snapshot is different. If the recorder does not
     record, the function loads no snapshots.
 
-    The block makes all the changes, and must not commit. The recorder adds the change to the
-    transaction of the block, and the caller commits both after the block. If the block raises,
-    the function reports nothing. Blocks cannot be nested.
+    The block makes all the changes. The recorder adds the change to the session after the
+    block, and the caller commits it. If the block does not commit, the edit and its change are
+    in one commit. Many edit resolvers commit, and then the change is in the next commit: commit
+    right after the block. If the block raises, the function reports nothing. Blocks cannot be
+    nested.
 
     Args:
         session: Database session.
@@ -67,12 +68,11 @@ def record_annotation_changes(
         change log does not get the create.
 
     Raises:
-        RuntimeError: If no entry point set the action context, if another block is active, or
-            if the block commits.
+        RuntimeError: If no entry point set the action context, or if another block is active.
         ValueError: If the changed annotations are in more than one collection.
     """
     change_recorder = recorder.get_recorder()
-    with _single_block(), _no_commit(session=session):
+    with _single_block():
         if not change_recorder.is_recording:
             yield CreatedAnnotations()
             return
@@ -94,26 +94,6 @@ def _single_block() -> Iterator[None]:
         yield
     finally:
         _is_block_active.reset(token)
-
-
-@contextmanager
-def _no_commit(session: Session) -> Iterator[None]:
-    commit_count = 0
-
-    def count_commit(_session: Session) -> None:
-        nonlocal commit_count
-        commit_count += 1
-
-    event.listen(session, "after_commit", count_commit)
-    try:
-        yield
-    finally:
-        event.remove(session, "after_commit", count_commit)
-    if commit_count > 0:
-        raise RuntimeError(
-            "The block of record_annotation_changes committed. The change log cannot keep "
-            "the edit and its change in one commit."
-        )
 
 
 @contextmanager

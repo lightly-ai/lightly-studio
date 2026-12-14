@@ -200,19 +200,24 @@ def test_record_annotation_changes__block_raises(
 
 
 def test_record_annotation_changes__block_commits(
-    db_session: Session,
-    list_recorder: _ListRecorder,  # noqa: ARG001
+    db_session: Session, list_recorder: _ListRecorder
 ) -> None:
     annotation = _create_box(session=db_session, x=1)
+    details = annotation.object_detection_details
+    assert details is not None
 
-    def move_box_and_commit() -> None:
-        with change_log_resolver.record_annotation_changes(
-            session=db_session, action_type=_ACTION_TYPE, annotation_ids=[annotation.sample_id]
-        ):
-            db_session.commit()
+    with change_log_resolver.record_annotation_changes(
+        session=db_session, action_type=_ACTION_TYPE, annotation_ids=[annotation.sample_id]
+    ):
+        details.x = 5
+        db_session.add(details)
+        db_session.commit()
 
-    with pytest.raises(RuntimeError, match="committed"):
-        move_box_and_commit()
+    [entity] = list_recorder.changes[0].entities
+    assert entity.before is not None
+    assert entity.before["x"] == 1
+    assert entity.after is not None
+    assert entity.after["x"] == 5
 
 
 def test_record_annotation_changes__nested_blocks(
