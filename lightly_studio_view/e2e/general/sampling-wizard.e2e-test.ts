@@ -338,3 +338,30 @@ test('applies an advanced combination to a preview and saves its exact images', 
         (await imageIds(page, url, { sample_filter: { tag_ids: [tag.tag_id] } })).sort()
     ).toEqual(ids.sort());
 });
+
+test('samples a tag within the current annotation filter using the keyboard', async ({
+    samplesPage,
+    page,
+    createdTags
+}) => {
+    await samplesPage.clickLabel(cocoDataset.labels.person.name);
+    await samplesPage.getSamples().first().click();
+    await samplesPage.createTag('source-' + randomUUID());
+    const tag: TagView = await createdTags[0].json();
+    await page.getByTestId('tag-actions-trigger-' + tag.tag_id).press('Enter');
+    await page.getByRole('button', { name: 'Filter to this tag and sample' }).press('Enter');
+
+    const panel = page.getByRole('region', { name: 'Sampling wizard' });
+    await expect(panel.getByText('1 image in the current view.')).toBeVisible();
+    await expect(
+        panel.getByRole('checkbox', { name: 'Extend an existing selection' })
+    ).not.toBeChecked();
+    const completed = page.waitForResponse('**/sampling/preview');
+    await panel.getByRole('button', { name: 'Preview', exact: true }).click();
+    const response = await completed;
+    expect(response.ok()).toBe(true);
+    const body = response.request().postDataJSON();
+    expect(body.filter.sample_filter.tag_ids).toEqual([tag.tag_id]);
+    expect(body.filter.sample_filter.annotations_filter.annotation_label_ids).toHaveLength(1);
+    expect(body.preselected_tag_id).toBeUndefined();
+});

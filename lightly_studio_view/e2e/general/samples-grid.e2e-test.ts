@@ -1,4 +1,4 @@
-import { expect, test, pressButton, isInViewport, scrollDownToGridItem } from '../utils';
+import { expect, test, isInViewport, scrollDownToGridItem } from '../utils';
 import { cocoDataset } from './fixtures';
 
 test('Shift+click adds the full range in image grid', async ({ samplesPage }) => {
@@ -173,12 +173,13 @@ test('Sampling preserves a leading minus while typing a signed strength', async 
     const { page } = samplesPage;
     await page.getByTestId('menu-trigger').click();
     await page.getByTestId('menu-sampling').click();
+    await page.getByRole('button', { name: 'Advanced' }).click();
     await page.getByTestId('add-strategy-button').click();
     await page.getByTestId('add-strategy-typicality').click();
-    await page.getByTestId('sampling-dialog-n-samples-input').fill('1');
-    await page.getByTestId('sampling-dialog-tag-name-input').fill('signed strength test');
-    const strength = page.getByRole('spinbutton', { name: 'Strength' });
-    const submit = page.getByTestId('sampling-dialog-submit');
+    const strength = page.getByRole('spinbutton', { name: 'Strength' }).last();
+    const submit = page
+        .getByRole('dialog', { name: 'Advanced sampling' })
+        .getByRole('button', { name: 'Apply' });
 
     await expect(submit).toBeEnabled();
     await strength.selectText();
@@ -193,12 +194,13 @@ test('Deduplication preserves partially typed distances', async ({ samplesPage }
     const { page } = samplesPage;
     await page.getByTestId('menu-trigger').click();
     await page.getByTestId('menu-sampling').click();
+    await page.getByRole('button', { name: 'Advanced' }).click();
     await page.getByTestId('add-strategy-button').click();
     await page.getByTestId('add-strategy-deduplication').click();
-    await page.getByTestId('sampling-dialog-n-samples-input').fill('1');
-    await page.getByTestId('sampling-dialog-tag-name-input').fill('deduplication keyboard test');
     const distance = page.getByLabel('Minimum Distance');
-    const submit = page.getByTestId('sampling-dialog-submit');
+    const submit = page
+        .getByRole('dialog', { name: 'Advanced sampling' })
+        .getByRole('button', { name: 'Apply' });
 
     await distance.clear();
     await distance.pressSequentially('1e');
@@ -227,14 +229,15 @@ test('Diversity sampling creates tag with correct number of samples', async ({
     // Create diversity sampling.
     await samplesPage.createDiversitySampling(nSamples, samplingTagName);
 
-    // Verify success toast appears.
-    await expect(page.getByText('Sampling created successfully')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(`Saved ${nSamples} images to ${samplingTagName}.`)).toBeVisible({
+        timeout: 10000
+    });
 
     // Verify the new tag appears in the tags list.
     const tagNames = await samplesPage.getTagNames();
     expect(tagNames).toContain(samplingTagName);
 
-    // The newly created sampling tag is already applied, so the grid should show the subset.
+    await samplesPage.pressTag(samplingTagName);
     await expect(samplesPage.getSamples()).toHaveCount(nSamples, { timeout: 10000 });
 });
 
@@ -259,14 +262,15 @@ test('Typicality sampling creates tag with correct number of samples', async ({
 
     await samplingPromise;
 
-    // Verify success toast appears.
-    await expect(page.getByText('Sampling created successfully')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(`Saved ${nSamples} images to ${samplingTagName}.`)).toBeVisible({
+        timeout: 10000
+    });
 
     // Verify the new tag appears in the tags list.
     const tagNames = await samplesPage.getTagNames();
     expect(tagNames).toContain(samplingTagName);
 
-    // The newly created sampling tag is already applied, so the grid should show the subset.
+    await samplesPage.pressTag(samplingTagName);
     await expect(samplesPage.getSamples()).toHaveCount(nSamples, { timeout: 10000 });
 });
 
@@ -282,31 +286,26 @@ test('Similarity sampling creates tag with correct number of samples', async ({
     await samplesPage.getSampleByIndex(0).click();
     await samplesPage.createTag(queryTagName);
 
-    const queryTagId = await samplesPage.getTagIdByName(queryTagName);
-    expect(queryTagId).toBeTruthy();
-
     const samplingPromise = page.waitForResponse(
         (response) => response.url().includes('/sampling') && response.status() === 200
     );
 
-    await samplesPage.createSampling(
-        'similarity',
-        nSamples,
-        samplingTagName,
-        queryTagId ?? undefined
-    );
+    await samplesPage.createSampling('similarity', nSamples, samplingTagName, queryTagName);
 
     await samplingPromise;
 
-    await expect(page.getByText('Sampling created successfully')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(`Saved ${nSamples} images to ${samplingTagName}.`)).toBeVisible({
+        timeout: 10000
+    });
 
     const tagNames = await samplesPage.getTagNames();
     expect(tagNames).toContain(samplingTagName);
 
+    await samplesPage.pressTag(samplingTagName);
     await expect(samplesPage.getSamples()).toHaveCount(nSamples, { timeout: 10000 });
 });
 
-test('Sampling shows error toast when tag already exists', async ({ page, samplesPage }) => {
+test('Sampling shows an error when tag already exists', async ({ page, samplesPage }) => {
     // samplesPage fixture automatically navigates and loads samples
 
     // Generate unique tag name to avoid conflicts.
@@ -317,27 +316,24 @@ test('Sampling shows error toast when tag already exists', async ({ page, sample
     // Create the tag once (using diversity).
     await samplesPage.createDiversitySampling(nSamples, duplicateTagName);
 
-    // Wait for success toast.
-    await expect(page.getByText('Sampling created successfully')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(`Saved ${nSamples} images to ${duplicateTagName}.`)).toBeVisible({
+        timeout: 10000
+    });
 
     // Verify the new tag appears in the tags list.
     const tagNames = await samplesPage.getTagNames();
     expect(tagNames).toContain(duplicateTagName);
 
     // Test that both strategies reject duplicate tag names.
-    const strategies = ['diversity', 'typicality'] as const;
+    const strategies = ['typicality', 'diversity'] as const;
 
     for (const strategy of strategies) {
         // Try to create sampling with the duplicate tag name.
         await samplesPage.createSampling(strategy, nSamples, duplicateTagName);
 
-        // Verify error toast appears with tag name in message.
         await expect(
-            page.getByText(`Tag with name ${duplicateTagName} already exists`)
-        ).toBeVisible({ timeout: 10000 });
-
-        // Close the sampling dialog to reset for the next iteration.
-        await pressButton(page, 'sampling-dialog-cancel');
+            page.getByRole('region', { name: 'Sampling wizard' }).getByRole('alert')
+        ).toContainText('already exists');
     }
 });
 

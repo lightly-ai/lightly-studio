@@ -762,6 +762,7 @@
                                 <TagsMenu
                                     collection_id={metadataCollectionId}
                                     {gridType}
+                                    {supportsSampling}
                                     allowAssign={!isCaptions}
                                 />
                             </div>

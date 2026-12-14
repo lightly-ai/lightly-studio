@@ -1,0 +1,1 @@
+export { useSidePanelTabs } from './useSidePanelTabs';

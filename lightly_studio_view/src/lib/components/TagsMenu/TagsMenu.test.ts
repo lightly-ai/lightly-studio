@@ -6,7 +6,7 @@ import {
     renameTag
 } from '$lib/api/lightly_studio_local';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import { readable } from 'svelte/store';
+import { get, readable, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TagsMenu from './TagsMenu.svelte';
 import type { TagByFilterBody } from '$lib/api/lightly_studio_local';
@@ -23,9 +23,12 @@ const mocks = vi.hoisted(() => ({
     selectedSampleAnnotationCropIds: {} as Record<string, Set<string>>,
     selectAllSnapshotByCollection: {} as Record<string, SelectAllSnapshot | null>,
     selectAllAnnotationSnapshotByCollection: {} as Record<string, SelectAllSnapshot | null>,
+
+    trackEvent: vi.fn(),
     loadTags: vi.fn(),
     invalidateGridQueries: vi.fn(),
     tagSelectionToggle: vi.fn(),
+
     setTagsSelected: vi.fn(),
     clearTagSelected: vi.fn()
 }));
@@ -42,11 +45,15 @@ vi.mock('$lib/api/lightly_studio_local', async () => {
     };
 });
 
+const activePanel = writable('none');
 vi.mock('$lib/hooks/useTags/useTags.js', () => ({
     useTags: vi.fn(() => ({
         tags: readable(mocks.tags),
         tagsSelected: readable(mocks.tagsSelected),
         tagSelectionToggle: mocks.tagSelectionToggle,
+        filterToTag: (id: string) => {
+            mocks.tagsSelected = new Set([id]);
+        },
         setTagsSelected: mocks.setTagsSelected,
         loadTags: mocks.loadTags,
         clearTagSelected: mocks.clearTagSelected
@@ -57,8 +64,12 @@ vi.mock('$lib/hooks/useInvalidateAnnotationGridQueries', () => ({
     useInvalidateAnnotationGridQueries: () => mocks.invalidateGridQueries
 }));
 
+vi.mock('$lib/hooks/usePostHog', () => ({ usePostHog: () => ({ trackEvent: mocks.trackEvent }) }));
+
 vi.mock('$lib/hooks/useGlobalStorage', () => ({
     useGlobalStorage: () => ({
+        activePanel,
+        setActivePanel: activePanel.set,
         getSelectedSampleIds: (collectionId: string) =>
             readable(mocks.selectedSampleIdsByCollection[collectionId] ?? new Set<string>()),
         selectedSampleAnnotationCropIds: readable(mocks.selectedSampleAnnotationCropIds),
@@ -92,6 +103,7 @@ const mockResponse = new Response(null, { status: 200 });
 
 describe('TagsMenu', () => {
     beforeEach(() => {
+        activePanel.set('none');
         vi.clearAllMocks();
         vi.mocked(useAuth).mockReturnValue({
             user: undefined,
@@ -152,6 +164,22 @@ describe('TagsMenu', () => {
         await fireEvent.input(input, { target: { value: query } });
         await fireEvent.click(screen.getByRole('button', { name: optionLabel }));
     }
+
+    it('filters to one tag and opens sampling', async () => {
+        mocks.tagsSelected.add('other');
+        render(TagsMenu, { collection_id: 'c', gridType: 'images', supportsSampling: true });
+        await fireEvent.click(screen.getByTestId('tag-actions-trigger-tag-1'));
+        await fireEvent.click(
+            await screen.findByRole('button', { name: 'Filter to this tag and sample' })
+        );
+        expect(mocks.tagsSelected).toEqual(new Set(['tag-1']));
+        expect(get(activePanel)).toBe('sampling');
+        expect(mocks.trackEvent).toHaveBeenCalledWith('tool_panel_opened', {
+            collection_id: 'c',
+            panel_type: 'sampling',
+            trigger: 'tag_menu'
+        });
+    });
 
     it('shows the tag search for a single tag', () => {
         render(TagsMenu, {
@@ -422,7 +450,7 @@ describe('TagsMenu', () => {
         expect(screen.queryByTestId('tag-actions-trigger-tag-1')).not.toBeInTheDocument();
     });
 
-    it('shows tag mutations for labelers', () => {
+    it('lets labelers manage tags without offering sampling', async () => {
         vi.mocked(useAuth).mockReturnValue({
             user: { username: 'labeler', email: 'labeler@example.com', role: 'labeler' },
             token: 'labeler-token',
@@ -438,6 +466,9 @@ describe('TagsMenu', () => {
 
         expect(screen.getByPlaceholderText('Assign tag to selection')).toBeVisible();
         expect(screen.getByTestId('tag-actions-trigger-tag-1')).toBeVisible();
+        await fireEvent.click(screen.getByTestId('tag-actions-trigger-tag-1'));
+        expect(await screen.findByRole('button', { name: 'Rename tag' })).toBeVisible();
+        expect(screen.queryByText('Filter to this tag and sample')).not.toBeInTheDocument();
     });
 
     it('shows a toast when tag assignment throws unexpectedly', async () => {
