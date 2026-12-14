@@ -128,7 +128,8 @@ class InstancesAnnotationRequest(BaseModel):
 
     Attributes:
         text_prompt: What to find, for example a class name.
-        boxes: Optional examples of instances that the text prompt can miss.
+        search_area: Optional rectangle to search, in normalized image coordinates.
+        boxes: Optional example boxes, normalized to the search area or the full image.
         max_instances: Maximum number of previews.
     """
 
@@ -143,6 +144,7 @@ class InstancesAnnotationRequest(BaseModel):
     boxes: list[AnnotationBox] | None = pydantic.Field(
         default=None, min_length=1, max_length=MAX_INSTANCES_BOXES
     )
+    search_area: AnnotationBox | None = None
     max_instances: int = pydantic.Field(default=DEFAULT_MAX_INSTANCES, ge=1, le=MAX_INSTANCES_LIMIT)
 
 
