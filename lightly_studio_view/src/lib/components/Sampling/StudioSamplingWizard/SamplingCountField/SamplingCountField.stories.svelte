@@ -55,3 +55,13 @@
         />
     {/snippet}
 </Story>
+
+<Story
+    name="Maximum includes kept images"
+    args={{ isMaximum: true, kept: 2, count: 1 }}
+    play={async ({ canvas }) => {
+        const input = canvas.getByRole('spinbutton', { name: 'Maximum images to keep' });
+        await expect(input).toHaveAttribute('min', '2');
+        await expect(input).toHaveAccessibleDescription(/at least 2/);
+    }}
+/>

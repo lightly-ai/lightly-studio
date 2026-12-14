@@ -14,9 +14,12 @@ import StudioSamplingWizard from '../SamplingWizardHarness.test.svelte';
 const {
     createSampling,
     countSamplingPreselection,
+    hasEmbeddings,
     createTag,
     addSampleIdsToTagId,
     readAnnotationCollections,
+    getMetadataInfo,
+    readAnnotationLabels,
     readImages,
     loadTags,
     previewSampling,
@@ -26,9 +29,12 @@ const {
 } = vi.hoisted(() => ({
     createSampling: vi.fn(),
     countSamplingPreselection: vi.fn(),
+    hasEmbeddings: vi.fn(),
     createTag: vi.fn(),
     addSampleIdsToTagId: vi.fn(),
     readAnnotationCollections: vi.fn(),
+    getMetadataInfo: vi.fn(),
+    readAnnotationLabels: vi.fn(),
     readImages: vi.fn(),
     loadTags: vi.fn(),
     previewSampling: vi.fn(),
@@ -40,11 +46,19 @@ vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
     previewSampling,
     createSampling,
     countSamplingPreselection,
+    hasEmbeddings,
     createTag,
     addSampleIdsToTagId,
     readImages,
+    getMetadataInfo,
+    readAnnotationLabels,
     readAnnotationCollections
 }));
+const defaultTags = [
+    { tag_id: 'keepers', name: 'Keepers' },
+    { tag_id: 'reviewed', name: 'Reviewed' }
+];
+const sampleTags = writable(defaultTags);
 const tagListLoading = writable(false);
 const tagListError = writable<Error | null>(null);
 const selectedSampleIdsByCollection = writable<Record<string, Set<string>>>({});
@@ -57,10 +71,12 @@ vi.mock('$lib/hooks', async () => ({
         selectedSampleIdsByCollection
     }),
     ...(await import('$lib/hooks/useAnnotationCollections/useAnnotationCollections')),
+    ...(await import('$lib/hooks/useAnnotationLabels/useAnnotationLabels')),
+    ...(await import('$lib/hooks/useCategoricalMetadataDistribution')),
     useInvalidateAnnotationGridQueries,
     useTags: () => ({
         loadTags,
-        tags: writable([{ tag_id: 'keepers', name: 'Keepers' }]),
+        tags: sampleTags,
         isLoading: tagListLoading,
         error: tagListError
     }),
@@ -69,7 +85,7 @@ vi.mock('$lib/hooks', async () => ({
 const collectionId = 'c';
 const props = {
     collectionId,
-    client: new QueryClient(),
+    client: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
     viewParams: { collection_id: collectionId, mode: 'normal' as const },
     onClose: vi.fn()
 };
@@ -89,6 +105,8 @@ export function setSources(sources: AnnotationCollectionView[]) {
 }
 beforeEach(() => {
     vi.resetAllMocks();
+    hasEmbeddings.mockResolvedValue({ data: true });
+    sampleTags.set(defaultTags);
     tagListLoading.set(false);
     tagListError.set(null);
     selectedSampleIdsByCollection.set({});
@@ -97,6 +115,8 @@ beforeEach(() => {
     });
     props.client.clear();
     setSources([]);
+    getMetadataInfo.mockResolvedValue({ data: [] });
+    readAnnotationLabels.mockResolvedValue({ data: [] });
     publishCount(props.viewParams, 4);
 });
 
@@ -121,9 +141,12 @@ export {
     preview,
     nameTag,
     previewTwo,
+    getMetadataInfo,
+    readAnnotationLabels,
     saveButton,
     createSampling,
     countSamplingPreselection,
+    hasEmbeddings,
     createTag,
     addSampleIdsToTagId,
     readImages,
@@ -135,5 +158,6 @@ export {
     trackEvent,
     publishCount,
     tagListLoading,
-    tagListError
+    tagListError,
+    sampleTags
 };

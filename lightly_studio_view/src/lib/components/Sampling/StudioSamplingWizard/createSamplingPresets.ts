@@ -1,6 +1,7 @@
 import { createStrategyInstance } from '$lib/hooks';
 import { isStrategyInstanceValid } from '$lib/hooks/useStrategyBuilder';
-import type { PanelGoal } from '../samplingGoals';
+import { isMetadataGoal, metadataPreset } from './MetadataGoalSettings/metadataGoals';
+import type { PresetSettings } from './useSamplingRequest.svelte';
 
 export function createSamplingPresets() {
     const typical = createStrategyInstance('typicality');
@@ -11,14 +12,27 @@ export function createSamplingPresets() {
         typical: [typical],
         outliers: [outliers]
     };
+    const similarity = createStrategyInstance('similarity');
     const objects = createStrategyInstance('subpart_diversity');
     const deduplication = createStrategyInstance('deduplication');
     return (
-        goal: PanelGoal,
-        objectSource: string | undefined,
+        { goal, objectSource, minimumDistance, numericStrength }: PresetSettings,
         eligible: boolean,
-        minimumDistance: number
+        exampleTagId: string | undefined,
+        field: string | undefined
     ) => {
+        if (isMetadataGoal(goal)) return metadataPreset(goal, field, numericStrength);
+        if (goal === 'similar') {
+            if (!exampleTagId) return [];
+            return [
+                {
+                    ...similarity,
+                    // Different example tags need independent similarity metadata.
+                    id: exampleTagId,
+                    params: { ...similarity.params, query_tag_id: exampleTagId }
+                }
+            ];
+        }
         if (goal === 'deduplicate') {
             const instance = {
                 ...deduplication,

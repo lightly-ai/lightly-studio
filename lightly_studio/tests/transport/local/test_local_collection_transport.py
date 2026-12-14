@@ -8,6 +8,8 @@ from pytest_mock import MockerFixture
 
 from lightly_studio.database import db_manager
 from lightly_studio.models.collection import CollectionCreate, SampleType
+from lightly_studio.models.mcap_group_component_definition import McapDataType
+from lightly_studio.resolvers import mcap_group_component_definition_resolver
 from lightly_studio.transport.collection_transport import CollectionTransport
 from lightly_studio.transport.local.local_collection_transport import LocalCollectionTransport
 
@@ -180,3 +182,39 @@ class TestLocalCollectionTransport:
 
         with pytest.raises(ValueError, match=r"collections of type GROUP"):
             transport.get_group_components(parent_collection_id=root.collection_id)
+
+    def test_get_mcap_components(self) -> None:
+        transport: CollectionTransport = LocalCollectionTransport()
+        group = transport.create(
+            collection=CollectionCreate(name="group", sample_type=SampleType.GROUP)
+        )
+        components = transport.create_group_components(
+            parent_collection_id=group.collection_id, components=[("front", SampleType.MCAP)]
+        )
+        mcap_group_component_definition_resolver.create(
+            session=db_manager.persistent_session(),
+            collection_id=components["front"].collection_id,
+            mcap_data_type=McapDataType.POINT_CLOUD,
+        )
+
+        found = transport.get_mcap_components(group_collection_id=group.collection_id)
+
+        assert [(c.name, c.collection_id, c.mcap_data_type) for c in found] == [
+            ("front", components["front"].collection_id, McapDataType.POINT_CLOUD)
+        ]
+
+    def test_get_mcap_components__not_found(self) -> None:
+        transport: CollectionTransport = LocalCollectionTransport()
+        missing_id = uuid.uuid4()
+
+        with pytest.raises(ValueError, match=rf"Group collection with id '{missing_id}' does not"):
+            transport.get_mcap_components(group_collection_id=missing_id)
+
+    def test_get_mcap_components__not_a_group(self) -> None:
+        transport: CollectionTransport = LocalCollectionTransport()
+        root = transport.create(
+            collection=CollectionCreate(name="root", sample_type=SampleType.MCAP)
+        )
+
+        with pytest.raises(ValueError, match=r"collections of type GROUP"):
+            transport.get_mcap_components(group_collection_id=root.collection_id)

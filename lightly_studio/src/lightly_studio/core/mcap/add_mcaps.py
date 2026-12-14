@@ -118,7 +118,6 @@ def index_recordings(  # noqa: PLR0913
     """
     target = _get_target(session=session, collection_id=collection_id)
     dataset_schema.check_components_match(
-        session=session,
         group_collection_id=target.group_collection_id,
         components=components,
         dataset_name=target.name,
@@ -203,7 +202,6 @@ def index_recording(  # noqa: PLR0913
     reference_frames.check_reference_frame_ids(frame_ids=reference_frame_ids)
     target = _get_target(session=session, collection_id=collection_id)
     dataset_schema.check_components_match(
-        session=session,
         group_collection_id=target.group_collection_id,
         components=components,
         dataset_name=target.name,

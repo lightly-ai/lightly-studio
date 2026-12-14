@@ -193,6 +193,7 @@ vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilte
 vi.mock('$lib/hooks', async () => ({
     ...(await import('$lib/hooks/useSubmitCombinationSelection/buildSamplingRequest')),
     ...(await import('$lib/hooks/useStrategyBuilder')),
+    ...(await import('$lib/hooks/useAnnotationLabels/useAnnotationLabels')),
     ...(await import('$lib/hooks/useGlobalStorage')),
     ...(await import('$lib/hooks/useMetadataFilters/useMetadataFilters.js')),
     ...(await import('$lib/hooks/useVideoFilters/useVideoFilters')),
@@ -234,6 +235,9 @@ vi.mock('$lib/hooks', async () => ({
     useMetadataDistributionsBySampleTags: vi.fn(() => ({ data: undefined })),
     useTags: vi.fn(() => ({
         tags: writable([{ tag_id: 'tag-a', name: 'Reviewed' }]),
+        isLoading: writable(false),
+        error: writable(null),
+        loadTags: vi.fn(),
         tagsSelected: writable(new Set())
     })),
     useOnboarding: vi.fn(() => ({

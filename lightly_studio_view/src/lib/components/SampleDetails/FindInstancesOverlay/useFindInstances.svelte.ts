@@ -119,7 +119,7 @@ export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
             isEmptyResult = predictions.length === 0;
         } catch (error) {
             if (requestSequence !== sequence) return;
-            toast.error(`Find all instances failed: ${getAnnotationPreviewErrorMessage(error)}`);
+            toast.error(`Find objects failed: ${getAnnotationPreviewErrorMessage(error)}`);
         } finally {
             if (requestSequence === sequence) isGenerating = false;
         }
