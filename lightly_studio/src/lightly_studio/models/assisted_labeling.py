@@ -128,8 +128,9 @@ class InstancesAnnotationRequest(BaseModel):
 
     Attributes:
         text_prompt: What to find, for example a class name.
-        search_area: Optional rectangle to search, in normalized image coordinates.
-        boxes: Optional example boxes, normalized to the search area or the full image.
+        boxes: Optional examples of instances that the text prompt can miss.
+        search_area: Optional rectangle, in normalized image coordinates. Only results mostly
+            inside it are returned.
         max_instances: Maximum number of previews.
     """
 

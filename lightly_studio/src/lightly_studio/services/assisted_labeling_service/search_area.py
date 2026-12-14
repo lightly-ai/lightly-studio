@@ -1,54 +1,33 @@
-"""Crop an assisted labeling search and place its masks in full-image coordinates."""
+"""Keep the assisted labeling results that lie in a search area."""
 
 from __future__ import annotations
 
-import io
-import uuid
+from collections.abc import Sequence
 
 import numpy as np
-from PIL import Image, ImageOps
+from numpy.typing import NDArray
 
-from lightly_studio.assisted_labeling.provider import (
-    BoxPrompt,
-    Prediction,
-    ProviderError,
-    ProviderImage,
-    ProviderNotCalledError,
-)
+from lightly_studio.assisted_labeling.provider import BoxPrompt, Prediction
+
+# A result belongs to the search area when at least this fraction of its mask is inside it
+MIN_INSIDE_FRACTION = 0.5
 
 
-def crop(image: ProviderImage, area: BoxPrompt) -> ProviderImage:
-    """Returns the selected pixels as a lazily encoded PNG."""
-    bounds = (area.x_min, area.y_min, area.x_max, area.y_max)
+def filter_predictions(predictions: Sequence[Prediction], area: BoxPrompt) -> list[Prediction]:
+    """Returns the predictions whose masks lie mostly inside the area.
 
-    def read_crop() -> bytes:
-        try:
-            with Image.open(io.BytesIO(image.read_bytes())) as source:
-                oriented = ImageOps.exif_transpose(source)
-                if oriented.size != (image.width, image.height):
-                    raise ProviderNotCalledError(
-                        "Image dimensions do not match the labeling canvas."
-                    )
-                with io.BytesIO() as buffer:
-                    oriented.crop(bounds).convert("RGB").save(buffer, format="PNG")
-                    return buffer.getvalue()
-        except OSError as exc:
-            raise ProviderNotCalledError("Could not read the selected search area.") from exc
+    The masks stay unchanged, also the parts outside the area.
 
-    return ProviderImage(
-        sample_id=image.sample_id,
-        cache_id=uuid.uuid5(image.sample_id, str(bounds)),
-        width=area.x_max - area.x_min,
-        height=area.y_max - area.y_min,
-        file_name="search-area.png",
-        read_bytes=read_crop,
-    )
+    Args:
+        predictions: Predictions with full-image masks.
+        area: The search area in pixel coordinates.
+    """
+    return [prediction for prediction in predictions if _is_inside(mask=prediction.mask, area=area)]
 
 
-def restore(prediction: Prediction, area: BoxPrompt, image: ProviderImage) -> Prediction:
-    """Places a cropped (H, W) mask at its original offset in the full image."""
-    if prediction.mask.shape != (area.y_max - area.y_min, area.x_max - area.x_min):
-        raise ProviderError("The provider returned a mask with an unexpected search area size.")
-    mask = np.zeros((image.height, image.width), dtype=np.bool_)
-    mask[area.y_min : area.y_max, area.x_min : area.x_max] = prediction.mask
-    return Prediction(mask=mask, score=prediction.score)
+def _is_inside(mask: NDArray[np.bool_], area: BoxPrompt) -> bool:
+    mask_pixels = int(np.count_nonzero(mask))
+    if mask_pixels == 0:
+        return False
+    inside_pixels = int(np.count_nonzero(mask[area.y_min : area.y_max, area.x_min : area.x_max]))
+    return inside_pixels >= MIN_INSIDE_FRACTION * mask_pixels

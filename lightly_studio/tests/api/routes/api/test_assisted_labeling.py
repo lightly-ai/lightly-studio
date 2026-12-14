@@ -277,7 +277,7 @@ def test_create_instances_annotation_preview(
 
     assert response.status_code == HTTP_STATUS_OK
     assert stub_provider.prompts == [
-        SegmentationPrompt(points=[], boxes=[], text="dog", max_masks=2)
+        SegmentationPrompt(points=[], boxes=[], text="dog", max_masks=128)
     ]
     predictions = response.json()["predictions"]
     assert [prediction["bbox"] for prediction in predictions] == [
