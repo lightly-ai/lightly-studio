@@ -1,3 +1,5 @@
+import { tick } from 'svelte';
+import type { PreselectionCounts } from '$lib/api/lightly_studio_local';
 import { onTestFinished } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import {
@@ -10,6 +12,7 @@ import {
     countSamplingPreselection,
     previewSampling,
     trackEvent,
+    setAllSelectedSampleIds,
     publishCount,
     createTag,
     addSampleIdsToTagId,
@@ -31,7 +34,9 @@ async function extend() {
 
 it('previews and saves the kept images together with the requested additional images', async () => {
     publishCount(props.viewParams, 5);
-    countSamplingPreselection.mockResolvedValue({ data: { available: 3, outside_filter: 0 } });
+    countSamplingPreselection.mockResolvedValue({
+        data: { available: 3, outside_filter: 0, retained: 2 }
+    });
     await extend();
     await screen.findByText('2 images kept.');
     const count = screen.getByRole('spinbutton', { name: 'Additional images' });
@@ -83,7 +88,7 @@ it('previews and saves the kept images together with the requested additional im
 
 it('blocks extension while checking the tag, on error, and when a kept image is outside the view', async () => {
     const pending = Promise.withResolvers<{
-        data: { available: number; outside_filter: number };
+        data: PreselectionCounts;
     }>();
     countSamplingPreselection.mockReturnValueOnce(pending.promise);
     const defaults = props.client.getDefaultOptions();
@@ -96,7 +101,9 @@ it('blocks extension while checking the tag, on error, and when a kept image is 
     expect(saveButton()).toBeDisabled();
     pending.reject(new Error('offline'));
     const retry = await screen.findByRole('button', { name: 'Retry' });
-    countSamplingPreselection.mockResolvedValue({ data: { available: 2, outside_filter: 1 } });
+    countSamplingPreselection.mockResolvedValue({
+        data: { available: 2, outside_filter: 1, retained: 2 }
+    });
     await fireEvent.click(retry);
     await screen.findByText(/outside the current filters/);
     expect(saveButton()).toBeDisabled();
@@ -105,11 +112,13 @@ it('blocks extension while checking the tag, on error, and when a kept image is 
 });
 
 it('rechecks the retained tag against a new filter before it allows a request', async () => {
-    countSamplingPreselection.mockResolvedValueOnce({ data: { available: 2, outside_filter: 0 } });
+    countSamplingPreselection.mockResolvedValueOnce({
+        data: { available: 2, outside_filter: 0, retained: 2 }
+    });
     const panel = await extend();
     await screen.findByText('2 images kept.');
     const pending = Promise.withResolvers<{
-        data: { available: number; outside_filter: number };
+        data: PreselectionCounts;
     }>();
     countSamplingPreselection.mockReturnValue(pending.promise);
     const viewParams = { ...props.viewParams, filters: { tag_ids: ['filtered'] } };
@@ -117,17 +126,22 @@ it('rechecks the retained tag against a new filter before it allows a request', 
     await panel.rerender({ ...props, viewParams });
     await screen.findByText('Checking selected samples…');
     expect(preview()).toBeDisabled();
-    pending.resolve({ data: { available: 4, outside_filter: 2 } });
+    pending.resolve({ data: { available: 4, outside_filter: 2, retained: 2 } });
     await screen.findByText(/outside the current filters/);
     expect(preview()).toBeDisabled();
 });
 
-it.each([10, 3])(
-    'revalidates a pending extension preview when %i additions remain',
-    async (remaining) => {
+it.each([
+    { remaining: 10, previewFirst: true },
+    { remaining: 3, previewFirst: true },
+    { remaining: 10, previewFirst: false },
+    { remaining: 3, previewFirst: false }
+])(
+    'revalidates a pending extension preview with $remaining additions and previewFirst=$previewFirst',
+    async ({ remaining, previewFirst }) => {
         publishCount(props.viewParams, 18);
         countSamplingPreselection.mockResolvedValueOnce({
-            data: { available: 16, outside_filter: 0 }
+            data: { available: 16, outside_filter: 0, retained: 2 }
         });
         await extend();
         await screen.findByText('2 images kept.');
@@ -140,24 +154,68 @@ it.each([10, 3])(
         await screen.findByRole('button', { name: 'Previewing…' });
         const { signal } = previewSampling.mock.lastCall![0];
         const check = Promise.withResolvers<{
-            data: { available: number; outside_filter: number };
+            data: PreselectionCounts;
         }>();
         countSamplingPreselection.mockReturnValueOnce(check.promise);
         publishCount(props.viewParams, 12);
         await screen.findByText('Checking selected samples…');
         expect(signal.aborted).toBe(false);
-        check.resolve({ data: { available: remaining, outside_filter: 0 } });
+        const result = { data: ['a', 'b', 'c', 'd', 'e', 'f'] };
+        if (previewFirst) {
+            selection.resolve(result);
+            await waitFor(() => expect(props.client.isMutating()).toBe(0));
+            await tick();
+            expect(screen.queryByText('Save all 6 previewed images.')).toBeNull();
+            expect(setAllSelectedSampleIds).not.toHaveBeenCalled();
+        }
+        check.resolve({ data: { available: remaining, outside_filter: 0, retained: 2 } });
         await screen.findByText(`Additional samples available: ${remaining}`);
         expect(signal.aborted).toBe(remaining < 4);
-        selection.resolve({ data: ['a', 'b', 'c', 'd', 'e', 'f'] });
+        if (!previewFirst) selection.resolve(result);
         await waitFor(() => expect(props.client.isMutating()).toBe(0));
-        expect(Boolean(screen.queryByText('Save all 6 previewed images.'))).toBe(remaining >= 4);
+        await waitFor(() =>
+            expect(Boolean(screen.queryByText('Save all 6 previewed images.'))).toBe(remaining >= 4)
+        );
         expect(previewSampling).toHaveBeenCalledTimes(1);
     }
 );
 
+it('can save a completed preview after a later availability check fails', async () => {
+    countSamplingPreselection.mockResolvedValueOnce({
+        data: { available: 2, outside_filter: 0, retained: 2 }
+    });
+    await extend();
+    await screen.findByText('2 images kept.');
+    const ids = ['kept-a', 'kept-b', 'new-a', 'new-b'];
+    previewSampling.mockResolvedValueOnce({ data: ids });
+    await fireEvent.click(preview());
+    await screen.findByText('Save all 4 previewed images.');
+    countSamplingPreselection.mockResolvedValueOnce({
+        data: { available: 1, outside_filter: 1, retained: 2 }
+    });
+    publishCount(props.viewParams, 2);
+    await screen.findByText(/outside the current filters/);
+    createTag.mockResolvedValue({ data: { tag_id: 'snapshot' } });
+    await nameTag('Snapshot');
+    await fireEvent.click(saveButton());
+    await screen.findByText('Saved 4 images to Snapshot.');
+    expect(addSampleIdsToTagId.mock.lastCall![0].body.sample_ids).toEqual(ids);
+});
+
+it('shows the retained tag size when the grid still has the previous total', async () => {
+    publishCount(props.viewParams, 10);
+    countSamplingPreselection.mockResolvedValue({
+        data: { available: 6, outside_filter: 0, retained: 3 }
+    });
+    await extend();
+    await screen.findByText('Additional samples available: 6');
+    expect(screen.getByText('3 images kept.')).toBeVisible();
+});
+
 it('keeps extension explicit when switching to near-duplicate removal', async () => {
-    countSamplingPreselection.mockResolvedValue({ data: { available: 2, outside_filter: 0 } });
+    countSamplingPreselection.mockResolvedValue({
+        data: { available: 2, outside_filter: 0, retained: 2 }
+    });
     await extend();
     await screen.findByText('2 images kept.');
     await fireEvent.click(screen.getByRole('button', { name: /Change goal/ }));
