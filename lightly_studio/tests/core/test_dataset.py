@@ -78,16 +78,14 @@ class TestDataset:
         ):
             _ = dataset.session
 
-    def test_create(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports")
+    def test_create(self, db_session: Session) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         assert dataset.name == "test_dataset"
         # Validate that the CollectionTable is created correctly
         assert dataset._inner.name == "test_dataset"
         samples = image_resolver.get_all_by_collection_id(
-            session=db_manager.persistent_session(),
+            session=db_session,
             collection_id=dataset.collection_id,
         ).samples
         assert len(samples) == 0
@@ -96,10 +94,8 @@ class TestDataset:
         dataset2 = ImageDataset.create()
         assert dataset2.name == "default_dataset"
 
-    def test_create__duplicate_names(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports")
+    def test_create__duplicate_names(self) -> None:
         ImageDataset.create(name="test_dataset")
 
         with pytest.raises(ValueError, match="already exists"):
@@ -122,10 +118,8 @@ class TestDataset:
             collection=CollectionCreate(name="dataset1", sample_type=SampleType.IMAGE)
         )
 
-    def test_create__sample_type(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports")
+    def test_create__sample_type(self) -> None:
         dataset = VideoDataset.create(name="test_dataset")
         assert dataset._inner.sample_type == SampleType.VIDEO
 
@@ -171,10 +165,8 @@ class TestDataset:
         loaded_dataset1 = ImageDataset.load()
         assert loaded_dataset1.collection_id == collection1.collection_id
 
-    def test_load_or_create(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports")
+    def test_load_or_create(self) -> None:
         # Create a dataset
         dataset1 = ImageDataset.create(name="dataset1")
 
@@ -187,10 +179,8 @@ class TestDataset:
         assert new_dataset.name == "new_dataset"
         assert new_dataset.collection_id != dataset1.collection_id
 
-    def test_load_or_create__default_name(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports")
+    def test_load_or_create__default_name(self) -> None:
         # Create a dataset with default name
         dataset1 = ImageDataset.load_or_create()
         assert dataset1.name == "default_dataset"
@@ -199,17 +189,13 @@ class TestDataset:
         loaded_dataset1 = ImageDataset.load_or_create()
         assert loaded_dataset1.collection_id == dataset1.collection_id
 
-    def test_load_or_create__sample_type(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports")
+    def test_load_or_create__sample_type(self) -> None:
         dataset = VideoDataset.load_or_create()
         assert dataset._inner.sample_type == SampleType.VIDEO
 
-    def test_load_or_create__sample_type_mismatch(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports")
+    def test_load_or_create__sample_type_mismatch(self) -> None:
         ImageDataset.create(name="mismatch_test")
         with pytest.raises(
             ValueError, match="already exists with sample type 'image', but 'video' was requested"

@@ -41,6 +41,16 @@
         });
     });
 
+    const SOURCE_IDS = ['ground-truth', 'dashed-source', 'faded-source'] as const;
+    const cuboidsFromSources = multipleCuboids.slice(1, 4).map((cuboid, index) => ({
+        ...cuboid,
+        annotationSourceId: SOURCE_IDS[index]
+    }));
+    const sourceStyles = {
+        'dashed-source': { lineStyle: 'dashed', opacity: 1 },
+        'faded-source': { lineStyle: 'solid', opacity: 0.3 }
+    } as const;
+
     function createStoryTransforms(cuboids: ComponentProps<typeof CuboidLayer>['cuboids']) {
         const transforms = createCuboidTransformState({ onTransform: async () => true });
         transforms.reconcile(cuboids);
@@ -118,6 +128,19 @@
         docs: {
             description: {
                 story: 'The center cuboid is selected. A visual transform gizmo appears at its center and edges are brighter.'
+            }
+        }
+    }}
+    template={scene}
+/>
+
+<Story
+    name="Source styles"
+    args={{ cuboids: cuboidsFromSources, sourceStyles }}
+    parameters={{
+        docs: {
+            description: {
+                story: 'Three cuboids from different annotation sources: the default style, a dashed style, and a reduced opacity. Hover over a cuboid to see its faded fill.'
             }
         }
     }}

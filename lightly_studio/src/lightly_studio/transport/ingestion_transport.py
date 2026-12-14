@@ -12,7 +12,7 @@ from lightly_studio.core.mcap.matching import MatchFunction
 from lightly_studio.models.dynamic_transform import DynamicTransformCreate
 from lightly_studio.models.image import AddImagesResult, ImageCreate
 from lightly_studio.models.mcap_group_component_definition import (
-    McapGroupComponentDefinitionCreate,
+    McapDataType,
 )
 from lightly_studio.models.sensor_calibration import SensorCalibrationCreate
 from lightly_studio.models.sequence import SampleSequenceLinkCreate
@@ -203,14 +203,20 @@ class IngestionTransport(Protocol):
             ValueError: If `rows` is empty, or if a frame ID is empty.
         """
 
-    def add_mcap_component_definitions(
-        self, rows: Sequence[McapGroupComponentDefinitionCreate]
+    def create_mcap_components(
+        self, group_collection_id: UUID, components: Sequence[tuple[str, McapDataType]]
     ) -> None:
-        """Add the MCAP definitions of the component collections of an MCAP dataset.
+        """Create the MCAP component collections of a group collection, with their definitions.
+
+        The channel and the frame of each definition are left empty.
+
+        Args:
+            group_collection_id: The ID of the GROUP collection that holds the components.
+            components: The name and the MCAP data type of each component, in order.
 
         Raises:
-            ValueError: If a collection is not a group component, or if its sample type is
-                not MCAP.
+            ValueError: If the parent does not exist or is not a group collection, if the parent
+                has components, or if two components have the same name.
         """
 
     def add_mcaps_from_path(  # noqa: PLR0913

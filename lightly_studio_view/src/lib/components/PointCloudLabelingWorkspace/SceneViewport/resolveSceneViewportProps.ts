@@ -16,6 +16,7 @@ const DEFAULTS = {
     cuboids: [],
     annotationClasses: [],
     annotationSources: [],
+    sourceStyles: {},
     pointCloudBounds: EMPTY_BOUNDS,
     selectedAnnotationId: null,
     hoveredAnnotationId: null,

@@ -2,14 +2,17 @@
     import { T, useParentObject3D, useTask, useThrelte } from '@threlte/core';
     import { onDestroy } from 'svelte';
     import { ArrowHelper, OrthographicCamera, PerspectiveCamera, Vector3 } from 'three';
+    import { setHeadingArrowOpacity } from './headingArrowOpacity';
     /** Screen-sized heading indicator anchored to the cuboid's forward face. */
     interface Props {
         /** Local origin of the heading arrow. */
         origin: Vector3;
         /** Annotation class color. */
         color: string;
+        /** Opacity of the cuboid's annotation source, from 0 to 1. */
+        opacity?: number;
     }
-    let { origin, color }: Props = $props();
+    let { origin, color, opacity = 1 }: Props = $props();
     const { camera, invalidate, renderer } = useThrelte();
     const parentObject3D = useParentObject3D();
     // One long-lived arrow, so hover re-renders cannot recreate it at zero length.
@@ -28,6 +31,7 @@
     $effect(() => {
         arrow.position.copy(origin);
         arrow.setColor(color);
+        setHeadingArrowOpacity(arrow, opacity);
         invalidate();
     });
 

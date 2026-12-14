@@ -3,10 +3,13 @@ import type { AnnotationClass, CameraMode, WorkspaceTool } from '../domain';
 import type { createCuboidTransformState } from './cuboidTransformState';
 import type { createCuboidHoverTracker } from './cuboidHoverTracker';
 import type { CuboidLayerProps } from './cuboidLayerProps';
+import type { SourceStylesById } from '../useSourceStyles';
 /** Editing and selection state shared by cuboids rendered in one viewport. */
 interface CuboidLayerState {
     /** Annotation classes used to color cuboids. */
     annotationClasses: readonly AnnotationClass[];
+    /** Line style and opacity of the annotation sources, by source ID. */
+    sourceStyles: SourceStylesById;
     /** Shared working transforms and persistence. */
     transforms: ReturnType<typeof createCuboidTransformState>;
     /** Tool currently selected for editing. */

@@ -83,6 +83,8 @@
     let lastBrushPoint = $state<{ x: number; y: number } | null>(null);
     let previewCanvas = $state<HTMLCanvasElement | null>(null);
     let isPreviewVisible = $state(false);
+    // Set by a pointer down on this layer. Other layers also set the shared isDrawing flag.
+    let activeStroke: { annotationId: string } | null = null;
 
     const brushCursor = $derived(
         mousePosition ? getBrushCursor(mousePosition, brushSize, sample) : null
@@ -130,10 +132,15 @@
         isPreviewVisible = false;
     };
 
+    const cancelStroke = () => {
+        activeStroke = null;
+        resetPreviewState();
+    };
+
     $effect(() => {
         const annId = annotationLabelContext.annotationId;
         if (!annId) {
-            resetPreviewState();
+            cancelStroke();
             baseMask = null;
             selectedAnnotation = null;
             return;
@@ -144,7 +151,7 @@
 
         if (!rle) {
             toast.error('No segmentation mask to erase');
-            resetPreviewState();
+            cancelStroke();
             baseMask = null;
             selectedAnnotation = null;
             return;
@@ -152,7 +159,10 @@
 
         baseMask = decodeRLEToBinaryMask(rle, sample.width, sample.height);
         selectedAnnotation = ann;
-        resetPreviewState();
+        // A refetch of the annotations during a stroke must not cancel the stroke.
+        if (activeStroke?.annotationId !== annId) {
+            cancelStroke();
+        }
     });
 
     const updateAnnotation = async (input: AnnotationUpdateInput, options?: EditRequestOptions) => {
@@ -216,11 +226,13 @@
 
     const handleStrokeComplete = (e: PointerEvent) => {
         releasePointerCapture(e);
-        if (!annotationLabelContext.isDrawing) {
+        // The canvas holds no stroke, so a save would erase the whole mask.
+        if (!activeStroke) {
             resetPreviewState();
             return;
         }
 
+        activeStroke = null;
         resetPreviewState({ clearDrawing: false });
 
         const updatedMask = previewApi.toBinaryMaskFromCanvas(sample.width, sample.height);
@@ -244,7 +256,7 @@
 
     const handleStrokeCancel = (e: PointerEvent) => {
         releasePointerCapture(e);
-        resetPreviewState();
+        cancelStroke();
     };
 </script>
 
@@ -299,6 +311,7 @@
         const point = getImageCoordsFromMouse(e, interactionRect, sample.width, sample.height);
         if (!point) return;
 
+        activeStroke = { annotationId: annotationLabelContext.annotationId };
         setIsDrawing(true);
         lastBrushPoint = point;
         isPreviewVisible = false;
@@ -319,7 +332,7 @@
         });
     }}
     onpointermove={(e) => {
-        if (!annotationLabelContext.isDrawing) return;
+        if (!activeStroke) return;
 
         const point = getImageCoordsFromMouse(e, interactionRect, sample.width, sample.height);
         if (!point) return;

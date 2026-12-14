@@ -37,10 +37,11 @@ class McapGroupComponentDefinitionBase(SQLModel):
     channel_id: int | None = None
 
 
-class McapGroupComponentDefinitionCreate(McapGroupComponentDefinitionBase):
-    """McapGroupComponentDefinition class when inserting."""
+class McapComponentsCreateRequest(SQLModel):
+    """Request body to create the MCAP component collections of a group collection."""
 
-    collection_id: UUID
+    components: list[tuple[str, McapDataType]]
+    """The name and the MCAP data type of each component, in order."""
 
 
 class McapGroupComponentDefinitionTable(McapGroupComponentDefinitionBase, table=True):

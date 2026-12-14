@@ -7,7 +7,9 @@ import type {
 import type { PointBatch } from '$lib/components/PointCloudViewer';
 import { createSegmentedPointBatch } from '$lib/hooks/useCloudPointFrame/createSegmentedPointBatch';
 import { mergePointBatches } from '$lib/hooks/useCloudPointFrame/mergePointBatches';
+import { DEFAULT_PROJECTION_SETTINGS } from './projectionSettings';
 import {
+    DASH_PATTERN_PX,
     drawProjectionOverlay,
     projectCuboid,
     projectCuboidFaces,
@@ -16,7 +18,6 @@ import {
     projectPointCloud,
     projectPointCloudData
 } from './projectionOverlay';
-import { DEFAULT_PROJECTION_SETTINGS } from './projectionSettings';
 
 const projection: CameraProjectionView = {
     width: 100,
@@ -267,22 +268,46 @@ describe('drawProjectionOverlay', () => {
 
         expect(canvas.fillColors).toEqual(['rgba(0, 0, 0, 0.8)', 'rgb(128,128,128)']);
     });
+
+    it('draws each cuboid with the line style and opacity of its source', () => {
+        const canvas = createRecordingContext();
+
+        drawProjectionOverlay(
+            canvas.context,
+            projection,
+            undefined,
+            [createAnnotation('car', cuboid, 'pred'), createAnnotation('car', cuboid, 'gt')],
+            annotationSettings,
+            [],
+            { pred: { lineStyle: 'dashed', opacity: 0.5 } }
+        );
+
+        expect(canvas.strokeAlphas).toEqual([0.5, 1]);
+        expect(new Set(canvas.fillAlphas.slice(0, 6))).toEqual(new Set([0.1]));
+        expect(new Set(canvas.fillAlphas.slice(6))).toEqual(new Set([0.2]));
+        expect(canvas.lineDashes).toEqual([DASH_PATTERN_PX, []]);
+    });
 });
 
 function createAnnotation(
     annotationLabelName: string,
-    cuboid: Cuboid3dAnnotationView | null
+    cuboid: Cuboid3dAnnotationView | null,
+    annotationSourceId = 'source'
 ): AnnotationView {
     return {
+        annotation_collection_id: annotationSourceId,
         annotation_label: { annotation_label_name: annotationLabelName },
         cuboid_3d_details: cuboid
     } as unknown as AnnotationView;
 }
 
-/** Records the color of each fill and stroke on a fake canvas context. */
+/** Records the color and opacity of each fill and stroke, and the line dashes, on a fake canvas context. */
 function createRecordingContext() {
     const fillColors: string[] = [];
     const strokeColors: string[] = [];
+    const fillAlphas: number[] = [];
+    const strokeAlphas: number[] = [];
+    const lineDashes: number[][] = [];
     const context = {
         fillStyle: '',
         strokeStyle: '',
@@ -294,12 +319,22 @@ function createRecordingContext() {
         lineTo: vi.fn(),
         closePath: vi.fn(),
         fillRect: () => fillColors.push(context.fillStyle),
-        fill: () => fillColors.push(context.fillStyle),
-        stroke: () => strokeColors.push(context.strokeStyle)
+        fill: () => {
+            fillColors.push(context.fillStyle);
+            fillAlphas.push(context.globalAlpha);
+        },
+        stroke: () => {
+            strokeColors.push(context.strokeStyle);
+            strokeAlphas.push(context.globalAlpha);
+        },
+        setLineDash: (pattern: number[]) => lineDashes.push(pattern)
     };
     return {
         context: context as unknown as CanvasRenderingContext2D,
         fillColors,
-        strokeColors
+        strokeColors,
+        fillAlphas,
+        strokeAlphas,
+        lineDashes
     };
 }

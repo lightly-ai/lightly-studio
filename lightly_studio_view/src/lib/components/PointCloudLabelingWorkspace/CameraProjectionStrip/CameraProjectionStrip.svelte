@@ -5,6 +5,7 @@
     } from '$lib/api/lightly_studio_local/types.gen';
     import type { PointBatch } from '$lib/components/PointCloudViewer';
     import type { AnnotationClassColor } from './projectionOverlay';
+    import type { SourceStylesById } from '../useSourceStyles';
     import CameraProjectionFrame from './CameraProjectionFrame/CameraProjectionFrame.svelte';
     import CameraProjectionDialog from './CameraProjectionDialog/CameraProjectionDialog.svelte';
     import { useCameraFrame } from './CameraProjectionFrame/useCameraFrame/useCameraFrame.svelte';
@@ -29,6 +30,8 @@
         batch?: PointBatch;
         annotations?: readonly AnnotationView[];
         annotationClasses?: readonly AnnotationClassColor[];
+        /** Line style and opacity of the annotation sources, by source ID. */
+        sourceStyles?: SourceStylesById;
         canProject?: boolean;
         onPlaybackToggle?: () => void;
         /** Hides the strip; the panel shows no close button without it. */
@@ -55,6 +58,7 @@
         batch,
         annotations = [],
         annotationClasses = [],
+        sourceStyles = {},
         canProject = true,
         onPlaybackToggle,
         onHide,
@@ -160,6 +164,7 @@
                 {batch}
                 {annotations}
                 {annotationClasses}
+                {sourceStyles}
                 projection={canProject ? (channel?.projection ?? undefined) : undefined}
                 projectionSettings={$projectionSettings}
                 onEnlarge={() => cameras.show(summaryChannel.group_component_name)}
@@ -182,6 +187,7 @@
         batch,
         annotations,
         annotationClasses,
+        sourceStyles,
         projection: canProject ? (openChannelDetails?.projection ?? undefined) : undefined
     }}
     projectionSettings={$projectionSettings}

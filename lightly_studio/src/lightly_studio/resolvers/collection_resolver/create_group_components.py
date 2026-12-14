@@ -53,16 +53,15 @@ def create_group_components(
     if existing_components:
         raise ValueError("Group components already exist for this parent collection.")
 
-    # Create child collections for each group component
+    # Check all names first, because `collection_resolver.create` commits each child.
     seen_names = set()
-    children = {}
-    for idx, (component_name, component_type) in enumerate(components):
-        # Check for duplicate component names
+    for component_name, _ in components:
         if component_name in seen_names:
             raise ValueError(f"Duplicate component name '{component_name}' in group components.")
         seen_names.add(component_name)
 
-        # Create child collection for the group component
+    children = {}
+    for idx, (component_name, component_type) in enumerate(components):
         child_create = CollectionCreate(
             name=f"{parent.name}_comp_{idx}",
             parent_collection_id=parent.collection_id,

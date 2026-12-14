@@ -4,10 +4,16 @@ from uuid import uuid4
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
+from sqlmodel import Session
 
 from lightly_studio.core.mcap import matching
+from lightly_studio.models.collection import SampleType
+from lightly_studio.models.mcap_group_component_definition import McapDataType
+from lightly_studio.resolvers import mcap_group_component_definition_resolver
 from lightly_studio.transport.ingestion_transport import IngestionTransport
 from lightly_studio.transport.remote.http_ingestion_transport import HttpIngestionTransport
+from tests.helpers_resolvers import create_collection
 
 
 class TestHttpIngestionTransport:
@@ -97,12 +103,34 @@ class TestHttpIngestionTransport:
             with pytest.raises(NotImplementedError):
                 getattr(transport, method)(rows=[])
 
-    def test_add_mcap_component_definitions(self) -> None:
-        with httpx.Client() as client:
-            transport: IngestionTransport = HttpIngestionTransport(client=client)
+    def test_create_mcap_components(self, test_client: TestClient, db_session: Session) -> None:
+        group = create_collection(
+            session=db_session, collection_name="group", sample_type=SampleType.GROUP
+        )
+        transport: IngestionTransport = HttpIngestionTransport(client=test_client)
 
-            with pytest.raises(NotImplementedError):
-                transport.add_mcap_component_definitions(rows=[])
+        transport.create_mcap_components(
+            group_collection_id=group.collection_id,
+            components=[("front", McapDataType.VIDEO_FRAME), ("lidar", McapDataType.POINT_CLOUD)],
+        )
+
+        assert mcap_group_component_definition_resolver.get_named_data_types_by_group_collection_id(
+            session=db_session, group_collection_id=group.collection_id
+        ) == [("front", McapDataType.VIDEO_FRAME), ("lidar", McapDataType.POINT_CLOUD)]
+
+    def test_create_mcap_components__not_group(
+        self, test_client: TestClient, db_session: Session
+    ) -> None:
+        root = create_collection(session=db_session, collection_name="root")
+        transport: IngestionTransport = HttpIngestionTransport(client=test_client)
+
+        with pytest.raises(
+            ValueError, match=r"^Can only create group components for collections of type GROUP\.$"
+        ):
+            transport.create_mcap_components(
+                group_collection_id=root.collection_id,
+                components=[("front", McapDataType.VIDEO_FRAME)],
+            )
 
     def test_add_mcaps_from_path(self) -> None:
         with httpx.Client() as client:

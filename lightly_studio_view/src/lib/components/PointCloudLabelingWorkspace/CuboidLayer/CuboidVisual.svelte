@@ -5,6 +5,12 @@
     import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
     import CuboidHeadingIndicator from './CuboidHeadingIndicator/CuboidHeadingIndicator.svelte';
     import { createCuboidRenderItems } from './cuboidRenderItems';
+    import type { SourceLineStyle } from '../useSourceStyles';
+
+    // Dash and gap lengths of a dashed edge, in meters.
+    const DASH_SIZE_M = 0.3;
+    const GAP_SIZE_M = 0.2;
+    const FILL_OPACITY = 0.25;
 
     /** Inputs and callbacks for cuboid visual. */
     interface Props {
@@ -16,6 +22,10 @@
         baseColor: string;
         /** Interaction-aware edge color. */
         edgeColor: Color;
+        /** Edge line style of the cuboid's annotation source. */
+        lineStyle?: SourceLineStyle;
+        /** Opacity of the whole cuboid (edges, fill and heading arrow), from 0 to 1. */
+        opacity?: number;
         /** Whether this cuboid is currently hovered. */
         isHovered?: boolean;
         /** Whether this cuboid is currently selected. */
@@ -39,6 +49,8 @@
         headingOrigin,
         baseColor,
         edgeColor,
+        lineStyle = 'solid',
+        opacity = 1,
         isHovered = false,
         isSelected = false,
         onhit,
@@ -66,14 +78,24 @@
 <T.Group>
     <T is={LineSegments2} geometry={item.geometry}>
         <!-- Keep the annotation outline visible through dense point-cloud regions. -->
-        <T is={LineMaterial} color={edgeColor} linewidth={2} depthTest={false} />
+        <T
+            is={LineMaterial}
+            color={edgeColor}
+            linewidth={2}
+            depthTest={false}
+            dashed={lineStyle === 'dashed'}
+            dashSize={DASH_SIZE_M}
+            gapSize={GAP_SIZE_M}
+            transparent={opacity < 1}
+            {opacity}
+        />
     </T>
     {#if showFill}
         <T.Mesh>
             <T.BoxGeometry args={fillSize} />
             <T.MeshBasicMaterial
                 color={baseColor}
-                opacity={0.25}
+                opacity={FILL_OPACITY * opacity}
                 transparent={true}
                 depthWrite={false}
                 side={DoubleSide}
@@ -81,7 +103,7 @@
         </T.Mesh>
     {/if}
 </T.Group>
-<CuboidHeadingIndicator origin={headingOrigin} color={baseColor} />
+<CuboidHeadingIndicator origin={headingOrigin} color={baseColor} {opacity} />
 <T.Mesh
     visible={false}
     onclick={onClick}
