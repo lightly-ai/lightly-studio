@@ -234,6 +234,9 @@ vi.mock('$lib/hooks', async () => ({
     useMetadataDistributionsBySampleTags: vi.fn(() => ({ data: undefined })),
     useTags: vi.fn(() => ({
         tags: writable([{ tag_id: 'tag-a', name: 'Reviewed' }]),
+        isLoading: writable(false),
+        error: writable(null),
+        loadTags: vi.fn(),
         tagsSelected: writable(new Set())
     })),
     useOnboarding: vi.fn(() => ({

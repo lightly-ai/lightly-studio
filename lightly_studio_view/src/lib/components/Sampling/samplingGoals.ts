@@ -56,6 +56,7 @@ export const panelGoals = samplingGoals.filter(
     (goal) =>
         goal.id === 'diverse' ||
         goal.id === 'deduplicate' ||
+        goal.id === 'similar' ||
         goal.id === 'typical' ||
         goal.id === 'outliers' ||
         goal.id === 'representative'

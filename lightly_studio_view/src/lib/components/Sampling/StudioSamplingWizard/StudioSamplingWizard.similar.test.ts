@@ -1,0 +1,147 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { onTestFinished } from 'vitest';
+import type { PreselectionCounts } from '$lib/api/lightly_studio_local';
+import {
+    StudioSamplingWizard,
+    props,
+    preview,
+    nameTag,
+    saveButton,
+    createSampling,
+    countSamplingPreselection,
+    previewSampling,
+    sampleTags,
+    tagListLoading,
+    tagListError,
+    loadTags,
+    publishCount,
+    trackEvent,
+    setAllSelectedSampleIds
+} from './tests/setupTests';
+
+async function chooseSimilar() {
+    await fireEvent.click(screen.getByRole('button', { name: /Change goal/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Find more like my examples/ }));
+}
+
+async function chooseTag(label: string, name: string) {
+    await fireEvent.keyDown(screen.getByRole('button', { name: label }), { key: 'Enter' });
+    await fireEvent.pointerUp(await screen.findByRole('option', { name }));
+}
+
+it('previews and saves with the same similarity computation, independently of selection filters', async () => {
+    const viewParams = { ...props.viewParams, filters: { tag_ids: ['candidates'] } };
+    publishCount(viewParams, 4);
+    countSamplingPreselection.mockResolvedValue({
+        data: { retained: 2, outside_filter: 0, available: 2 }
+    });
+    render(StudioSamplingWizard, { ...props, viewParams });
+    await chooseSimilar();
+    await nameTag('Similar images');
+    expect(preview()).toBeDisabled();
+    expect(saveButton()).toBeDisabled();
+    await chooseTag('Example tag', 'Keepers');
+    await waitFor(() => expect(preview()).toBeEnabled());
+    expect(countSamplingPreselection.mock.lastCall![0]).toMatchObject({
+        path: { collection_id: props.collectionId, tag_id: 'keepers' }
+    });
+    expect(countSamplingPreselection.mock.lastCall![0].body).toEqual({});
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'Extend an existing selection' }));
+    await chooseTag('Selection to extend', 'Keepers');
+    await screen.findByText('2 images kept.');
+    createSampling.mockResolvedValue({
+        data: { n_samples_selected: 4, n_samples_without_embedding: 0 }
+    });
+    await fireEvent.click(saveButton());
+    await screen.findByText('Saved 4 images to Similar images.');
+    const { sampling_result_tag_name, require_new_tag, ...direct } =
+        createSampling.mock.lastCall![0].body;
+    expect(sampling_result_tag_name).toBe('Similar images');
+    expect(require_new_tag).toBe(true);
+    const key = direct.strategies[0].metadata_key;
+    expect(direct).toMatchObject({
+        strategies: [{ strategy_name: 'weights', strength: 1, metadata_key: key }],
+        metadata_computations: [
+            { kind: 'similarity', metadata_name: key, query_tag_id: 'keepers' }
+        ],
+        preselected_tag_id: 'keepers',
+        filter: { sample_filter: { tag_ids: ['candidates'] } }
+    });
+    previewSampling.mockResolvedValue({ data: ['a', 'b', 'c', 'd'] });
+    await waitFor(() => expect(preview()).toBeEnabled());
+    await fireEvent.click(preview());
+    await screen.findByText('Save all 4 previewed images.');
+    expect(previewSampling.mock.lastCall![0].body).toEqual(direct);
+    expect(trackEvent).toHaveBeenCalledWith(
+        'sampling_preview_created',
+        expect.objectContaining({ goal: 'similar' })
+    );
+    sampleTags.set([
+        { tag_id: 'keepers', name: 'Keepers' },
+        { tag_id: 'other', name: 'Other' }
+    ]);
+    await chooseTag('Example tag', 'Other');
+    expect(screen.queryByText('Save all 4 previewed images.')).toBeNull();
+});
+
+it('shows tag list loading, retry, and an empty collection separately', async () => {
+    sampleTags.set([]);
+    tagListLoading.set(true);
+    render(StudioSamplingWizard, props);
+    await chooseSimilar();
+    await screen.findByText('Loading example tags…');
+    expect(loadTags).toHaveBeenCalledTimes(1);
+    tagListLoading.set(false);
+    tagListError.set(new Error('Offline'));
+    await screen.findByText('Could not load the example tags.');
+    await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(loadTags).toHaveBeenCalledTimes(2);
+    tagListError.set(null);
+    await screen.findByText('Create a sample tag containing example images.');
+    expect(preview()).toBeDisabled();
+});
+
+it('blocks submission while looking up example images and retries a failed lookup', async () => {
+    const defaults = props.client.getDefaultOptions();
+    onTestFinished(() => props.client.setDefaultOptions(defaults));
+    props.client.setDefaultOptions({ queries: { retry: false } });
+    const pending = Promise.withResolvers<{ data: PreselectionCounts }>();
+    countSamplingPreselection.mockReturnValueOnce(pending.promise);
+    render(StudioSamplingWizard, props);
+    await chooseSimilar();
+    await chooseTag('Example tag', 'Keepers');
+    await screen.findByText('Loading example images…');
+    await nameTag('Result');
+    expect(preview()).toBeDisabled();
+    expect(saveButton()).toBeDisabled();
+    pending.reject(new Error('Offline'));
+    await screen.findByText('Could not load the example images.');
+    countSamplingPreselection.mockResolvedValue({
+        data: { retained: 0, outside_filter: 0, available: 4 }
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByText('Choose an example tag that contains images.');
+    expect(preview()).toBeDisabled();
+    expect(saveButton()).toBeDisabled();
+});
+
+it('discards an in-flight preview when the selected example tag disappears', async () => {
+    countSamplingPreselection.mockResolvedValue({
+        data: { retained: 1, outside_filter: 0, available: 3 }
+    });
+    const pending = Promise.withResolvers<{ data: string[] }>();
+    previewSampling.mockReturnValue(pending.promise);
+    render(StudioSamplingWizard, props);
+    await chooseSimilar();
+    await chooseTag('Example tag', 'Keepers');
+    await waitFor(() => expect(preview()).toBeEnabled());
+    await fireEvent.click(preview());
+    await screen.findByRole('button', { name: 'Previewing…' });
+    sampleTags.set([{ tag_id: 'another', name: 'Another tag' }]);
+    await screen.findByText('This example tag is unavailable. Choose another tag.');
+    await waitFor(() => expect(previewSampling.mock.lastCall![0].signal.aborted).toBe(true));
+    pending.resolve({ data: ['stale'] });
+    await pending.promise;
+    expect(preview()).toBeDisabled();
+    expect(setAllSelectedSampleIds).not.toHaveBeenCalled();
+});

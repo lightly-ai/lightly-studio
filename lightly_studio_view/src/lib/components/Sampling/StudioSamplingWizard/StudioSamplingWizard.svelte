@@ -5,6 +5,7 @@
     import { Button } from '$lib/components/ui/button';
     import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
     import SelectionExtension from './SelectionExtension/SelectionExtension.svelte';
+    import ExampleTagField from './ExampleTagField/ExampleTagField.svelte';
     import GoalSettings from './GoalSettings/GoalSettings.svelte';
     import SamplingActions from './SamplingActions/SamplingActions.svelte';
     import SamplingCountField from './SamplingCountField/SamplingCountField.svelte';
@@ -83,6 +84,16 @@
         disabled={saveLocked}
         onchange={clearResult}
     />
+    {#if settings.goal === 'similar'}
+        <ExampleTagField
+            examples={inputs.examples}
+            disabled={saveLocked}
+            onchange={(value) => {
+                settings.exampleTagId = value;
+                clearResult();
+            }}
+        />
+    {/if}
     <SelectionExtension
         extension={inputs.extension}
         disabled={saveLocked}
