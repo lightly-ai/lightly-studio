@@ -60,7 +60,7 @@ def test_get_annotation_types_for_task(
 def test_validate_annotation_types__passes_for_empty_collection() -> None:
     validators._validate_annotation_types(
         annotation_types=[],
-        collection_id=uuid.uuid4(),
+        collection_name="predictions",
         expected_types=frozenset({AnnotationType.OBJECT_DETECTION}),
     )
 
@@ -68,19 +68,23 @@ def test_validate_annotation_types__passes_for_empty_collection() -> None:
 def test_validate_annotation_types__passes_when_all_annotations_match() -> None:
     validators._validate_annotation_types(
         annotation_types=[AnnotationType.OBJECT_DETECTION.value],
-        collection_id=uuid.uuid4(),
+        collection_name="predictions",
         expected_types=frozenset({AnnotationType.OBJECT_DETECTION}),
     )
 
 
 def test_validate_annotation_types__raises_on_type_mismatch() -> None:
-    with pytest.raises(ValueError, match="object_detection"):
+    with pytest.raises(
+        ValueError,
+        match="Annotation source 'predictions' contains annotations of types other than "
+        "'object_detection'",
+    ):
         validators._validate_annotation_types(
             annotation_types=[
                 AnnotationType.CLASSIFICATION.value,
                 AnnotationType.OBJECT_DETECTION.value,
             ],
-            collection_id=uuid.uuid4(),
+            collection_name="predictions",
             expected_types=frozenset({AnnotationType.OBJECT_DETECTION}),
         )
 

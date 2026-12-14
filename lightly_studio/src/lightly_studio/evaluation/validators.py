@@ -86,7 +86,7 @@ def resolve_and_validate_collection(
     ).get(resolved_id, [])
     _validate_annotation_types(
         annotation_types=annotation_types,
-        collection_id=resolved_id,
+        collection_name=collection_name,
         expected_types=expected_types,
     )
     return resolved_id
@@ -94,14 +94,14 @@ def resolve_and_validate_collection(
 
 def _validate_annotation_types(
     annotation_types: Sequence[str],
-    collection_id: UUID,
+    collection_name: str,
     expected_types: frozenset[AnnotationType],
 ) -> None:
-    """Raise ValueError if the collection contains a type outside expected_types.
+    """Raise ValueError if the annotation source contains a type outside expected_types.
 
     Args:
         annotation_types: Distinct annotation type values in the collection.
-        collection_id: ID of the annotation collection, used in the error message.
+        collection_name: Name of the annotation source, used in the error message.
         expected_types: The annotation types that every annotation may have.
 
     Raises:
@@ -111,7 +111,8 @@ def _validate_annotation_types(
     if any(annotation_type not in expected_values for annotation_type in annotation_types):
         expected = ", ".join(repr(value) for value in sorted(expected_values))
         raise ValueError(
-            f"Collection {collection_id} contains annotations of types other than {expected}."
+            f"Annotation source {collection_name!r} contains annotations of types other than "
+            f"{expected}."
         )
 
 
