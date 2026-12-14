@@ -8,6 +8,7 @@
     import {
         groupAnnotationsBySource,
         groupAnnotationsWithEmptySources,
+        isCreatedSource,
         isPickableSource,
         type SourcePicker,
         resolveAnnotationClassName,
@@ -202,6 +203,7 @@
                 onPick={sourcePicker && isPickableSource(group.sourceId, annotationSources)
                     ? () => sourcePicker.onPick(group.sourceName)
                     : undefined}
+                showStyleButton={isCreatedSource(group.sourceId, annotationSources)}
                 isHidden={isSourceHidden(group.sourceId)}
                 onToggleVisibility={onToggleSourceVisibility
                     ? () => onToggleSourceVisibility(group.sourceId)

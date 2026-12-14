@@ -3,11 +3,25 @@ import { createAnnotationFixture } from '$lib/components/PointCloudLabelingWorks
 import {
     groupAnnotationsBySource,
     groupAnnotationsWithEmptySources,
+    isCreatedSource,
+    isPickableSource,
     resolveAnnotationClassName,
     buildAnnotationForest,
     subtreeContainsId,
+    PENDING_SOURCE_ID,
     UNKNOWN_SOURCE_NAME
 } from './pointCloudAnnotationList';
+
+describe('isCreatedSource', () => {
+    it('is true only for a source that exists', () => {
+        const sources = [{ id: 'gt', name: 'Ground Truth' }];
+
+        expect(isCreatedSource('gt', sources)).toBe(true);
+        expect(isCreatedSource(PENDING_SOURCE_ID, sources)).toBe(false);
+        expect(isPickableSource(PENDING_SOURCE_ID, sources)).toBe(true);
+        expect(isCreatedSource('unknown', sources)).toBe(false);
+    });
+});
 
 describe('groupAnnotationsBySource', () => {
     it('returns a single group when all cuboids share one source', () => {

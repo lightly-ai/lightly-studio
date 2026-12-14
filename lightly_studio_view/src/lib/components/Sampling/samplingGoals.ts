@@ -51,3 +51,5 @@ export const unavailableReasons: Partial<Record<SamplingGoal, string>> = {
     balance: 'Add annotations or categorical metadata to enable this choice.',
     numeric: 'Index a numeric metadata field to enable this choice.'
 };
+
+export type PanelGoal = Exclude<SamplingGoal, 'representative'>;

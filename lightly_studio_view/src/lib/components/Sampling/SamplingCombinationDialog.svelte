@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type { QueryStatus } from '@tanstack/svelte-query';
     import { page } from '$app/state';
     import Info from '@lucide/svelte/icons/info';
     import { get } from 'svelte/store';
@@ -40,6 +41,13 @@
     } = useStrategyBuilder();
 
     const strategyOptions = useStrategyOptions(() => collectionId);
+    const fields = strategyOptions.fields;
+    function loadingProblem(status: QueryStatus, subject: string) {
+        if (status === 'pending') return `Loading ${subject}…`;
+        if (status === 'error') return `Could not load ${subject}.`;
+    }
+    const metadataProblem = $derived(loadingProblem(fields.metadataStatus, 'metadata fields'));
+    const classesProblem = $derived(loadingProblem(fields.labelsStatus, 'annotation classes'));
 
     const {
         tags,
@@ -153,20 +161,23 @@
                                     : $tags.length === 0
                                       ? 'No sample tags in this collection. Create a sample tag first to use as the similarity reference.'
                                       : undefined}
-                                metadataWeightingDisabledReason={!strategyOptions.hasMetadataFields
-                                    ? 'No numeric metadata fields found. Index metadata on your samples to enable this strategy.'
-                                    : undefined}
+                                metadataWeightingDisabledReason={metadataProblem ??
+                                    (!fields.hasMetadataFields
+                                        ? 'No numeric metadata fields found. Index metadata on your samples to enable this strategy.'
+                                        : undefined)}
                                 classBalancingDisabledReason={isSequenceCollection
                                     ? 'Not available for sequence collections.'
-                                    : !strategyOptions.hasAnnotationLabels
-                                      ? 'No annotation labels found. Add annotations to your samples to enable this strategy.'
-                                      : undefined}
-                                metadataBalancingDisabledReason={!strategyOptions.hasCategoricalMetadataFields
-                                    ? 'No categorical metadata fields found. Index string or boolean metadata on your samples to enable this strategy.'
-                                    : undefined}
+                                    : (classesProblem ??
+                                      (!fields.hasAnnotationLabels
+                                          ? 'No annotation classes found. Add annotations to your samples to enable this strategy.'
+                                          : undefined))}
+                                metadataBalancingDisabledReason={metadataProblem ??
+                                    (!fields.hasCategoricalMetadataFields
+                                        ? 'No categorical metadata fields found. Index string or boolean metadata on your samples to enable this strategy.'
+                                        : undefined)}
                                 subpartDiversityDisabledReason={lacksCropEmbeddings
                                     ? 'Not available for video and sequence collections. Subpart diversity requires annotation crop embeddings, which are only generated for images.'
-                                    : !strategyOptions.hasCroppableAnnotationSources
+                                    : !fields.hasCroppableAnnotationSources
                                       ? 'No object detection or segmentation annotation sources found. Add object detection or segmentation annotations to enable this strategy.'
                                       : hasSubpartDiversity
                                         ? 'Only one subpart diversity strategy can be added per selection.'
@@ -183,11 +194,11 @@
                                     <StrategyCard
                                         {instance}
                                         tags={$tags}
-                                        annotationLabels={strategyOptions.annotationLabels}
-                                        annotationSourceOptions={strategyOptions.annotationSourceOptions}
-                                        croppableAnnotationSourceOptions={strategyOptions.croppableAnnotationSourceOptions}
-                                        metadataFieldNames={strategyOptions.metadataFieldNames}
-                                        categoricalMetadataFieldNames={strategyOptions.categoricalMetadataFieldNames}
+                                        annotationLabels={fields.annotationLabels}
+                                        annotationSourceOptions={fields.annotationSourceOptions}
+                                        croppableAnnotationSourceOptions={fields.croppableAnnotationSourceOptions}
+                                        metadataFieldNames={fields.metadataFieldNames}
+                                        categoricalMetadataFieldNames={fields.categoricalMetadataFieldNames}
                                         metadataValuesByKey={strategyOptions.metadataValuesByKey}
                                         isDuplicateDisabled={instance.type === 'diversity' ||
                                             instance.type === 'deduplication' ||

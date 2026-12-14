@@ -1,6 +1,5 @@
 <script lang="ts">
     import type { PageData } from './$types';
-    import { goto } from '$app/navigation';
     import { page } from '$app/state';
     import { get } from 'svelte/store';
     import { McapSequencesGrid } from '$lib/components/McapSequencesGrid';
@@ -12,7 +11,7 @@
         useSelectedAnnotationsFilter
     } from '$lib/hooks';
     import { useTags } from '$lib/hooks/useTags/useTags';
-    import { routeHelpers } from '$lib/routes';
+    import { openSequenceDetails } from '$lib/utils/openDetails';
     import { selectRangeByAnchor } from '$lib/utils/selectRangeByAnchor';
     import { selectCollectionLabelIds } from './selectCollectionLabelIds';
 
@@ -93,14 +92,7 @@
     // The dataset slot carries a collection id (what the collection layout resolves the hierarchy
     // by); the labeling page derives the real dataset id from the loaded collection.
     const handleSequenceOpen = (sampleId: string) => {
-        void goto(
-            routeHelpers.toPointCloudLabeling({
-                datasetId,
-                collectionType,
-                collectionId,
-                sequenceId: sampleId
-            })
-        );
+        openSequenceDetails({ datasetId, collectionType, collectionId, sequenceId: sampleId });
     };
 </script>
 

@@ -22,10 +22,14 @@ from lightly_studio.evaluation.image_dataset_evaluate import (
     ObjectDetectionEvaluationConfig,
 )
 from lightly_studio.models.annotation.annotation_base import AnnotationType
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.evaluation_class_metric import EvaluationClassMetricCreate
 from lightly_studio.models.evaluation_run import EvaluationTaskType
+from lightly_studio.models.evaluation_task import SemanticSegmentationEvaluationConfig
 from lightly_studio.resolvers import (
+    annotation_collection_coverage_resolver,
     annotation_label_resolver,
+    collection_resolver,
     evaluation_annotation_metric_resolver,
     evaluation_class_metric_resolver,
     evaluation_run_resolver,
@@ -33,6 +37,12 @@ from lightly_studio.resolvers import (
 )
 from lightly_studio.services import evaluation_service
 from tests.api.routes.api.evaluation import helpers
+from tests.helpers_resolvers import (
+    create_annotation,
+    create_annotation_label,
+    create_collection,
+    create_image,
+)
 
 
 @pytest.mark.parametrize("outdated_caller", [False, True])
@@ -317,6 +327,79 @@ def test_recompute_evaluation_run__instance_segmentation(db_session: Session) ->
         "fp": 0.0,
         "fn": 0.0,
     }
+
+
+def test_recompute_evaluation_run__semantic_segmentation_skips_empty_samples(
+    db_session: Session,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Image A has a mask covering the whole image in GT and prediction. Image B is covered
+    # by both sources but has no annotations.
+    root = create_collection(session=db_session)
+    label = create_annotation_label(session=db_session, root_collection_id=root.collection_id)
+    image = create_image(
+        session=db_session,
+        collection_id=root.collection_id,
+        file_path_abs="/path/to/image.png",
+        width=4,
+        height=2,
+    )
+    for source_name in ("gt", "pred"):
+        create_annotation(
+            session=db_session,
+            collection_id=root.collection_id,
+            sample_id=image.sample_id,
+            annotation_label_id=label.annotation_label_id,
+            annotation_type=AnnotationType.SEGMENTATION_MASK,
+            annotation_data={"x": 0, "y": 0, "width": 4, "height": 2, "segmentation_mask": [0, 8]},
+            annotation_collection_name=source_name,
+        )
+    empty_image = create_image(
+        session=db_session,
+        collection_id=root.collection_id,
+        file_path_abs="/path/to/empty.png",
+        width=4,
+        height=2,
+    )
+    for source_name in ("gt", "pred"):
+        annotation_collection_id = collection_resolver.get_or_create_child_collection(
+            session=db_session,
+            collection_id=root.collection_id,
+            sample_type=SampleType.ANNOTATION,
+            name=source_name,
+        )
+        annotation_collection_coverage_resolver.add_many(
+            session=db_session,
+            annotation_collection_id=annotation_collection_id,
+            parent_sample_ids=[empty_image.sample_id],
+        )
+    result = evaluation_service.run_evaluation(
+        session=db_session,
+        collection=root,
+        task_type=EvaluationTaskType.SEMANTIC_SEGMENTATION,
+        gt_annotation_source="gt",
+        pred_annotation_source="pred",
+        config=SemanticSegmentationEvaluationConfig(),
+        name="run-1",
+    )
+    run_id = result.evaluation_run_id
+    run = evaluation_run_resolver.get_by_id(session=db_session, evaluation_id=run_id)
+    assert run is not None
+
+    caplog.clear()
+    with caplog.at_level("WARNING"):
+        evaluation_service.recompute_evaluation_run(session=db_session, run=run)
+
+    sample_metrics = evaluation_sample_metric_resolver.get_all_by_evaluation_run_id(
+        session=db_session, evaluation_run_id=run_id
+    )
+    assert [metric.metric_name for metric in sample_metrics] == ["miou"]
+    assert sample_metrics[0].value == pytest.approx(1.0)
+    warnings = [record for record in caplog.records if record.levelname == "WARNING"]
+    assert len(warnings) == 1
+    assert warnings[0].getMessage() == (
+        "Semantic segmentation evaluation skipped 1 samples with nothing to score."
+    )
 
 
 @pytest.mark.parametrize("rollback_fails", [False, True])

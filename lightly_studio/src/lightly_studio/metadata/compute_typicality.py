@@ -45,6 +45,8 @@ def compute_typicality_metadata(
     )
 
     embeddings = [sample.embedding for sample in samples]
+    if len(embeddings) <= 1:
+        raise ValueError("Typicality requires at least two embeddings in the collection.")
     typicality = Typicality(embeddings=embeddings)
     typicality_values = typicality.calculate_typicality(
         num_nearest_neighbors=DEFAULT_NUM_NEAREST_NEIGHBORS

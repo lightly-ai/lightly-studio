@@ -20,7 +20,7 @@ from lightly_studio.models.collection import CollectionTable
 from lightly_studio.models.dynamic_transform import DynamicTransformCreate
 from lightly_studio.models.image import AddImagesResult, ImageCreate
 from lightly_studio.models.mcap_group_component_definition import (
-    McapGroupComponentDefinitionCreate,
+    McapDataType,
 )
 from lightly_studio.models.sensor_calibration import SensorCalibrationCreate
 from lightly_studio.models.sequence import SampleSequenceLinkCreate
@@ -134,6 +134,7 @@ class LocalIngestionTransport:
         embed_frames: bool,
         target_fps: float | None,
         limit: int | None,
+        use_hardware_decoder: bool = True,
     ) -> None:
         """Add the raw videos from a path to a collection."""
         if target_fps is not None and target_fps <= 0:
@@ -149,6 +150,7 @@ class LocalIngestionTransport:
             collection_id=collection_id,
             video_paths=video_paths,
             num_decode_threads=num_decode_threads,
+            use_hardware_decoder=use_hardware_decoder,
             target_fps=target_fps,
             embed_frames=embed_frames,
         )
@@ -225,19 +227,15 @@ class LocalIngestionTransport:
             session=db_manager.persistent_session(), rows=rows
         )
 
-    def add_mcap_component_definitions(
-        self, rows: Sequence[McapGroupComponentDefinitionCreate]
+    def create_mcap_components(
+        self, group_collection_id: UUID, components: Sequence[tuple[str, McapDataType]]
     ) -> None:
-        """Add the MCAP definitions of the component collections of an MCAP dataset."""
-        session = db_manager.persistent_session()
-        for row in rows:
-            mcap_group_component_definition_resolver.create(
-                session=session,
-                collection_id=row.collection_id,
-                mcap_data_type=row.mcap_data_type,
-                channel_id=row.channel_id,
-                frame_id=row.frame_id,
-            )
+        """Create the MCAP component collections of a group collection, with their definitions."""
+        mcap_group_component_definition_resolver.create_components(
+            session=db_manager.persistent_session(),
+            group_collection_id=group_collection_id,
+            components=components,
+        )
 
     def add_mcaps_from_path(  # noqa: PLR0913
         self,

@@ -431,8 +431,40 @@ need reusable, configurable, or combined sampling in code.
 
 ### In the GUI
 
-To preview a diverse subset on the image grid, apply the filters you want and open **Sample** in the right sidebar.
-Choose the number of images and click **Preview**. The preview replaces your grid selection and leaves your tags unchanged.
+Apply filters on the image grid and open **Sample** in the right sidebar. Under **Goal**, choose **Select a diverse subset** to cover different scenes, **Select typical examples** to favor images that resemble many others, **Find outliers** to favor unusual images, **Remove near-duplicates** to keep distinct images, or **Find more like my examples** to find images similar to a tagged set.
+For a diverse subset, **Scenes** compares whole-image embeddings. Choose **Annotated objects** to compare crop embeddings and return whole images. This option is available for annotation sources with object detections, segmentation masks, or polygons. Use **All eligible sources** or select one **Annotation source**.
+
+![Sampling annotated objects across all eligible sources](../_static/annotated_object_sampling.png)
+
+Choose **Remove near-duplicates** to keep images that are at least the **Minimum Distance** apart in embedding space. The distance starts at `0.2`. Leave **Maximum images to keep** blank to use the full filtered view, or enter a total cap. When fewer images meet the distance threshold, Preview and Save report the actual count.
+
+![Near-duplicate removal in the image sampling panel](../_static/near_duplicate_sampling.png)
+
+Choose **Find more like my examples** and select an **Example tag** from this collection. At least one tagged image must have an embedding from the default model. Studio compares the filtered candidates with the tagged images that have embeddings. Examples can guide the selection from outside the current view. An example in the view can also be selected. To keep an example that matches the current filters, include it in the tag you select under **Extend an existing selection**.
+
+![Selecting images similar to a tagged example set](../_static/sampling_similar_examples.png)
+
+For goals that request an exact count, choose the **Number of images**. To keep images from an existing tag and add more, check **Extend an existing selection** and select the tag. Every image in the tag must match the current filters. **Additional images** controls how many more to select. For example, keeping two images and requesting three more can produce a tag of five.
+
+![Extending a tagged selection in the image sampling panel](../_static/extend_sampling_selection.png)
+
+With **Remove near-duplicates**, the maximum includes the kept images. For example, with two kept images and a maximum of five, Studio adds up to three images that meet the distance threshold. Set the maximum to two to preview or save exactly the two kept images.
+
+![Near-duplicate removal with two retained images and a maximum of five](../_static/extend_deduplicated_selection.png)
+
+Choose **Balance my subset** to sample evenly across annotation classes or the values of an indexed categorical field. Under **Balance by**, **Annotation classes** uses annotation classes from all annotation sources. Select a field such as `weather` to balance its categories instead.
+
+![Balancing a subset across weather categories](../_static/sampling_balanced_subset.png)
+
+Choose **Select by a numeric value** to favor images at one end of an indexed numeric field. Select the **Numeric field**, then set **Prefer** to **Higher values** or **Lower values**. For example, choose higher values of `review_priority` to select images for review.
+
+![Selecting images with higher review priority](../_static/sampling_numeric_value.png)
+
+To save the selection for any goal, enter a new **Result tag** name and click **Save tag**. The panel samples from the full filtered view and reports how many images it saved and how many it skipped because they lack embeddings.
+
+![Sampling goals available for the filtered image view](../_static/direct_sampling_tag.png)
+
+To inspect the selection first, click **Preview**. The preview replaces your grid selection and leaves your tags unchanged.
 
 To keep the preview, enter a new **Result tag** and click **Save tag**. The tag contains every image from that preview, even if you change the grid filters or clear the grid selection before saving.
 

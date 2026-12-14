@@ -8,11 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Python SDK: Find object-detection boxes with a zero or negative width or height, or outside the image, with `dataset.validate_annotations()`.
 
 - Press Delete or Backspace on the annotation details page to delete the annotation in Edit mode. A confirmation opens first.
 - Edit polygons on the annotation details page: move, add, and delete vertices, and move and delete parts, as in the sample view.
+- Click a point in the embedding plot to open its details page.
 
 ### Changed
+
+- Python SDK: `VideoDataset.add_videos_from_path` and `CreateVideo` use hardware decoding when available. Pass `use_hardware_decoder=False` to either to use the CPU.
 
 ### Deprecated
 
@@ -21,7 +25,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Reach the image grid with far fewer Tab presses. Each filter list in the sidebar, such as the annotation classes, is now one Tab stop: use the arrow keys to move between its rows and the buttons in a row.
+- Semantic segmentation evaluation no longer fails on a sample with nothing to score. The sample gets no mIoU.
+- Evaluation with an IoU threshold of 0 no longer counts a prediction and a ground truth that do not overlap as a match.
 - Holding Escape on a polygon vertex or part now steps up one level only, instead of also deselecting the annotation.
+- A mask brush or eraser stroke no longer deletes the rest of the mask after a stray mouse release, for example after pressing Space during a stroke.
+- A mask brush or eraser stroke is now saved when the annotations reload during the stroke, for example on large images.
+- Undo and Redo now include annotations saved with "Smart select", "Find all instances", and "Auto-label". One Undo removes all the annotations of one save.
 
 ### Security
 

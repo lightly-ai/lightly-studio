@@ -115,6 +115,7 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         snapshotAnnotations: data.snapshotAnnotations,
         annotationClasses: data.annotationClasses,
         annotationSources: data.annotationSources,
+        sourceStyles: data.sourceStyles,
         cuboidTarget: targetSource,
         transforms: editing.transforms,
         isCuboidHidden: visibility.isCuboidHidden,

@@ -1,6 +1,5 @@
 """Preview a sampling result in the request transaction."""
 
-from collections.abc import Sequence
 from uuid import UUID
 
 from sqlmodel import Session
@@ -15,7 +14,7 @@ def preview_sampling(
     session: Session,
     collection: CollectionTable,
     config: SampleSelectionConfig,
-    input_sample_ids: Sequence[UUID],
+    inputs: sampling_via_db.SamplingInputs,
     computations: list[sampling_metadata.MetadataComputation],
 ) -> list[UUID]:
     """Return selected IDs and roll back the dedicated request session."""
@@ -30,7 +29,8 @@ def preview_sampling(
             selected_ids, _ = sampling_via_db.select_sample_ids(
                 session=preview_session,
                 config=config,
-                input_sample_ids=input_sample_ids,
+                preselected_sample_ids=inputs.preselected_sample_ids,
+                input_sample_ids=inputs.input_sample_ids,
                 required_embedding_model_names=sampling_metadata.get_embedding_model_names(
                     computations=computations
                 ),

@@ -50,7 +50,7 @@
     const { Story } = defineMeta({
         title: 'Components/Sampling/SamplingActions',
         component: SamplingActions,
-        args: { preview: { run: fn(), disabled: false, busy: false } },
+        args: { preview: { run: fn(), reset: fn(), disabled: false, busy: false } },
         beforeEach: ({ args }) => {
             const collectionId = args.viewParams.collection_id;
             const { setAllSelectedSampleIds } = useGlobalStorage();
@@ -71,8 +71,11 @@
 {/snippet}
 
 <Story
-    name="Before preview"
-    args={{ viewParams: previewArgs('story-before-preview').viewParams }}
+    name="Empty view"
+    args={{
+        viewParams: previewArgs('story-empty-view').viewParams,
+        preview: { run: fn(), reset: fn(), disabled: true, busy: false }
+    }}
     {template}
 />
 

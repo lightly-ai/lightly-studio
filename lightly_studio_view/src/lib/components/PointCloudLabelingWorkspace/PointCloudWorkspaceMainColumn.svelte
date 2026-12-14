@@ -120,6 +120,7 @@
                     (annotation) => !layout.isTickAnnotationHidden(annotation)
                 )}
                 annotationClasses={layout.annotationClasses}
+                sourceStyles={layout.sourceStyles}
                 canProject={!layout.workspace.isShowingSensorFrames}
                 onPlaybackToggle={layout.onPlayToggle}
                 onHide={cameraPane.toggle}

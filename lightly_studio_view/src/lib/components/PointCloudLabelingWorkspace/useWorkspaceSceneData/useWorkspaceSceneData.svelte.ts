@@ -5,6 +5,7 @@ import { getColorByLabel } from '$lib/utils';
 import { tickAnnotationsToClasses, tickAnnotationsToCuboids } from '../tickAnnotationsToCuboids';
 import type { PointCloudWorkspaceContext } from '../provider/types';
 import type { WorkspaceOptions } from '../workspaceOptions';
+import { mapSourceStylesToIds, setSourceStyleDataset, useSourceStyles } from '../useSourceStyles';
 
 /** Keeps cloud snapshots, tick metadata, and annotation metadata in the same coordinate frame. */
 export function useWorkspaceSceneData(
@@ -20,6 +21,15 @@ export function useWorkspaceSceneData(
             id: collection_id,
             name
         }))
+    );
+
+    const { sourceStylesStore } = useSourceStyles();
+    const savedSourceStyles = fromStore(sourceStylesStore);
+    // The store is shared, so it can still hold the previous dataset before the effect runs.
+    setSourceStyleDataset(getOptions().datasetId);
+    $effect.pre(() => setSourceStyleDataset(getOptions().datasetId));
+    const sourceStyles = $derived(
+        mapSourceStylesToIds(annotationSources, savedSourceStyles.current)
     );
 
     const colors = fromStore(customLabelColorsStore);
@@ -110,6 +120,10 @@ export function useWorkspaceSceneData(
         },
         get annotationSources() {
             return annotationSources;
+        },
+        /** The styles of the annotation sources, by source ID. */
+        get sourceStyles() {
+            return sourceStyles;
         },
         /** The names of the annotation sources, undefined until they have loaded. */
         get annotationSourceNames() {

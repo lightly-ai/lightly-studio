@@ -42,10 +42,12 @@ from lightly_studio.embed import embed_samples
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.validation_report import ValidationReport
 from lightly_studio.resolvers import collection_resolver
 from lightly_studio.services import annotation_source_service
 from lightly_studio.transport import active_transport
 from lightly_studio.type_definitions import PathLike
+from lightly_studio.validation import run_validation
 
 logger = logging.getLogger(__name__)
 
@@ -770,6 +772,36 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         if query is None:
             query = self.query()
         return TransportImageDatasetEvaluate(collection_id=self.collection_id, query=query)
+
+    # TODO(Szabolcs, 11/2026): Add validate_annotations to video frame datasets.
+    def validate_annotations(
+        self, annotation_source: str, query: DatasetQuery | None = None
+    ) -> ValidationReport:
+        """Check the dataset's object-detection annotations for integrity problems.
+
+        Args:
+            annotation_source: Name of the annotation source to check.
+            query: The dataset query to check. If None, the default query
+                ``self.query()`` is used.
+
+        Returns:
+            A report of the flagged annotations.
+
+        Raises:
+            ValueError: If the annotation source does not exist, if it has annotations other than
+                object-detection boxes, or if ``query`` belongs to another dataset.
+            NotImplementedError: If the Python client uses a remote transport.
+        """
+        if query is None:
+            query = self.query()
+        if query.dataset.collection_id != self.collection_id:
+            raise ValueError("The query belongs to another dataset.")
+        return run_validation.validate_object_detection(
+            session=db_manager.persistent_session(),
+            collection_id=self.collection_id,
+            annotation_source=annotation_source,
+            sample_ids=list(query.iter_sample_ids()),
+        )
 
 
 def _postprocess_created_images(
