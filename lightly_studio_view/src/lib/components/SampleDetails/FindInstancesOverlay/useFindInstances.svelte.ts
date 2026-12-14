@@ -18,7 +18,6 @@ interface UseFindInstancesParams {
     collectionId: string;
     sampleId: string;
     prompt: string;
-    maxInstances: number;
     saveAs: SaveAs;
     annotationClass: string | null | undefined;
     annotationSource: string | null | undefined;
@@ -99,7 +98,7 @@ export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
     });
 
     const generate = async () => {
-        const { collectionId, sampleId, prompt, maxInstances } = getParams();
+        const { collectionId, sampleId, prompt } = getParams();
         if (!canGenerate()) return;
         previousPrompt = prompt.trim();
         const requestSequence = ++sequence;
@@ -110,8 +109,7 @@ export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
                     collectionId,
                     sampleId,
                     prompt,
-                    boxes: $state.snapshot(boxes),
-                    maxInstances
+                    boxes: $state.snapshot(boxes)
                 })
             });
             if (requestSequence !== sequence) return;
