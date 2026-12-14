@@ -56,7 +56,7 @@ class TestNoRecorder:
 
 def test_set_recorder(mocker: MockerFixture) -> None:
     # Restores the recorder of the process after the test.
-    mocker.patch.object(recorder, "_recorder", NoRecorder())
+    mocker.patch.object(recorder._process_recorder, "recorder", NoRecorder())
     list_recorder = _ListRecorder()
     session = mocker.MagicMock(spec=Session)
 

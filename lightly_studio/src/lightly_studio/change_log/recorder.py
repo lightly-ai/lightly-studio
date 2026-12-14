@@ -1,8 +1,15 @@
 """The interface through which a write reports its changes to the change log.
 
 OSS keeps no change log: its default recorder ignores each change. A deployment that keeps a
-change log sets its own recorder once at startup, with `set_recorder`. The recorder is global
-to the process, so a write reaches it from a request, a job or an operator run.
+change log passes its recorder to `create_app` in `Replaceable.recorder`, and `create_app` sets
+it for the process. The recorder is global to the process, because writes also come from jobs
+and operator runs, outside a request.
+
+The recorder of a deployment does not get these writes:
+- A process that does not call `create_app` with the replacements of the deployment, for example
+  a worker with its own entry point. Such a process calls `set_recorder` at startup.
+- A script that connects to the database with `lightly_studio.connect()`. Its writes go through
+  the recorder after the SDK sends them over HTTP.
 """
 
 from __future__ import annotations
@@ -58,8 +65,9 @@ class EntityChange:
 class Change:
     """One action of a user, for example "moved a box" or "added 10k annotations".
 
-    The change has no actor and no source. The recorder gets them from the entry point of
-    the action, so a write does not pass them.
+    The change has no actor and no source. The entry point of the action sets them in the
+    action context, and the recorder reads them from there. All changes of one action have
+    the same actor and source, so a write does not pass them.
 
     Attributes:
         action_type: The kind of action, for example `annotation.update_geometry`.
@@ -83,7 +91,11 @@ class ChangeRecorder(Protocol):
         """
 
     def record(self, session: Session, change: Change) -> None:
-        """Keeps one change in the transaction of the write. Does not commit."""
+        """Keeps one change in the transaction of the write. Does not commit.
+
+        Call it before the write commits. Then the database saves the write and the change
+        together, or neither of them.
+        """
 
 
 class NoRecorder:
@@ -98,15 +110,25 @@ class NoRecorder:
         """Ignores the change."""
 
 
-_recorder: ChangeRecorder = NoRecorder()
+@dataclass
+class _ProcessRecorder:
+    """The recorder that all writes of this process report to."""
+
+    recorder: ChangeRecorder
+
+
+_process_recorder = _ProcessRecorder(recorder=NoRecorder())
 
 
 def set_recorder(recorder: ChangeRecorder) -> None:
-    """Sets the recorder of this process. Call it once at startup."""
-    global _recorder  # noqa: PLW0603
-    _recorder = recorder
+    """Sets the recorder of this process.
+
+    `create_app` calls it with `Replaceable.recorder`. Call it yourself only in a process that
+    does not call `create_app`.
+    """
+    _process_recorder.recorder = recorder
 
 
 def get_recorder() -> ChangeRecorder:
     """Returns the recorder of this process."""
-    return _recorder
+    return _process_recorder.recorder
