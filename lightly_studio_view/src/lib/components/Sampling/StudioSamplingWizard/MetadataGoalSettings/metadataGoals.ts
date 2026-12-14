@@ -1,7 +1,7 @@
 import type { QueryStatus } from '@tanstack/svelte-query';
 import { createStrategyInstance } from '$lib/hooks';
 import { unavailableReasons, type PanelGoal } from '../../samplingGoals';
-import type { useStrategyOptions } from '../../useSamplingCombinationDialog/useStrategyOptions.svelte';
+import type { useStrategyFields } from '../../useSamplingCombinationDialog/useStrategyOptions.svelte';
 
 export type MetadataGoal = 'balance' | 'numeric';
 export function isMetadataGoal(goal: PanelGoal): goal is MetadataGoal {
@@ -15,7 +15,16 @@ export interface MetadataSettings {
 
 const fieldPrefix = 'field:';
 const classes = { value: 'classes', label: 'Annotation classes' };
-export function metadataOptions(options: ReturnType<typeof useStrategyOptions>) {
+type MetadataFieldOptions = Pick<
+    ReturnType<typeof useStrategyFields>,
+    | 'hasAnnotationLabels'
+    | 'categoricalMetadataFieldNames'
+    | 'metadataFieldNames'
+    | 'metadataStatus'
+    | 'labelsStatus'
+>;
+
+export function metadataOptions(options: MetadataFieldOptions) {
     const choices = {
         balance: [
             ...(options.hasAnnotationLabels ? [classes] : []),

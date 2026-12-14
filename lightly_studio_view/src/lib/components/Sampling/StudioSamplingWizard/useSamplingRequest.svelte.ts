@@ -14,7 +14,7 @@ import {
     isMetadataGoal,
     type MetadataSettings
 } from './MetadataGoalSettings/metadataGoals';
-import { useStrategyOptions } from '../useSamplingCombinationDialog/useStrategyOptions.svelte';
+import { useStrategyFields } from '../useSamplingCombinationDialog/useStrategyOptions.svelte';
 
 export type SamplingTagList = Pick<
     ReturnType<typeof useTags>,
@@ -71,7 +71,7 @@ export function useSamplingRequest(
     view: () => ImagesInfiniteParams,
     settings: PresetSettings
 ) {
-    const options = useStrategyOptions(collection, { includeValueCounts: false });
+    const options = useStrategyFields(collection);
     const sources = $derived(options.croppableAnnotationSourceOptions);
     const metadata = $derived(metadataOptions(options));
     const fieldValue = $derived.by(() => {

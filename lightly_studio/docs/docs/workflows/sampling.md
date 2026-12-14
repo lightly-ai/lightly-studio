@@ -452,7 +452,7 @@ With **Remove near-duplicates**, the maximum includes the kept images. For examp
 
 ![Near-duplicate removal with two retained images and a maximum of five](../_static/extend_deduplicated_selection.png)
 
-Choose **Balance my subset** to sample evenly across annotation classes or the values of an indexed categorical field. Under **Balance by**, **Annotation classes** uses labels from all annotation sources. Select a field such as `weather` to balance its categories instead.
+Choose **Balance my subset** to sample evenly across annotation classes or the values of an indexed categorical field. Under **Balance by**, **Annotation classes** uses annotation classes from all annotation sources. Select a field such as `weather` to balance its categories instead.
 
 ![Balancing a subset across weather categories](../_static/sampling_balanced_subset.png)
 
