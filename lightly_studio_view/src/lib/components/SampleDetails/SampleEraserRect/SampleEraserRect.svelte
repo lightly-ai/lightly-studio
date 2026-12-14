@@ -67,7 +67,8 @@
     const {
         context: annotationLabelContext,
         setIsDrawing,
-        setAnnotationId
+        setAnnotationId,
+        isAnnotationLocked
     } = useAnnotationLabelContext();
 
     const { deleteAnnotation } = useDeleteAnnotation({ getCollectionId: () => collectionId });
@@ -259,8 +260,7 @@
         commitErase(updatedMask);
     };
 
-    const isSelectionLocked = () =>
-        Boolean(annotationLabelContext.isAnnotationLocked?.(annotationLabelContext.annotationId));
+    const isSelectionLocked = () => isAnnotationLocked(annotationLabelContext.annotationId);
 
     // The annotation can get locked during a stroke or a polygon draft.
     const commitErase = (updatedMask: Uint8Array) => {

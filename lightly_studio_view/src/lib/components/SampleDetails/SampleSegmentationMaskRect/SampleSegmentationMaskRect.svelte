@@ -71,7 +71,8 @@
     const {
         context: annotationLabelContext,
         setIsDrawing,
-        setAnnotationId
+        setAnnotationId,
+        isAnnotationLocked
     } = useAnnotationLabelContext();
 
     const { trackEvent } = usePostHog();
@@ -245,7 +246,7 @@
     };
 
     const isLocked = (annotation: ReturnType<typeof resolveSelectedAnnotation>) =>
-        Boolean(annotation && annotationLabelContext.isAnnotationLocked?.(annotation.sample_id));
+        Boolean(annotation && isAnnotationLocked(annotation.sample_id));
 
     const trackDrawStart = () => {
         if (drawStartFired) return;
@@ -409,12 +410,7 @@
         cursor="crosshair"
         onpointermove={(e) => {
             if (!activeStroke) return;
-            const currentAnnotation = resolveSelectedAnnotation();
-            if (
-                currentAnnotation &&
-                annotationLabelContext.isAnnotationLocked?.(currentAnnotation.sample_id)
-            )
-                return;
+            if (isLocked(resolveSelectedAnnotation())) return;
 
             const point = getImageCoordsFromMouse(e, interactionRect, sample.width, sample.height);
             if (!point) return;

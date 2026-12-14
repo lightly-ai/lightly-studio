@@ -8,6 +8,7 @@ import { drawPolygon } from './MaskPolygonDrawer/mockPolygonClicks';
 
 const {
     mockAnnotationContext,
+    isAnnotationLockedMock,
     setAnnotationId,
     setIsDrawing,
     committedSampleIds,
@@ -29,6 +30,7 @@ const {
     const setIsDrawingMock = vi.fn((value: boolean) => {
         context.isDrawing = value;
     });
+    const isAnnotationLocked = vi.fn<(annotationId?: string | null) => boolean>(() => false);
 
     const sampleIds: string[] = [];
     const brushHookMock = vi.fn((params: { sampleId: string }) => ({
@@ -43,6 +45,7 @@ const {
 
     return {
         mockAnnotationContext: context,
+        isAnnotationLockedMock: isAnnotationLocked,
         setAnnotationId: setAnnotationIdMock,
         setIsDrawing: setIsDrawingMock,
         committedSampleIds: sampleIds,
@@ -88,7 +91,8 @@ vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
     useAnnotationLabelContext: () => ({
         context: mockAnnotationContext,
         setIsDrawing,
-        setAnnotationId
+        setAnnotationId,
+        isAnnotationLocked: isAnnotationLockedMock
     })
 }));
 
@@ -246,6 +250,7 @@ const renderWithMask = (brushShape: 'freehand' | 'polygon' = 'freehand') => {
 describe('SampleSegmentationMaskRect', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        isAnnotationLockedMock.mockReturnValue(false);
         mockAnnotationContext.annotationId = null;
         mockAnnotationContext.isDrawing = false;
         mockAnnotationContext.isOnAnnotationDetailsView = false;
@@ -664,5 +669,21 @@ describe('SampleSegmentationMaskRect', () => {
             'annotation_draw_started',
             expect.objectContaining({ tool: 'brush', shape: 'polygon' })
         );
+    });
+
+    it('does not draw a polygon on a locked mask', () => {
+        usePixelCanvases();
+        const savedStrokes = recordSavedStrokes();
+        const { container } = renderWithMask('polygon');
+        isAnnotationLockedMock.mockReturnValue(true);
+
+        drawPolygon(getDrawingRect(container), [
+            [2, 2],
+            [6, 2],
+            [6, 6]
+        ]);
+
+        expect(savedStrokes).toHaveLength(0);
+        expect(isAnnotationLockedMock).toHaveBeenCalledWith('annotation-1');
     });
 });

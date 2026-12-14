@@ -5,20 +5,22 @@ import { usePixelCanvases } from '../mockPixelCanvas';
 import SampleEraserRect from './SampleEraserRect.svelte';
 import { drawPolygon } from '../MaskPolygonDrawer/mockPolygonClicks';
 
-const { mockAnnotationContext, finishEraseMock, decodeRLEToBinaryMaskMock, getImageCoordsMock } =
-    vi.hoisted(() => {
-        const context = {
-            annotationId: null as string | null,
-            isDrawing: false,
-            isAnnotationLocked: (() => false) as (annotationId?: string | null) => boolean
-        };
-        return {
-            mockAnnotationContext: context,
-            finishEraseMock: vi.fn<(mask: Uint8Array) => Promise<void>>(() => Promise.resolve()),
-            decodeRLEToBinaryMaskMock: vi.fn(),
-            getImageCoordsMock: vi.fn(() => ({ x: 10, y: 12 }))
-        };
-    });
+const {
+    mockAnnotationContext,
+    isAnnotationLockedMock,
+    finishEraseMock,
+    decodeRLEToBinaryMaskMock,
+    getImageCoordsMock
+} = vi.hoisted(() => {
+    const context = { annotationId: null as string | null, isDrawing: false };
+    return {
+        mockAnnotationContext: context,
+        isAnnotationLockedMock: vi.fn<(annotationId?: string | null) => boolean>(() => false),
+        finishEraseMock: vi.fn<(mask: Uint8Array) => Promise<void>>(() => Promise.resolve()),
+        decodeRLEToBinaryMaskMock: vi.fn(),
+        getImageCoordsMock: vi.fn(() => ({ x: 10, y: 12 }))
+    };
+});
 
 vi.mock('$app/state', () => ({ page: { params: { dataset_id: 'dataset-1' } } }));
 
@@ -33,7 +35,8 @@ vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
         setIsDrawing: (value: boolean) => {
             mockAnnotationContext.isDrawing = value;
         },
-        setAnnotationId: vi.fn()
+        setAnnotationId: vi.fn(),
+        isAnnotationLocked: isAnnotationLockedMock
     })
 }));
 
@@ -115,7 +118,7 @@ describe('SampleEraserRect', () => {
         vi.clearAllMocks();
         mockAnnotationContext.annotationId = null;
         mockAnnotationContext.isDrawing = false;
-        mockAnnotationContext.isAnnotationLocked = () => false;
+        isAnnotationLockedMock.mockReturnValue(false);
     });
 
     afterEach(() => vi.restoreAllMocks());
@@ -248,7 +251,7 @@ describe('SampleEraserRect', () => {
     it('does not erase a locked mask with a polygon', () => {
         usePixelCanvases();
         const { eraserRect } = renderWithMask('polygon');
-        mockAnnotationContext.isAnnotationLocked = () => true;
+        isAnnotationLockedMock.mockReturnValue(true);
 
         drawPolygon(eraserRect, [
             [9, 11],
@@ -258,5 +261,6 @@ describe('SampleEraserRect', () => {
         ]);
 
         expect(finishEraseMock).not.toHaveBeenCalled();
+        expect(isAnnotationLockedMock).toHaveBeenCalledWith('annotation-1');
     });
 });
