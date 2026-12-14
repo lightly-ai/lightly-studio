@@ -51,7 +51,7 @@ the class dropdown or the trash icon on its card in the side panel.
 Select the Bounding Box Tool (`B`) and drag over the object.
 
 <video autoplay loop muted playsinline controls style="width: 100%;">
-  <source src="../../_static/annotations/box.mp4" type="video/mp4">
+  <source src="https://storage.googleapis.com/lightly-public/studio/docs/annotation_box_v1.6.0.mp4" type="video/mp4">
 </video>
 
 ### Draw and Edit Polygons
@@ -82,7 +82,7 @@ Set the brush size in the panel at the bottom left, and switch to the eraser (`X
 Click `Done` to finish the mask, so that the next stroke starts a new one.
 
 <video autoplay loop muted playsinline controls style="width: 100%;">
-  <source src="../../_static/annotations/mask.mp4" type="video/mp4">
+  <source src="https://storage.googleapis.com/lightly-public/studio/docs/annotation_mask_v1.6.0.mp4" type="video/mp4">
 </video>
 
 To paint faster, select the Superpixel brush (`A`). It splits the image into small regions. Click a
@@ -90,7 +90,7 @@ region to add it to the mask, and click it again to remove it. Set the region si
 `Medium`, or `Fine` in the panel at the bottom left.
 
 <video autoplay loop muted playsinline controls style="width: 100%;">
-  <source src="../../_static/annotations/superpixel.mp4" type="video/mp4">
+  <source src="https://storage.googleapis.com/lightly-public/studio/docs/annotation_superpixel_v1.6.0.mp4" type="video/mp4">
 </video>
 
 ### Add Classifications
@@ -99,7 +99,7 @@ In the side panel, click `+` under `Classification`, open the new `Select an ite
 an annotation class for the whole sample.
 
 <video autoplay loop muted playsinline controls style="width: 100%;">
-  <source src="../../_static/annotations/classification.mp4" type="video/mp4">
+  <source src="https://storage.googleapis.com/lightly-public/studio/docs/annotation_classification_v1.6.0.mp4" type="video/mp4">
 </video>
 
 ## Manage Annotation Classes
