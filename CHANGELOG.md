@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- You can set a sampling strategy’s strength to zero. An empty strength field now prevents sampling.
+
 - Python SDK: `VideoDataset.add_videos_from_path` and `CreateVideo` use hardware decoding when available. Pass `use_hardware_decoder=False` to either to use the CPU.
 
 ### Deprecated

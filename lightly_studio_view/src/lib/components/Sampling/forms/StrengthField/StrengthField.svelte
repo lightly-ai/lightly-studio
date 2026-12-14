@@ -30,14 +30,9 @@
         type="number"
         step="0.1"
         {min}
-        value={strength}
-        oninput={(event) => {
-            const raw = (event.currentTarget as HTMLInputElement).value;
-            const parsed = Number(raw);
-            const isNumberInput = raw !== '' && !Number.isNaN(parsed);
-            const isAboveMin = min === undefined || parsed >= min;
-            if (isNumberInput && isAboveMin) onUpdate(parsed);
-        }}
+        value={Number.isNaN(strength) ? null : strength}
+        aria-invalid={!Number.isFinite(strength) || (min !== undefined && strength < min)}
+        oninput={(event) => onUpdate(event.currentTarget.valueAsNumber)}
         data-testid={testid}
         class="[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
     />

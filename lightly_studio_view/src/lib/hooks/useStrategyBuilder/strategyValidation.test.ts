@@ -62,13 +62,29 @@ const defaultMetadataBalancing: StrategyInstance = {
 
 describe('isStrategyInstanceValid', () => {
     describe('strength validation', () => {
-        it('returns false when strength is 0', () => {
-            const instance: StrategyInstance = {
-                ...defaultDiversity,
-                params: { strength: 0 }
-            };
+        it.each([
+            defaultDiversity,
+            defaultTypicality,
+            defaultClassBalancing,
+            defaultSimilarity,
+            defaultMetadataWeighting,
+            defaultMetadataBalancing,
+            defaultDeduplication
+        ])('accepts zero strength for $type', (instance) => {
+            const strategy = structuredClone(instance);
+            strategy.params.strength = 0;
+            expect(isStrategyInstanceValid(strategy)).toBe(true);
+        });
 
-            expect(isStrategyInstanceValid(instance)).toBe(false);
+        it.each([
+            defaultDiversity,
+            defaultClassBalancing,
+            defaultMetadataBalancing,
+            defaultDeduplication
+        ])('rejects negative strength for $type', (instance) => {
+            const strategy = structuredClone(instance);
+            strategy.params.strength = -1;
+            expect(isStrategyInstanceValid(strategy)).toBe(false);
         });
 
         it('returns true when strength is negative', () => {
