@@ -275,6 +275,36 @@ def test_v1_read_group_component__group_not_found(test_client: TestClient) -> No
     assert response.status_code == HTTP_STATUS_NOT_FOUND
 
 
+def test_v1_batch_get_metadata(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.png")
+    other = create_image(session=db_session, collection_id=collection_id, file_path_abs="/b.png")
+    metadata_resolver.bulk_update_metadata(
+        session=db_session,
+        sample_metadata=[(image.sample_id, {"location": GPSCoordinate(lat=1.5, lon=2.5)})],
+    )
+    body = {"sample_ids": [str(image.sample_id), str(other.sample_id)]}
+
+    response = test_client.post("/api/v1/samples:batchGetMetadata", json=body)
+
+    assert response.json() == {
+        "metadata": {
+            str(image.sample_id): {
+                "data": {"location": {"lat": 1.5, "lon": 2.5}},
+                "metadata_schema": {"location": "gps_coordinate"},
+            }
+        }
+    }
+
+
+def test_v1_batch_get_metadata__too_many_samples(test_client: TestClient) -> None:
+    sample_ids = [str(UUID(int=i)) for i in range(1001)]
+
+    response = test_client.post("/api/v1/samples:batchGetMetadata", json={"sample_ids": sample_ids})
+
+    assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
+
+
 def test_v1_update_metadata(test_client: TestClient, db_session: Session) -> None:
     collection_id = create_collection(session=db_session).collection_id
     image = create_image(session=db_session, collection_id=collection_id)
