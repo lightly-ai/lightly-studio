@@ -20,6 +20,7 @@ from lightly_studio.analytics import tracking
 from lightly_studio.api import features
 from lightly_studio.api.app import app
 from lightly_studio.api.routes.api import analytics
+from lightly_studio.change_log.action_context import ActionContext, ChangeSource
 from lightly_studio.core import sample_writes
 from lightly_studio.core.dataset_query.query_expr_conversion import UnsupportedQueryError
 from lightly_studio.database import db_manager
@@ -50,6 +51,7 @@ from lightly_studio.resolvers import (
 from lightly_studio.resolvers.annotations.annotations_filter import AnnotationsFilter
 from lightly_studio.transport import active_transport
 from lightly_studio.transport.remote.http_transport import HttpTransport
+from tests.change_log.helpers import ListRecorder
 from tests.helpers_resolvers import (
     ImageStub,
     create_images,
@@ -209,6 +211,15 @@ def test_client(db_session: Session) -> Generator[TestClient, None, None]:
     yield client
 
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def list_recorder() -> Generator[ListRecorder, None, None]:
+    """Sets the action context of a GUI request whose recorder is a `ListRecorder`."""
+    list_recorder = ListRecorder()
+    context = ActionContext(source=ChangeSource.UI, actor_user_id=None, recorder=list_recorder)
+    with context.activate():
+        yield list_recorder
 
 
 @pytest.fixture

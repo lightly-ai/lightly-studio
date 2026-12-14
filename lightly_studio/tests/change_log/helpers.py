@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+import contextlib
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass, field
 from uuid import UUID
 
 from sqlmodel import Session
 from typing_extensions import override
 
+from lightly_studio.change_log.action_type import AnnotationAction
 from lightly_studio.change_log.recorder import ChangeRecorder, CreatedAnnotations
 
 
@@ -18,8 +19,8 @@ class TrackedBlock:
     """One block that `ListRecorder.track_annotations` ran to its end."""
 
     session: Session
-    action_type: str
-    annotation_ids: Sequence[UUID]
+    action_type: AnnotationAction
+    annotation_ids: list[UUID]
     created_ids: set[UUID] = field(default_factory=set)
 
 
@@ -27,16 +28,19 @@ class ListRecorder(ChangeRecorder):
     """Keeps each block that ends without an error, with the IDs it got and created."""
 
     def __init__(self) -> None:
-        self.calls: list[TrackedBlock] = []
+        self.blocks: list[TrackedBlock] = []
 
     @override
-    @contextmanager
+    @contextlib.contextmanager
     def track_annotations(
-        self, session: Session, action_type: str, annotation_ids: Sequence[UUID]
+        self,
+        session: Session,
+        action_type: AnnotationAction,
+        annotation_ids: Collection[UUID],
     ) -> Iterator[CreatedAnnotations]:
         created = CreatedAnnotations()
         yield created
-        self.calls.append(
+        self.blocks.append(
             TrackedBlock(
                 session=session,
                 action_type=action_type,
