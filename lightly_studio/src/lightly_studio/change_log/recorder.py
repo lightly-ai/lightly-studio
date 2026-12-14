@@ -23,6 +23,8 @@ from uuid import UUID
 from pydantic import JsonValue
 from sqlmodel import Session
 
+from lightly_studio.change_log import action_context
+
 
 class ChangeOp(str, Enum):
     """What a change did to one entity."""
@@ -130,5 +132,12 @@ def set_recorder(recorder: ChangeRecorder) -> None:
 
 
 def get_recorder() -> ChangeRecorder:
-    """Returns the recorder of this process."""
+    """Returns the recorder of this process.
+
+    Raises:
+        RuntimeError: If no entry point set the action context.
+    """
+    # NoRecorder never reads the context, so check it here. Then a write path without a
+    # context fails in OSS tests too, not only in a deployment that keeps a change log.
+    action_context.current_action_context()
     return _process_recorder.recorder

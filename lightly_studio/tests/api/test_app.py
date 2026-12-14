@@ -87,7 +87,7 @@ def test_create_app__replace_sets_recorder(mocker: MockerFixture) -> None:
 
     app = app_module.create_app(replace=Replaceable(recorder=replacement))
 
-    assert recorder.get_recorder() is replacement
+    assert recorder._process_recorder.recorder is replacement
     assert app.dependency_overrides == {}
 
 
@@ -97,7 +97,7 @@ def test_create_app__no_replace_keeps_recorder(mocker: MockerFixture) -> None:
 
     app_module.create_app()
 
-    assert recorder.get_recorder() is deployment_recorder
+    assert recorder._process_recorder.recorder is deployment_recorder
 
 
 def test_create_app__replace_per_app() -> None:

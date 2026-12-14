@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import contextvars
 from uuid import UUID
 
+import pytest
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.change_log import recorder
+from lightly_studio.change_log.action_context import ActionContext, ChangeSource
 from lightly_studio.change_log.recorder import (
     Change,
     ChangeEntityType,
@@ -28,6 +31,7 @@ _CHANGE = Change(
         )
     ],
 )
+_UI_CONTEXT = ActionContext(source=ChangeSource.UI, actor_user_id=None)
 
 
 class _ListRecorder:
@@ -61,10 +65,19 @@ def test_set_recorder(mocker: MockerFixture) -> None:
     session = mocker.MagicMock(spec=Session)
 
     recorder.set_recorder(recorder=list_recorder)
-    recorder.get_recorder().record(session=session, change=_CHANGE)
+    with _UI_CONTEXT.activate():
+        recorder.get_recorder().record(session=session, change=_CHANGE)
 
     assert list_recorder.calls == [(session, _CHANGE)]
 
 
 def test_get_recorder() -> None:
-    assert isinstance(recorder.get_recorder(), NoRecorder)
+    with _UI_CONTEXT.activate():
+        assert isinstance(recorder.get_recorder(), NoRecorder)
+
+
+def test_get_recorder__raises_without_context() -> None:
+    empty_context = contextvars.Context()
+
+    with pytest.raises(RuntimeError, match="No action context is set"):
+        empty_context.run(recorder.get_recorder)
