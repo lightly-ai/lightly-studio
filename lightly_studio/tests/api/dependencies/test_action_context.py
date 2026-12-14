@@ -6,9 +6,10 @@ import pytest
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.testclient import TestClient
 
-from lightly_studio.api.dependencies import action_context, identity
+from lightly_studio.api.dependencies import action_context, identity, recorder
 from lightly_studio.api.dependencies.identity import Identity, Role
 from lightly_studio.change_log import action_context as change_log_action_context
+from lightly_studio.change_log.recorder import NoRecorder
 
 _USER_ID = UUID("0b6f3c1e-8f2a-4d4b-9a51-3c2e7d9f1a6b")
 
@@ -38,6 +39,7 @@ def test_set_action_context__ui_request(app: FastAPI) -> None:
     assert response.json() == {
         "source": "ui",
         "actor_user_id": None,
+        "recorder": "NoRecorder",
     }
 
 
@@ -93,9 +95,22 @@ def test_set_action_context__replaced_identity(app: FastAPI) -> None:
     assert response.json()["actor_user_id"] == str(_USER_ID)
 
 
+def test_set_action_context__replaced_recorder(app: FastAPI) -> None:
+    app.dependency_overrides[recorder.get_recorder] = _DeploymentRecorder
+
+    response = TestClient(app).get("/api/context")
+
+    assert response.json()["recorder"] == "_DeploymentRecorder"
+
+
+class _DeploymentRecorder(NoRecorder):
+    pass
+
+
 def _context_json() -> dict[str, str | None]:
     context = change_log_action_context.current_action_context()
     return {
         "source": context.source.value,
         "actor_user_id": str(context.actor_user_id) if context.actor_user_id else None,
+        "recorder": type(context.recorder).__name__,
     }

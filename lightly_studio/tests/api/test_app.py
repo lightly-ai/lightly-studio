@@ -5,15 +5,14 @@ from __future__ import annotations
 from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
-from pytest_mock import MockerFixture
 
 from lightly_studio.api import app as app_module
 from lightly_studio.api.dependencies import action_context, identity
+from lightly_studio.api.dependencies import recorder as recorder_dependency
 from lightly_studio.api.dependencies.identity import Identity, IdentityDep, Role
 from lightly_studio.api.replaceable import Replaceable
 from lightly_studio.api.routes.api.status import HTTP_STATUS_OK
-from lightly_studio.change_log import recorder
-from lightly_studio.change_log.recorder import NoRecorder
+from lightly_studio.change_log.recorder import ChangeRecorder, NoRecorder
 
 _ADA = Identity(email="ada@example.com", role=Role.VIEWER, user_id=None)
 
@@ -81,23 +80,10 @@ def test_create_app__replace_with_default() -> None:
     assert app.dependency_overrides == {}
 
 
-def test_create_app__replace_sets_recorder(mocker: MockerFixture) -> None:
-    mocker.patch.object(recorder._process_recorder, "recorder", NoRecorder())
-    replacement = NoRecorder()
+def test_create_app__replace_recorder() -> None:
+    app = app_module.create_app(replace=Replaceable(get_recorder=_get_deployment_recorder))
 
-    app = app_module.create_app(replace=Replaceable(recorder=replacement))
-
-    assert recorder._process_recorder.recorder is replacement
-    assert app.dependency_overrides == {}
-
-
-def test_create_app__no_replace_keeps_recorder(mocker: MockerFixture) -> None:
-    deployment_recorder = NoRecorder()
-    mocker.patch.object(recorder._process_recorder, "recorder", deployment_recorder)
-
-    app_module.create_app()
-
-    assert recorder._process_recorder.recorder is deployment_recorder
+    assert app.dependency_overrides == {recorder_dependency.get_recorder: _get_deployment_recorder}
 
 
 def test_create_app__replace_per_app() -> None:
@@ -140,3 +126,7 @@ def _identity_router() -> APIRouter:
 
 def _get_ada() -> Identity:
     return _ADA
+
+
+def _get_deployment_recorder() -> ChangeRecorder:
+    return NoRecorder()
