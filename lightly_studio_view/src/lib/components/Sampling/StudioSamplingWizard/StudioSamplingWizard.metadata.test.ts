@@ -20,6 +20,8 @@ import {
     readAnnotationLabelsOptions
 } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
 
+import { getSamplingViewCountKey } from '$lib/hooks/useInvalidateAnnotationGridQueries';
+
 const balance = () => screen.getByRole('button', { name: /^Balance my subset/ });
 const numeric = () => screen.getByRole('button', { name: /^Select by a numeric value/ });
 const openGoals = () => fireEvent.click(screen.getByRole('button', { name: /Change goal/ }));
@@ -250,3 +252,38 @@ it('saves the exact numeric preview when the new view has missing values', async
     );
     expect(createSampling).not.toHaveBeenCalled();
 });
+
+it.each([0, 1])(
+    'holds a numeric preview until coverage refresh returns %i missing images',
+    async (missing) => {
+        offerFields();
+        render(StudioSamplingWizard, props);
+        await openGoals();
+        await waitFor(() => expect(numeric()).toBeEnabled());
+        await fireEvent.click(numeric());
+        await nameTag('Subset');
+        await waitFor(() => expect(saveButton()).toBeEnabled());
+        const sampling = Promise.withResolvers<{ data: string[] }>();
+        previewSampling.mockReturnValue(sampling.promise);
+        await fireEvent.click(preview());
+        const signal = previewSampling.mock.lastCall![0].signal;
+        const pending = Promise.withResolvers<{ data: { total_count: number } }>();
+        readImages.mockReturnValueOnce(pending.promise);
+        void props.client.invalidateQueries({ queryKey: getSamplingViewCountKey(collectionId) });
+        await screen.findByText('Checking numeric field coverage…');
+        sampling.resolve({ data: ['a'] });
+        await waitFor(() => expect(preview()).toBeDisabled());
+        expect(saveButton()).toBeDisabled();
+        expect(signal.aborted).toBe(false);
+        expect(screen.queryByText('Save all 1 previewed image.')).toBeNull();
+        pending.resolve({ data: { total_count: missing } });
+        if (missing) {
+            await screen.findByText(/Some images in this view have no value for confidence/);
+            expect(saveButton()).toBeDisabled();
+            expect(signal.aborted).toBe(true);
+        } else {
+            await screen.findByText('Save all 1 previewed image.');
+            expect(saveButton()).toBeEnabled();
+        }
+    }
+);

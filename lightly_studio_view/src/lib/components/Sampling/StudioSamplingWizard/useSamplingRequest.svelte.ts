@@ -114,8 +114,9 @@ export function useSamplingRequest(
     const kept = $derived(countKey === 'maximum' ? retainedCount : undefined);
     const capacity = $derived(totalCapacity(remaining, kept));
     const additions = $derived(validAdditions(count, settings.goal, capacity, kept));
+    const fieldIsCovered = $derived(numericCoverage.valid);
     const body = $derived.by(() => {
-        if (numericCoverage.reason || !scope || additions === undefined || !instances.length)
+        if (!fieldIsCovered || !scope || additions === undefined || !instances.length)
             return undefined;
         return buildSamplingRequest({
             instances,
@@ -128,7 +129,10 @@ export function useSamplingRequest(
     });
     const preview = $derived({ body, signal: getAbortSignal() });
     const request = $derived({
-        body: extension.availability.status === 'loading' ? undefined : preview.body,
+        body:
+            extension.availability.status === 'loading' || numericCoverage.checking
+                ? undefined
+                : preview.body,
         signal: preview.signal
     });
     const direct = $derived(

@@ -34,17 +34,26 @@ export function useNumericCoverage(
             queryFn: ({ signal }) => readImageCount(view.collection_id, request, signal)
         };
     });
+    const checking = () => getField() !== undefined && count.fetchStatus !== 'idle';
     return {
+        get valid() {
+            return getField() === undefined || (count.isSuccess && count.data === 0);
+        },
+        get checking() {
+            return checking();
+        },
         get reason() {
             const field = getField();
             if (field === undefined) return;
+            if (checking()) return 'Checking numeric field coverage…';
             if (count.isError) return 'Could not check numeric field coverage.';
-            if (count.data === undefined) return 'Checking numeric field coverage…';
-            if (count.data > 0)
+            if (count.data)
                 return `Some images in this view have no value for ${field}. Choose another field or narrow the view.`;
         },
         get retry() {
-            return getField() !== undefined && count.isError ? () => count.refetch() : undefined;
+            return getField() !== undefined && count.isError && !checking()
+                ? () => count.refetch()
+                : undefined;
         }
     };
 }
