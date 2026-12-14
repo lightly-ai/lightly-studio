@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Self
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 from sqlmodel import Session
 
 from lightly_studio.api.dependencies import authorization
@@ -45,18 +45,20 @@ class SamplingPreviewRequest(SamplingScope):
 
     expected_preselected_count: int | None = Field(
         default=None,
+        validate_default=True,
         ge=0,
         description="Expected retained tag size for a capped selection. Save to a new tag.",
     )
 
-    @model_validator(mode="after")
-    def validate_retained_count(self) -> Self:  # noqa: N804
+    @field_validator("expected_preselected_count")
+    @classmethod
+    def validate_retained_count(cls, count: int | None, info: ValidationInfo) -> int | None:
         """Allow zero additions only for a nonempty, size-checked retained selection."""
-        if self.expected_preselected_count is not None and self.preselected_tag_id is None:
+        if count is not None and info.data.get("preselected_tag_id") is None:
             raise ValueError("An expected retained count requires a preselected tag.")
-        if self.n_samples_to_select == 0 and not self.expected_preselected_count:
+        if info.data.get("n_samples_to_select") == 0 and not count:
             raise ValueError("Select at least one sample or retain a nonempty tag.")
-        return self
+        return count
 
 
 class SamplingRequest(SamplingPreviewRequest):
@@ -108,9 +110,7 @@ def create_sampling(
     Raises:
         ValueError: If sampling parameters are invalid.
     """
-    config, input_sample_ids, retained_ids = _prepare_sampling(
-        session=session, collection=collection, request=request
-    )
+    config, inputs = _prepare_sampling(session=session, collection=collection, request=request)
     needs_new_tag = request.require_new_tag or request.expected_preselected_count is not None
     if needs_new_tag and request.sampling_result_tag_name == config.preselected_tag_name:
         raise ValueError("The result tag already exists. Choose a new name.")
@@ -119,21 +119,21 @@ def create_sampling(
             session=session,
             collection_id=collection.collection_id,
             tag_name=request.sampling_result_tag_name,
-            selected_sample_ids=retained_ids,
+            selected_sample_ids=inputs.preselected_sample_ids,
             existing_tag_id=None,
         )
-        return SamplingResponse(n_samples_selected=len(retained_ids), n_samples_without_embedding=0)
+        return SamplingResponse(
+            n_samples_selected=len(inputs.preselected_sample_ids), n_samples_without_embedding=0
+        )
     sampling_metadata.compute_metadata(
         session=session, collection=collection, computations=request.metadata_computations
     )
-    result = sampling_via_db.sampling_via_database(
+    result = sampling_via_db.sample_and_tag(
         session=session,
-        preselected_tag_id=request.preselected_tag_id,
-        preselected_sample_ids=retained_ids,
+        inputs=inputs,
         config=SamplingConfig(
             **config.model_dump(), sampling_result_tag_name=request.sampling_result_tag_name
         ),
-        input_sample_ids=input_sample_ids,
         required_embedding_model_names=sampling_metadata.get_embedding_model_names(
             computations=request.metadata_computations
         ),
@@ -154,18 +154,15 @@ def preview_sampling(
     request: SamplingPreviewRequest,
 ) -> list[UUID]:
     """Return the sampled IDs without saving a tag or computed metadata."""
-    config, input_sample_ids, retained_ids = _prepare_sampling(
-        session=session, collection=collection, request=request
-    )
+    config, inputs = _prepare_sampling(session=session, collection=collection, request=request)
     if request.n_samples_to_select == 0:
-        return retained_ids
+        return list(inputs.preselected_sample_ids)
     return sampling_service.preview_sampling(
         session=session,
         collection=collection,
         config=config,
-        input_sample_ids=input_sample_ids,
+        inputs=inputs,
         computations=request.metadata_computations,
-        preselected_sample_ids=retained_ids,
     )
 
 
@@ -192,15 +189,18 @@ def count_sampling_preselection(
 
 def _prepare_sampling(
     session: Session, collection: CollectionTable, request: SamplingPreviewRequest
-) -> tuple[SampleSelectionConfig, list[UUID], list[UUID]]:
+) -> tuple[SampleSelectionConfig, sampling_via_db.SamplingInputs]:
     input_sample_ids = sampling_candidates.get_sample_ids(
         session=session, collection=collection, scope=request
     )
-    preselected_tag_name, retained_ids = sampling_service.validate_preselection(
+    preselected_tag_name, inputs = sampling_service.resolve_sampling_inputs(
         session=session,
         collection_id=collection.collection_id,
         preselected_tag_id=request.preselected_tag_id,
         input_sample_ids=input_sample_ids,
+    )
+    sampling_service.validate_preselection(
+        inputs=inputs,
         n_samples_to_select=request.n_samples_to_select,
         expected_preselected_count=request.expected_preselected_count,
     )
@@ -211,6 +211,5 @@ def _prepare_sampling(
             strategies=request.strategies,
             preselected_tag_name=preselected_tag_name,
         ),
-        input_sample_ids,
-        retained_ids,
+        inputs,
     )
