@@ -21,7 +21,7 @@ const eligible: SelectionExtensionState = {
     supported: true,
     available: FILTERED_IMAGES,
     remaining: REMAINING_IMAGES,
-    availability: { status: 'eligible', count: REMAINING_IMAGES },
+    availability: { status: 'eligible', count: REMAINING_IMAGES, retained: KEPT_IMAGES },
     tagList,
     retry: fn<SelectionExtensionState['retry']>()
 };
