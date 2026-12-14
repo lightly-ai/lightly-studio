@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import pytest
 
 from lightly_studio.core.mcap.create_mcap import CreateMcap
@@ -34,6 +36,33 @@ class TestMcapGroupDataset:
         assert pcl_front.name == "pcl_front"
         assert pcl_front.mcap_data_type == McapDataType.POINT_CLOUD
         assert front.collection_id != pcl_front.collection_id
+
+    @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+    def test_get_component__transport(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        connect_transport: Callable[[], None],
+    ) -> None:
+        created = _create_mcap_group_dataset()
+        created.get_component(name="front").update_mcap_definition(
+            channel_id=7, frame_id="cam_front"
+        )
+        connect_transport()
+        group_dataset = McapGroupDataset.load(name="perception_groups")
+
+        front = group_dataset.get_component(name="front")
+        pcl_front = group_dataset.get_component(name="pcl_front")
+
+        assert (front.mcap_data_type, front.channel_id, front.frame_id) == (
+            McapDataType.VIDEO_FRAME,
+            7,
+            "cam_front",
+        )
+        assert (pcl_front.mcap_data_type, pcl_front.channel_id, pcl_front.frame_id) == (
+            McapDataType.POINT_CLOUD,
+            None,
+            None,
+        )
 
     def test_get_component__unknown_name(
         self,
