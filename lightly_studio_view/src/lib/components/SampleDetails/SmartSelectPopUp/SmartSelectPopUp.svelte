@@ -20,6 +20,8 @@
         isSaving?: boolean;
         isPending: boolean;
         needsPositivePoint: boolean;
+        // Clicks refine only a point selection. After a box, a click starts a new selection.
+        hasPoints: boolean;
         onSave: () => void;
         onClear: () => void;
     }
@@ -34,6 +36,7 @@
         isSaving = false,
         isPending,
         needsPositivePoint,
+        hasPoints,
         onSave,
         onClear
     }: Props = $props();
@@ -49,7 +52,7 @@
         <p class="text-xs text-muted-foreground">Click the object to add a point first.</p>
     {:else}
         <p class="text-xs text-muted-foreground">
-            {canSave || isSaving
+            {hasPoints
                 ? 'Click to include more of the object. Shift-click to exclude.'
                 : 'Click an object or drag a box around it.'}
         </p>
