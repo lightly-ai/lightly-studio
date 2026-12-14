@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from typing import NamedTuple
 from uuid import UUID, uuid4
 
 import pytest
@@ -133,76 +134,169 @@ def test_create_combination_sampling__preselected_tag(
     assert set(sample_ids[:2]).issubset(result_ids)
 
 
-@pytest.mark.parametrize("endpoint", ["sampling", "sampling/preview"])
-def test_retained_only_sampling(
-    test_client: TestClient, db_session: Session, endpoint: str, mocker: MockerFixture
-) -> None:
-    compute = mocker.spy(sampling_metadata, "compute_metadata")
-    select = mocker.spy(sampling_via_db, "select_sample_ids")
+class _RetainedSelection(NamedTuple):
+    collection_id: UUID
+    tag_id: UUID
+    sample_ids: list[UUID]
+
+    def url(self, endpoint: str) -> str:
+        return f"/api/collections/{self.collection_id}/{endpoint}"
+
+    def request(self, additions: int) -> dict[str, object]:
+        return _sampling_request_data(
+            n_samples_to_select=additions,
+            sampling_result_tag_name="copy",
+            preselected_tag_id=self.tag_id,
+        )
+
+
+@pytest.fixture
+def retained_selection(db_session: Session) -> _RetainedSelection:
     collection = helpers_resolvers.create_collection(session=db_session)
     images = helpers_resolvers.create_images(
         db_session=db_session,
         collection_id=collection.collection_id,
         images=[ImageStub(path="a.jpg"), ImageStub(path="b.jpg"), ImageStub(path="c.jpg")],
     )
-    retained = [image.sample_id for image in images[:2]]
+    retained = [images[0].sample_id, images[1].sample_id]
     tag = helpers_resolvers.create_tag(
         session=db_session, collection_id=collection.collection_id, tag_name="kept"
     )
     tag_resolver.add_sample_ids_to_tag_id(
         session=db_session, tag_id=tag.tag_id, sample_ids=retained
     )
-    url = f"/api/collections/{collection.collection_id}/{endpoint}"
-    request = _sampling_request_data(
-        n_samples_to_select=0, sampling_result_tag_name="copy", preselected_tag_id=tag.tag_id
-    )
-    assert test_client.post(url, json=request).status_code == 422
-    body = {**request, "expected_preselected_count": 2, "require_new_tag": True}
-    mismatch = test_client.post(url, json={**body, "expected_preselected_count": 1})
-    assert mismatch.status_code == 400
-    assert "changed" in mismatch.json()["error"]
-    changed = test_client.post(
-        url, json={**body, "n_samples_to_select": 1, "expected_preselected_count": 1}
-    )
-    assert changed.status_code == 400
-    assert "changed" in changed.json()["error"]
-    if endpoint == "sampling":
-        for additions in (0, 1):
-            same_tag = {
-                **body,
-                "require_new_tag": False,
-                "sampling_result_tag_name": tag.name,
-                "n_samples_to_select": additions,
-            }
-            same_result = test_client.post(url, json=same_tag)
-            assert same_result.status_code == 400
-            assert "new name" in same_result.json()["error"]
-    outside = {"filter_type": "image", "sample_filter": {"sample_ids": [str(retained[0])]}}
-    assert test_client.post(url, json={**body, "filter": outside}).status_code == 400
-    response = test_client.post(url, json=body)
-    assert response.status_code == 200, response.text
-    if endpoint == "sampling/preview":
-        assert sorted(response.json()) == sorted(str(sample_id) for sample_id in retained)
-    else:
-        assert response.json() == {"n_samples_selected": 2, "n_samples_without_embedding": 0}
-        saved = tag_resolver.get_by_name(
-            session=db_session, collection_id=collection.collection_id, tag_name="copy"
-        )
-        assert saved is not None
-        assert set(
-            tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=saved.tag_id)
-        ) == set(retained)
-        assert test_client.post(url, json=body).status_code == 400
-    assert set(tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=tag.tag_id)) == set(
-        retained
-    )
+    return _RetainedSelection(collection.collection_id, tag.tag_id, retained)
 
+
+@pytest.mark.parametrize("endpoint", ["sampling", "sampling/preview"])
+def test_expected_size_requires_a_tag(
+    test_client: TestClient, db_session: Session, endpoint: str
+) -> None:
+    collection = helpers_resolvers.create_collection(session=db_session)
+    body = _sampling_request_data(
+        n_samples_to_select=1, sampling_result_tag_name="copy", preselected_tag_id=None
+    )
+    response = test_client.post(
+        f"/api/collections/{collection.collection_id}/{endpoint}",
+        json={**body, "expected_preselected_count": 0},
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("endpoint", ["sampling", "sampling/preview"])
+def test_retained_only_requires_expected_size(
+    test_client: TestClient, retained_selection: _RetainedSelection, endpoint: str
+) -> None:
+    response = test_client.post(
+        retained_selection.url(endpoint), json=retained_selection.request(additions=0)
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("endpoint", ["sampling", "sampling/preview"])
+@pytest.mark.parametrize("additions", [0, 1])
+def test_sampling_rejects_stale_retained_count(
+    test_client: TestClient, retained_selection: _RetainedSelection, endpoint: str, additions: int
+) -> None:
+    assert len(retained_selection.sample_ids) == 2
+    body = {**retained_selection.request(additions=additions), "expected_preselected_count": 1}
+    response = test_client.post(retained_selection.url(endpoint), json=body)
+    assert response.status_code == 400
+    assert "changed" in response.json()["error"]
+
+
+@pytest.mark.parametrize("additions", [0, 1])
+def test_sampling_with_expected_size_requires_new_name(
+    test_client: TestClient, retained_selection: _RetainedSelection, additions: int
+) -> None:
+    body = {
+        **retained_selection.request(additions=additions),
+        "expected_preselected_count": 2,
+        "sampling_result_tag_name": "kept",
+        "require_new_tag": False,
+    }
+    response = test_client.post(retained_selection.url("sampling"), json=body)
+    assert response.status_code == 400
+    assert "new name" in response.json()["error"]
+
+
+@pytest.mark.parametrize("endpoint", ["sampling", "sampling/preview"])
+def test_retained_only_requires_all_members_in_scope(
+    test_client: TestClient, retained_selection: _RetainedSelection, endpoint: str
+) -> None:
+    scope = {
+        "filter_type": "image",
+        "sample_filter": {"sample_ids": [str(retained_selection.sample_ids[0])]},
+    }
+    body = {
+        **retained_selection.request(additions=0),
+        "expected_preselected_count": 2,
+        "filter": scope,
+    }
+    response = test_client.post(retained_selection.url(endpoint), json=body)
+    assert response.status_code == 400
+    assert "current filters" in response.json()["error"]
+
+
+def test_preview_retained_only_returns_members(
+    test_client: TestClient, retained_selection: _RetainedSelection
+) -> None:
+    body = {**retained_selection.request(additions=0), "expected_preselected_count": 2}
+    response = test_client.post(retained_selection.url("sampling/preview"), json=body)
+    assert response.status_code == 200
+    assert sorted(response.json()) == sorted(str(id_) for id_ in retained_selection.sample_ids)
+
+
+def test_save_retained_only_copies_members(
+    test_client: TestClient, db_session: Session, retained_selection: _RetainedSelection
+) -> None:
+    body = {
+        **retained_selection.request(additions=0),
+        "expected_preselected_count": 2,
+        "require_new_tag": True,
+    }
+    response = test_client.post(retained_selection.url("sampling"), json=body)
+    assert response.status_code == 200
+    assert response.json() == {"n_samples_selected": 2, "n_samples_without_embedding": 0}
+    saved = tag_resolver.get_by_name(
+        session=db_session, collection_id=retained_selection.collection_id, tag_name="copy"
+    )
+    assert saved is not None
+    for tag_id in (saved.tag_id, retained_selection.tag_id):
+        assert set(tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=tag_id)) == set(
+            retained_selection.sample_ids
+        )
+
+
+def test_save_retained_only_rejects_existing_output(
+    test_client: TestClient, db_session: Session, retained_selection: _RetainedSelection
+) -> None:
+    helpers_resolvers.create_tag(
+        session=db_session, collection_id=retained_selection.collection_id, tag_name="copy"
+    )
+    body = {**retained_selection.request(additions=0), "expected_preselected_count": 2}
+    response = test_client.post(retained_selection.url("sampling"), json=body)
+    assert response.status_code == 400
+
+
+@pytest.mark.parametrize("endpoint", ["sampling", "sampling/preview"])
+def test_retained_only_skips_metadata_and_sampling(
+    test_client: TestClient,
+    retained_selection: _RetainedSelection,
+    endpoint: str,
+    mocker: MockerFixture,
+) -> None:
+    compute = mocker.spy(sampling_metadata, "compute_metadata")
+    select = mocker.spy(sampling_via_db, "select_sample_ids")
+    body = {**retained_selection.request(additions=0), "expected_preselected_count": 2}
+    assert test_client.post(retained_selection.url(endpoint), json=body).status_code == 200
     compute.assert_not_called()
     select.assert_not_called()
 
 
-def test_create_sampling__retains_validated_membership(
-    test_client: TestClient, db_session: Session, mocker: MockerFixture
+@pytest.mark.parametrize(("destination", "size"), [("result", 2), ("source", 3)])
+def test_sampling_reports_saved_membership_when_source_grows(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture, destination: str, size: int
 ) -> None:
     collection_id, sample_ids = helpers_sampling.create_images_with_embeddings(
         session=db_session,
@@ -224,18 +318,20 @@ def test_create_sampling__retains_validated_membership(
     response = test_client.post(
         f"/api/collections/{collection_id}/sampling",
         json=_sampling_request_data(
-            n_samples_to_select=1, sampling_result_tag_name="result", preselected_tag_id=tag.tag_id
+            n_samples_to_select=1,
+            sampling_result_tag_name=destination,
+            preselected_tag_id=tag.tag_id,
         ),
     )
     assert response.status_code == 200
-    assert response.json()["n_samples_selected"] == 2
+    assert response.json()["n_samples_selected"] == size
     result = tag_resolver.get_by_name(
-        session=db_session, collection_id=collection_id, tag_name="result"
+        session=db_session, collection_id=collection_id, tag_name=destination
     )
     assert result is not None
-    assert sample_ids[0] in tag_resolver.get_sample_ids_by_tag_id(
-        session=db_session, tag_id=result.tag_id
-    )
+    saved = tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=result.tag_id)
+    assert len(saved) == size
+    assert sample_ids[0] in saved
 
 
 def test_create_sampling__replacement_tag_after_api_validation(
@@ -404,7 +500,7 @@ def test_create_sampling__passes_request_to_sampling(
     )
     spy = mocker.patch.object(
         sampling_via_db,
-        "sampling_via_database",
+        "sample_and_tag",
         return_value=SamplingResult(n_samples_without_embedding=0, n_samples_selected=3),
     )
     helpers_resolvers.create_images(

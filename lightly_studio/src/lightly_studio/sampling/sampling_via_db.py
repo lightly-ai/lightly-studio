@@ -57,6 +57,15 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
+class SamplingInputs:
+    """Candidate IDs and retained tag membership resolved for one sampling operation."""
+
+    input_sample_ids: Sequence[UUID]
+    preselected_tag_id: UUID | None
+    preselected_sample_ids: Sequence[UUID]
+
+
+@dataclass(frozen=True)
 class SamplingResult:
     """Information about a sampling run in addition to the result tag."""
 
@@ -242,13 +251,12 @@ def _get_class_balancing_data(  # noqa: C901
     return class_distributions, target_values
 
 
-def sampling_via_database(  # noqa: PLR0913
+def sampling_via_database(
     session: Session,
     config: SamplingConfig,
     input_sample_ids: list[UUID],
     required_embedding_model_names: Sequence[str | None] = (),
     preselected_tag_id: UUID | None = None,
-    preselected_sample_ids: list[UUID] | None = None,
 ) -> SamplingResult:
     """Run sampling using the provided candidate sample ids.
 
@@ -269,7 +277,6 @@ def sampling_via_database(  # noqa: PLR0913
         session: Database session used to resolve and store sampling data.
         config: Sampling configuration.
         input_sample_ids: Candidate sample IDs.
-        preselected_sample_ids: Membership snapshot validated against the requested cap.
         preselected_tag_id: Tag ID already validated by the API, when available.
         required_embedding_model_names: Embedding models that the strategies read
             indirectly, for example through precomputed metadata. ``None`` stands for
@@ -285,33 +292,52 @@ def sampling_via_database(  # noqa: PLR0913
             input sample lacks an embedding of a needed model, or if the result tag
             name is taken by a tag other than the preselected one.
     """
-    if preselected_sample_ids is None:
-        preselected_tag_id, preselected_sample_ids = _get_preselection(
-            session=session, config=config, preselected_tag_id=preselected_tag_id
-        )
-    existing_tag_id = _get_result_tag_id(
+    tag_id, retained_ids = _get_preselection(
         session=session, config=config, preselected_tag_id=preselected_tag_id
+    )
+    return sample_and_tag(
+        session=session,
+        config=config,
+        inputs=SamplingInputs(
+            input_sample_ids=input_sample_ids,
+            preselected_tag_id=tag_id,
+            preselected_sample_ids=retained_ids,
+        ),
+        required_embedding_model_names=required_embedding_model_names,
+    )
+
+
+def sample_and_tag(
+    session: Session,
+    config: SamplingConfig,
+    inputs: SamplingInputs,
+    required_embedding_model_names: Sequence[str | None] = (),
+) -> SamplingResult:
+    """Select and persist samples using the resolved candidate and retained IDs."""
+    existing_tag_id = _get_result_tag_id(
+        session=session, config=config, preselected_tag_id=inputs.preselected_tag_id
     )
 
     if config.selected_sequence_length is not None:
         n_samples_selected = sequence_sampling.sampling_via_database_sequences(
             session=session,
             config=config,
-            input_sample_ids=input_sample_ids,
-            preselected_sample_ids=preselected_sample_ids,
+            input_sample_ids=inputs.input_sample_ids,
+            preselected_sample_ids=inputs.preselected_sample_ids,
             existing_tag_id=existing_tag_id,
         )
         return SamplingResult(n_samples_without_embedding=0, n_samples_selected=n_samples_selected)
 
     selected_sample_ids, n_samples_without_embedding = select_sample_ids(
-        preselected_sample_ids=preselected_sample_ids,
+        preselected_sample_ids=inputs.preselected_sample_ids,
         session=session,
         config=config,
-        input_sample_ids=input_sample_ids,
+        input_sample_ids=inputs.input_sample_ids,
         required_embedding_model_names=required_embedding_model_names,
     )
-    if selected_sample_ids:
-        tag_resolver.create_result_tag(
+    n_samples_selected = 0
+    if selected_sample_ids or existing_tag_id is not None:
+        n_samples_selected = tag_resolver.create_result_tag(
             session=session,
             collection_id=config.collection_id,
             tag_name=config.sampling_result_tag_name,
@@ -320,7 +346,7 @@ def sampling_via_database(  # noqa: PLR0913
         )
     return SamplingResult(
         n_samples_without_embedding=n_samples_without_embedding,
-        n_samples_selected=len(selected_sample_ids),
+        n_samples_selected=n_samples_selected,
     )
 
 
@@ -329,7 +355,7 @@ def select_sample_ids(
     config: SampleSelectionConfig,
     input_sample_ids: Sequence[UUID],
     required_embedding_model_names: Sequence[str | None],
-    preselected_sample_ids: list[UUID] | None = None,
+    preselected_sample_ids: Sequence[UUID] | None = None,
 ) -> tuple[list[UUID], int]:
     """Select samples and return their IDs and the number missing embeddings."""
     if preselected_sample_ids is None:
@@ -355,7 +381,7 @@ def select_sample_ids(
     )
     if n_samples_to_select == 0:
         logger.warning("No samples available for sampling.")
-        return preselected_sample_ids, n_samples_without_embedding
+        return list(preselected_sample_ids), n_samples_without_embedding
 
     # Get root dataset id for balancing strategies
     root_collection = collection_resolver.get_root_collection(

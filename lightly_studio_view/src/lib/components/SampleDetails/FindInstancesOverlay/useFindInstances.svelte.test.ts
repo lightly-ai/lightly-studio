@@ -57,6 +57,7 @@ const setup = (initialPrompt = 'cars', blockedReason: string | null = null) => {
             annotationClass: params.annotationClass,
             annotationSource: 'source',
             annotationSourceBlockedReason: blockedReason,
+            refetchSample: vi.fn(),
             onSaved
         }));
     });

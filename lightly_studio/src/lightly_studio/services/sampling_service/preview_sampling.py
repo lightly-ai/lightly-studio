@@ -1,6 +1,5 @@
 """Preview a sampling result in the request transaction."""
 
-from collections.abc import Sequence
 from uuid import UUID
 
 from sqlmodel import Session
@@ -11,13 +10,12 @@ from lightly_studio.sampling.sampling_config import SampleSelectionConfig
 from lightly_studio.services import sampling_metadata
 
 
-def preview_sampling(  # noqa: PLR0913
+def preview_sampling(
     session: Session,
     collection: CollectionTable,
     config: SampleSelectionConfig,
-    input_sample_ids: Sequence[UUID],
+    inputs: sampling_via_db.SamplingInputs,
     computations: list[sampling_metadata.MetadataComputation],
-    preselected_sample_ids: list[UUID] | None = None,
 ) -> list[UUID]:
     """Return selected IDs and roll back the dedicated request session."""
     # Metadata resolvers may commit. Keep their writes inside the outer transaction.
@@ -31,8 +29,8 @@ def preview_sampling(  # noqa: PLR0913
             selected_ids, _ = sampling_via_db.select_sample_ids(
                 session=preview_session,
                 config=config,
-                preselected_sample_ids=preselected_sample_ids,
-                input_sample_ids=input_sample_ids,
+                preselected_sample_ids=inputs.preselected_sample_ids,
+                input_sample_ids=inputs.input_sample_ids,
                 required_embedding_model_names=sampling_metadata.get_embedding_model_names(
                     computations=computations
                 ),
