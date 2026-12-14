@@ -14,6 +14,7 @@ import StudioSamplingWizard from '../SamplingWizardHarness.test.svelte';
 const {
     createSampling,
     countSamplingPreselection,
+    hasEmbeddings,
     createTag,
     addSampleIdsToTagId,
     readAnnotationCollections,
@@ -28,6 +29,7 @@ const {
 } = vi.hoisted(() => ({
     createSampling: vi.fn(),
     countSamplingPreselection: vi.fn(),
+    hasEmbeddings: vi.fn(),
     createTag: vi.fn(),
     addSampleIdsToTagId: vi.fn(),
     readAnnotationCollections: vi.fn(),
@@ -44,6 +46,7 @@ vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
     previewSampling,
     createSampling,
     countSamplingPreselection,
+    hasEmbeddings,
     createTag,
     addSampleIdsToTagId,
     readImages,
@@ -102,6 +105,7 @@ export function setSources(sources: AnnotationCollectionView[]) {
 }
 beforeEach(() => {
     vi.resetAllMocks();
+    hasEmbeddings.mockResolvedValue({ data: true });
     sampleTags.set(defaultTags);
     tagListLoading.set(false);
     tagListError.set(null);
@@ -142,6 +146,7 @@ export {
     saveButton,
     createSampling,
     countSamplingPreselection,
+    hasEmbeddings,
     createTag,
     addSampleIdsToTagId,
     readImages,
