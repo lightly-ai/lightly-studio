@@ -1,5 +1,6 @@
 <script lang="ts">
     import { Button } from '$lib/components/ui/button';
+    import { cn } from '$lib/utils';
 
     interface Props {
         saveLabel?: string;
@@ -26,7 +27,7 @@
     </Button>
     <Button
         variant={subtleReset ? 'ghost' : 'outline'}
-        class={subtleReset ? 'h-8' : 'h-8 flex-1'}
+        class={cn('h-8', !subtleReset && 'flex-1')}
         disabled={isSaving}
         onclick={onClear}
     >
