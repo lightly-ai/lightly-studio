@@ -212,18 +212,46 @@ it('shows the retained tag size when the grid still has the previous total', asy
     expect(screen.getByText('3 images kept.')).toBeVisible();
 });
 
-it('keeps extension explicit when switching to near-duplicate removal', async () => {
+it.each([
+    { cap: '', additions: 4 },
+    { cap: '5', additions: 3 },
+    { cap: '2', additions: 0 }
+])('counts the kept images toward a near-duplicate cap of "$cap"', async ({ cap, additions }) => {
+    publishCount(props.viewParams, 8);
     countSamplingPreselection.mockResolvedValue({
-        data: { available: 2, outside_filter: 0, retained: 2 }
+        data: { available: 4, outside_filter: 0, retained: 2 }
     });
     await extend();
     await screen.findByText('2 images kept.');
     await fireEvent.click(screen.getByRole('button', { name: /Change goal/ }));
     await fireEvent.click(screen.getByRole('button', { name: /^Remove near-duplicates/ }));
-    expect(preview()).toBeDisabled();
-    expect(screen.getByText('Extension is unavailable for near-duplicate removal.')).toBeVisible();
-    await fireEvent.click(screen.getByRole('checkbox', { name: 'Extend an existing selection' }));
-    expect(preview()).toBeEnabled();
+    const maximum = screen.getByRole('spinbutton', { name: 'Maximum images to keep' });
+    await nameTag('Distinct');
+    for (const invalid of ['1', '7']) {
+        await fireEvent.input(maximum, { target: { value: invalid } });
+        expect(maximum).toHaveAttribute('aria-invalid', 'true');
+        expect(preview()).toBeDisabled();
+        expect(saveButton()).toBeDisabled();
+    }
+    await fireEvent.input(maximum, { target: { value: cap } });
+    createSampling.mockResolvedValue({
+        data: { n_samples_selected: 2, n_samples_without_embedding: 0 }
+    });
+    await fireEvent.click(saveButton());
+    await screen.findByText('Saved 2 images to Distinct.');
+    const { sampling_result_tag_name, require_new_tag, ...body } =
+        createSampling.mock.lastCall![0].body;
+    expect(sampling_result_tag_name).toBe('Distinct');
+    expect(require_new_tag).toBe(true);
+    expect(body).toMatchObject({
+        preselected_tag_id: 'keepers',
+        expected_preselected_count: 2,
+        n_samples_to_select: additions
+    });
+    previewSampling.mockResolvedValue({ data: ['a', 'b'] });
+    await fireEvent.click(preview());
+    await screen.findByText('Save all 2 previewed images.');
+    expect(previewSampling.mock.lastCall![0].body).toEqual(body);
 });
 
 it('can retry loading the selection tags', async () => {
@@ -242,4 +270,37 @@ it('can retry loading the selection tags', async () => {
     tagListLoading.set(false);
     await screen.findByRole('button', { name: 'Selection to extend' });
     expect(preview()).toBeDisabled();
+});
+
+it('refreshes a stale retained count and recalculates the additions before retry', async () => {
+    countSamplingPreselection.mockResolvedValueOnce({
+        data: { available: 2, outside_filter: 0, retained: 2 }
+    });
+    await extend();
+    await screen.findByText('2 images kept.');
+    await fireEvent.click(screen.getByRole('button', { name: /Change goal/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Remove near-duplicates/ }));
+    previewSampling.mockRejectedValueOnce(
+        new Error('The retained selection changed. Refresh its count and try again.')
+    );
+    await fireEvent.click(preview());
+    await screen.findByText(/retained selection changed/);
+    const refresh = Promise.withResolvers<{ data: PreselectionCounts }>();
+    countSamplingPreselection.mockReturnValueOnce(refresh.promise);
+    const refreshButton = screen.getByRole('button', { name: 'Refresh count' });
+    await fireEvent.click(refreshButton);
+    await screen.findByText('Checking selected samples…');
+    expect(refreshButton).toBeVisible();
+    expect(refreshButton).toBeDisabled();
+    expect(screen.getByText('2 images kept.')).toBeVisible();
+    expect(preview()).toBeDisabled();
+    refresh.resolve({ data: { available: 1, outside_filter: 0, retained: 3 } });
+    await screen.findByText('3 images kept.');
+    previewSampling.mockResolvedValueOnce({ data: ['a', 'b', 'c', 'd'] });
+    await fireEvent.click(preview());
+    await screen.findByText('Save all 4 previewed images.');
+    expect(previewSampling.mock.lastCall![0].body).toMatchObject({
+        expected_preselected_count: 3,
+        n_samples_to_select: 1
+    });
 });

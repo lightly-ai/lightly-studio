@@ -2,6 +2,7 @@
     import { Input } from '$lib/components/ui/input';
     interface Props {
         isMaximum?: boolean;
+        kept?: number;
         additional?: number | null;
         count: number | null | undefined;
         available: number | undefined;
@@ -9,9 +10,11 @@
         disabled: boolean;
         onchange: (value: number | undefined) => void;
     }
-    let { isMaximum, additional, count, available, isError, disabled, onchange }: Props = $props();
+    let { isMaximum, additional, kept, count, available, isError, disabled, onchange }: Props =
+        $props();
     const statusId = $props.id();
     const exceedsAdditional = $derived(additional != null && count != null && count > additional);
+    const belowKept = $derived(kept !== undefined && count != null && count < kept);
     const exceedsMaximum = $derived(
         isMaximum && count != null && available !== undefined && available > 0 && count > available
     );
@@ -26,8 +29,8 @@
     <Input
         type="number"
         aria-describedby={statusId}
-        aria-invalid={exceedsMaximum || exceedsAdditional || undefined}
-        min="1"
+        aria-invalid={belowKept || exceedsMaximum || exceedsAdditional || undefined}
+        min={Math.max(1, kept ?? 0)}
         max={additional ?? available}
         {disabled}
         placeholder={isMaximum ? 'No maximum' : undefined}
@@ -37,7 +40,10 @@
     />
 </label>
 <p id={statusId} class="text-sm text-muted-foreground">
-    {#if exceedsAdditional}
+    {#if kept !== undefined}The maximum includes the kept images.{/if}
+    {#if belowKept}
+        Enter a maximum of at least {kept}, or leave it blank.
+    {:else if exceedsAdditional}
         Enter {additional} or fewer additional images.
     {:else if exceedsMaximum}
         Enter a maximum of {available} or less, or leave it blank.

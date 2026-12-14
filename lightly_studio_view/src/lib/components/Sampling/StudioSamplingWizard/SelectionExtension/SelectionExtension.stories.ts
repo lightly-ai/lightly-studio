@@ -18,7 +18,7 @@ const tagList = {
 const eligible: SelectionExtensionState = {
     value: tag.tag_id,
     tagId: tag.tag_id,
-    supported: true,
+    retainedCount: KEPT_IMAGES,
     available: FILTERED_IMAGES,
     remaining: REMAINING_IMAGES,
     availability: { status: 'eligible', count: REMAINING_IMAGES, retained: KEPT_IMAGES },
@@ -97,7 +97,4 @@ export const RetryAvailability: Story = {
         await expect(args.extension.retry).toHaveBeenCalledOnce();
         await expect(await canvas.findByText(`${KEPT_IMAGES} images kept.`)).toBeVisible();
     }
-};
-export const UnsupportedGoal: Story = {
-    args: { extension: { ...eligible, supported: false } }
 };

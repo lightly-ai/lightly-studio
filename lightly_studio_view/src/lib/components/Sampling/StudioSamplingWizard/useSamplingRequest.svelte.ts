@@ -28,14 +28,24 @@ function displayCount(edited: number | null | undefined, available?: number) {
     return edited === null && available ? Math.min(DEFAULT_PREVIEW_COUNT, available) : edited;
 }
 
-function validCount(count: number | null | undefined, goal: PanelGoal, available = 0) {
+function validAdditions(
+    count: number | null | undefined,
+    goal: PanelGoal,
+    available: number | undefined,
+    kept = 0
+) {
+    if (available === undefined) return undefined;
     const requested = goal === 'deduplicate' && count === undefined ? available : count;
     return requested != null &&
         Number.isInteger(requested) &&
-        requested > 0 &&
+        requested >= Math.max(1, kept) &&
         requested <= available
-        ? requested
+        ? requested - kept
         : undefined;
+}
+
+function totalCapacity(remaining: number | undefined, kept = 0) {
+    return remaining === undefined ? undefined : remaining + kept;
 }
 
 function hasObjectSource(sources: ReturnType<typeof croppableAnnotationSources>, source?: string) {
@@ -66,22 +76,24 @@ export function useSamplingRequest(
         )
     );
     const extension = $derived(stored.current);
-    const { remaining, tagId: preselectedTagId } = $derived(extension);
+    const { remaining, retainedCount, tagId: preselectedTagId } = $derived(extension);
     const edits = $state<{ count: number | null | undefined; maximum?: number }>({ count: null });
     const countKey = $derived(settings.goal === 'deduplicate' ? 'maximum' : 'count');
     const count = $derived(displayCount(edits[countKey], remaining));
-    const requestedCount = $derived(validCount(count, settings.goal, remaining));
-    const body = $derived(
-        scope && requestedCount && instances.length
-            ? buildSamplingRequest({
-                  instances,
-                  preselectedTagId,
-                  nSamplesToSelect: requestedCount,
-                  selectionFilter: scope.filter,
-                  similaritySearch: scope.similarity_search
-              })
-            : undefined
-    );
+    const kept = $derived(countKey === 'maximum' ? retainedCount : undefined);
+    const capacity = $derived(totalCapacity(remaining, kept));
+    const additions = $derived(validAdditions(count, settings.goal, capacity, kept));
+    const body = $derived.by(() => {
+        if (!scope || additions === undefined || !instances.length) return undefined;
+        return buildSamplingRequest({
+            instances,
+            preselectedTagId,
+            expectedPreselectedCount: kept,
+            nSamplesToSelect: additions,
+            selectionFilter: scope.filter,
+            similaritySearch: scope.similarity_search
+        });
+    });
     const preview = $derived({ body, signal: getAbortSignal() });
     const request = $derived({
         body: extension.availability.status === 'loading' ? undefined : preview.body,
@@ -100,6 +112,11 @@ export function useSamplingRequest(
     function editCount(value: number | undefined) {
         edits[countKey] = value;
     }
-    const field = $derived({ count, available, isError: grid.isError });
+    const field = $derived.by(() => ({
+        count,
+        kept,
+        available: kept !== undefined ? capacity : available,
+        isError: grid.isError
+    }));
     return () => ({ sources, field, extension, editCount, changeGoal, request, direct });
 }

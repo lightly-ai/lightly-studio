@@ -92,7 +92,7 @@
         }}
     />
     <SamplingCountField
-        additional={inputs.extension.value !== undefined && inputs.extension.supported
+        additional={inputs.extension.value !== undefined && settings.goal !== 'deduplicate'
             ? (inputs.extension.remaining ?? null)
             : undefined}
         isMaximum={settings.goal === 'deduplicate'}
