@@ -135,8 +135,10 @@ def test_create_combination_sampling__preselected_tag(
 
 @pytest.mark.parametrize("endpoint", ["sampling", "sampling/preview"])
 def test_retained_only_sampling(
-    test_client: TestClient, db_session: Session, endpoint: str
+    test_client: TestClient, db_session: Session, endpoint: str, mocker: MockerFixture
 ) -> None:
+    compute = mocker.spy(sampling_metadata, "compute_metadata")
+    select = mocker.spy(sampling_via_db, "select_sample_ids")
     collection = helpers_resolvers.create_collection(session=db_session)
     images = helpers_resolvers.create_images(
         db_session=db_session,
@@ -193,6 +195,46 @@ def test_retained_only_sampling(
         assert test_client.post(url, json=body).status_code == 400
     assert set(tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=tag.tag_id)) == set(
         retained
+    )
+
+    compute.assert_not_called()
+    select.assert_not_called()
+
+
+def test_create_sampling__retains_validated_membership(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture
+) -> None:
+    collection_id, sample_ids = helpers_sampling.create_images_with_embeddings(
+        session=db_session,
+        embeddings_per_image=[{"test_embedding_model": [float(i)]} for i in range(3)],
+    )
+    tag = helpers_resolvers.create_tag(
+        session=db_session, collection_id=collection_id, tag_name="source"
+    )
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=tag.tag_id, sample_ids=sample_ids[:1]
+    )
+
+    def grow_source(session: Session, **_kwargs: object) -> None:
+        tag_resolver.add_sample_ids_to_tag_id(
+            session=session, tag_id=tag.tag_id, sample_ids=sample_ids[1:]
+        )
+
+    mocker.patch.object(sampling_metadata, "compute_metadata", grow_source)
+    response = test_client.post(
+        f"/api/collections/{collection_id}/sampling",
+        json=_sampling_request_data(
+            n_samples_to_select=1, sampling_result_tag_name="result", preselected_tag_id=tag.tag_id
+        ),
+    )
+    assert response.status_code == 200
+    assert response.json()["n_samples_selected"] == 2
+    result = tag_resolver.get_by_name(
+        session=db_session, collection_id=collection_id, tag_name="result"
+    )
+    assert result is not None
+    assert sample_ids[0] in tag_resolver.get_sample_ids_by_tag_id(
+        session=db_session, tag_id=result.tag_id
     )
 
 

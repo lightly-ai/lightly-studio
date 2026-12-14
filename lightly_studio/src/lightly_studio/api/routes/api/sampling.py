@@ -129,9 +129,7 @@ def create_sampling(
     result = sampling_via_db.sampling_via_database(
         session=session,
         preselected_tag_id=request.preselected_tag_id,
-        preselected_sample_ids=retained_ids
-        if request.expected_preselected_count is not None
-        else None,
+        preselected_sample_ids=retained_ids,
         config=SamplingConfig(
             **config.model_dump(), sampling_result_tag_name=request.sampling_result_tag_name
         ),
