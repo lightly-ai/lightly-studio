@@ -163,7 +163,7 @@ def _to_instance_masks(
     masks: list[InstanceMask] = []
     for annotation in annotations:
         binary_mask = segmentation_mask_decoding.decode_binary_mask(
-            annotation=annotation, image=image
+            annotation=annotation, width=image.width, height=image.height
         )
         if binary_mask is None:
             continue

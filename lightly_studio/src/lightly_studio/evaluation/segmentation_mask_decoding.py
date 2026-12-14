@@ -8,33 +8,34 @@ from labelformat.model.bounding_box import BoundingBox
 from numpy.typing import NDArray
 
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
-from lightly_studio.models.image import ImageTable
 
 
 def decode_binary_mask(
     annotation: AnnotationBaseTable,
-    image: ImageTable,
+    width: int,
+    height: int,
 ) -> NDArray[np.bool_] | None:
     """Decode a segmentation annotation into a binary mask covering the whole image.
 
     Args:
         annotation: The annotation to decode.
-        image: The image the annotation belongs to.
+        width: Image width in pixels.
+        height: Image height in pixels.
 
     Returns:
-        Binary mask of shape (H, W), the image height and width, or None if the
+        Binary mask of shape (height, width), or None if the
         annotation has no segmentation mask.
 
     Raises:
-        ValueError: If the decoded mask does not match the image dimensions.
+        ValueError: If the annotation's RLE does not cover the image.
     """
     details = annotation.segmentation_details
     if details is None or details.segmentation_mask is None:
         return None
     binary_mask = BinaryMaskSegmentation.from_rle(
         rle_row_wise=details.segmentation_mask,
-        width=image.width,
-        height=image.height,
+        width=width,
+        height=height,
         bounding_box=BoundingBox(
             xmin=details.x,
             ymin=details.y,
@@ -42,9 +43,4 @@ def decode_binary_mask(
             ymax=details.y + details.height,
         ),
     ).get_binary_mask()
-    if binary_mask.shape != (image.height, image.width):
-        raise ValueError(
-            f"Segmentation mask for annotation {annotation.sample_id} has shape "
-            f"{binary_mask.shape}, expected {(image.height, image.width)}."
-        )
     return binary_mask.astype(np.bool_)

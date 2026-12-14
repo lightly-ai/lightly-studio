@@ -145,7 +145,7 @@ def _class_masks_from_annotations(
     masks: dict[UUID, NDArray[np.bool_]] = {}
     for annotation in annotations:
         binary_mask = segmentation_mask_decoding.decode_binary_mask(
-            annotation=annotation, image=image
+            annotation=annotation, width=image.width, height=image.height
         )
         if binary_mask is None:
             continue

@@ -31,7 +31,7 @@ def test_decode_binary_mask__rle_mask(db_session: Session) -> None:
         annotation_data={"x": 0, "y": 0, "width": 4, "height": 1, "segmentation_mask": [0, 4, 4]},
     )
 
-    mask = segmentation_mask_decoding.decode_binary_mask(annotation=annotation, image=image)
+    mask = segmentation_mask_decoding.decode_binary_mask(annotation=annotation, width=4, height=2)
 
     assert mask is not None
     assert mask.dtype == np.bool_
@@ -50,7 +50,10 @@ def test_decode_binary_mask__returns_none_without_details(db_session: Session) -
         annotation_type=AnnotationType.OBJECT_DETECTION,
     )
 
-    assert segmentation_mask_decoding.decode_binary_mask(annotation=annotation, image=image) is None
+    assert (
+        segmentation_mask_decoding.decode_binary_mask(annotation=annotation, width=4, height=2)
+        is None
+    )
 
 
 def test_decode_binary_mask__raises_on_shape_mismatch(db_session: Session) -> None:
@@ -69,4 +72,4 @@ def test_decode_binary_mask__raises_on_shape_mismatch(db_session: Session) -> No
     )
 
     with pytest.raises(ValueError, match="RLE decodes to 4 pixels"):
-        segmentation_mask_decoding.decode_binary_mask(annotation=annotation, image=image)
+        segmentation_mask_decoding.decode_binary_mask(annotation=annotation, width=4, height=2)
