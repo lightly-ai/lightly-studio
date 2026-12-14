@@ -12,6 +12,8 @@ import {
     getMetadataInfo,
     readImages,
     sampleTags,
+    tagListLoading,
+    tagListError,
     countSamplingPreselection
 } from './tests/setupTests';
 
@@ -227,4 +229,21 @@ it('uses a new metadata key after changing a similarity reference', async () => 
     const second = previewSampling.mock.lastCall![0].body.metadata_computations[0];
     expect(second.query_tag_id).toBe('reviewed');
     expect(second.metadata_name).not.toBe(first.metadata_name);
+});
+
+it('distinguishes loading, failed and empty tags in the strategy menu', async () => {
+    sampleTags.set([]);
+    tagListLoading.set(true);
+    render(StudioSamplingWizard, props);
+    await advanced();
+    await fireEvent.keyDown(screen.getByTestId('add-strategy-button'), { key: 'Enter' });
+    const similarity = await screen.findByTestId('add-strategy-similarity');
+    expect(similarity).toHaveAccessibleDescription(/Loading example tags/);
+    tagListLoading.set(false);
+    tagListError.set(new Error('offline'));
+    await waitFor(() =>
+        expect(similarity).toHaveAccessibleDescription(/Could not load example tags/)
+    );
+    tagListError.set(null);
+    await waitFor(() => expect(similarity).toHaveAccessibleDescription(/No sample tags/));
 });

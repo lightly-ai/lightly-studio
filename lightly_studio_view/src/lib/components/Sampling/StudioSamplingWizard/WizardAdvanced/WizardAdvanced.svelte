@@ -17,7 +17,7 @@
         onclose: () => void;
     }
     const { collectionId, initial, tagList, draftProblem, onapply, onclose }: Props = $props();
-    const { tags, error, loadTags } = $derived(tagList);
+    const { error, loadTags } = $derived(tagList);
     const { trackEvent } = usePostHog();
     const builder = useStrategyBuilder();
     const { instances } = builder;
@@ -62,7 +62,7 @@
             <StrategyEditor
                 {collectionId}
                 {builder}
-                tags={$tags}
+                {tagList}
                 isVideoCollection={false}
                 isSequenceCollection={false}
             />

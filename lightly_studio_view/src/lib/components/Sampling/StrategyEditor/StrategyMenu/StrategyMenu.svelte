@@ -8,6 +8,7 @@
         fields: ReturnType<typeof useStrategyFields>;
         instances: StrategyInstance[];
         hasTags: boolean;
+        tagStatus: QueryStatus;
         isVideoCollection: boolean;
         isSequenceCollection: boolean;
         onAdd: (type: StrategyType) => void;
@@ -17,6 +18,7 @@
         fields,
         instances,
         hasTags,
+        tagStatus,
         isVideoCollection,
         isSequenceCollection,
         onAdd,
@@ -27,12 +29,32 @@
         if (status === 'pending') return `Loading ${subject}…`;
         if (status === 'error') return `Could not load ${subject}.`;
     }
+    const tagsProblem = $derived(loadingProblem(tagStatus, 'example tags'));
+    const sourcesProblem = $derived(loadingProblem(fields.sourcesStatus, 'annotation sources'));
     const metadataProblem = $derived(loadingProblem(fields.metadataStatus, 'metadata fields'));
     const classesProblem = $derived(loadingProblem(fields.labelsStatus, 'annotation classes'));
 
     const hasDiversity = $derived(instances.some((i) => i.type === 'diversity'));
     const hasDeduplication = $derived(instances.some((i) => i.type === 'deduplication'));
     const hasSubpartDiversity = $derived(instances.some((i) => i.type === 'subpart_diversity'));
+    const similarityDisabledReason = $derived(
+        isVideoCollection
+            ? 'Not available for video collections. Similarity selection requires image embeddings.'
+            : (tagsProblem ??
+                  (!hasTags
+                      ? 'No sample tags in this collection. Create a sample tag first to use as the similarity reference.'
+                      : undefined))
+    );
+    const subpartDiversityDisabledReason = $derived(
+        lacksCropEmbeddings
+            ? 'Not available for video and sequence collections. Subpart diversity requires annotation crop embeddings, which are only generated for images.'
+            : (sourcesProblem ??
+                  (!fields.hasCroppableAnnotationSources
+                      ? 'No object detection or segmentation annotation sources found. Add object detection or segmentation annotations to enable this strategy.'
+                      : hasSubpartDiversity
+                        ? 'Only one subpart diversity strategy can be added per selection.'
+                        : undefined))
+    );
 </script>
 
 <div class="w-full">
@@ -43,11 +65,7 @@
         deduplicationDisabledReason={hasDeduplication
             ? 'Only one deduplication strategy can be added per selection.'
             : undefined}
-        similarityDisabledReason={isVideoCollection
-            ? 'Not available for video collections. Similarity selection requires image embeddings.'
-            : !hasTags
-              ? 'No sample tags in this collection. Create a sample tag first to use as the similarity reference.'
-              : undefined}
+        {similarityDisabledReason}
         metadataWeightingDisabledReason={metadataProblem ??
             (!fields.hasMetadataFields
                 ? 'No numeric metadata fields found. Index metadata on your samples to enable this strategy.'
@@ -62,13 +80,7 @@
             (!fields.hasCategoricalMetadataFields
                 ? 'No categorical metadata fields found. Index string or boolean metadata on your samples to enable this strategy.'
                 : undefined)}
-        subpartDiversityDisabledReason={lacksCropEmbeddings
-            ? 'Not available for video and sequence collections. Subpart diversity requires annotation crop embeddings, which are only generated for images.'
-            : !fields.hasCroppableAnnotationSources
-              ? 'No object detection or segmentation annotation sources found. Add object detection or segmentation annotations to enable this strategy.'
-              : hasSubpartDiversity
-                ? 'Only one subpart diversity strategy can be added per selection.'
-                : undefined}
+        {subpartDiversityDisabledReason}
         {onAdd}
         {onMenuOpen}
     />
