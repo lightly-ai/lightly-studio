@@ -288,13 +288,15 @@
             setIsDrawing(false);
             return;
         }
-        // Keep local base in sync after committing stroke.
+        // The next stroke builds on this one before the refetch arrives.
+        const previousBaseMask = baseMask;
         baseMask = updatedMask;
 
         const pendingOperation = startFinishBrushPending();
         void (async () => {
+            let isSaved = false;
             try {
-                await brushApi.finishBrush(
+                isSaved = await brushApi.finishBrush(
                     updatedMask,
                     targetAnnotation,
                     // Wait for the class list, so an existing class does not count as missing.
@@ -305,6 +307,8 @@
             } catch (error) {
                 console.error('Failed to finish brush stroke:', error);
             } finally {
+                // A cancelled class picker saves nothing, so the next stroke must not keep it.
+                if (!isSaved && baseMask === updatedMask) baseMask = previousBaseMask;
                 endFinishBrushPending(pendingOperation);
             }
         })();
@@ -333,6 +337,11 @@
     };
 
     const handlePolygonComplete = (vertices: PolygonPoint[]) => {
+        // A stroke cancelled during the draft, for example by a removed mask, saves nothing.
+        if (!activeStroke) {
+            setIsDrawing(false);
+            return;
+        }
         activeStroke = null;
         drawStartFired = false;
         resetPreviewState({ clearDrawing: false });

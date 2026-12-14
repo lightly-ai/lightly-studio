@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import { usePixelCanvases } from '../mockPixelCanvas';
 import SampleEraserRect from './SampleEraserRect.svelte';
-import { drawPolygon } from '../MaskPolygonDrawer/mockPolygonClicks';
+import { clickPolygonPoint, drawPolygon } from '../MaskPolygonDrawer/mockPolygonClicks';
 
 const {
     mockAnnotationContext,
@@ -262,5 +262,23 @@ describe('SampleEraserRect', () => {
 
         expect(finishEraseMock).not.toHaveBeenCalled();
         expect(isAnnotationLockedMock).toHaveBeenCalledWith('annotation-1');
+    });
+
+    it('does not erase a mask that gets locked during the polygon draft', () => {
+        usePixelCanvases();
+        const { eraserRect } = renderWithMask('polygon');
+        (
+            [
+                [9, 11],
+                [12, 11],
+                [12, 14]
+            ] as const
+        ).forEach((point) => clickPolygonPoint(eraserRect, [...point]));
+        isAnnotationLockedMock.mockReturnValue(true);
+
+        fireEvent.keyDown(window, { key: 'Enter' });
+
+        expect(finishEraseMock).not.toHaveBeenCalled();
+        expect(mockAnnotationContext.isDrawing).toBe(false);
     });
 });

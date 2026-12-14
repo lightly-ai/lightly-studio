@@ -313,9 +313,10 @@
     };
 
     const handlePolygonComplete = (vertices: PolygonPoint[]) => {
+        const isStrokeCancelled = !activeStroke;
         activeStroke = null;
         resetPreviewState({ clearDrawing: false });
-        if (!baseMask) {
+        if (isStrokeCancelled || !baseMask) {
             setIsDrawing(false);
             return;
         }

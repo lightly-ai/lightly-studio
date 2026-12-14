@@ -152,7 +152,7 @@ export function useSegmentationMaskBrush({
         rle,
         updateAnnotation,
         restoreOverriddenAnnotations
-    }: UpdateExistingMaskParams): Promise<void> => {
+    }: UpdateExistingMaskParams): Promise<boolean> => {
         try {
             await updateAnnotation({
                 annotation_id: selectedAnnotation.sample_id!,
@@ -174,8 +174,10 @@ export function useSegmentationMaskBrush({
                     refetch();
                 }
             });
+            return true;
         } catch (error) {
             console.error('Failed to update annotation:', (error as Error).message);
+            return false;
         }
     };
 
@@ -227,6 +229,7 @@ export function useSegmentationMaskBrush({
         onAnnotationCreated?.();
     };
 
+    // Returns true when the mask was saved, false when the stroke stopped before a save.
     const finishBrush = async (
         workingMask: Uint8Array | null,
         selectedAnnotation: AnnotationView | null,
@@ -237,9 +240,9 @@ export function useSegmentationMaskBrush({
             options?: EditRequestOptions
         ) => Promise<void>,
         lockedAnnotationIds?: Set<string>
-    ) => {
+    ): Promise<boolean> => {
         if (!annotationLabelContext.isDrawing || !workingMask) {
-            return;
+            return false;
         }
 
         setIsDrawing(false);
@@ -248,14 +251,14 @@ export function useSegmentationMaskBrush({
             // Prevent any overlap updates or mask mutations when the selected annotation is locked.
             refetch();
             toast.error('This annotation is locked');
-            return;
+            return false;
         }
 
         // Check before anything else: the constraints below trim other masks on the server.
-        if (!selectedAnnotation && isAnnotationSourceBlocked(annotationLabelContext)) return;
+        if (!selectedAnnotation && isAnnotationSourceBlocked(annotationLabelContext)) return false;
 
         const resolved = await resolveLabels(selectedAnnotation, labels);
-        if (!resolved) return;
+        if (!resolved) return false;
         const { annotationLabelName, labelList } = resolved;
         const label = labelList.find((l) => l.annotation_label_name === annotationLabelName);
 
@@ -288,19 +291,18 @@ export function useSegmentationMaskBrush({
 
         if (!bbox) {
             toast.error('Invalid segmentation mask');
-            return;
+            return false;
         }
 
         const rle = encodeBinaryMaskToRLE(workingMask);
         if (selectedAnnotation) {
-            await updateExistingMask({
+            return updateExistingMask({
                 selectedAnnotation,
                 bbox,
                 rle,
                 updateAnnotation,
                 restoreOverriddenAnnotations
             });
-            return;
         }
 
         await createNewMask({
@@ -310,6 +312,7 @@ export function useSegmentationMaskBrush({
             rle,
             restoreOverriddenAnnotations
         });
+        return true;
     };
 
     return { finishBrush };

@@ -265,7 +265,7 @@ describe('useSegmentationMaskBrush', () => {
             requestLabel: vi.fn().mockResolvedValue({ label: 'car' })
         });
 
-        await expect(finishBrush(mask, null, [], updateAnnotation)).resolves.toBeUndefined();
+        await expect(finishBrush(mask, null, [], updateAnnotation)).resolves.toBe(false);
 
         expect(toast.error).toHaveBeenCalledWith(
             'Class "car" is no longer available. Choose another class.'
@@ -364,7 +364,9 @@ describe('useSegmentationMaskBrush', () => {
             deleteAnnotation
         });
 
-        await finishBrush(mask, null, labels, updateAnnotation);
+        const isSaved = await finishBrush(mask, null, labels, updateAnnotation);
+
+        expect(isSaved).toBe(true);
 
         expect(createAnnotation).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -448,7 +450,9 @@ describe('useSegmentationMaskBrush', () => {
             requestLabel
         });
 
-        await finishBrush(mask, null, [], updateAnnotation);
+        const isSaved = await finishBrush(mask, null, [], updateAnnotation);
+
+        expect(isSaved).toBe(false);
 
         expect(toast.error).not.toHaveBeenCalled();
         expect(createAnnotation).not.toHaveBeenCalled();

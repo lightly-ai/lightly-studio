@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import SampleSegmentationMaskRect from './SampleSegmentationMaskRect/SampleSegmentationMaskRect.svelte';
 import { usePixelCanvases } from './mockPixelCanvas';
-import { drawPolygon } from './MaskPolygonDrawer/mockPolygonClicks';
+import { clickPolygonPoint, drawPolygon } from './MaskPolygonDrawer/mockPolygonClicks';
 
 const {
     mockAnnotationContext,
@@ -34,8 +34,9 @@ const {
 
     const sampleIds: string[] = [];
     const brushHookMock = vi.fn((params: { sampleId: string }) => ({
-        finishBrush: vi.fn<(mask: Uint8Array) => void | Promise<void>>(() => {
+        finishBrush: vi.fn<(mask: Uint8Array) => Promise<boolean>>(async () => {
             sampleIds.push(params.sampleId);
+            return true;
         })
     }));
 
@@ -207,8 +208,9 @@ interface SavedStroke {
 const recordSavedStrokes = (): SavedStroke[] => {
     const savedStrokes: SavedStroke[] = [];
     useSegmentationMaskBrushMock.mockImplementationOnce(() => ({
-        finishBrush: vi.fn((mask: Uint8Array) => {
+        finishBrush: vi.fn(async (mask: Uint8Array) => {
             savedStrokes.push({ mask, isDrawing: mockAnnotationContext.isDrawing });
+            return true;
         })
     }));
     return savedStrokes;
@@ -250,6 +252,8 @@ const renderWithMask = (brushShape: 'freehand' | 'polygon' = 'freehand') => {
 describe('SampleSegmentationMaskRect', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        // The brush hook runs only on a save, so a test without one leaves its mock queued.
+        useSegmentationMaskBrushMock.mockReset();
         isAnnotationLockedMock.mockReturnValue(false);
         mockAnnotationContext.annotationId = null;
         mockAnnotationContext.isDrawing = false;
@@ -554,10 +558,10 @@ describe('SampleSegmentationMaskRect', () => {
     });
 
     it('notifies pending state while finishBrush is in flight', async () => {
-        let resolveFinishBrush: (() => void) | undefined;
+        let resolveFinishBrush: ((isSaved: boolean) => void) | undefined;
         const finishBrush = vi.fn(
             () =>
-                new Promise<void>((resolve) => {
+                new Promise<boolean>((resolve) => {
                     resolveFinishBrush = resolve;
                 })
         );
@@ -586,7 +590,7 @@ describe('SampleSegmentationMaskRect', () => {
             isPending: true
         });
 
-        resolveFinishBrush?.();
+        resolveFinishBrush?.(true);
         await tick();
 
         expect(onFinishBrushPendingChange).toHaveBeenLastCalledWith({
@@ -685,5 +689,87 @@ describe('SampleSegmentationMaskRect', () => {
 
         expect(savedStrokes).toHaveLength(0);
         expect(isAnnotationLockedMock).toHaveBeenCalledWith('annotation-1');
+    });
+
+    describe('with an open polygon draft', () => {
+        const startDraft = (container: HTMLElement) => {
+            const rect = getDrawingRect(container);
+            (
+                [
+                    [2, 2],
+                    [6, 2],
+                    [6, 6]
+                ] as const
+            ).forEach((point) => clickPolygonPoint(rect, [...point]));
+        };
+
+        it('does not save when the mask gets locked', () => {
+            usePixelCanvases();
+            const savedStrokes = recordSavedStrokes();
+            const { container } = renderWithMask('polygon');
+            startDraft(container);
+            isAnnotationLockedMock.mockReturnValue(true);
+
+            fireEvent.keyDown(window, { key: 'Enter' });
+
+            expect(savedStrokes).toHaveLength(0);
+            expect(mockAnnotationContext.isDrawing).toBe(false);
+        });
+
+        it('does not save as a new mask when the mask is removed', async () => {
+            usePixelCanvases();
+            const savedStrokes = recordSavedStrokes();
+            const { container, props, rerender } = renderWithMask('polygon');
+            startDraft(container);
+
+            await rerender({ ...props, sample: { ...props.sample, annotations: [] } });
+            fireEvent.keyDown(window, { key: 'Enter' });
+
+            expect(savedStrokes).toHaveLength(0);
+            expect(mockAnnotationContext.isDrawing).toBe(false);
+        });
+    });
+
+    it('does not add a polygon to the next new mask when its class picker is cancelled', async () => {
+        usePixelCanvases();
+        const savedMasks: Uint8Array[] = [];
+        const saveResults = [false, true];
+        useSegmentationMaskBrushMock.mockImplementationOnce(() => ({
+            finishBrush: vi.fn(async (mask: Uint8Array) => {
+                savedMasks.push(mask);
+                return saveResults[savedMasks.length - 1];
+            })
+        }));
+        const { container } = render(SampleSegmentationMaskRect, {
+            props: {
+                ...baseProps,
+                brushShape: 'polygon',
+                sampleId: 'sample-1',
+                sample: { width: MASK_SIZE, height: MASK_SIZE, annotations: [] }
+            }
+        });
+        const rect = getDrawingRect(container);
+
+        drawPolygon(rect, [
+            [1, 1],
+            [3, 1],
+            [3, 3],
+            [1, 3]
+        ]);
+        // Lets the cancelled save finish before the next polygon.
+        await new Promise((resolve) => setTimeout(resolve));
+        drawPolygon(rect, [
+            [6, 6],
+            [9, 6],
+            [9, 9],
+            [6, 9]
+        ]);
+
+        expect(savedMasks).toHaveLength(2);
+        const firstPolygonPixel = pixelIndex({ x: 2, y: 2 });
+        const secondPolygonPixel = pixelIndex({ x: 7, y: 7 });
+        expect([savedMasks[1][firstPolygonPixel], savedMasks[1][secondPolygonPixel]]).toEqual([
+            0, 1
+        ]);
     });
 });
