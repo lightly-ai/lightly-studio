@@ -31,9 +31,6 @@ def create_result_tag(
     )
     if assigned is None:
         raise ValueError("The tag was removed or its name is already in use.")
-    if existing_tag_id is None:
-        return len(set(selected_sample_ids))
-    # An in-place save includes any memberships added since the preselection was read.
     return session.exec(
         select(func.count())
         .select_from(SampleTagLinkTable)

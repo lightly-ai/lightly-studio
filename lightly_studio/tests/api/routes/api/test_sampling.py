@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
@@ -166,6 +167,19 @@ def retained_selection(db_session: Session) -> _RetainedSelection:
         session=db_session, tag_id=tag.tag_id, sample_ids=retained
     )
     return _RetainedSelection(collection.collection_id, tag.tag_id, retained)
+
+
+def test_expected_size_with_invalid_tag_reports_uuid_error() -> None:
+    body = _sampling_request_data(
+        n_samples_to_select=1, sampling_result_tag_name="copy", preselected_tag_id=None
+    )
+    with pytest.raises(ValidationError) as error:
+        sampling_api.SamplingPreviewRequest.model_validate(
+            {**body, "preselected_tag_id": "invalid", "expected_preselected_count": 1}
+        )
+    assert [(item["loc"], item["type"]) for item in error.value.errors()] == [
+        (("preselected_tag_id",), "uuid_parsing")
+    ]
 
 
 @pytest.mark.parametrize("endpoint", ["sampling", "sampling/preview"])

@@ -54,7 +54,10 @@ class SamplingPreviewRequest(SamplingScope):
     @classmethod
     def validate_retained_count(cls, count: int | None, info: ValidationInfo) -> int | None:
         """Allow zero additions only for a nonempty, size-checked retained selection."""
-        if count is not None and info.data.get("preselected_tag_id") is None:
+        if "preselected_tag_id" not in info.data:
+            # Pydantic already reported a malformed tag ID.
+            return count
+        if count is not None and info.data["preselected_tag_id"] is None:
             raise ValueError("An expected retained count requires a preselected tag.")
         if info.data.get("n_samples_to_select") == 0 and not count:
             raise ValueError("Select at least one sample or retain a nonempty tag.")
@@ -115,7 +118,7 @@ def create_sampling(
     if needs_new_tag and request.sampling_result_tag_name == config.preselected_tag_name:
         raise ValueError("The result tag already exists. Choose a new name.")
     if request.n_samples_to_select == 0:
-        tag_resolver.create_result_tag(
+        n_samples_selected = tag_resolver.create_result_tag(
             session=session,
             collection_id=collection.collection_id,
             tag_name=request.sampling_result_tag_name,
@@ -123,7 +126,7 @@ def create_sampling(
             existing_tag_id=None,
         )
         return SamplingResponse(
-            n_samples_selected=len(inputs.preselected_sample_ids), n_samples_without_embedding=0
+            n_samples_selected=n_samples_selected, n_samples_without_embedding=0
         )
     sampling_metadata.compute_metadata(
         session=session, collection=collection, computations=request.metadata_computations
