@@ -1427,17 +1427,17 @@ def test_create_combination_sampling__unsupported_collection(
 @pytest.mark.parametrize(
     ("n_tagged", "scope", "expected_counts"),
     [
-        pytest.param(0, {}, {"available": 3, "outside_filter": 0}, id="empty-tag"),
+        pytest.param(0, {}, {"available": 3, "outside_filter": 0, "retained": 0}, id="empty-tag"),
         pytest.param(
             2,
             {"filter": {"filter_type": "image"}},
-            {"available": 1, "outside_filter": 0},
+            {"available": 1, "outside_filter": 0, "retained": 2},
             id="unfiltered",
         ),
         pytest.param(
             2,
             {"filter": {"filter_type": "image", "width": {"max": 320}}},
-            {"available": 0, "outside_filter": 1},
+            {"available": 0, "outside_filter": 1, "retained": 2},
             id="partially-matching-tag",
         ),
     ],
@@ -1493,8 +1493,10 @@ def test_count_sampling_preselection__other_collection(
 @pytest.mark.parametrize(
     ("tag_unembedded_image", "expected_counts"),
     [
-        pytest.param(False, {"available": 1, "outside_filter": 0}, id="empty-tag"),
-        pytest.param(True, {"available": 1, "outside_filter": 1}, id="unembedded-image-tagged"),
+        pytest.param(False, {"available": 1, "outside_filter": 0, "retained": 0}, id="empty-tag"),
+        pytest.param(
+            True, {"available": 1, "outside_filter": 1, "retained": 1}, id="unembedded-image-tagged"
+        ),
     ],
 )
 def test_count_sampling_preselection__similarity_search(

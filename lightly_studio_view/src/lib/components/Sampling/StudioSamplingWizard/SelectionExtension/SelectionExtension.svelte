@@ -9,7 +9,7 @@
         onchange: (id: string | null | undefined) => void;
     }
     let { extension, disabled, onchange }: Props = $props();
-    const { value, supported, availability, tagList, available, retry } = $derived(extension);
+    const { value, supported, availability, tagList, retry } = $derived(extension);
     const { tags, loadTags, isLoading, error } = $derived(tagList);
     const active = $derived(value !== undefined);
 </script>
@@ -46,8 +46,8 @@
             status={availability.status}
             available={availability.count}
         />
-        {#if availability.status === 'eligible' && available !== undefined}
-            {@const kept = available - availability.count}
+        {#if availability.status === 'eligible'}
+            {@const kept = availability.retained}
             <p class="text-sm">{kept} {kept === 1 ? 'image' : 'images'} kept.</p>
         {/if}
         {#if availability.status === 'error'}
