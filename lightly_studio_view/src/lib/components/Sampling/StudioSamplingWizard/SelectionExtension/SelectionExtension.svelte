@@ -9,29 +9,25 @@
         onchange: (id: string | null | undefined) => void;
     }
     let { extension, disabled, onchange }: Props = $props();
-    const { value, supported, availability, tagList, retry } = $derived(extension);
+    const { value, availability, tagList, retry } = $derived(extension);
     const { tags, loadTags, isLoading, error } = $derived(tagList);
     const active = $derived(value !== undefined);
 </script>
 
-{#if supported || active}
-    <label class="flex items-center gap-2 text-sm font-medium">
-        <input
-            type="checkbox"
-            checked={active}
-            {disabled}
-            onchange={(event) => {
-                const checked = event.currentTarget.checked;
-                onchange(checked ? null : undefined);
-                if (checked) void loadTags();
-            }}
-        />Extend an existing selection
-    </label>
-{/if}
+<label class="flex items-center gap-2 text-sm font-medium">
+    <input
+        type="checkbox"
+        checked={active}
+        {disabled}
+        onchange={(event) => {
+            const checked = event.currentTarget.checked;
+            onchange(checked ? null : undefined);
+            if (checked) void loadTags();
+        }}
+    />Extend an existing selection
+</label>
 {#if active}
-    {#if !supported}
-        <p class="text-sm">Extension is unavailable for near-duplicate removal.</p>
-    {:else if $isLoading}
+    {#if $isLoading}
         <p role="status">Loading selection tags…</p>
     {:else if $error}
         <p role="alert">Could not load the selection tags.</p>
@@ -48,7 +44,10 @@
         />
         {#if availability.status === 'eligible'}
             {@const kept = availability.retained}
-            <p class="text-sm">{kept} {kept === 1 ? 'image' : 'images'} kept.</p>
+            <div class="flex items-center justify-between">
+                <p class="text-sm">{kept} {kept === 1 ? 'image' : 'images'} kept.</p>
+                <Button variant="link" size="xs" onclick={retry} {disabled}>Refresh count</Button>
+            </div>
         {/if}
         {#if availability.status === 'error'}
             <Button variant="outline" onclick={retry} {disabled}>Retry</Button>
