@@ -8,10 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Combine strategies in the image sampling panel with **Advanced**. Adjust their strengths and preview the selection before saving it to a tag.
 - Python SDK: Find object-detection boxes with a zero or negative width or height, or outside the image, with `dataset.validate_annotations()`.
 - Python SDK: After `ls.connect()`, load existing group datasets with `GroupDataset.load_or_create` and get the component samples of a group sample with `group_sample["key"]`.
 - Python SDK: After `ls.connect()`, read the data type, the channel, and the frame of an MCAP dataset component with `get_component`.
 - Python SDK: After `ls.connect()`, load existing MCAP datasets with `McapDataset.load` and `McapDataset.load_or_create`.
+- Python SDK: After `ls.connect()`, read the metadata of each sample with `sample.metadata`.
 
 - Press Delete or Backspace on the annotation details page to delete the annotation in Edit mode. A confirmation opens first.
 - Edit polygons on the annotation details page: move, add, and delete vertices, and move and delete parts, as in the sample view.
@@ -32,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Python SDK: Indexing MCAP recordings skips a recording when a file with the same name is already in the dataset, even under another path.
+- The sampling menu now tells you when example tags or annotation sources are loading or could not load.
 - Semantic segmentation evaluation no longer fails on a sample with nothing to score. The sample gets no mIoU.
 - Evaluation with an IoU threshold of 0 no longer counts a prediction and a ground truth that do not overlap as a match.
 - Holding Escape on a polygon vertex or part now steps up one level only, instead of also deselecting the annotation.

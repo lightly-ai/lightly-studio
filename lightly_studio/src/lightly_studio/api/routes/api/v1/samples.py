@@ -1,4 +1,4 @@
-"""v1 routes to query samples, to get samples by ID, to get and set metadata and to sample."""
+"""v1 routes to query and get samples, to get and set metadata, to set fields and to sample."""
 
 from __future__ import annotations
 
@@ -21,14 +21,18 @@ from lightly_studio.models.compute_job import SamplingBody
 from lightly_studio.models.job import JobStartedView
 from lightly_studio.models.sample_query import (
     GroupComponentResponse,
+    MetadataBatchGetRequest,
+    MetadataBatchGetResponse,
     MetadataQueryBody,
+    MetadataRecord,
     MetadataUpdateRequest,
     SampleBatchGetRequest,
     SampleBatchGetResponse,
+    SampleFieldsUpdateRequest,
     SamplePage,
     SampleQueryRequest,
 )
-from lightly_studio.resolvers import metadata_resolver
+from lightly_studio.resolvers import metadata_resolver, sample_resolver
 from lightly_studio.services import metadata_query_service
 from lightly_studio.services.sample_services import sample_query_service, sample_records
 
@@ -85,6 +89,20 @@ def v1_read_group_component(
         raise NotFoundError(error.args[0]) from error
 
 
+@samples_router.post("/samples:batchGetMetadata", response_model=MetadataBatchGetResponse)
+def v1_batch_get_metadata(
+    session: SessionDep, request: MetadataBatchGetRequest
+) -> MetadataBatchGetResponse:
+    """Get the metadata of samples. A sample without a metadata row is not in the result."""
+    rows = metadata_resolver.get_by_sample_ids(session=session, sample_ids=request.sample_ids)
+    return MetadataBatchGetResponse(
+        metadata={
+            row.sample_id: MetadataRecord(data=row.data, metadata_schema=row.metadata_schema)
+            for row in rows
+        }
+    )
+
+
 @samples_router.post(
     "/samples:updateMetadata",
     status_code=HTTP_STATUS_NO_CONTENT,
@@ -100,6 +118,25 @@ def v1_update_metadata(session: SessionDep, request: MetadataUpdateRequest) -> N
         sample_metadata=[
             (sample.sample_id, sample.metadata.to_values()) for sample in request.samples
         ],
+    )
+
+
+@samples_router.post(
+    "/samples:updateFields",
+    status_code=HTTP_STATUS_NO_CONTENT,
+    dependencies=[Depends(authorization.require(action=Action.SAMPLE_UPDATE))],
+)
+def v1_update_sample_fields(session: SessionDep, request: SampleFieldsUpdateRequest) -> None:
+    """Set fields of samples of one sample type.
+
+    A field that the sample type cannot set, or a value that cannot be converted to the type of
+    its field, gives status 400. A sample ID that does not exist or that has a different sample
+    type changes nothing.
+    """
+    sample_resolver.update_fields(
+        session=session,
+        sample_type=request.sample_type,
+        sample_fields=[(sample.sample_id, sample.fields) for sample in request.samples],
     )
 
 

@@ -43,6 +43,7 @@ const {
     trackEvent: vi.fn()
 }));
 vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
+    getMetadataValueCounts: async () => ({ data: {} }),
     previewSampling,
     createSampling,
     countSamplingPreselection,

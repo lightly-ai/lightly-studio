@@ -297,3 +297,44 @@ test('balances images across all annotation sources', async ({ samplesPage, page
         })
     ]);
 });
+
+test('applies an advanced combination to a preview and saves its exact images', async ({
+    page,
+    samplesPage,
+    createdTags
+}) => {
+    await samplesPage.clickLabel(cocoDataset.labels.person.name);
+    await page.getByTestId('side-panel-tabs-sampling').click();
+    const panel = page.getByRole('region', { name: 'Sampling wizard' });
+    await panel.getByRole('spinbutton', { name: 'Number of images' }).fill('3');
+    await panel.getByRole('button', { name: 'Advanced' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Advanced sampling' });
+    await dialog.getByTestId('add-strategy-button').click();
+    await page.getByTestId('add-strategy-typicality').click();
+    await dialog.getByRole('spinbutton', { name: 'Strength' }).last().fill('0.5');
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+    const completed = page.waitForResponse('**/sampling/preview');
+    await panel.getByRole('button', { name: 'Preview', exact: true }).click();
+    const response = await completed;
+    expect(response.ok()).toBe(true);
+    const ids: string[] = await response.json();
+    expect(ids).toHaveLength(3);
+    const body = response.request().postDataJSON();
+    expect(body.strategies).toMatchObject([
+        { strategy_name: 'diversity', strength: 1 },
+        { strategy_name: 'weights', strength: 0.5 }
+    ]);
+    expect(body.metadata_computations).toEqual([
+        { kind: 'typicality', metadata_name: body.strategies[1].metadata_key }
+    ]);
+    await expect(panel.getByText('Save all 3 previewed images.')).toBeVisible();
+    const name = 'combined-' + randomUUID();
+    await panel.getByLabel('Result tag').fill(name);
+    await panel.getByRole('button', { name: 'Save tag' }).click();
+    await expect(panel.getByText(`Saved 3 images to ${name}.`)).toBeVisible();
+    const tag: TagView = await createdTags[0].json();
+    const url = createdTags[0].url().replace(/\/tags$/, '');
+    expect(
+        (await imageIds(page, url, { sample_filter: { tag_ids: [tag.tag_id] } })).sort()
+    ).toEqual(ids.sort());
+});

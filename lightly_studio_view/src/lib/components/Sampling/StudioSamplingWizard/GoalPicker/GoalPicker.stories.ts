@@ -22,3 +22,13 @@ export const Expanded: Story = {
         await expect(unavailable).toBeDisabled();
     }
 };
+
+export const Custom: Story = {
+    args: { goal: 'custom' },
+    play: async ({ canvas, userEvent }) => {
+        await userEvent.click(
+            canvas.getByRole('button', { name: /Change goal: Custom combination/ })
+        );
+        await expect(canvas.queryByRole('button', { pressed: true })).toBeNull();
+    }
+};

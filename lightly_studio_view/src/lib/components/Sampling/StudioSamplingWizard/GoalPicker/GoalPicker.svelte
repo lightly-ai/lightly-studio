@@ -5,7 +5,7 @@
     import { samplingGoals, type PanelGoal } from '../../samplingGoals';
 
     interface Props {
-        goal: PanelGoal;
+        goal: PanelGoal | 'custom';
         disabled: boolean;
         unavailable?: Partial<Record<PanelGoal, string>>;
         onchoose: (value: PanelGoal) => void;
@@ -14,7 +14,9 @@
     let expanded = $state(false);
     let trigger = $state<HTMLButtonElement | null>(null);
     const choicesId = $props.id();
-    const title = $derived(samplingGoals.find((option) => option.id === goal)?.title);
+    const title = $derived(
+        samplingGoals.find((option) => option.id === goal)?.title ?? 'Custom combination'
+    );
 
     function choose(value: PanelGoal) {
         if (value !== goal) onchoose(value);
