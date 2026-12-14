@@ -227,7 +227,7 @@ async function verifyRetainedOnlySave(panel: Locator, collectionUrl: string, kep
     }
 }
 
-for (const goal of ['diverse', 'deduplicate']) {
+for (const goal of ['diverse', 'deduplicate', 'similarity']) {
     test(`extends a tag and saves the exact ${goal} preview`, async ({
         samplesPage,
         page,
@@ -254,6 +254,12 @@ for (const goal of ['diverse', 'deduplicate']) {
             await panel.getByRole('spinbutton', { name: 'Maximum images to keep' }).fill('2');
             await panel.getByRole('spinbutton', { name: /minimum distance/i }).fill('0');
         } else {
+            if (goal === 'similarity') {
+                await panel.getByRole('button', { name: /Change goal/ }).click();
+                await panel.getByRole('button', { name: /^Find more like my examples/ }).click();
+                await panel.getByRole('button', { name: 'Example tag' }).click();
+                await page.getByRole('option', { name: source }).click();
+            }
             await panel.getByRole('spinbutton', { name: 'Additional images' }).fill('1');
         }
         const completed = page.waitForResponse('**/sampling/preview');

@@ -908,6 +908,63 @@ def test_create_combination_sampling__metadata_weighting_success_videos(
     assert result.samples[1].file_name == "video3.mp4"
 
 
+@pytest.mark.parametrize("preview", [True, False], ids=["preview", "direct-save"])
+def test_similarity_examples_eligible_in_preview_and_result(
+    test_client: TestClient, db_session: Session, preview: bool
+) -> None:
+    collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
+        session=db_session, n_samples=4, embedding_model_names=["model"]
+    )
+    kept, example, candidate, outside = image_resolver.get_sample_ids(
+        session=db_session, collection_id=collection_id
+    )
+    examples = helpers_resolvers.create_tag(
+        session=db_session, collection_id=collection_id, tag_name="examples"
+    )
+    retained = helpers_resolvers.create_tag(
+        session=db_session, collection_id=collection_id, tag_name="kept"
+    )
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=examples.tag_id, sample_ids=[kept, example, outside]
+    )
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=retained.tag_id, sample_ids=[kept]
+    )
+    eligible = [kept, example, candidate]
+    body = {
+        "n_samples_to_select": 2,
+        "preselected_tag_id": str(retained.tag_id),
+        "filter": {
+            "filter_type": "image",
+            "sample_filter": {"sample_ids": [str(i) for i in eligible]},
+        },
+        "strategies": [{"strategy_name": "weights", "metadata_key": "similarity-score"}],
+        "metadata_computations": [
+            {
+                "kind": "similarity",
+                "metadata_name": "similarity-score",
+                "query_tag_id": str(examples.tag_id),
+            }
+        ],
+    }
+    url = f"/api/collections/{collection_id}/sampling"
+    if preview:
+        response = test_client.post(f"{url}/preview", json=body)
+        assert response.status_code == 200, response.text
+        selected = [UUID(value) for value in response.json()]
+    else:
+        response = test_client.post(
+            url, json={**body, "sampling_result_tag_name": "result", "require_new_tag": True}
+        )
+        assert response.status_code == 200, response.text
+        result = tag_resolver.get_by_name(
+            session=db_session, collection_id=collection_id, tag_name="result"
+        )
+        assert result is not None
+        selected = tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=result.tag_id)
+    assert sorted(selected) == sorted(eligible)
+
+
 def test_create_combination_sampling__embedding_similarity_success(
     test_client: TestClient, db_session: Session
 ) -> None:
