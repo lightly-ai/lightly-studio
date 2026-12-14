@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 from uuid import UUID, uuid4
 
 import pytest
@@ -26,6 +27,7 @@ from lightly_studio.models.evaluation_run import EvaluationRunCreate, Evaluation
 from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricView
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.resolvers import (
+    annotation_collection_coverage_resolver,
     annotation_label_resolver,
     collection_resolver,
     evaluation_annotation_metric_resolver,
@@ -33,6 +35,7 @@ from lightly_studio.resolvers import (
     evaluation_run_resolver,
     evaluation_sample_metric_resolver,
 )
+from lightly_studio.utils import batching
 from tests.helpers_resolvers import (
     create_annotation,
     create_annotation_label,
@@ -692,6 +695,84 @@ def test_segmentation_evaluation(
     assert metric.sample_id == image.sample_id
     assert metric.metric_name == "miou"
     assert metric.value == pytest.approx(1.0)
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_segmentation_evaluation__skips_samples_with_nothing_to_score(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Scores only the sample with masks and warns once about the covered empty samples."""
+    # One sample per batch catches a warning that is logged inside the batch loop.
+    monkeypatch.setattr(batching, "batched", functools.partial(batching.batched, batch_size=1))
+    dataset = ImageDataset.create(name="test_dataset")
+    session = db_manager.persistent_session()
+    dog_label = create_annotation_label(
+        session=session, root_collection_id=dataset.collection_id, label_name="dog"
+    )
+    image_a = create_image(session=session, collection_id=dataset.collection_id, width=4, height=3)
+    empty_images = [
+        create_image(
+            session=session,
+            collection_id=dataset.collection_id,
+            file_path_abs=f"/path/to/empty_{index}.png",
+            width=4,
+            height=3,
+        )
+        for index in range(2)
+    ]
+    _create_gt_and_pred_collections(session=session, collection_id=dataset.collection_id)
+    mask_data = {
+        "x": 0,
+        "y": 0,
+        "width": 4,
+        "height": 3,
+        "segmentation_mask": [0, 4, 4, 4],
+    }
+    for collection_name in ("gt", "pred"):
+        create_annotation(
+            session=session,
+            collection_id=dataset.collection_id,
+            sample_id=image_a.sample_id,
+            annotation_label_id=dog_label.annotation_label_id,
+            annotation_type=AnnotationType.SEGMENTATION_MASK,
+            annotation_data=mask_data,
+            annotation_collection_name=collection_name,
+        )
+        annotation_collection_id = collection_resolver.get_or_create_child_collection(
+            session=session,
+            collection_id=dataset.collection_id,
+            sample_type=SampleType.ANNOTATION,
+            name=collection_name,
+        )
+        annotation_collection_coverage_resolver.add_many(
+            session=session,
+            annotation_collection_id=annotation_collection_id,
+            parent_sample_ids=[image.sample_id for image in empty_images],
+        )
+
+    with caplog.at_level("WARNING"):
+        result = dataset.evaluate().semantic_segmentation(
+            name="seg-run-1",
+            gt_annotation_source="gt",
+            pred_annotation_source="pred",
+        )
+
+    assert result.sample_count == 3
+    evaluation_runs = evaluation_run_resolver.get_all_by_dataset_id(
+        session=session, dataset_id=dataset.dataset_id
+    )
+    sample_metrics = evaluation_sample_metric_resolver.get_all_by_evaluation_run_id(
+        session=session, evaluation_run_id=evaluation_runs[0].id
+    )
+    assert [(metric.sample_id, metric.metric_name) for metric in sample_metrics] == [
+        (image_a.sample_id, "miou")
+    ]
+    warnings = [record for record in caplog.records if record.levelname == "WARNING"]
+    assert len(warnings) == 1
+    assert warnings[0].getMessage() == (
+        "Semantic segmentation evaluation skipped 2 samples with nothing to score."
+    )
 
 
 def test_segmentation_evaluation__raises_on_wrong_annotation_type(

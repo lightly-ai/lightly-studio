@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from uuid import UUID
 
@@ -18,6 +19,8 @@ from lightly_studio.models.image import ImageTable
 from lightly_studio.resolvers import evaluation_sample_metric_resolver, image_resolver
 from lightly_studio.utils import batching
 
+logger = logging.getLogger(__name__)
+
 _MIOU_METRIC_NAME = "miou"
 
 
@@ -30,9 +33,10 @@ def create_and_persist_semantic_segmentation_metrics_per_sample(
     For each selected sample, decodes GT and prediction segmentation masks at
     pixel level, computes per-annotation-class IoU, and writes ``miou``: mean IoU over all
     classes present in GT or predictions on that image, with equal weight per class.
+    A sample with no class mask in GT and predictions gets no metric.
 
     Raises:
-        ValueError: If a sample has no image dimensions or no class masks to score.
+        ValueError: If a sample has no image dimensions.
     """
     images = image_resolver.get_many_by_id(
         session=session,
@@ -40,6 +44,7 @@ def create_and_persist_semantic_segmentation_metrics_per_sample(
     )
     image_by_sample_id = {image.sample_id: image for image in images}
 
+    skipped_count = 0
     # Score a whole batch before persisting it, because each commit expires the loaded annotations
     for sample_id_batch in batching.batched(items=data.selected_sample_ids):
         metrics_to_persist: list[EvaluationSampleMetricCreate] = []
@@ -61,10 +66,8 @@ def create_and_persist_semantic_segmentation_metrics_per_sample(
             )
             class_ious = compute_class_ious(gt_masks=gt_masks, pred_masks=pred_masks)
             if not class_ious:
-                raise ValueError(
-                    f"Semantic segmentation evaluation expected at least one class mask "
-                    f"for sample {sample_id}, but none were found."
-                )
+                skipped_count += 1
+                continue
 
             metrics_to_persist.append(
                 _sample_metric_record(
@@ -77,6 +80,12 @@ def create_and_persist_semantic_segmentation_metrics_per_sample(
         evaluation_sample_metric_resolver.create_many(
             session=session,
             records=metrics_to_persist,
+        )
+
+    if skipped_count > 0:
+        logger.warning(
+            "Semantic segmentation evaluation skipped %d samples with nothing to score.",
+            skipped_count,
         )
 
 
