@@ -46,7 +46,7 @@
     }: Props = $props();
 </script>
 
-<AnnotationToolPopUp title="Find all instances">
+<AnnotationToolPopUp title="Find objects">
     <p class="text-xs text-muted-foreground">
         {#if instances.predictions.length > 0}
             Instances found: {instances.predictions.length}.
@@ -68,7 +68,6 @@
             {collectionId}
             value={annotationClass}
             onChange={onAnnotationClassChange}
-            label="Annotation class"
             className="h-8"
         />
         <SaveAsToggle {saveAs} {onSaveAsChange} />
