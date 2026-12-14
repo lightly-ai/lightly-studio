@@ -52,7 +52,6 @@ const setup = (initialPrompt = 'cars', blockedReason: string | null = null) => {
             collectionId: 'collection-1',
             sampleId: params.sampleId,
             prompt: params.prompt,
-            maxInstances: 8,
             saveAs: 'box',
             annotationClass: params.annotationClass,
             annotationSource: 'source',
@@ -90,8 +89,7 @@ describe('useFindInstances', () => {
                 collection_id: 'collection-1',
                 sample_id: 'sample-1',
                 text_prompt: 'cars',
-                boxes: [box],
-                max_instances: 8
+                boxes: [box]
             }
         });
         expect(instances.boxes).toEqual([box]);

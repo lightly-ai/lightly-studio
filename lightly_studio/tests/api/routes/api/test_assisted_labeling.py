@@ -271,13 +271,12 @@ def test_create_instances_annotation_preview(
             "collection_id": str(collection.collection_id),
             "sample_id": str(image.sample_id),
             "text_prompt": "dog",
-            "max_instances": 2,
         },
     )
 
     assert response.status_code == HTTP_STATUS_OK
     assert stub_provider.prompts == [
-        SegmentationPrompt(points=[], boxes=[], text="dog", max_masks=2)
+        SegmentationPrompt(points=[], boxes=[], text="dog", max_masks=128)
     ]
     predictions = response.json()["predictions"]
     assert [prediction["bbox"] for prediction in predictions] == [
@@ -334,25 +333,6 @@ def test_create_instances_annotation_preview__reports_usage(
     assert event.user_email == "ada@example.com"
     assert event.operation == "segment_instances"
     assert event.collection_id == collection.collection_id
-
-
-def test_create_instances_annotation_preview__too_many_instances(
-    db_session: Session, media_test_client: TestClient
-) -> None:
-    collection = create_collection(session=db_session)
-    image = create_image(session=db_session, collection_id=collection.collection_id)
-
-    response = media_test_client.post(
-        "/api/annotate/instances",
-        json={
-            "collection_id": str(collection.collection_id),
-            "sample_id": str(image.sample_id),
-            "text_prompt": "dog",
-            "max_instances": 33,
-        },
-    )
-
-    assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
 
 
 def test_create_instances_annotation_preview__provider_error(

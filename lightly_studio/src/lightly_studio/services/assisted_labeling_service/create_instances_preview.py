@@ -17,8 +17,9 @@ from lightly_studio.services.assisted_labeling_service import (
     to_annotation_preview,
 )
 
-# One mask selects the single-object mode of the provider, which merges all boxes into one object
-_MIN_MULTI_INSTANCE_MASKS = 2
+# The provider returns its detections up to this cap. More than one mask also keeps the boxes
+# as separate examples.
+_MAX_MASKS = 128
 
 
 def create_instances_preview(
@@ -28,8 +29,6 @@ def create_instances_preview(
     user_email: str | None,
 ) -> InstancesAnnotationResponse:
     """Returns the previews of all matching instances sorted by score. Saves nothing.
-
-    The number of instances is limited by `request.max_instances`.
 
     Args:
         provider: The provider to call.
@@ -47,7 +46,7 @@ def create_instances_preview(
             boxes=request.boxes, width=image.width, height=image.height
         ),
         text=request.text_prompt,
-        max_masks=max(request.max_instances, _MIN_MULTI_INSTANCE_MASKS),
+        max_masks=_MAX_MASKS,
     )
     predictions = run_provider.segment(
         provider=provider,
@@ -60,5 +59,4 @@ def create_instances_preview(
     previews = to_annotation_preview.to_sorted_annotation_previews(
         predictions=predictions, width=image.width, height=image.height
     )
-    # `max_masks` can be larger than `max_instances`
-    return InstancesAnnotationResponse(predictions=previews[: request.max_instances])
+    return InstancesAnnotationResponse(predictions=previews)

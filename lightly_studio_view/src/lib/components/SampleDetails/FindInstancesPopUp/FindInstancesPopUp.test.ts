@@ -25,8 +25,6 @@ const defaultProps = {
     collectionId: 'collection-1',
     prompt: '',
     onPromptChange: vi.fn(),
-    maxInstances: 16,
-    onMaxInstancesChange: vi.fn(),
     annotationClass: null,
     onAnnotationClassChange: vi.fn(),
     saveAs: 'mask' as const,

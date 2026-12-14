@@ -28,12 +28,12 @@ def test_create_instances_preview__text() -> None:
         user_email=None,
         provider=provider,
         image=image,
-        request=_request(image=image, text_prompt="dog", max_instances=2),
+        request=_request(image=image, text_prompt="dog"),
     )
 
     (prompt,) = provider.prompts
     assert prompt.text == "dog"
-    assert prompt.max_masks == 2
+    assert prompt.max_masks == 128
     assert prompt.points == []
     assert prompt.boxes == []
     assert [prediction.bbox for prediction in response.predictions] == [
@@ -55,7 +55,6 @@ def test_create_instances_preview__boxes() -> None:
             image=image,
             text_prompt="dog",
             boxes=[AnnotationBox(x=0.1, y=0.2, width=0.4, height=0.6)],
-            max_instances=10,
         ),
     )
 
@@ -63,56 +62,7 @@ def test_create_instances_preview__boxes() -> None:
     assert prompt.boxes == [BoxPrompt(x_min=10, y_min=10, x_max=50, y_max=40)]
     assert prompt.text == "dog"
     assert prompt.points == []
-    assert prompt.max_masks == 10
-
-
-def test_create_instances_preview__max_instances() -> None:
-    provider = StubProvider(
-        predictions=[
-            _prediction(x=0, score=0.9),
-            _prediction(x=1, score=0.8),
-            _prediction(x=2, score=0.7),
-        ]
-    )
-    image = helpers.make_image(width=4, height=2)
-
-    response = assisted_labeling_service.create_instances_preview(
-        user_email=None,
-        provider=provider,
-        image=image,
-        request=_request(image=image, text_prompt="dog", max_instances=2),
-    )
-
-    assert [prediction.score for prediction in response.predictions] == [0.9, 0.8]
-
-
-def test_create_instances_preview__single_instance() -> None:
-    provider = StubProvider(
-        predictions=[
-            _prediction(x=0, score=0.8),
-            _prediction(x=1, score=0.9),
-        ]
-    )
-    image = helpers.make_image(width=4, height=2)
-
-    response = assisted_labeling_service.create_instances_preview(
-        user_email=None,
-        provider=provider,
-        image=image,
-        request=_request(
-            image=image,
-            text_prompt="dog",
-            boxes=[
-                AnnotationBox(x=0.0, y=0.0, width=0.25, height=0.5),
-                AnnotationBox(x=0.25, y=0.0, width=0.25, height=0.5),
-            ],
-            max_instances=1,
-        ),
-    )
-
-    (prompt,) = provider.prompts
-    assert prompt.max_masks == 2
-    assert [prediction.score for prediction in response.predictions] == [0.9]
+    assert prompt.max_masks == 128
 
 
 def _prediction(x: int, score: float) -> Prediction:
@@ -126,12 +76,10 @@ def _request(
     image: ProviderImage,
     text_prompt: str,
     boxes: list[AnnotationBox] | None = None,
-    max_instances: int = 16,
 ) -> InstancesAnnotationRequest:
     return InstancesAnnotationRequest(
         collection_id=uuid.uuid4(),
         sample_id=image.sample_id,
         text_prompt=text_prompt,
         boxes=boxes,
-        max_instances=max_instances,
     )
