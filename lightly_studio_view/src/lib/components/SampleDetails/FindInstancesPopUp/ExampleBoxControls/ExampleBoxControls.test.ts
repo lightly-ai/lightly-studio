@@ -19,7 +19,7 @@ describe('ExampleBoxControls', () => {
             props: { ...defaultProps, onDrawBoxChange }
         });
 
-        expect(screen.getByText('Optional. Box one object to find more like it.')).toBeVisible();
+        expect(screen.getByText('Optional. Box one object to find more.')).toBeVisible();
         await fireEvent.click(screen.getByRole('button', { name: 'Add example box' }));
         expect(onDrawBoxChange).toHaveBeenCalledWith(true);
 

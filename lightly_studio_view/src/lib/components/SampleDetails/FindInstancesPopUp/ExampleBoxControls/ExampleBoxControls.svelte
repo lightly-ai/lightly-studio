@@ -49,9 +49,7 @@
         >
             <Plus class="size-3.5" /> Add example box
         </Button>
-        <p class="px-1.5 text-xs text-muted-foreground">
-            Optional. Box one object to find more like it.
-        </p>
+        <p class="px-1.5 text-xs text-muted-foreground">Optional. Box one object to find more.</p>
     </div>
 {/if}
 
