@@ -8,6 +8,7 @@ import pytest
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.change_log.action_type import AnnotationAction
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
     AnnotationType,
@@ -262,6 +263,7 @@ def test_create_annotation__rejects_temporal_span_on_image(
     collection: CollectionTable,
     samples: list[ImageTable],
     annotation_labels: list[AnnotationLabelTable],
+    list_recorder: ListRecorder,
 ) -> None:
     annotation = AnnotationCreateParams(
         annotation_label_id=annotation_labels[0].annotation_label_id,
@@ -273,6 +275,8 @@ def test_create_annotation__rejects_temporal_span_on_image(
     )
     with pytest.raises(ValueError, match="require a video parent"):
         create_annotation(session=db_session, annotation=annotation)
+
+    assert list_recorder.calls == []
 
 
 def test_create_annotation__marks_evaluation_run_stale(db_session: Session) -> None:
@@ -568,6 +572,6 @@ def test_create_annotation__records_create(
     )
 
     [block] = list_recorder.calls
-    assert block.action_type == "annotation.create"
+    assert block.action_type == AnnotationAction.CREATE
     assert block.annotation_ids == []
     assert block.created_ids == {annotation.sample_id}

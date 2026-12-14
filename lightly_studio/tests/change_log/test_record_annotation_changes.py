@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import contextvars
-from collections.abc import Iterator
 from uuid import UUID
 
 import pytest
@@ -9,20 +8,11 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.change_log import recorder
-from lightly_studio.change_log.action_context import ActionContext, ChangeSource
 from tests.change_log.helpers import ListRecorder
 
 _ACTION_TYPE = "annotation.update_geometry"
 _UPDATED_ID = UUID("00000000-0000-0000-0000-000000000001")
 _CREATED_ID = UUID("00000000-0000-0000-0000-000000000002")
-
-
-@pytest.fixture
-def list_recorder() -> Iterator[ListRecorder]:
-    list_recorder = ListRecorder()
-    context = ActionContext(source=ChangeSource.UI, actor_user_id=None, recorder=list_recorder)
-    with context.activate():
-        yield list_recorder
 
 
 def test_record_annotation_changes(list_recorder: ListRecorder, mocker: MockerFixture) -> None:

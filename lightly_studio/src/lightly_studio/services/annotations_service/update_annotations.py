@@ -7,25 +7,13 @@ from uuid import UUID
 from sqlmodel import Session
 
 from lightly_studio.change_log import recorder
+from lightly_studio.change_log.action_type import AnnotationAction
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
 )
 from lightly_studio.resolvers import annotation_resolver
 from lightly_studio.services import annotations_service
 from lightly_studio.services.annotations_service.update_annotation import AnnotationUpdate
-
-_UPDATE = "annotation.update"
-_UPDATE_GEOMETRY = "annotation.update_geometry"
-_UPDATE_TEMPORAL_SPAN = "annotation.update_temporal_span"
-_ACTION_TYPE_OF_FIELD = {
-    "label_name": "annotation.update_label",
-    "bounding_box": _UPDATE_GEOMETRY,
-    "segmentation_mask": _UPDATE_GEOMETRY,
-    "polygons": _UPDATE_GEOMETRY,
-    "cuboid_3d": _UPDATE_GEOMETRY,
-    "start_time_s": _UPDATE_TEMPORAL_SPAN,
-    "end_time_s": _UPDATE_TEMPORAL_SPAN,
-}
 
 
 def update_annotations(
@@ -39,15 +27,20 @@ def update_annotations(
     in the same track are provided, the last update in the list determines the final label
     for all annotations in that track.
 
+    The updates are one action of the change log, and the function commits them.
+
     Args:
         session: Database session for executing the operation.
         annotation_updates: List of objects containing updates for the annotations.
 
-    The updates are one action of the change log, and the function commits them.
-
     Returns:
         List of updated annotations.
+
+    Raises:
+        RuntimeError: If no entry point set the action context of the change log.
     """
+    if not annotation_updates:
+        return []
     with recorder.record_annotation_changes(
         session=session,
         action_type=_get_action_type(annotation_updates=annotation_updates),
@@ -89,27 +82,59 @@ def _update_annotations(session: Session, annotation_updates: list[AnnotationUpd
         )
 
 
-def _get_action_type(annotation_updates: list[AnnotationUpdate]) -> str:
-    action_types = {
-        action_type
+def _get_action_type(annotation_updates: list[AnnotationUpdate]) -> AnnotationAction:
+    actions = {
+        action
         for annotation_update in annotation_updates
-        for field_name, action_type in _ACTION_TYPE_OF_FIELD.items()
-        if getattr(annotation_update, field_name) is not None
+        for action in _get_actions(annotation_update=annotation_update)
     }
-    return action_types.pop() if len(action_types) == 1 else _UPDATE
+    return actions.pop() if len(actions) == 1 else AnnotationAction.UPDATE
+
+
+def _get_actions(annotation_update: AnnotationUpdate) -> set[AnnotationAction]:
+    actions: set[AnnotationAction] = set()
+    if annotation_update.label_name is not None:
+        actions.add(AnnotationAction.UPDATE_LABEL)
+    geometry = (
+        annotation_update.bounding_box,
+        annotation_update.segmentation_mask,
+        annotation_update.polygons,
+        annotation_update.cuboid_3d,
+    )
+    if any(field is not None for field in geometry):
+        actions.add(AnnotationAction.UPDATE_GEOMETRY)
+    if annotation_update.start_time_s is not None or annotation_update.end_time_s is not None:
+        actions.add(AnnotationAction.UPDATE_TEMPORAL_SPAN)
+    if annotation_update.update_object_track:
+        actions.add(AnnotationAction.UPDATE_TRACK)
+    return actions
 
 
 def _get_changed_annotation_ids(
     session: Session, annotation_updates: list[AnnotationUpdate]
 ) -> list[UUID]:
-    # A new label goes to all annotations of the track, see `update_annotations`.
-    relabeled_ids = [
-        annotation_update.annotation_id
+    # A new label goes to all annotations of the track, see `update_annotations`. That is the
+    # track before the update, or the track that the update moves the annotation to.
+    relabels = [
+        annotation_update
         for annotation_update in annotation_updates
         if annotation_update.label_name is not None
     ]
-    ids_in_same_tracks = annotation_resolver.get_ids_in_same_tracks(
-        session=session, annotation_ids=relabeled_ids
+    ids_in_old_tracks = annotation_resolver.get_ids_in_same_tracks(
+        session=session,
+        annotation_ids=[annotation_update.annotation_id for annotation_update in relabels],
     )
+    new_track_ids = {
+        annotation_update.object_track_id
+        for annotation_update in relabels
+        if annotation_update.update_object_track and annotation_update.object_track_id is not None
+    }
+    ids_in_new_tracks = [
+        annotation.sample_id
+        for object_track_id in new_track_ids
+        for annotation in annotation_resolver.get_all_by_object_track_id(
+            session=session, object_track_id=object_track_id
+        )
+    ]
     updated_ids = [annotation_update.annotation_id for annotation_update in annotation_updates]
-    return list(dict.fromkeys([*updated_ids, *ids_in_same_tracks]))
+    return list(dict.fromkeys([*updated_ids, *ids_in_old_tracks, *ids_in_new_tracks]))

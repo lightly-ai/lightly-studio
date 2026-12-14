@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from sqlmodel import Session
 
 from lightly_studio.change_log import recorder
+from lightly_studio.change_log.action_type import AnnotationAction
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
     AnnotationCreate,
@@ -22,8 +23,6 @@ from lightly_studio.resolvers import (
     object_track_resolver,
 )
 from lightly_studio.services import annotations_service, object_track_service
-
-_CREATE = "annotation.create"
 
 
 class AnnotationCreateParams(BaseModel):
@@ -66,15 +65,22 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
         session: Database session for executing the operation.
         annotation: Annotation data to create.
 
+    The new annotation is one action of the change log, and the function commits it.
+
     Returns:
         The retrieved annotation.
+
+    Raises:
+        RuntimeError: If no entry point set the action context of the change log.
     """
     try:
         annotation_data = annotation.model_dump(exclude={"create_new_track"})
         annotation_data["object_track_id"] = _resolve_object_track_id(
             session=session, annotation=annotation
         )
-        with recorder.record_annotation_changes(session=session, action_type=_CREATE) as created:
+        with recorder.record_annotation_changes(
+            session=session, action_type=AnnotationAction.CREATE
+        ) as created:
             new_annotation_ids = annotations_service.create_annotations(
                 session=session,
                 parent_collection_id=annotation.collection_id,
