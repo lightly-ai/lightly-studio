@@ -1,0 +1,21 @@
+import { render, screen } from '@testing-library/svelte';
+import { describe, expect, it } from 'vitest';
+import ExampleBox from './ExampleBox.svelte';
+
+describe('ExampleBox', () => {
+    it('shows the number of the box above its top-left corner', () => {
+        render(ExampleBox, {
+            props: {
+                box: { x: 0.5, y: 0.5, width: 0.25, height: 0.25 },
+                image: { width: 200, height: 100 },
+                number: 2,
+                scale: 2
+            }
+        });
+
+        const tag = screen.getByTestId('example-box-tag');
+        expect(tag).toHaveTextContent('2');
+        // 18 screen pixels at scale 2 are 9 image pixels above y = 50
+        expect(tag).toHaveAttribute('transform', 'translate(100 41) scale(0.5)');
+    });
+});

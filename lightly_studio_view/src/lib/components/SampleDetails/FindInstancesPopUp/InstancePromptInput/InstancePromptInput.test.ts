@@ -7,7 +7,11 @@ type Instances = ComponentProps<typeof InstancePromptInput>['instances'];
 
 const makeInstances = (canGenerate: boolean) => ({
     canGenerate,
+    predictions: [],
+    boxes: [],
     isGenerating: false,
+    isSaving: false,
+    clearBoxes: vi.fn(),
     generate: vi.fn()
 });
 
@@ -30,7 +34,7 @@ describe('InstancePromptInput', () => {
     it('finds instances on Enter but not while an input method composes', async () => {
         const instances = makeInstances(true);
         renderInput(instances);
-        const input = screen.getByLabelText('Instance prompt');
+        const input = screen.getByLabelText('What do you want to find?');
 
         await fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
         await fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
@@ -44,8 +48,10 @@ describe('InstancePromptInput', () => {
         const instances = makeInstances(false);
         renderInput(instances);
 
-        await fireEvent.keyDown(screen.getByLabelText('Instance prompt'), { key: 'Enter' });
+        await fireEvent.keyDown(screen.getByLabelText('What do you want to find?'), {
+            key: 'Enter'
+        });
         expect(instances.generate).not.toHaveBeenCalled();
-        expect(screen.getByRole('button', { name: 'Find instances' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Find' })).toBeDisabled();
     });
 });

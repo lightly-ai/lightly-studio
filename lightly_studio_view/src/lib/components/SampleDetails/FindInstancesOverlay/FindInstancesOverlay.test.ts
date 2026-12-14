@@ -77,6 +77,17 @@ describe('FindInstancesOverlay', () => {
         expect(onDrawEnd).toHaveBeenCalledOnce();
     });
 
+    it('numbers the drawn boxes in their order', () => {
+        mocks.instances.boxes = [
+            { x: 0.1, y: 0.1, width: 0.2, height: 0.2 },
+            { x: 0.5, y: 0.5, width: 0.2, height: 0.2 }
+        ];
+        render(FindInstancesOverlay, { props: { ...defaultProps, isDrawingBox: false } });
+
+        const tags = screen.getAllByTestId('example-box-tag');
+        expect(tags.map((tag) => tag.textContent?.trim())).toEqual(['1', '2']);
+    });
+
     it('ends the drawing when the pointer is cancelled', async () => {
         const onDrawEnd = vi.fn();
         const { container } = render(FindInstancesOverlay, {

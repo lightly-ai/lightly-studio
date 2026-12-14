@@ -119,13 +119,38 @@ describe('useFindInstances', () => {
         expect(instances.boxes).toEqual([box]);
     });
 
-    it('keeps the results when a box is drawn', async () => {
+    it('clears stale results when a box is drawn', async () => {
         const { instances } = setup();
         await generateResults(instances);
 
         instances.addBox({ x: 0.1, y: 0.1, width: 0.2, height: 0.2 });
 
-        expect(instances.predictions).toEqual([first, second]);
+        expect(instances.predictions).toEqual([]);
+    });
+
+    it('removes one box and clears stale results', async () => {
+        const { instances } = setup();
+        const firstBox = { x: 0.1, y: 0.1, width: 0.2, height: 0.2 };
+        const secondBox = { x: 0.5, y: 0.5, width: 0.2, height: 0.2 };
+        instances.addBox(firstBox);
+        instances.addBox(secondBox);
+        await generateResults(instances);
+
+        instances.removeBox(instances.boxes[0]);
+
+        expect(instances.boxes).toEqual([secondBox]);
+        expect(instances.predictions).toEqual([]);
+    });
+
+    it('clears all boxes and stale results', async () => {
+        const { instances } = setup();
+        instances.addBox({ x: 0.1, y: 0.1, width: 0.2, height: 0.2 });
+        await generateResults(instances);
+
+        instances.clearBoxes();
+
+        expect(instances.boxes).toEqual([]);
+        expect(instances.predictions).toEqual([]);
     });
 
     it('drops a response that arrives after a box is drawn', async () => {
