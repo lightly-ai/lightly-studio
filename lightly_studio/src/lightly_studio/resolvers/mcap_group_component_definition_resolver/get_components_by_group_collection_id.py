@@ -1,4 +1,4 @@
-"""Implementation of get_named_data_types_by_group_collection_id for MCAP definitions."""
+"""Implementation of get_components_by_group_collection_id for MCAP definitions."""
 
 from __future__ import annotations
 
@@ -9,28 +9,28 @@ from sqlmodel import Session, col, select
 from lightly_studio.models.collection import CollectionTable
 from lightly_studio.models.group_component_definition import GroupComponentDefinitionTable
 from lightly_studio.models.mcap_group_component_definition import (
-    McapDataType,
+    McapComponentView,
     McapGroupComponentDefinitionTable,
 )
 
 
-def get_named_data_types_by_group_collection_id(
+def get_components_by_group_collection_id(
     session: Session, group_collection_id: UUID
-) -> list[tuple[str, McapDataType]]:
-    """Return the name and the MCAP data type of every slot of a GROUP collection.
+) -> list[McapComponentView]:
+    """Return the name and the MCAP definition of every slot of a GROUP collection.
 
     Args:
         session: The database session.
         group_collection_id: The ID of the GROUP collection holding the slots.
 
     Returns:
-        The slots as ``(name, mcap_data_type)`` pairs, ordered by their index. Children
-        without an MCAP row, e.g. classic IMAGE/VIDEO slots, are omitted.
+        The slots, ordered by their index. Children without an MCAP row, e.g. classic
+        IMAGE/VIDEO slots, are omitted.
     """
     statement = (
         select(
             GroupComponentDefinitionTable.group_component_name,
-            McapGroupComponentDefinitionTable.mcap_data_type,
+            McapGroupComponentDefinitionTable,
         )
         .join(
             McapGroupComponentDefinitionTable,
@@ -45,6 +45,12 @@ def get_named_data_types_by_group_collection_id(
         .order_by(col(GroupComponentDefinitionTable.group_component_index))
     )
     return [
-        (group_component_name, McapDataType(mcap_data_type))
-        for group_component_name, mcap_data_type in session.exec(statement).all()
+        McapComponentView(
+            name=name,
+            collection_id=definition.collection_id,
+            mcap_data_type=definition.mcap_data_type,
+            channel_id=definition.channel_id,
+            frame_id=definition.frame_id,
+        )
+        for name, definition in session.exec(statement).all()
     ]

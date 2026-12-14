@@ -17,6 +17,7 @@ from lightly_studio.models.sample_query import (
 )
 from lightly_studio.models.video import VideoFrameTable
 from lightly_studio.resolvers import (
+    collection_resolver,
     group_resolver,
     metadata_resolver,
     sample_resolver,
@@ -59,6 +60,49 @@ def test_get_records(db_session: Session) -> None:
         if isinstance(record, VideoFrameSampleRecord)
     ]
     assert video_paths == ["/b.mp4", "/a.mp4"]
+
+
+def test_get_group_component(db_session: Session) -> None:
+    group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+    components = collection_resolver.create_group_components(
+        session=db_session,
+        parent_collection_id=group.collection_id,
+        components=[("front", SampleType.IMAGE), ("back", SampleType.VIDEO)],
+    )
+    image = create_image(session=db_session, collection_id=components["front"].collection_id)
+    [group_id] = group_resolver.create_many(
+        session=db_session, collection_id=group.collection_id, groups=[{image.sample_id}]
+    )
+
+    front = sample_records.get_group_component(
+        session=db_session, group_sample_id=group_id, key="front"
+    )
+    back = sample_records.get_group_component(
+        session=db_session, group_sample_id=group_id, key="back"
+    )
+
+    assert front.sample_type == SampleType.IMAGE
+    assert isinstance(front.sample, ImageSampleRecord)
+    assert front.sample.sample_id == image.sample_id
+    assert (back.sample_type, back.sample) == (SampleType.VIDEO, None)
+
+
+def test_get_group_component__empty_type_without_records(db_session: Session) -> None:
+    group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+    collection_resolver.create_group_components(
+        session=db_session,
+        parent_collection_id=group.collection_id,
+        components=[("scene", SampleType.SEQUENCE)],
+    )
+    [group_id] = group_resolver.create_many(
+        session=db_session, collection_id=group.collection_id, groups=[set()]
+    )
+
+    scene = sample_records.get_group_component(
+        session=db_session, group_sample_id=group_id, key="scene"
+    )
+
+    assert (scene.sample_type, scene.sample) == (SampleType.SEQUENCE, None)
 
 
 def test_to_records__image(db_session: Session) -> None:

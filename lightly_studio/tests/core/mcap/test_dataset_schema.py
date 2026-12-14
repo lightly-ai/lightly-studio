@@ -34,9 +34,12 @@ def test_create_components(persistent_session: Session) -> None:
         components=COMPONENTS,
     )
 
-    assert mcap_group_component_definition_resolver.get_named_data_types_by_group_collection_id(
+    created = mcap_group_component_definition_resolver.get_components_by_group_collection_id(
         session=persistent_session, group_collection_id=group_collection.collection_id
-    ) == [(component.name, component.mcap_data_type) for component in COMPONENTS]
+    )
+    assert [(component.name, component.mcap_data_type) for component in created] == [
+        (component.name, component.mcap_data_type) for component in COMPONENTS
+    ]
 
 
 def test_create_components__duplicate_name(persistent_session: Session) -> None:
