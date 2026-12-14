@@ -133,6 +133,58 @@ def test_create_combination_sampling__preselected_tag(
     assert set(sample_ids[:2]).issubset(result_ids)
 
 
+@pytest.mark.parametrize("endpoint", ["sampling", "sampling/preview"])
+def test_retained_only_sampling(
+    test_client: TestClient, db_session: Session, endpoint: str
+) -> None:
+    collection = helpers_resolvers.create_collection(session=db_session)
+    images = helpers_resolvers.create_images(
+        db_session=db_session,
+        collection_id=collection.collection_id,
+        images=[ImageStub(path="a.jpg"), ImageStub(path="b.jpg"), ImageStub(path="c.jpg")],
+    )
+    retained = [image.sample_id for image in images[:2]]
+    tag = helpers_resolvers.create_tag(
+        session=db_session, collection_id=collection.collection_id, tag_name="kept"
+    )
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=tag.tag_id, sample_ids=retained
+    )
+    url = f"/api/collections/{collection.collection_id}/{endpoint}"
+    request = _sampling_request_data(
+        n_samples_to_select=0, sampling_result_tag_name="copy", preselected_tag_id=tag.tag_id
+    )
+    assert test_client.post(url, json=request).status_code == 422
+    body = {**request, "expected_preselected_count": 2, "require_new_tag": True}
+    mismatch = test_client.post(url, json={**body, "expected_preselected_count": 1})
+    assert mismatch.status_code == 400
+    assert "changed" in mismatch.json()["error"]
+    changed = test_client.post(
+        url, json={**body, "n_samples_to_select": 1, "expected_preselected_count": 1}
+    )
+    assert changed.status_code == 400
+    assert "changed" in changed.json()["error"]
+    outside = {"filter_type": "image", "sample_filter": {"sample_ids": [str(retained[0])]}}
+    assert test_client.post(url, json={**body, "filter": outside}).status_code == 400
+    response = test_client.post(url, json=body)
+    assert response.status_code == 200, response.text
+    if endpoint == "sampling/preview":
+        assert sorted(response.json()) == sorted(str(sample_id) for sample_id in retained)
+    else:
+        assert response.json() == {"n_samples_selected": 2, "n_samples_without_embedding": 0}
+        saved = tag_resolver.get_by_name(
+            session=db_session, collection_id=collection.collection_id, tag_name="copy"
+        )
+        assert saved is not None
+        assert set(
+            tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=saved.tag_id)
+        ) == set(retained)
+        assert test_client.post(url, json=body).status_code == 400
+    assert set(tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=tag.tag_id)) == set(
+        retained
+    )
+
+
 def test_create_sampling__replacement_tag_after_api_validation(
     test_client: TestClient, db_session: Session, mocker: MockerFixture
 ) -> None:

@@ -10,21 +10,22 @@ from sqlmodel import Session
 from lightly_studio.resolvers import tag_resolver
 
 
-def validate_preselection(
+def validate_preselection(  # noqa: PLR0913
     session: Session,
     collection_id: UUID,
     preselected_tag_id: UUID | None,
     input_sample_ids: Sequence[UUID],
     n_samples_to_select: int,
-) -> str | None:
-    """Validate preselection and return its sample tag name."""
+    expected_preselected_count: int | None = None,
+) -> tuple[str | None, list[UUID]]:
+    """Validate preselection and return the tag name and scoped sample IDs."""
     if preselected_tag_id is None:
         _validate_candidate_count(
             n_candidates=len(input_sample_ids),
             n_samples_to_select=n_samples_to_select,
             has_preselection=False,
         )
-        return None
+        return None, []
 
     tag = tag_resolver.get_by_id(session=session, tag_id=preselected_tag_id)
     if tag is None or tag.collection_id != collection_id:
@@ -35,12 +36,17 @@ def validate_preselection(
     )
     if not set(preselected_sample_ids).issubset(input_sample_ids):
         raise ValueError("All samples in the preselected tag must match the current filters.")
+    if (
+        expected_preselected_count is not None
+        and len(preselected_sample_ids) != expected_preselected_count
+    ):
+        raise ValueError("The retained selection changed. Refresh its count and try again.")
     _validate_candidate_count(
         n_candidates=len(input_sample_ids) - len(preselected_sample_ids),
         n_samples_to_select=n_samples_to_select,
         has_preselection=True,
     )
-    return tag.name
+    return tag.name, preselected_sample_ids
 
 
 def _validate_candidate_count(

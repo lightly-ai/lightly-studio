@@ -242,12 +242,13 @@ def _get_class_balancing_data(  # noqa: C901
     return class_distributions, target_values
 
 
-def sampling_via_database(
+def sampling_via_database(  # noqa: PLR0913
     session: Session,
     config: SamplingConfig,
     input_sample_ids: list[UUID],
     required_embedding_model_names: Sequence[str | None] = (),
     preselected_tag_id: UUID | None = None,
+    preselected_sample_ids: list[UUID] | None = None,
 ) -> SamplingResult:
     """Run sampling using the provided candidate sample ids.
 
@@ -268,6 +269,7 @@ def sampling_via_database(
         session: Database session used to resolve and store sampling data.
         config: Sampling configuration.
         input_sample_ids: Candidate sample IDs.
+        preselected_sample_ids: Membership snapshot validated against the requested cap.
         preselected_tag_id: Tag ID already validated by the API, when available.
         required_embedding_model_names: Embedding models that the strategies read
             indirectly, for example through precomputed metadata. ``None`` stands for
@@ -283,9 +285,10 @@ def sampling_via_database(
             input sample lacks an embedding of a needed model, or if the result tag
             name is taken by a tag other than the preselected one.
     """
-    preselected_tag_id, preselected_sample_ids = _get_preselection(
-        session=session, config=config, preselected_tag_id=preselected_tag_id
-    )
+    if preselected_sample_ids is None:
+        preselected_tag_id, preselected_sample_ids = _get_preselection(
+            session=session, config=config, preselected_tag_id=preselected_tag_id
+        )
     existing_tag_id = _get_result_tag_id(
         session=session, config=config, preselected_tag_id=preselected_tag_id
     )
