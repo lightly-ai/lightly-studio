@@ -24,6 +24,7 @@
     const builder = useStrategyBuilder();
     const { instances, resetStrategies } = builder;
     const {
+        tagList,
         tags,
         nSamplesToSelect,
         availability,
@@ -85,7 +86,7 @@
                         <StrategyEditor
                             {collectionId}
                             {builder}
-                            tags={$tags}
+                            {tagList}
                             {isVideoCollection}
                             {isSequenceCollection}
                         />

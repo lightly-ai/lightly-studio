@@ -5,17 +5,19 @@
     import StrategyCard from '$lib/components/Sampling/StrategyCard/StrategyCard.svelte';
     import { Label } from '$lib/components/ui/label';
     import { useStrategyOptions } from '../useSamplingCombinationDialog/useStrategyOptions.svelte';
-    import type { useStrategyBuilder, StrategySummaryTag } from '$lib/hooks/useStrategyBuilder';
+    import type { useTags } from '$lib/hooks';
+    import type { useStrategyBuilder } from '$lib/hooks/useStrategyBuilder';
     import { useStrategyActions } from './useStrategyActions';
     interface Props {
         collectionId: string;
         builder: ReturnType<typeof useStrategyBuilder>;
-        tags: StrategySummaryTag[];
+        tagList: Pick<ReturnType<typeof useTags>, 'tags' | 'isLoading' | 'error'>;
         isVideoCollection: boolean;
         isSequenceCollection: boolean;
     }
-    const { collectionId, builder, tags, isVideoCollection, isSequenceCollection }: Props =
+    const { collectionId, builder, tagList, isVideoCollection, isSequenceCollection }: Props =
         $props();
+    const { tags, isLoading, error } = $derived(tagList);
     const { instances } = $derived(builder);
     const actions = useStrategyActions({ collection: () => collectionId, builder: () => builder });
     const strategyOptions = useStrategyOptions(() => collectionId);
@@ -25,7 +27,8 @@
 <StrategyMenu
     {fields}
     instances={$instances}
-    hasTags={tags.length > 0}
+    hasTags={$tags.length > 0}
+    tagStatus={$isLoading ? 'pending' : $error ? 'error' : 'success'}
     {isVideoCollection}
     {isSequenceCollection}
     onAdd={actions.add}
@@ -38,7 +41,7 @@
         {#each $instances as instance (instance.id)}
             <StrategyCard
                 {instance}
-                {tags}
+                tags={$tags}
                 annotationLabels={fields.annotationLabels}
                 annotationSourceOptions={fields.annotationSourceOptions}
                 croppableAnnotationSourceOptions={fields.croppableAnnotationSourceOptions}
