@@ -89,9 +89,8 @@ def test_validate_annotations__clean_dataset_has_no_issues(
     assert report.out_of_bounds_boxes == []
 
 
-def test_validate_object_detection__raises_on_polygon_source(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_validate_object_detection__raises_on_polygon_source() -> None:
     """A box source that also has a polygon is not an object-detection source."""
     dataset = ImageDataset.create(name="test_dataset")
     session = db_manager.persistent_session()

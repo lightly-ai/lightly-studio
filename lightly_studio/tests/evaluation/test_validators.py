@@ -256,8 +256,8 @@ def test_resolve_and_validate_collection__polygon_source(
 
 
 @pytest.mark.parametrize("task_type", _SEGMENTATION_TASK_TYPES)
+@pytest.mark.usefixtures("patch_collection")
 def test_resolve_and_validate_collection__mixed_source(
-    patch_collection: None,  # noqa: ARG001
     task_type: EvaluationTaskType,
 ) -> None:
     dataset = ImageDataset.create(name="test_dataset")
@@ -294,9 +294,8 @@ def test_resolve_and_validate_collection__mixed_source(
     assert collection_id == annotation.sample.collection_id
 
 
-def test_resolve_and_validate_collection__rejects_polygon_for_object_detection(
-    patch_collection: None,  # noqa: ARG001
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_resolve_and_validate_collection__rejects_polygon_for_object_detection() -> None:
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
         session=db_manager.persistent_session(), root_collection_id=dataset.collection_id
