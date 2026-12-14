@@ -908,14 +908,20 @@ def test_create_combination_sampling__metadata_weighting_success_videos(
     assert result.samples[1].file_name == "video3.mp4"
 
 
-def _create_similarity_candidates(session: Session) -> tuple[UUID, list[UUID]]:
-    collection_id = helpers_resolvers.create_collection(session).collection_id
-    model = helpers_resolvers.create_embedding_model(
-        session=session, collection_id=collection_id, set_as_default=True
-    )
+@pytest.mark.parametrize("preview", [True, False], ids=["preview", "direct-save"])
+def test_similarity_examples_eligible_in_preview_and_result(
+    test_client: TestClient, db_session: Session, preview: bool
+) -> None:
+    collection_id = helpers_resolvers.create_collection(db_session).collection_id
     reference = [1.0, 0.0]
+    model = helpers_resolvers.create_embedding_model(
+        session=db_session,
+        collection_id=collection_id,
+        embedding_dimension=len(reference),
+        set_as_default=True,
+    )
     images = helpers_resolvers.create_samples_with_embeddings(
-        session=session,
+        session=db_session,
         collection_id=collection_id,
         embedding_model_id=model.embedding_model_id,
         images_and_embeddings=[
@@ -926,14 +932,7 @@ def _create_similarity_candidates(session: Session) -> tuple[UUID, list[UUID]]:
             (ImageStub(path="outside.jpg"), reference),
         ],
     )
-    return collection_id, [image.sample_id for image in images]
-
-
-@pytest.mark.parametrize("preview", [True, False], ids=["preview", "direct-save"])
-def test_similarity_examples_eligible_in_preview_and_result(
-    test_client: TestClient, db_session: Session, preview: bool
-) -> None:
-    collection_id, (kept, example, near, far, outside) = _create_similarity_candidates(db_session)
+    kept, example, near, far, outside = (image.sample_id for image in images)
     examples = helpers_resolvers.create_tag(
         session=db_session, collection_id=collection_id, tag_name="examples"
     )
