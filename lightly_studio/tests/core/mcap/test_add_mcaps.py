@@ -795,6 +795,35 @@ def test_index_recordings__skips_same_file_name_in_the_same_call(
     assert [recording.uri for recording in recordings] == [str(first)]
 
 
+def test_index_recordings__indexes_same_file_name_after_a_broken_copy(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    broken = tmp_path / "bucket-a" / "recording.mcap"
+    valid = tmp_path / "bucket-b" / "recording.mcap"
+    broken.parent.mkdir()
+    valid.parent.mkdir()
+    # A recording without the topics of the components cannot be indexed.
+    helpers.write_unchunked_mcap(broken)
+    helpers.write_mcap(valid)
+    dataset = McapDataset.create(components=COMPONENTS, name="perception")
+
+    sequence_sample_ids = add_mcaps.index_recordings(
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        mcap_paths=[str(broken), str(valid)],
+        sync_component=POINT_CLOUD_COMPONENT,
+        components=COMPONENTS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
+    )
+
+    assert len(sequence_sample_ids) == 1
+    recordings = recording_resolver.get_all_by_dataset_id(
+        session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
+    )
+    assert [recording.uri for recording in recordings] == [str(valid)]
+
+
 def test_index_recordings__skips_duplicate_paths_in_the_same_call(
     patch_collection: None,  # noqa: ARG001
     mcap_path: Path,
