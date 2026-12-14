@@ -167,6 +167,28 @@ test('text search stays active until submit or explicit clear', async ({ page, s
     await expect(searchInput).toHaveValue('');
 });
 
+test('Sampling preserves a leading minus while typing a signed strength', async ({
+    samplesPage
+}) => {
+    const { page } = samplesPage;
+    await page.getByTestId('menu-trigger').click();
+    await page.getByTestId('menu-sampling').click();
+    await page.getByTestId('add-strategy-button').click();
+    await page.getByTestId('add-strategy-typicality').click();
+    await page.getByTestId('sampling-dialog-n-samples-input').fill('1');
+    await page.getByTestId('sampling-dialog-tag-name-input').fill('signed strength test');
+    const strength = page.getByRole('spinbutton', { name: 'Strength' });
+    const submit = page.getByTestId('sampling-dialog-submit');
+
+    await expect(submit).toBeEnabled();
+    await strength.selectText();
+    await strength.press('-');
+    await expect(submit).toBeDisabled();
+    await strength.pressSequentially('0.5');
+    await expect(strength).toHaveValue('-0.5');
+    await expect(submit).toBeEnabled();
+});
+
 test('Deduplication preserves partially typed distances', async ({ samplesPage }) => {
     const { page } = samplesPage;
     await page.getByTestId('menu-trigger').click();
