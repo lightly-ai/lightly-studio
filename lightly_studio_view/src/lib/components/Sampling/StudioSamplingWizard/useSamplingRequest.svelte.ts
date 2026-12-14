@@ -5,7 +5,7 @@ import { buildSamplingRequest, useAnnotationCollections, useTags } from '$lib/ho
 import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
 import type { PanelGoal } from '../samplingGoals';
 import { croppableAnnotationSources } from '../croppableAnnotationSources';
-import { useExampleTag } from './ExampleTagField/useExampleTag.svelte';
+import { useExampleTag } from './ExampleTagField/useExampleTag';
 import { createSamplingPresets } from './createSamplingPresets';
 import { samplingScope } from './samplingScope';
 import { observeSamplingGrid } from './samplingViewCounts';
@@ -68,10 +68,12 @@ export function useSamplingRequest(
     const sources = $derived(croppableAnnotationSources(collections.data));
     const eligible = $derived(hasObjectSource(sources, settings.objectSource));
     const tagList = useTags({ collection_id: untrack(collection), autoLoad: false });
-    const readExampleTag = useExampleTag(collection, tagList, () =>
-        settings.goal === 'similar' ? settings.exampleTagId : undefined
+    const exampleTag = fromStore(
+        useExampleTag(collection, tagList, () =>
+            settings.goal === 'similar' ? settings.exampleTagId : undefined
+        )
     );
-    const examples = $derived(readExampleTag());
+    const examples = $derived(exampleTag.current);
     const validExampleId = $derived(examples.status === 'ready' ? examples.value : undefined);
     const presetFor = createSamplingPresets();
     const instances = $derived(presetFor(settings, eligible, validExampleId));

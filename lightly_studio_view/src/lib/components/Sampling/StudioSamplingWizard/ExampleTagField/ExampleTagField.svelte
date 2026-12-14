@@ -1,7 +1,7 @@
 <script lang="ts">
     import { Select } from '$lib/components/Select';
     import { Button } from '$lib/components/ui/button';
-    import type { ExampleTagState } from './useExampleTag.svelte';
+    import type { ExampleTagState } from './useExampleTag';
 
     interface Props {
         examples: ExampleTagState;
