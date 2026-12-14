@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
+import { vi } from 'vitest';
 import GoalPicker from './GoalPicker.svelte';
 
 it('lets the user choose a numeric goal when no collection restrictions are supplied', async () => {
