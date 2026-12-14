@@ -7,16 +7,9 @@ import {
     useCategoricalMetadataDistribution
 } from '$lib/hooks';
 
-export function useStrategyOptions(
-    getCollectionId: () => string,
-    { includeValueCounts = true } = {}
-) {
+export function useStrategyFields(getCollectionId: () => string) {
     const annotationLabelsQuery = useAnnotationLabels(() => ({ collectionId: getCollectionId() }));
     const annotationCollectionsQuery = useAnnotationCollections(() => ({
-        collectionId: getCollectionId()
-    }));
-    const categoricalMetadataQuery = useCategoricalMetadataDistribution(() => ({
-        enabled: includeValueCounts,
         collectionId: getCollectionId()
     }));
     const metadata = createQuery(() =>
@@ -35,16 +28,6 @@ export function useStrategyOptions(
             .map((i) => i.name)
     );
     const hasCategoricalMetadataFields = $derived(categoricalMetadataFieldNames.length > 0);
-    // Only concrete values are selectable targets; the "missing" and "other"
-    // buckets are aggregates, not metadata values the backend can balance on.
-    const metadataValuesByKey = $derived(
-        Object.fromEntries(
-            Object.entries(categoricalMetadataQuery.data ?? {}).map(([key, buckets]) => [
-                key,
-                buckets.filter((b) => b.kind === 'value').map((b) => String(b.value))
-            ])
-        )
-    );
     const annotationLabels = $derived(
         (annotationLabelsQuery.isError ? [] : (annotationLabelsQuery.data ?? [])).map(
             (l) => l.annotation_label_name
@@ -78,9 +61,6 @@ export function useStrategyOptions(
         get hasCategoricalMetadataFields() {
             return hasCategoricalMetadataFields;
         },
-        get metadataValuesByKey() {
-            return metadataValuesByKey;
-        },
         get annotationLabels() {
             return annotationLabels;
         },
@@ -95,6 +75,29 @@ export function useStrategyOptions(
         },
         get hasCroppableAnnotationSources() {
             return hasCroppableAnnotationSources;
+        }
+    };
+}
+
+export function useStrategyOptions(getCollectionId: () => string) {
+    const fields = useStrategyFields(getCollectionId);
+    const categoricalMetadataQuery = useCategoricalMetadataDistribution(() => ({
+        collectionId: getCollectionId()
+    }));
+    // Only concrete values are selectable targets; the "missing" and "other"
+    // buckets are aggregates, not metadata values the backend can balance on.
+    const metadataValuesByKey = $derived(
+        Object.fromEntries(
+            Object.entries(categoricalMetadataQuery.data ?? {}).map(([key, buckets]) => [
+                key,
+                buckets.filter((b) => b.kind === 'value').map((b) => String(b.value))
+            ])
+        )
+    );
+    return {
+        fields,
+        get metadataValuesByKey() {
+            return metadataValuesByKey;
         }
     };
 }
