@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { Button } from '$lib/components/ui/button';
     import { Select, type SelectItem } from '$lib/components/Select';
     import type { MetadataGoal, MetadataSettings } from './metadataGoals';
 
@@ -7,10 +8,11 @@
         items: SelectItem[];
         settings: MetadataSettings;
         reason?: string;
+        onretry?: () => void;
         disabled: boolean;
         onchange: (patch: Partial<MetadataSettings>) => void;
     }
-    let { goal, items, settings, reason, disabled, onchange }: Props = $props();
+    let { goal, items, settings, reason, onretry, disabled, onchange }: Props = $props();
     const id = $props.id();
     const label = $derived(goal === 'balance' ? 'Balance by' : 'Numeric field');
     const selected = $derived(items.some(({ value }) => value === settings[goal]));
@@ -31,7 +33,8 @@
         triggerLabel={selected ? undefined : 'Selection unavailable'}
         onValueChange={(value) => onchange({ [goal]: value })}
     />
-    {#if reason}<p class="text-xs text-muted-foreground">{reason}</p>{/if}
+    {#if reason}<p role="status" class="text-xs text-muted-foreground">{reason}</p>{/if}
+    {#if onretry}<Button variant="outline" onclick={onretry} {disabled}>Retry</Button>{/if}
 </div>
 {#if goal === 'numeric'}
     <div class="space-y-1 text-sm">

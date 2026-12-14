@@ -9,6 +9,7 @@ import { useExampleTag } from './ExampleTagField/useExampleTag';
 import { createSamplingPresets } from './createSamplingPresets';
 import { samplingScope } from './samplingScope';
 import { observeSamplingGrid } from './samplingViewCounts';
+import { useNumericCoverage } from './useNumericCoverage';
 import {
     metadataOptions,
     isMetadataGoal,
@@ -93,6 +94,9 @@ export function useSamplingRequest(
     const grid = observeSamplingGrid(view);
     const available = $derived(grid.data?.pages[0]?.total_count);
     const scope = $derived(samplingScope(collection(), view()));
+    const numericCoverage = useNumericCoverage(view, () =>
+        settings.goal === 'numeric' && scope ? fieldValue : undefined
+    );
     const stored = fromStore(
         useSelectionExtension(
             collection,
@@ -110,8 +114,10 @@ export function useSamplingRequest(
     const kept = $derived(countKey === 'maximum' ? retainedCount : undefined);
     const capacity = $derived(totalCapacity(remaining, kept));
     const additions = $derived(validAdditions(count, settings.goal, capacity, kept));
+    const fieldIsCovered = $derived(numericCoverage.valid);
     const body = $derived.by(() => {
-        if (!scope || additions === undefined || !instances.length) return undefined;
+        if (!fieldIsCovered || !scope || additions === undefined || !instances.length)
+            return undefined;
         return buildSamplingRequest({
             instances,
             preselectedTagId,
@@ -123,7 +129,10 @@ export function useSamplingRequest(
     });
     const preview = $derived({ body, signal: getAbortSignal() });
     const request = $derived({
-        body: extension.availability.status === 'loading' ? undefined : preview.body,
+        body:
+            extension.availability.status === 'loading' || numericCoverage.checking
+                ? undefined
+                : preview.body,
         signal: preview.signal
     });
     const direct = $derived(
@@ -149,6 +158,7 @@ export function useSamplingRequest(
     }));
     return () => ({
         metadata,
+        numericCoverage,
         sources,
         field,
         extension,
