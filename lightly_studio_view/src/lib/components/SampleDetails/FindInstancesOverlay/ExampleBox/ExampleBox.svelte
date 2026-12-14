@@ -8,7 +8,7 @@
     interface Props {
         box: ReturnType<typeof boxFromPoints>;
         image: { width: number; height: number };
-        // The number of the box in the pop-up, e.g. 2 for "Box 2".
+        // The number of the example in the pop-up, e.g. 2 for "Example 2".
         number: number;
         // Screen pixels per image pixel, so the tag keeps its size when zooming.
         scale: number;

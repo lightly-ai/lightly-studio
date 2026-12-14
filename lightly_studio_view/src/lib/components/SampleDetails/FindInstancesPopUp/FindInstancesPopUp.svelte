@@ -51,7 +51,7 @@
 
     {#if instances.isEmptyResult}
         <p role="status" class="text-sm text-muted-foreground">
-            No matches. Try a different description or draw a box around one object.
+            No matches. Try a different description or add an example box.
         </p>
     {/if}
     {#if count > 0 || instances.isSaving}

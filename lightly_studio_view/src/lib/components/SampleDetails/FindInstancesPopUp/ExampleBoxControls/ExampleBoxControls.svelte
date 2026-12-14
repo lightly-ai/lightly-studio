@@ -24,8 +24,8 @@
     }: Props = $props();
 </script>
 
-<div class="flex items-center justify-between gap-1">
-    {#if isDrawingBox}
+{#if isDrawingBox}
+    <div class="flex items-center justify-between gap-1">
         <span role="status" class="text-xs text-muted-foreground">
             Drag around one object to find more like it.
         </span>
@@ -37,7 +37,9 @@
         >
             Cancel
         </Button>
-    {:else}
+    </div>
+{:else}
+    <div class="flex flex-col items-start">
         <Button
             variant="ghost"
             size="sm"
@@ -45,10 +47,13 @@
             disabled={isSaving || isGenerating}
             onclick={() => onDrawBoxChange(true)}
         >
-            <Plus class="size-3.5" /> Draw box
+            <Plus class="size-3.5" /> Add example box
         </Button>
-    {/if}
-</div>
+        <p class="px-1.5 text-xs text-muted-foreground">
+            Optional. Box one object to find more like it.
+        </p>
+    </div>
+{/if}
 
 {#if boxCount > 0}
     <div class="flex flex-wrap items-center gap-1">
@@ -57,11 +62,11 @@
                 variant="outline"
                 size="sm"
                 class="h-6 gap-1 px-1.5 text-xs"
-                aria-label={`Remove box ${index + 1}`}
+                aria-label={`Remove example ${index + 1}`}
                 disabled={isSaving}
                 onclick={() => onRemoveBox(index)}
             >
-                Box {index + 1}
+                Example {index + 1}
                 <X class="size-3" />
             </Button>
         {/each}

@@ -13,13 +13,14 @@ const defaultProps = {
 };
 
 describe('ExampleBoxControls', () => {
-    it('starts drawing a box, explains how to draw it, and cancels', async () => {
+    it('explains the example box, starts drawing it, and cancels', async () => {
         const onDrawBoxChange = vi.fn();
         const { rerender } = render(ExampleBoxControls, {
             props: { ...defaultProps, onDrawBoxChange }
         });
 
-        await fireEvent.click(screen.getByRole('button', { name: 'Draw box' }));
+        expect(screen.getByText('Optional. Box one object to find more like it.')).toBeVisible();
+        await fireEvent.click(screen.getByRole('button', { name: 'Add example box' }));
         expect(onDrawBoxChange).toHaveBeenCalledWith(true);
 
         await rerender({ isDrawingBox: true });
@@ -28,12 +29,14 @@ describe('ExampleBoxControls', () => {
         expect(onDrawBoxChange).toHaveBeenLastCalledWith(false);
     });
 
-    it('shows a chip for each box that removes that box', async () => {
+    it('shows a chip for each example that removes that example', async () => {
         const onRemoveBox = vi.fn();
         render(ExampleBoxControls, { props: { ...defaultProps, boxCount: 2, onRemoveBox } });
 
-        expect(screen.getByRole('button', { name: 'Remove box 1' })).toHaveTextContent('Box 1');
-        await fireEvent.click(screen.getByRole('button', { name: 'Remove box 2' }));
+        expect(screen.getByRole('button', { name: 'Remove example 1' })).toHaveTextContent(
+            'Example 1'
+        );
+        await fireEvent.click(screen.getByRole('button', { name: 'Remove example 2' }));
         expect(onRemoveBox).toHaveBeenCalledWith(1);
     });
 
@@ -54,8 +57,8 @@ describe('ExampleBoxControls', () => {
     it('blocks box changes during a save', () => {
         render(ExampleBoxControls, { props: { ...defaultProps, boxCount: 1, isSaving: true } });
 
-        expect(screen.getByRole('button', { name: 'Draw box' })).toBeDisabled();
-        expect(screen.getByRole('button', { name: 'Remove box 1' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Add example box' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Remove example 1' })).toBeDisabled();
         expect(screen.getByRole('button', { name: 'Clear all' })).toBeDisabled();
     });
 });
