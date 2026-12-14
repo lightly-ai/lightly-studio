@@ -565,6 +565,21 @@ describe('SamplingCombinationDialog', () => {
         expect(screen.getByTestId('sampling-dialog-submit')).toHaveTextContent('Creating...');
     });
 
+    it('duplicates a typicality strategy and removes the copy independently', async () => {
+        filteredSampleCountStore.set(100);
+        render(SamplingCombinationDialog);
+
+        await fireEvent.keyDown(screen.getByTestId('add-strategy-button'), { key: 'Enter' });
+        await fireEvent.pointerUp(await screen.findByTestId('add-strategy-typicality'));
+        await fireEvent.click(await screen.findByRole('button', { name: 'Duplicate strategy' }));
+
+        const removeButtons = screen.getAllByRole('button', { name: 'Remove strategy' });
+        expect(removeButtons).toHaveLength(2);
+        await fireEvent.click(removeButtons[1]);
+        expect(removeButtons[0]).toBeInTheDocument();
+        expect(removeButtons[1]).not.toBeInTheDocument();
+    });
+
     it('disables the duplicate button on a diversity strategy card', async () => {
         filteredSampleCountStore.set(100);
 
