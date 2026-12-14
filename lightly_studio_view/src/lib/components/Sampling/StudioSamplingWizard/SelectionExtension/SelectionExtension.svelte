@@ -11,6 +11,7 @@
     let { extension, disabled, onchange }: Props = $props();
     const { value, availability, tagList, retry } = $derived(extension);
     const { tags, loadTags, isLoading, error } = $derived(tagList);
+    const kept = $derived('retained' in availability ? availability.retained : undefined);
     const active = $derived(value !== undefined);
 </script>
 
@@ -42,11 +43,17 @@
             status={availability.status}
             available={availability.count}
         />
-        {#if availability.status === 'eligible'}
-            {@const kept = availability.retained}
+        {#if kept !== undefined}
             <div class="flex items-center justify-between">
                 <p class="text-sm">{kept} {kept === 1 ? 'image' : 'images'} kept.</p>
-                <Button variant="link" size="xs" onclick={retry} {disabled}>Refresh count</Button>
+                <Button
+                    variant="link"
+                    size="xs"
+                    onclick={retry}
+                    disabled={disabled || availability.status === 'loading'}
+                >
+                    Refresh count
+                </Button>
             </div>
         {/if}
         {#if availability.status === 'error'}

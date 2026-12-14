@@ -285,10 +285,16 @@ it('refreshes a stale retained count and recalculates the additions before retry
     );
     await fireEvent.click(preview());
     await screen.findByText(/retained selection changed/);
-    countSamplingPreselection.mockResolvedValueOnce({
-        data: { available: 1, outside_filter: 0, retained: 3 }
-    });
-    await fireEvent.click(screen.getByRole('button', { name: 'Refresh count' }));
+    const refresh = Promise.withResolvers<{ data: PreselectionCounts }>();
+    countSamplingPreselection.mockReturnValueOnce(refresh.promise);
+    const refreshButton = screen.getByRole('button', { name: 'Refresh count' });
+    await fireEvent.click(refreshButton);
+    await screen.findByText('Checking selected samples…');
+    expect(refreshButton).toBeVisible();
+    expect(refreshButton).toBeDisabled();
+    expect(screen.getByText('2 images kept.')).toBeVisible();
+    expect(preview()).toBeDisabled();
+    refresh.resolve({ data: { available: 1, outside_filter: 0, retained: 3 } });
     await screen.findByText('3 images kept.');
     previewSampling.mockResolvedValueOnce({ data: ['a', 'b', 'c', 'd'] });
     await fireEvent.click(preview());
