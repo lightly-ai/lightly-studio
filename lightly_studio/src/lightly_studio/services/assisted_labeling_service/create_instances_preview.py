@@ -17,9 +17,8 @@ from lightly_studio.services.assisted_labeling_service import (
     to_annotation_preview,
 )
 
-# The provider returns its detections up to this cap. More than one mask also keeps the boxes
-# as separate examples.
-_MAX_MASKS = 128
+# The maximum of the provider. More than one mask also keeps the boxes as separate examples.
+_MAX_MASKS = 32
 
 
 def create_instances_preview(

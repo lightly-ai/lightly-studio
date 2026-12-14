@@ -33,7 +33,7 @@ def test_create_instances_preview__text() -> None:
 
     (prompt,) = provider.prompts
     assert prompt.text == "dog"
-    assert prompt.max_masks == 128
+    assert prompt.max_masks == 32
     assert prompt.points == []
     assert prompt.boxes == []
     assert [prediction.bbox for prediction in response.predictions] == [
@@ -62,7 +62,7 @@ def test_create_instances_preview__boxes() -> None:
     assert prompt.boxes == [BoxPrompt(x_min=10, y_min=10, x_max=50, y_max=40)]
     assert prompt.text == "dog"
     assert prompt.points == []
-    assert prompt.max_masks == 128
+    assert prompt.max_masks == 32
 
 
 def _prediction(x: int, score: float) -> Prediction:

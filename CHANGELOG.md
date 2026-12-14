@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- Remove the **Maximum instances** setting from **Find objects**. It now shows up to 32 objects.
+
 ### Fixed
 
 - The sampling menu now tells you when example tags or annotation sources are loading or could not load.
