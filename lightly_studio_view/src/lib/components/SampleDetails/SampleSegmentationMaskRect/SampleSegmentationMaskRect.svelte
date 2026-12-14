@@ -355,6 +355,7 @@
         bind:interactionRect
         {sample}
         {sampleId}
+        targetAnnotationId={activeAnnotationId}
         {scale}
         {isPanning}
         strokeColor={drawerStrokeColor}

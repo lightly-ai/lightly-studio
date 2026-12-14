@@ -7,7 +7,11 @@ import { drawPolygon } from '../MaskPolygonDrawer/mockPolygonClicks';
 
 const { mockAnnotationContext, finishEraseMock, decodeRLEToBinaryMaskMock, getImageCoordsMock } =
     vi.hoisted(() => {
-        const context = { annotationId: null as string | null, isDrawing: false };
+        const context = {
+            annotationId: null as string | null,
+            isDrawing: false,
+            isAnnotationLocked: (() => false) as (annotationId?: string | null) => boolean
+        };
         return {
             mockAnnotationContext: context,
             finishEraseMock: vi.fn<(mask: Uint8Array) => Promise<void>>(() => Promise.resolve()),
@@ -111,6 +115,7 @@ describe('SampleEraserRect', () => {
         vi.clearAllMocks();
         mockAnnotationContext.annotationId = null;
         mockAnnotationContext.isDrawing = false;
+        mockAnnotationContext.isAnnotationLocked = () => false;
     });
 
     afterEach(() => vi.restoreAllMocks());
@@ -238,5 +243,20 @@ describe('SampleEraserRect', () => {
             savedMask[pixelIndex(PRESSED_POINT)],
             savedMask[pixelIndex(MOVED_POINT)]
         ]).toEqual([1, 0, 1]);
+    });
+
+    it('does not erase a locked mask with a polygon', () => {
+        usePixelCanvases();
+        const { eraserRect } = renderWithMask('polygon');
+        mockAnnotationContext.isAnnotationLocked = () => true;
+
+        drawPolygon(eraserRect, [
+            [9, 11],
+            [12, 11],
+            [12, 14],
+            [9, 14]
+        ]);
+
+        expect(finishEraseMock).not.toHaveBeenCalled();
     });
 });

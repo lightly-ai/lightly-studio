@@ -91,6 +91,7 @@
     }));
 
     const NO_ANNOTATION_SELECTED_MESSAGE = 'No annotation selected for erasing';
+    const LOCKED_MESSAGE = 'This annotation is locked';
     const ERASER_PREVIEW_FILL = 'rgba(255, 255, 255, 0.15)';
 
     let baseMask = $state<Uint8Array | null>(null);
@@ -258,7 +259,16 @@
         commitErase(updatedMask);
     };
 
+    const isSelectionLocked = () =>
+        Boolean(annotationLabelContext.isAnnotationLocked?.(annotationLabelContext.annotationId));
+
+    // The annotation can get locked during a stroke or a polygon draft.
     const commitErase = (updatedMask: Uint8Array) => {
+        if (isSelectionLocked()) {
+            setIsDrawing(false);
+            toast.error(LOCKED_MESSAGE);
+            return;
+        }
         baseMask = updatedMask;
         const pendingOperation = startFinishErasePending();
         setIsDrawing(false);
@@ -280,6 +290,10 @@
     const canStartPolygon = () => {
         if (!annotationLabelContext.annotationId) {
             toast.error(NO_ANNOTATION_SELECTED_MESSAGE);
+            return false;
+        }
+        if (isSelectionLocked()) {
+            toast.error(LOCKED_MESSAGE);
             return false;
         }
         return baseMask !== null;
@@ -322,6 +336,7 @@
         bind:interactionRect
         {sample}
         {sampleId}
+        targetAnnotationId={annotationLabelContext.annotationId ?? null}
         {scale}
         {isPanning}
         strokeColor="white"

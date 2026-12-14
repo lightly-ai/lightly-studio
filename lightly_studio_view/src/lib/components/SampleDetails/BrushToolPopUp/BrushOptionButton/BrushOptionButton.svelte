@@ -12,7 +12,9 @@
     const { label, title, isActive, onclick, children }: Props = $props();
 </script>
 
+<!-- Opted out of the Space pan, so Space presses the focused button. -->
 <button
+    data-ignore-space-shortcut
     aria-label={label}
     aria-pressed={isActive}
     {title}

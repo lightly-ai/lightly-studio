@@ -12,6 +12,7 @@ const P3: PolygonPoint = [50, 50];
 const createProps = () => ({
     sample: { width: 100, height: 100 },
     sampleId: 'sample-1',
+    targetAnnotationId: 'mask-1' as string | null,
     scale: 1,
     strokeColor: 'rgb(1, 2, 3)',
     fillColor: 'rgba(1, 2, 3, 0.25)',
@@ -79,5 +80,18 @@ describe('MaskPolygonDrawer', () => {
 
         expect(props.onStart).not.toHaveBeenCalled();
         expect(queryDraft()).not.toBeInTheDocument();
+    });
+
+    it('keeps the draft for the same mask and cancels it for another mask', async () => {
+        const props = createProps();
+        const { rerender } = render(MaskPolygonDrawer, props);
+        [P1, P2].forEach(click);
+
+        await rerender({ ...props, fillColor: 'rgba(4, 5, 6, 0.25)' });
+        expect(queryDraft()).toBeInTheDocument();
+
+        await rerender({ ...props, targetAnnotationId: 'mask-2' });
+        expect(queryDraft()).not.toBeInTheDocument();
+        expect(props.onCancel).toHaveBeenCalledOnce();
     });
 });

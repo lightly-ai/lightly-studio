@@ -10,6 +10,8 @@
         sample: { width: number; height: number };
         /** A draft belongs to one sample. */
         sampleId: string;
+        /** A draft belongs to one mask, null for a new mask. */
+        targetAnnotationId: string | null;
         scale: number;
         strokeColor: string;
         /** The fill of the area that the polygon adds or cuts out. */
@@ -28,6 +30,7 @@
     let {
         sample,
         sampleId,
+        targetAnnotationId,
         scale,
         strokeColor,
         fillColor,
@@ -111,17 +114,20 @@
         action();
     };
 
-    // A derived changes only with the value, so a new props object keeps the draft.
+    // A derived changes only with the value, so a refetch or a new props object keeps the draft.
     const draftSampleId = $derived(sampleId);
+    const draftTargetId = $derived(targetAnnotationId);
     $effect(() => {
         void draftSampleId;
+        void draftTargetId;
         return cancel;
     });
 </script>
 
 <svelte:window onkeydowncapture={handleKeyDown} />
 {#if vertices}
-    <polygon points={fillPoints} fill={fillColor} pointer-events="none" />
+    <!-- Even-odd, as the saved mask, so a self-crossing polygon shows its holes. -->
+    <polygon points={fillPoints} fill={fillColor} fill-rule="evenodd" pointer-events="none" />
     <PolygonDraftPreview vertices={draftVertices} {edgeEnd} {wouldClose} {scale} {strokeColor} />
 {/if}
 <SampleAnnotationRect
