@@ -13,11 +13,10 @@ from dataclasses import dataclass
 from uuid import UUID
 
 import numpy as np
-from labelformat.model.binary_mask_segmentation import BinaryMaskSegmentation
-from labelformat.model.bounding_box import BoundingBox
 from numpy.typing import NDArray
 from sqlmodel import Session
 
+from lightly_studio.evaluation import segmentation_mask_decoding
 from lightly_studio.evaluation.evaluation_data import EvaluationData
 from lightly_studio.evaluation.object_detection_metric import (
     MatchingResult,
@@ -163,29 +162,15 @@ def _to_instance_masks(
     """Decode instance-segmentation annotations into matcher-ready masks."""
     masks: list[InstanceMask] = []
     for annotation in annotations:
-        details = annotation.segmentation_details
-        if details is None or details.segmentation_mask is None:
+        binary_mask = segmentation_mask_decoding.decode_binary_mask(
+            annotation=annotation, image=image
+        )
+        if binary_mask is None:
             continue
-        binary_mask = BinaryMaskSegmentation.from_rle(
-            rle_row_wise=details.segmentation_mask,
-            width=image.width,
-            height=image.height,
-            bounding_box=BoundingBox(
-                xmin=details.x,
-                ymin=details.y,
-                xmax=details.x + details.width,
-                ymax=details.y + details.height,
-            ),
-        ).get_binary_mask()
-        if binary_mask.shape != (image.height, image.width):
-            raise ValueError(
-                f"Segmentation mask for annotation {annotation.sample_id} has shape "
-                f"{binary_mask.shape}, expected {(image.height, image.width)}."
-            )
         masks.append(
             InstanceMask(
                 annotation_id=annotation.sample_id,
-                mask=binary_mask.astype(np.bool_),
+                mask=binary_mask,
                 label_id=annotation.annotation_label_id,
                 confidence=annotation.confidence,
             )
