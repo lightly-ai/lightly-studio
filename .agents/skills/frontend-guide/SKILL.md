@@ -162,6 +162,10 @@ Use Svelte 5 patterns in all new code:
 
 **Event handlers** - use `onclick`, `onchange`, etc. (not `on:click`, `on:change`).
 
+When the UI displays old results while new results load, ignore actions that target the old
+results. For a selection gesture, check when it starts and when it commits. A gesture that
+starts on placeholder data stays ineligible even if the new results arrive before release.
+
 **Reactive declarations** - use `$derived` or `derived()` stores, not `$:`. Do not mix the two approaches - pick one per file/module.
 
 **Page state** - use `$app/state`, not `$app/stores`:
