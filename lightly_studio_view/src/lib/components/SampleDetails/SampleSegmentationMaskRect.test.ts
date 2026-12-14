@@ -88,6 +88,10 @@ vi.mock(
     })
 );
 
+const { updateAnnotationOrThrowMock } = vi.hoisted(() => ({
+    updateAnnotationOrThrowMock: vi.fn<() => Promise<void>>(async () => {})
+}));
+
 vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
     useAnnotationLabelContext: () => ({
         context: mockAnnotationContext,
@@ -99,7 +103,7 @@ vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
 
 vi.mock('$lib/hooks/useAnnotation/useAnnotation', () => ({
     useAnnotation: () => ({
-        updateAnnotation: vi.fn()
+        updateAnnotationOrThrow: updateAnnotationOrThrowMock
     })
 }));
 
@@ -771,5 +775,34 @@ describe('SampleSegmentationMaskRect', () => {
         expect([savedMasks[1][firstPolygonPixel], savedMasks[1][secondPolygonPixel]]).toEqual([
             0, 1
         ]);
+    });
+
+    it('gives finishBrush an update that fails when the server rejects it', async () => {
+        usePixelCanvases();
+        const serverError = new Error('server down');
+        updateAnnotationOrThrowMock.mockRejectedValueOnce(serverError);
+        let updateResult: Promise<void> | undefined;
+        useSegmentationMaskBrushMock.mockImplementationOnce(() => ({
+            finishBrush: vi.fn(
+                async (
+                    _mask: Uint8Array,
+                    _annotation: unknown,
+                    _labels: unknown,
+                    update: (input: { annotation_id: string }) => Promise<void>
+                ) => {
+                    updateResult = update({ annotation_id: 'annotation-1' });
+                    return true;
+                }
+            )
+        }));
+        const { container } = renderWithMask('polygon');
+
+        drawPolygon(getDrawingRect(container), [
+            [2, 2],
+            [6, 2],
+            [6, 6]
+        ]);
+
+        await expect(updateResult).rejects.toBe(serverError);
     });
 });

@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
+    import { toast } from 'svelte-sonner';
     import type { AnnotationUpdateInput, AnnotationView } from '$lib/api/lightly_studio_local';
     import {
         decodeRLEToBinaryMask,
@@ -233,8 +234,15 @@
         selectedAnnotation = ann;
     });
 
+    // Throws on failure, so finishBrush and undo know that nothing was saved.
     const updateAnnotation = async (input: AnnotationUpdateInput, options?: EditRequestOptions) => {
-        await annotationApi.updateAnnotation(input, options);
+        try {
+            await annotationApi.updateAnnotationOrThrow(input, options);
+        } catch (error) {
+            toast.error('Failed to update annotation:' + (error as Error).message);
+            throw error;
+        }
+        toast.success('Annotation updated successfully');
         refetch();
     };
 
