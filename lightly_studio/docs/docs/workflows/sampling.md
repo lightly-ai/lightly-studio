@@ -440,7 +440,7 @@ Choose **Remove near-duplicates** to keep images that are at least the **Minimum
 
 ![Near-duplicate removal in the image sampling panel](../_static/near_duplicate_sampling.png)
 
-Choose **Find more like my examples** and select an **Example tag** with reference images from this collection. Studio compares the filtered candidates with those images. Examples can guide the selection from outside the current view. An example in the view can also be selected. To guarantee that an example is kept, include it in the tag you select under **Extend an existing selection**.
+Choose **Find more like my examples** and select an **Example tag** with reference images from this collection. Studio compares the filtered candidates with those images. Examples can guide the selection from outside the current view. An example in the view can also be selected. To keep an example that matches the current filters, include it in the tag you select under **Extend an existing selection**.
 
 ![Selecting images similar to a tagged example set](../_static/sampling_similar_examples.png)
 

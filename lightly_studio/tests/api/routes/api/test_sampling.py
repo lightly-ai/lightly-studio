@@ -908,16 +908,32 @@ def test_create_combination_sampling__metadata_weighting_success_videos(
     assert result.samples[1].file_name == "video3.mp4"
 
 
+def _create_similarity_candidates(session: Session) -> tuple[UUID, list[UUID]]:
+    collection_id = helpers_resolvers.create_collection(session).collection_id
+    model = helpers_resolvers.create_embedding_model(
+        session=session, collection_id=collection_id, set_as_default=True
+    )
+    reference = [1.0, 0.0]
+    images = helpers_resolvers.create_samples_with_embeddings(
+        session=session,
+        collection_id=collection_id,
+        embedding_model_id=model.embedding_model_id,
+        images_and_embeddings=[
+            (ImageStub(path="kept.jpg"), reference),
+            (ImageStub(path="example.jpg"), reference),
+            (ImageStub(path="near.jpg"), [0.99, 0.1]),
+            (ImageStub(path="far.jpg"), [-1.0, 0.0]),
+            (ImageStub(path="outside.jpg"), reference),
+        ],
+    )
+    return collection_id, [image.sample_id for image in images]
+
+
 @pytest.mark.parametrize("preview", [True, False], ids=["preview", "direct-save"])
 def test_similarity_examples_eligible_in_preview_and_result(
     test_client: TestClient, db_session: Session, preview: bool
 ) -> None:
-    collection_id = helpers_resolvers.fill_db_with_samples_and_embeddings(
-        session=db_session, n_samples=4, embedding_model_names=["model"]
-    )
-    kept, example, candidate, outside = image_resolver.get_sample_ids(
-        session=db_session, collection_id=collection_id
-    )
+    collection_id, (kept, example, near, far, outside) = _create_similarity_candidates(db_session)
     examples = helpers_resolvers.create_tag(
         session=db_session, collection_id=collection_id, tag_name="examples"
     )
@@ -930,13 +946,14 @@ def test_similarity_examples_eligible_in_preview_and_result(
     tag_resolver.add_sample_ids_to_tag_id(
         session=db_session, tag_id=retained.tag_id, sample_ids=[kept]
     )
-    eligible = [kept, example, candidate]
+    eligible = [kept, example, near, far]
+    expected_additions = [example, near]
     body = {
-        "n_samples_to_select": 2,
+        "n_samples_to_select": len(expected_additions),
         "preselected_tag_id": str(retained.tag_id),
         "filter": {
             "filter_type": "image",
-            "sample_filter": {"sample_ids": [str(i) for i in eligible]},
+            "sample_filter": {"sample_ids": [str(sample_id) for sample_id in eligible]},
         },
         "strategies": [{"strategy_name": "weights", "metadata_key": "similarity-score"}],
         "metadata_computations": [
@@ -962,7 +979,7 @@ def test_similarity_examples_eligible_in_preview_and_result(
         )
         assert result is not None
         selected = tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=result.tag_id)
-    assert sorted(selected) == sorted(eligible)
+    assert sorted(selected) == sorted([kept, *expected_additions])
 
 
 def test_create_combination_sampling__embedding_similarity_success(
