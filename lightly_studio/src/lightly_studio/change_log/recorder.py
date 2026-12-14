@@ -1,15 +1,14 @@
 """The interface through which a write reports its changes to the change log.
 
 OSS keeps no change log: its default recorder ignores each change. A deployment that keeps a
-change log passes its recorder to `create_app` in `Replaceable.recorder`, and `create_app` sets
-it for the process. The recorder is global to the process, because writes also come from jobs
-and operator runs, outside a request.
+change log replaces `Replaceable.get_recorder`. Each request puts that recorder in its action
+context, and a write gets it from there with `get_recorder`. An operator run and a job copy the
+context of the request that starts them, so they use the same recorder.
 
-The recorder of a deployment does not get these writes:
-- A process that does not call `create_app` with the replacements of the deployment, for example
-  a worker with its own entry point. Such a process calls `set_recorder` at startup.
-- A script that connects to the database with `lightly_studio.connect()`. Its writes go through
-  the recorder after the SDK sends them over HTTP.
+A process with its own entry point, for example a worker, sets an action context with its
+recorder. A script that connects to the database with `lightly_studio.connect()` does not reach
+the recorder of a deployment. Its writes go through the recorder after the SDK sends them over
+HTTP.
 """
 
 from __future__ import annotations
@@ -112,32 +111,10 @@ class NoRecorder:
         """Ignores the change."""
 
 
-@dataclass
-class _ProcessRecorder:
-    """The recorder that all writes of this process report to."""
-
-    recorder: ChangeRecorder
-
-
-_process_recorder = _ProcessRecorder(recorder=NoRecorder())
-
-
-def set_recorder(recorder: ChangeRecorder) -> None:
-    """Sets the recorder of this process.
-
-    `create_app` calls it with `Replaceable.recorder`. Call it yourself only in a process that
-    does not call `create_app`.
-    """
-    _process_recorder.recorder = recorder
-
-
 def get_recorder() -> ChangeRecorder:
-    """Returns the recorder of this process.
+    """Returns the recorder of the current action.
 
     Raises:
         RuntimeError: If no entry point set the action context.
     """
-    # NoRecorder never reads the context, so check it here. Then a write path without a
-    # context fails in OSS tests too, not only in a deployment that keeps a change log.
-    action_context.current_action_context()
-    return _process_recorder.recorder
+    return action_context.current_action_context().recorder
