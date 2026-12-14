@@ -13,7 +13,7 @@ from tests.helpers_resolvers import (
 )
 
 
-def test_get_ids_in_same_tracks(db_session: Session) -> None:
+def test_get_ids_by_object_track_ids(db_session: Session) -> None:
     collection = create_collection(session=db_session)
     label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
     image = create_image(session=db_session, collection_id=collection.collection_id)
@@ -24,7 +24,7 @@ def test_get_ids_in_same_tracks(db_session: Session) -> None:
             ObjectTrackCreate(object_track_number=2, dataset_id=collection.dataset_id),
         ],
     )
-    first_a, second_a, only_b, no_track = create_annotations(
+    first_a, second_a, _only_b, _no_track = create_annotations(
         session=db_session,
         collection_id=collection.collection_id,
         annotations=[
@@ -37,15 +37,14 @@ def test_get_ids_in_same_tracks(db_session: Session) -> None:
         ],
     )
 
-    ids = annotation_resolver.get_ids_in_same_tracks(
-        session=db_session, annotation_ids=[first_a.sample_id, no_track.sample_id]
+    ids = annotation_resolver.get_ids_by_object_track_ids(
+        session=db_session, object_track_ids=[track_a]
     )
 
     assert ids == {first_a.sample_id, second_a.sample_id}
-    assert only_b.sample_id not in ids
 
 
-def test_get_ids_in_same_tracks__no_ids(db_session: Session) -> None:
-    assert (
-        annotation_resolver.get_ids_in_same_tracks(session=db_session, annotation_ids=[]) == set()
-    )
+def test_get_ids_by_object_track_ids__no_ids(db_session: Session) -> None:
+    ids = annotation_resolver.get_ids_by_object_track_ids(session=db_session, object_track_ids=[])
+
+    assert ids == set()

@@ -62,6 +62,6 @@ def test_update_annotations_labels__reports_to_the_replaced_recorder(
     )
 
     assert response.status_code == HTTP_STATUS_OK
-    [block] = list_recorder.calls
+    [block] = list_recorder.blocks
     assert block.action_type == AnnotationAction.UPDATE_LABEL
     assert annotation_id in block.annotation_ids

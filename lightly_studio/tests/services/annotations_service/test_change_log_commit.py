@@ -1,15 +1,19 @@
-"""Tests that a change that the recorder adds after a block lands in the commit of the write."""
+"""Tests that a change that the recorder adds after a block lands in the commit of the write.
+
+The test covers create, update and delete together, so it has no source module of its own.
+"""
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+import contextlib
+from collections.abc import Collection, Iterator
 from uuid import UUID
 
 from sqlmodel import Session
 from typing_extensions import override
 
 from lightly_studio.change_log.action_context import ActionContext, ChangeSource
+from lightly_studio.change_log.action_type import AnnotationAction
 from lightly_studio.change_log.recorder import ChangeRecorder, CreatedAnnotations
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.annotation_label import AnnotationLabelTable
@@ -27,9 +31,12 @@ class _RowRecorder(ChangeRecorder):
         self.row_ids: list[UUID] = []
 
     @override
-    @contextmanager
+    @contextlib.contextmanager
     def track_annotations(
-        self, session: Session, action_type: str, annotation_ids: Sequence[UUID]
+        self,
+        session: Session,
+        action_type: AnnotationAction,
+        annotation_ids: Collection[UUID],
     ) -> Iterator[CreatedAnnotations]:
         yield CreatedAnnotations()
         row = AnnotationLabelTable(

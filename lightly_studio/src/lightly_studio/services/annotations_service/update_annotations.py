@@ -6,7 +6,7 @@ from uuid import UUID
 
 from sqlmodel import Session
 
-from lightly_studio.change_log import recorder
+from lightly_studio.change_log import changes
 from lightly_studio.change_log.action_type import AnnotationAction
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
@@ -41,7 +41,7 @@ def update_annotations(
     """
     if not annotation_updates:
         return []
-    with recorder.record_annotation_changes(
+    with changes.record_annotation_changes(
         session=session,
         action_type=_get_action_type(annotation_updates=annotation_updates),
         annotation_ids=_get_changed_annotation_ids(
@@ -113,28 +113,29 @@ def _get_actions(annotation_update: AnnotationUpdate) -> set[AnnotationAction]:
 def _get_changed_annotation_ids(
     session: Session, annotation_updates: list[AnnotationUpdate]
 ) -> list[UUID]:
-    # A new label goes to all annotations of the track, see `update_annotations`. That is the
-    # track before the update, or the track that the update moves the annotation to.
+    # A new label goes to all annotations of the track after the update, see
+    # `update_annotations`. The track before the update is included too, because the recorder
+    # gets the annotations that the block may change.
     relabels = [
         annotation_update
         for annotation_update in annotation_updates
         if annotation_update.label_name is not None
     ]
-    ids_in_old_tracks = annotation_resolver.get_ids_in_same_tracks(
-        session=session,
-        annotation_ids=[annotation_update.annotation_id for annotation_update in relabels],
-    )
+    old_track_ids = {
+        annotation.object_track_id
+        for annotation in annotation_resolver.get_by_ids(
+            session=session,
+            annotation_ids=[annotation_update.annotation_id for annotation_update in relabels],
+        )
+        if annotation.object_track_id is not None
+    }
     new_track_ids = {
         annotation_update.object_track_id
         for annotation_update in relabels
         if annotation_update.update_object_track and annotation_update.object_track_id is not None
     }
-    ids_in_new_tracks = [
-        annotation.sample_id
-        for object_track_id in new_track_ids
-        for annotation in annotation_resolver.get_all_by_object_track_id(
-            session=session, object_track_id=object_track_id
-        )
-    ]
+    ids_in_tracks = annotation_resolver.get_ids_by_object_track_ids(
+        session=session, object_track_ids=old_track_ids | new_track_ids
+    )
     updated_ids = [annotation_update.annotation_id for annotation_update in annotation_updates]
-    return list(dict.fromkeys([*updated_ids, *ids_in_old_tracks, *ids_in_new_tracks]))
+    return list(dict.fromkeys([*updated_ids, *ids_in_tracks]))

@@ -32,7 +32,7 @@ from tests.change_log.helpers import ListRecorder
 from tests.helpers_resolvers import create_annotation_label, create_collection, create_image
 from tests.services.object_track_service import helpers as track_helpers
 
-pytestmark = pytest.mark.usefixtures("ui_action_context")
+pytestmark = pytest.mark.usefixtures("list_recorder")
 
 
 def test_create_annotation_object_detection(
@@ -276,7 +276,7 @@ def test_create_annotation__rejects_temporal_span_on_image(
     with pytest.raises(ValueError, match="require a video parent"):
         create_annotation(session=db_session, annotation=annotation)
 
-    assert list_recorder.calls == []
+    assert list_recorder.blocks == []
 
 
 def test_create_annotation__marks_evaluation_run_stale(db_session: Session) -> None:
@@ -571,7 +571,7 @@ def test_create_annotation__records_create(
         ),
     )
 
-    [block] = list_recorder.calls
+    [block] = list_recorder.blocks
     assert block.action_type == AnnotationAction.CREATE
     assert block.annotation_ids == []
     assert block.created_ids == {annotation.sample_id}

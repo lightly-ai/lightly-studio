@@ -21,7 +21,6 @@ from lightly_studio.api import features
 from lightly_studio.api.app import app
 from lightly_studio.api.routes.api import analytics
 from lightly_studio.change_log.action_context import ActionContext, ChangeSource
-from lightly_studio.change_log.recorder import ChangeRecorder, NoRecorder
 from lightly_studio.core import sample_writes
 from lightly_studio.core.dataset_query.query_expr_conversion import UnsupportedQueryError
 from lightly_studio.database import db_manager
@@ -215,6 +214,15 @@ def test_client(db_session: Session) -> Generator[TestClient, None, None]:
 
 
 @pytest.fixture
+def list_recorder() -> Generator[ListRecorder, None, None]:
+    """Sets the action context of a GUI request whose recorder is a `ListRecorder`."""
+    list_recorder = ListRecorder()
+    context = ActionContext(source=ChangeSource.UI, actor_user_id=None, recorder=list_recorder)
+    with context.activate():
+        yield list_recorder
+
+
+@pytest.fixture
 def media_test_client(
     db_session: Session,
     mocker: MockerFixture,
@@ -233,21 +241,6 @@ def media_test_client(
 
     mocker.patch.object(db_manager, "session", session_override)
     return TestClient(app)
-
-
-@pytest.fixture
-def ui_action_context() -> Generator[None, None, None]:
-    """Sets the action context of a GUI request for the test. Its recorder keeps nothing."""
-    with _ui_context(recorder=NoRecorder()).activate():
-        yield
-
-
-@pytest.fixture
-def list_recorder() -> Generator[ListRecorder, None, None]:
-    """Sets the action context of a GUI request whose recorder is a `ListRecorder`."""
-    list_recorder = ListRecorder()
-    with _ui_context(recorder=list_recorder).activate():
-        yield list_recorder
 
 
 @pytest.fixture
@@ -675,10 +668,6 @@ def _xfail_remote_unsupported(request: pytest.FixtureRequest) -> None:
         reason=reason, raises=(NotImplementedError, UnsupportedQueryError), strict=True
     )
     request.applymarker(xfail)
-
-
-def _ui_context(recorder: ChangeRecorder) -> ActionContext:
-    return ActionContext(source=ChangeSource.UI, actor_user_id=None, recorder=recorder)
 
 
 def _truncate_tables(session: Session, backend: DatabaseBackend) -> None:

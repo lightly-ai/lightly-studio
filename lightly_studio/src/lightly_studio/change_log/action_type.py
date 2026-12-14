@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from enum import StrEnum
+from enum import Enum
 
 
-class AnnotationAction(StrEnum):
+class AnnotationAction(str, Enum):
     """The kind of an action on annotations.
+
+    A deployment that keeps a change log stores the value, so do not rename one.
 
     Attributes:
         CREATE: Creates an annotation.

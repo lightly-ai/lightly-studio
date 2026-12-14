@@ -30,7 +30,7 @@ from tests.helpers_resolvers import (
 )
 from tests.resolvers.video.helpers import VideoStub, create_video
 
-pytestmark = pytest.mark.usefixtures("ui_action_context")
+pytestmark = pytest.mark.usefixtures("list_recorder")
 
 
 def test_update_annotations__updates_label_for_all_track_annotations(
@@ -120,7 +120,7 @@ def test_update_annotations__updates_label_for_all_track_annotations(
     assert outside_after is not None
     assert outside_after.annotation_label_id == label_before.annotation_label_id
 
-    [block] = list_recorder.calls
+    [block] = list_recorder.blocks
     assert block.action_type == AnnotationAction.UPDATE_LABEL
     assert block.annotation_ids == [annotation_id, sibling_id]
 
@@ -198,7 +198,7 @@ def test_update_annotations__box_and_mask_are_one_action(
         ],
     )
 
-    [block] = list_recorder.calls
+    [block] = list_recorder.blocks
     assert block.action_type == AnnotationAction.UPDATE_GEOMETRY
     assert block.annotation_ids == [annotation.sample_id]
 
@@ -221,7 +221,7 @@ def test_update_annotations__several_updates_are_one_action(
         ],
     )
 
-    [block] = list_recorder.calls
+    [block] = list_recorder.blocks
     assert block.annotation_ids == [first.sample_id, second.sample_id]
 
 
@@ -242,7 +242,7 @@ def test_update_annotations__label_and_geometry_is_a_general_update(
         ],
     )
 
-    [block] = list_recorder.calls
+    [block] = list_recorder.blocks
     assert block.action_type == AnnotationAction.UPDATE
 
 
@@ -263,7 +263,7 @@ def test_update_annotations__failed_update_records_nothing(
             ],
         )
 
-    assert list_recorder.calls == []
+    assert list_recorder.blocks == []
 
 
 def test_update_annotations__relabel_into_a_track_names_the_annotations_of_that_track(
@@ -304,7 +304,7 @@ def test_update_annotations__relabel_into_a_track_names_the_annotations_of_that_
         ],
     )
 
-    [block] = list_recorder.calls
+    [block] = list_recorder.blocks
     assert block.action_type == AnnotationAction.UPDATE
     assert block.annotation_ids == [moved_id, in_track_id]
 
@@ -337,7 +337,7 @@ def test_update_annotations__track_change(db_session: Session, list_recorder: Li
         ],
     )
 
-    [block] = list_recorder.calls
+    [block] = list_recorder.blocks
     assert block.action_type == AnnotationAction.UPDATE_TRACK
     assert block.annotation_ids == [annotation_id]
 
@@ -371,7 +371,7 @@ def test_update_annotations__temporal_span(
         ],
     )
 
-    [block] = list_recorder.calls
+    [block] = list_recorder.blocks
     assert block.action_type == AnnotationAction.UPDATE_TEMPORAL_SPAN
 
 
@@ -379,7 +379,7 @@ def test_update_annotations__no_updates_records_nothing(
     db_session: Session, list_recorder: ListRecorder
 ) -> None:
     assert annotations_service.update_annotations(session=db_session, annotation_updates=[]) == []
-    assert list_recorder.calls == []
+    assert list_recorder.blocks == []
 
 
 def _create_mask(session: Session) -> AnnotationBaseTable:

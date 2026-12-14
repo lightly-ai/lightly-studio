@@ -27,7 +27,7 @@ from tests.helpers_resolvers import (
     create_image,
 )
 
-pytestmark = pytest.mark.usefixtures("ui_action_context")
+pytestmark = pytest.mark.usefixtures("list_recorder")
 
 
 def test_delete_annotation__success(
@@ -126,7 +126,7 @@ def test_delete_annotation__records_delete(
 
     delete_annotation(session=db_session, annotation_id=annotation_id)
 
-    [block] = list_recorder.calls
+    [block] = list_recorder.blocks
     assert block.action_type == AnnotationAction.DELETE
     assert block.annotation_ids == [annotation_id]
     assert block.created_ids == set()
@@ -140,4 +140,4 @@ def test_delete_annotation__missing_annotation_records_nothing(
             session=db_session, annotation_id=UUID("00000000-0000-0000-0000-000000000001")
         )
 
-    assert list_recorder.calls == []
+    assert list_recorder.blocks == []
