@@ -1,5 +1,7 @@
 <script lang="ts">
     import { untrack } from 'svelte';
+    import { STRATEGY_LABELS } from '$lib/hooks/useStrategyBuilder';
+    import AdvancedButton from './WizardAdvanced/AdvancedButton.svelte';
     import X from '@lucide/svelte/icons/x';
     import { getErrorMessage } from '$lib/api/ApiError';
     import { Button } from '$lib/components/ui/button';
@@ -79,6 +81,7 @@
         </Button>
     </header>
     <GoalSettings
+        custom={!!inputs.custom}
         bind:goal={() => settings.goal, inputs.changeGoal}
         bind:minimumDistance={settings.minimumDistance}
         bind:objectSource={settings.objectSource}
@@ -87,7 +90,21 @@
         disabled={saveLocked}
         onchange={clearResult}
     />
-    {#if settings.goal === 'similar'}
+    {#if inputs.custom}
+        <ul class="text-sm">
+            {#each inputs.custom as strategy (strategy.id)}
+                <li class="flex justify-between">
+                    <span>{STRATEGY_LABELS[strategy.type]}</span><span>
+                        Strength {strategy.params.strength}
+                    </span>
+                </li>
+            {/each}
+        </ul>
+        {#if inputs.problem}
+            <p role="alert">{inputs.problem}</p>
+            {#if inputs.retry}<Button variant="outline" onclick={inputs.retry}>Retry</Button>{/if}
+        {/if}
+    {:else if settings.goal === 'similar'}
         <ExampleTagField
             examples={inputs.examples}
             disabled={saveLocked}
@@ -110,6 +127,18 @@
             }}
         />
     {/if}
+    <AdvancedButton
+        {collectionId}
+        disabled={saveLocked}
+        initial={inputs.instances}
+        tagList={inputs.extension.tagList}
+        available={inputs.extension.available}
+        draftProblem={inputs.draftProblem}
+        onapply={(strategies) => {
+            inputs.applyCombination(strategies);
+            clearResult();
+        }}
+    />
     <SelectionExtension
         extension={inputs.extension}
         disabled={saveLocked}
@@ -119,10 +148,10 @@
         }}
     />
     <SamplingCountField
-        additional={inputs.extension.value !== undefined && settings.goal !== 'deduplicate'
+        additional={inputs.extension.value !== undefined && !inputs.isMaximum
             ? (inputs.extension.remaining ?? null)
             : undefined}
-        isMaximum={settings.goal === 'deduplicate'}
+        isMaximum={inputs.isMaximum}
         {...inputs.field}
         disabled={saveLocked}
         onchange={(value) => {

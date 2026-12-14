@@ -1,4 +1,5 @@
 import {
+    createStrategyInstance,
     isStrategyInstanceValid,
     type StrategyInstance,
     type StrategySummaryTag
@@ -72,4 +73,18 @@ export function numericFieldNames(strategies: StrategyInstance[]) {
             )
         )
     ];
+}
+
+// Similarity scores are stored under the instance ID. Keep the previous tag's scores intact.
+export function refreshSimilarityIds(draft: StrategyInstance[], original: StrategyInstance[]) {
+    return draft.map((instance) => {
+        if (instance.type !== 'similarity') return instance;
+        const previous = original.find(({ id }) => id === instance.id);
+        if (
+            previous?.type !== 'similarity' ||
+            previous.params.query_tag_id === instance.params.query_tag_id
+        )
+            return instance;
+        return { ...instance, id: createStrategyInstance('similarity').id };
+    });
 }
