@@ -329,6 +329,47 @@ def test_recompute_evaluation_run__instance_segmentation(db_session: Session) ->
     }
 
 
+def test_recompute_evaluation_run__semantic_segmentation_polygons(db_session: Session) -> None:
+    # The GT polygon covers columns 0-1 and the predicted one columns 1-2, so the IoU is 1/3.
+    root = create_collection(session=db_session)
+    label = create_annotation_label(session=db_session, root_collection_id=root.collection_id)
+    image = create_image(session=db_session, collection_id=root.collection_id, width=4, height=2)
+    polygons_by_source = {
+        "gt": [[(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)]],
+        "pred": [[(1.0, 0.0), (3.0, 0.0), (3.0, 2.0), (1.0, 2.0)]],
+    }
+    for source_name, polygons in polygons_by_source.items():
+        create_annotation(
+            session=db_session,
+            collection_id=root.collection_id,
+            sample_id=image.sample_id,
+            annotation_label_id=label.annotation_label_id,
+            annotation_type=AnnotationType.POLYGON,
+            polygons=polygons,
+            annotation_collection_name=source_name,
+        )
+    result = evaluation_service.run_evaluation(
+        session=db_session,
+        collection=root,
+        task_type=EvaluationTaskType.SEMANTIC_SEGMENTATION,
+        gt_annotation_source="gt",
+        pred_annotation_source="pred",
+        config=SemanticSegmentationEvaluationConfig(),
+        name="run-1",
+    )
+    run_id = result.evaluation_run_id
+    run = evaluation_run_resolver.get_by_id(session=db_session, evaluation_id=run_id)
+    assert run is not None
+
+    evaluation_service.recompute_evaluation_run(session=db_session, run=run)
+
+    sample_metrics = evaluation_sample_metric_resolver.get_all_by_evaluation_run_id(
+        session=db_session, evaluation_run_id=run_id
+    )
+    assert [metric.metric_name for metric in sample_metrics] == ["miou"]
+    assert sample_metrics[0].value == pytest.approx(1 / 3)
+
+
 def test_recompute_evaluation_run__semantic_segmentation_skips_empty_samples(
     db_session: Session,
     caplog: pytest.LogCaptureFixture,
