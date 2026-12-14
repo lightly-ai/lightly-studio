@@ -2,9 +2,12 @@ import { fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { useSegmentationMaskBrush } from '$lib/hooks/useSegmentationMaskBrush';
 import SampleSegmentationMaskRect from './SampleSegmentationMaskRect/SampleSegmentationMaskRect.svelte';
 import { usePixelCanvases } from './mockPixelCanvas';
 import { clickPolygonPoint, drawPolygon } from './MaskPolygonDrawer/mockPolygonClicks';
+
+type FinishBrush = ReturnType<typeof useSegmentationMaskBrush>['finishBrush'];
 
 const {
     mockAnnotationContext,
@@ -34,7 +37,7 @@ const {
 
     const sampleIds: string[] = [];
     const brushHookMock = vi.fn((params: { sampleId: string }) => ({
-        finishBrush: vi.fn<(mask: Uint8Array) => Promise<boolean>>(async () => {
+        finishBrush: vi.fn<FinishBrush>(async () => {
             sampleIds.push(params.sampleId);
             return true;
         })
@@ -212,7 +215,8 @@ interface SavedStroke {
 const recordSavedStrokes = (): SavedStroke[] => {
     const savedStrokes: SavedStroke[] = [];
     useSegmentationMaskBrushMock.mockImplementationOnce(() => ({
-        finishBrush: vi.fn(async (mask: Uint8Array) => {
+        finishBrush: vi.fn<FinishBrush>(async (mask) => {
+            if (!mask) return false;
             savedStrokes.push({ mask, isDrawing: mockAnnotationContext.isDrawing });
             return true;
         })
@@ -739,7 +743,8 @@ describe('SampleSegmentationMaskRect', () => {
         const savedMasks: Uint8Array[] = [];
         const saveResults = [false, true];
         useSegmentationMaskBrushMock.mockImplementationOnce(() => ({
-            finishBrush: vi.fn(async (mask: Uint8Array) => {
+            finishBrush: vi.fn<FinishBrush>(async (mask) => {
+                if (!mask) return false;
                 savedMasks.push(mask);
                 return saveResults[savedMasks.length - 1];
             })
@@ -783,17 +788,13 @@ describe('SampleSegmentationMaskRect', () => {
         updateAnnotationOrThrowMock.mockRejectedValueOnce(serverError);
         let updateResult: Promise<void> | undefined;
         useSegmentationMaskBrushMock.mockImplementationOnce(() => ({
-            finishBrush: vi.fn(
-                async (
-                    _mask: Uint8Array,
-                    _annotation: unknown,
-                    _labels: unknown,
-                    update: (input: { annotation_id: string }) => Promise<void>
-                ) => {
-                    updateResult = update({ annotation_id: 'annotation-1' });
-                    return true;
-                }
-            )
+            finishBrush: vi.fn<FinishBrush>(async (_mask, _annotation, _labels, update) => {
+                updateResult = update({
+                    annotation_id: 'annotation-1',
+                    collection_id: 'collection-1'
+                });
+                return true;
+            })
         }));
         const { container } = renderWithMask('polygon');
 
