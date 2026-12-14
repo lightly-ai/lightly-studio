@@ -26,10 +26,11 @@ export function useSamplingCombinationDialog({
     instances,
     onSubmitSuccess
 }: UseSamplingCombinationDialogParams) {
-    const { tags, loadTags, setTagSelected } = useTags({
+    const tagList = useTags({
         collection_id: getCollectionId()
     });
 
+    const { tags, loadTags, setTagSelected } = tagList;
     const { filteredSampleCount, textEmbedding } = useGlobalStorage();
     const search = fromStore(textEmbedding);
     const hasSimilaritySearch = () => !!search.current?.embedding.length;
@@ -164,6 +165,7 @@ export function useSamplingCombinationDialog({
     }
 
     return {
+        tagList,
         tags,
         nSamplesToSelect,
         availability,

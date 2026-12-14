@@ -26,11 +26,30 @@ class TestHttpTagTransport:
         assert tag.name == "cat"
         assert transport.get_by_name(collection_id=collection_id, tag_name="dog") is None
 
-    def test_get_names_by_sample_ids(self, test_client: TestClient) -> None:
+    def test_get_names_by_sample_ids__in_batches(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        mocker.patch.object(http_tag_transport, "MAX_SAMPLE_IDS_PER_REQUEST", 2)
+        collection_id = create_collection(session=db_session).collection_id
+        sample_ids = [
+            create_image(
+                session=db_session, collection_id=collection_id, file_path_abs=path
+            ).sample_id
+            for path in ["/a.png", "/b.png", "/c.png"]
+        ]
         transport: TagTransport = HttpTagTransport(client=test_client)
+        transport.add_to_samples(
+            collection_id=collection_id, tag_name="cat", sample_ids=[sample_ids[0], sample_ids[2]]
+        )
+        post_spy = mocker.spy(http_requests, "post")
 
-        with pytest.raises(NotImplementedError):
-            transport.get_names_by_sample_ids(sample_ids=[])
+        tag_names = transport.get_names_by_sample_ids(sample_ids=sample_ids)
+
+        assert tag_names == {sample_ids[0]: ["cat"], sample_ids[2]: ["cat"]}
+        assert [call.kwargs["body"]["sample_ids"] for call in post_spy.call_args_list] == [
+            [str(sample_ids[0]), str(sample_ids[1])],
+            [str(sample_ids[2])],
+        ]
 
     def test_add_to_samples__remove_from_samples__in_batches(
         self, test_client: TestClient, db_session: Session, mocker: MockerFixture

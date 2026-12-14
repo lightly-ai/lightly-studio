@@ -118,6 +118,12 @@ class HttpIngestionTransport:
             body=request.model_dump(mode="json"),
         )
 
+    def update_mcap_component_definition(
+        self, collection_id: UUID, channel_id: int | None, frame_id: str | None
+    ) -> None:
+        """Update an MCAP component definition. Not supported over HTTP yet."""
+        raise NotImplementedError("Updating MCAP components over HTTP is not supported yet.")
+
     def add_mcaps_from_path(  # noqa: PLR0913
         self,
         collection_id: UUID,

@@ -29,6 +29,8 @@ const setTagSelectedMock = vi.fn();
 vi.mock('$lib/hooks/useTags/useTags', () => ({
     useTags: () => ({
         tags: tagsStore,
+        isLoading: readable(false),
+        error: readable(null),
         loadTags: loadTagsMock,
         setTagSelected: setTagSelectedMock
     })
@@ -83,8 +85,10 @@ let annotationCollectionsData: {
     annotation_types?: string[];
 }[] = [];
 
+let sourcesStatus: QueryStatus;
 vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
     useAnnotationCollections: () => ({
+        status: sourcesStatus,
         data: annotationCollectionsData
     })
 }));
@@ -143,6 +147,7 @@ describe('SamplingCombinationDialog', () => {
         tagsStore = writable([{ tag_id: 'tag-1', name: 'Query Tag' }]);
         classesStatus = 'success';
         annotationLabelsData = [];
+        sourcesStatus = 'success';
         annotationCollectionsData = [];
         categoricalMetadataData = undefined;
         submitMock.mockResolvedValue(undefined);
@@ -563,6 +568,36 @@ describe('SamplingCombinationDialog', () => {
         render(SamplingCombinationDialog);
 
         expect(screen.getByTestId('sampling-dialog-submit')).toHaveTextContent('Creating...');
+    });
+
+    it.each([
+        ['pending', /Loading annotation sources/],
+        ['error', /Could not load annotation sources/]
+    ] as const)(
+        'explains why subpart diversity is disabled when sources are %s',
+        async (status, reason) => {
+            sourcesStatus = status;
+            render(SamplingCombinationDialog);
+            await fireEvent.keyDown(screen.getByTestId('add-strategy-button'), { key: 'Enter' });
+            expect(
+                await screen.findByTestId('add-strategy-subpart_diversity')
+            ).toHaveAccessibleDescription(reason);
+        }
+    );
+
+    it('duplicates a typicality strategy and removes the copy independently', async () => {
+        filteredSampleCountStore.set(100);
+        render(SamplingCombinationDialog);
+
+        await fireEvent.keyDown(screen.getByTestId('add-strategy-button'), { key: 'Enter' });
+        await fireEvent.pointerUp(await screen.findByTestId('add-strategy-typicality'));
+        await fireEvent.click(await screen.findByRole('button', { name: 'Duplicate strategy' }));
+
+        const removeButtons = screen.getAllByRole('button', { name: 'Remove strategy' });
+        expect(removeButtons).toHaveLength(2);
+        await fireEvent.click(removeButtons[1]);
+        expect(removeButtons[0]).toBeInTheDocument();
+        expect(removeButtons[1]).not.toBeInTheDocument();
     });
 
     it('disables the duplicate button on a diversity strategy card', async () => {

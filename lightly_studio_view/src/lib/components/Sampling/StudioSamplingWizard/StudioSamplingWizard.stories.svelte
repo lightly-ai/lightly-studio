@@ -68,6 +68,8 @@
                                 annotation_types: ['object_detection']
                             }
                         ]);
+                if (pathname === collection + '/metadata/value-counts')
+                    options.fetch = async () => Response.json({});
                 if (pathname === collection + '/tags')
                     options.fetch = async () =>
                         Response.json(request.method === 'POST' ? { tag_id: 'batch' } : []);
@@ -223,5 +225,25 @@
         await userEvent.type(maximum, '2');
         await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
         await expect(await canvas.findByText('Save all 2 previewed images.')).toBeVisible();
+    }}
+/>
+
+<Story
+    name="Advanced combination"
+    args={storyArgs('advanced')}
+    {template}
+    play={async ({ canvas, userEvent }) => {
+        const advanced = canvas.getByRole('button', { name: 'Advanced' });
+        await userEvent.click(advanced);
+        const page = within(advanced.ownerDocument.body);
+        const dialog = within(await page.findByRole('dialog', { name: 'Advanced sampling' }));
+        await userEvent.click(dialog.getByTestId('add-strategy-button'));
+        await userEvent.click(await page.findByTestId('add-strategy-typicality'));
+        await userEvent.click(dialog.getByRole('button', { name: 'Apply' }));
+        await expect(
+            await canvas.findByRole('button', { name: 'Change goal: Custom combination' })
+        ).toBeVisible();
+        await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
+        await expect(await canvas.findByText('Save all 4 previewed images.')).toBeVisible();
     }}
 />

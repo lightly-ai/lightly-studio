@@ -460,6 +460,10 @@ Choose **Select by a numeric value** to favor images at one end of an indexed nu
 
 ![Selecting images with higher review priority](../_static/sampling_numeric_value.png)
 
+To sample the current view, every image in it needs a value for the selected numeric field. If some values are missing, choose another field or narrow the view. You can still save the images from an existing preview.
+
+![Numeric sampling with missing confidence values](../_static/sampling_numeric_missing_values.png)
+
 To save the selection for any goal, enter a new **Result tag** name and click **Save tag**. The panel samples from the full filtered view and reports how many images it saved and how many it skipped because they lack embeddings.
 
 ![Sampling goals available for the filtered image view](../_static/direct_sampling_tag.png)
@@ -470,10 +474,13 @@ To keep the preview, enter a new **Result tag** and click **Save tag**. The tag 
 
 ![Four previewed images ready to save to a new tag](../_static/diverse_sampling_preview.png)
 
-To run a configurable strategy, open **Menu > Sampling** in the top-right corner. This dialog
-shows a dropdown with the sampling strategies available in the GUI. Specify the number of samples and
-the tag name to store the result under. [Python](#in-python) supports more strategies and lets you
-combine them.
+To combine strategies in the **Sample** panel, choose a goal and click **Advanced**. Use **Add strategy** and adjust each **Strength**. For example, set Diversity to 1 and Typicality to 0.5 to give diversity twice the weight.
+
+![Advanced sampling with diversity and typicality](../_static/sampling_advanced.png)
+
+Click **Apply** to use the combination for preview and save. **Cancel** keeps your previous settings. If you add deduplication, the maximum includes images from the tag you extend.
+
+You can also open **Menu > Sampling** to use the sampling dialog. Choose the strategies, the number of samples and a tag name for the result.
 
 <video autoplay loop muted playsinline controls style="width: 100%;">
   <source src="https://storage.googleapis.com/lightly-public/studio/sampling_workflow.mp4" type="video/mp4">

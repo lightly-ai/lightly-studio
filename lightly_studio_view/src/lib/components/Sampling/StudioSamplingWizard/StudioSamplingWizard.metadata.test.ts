@@ -7,14 +7,20 @@ import {
     nameTag,
     saveButton,
     createSampling,
+    createTag,
+    addSampleIdsToTagId,
     previewSampling,
     getMetadataInfo,
-    readAnnotationLabels
+    readAnnotationLabels,
+    readImages,
+    publishCount
 } from './tests/setupTests';
 import {
     getMetadataInfoOptions,
     readAnnotationLabelsOptions
 } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+
+import { getSamplingViewCountKey } from '$lib/hooks/useInvalidateAnnotationGridQueries';
 
 const balance = () => screen.getByRole('button', { name: /^Balance my subset/ });
 const numeric = () => screen.getByRole('button', { name: /^Select by a numeric value/ });
@@ -26,6 +32,7 @@ const fields = [
     { name: 'count', type: 'integer' }
 ];
 function offerFields() {
+    readImages.mockResolvedValue({ data: { total_count: 0 } });
     getMetadataInfo.mockResolvedValue({ data: fields });
     readAnnotationLabels.mockResolvedValue({ data: [{ annotation_label_name: 'cat' }] });
 }
@@ -35,6 +42,7 @@ async function select(label: string, value: string) {
 }
 async function runPreview() {
     previewSampling.mockResolvedValue({ data: ['a'] });
+    await waitFor(() => expect(preview()).toBeEnabled());
     await fireEvent.click(preview());
     await screen.findByText('Save all 1 previewed image.');
     return previewSampling.mock.lastCall![0].body;
@@ -170,3 +178,112 @@ it('disables class balancing when its last class disappears and preserves the ca
     expect(preview()).toBeEnabled();
     expect(saveButton()).toBeEnabled();
 });
+
+it('requires a value on every candidate in either numeric direction and rechecks the filtered view', async () => {
+    offerFields();
+    const pending = Promise.withResolvers<{ data: { total_count: number } }>();
+    readImages.mockReturnValueOnce(pending.promise);
+    const panel = render(StudioSamplingWizard, props);
+    await openGoals();
+    await waitFor(() => expect(numeric()).toBeEnabled());
+    await fireEvent.click(numeric());
+    await nameTag('Subset');
+    await fireEvent.input(screen.getByRole('spinbutton'), { target: { value: '1' } });
+    expect(screen.getByText('Checking numeric field coverage…')).toBeVisible();
+    expect(preview()).toBeDisabled();
+    expect(saveButton()).toBeDisabled();
+    pending.resolve({ data: { total_count: 1 } });
+    await screen.findByText(/Some images in this view have no value for confidence/);
+    expect(preview()).toBeDisabled();
+    await select('Prefer', 'Lower values');
+    expect(preview()).toBeDisabled();
+    expect(saveButton()).toBeDisabled();
+    expect(readImages).toHaveBeenCalledTimes(1);
+    const view = {
+        ...props.viewParams,
+        filters: { tag_ids: ['scored'] },
+        categorical_metadata_values: { weather: ['sunny'] }
+    };
+    publishCount(view, 2);
+    await panel.rerender({ ...props, viewParams: view });
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    expect(readImages.mock.lastCall![0].body.filters.sample_filter).toMatchObject({
+        tag_ids: ['scored'],
+        metadata_filters: [
+            { key: 'weather', op: 'in', value: ['sunny'] },
+            { key: 'confidence', op: 'in', value: [null] }
+        ]
+    });
+    expect((await runPreview()).strategies[0].strength).toBe(-1);
+});
+
+it('allows a failed numeric coverage check to be retried', async () => {
+    offerFields();
+    readImages.mockRejectedValueOnce(new Error('offline'));
+    render(StudioSamplingWizard, props);
+    await openGoals();
+    await waitFor(() => expect(numeric()).toBeEnabled());
+    await fireEvent.click(numeric());
+    await screen.findByText('Could not check numeric field coverage.');
+    expect(preview()).toBeDisabled();
+    await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(preview()).toBeEnabled());
+});
+
+it('saves the exact numeric preview when the new view has missing values', async () => {
+    offerFields();
+    const panel = render(StudioSamplingWizard, props);
+    await openGoals();
+    await waitFor(() => expect(numeric()).toBeEnabled());
+    await fireEvent.click(numeric());
+    await runPreview();
+    readImages.mockResolvedValue({ data: { total_count: 1 } });
+    const view = { ...props.viewParams, filters: { tag_ids: ['other'] } };
+    publishCount(view, 2);
+    await panel.rerender({ ...props, viewParams: view });
+    await screen.findByText(/Some images in this view have no value for confidence/);
+    expect(preview()).toBeDisabled();
+    createTag.mockResolvedValue({ data: { tag_id: 'saved' } });
+    await nameTag('Previewed');
+    await fireEvent.click(saveButton());
+    await screen.findByText('Saved 1 image to Previewed.');
+    expect(addSampleIdsToTagId).toHaveBeenCalledWith(
+        expect.objectContaining({ body: { sample_ids: ['a'] } })
+    );
+    expect(createSampling).not.toHaveBeenCalled();
+});
+
+it.each([0, 1])(
+    'holds a numeric preview until coverage refresh returns %i missing images',
+    async (missing) => {
+        offerFields();
+        render(StudioSamplingWizard, props);
+        await openGoals();
+        await waitFor(() => expect(numeric()).toBeEnabled());
+        await fireEvent.click(numeric());
+        await nameTag('Subset');
+        await waitFor(() => expect(saveButton()).toBeEnabled());
+        const sampling = Promise.withResolvers<{ data: string[] }>();
+        previewSampling.mockReturnValue(sampling.promise);
+        await fireEvent.click(preview());
+        const signal = previewSampling.mock.lastCall![0].signal;
+        const pending = Promise.withResolvers<{ data: { total_count: number } }>();
+        readImages.mockReturnValueOnce(pending.promise);
+        void props.client.invalidateQueries({ queryKey: getSamplingViewCountKey(collectionId) });
+        await screen.findByText('Checking numeric field coverage…');
+        sampling.resolve({ data: ['a'] });
+        await waitFor(() => expect(preview()).toBeDisabled());
+        expect(saveButton()).toBeDisabled();
+        expect(signal.aborted).toBe(false);
+        expect(screen.queryByText('Save all 1 previewed image.')).toBeNull();
+        pending.resolve({ data: { total_count: missing } });
+        if (missing) {
+            await screen.findByText(/Some images in this view have no value for confidence/);
+            expect(saveButton()).toBeDisabled();
+            expect(signal.aborted).toBe(true);
+        } else {
+            await screen.findByText('Save all 1 previewed image.');
+            expect(saveButton()).toBeEnabled();
+        }
+    }
+);

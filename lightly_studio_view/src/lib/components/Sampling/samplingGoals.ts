@@ -53,3 +53,5 @@ export const unavailableReasons: Partial<Record<SamplingGoal, string>> = {
 };
 
 export type PanelGoal = Exclude<SamplingGoal, 'representative'>;
+
+export type SamplingGoalSelection = PanelGoal | 'custom';

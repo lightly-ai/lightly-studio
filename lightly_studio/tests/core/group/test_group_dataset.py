@@ -77,7 +77,6 @@ class TestGroupDataset:
         assert group_ds.name == "test_group_dataset"
 
     @pytest.mark.usefixtures("both_transports")
-    @pytest.mark.remote_unsupported(reason="The transport cannot get group components.")
     def test_load_or_create(self) -> None:
         # First call creates the dataset
         group_ds_1 = GroupDataset.load_or_create(components=[("img", SampleType.IMAGE)])
