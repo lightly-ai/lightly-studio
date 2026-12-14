@@ -157,7 +157,7 @@
                     </BrushOptionButton>
                     <BrushOptionButton
                         label="Polygon shape"
-                        title="Click to add vertices. Click the first vertex or press Enter to close."
+                        title="Click to add points or drag to trace. Click the first point or press Enter to close."
                         isActive={!isFreehand}
                         onclick={() => setBrushShape('polygon')}
                     >

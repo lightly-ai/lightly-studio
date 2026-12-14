@@ -387,6 +387,7 @@
     />
 {/if}
 <foreignObject
+    pointer-events="none"
     x="0"
     y="0"
     width={sample.width}
@@ -398,7 +399,7 @@
         bind:this={previewCanvas}
         width={sample.width}
         height={sample.height}
-        style="width: 100%; height: 100%; pointer-events: none;"
+        style="width: 100%; height: 100%;"
     ></canvas>
 </foreignObject>
 {#if brushShape === 'freehand'}

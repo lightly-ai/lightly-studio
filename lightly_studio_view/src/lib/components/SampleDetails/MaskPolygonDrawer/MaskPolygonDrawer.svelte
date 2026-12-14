@@ -50,7 +50,8 @@
         !isPanning && hoverPoint !== null && isClosingClick(draftVertices, hoverPoint, scale)
     );
     const edgeEnd = $derived(isPanning ? null : wouldClose ? draftVertices[0] : hoverPoint);
-    const fillPoints = $derived(draftVertices.map(([x, y]) => `${x},${y}`).join(' '));
+    const previewVertices = $derived(edgeEnd ? [...draftVertices, edgeEnd] : draftVertices);
+    const fillPoints = $derived(previewVertices.map(([x, y]) => `${x},${y}`).join(' '));
 
     const toImagePoint = (position: [number, number]) => clampPoint(position, sample);
 
