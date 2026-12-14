@@ -22,3 +22,21 @@ export const Numeric: Story = {
     }
 };
 export const Unavailable: Story = { args: { reason: 'Could not load sampling options.' } };
+
+export const MissingValues: Story = {
+    args: {
+        ...Numeric.args,
+        reason: 'Some images in this view have no value for confidence. Choose another field or narrow the view.'
+    }
+};
+
+export const CoverageError: Story = {
+    args: { ...Numeric.args, reason: 'Could not check numeric field coverage.', onretry: fn() },
+    play: async ({ args, canvas, userEvent }) => {
+        await expect(canvas.getByRole('status')).toHaveTextContent(
+            'Could not check numeric field coverage.'
+        );
+        await userEvent.click(canvas.getByRole('button', { name: 'Retry' }));
+        await expect(args.onretry).toHaveBeenCalledOnce();
+    }
+};
