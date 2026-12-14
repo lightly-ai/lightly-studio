@@ -29,8 +29,11 @@ from tests.helpers_resolvers import (
     create_annotation,
     create_annotation_label,
     create_collection,
+    create_groups,
     create_image,
+    cuboid_create,
 )
+from tests.resolvers.video.helpers import VideoStub, create_video
 from tests.services.object_track_service import helpers as track_helpers
 
 
@@ -387,3 +390,150 @@ def test_update_annotation__failed_update_records_nothing(
         )
 
     assert list_recorder.changes == []
+
+
+def test_update_annotation__records_label_change(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    cat = create_annotation_label(
+        session=db_session, root_collection_id=collection.collection_id, label_name="cat"
+    )
+    annotation = create_annotation(
+        session=db_session,
+        collection_id=collection.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=cat.annotation_label_id,
+    )
+    # The relabel replaces the annotation object, so keep its ID.
+    annotation_id = annotation.sample_id
+
+    result = annotations_service.update_annotation(
+        session=db_session,
+        annotation_update=AnnotationUpdate(
+            annotation_id=annotation_id,
+            collection_id=collection.collection_id,
+            label_name="dog",
+        ),
+    )
+
+    [change] = list_recorder.changes
+    assert change.action_type == "annotation.update_label"
+    [entity] = change.entities
+    assert entity.entity_id == annotation_id
+    assert entity.op == ChangeOp.UPDATE
+    assert entity.before is not None
+    assert entity.before["annotation_label_id"] == str(cat.annotation_label_id)
+    assert entity.after is not None
+    assert entity.after["annotation_label_id"] == str(result.annotation_label_id)
+
+
+def test_update_annotation__records_segmentation_mask_change(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
+    annotation = create_annotation(
+        session=db_session,
+        collection_id=collection.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.SEGMENTATION_MASK,
+        annotation_data={"segmentation_mask": [0, 5]},
+    )
+
+    annotations_service.update_annotation(
+        session=db_session,
+        annotation_update=AnnotationUpdate(
+            annotation_id=annotation.sample_id,
+            collection_id=collection.collection_id,
+            segmentation_mask=[0, 9],
+        ),
+    )
+
+    [change] = list_recorder.changes
+    assert change.action_type == "annotation.update_geometry"
+    [entity] = change.entities
+    assert entity.before is not None
+    assert entity.before["segmentation_mask"] == [0, 5]
+    assert entity.after is not None
+    assert entity.after["segmentation_mask"] == [0, 9]
+
+
+def test_update_annotation__records_temporal_span_change(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    video = create_video(
+        session=db_session, collection_id=collection.collection_id, video=VideoStub()
+    )
+    label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
+    annotation = create_annotation(
+        session=db_session,
+        collection_id=collection.collection_id,
+        sample_id=video.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.CLASSIFICATION,
+        annotation_data={"start_time_s": 1.5, "end_time_s": 4.0},
+    )
+
+    annotations_service.update_annotation(
+        session=db_session,
+        annotation_update=AnnotationUpdate(
+            annotation_id=annotation.sample_id,
+            collection_id=collection.collection_id,
+            start_time_s=2.5,
+            end_time_s=8.0,
+        ),
+    )
+
+    [change] = list_recorder.changes
+    assert change.action_type == "annotation.update_temporal_span"
+    [entity] = change.entities
+    assert entity.before is not None
+    assert (entity.before["start_time_s"], entity.before["end_time_s"]) == (1.5, 4.0)
+    assert entity.after is not None
+    assert (entity.after["start_time_s"], entity.after["end_time_s"]) == (2.5, 8.0)
+
+
+def test_update_annotation__records_cuboid_3d_change(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    collection_id, group_ids = create_groups(session=db_session)
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    [annotation_id] = annotation_resolver.create_many(
+        session=db_session,
+        parent_collection_id=collection_id,
+        annotations=[
+            cuboid_create(
+                parent_sample_id=group_ids[0],
+                annotation_label_id=label.annotation_label_id,
+                px=1.0,
+            )
+        ],
+    )
+    annotation = annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_id)
+    assert annotation is not None
+    assert annotation.cuboid_3d_details is not None
+
+    annotations_service.update_annotation(
+        session=db_session,
+        annotation_update=AnnotationUpdate(
+            annotation_id=annotation_id,
+            collection_id=annotation.annotation_collection_id,
+            cuboid_3d=Cuboid3DCreate.model_validate(
+                annotation.cuboid_3d_details.model_dump() | {"px": 4.0}
+            ),
+        ),
+    )
+
+    [change] = list_recorder.changes
+    assert change.action_type == "annotation.update_geometry"
+    [entity] = change.entities
+    assert entity.entity_id == annotation_id
+    assert entity.before is not None
+    assert entity.after is not None
+    assert Cuboid3DCreate.model_validate(entity.before["cuboid_3d"]).px == 1.0
+    assert Cuboid3DCreate.model_validate(entity.after["cuboid_3d"]).px == 4.0

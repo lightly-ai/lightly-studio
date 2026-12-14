@@ -6,7 +6,9 @@ from uuid import UUID
 
 from sqlmodel import Session
 
-from lightly_studio.resolvers import annotation_resolver
+from lightly_studio.resolvers import annotation_resolver, change_log_resolver
+
+_DELETE = "annotation.delete"
 
 
 def delete_annotation(session: Session, annotation_id: UUID) -> None:
@@ -19,4 +21,8 @@ def delete_annotation(session: Session, annotation_id: UUID) -> None:
     Raises:
         ValueError: If the annotation with the given ID is not found.
     """
-    annotation_resolver.delete_annotation(session=session, annotation_id=annotation_id)
+    with change_log_resolver.record_annotation_changes(
+        session=session, action_type=_DELETE, annotation_ids=[annotation_id]
+    ):
+        annotation_resolver.delete_annotation(session=session, annotation_id=annotation_id)
+    session.commit()

@@ -7,6 +7,7 @@ from uuid import UUID
 import pytest
 from sqlmodel import Session
 
+from lightly_studio.change_log.recorder import ChangeOp
 from lightly_studio.models.collection import CollectionCreate, SampleType
 from lightly_studio.models.evaluation_run import EvaluationRunCreate, EvaluationTaskType
 from lightly_studio.resolvers import (
@@ -17,6 +18,7 @@ from lightly_studio.resolvers import (
 from lightly_studio.services.annotations_service.delete_annotation import (
     delete_annotation,
 )
+from tests.change_log.helpers import ListRecorder
 from tests.conftest import AnnotationsTestData
 from tests.helpers_resolvers import (
     create_annotation,
@@ -104,3 +106,42 @@ def test_delete_annotation__marks_evaluation_run_stale(db_session: Session) -> N
     refreshed = evaluation_run_resolver.get_by_id(session=db_session, evaluation_id=run.id)
     assert refreshed is not None
     assert refreshed.stale_since is not None
+
+
+def test_delete_annotation__records_delete(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
+    annotation = create_annotation(
+        session=db_session,
+        collection_id=collection.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_data={"x": 1},
+    )
+    annotation_id = annotation.sample_id
+
+    delete_annotation(session=db_session, annotation_id=annotation_id)
+
+    [change] = list_recorder.changes
+    assert change.action_type == "annotation.delete"
+    [entity] = change.entities
+    assert entity.entity_id == annotation_id
+    assert entity.owner_sample_id == image.sample_id
+    assert entity.op == ChangeOp.DELETE
+    assert entity.before is not None
+    assert entity.before["x"] == 1
+    assert entity.after is None
+
+
+def test_delete_annotation__missing_annotation_records_nothing(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    with pytest.raises(ValueError, match="not found"):
+        delete_annotation(
+            session=db_session, annotation_id=UUID("00000000-0000-0000-0000-000000000001")
+        )
+
+    assert list_recorder.changes == []

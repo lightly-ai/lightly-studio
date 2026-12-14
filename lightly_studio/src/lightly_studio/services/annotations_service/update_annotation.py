@@ -19,6 +19,8 @@ from lightly_studio.resolvers.annotation_resolver.update_bounding_box import Bou
 from lightly_studio.services import annotations_service, object_track_service
 
 _UPDATE_GEOMETRY = "annotation.update_geometry"
+_UPDATE_LABEL = "annotation.update_label"
+_UPDATE_TEMPORAL_SPAN = "annotation.update_temporal_span"
 
 
 class AnnotationUpdate(BaseModel):
@@ -57,11 +59,16 @@ def update_annotation(session: Session, annotation_update: AnnotationUpdate) -> 
     )
     result = None
     if annotation_update.label_name is not None:
-        result = annotations_service.update_annotation_label(
+        with _record_change(
             session=session,
+            action_type=_UPDATE_LABEL,
             annotation_id=annotation_update.annotation_id,
-            label_name=annotation_update.label_name,
-        )
+        ):
+            result = annotations_service.update_annotation_label(
+                session=session,
+                annotation_id=annotation_update.annotation_id,
+                label_name=annotation_update.label_name,
+            )
 
     if annotation_update.bounding_box is not None:
         with _record_change(
@@ -75,11 +82,16 @@ def update_annotation(session: Session, annotation_update: AnnotationUpdate) -> 
                 bounding_box=annotation_update.bounding_box,
             )
     if annotation_update.segmentation_mask is not None:
-        result = annotations_service.update_segmentation_mask(
+        with _record_change(
             session=session,
+            action_type=_UPDATE_GEOMETRY,
             annotation_id=annotation_update.annotation_id,
-            segmentation_mask=annotation_update.segmentation_mask,
-        )
+        ):
+            result = annotations_service.update_segmentation_mask(
+                session=session,
+                annotation_id=annotation_update.annotation_id,
+                segmentation_mask=annotation_update.segmentation_mask,
+            )
     if annotation_update.polygons is not None:
         with _record_change(
             session=session,
@@ -92,19 +104,29 @@ def update_annotation(session: Session, annotation_update: AnnotationUpdate) -> 
                 polygons=annotation_update.polygons,
             )
     if annotation_update.start_time_s is not None and annotation_update.end_time_s is not None:
-        result = annotations_service.update_temporal_span(
+        with _record_change(
             session=session,
+            action_type=_UPDATE_TEMPORAL_SPAN,
             annotation_id=annotation_update.annotation_id,
-            start_time_s=annotation_update.start_time_s,
-            end_time_s=annotation_update.end_time_s,
-        )
+        ):
+            result = annotations_service.update_temporal_span(
+                session=session,
+                annotation_id=annotation_update.annotation_id,
+                start_time_s=annotation_update.start_time_s,
+                end_time_s=annotation_update.end_time_s,
+            )
 
     if annotation_update.cuboid_3d is not None:
-        result = annotations_service.update_annotation_cuboid_3d(
+        with _record_change(
             session=session,
+            action_type=_UPDATE_GEOMETRY,
             annotation_id=annotation_update.annotation_id,
-            cuboid_3d=annotation_update.cuboid_3d,
-        )
+        ):
+            result = annotations_service.update_annotation_cuboid_3d(
+                session=session,
+                annotation_id=annotation_update.annotation_id,
+                cuboid_3d=annotation_update.cuboid_3d,
+            )
 
     if annotation_update.update_object_track:
         result = annotations_service.update_annotation_object_track(
