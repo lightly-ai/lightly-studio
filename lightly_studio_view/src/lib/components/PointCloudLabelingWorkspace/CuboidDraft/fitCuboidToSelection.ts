@@ -60,7 +60,8 @@ export function fitCuboidToSelection(
 /** Full height of the sprayed points, with the bottom on the ground when they rest on it. */
 function getSelectionHeight(zs: number[], groundZ: number | null): AxisExtent {
     const range = getRange(zs);
-    const standsOnGround = groundZ !== null && range.min - groundZ <= GROUND_CONTACT_DISTANCE;
+    const standsOnGround =
+        groundZ !== null && groundZ <= range.min && range.min - groundZ <= GROUND_CONTACT_DISTANCE;
     return { min: standsOnGround ? groundZ : range.min, max: range.max };
 }
 

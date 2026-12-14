@@ -174,6 +174,13 @@ describe('fitCuboidToSelection', () => {
         expect(box.center[2] + box.size[2] / 2).toBeCloseTo(6.6, 5);
     });
 
+    it('keeps the bottom on the lowest point when the ground is above the selection', () => {
+        const box = fit(sampleRings([0.2, 0.9, 1.6]), 2);
+
+        expect(box.center[2] - box.size[2] / 2).toBeCloseTo(0.2, 5);
+        expect(box.center[2] + box.size[2] / 2).toBeCloseTo(1.6, 5);
+    });
+
     it('snaps to the ground', () => {
         const points = sampleBoxSurface([10, 0, 1.15], [4, 2, 1.7], 0);
 

@@ -69,4 +69,13 @@ describe('createScreenProjection', () => {
         expect(inFront.isVisible).toBe(true);
         expect(inFront.out[2]).toBeCloseTo(5, 4);
     });
+
+    it('rejects a point behind an orthographic camera', () => {
+        const camera = createTopCamera();
+
+        expect(project(camera, 0, 0, 20).isVisible).toBe(false);
+        const inFront = project(camera, 0, 0, 0);
+        expect(inFront.isVisible).toBe(true);
+        expect(inFront.out[2]).toBeCloseTo(10, 4);
+    });
 });

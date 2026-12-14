@@ -86,12 +86,14 @@ describe('useSprayCuboidShortcuts', () => {
     });
 
     it('changes the brush size with minus and equals', () => {
-        const { spray } = setup();
+        const { spray, headerKeyDown } = setup();
 
-        pressKey('-');
+        const minus = pressKey('-');
         pressKey('=');
 
         expect(spray.stepBrushRadius.mock.calls).toEqual([[-1], [1]]);
+        expect(headerKeyDown).not.toHaveBeenCalled();
+        expect(minus.defaultPrevented).toBe(true);
     });
 
     it('does nothing while the tool is inactive', () => {
@@ -141,6 +143,21 @@ describe('useSprayCuboidShortcuts', () => {
         pressKey('Enter', menuItem);
         pressKey('Escape', option);
         pressKey('Enter', confirm);
+
+        expect(spray.save).not.toHaveBeenCalled();
+        expect(spray.clear).not.toHaveBeenCalled();
+        expect(enter.defaultPrevented).toBe(false);
+    });
+
+    it('leaves Enter and Escape to a select and a combobox', () => {
+        const { spray } = setup();
+        const select = document.createElement('select');
+        const combobox = document.createElement('div');
+        combobox.setAttribute('role', 'combobox');
+        document.body.append(select, combobox);
+
+        const enter = pressKey('Enter', select);
+        pressKey('Escape', combobox);
 
         expect(spray.save).not.toHaveBeenCalled();
         expect(spray.clear).not.toHaveBeenCalled();

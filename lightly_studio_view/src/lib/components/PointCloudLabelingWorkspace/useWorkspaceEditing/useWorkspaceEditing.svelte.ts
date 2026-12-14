@@ -244,12 +244,16 @@ export function useWorkspaceEditing(
                 box,
                 async (annotationId) => {
                     // The cuboid exists, so clear its points even when the refresh fails.
+                    let didRefresh = false;
                     try {
                         await refreshAfterCreate();
-                        selectCuboid(annotationId);
-                        activeTool = 'select';
+                        didRefresh = true;
                     } finally {
-                        await onCreated();
+                        const clearedSavedSelection = await onCreated();
+                        if (didRefresh && clearedSavedSelection) {
+                            selectCuboid(annotationId);
+                            activeTool = 'select';
+                        }
                     }
                 },
                 false,

@@ -1,5 +1,6 @@
 import { useThrelte } from '@threlte/core';
 import { onMount } from 'svelte';
+import type { PointBatch } from '$lib/components/PointCloudViewer';
 import type { ScreenPoint } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
 import { estimateStrokeGround, selectPointsUnderBrush, type BrushSample } from '../brushSelection';
 import { createProjectionCache } from '../projectionCache';
@@ -14,6 +15,9 @@ interface Stroke {
     pointerId: number;
     /** Ground height of the stroke; undefined until a point is under the brush. */
     groundZ: number | null | undefined;
+    points: PointBatch | undefined;
+    /** Last painted pointer position. The next sample fills the segment up to the pointer. */
+    lastPainted: ScreenPoint | null;
 }
 
 const POINTER_EVENTS = [
@@ -40,13 +44,33 @@ export function useSprayBrush({ getSpray }: UseSprayBrushParams): void {
     let frameId = 0;
 
     function sample(active: Stroke): void {
+        const { selection, brushRadius } = getSpray();
+        const { points } = selection;
+        if (!points) return;
+        // A new batch needs its own ground. The previous stroke ground belongs to the old points.
+        if (active.points !== points) {
+            active.points = points;
+            active.groundZ = undefined;
+        }
+        const stepPx = Math.max(brushRadius, 1);
+        const stepped = active.lastPainted
+            ? positionsAlongSegment(active.lastPainted, pointerClient, stepPx)
+            : [];
+        // A move that stays put still paints, so erase and a new point batch take effect.
+        const positions =
+            stepped.length > 0 ? stepped : [{ x: pointerClient.x, y: pointerClient.y }];
+        for (const position of positions) paintAt(active, position);
+        active.lastPainted = { x: pointerClient.x, y: pointerClient.y };
+    }
+
+    function paintAt(active: Stroke, client: ScreenPoint): void {
         const { selection, isErasing, brushRadius } = getSpray();
         const { points } = selection;
         if (!points) return;
         const rect = canvas.getBoundingClientRect();
         const projected = cache.get(points, camera.current, rect);
-        brush.center.x = pointerClient.x - rect.left;
-        brush.center.y = pointerClient.y - rect.top;
+        brush.center.x = client.x - rect.left;
+        brush.center.y = client.y - rect.top;
         brush.radiusPx = brushRadius;
         // Null is a known result (no ground found); only undefined asks again.
         if (active.groundZ === undefined) {
@@ -89,7 +113,12 @@ export function useSprayBrush({ getSpray }: UseSprayBrushParams): void {
 
     function startStroke(event: PointerEvent): void {
         if (stroke || !isBrushPress(event)) return;
-        stroke = { pointerId: event.pointerId, groundZ: undefined };
+        stroke = {
+            pointerId: event.pointerId,
+            groundZ: undefined,
+            points: undefined,
+            lastPainted: null
+        };
         pointerTarget.setPointerCapture(event.pointerId);
         setPointer(event);
         sample(stroke);
@@ -108,6 +137,18 @@ export function useSprayBrush({ getSpray }: UseSprayBrushParams): void {
 
     function endStroke(event: PointerEvent): void {
         if (event.pointerId !== stroke?.pointerId) return;
+        finishStroke();
+    }
+
+    function endStrokeAtRelease(event: PointerEvent): void {
+        if (event.pointerId !== stroke?.pointerId) return;
+        // A release can land past the last move that was painted.
+        setPointer(event);
+        hasPendingSample = true;
+        finishStroke();
+    }
+
+    function finishStroke(): void {
         flushSample();
         discardStroke();
     }
@@ -126,6 +167,7 @@ export function useSprayBrush({ getSpray }: UseSprayBrushParams): void {
         const pointerEvent = event as PointerEvent;
         if (event.type === 'pointerdown') startStroke(pointerEvent);
         else if (event.type === 'pointermove') moveStroke(pointerEvent);
+        else if (event.type === 'pointerup') endStrokeAtRelease(pointerEvent);
         else endStroke(pointerEvent);
     }
 
@@ -147,4 +189,16 @@ function hasCameraModifier(event: PointerEvent): boolean {
 /** True while the primary button is held. On a move, `button` is -1 even when it stays down. */
 function isPrimaryButtonDown(event: PointerEvent): boolean {
     return (event.buttons & 1) === 1;
+}
+
+/** Pointer positions from after `from` up to `to`, one brush radius apart. */
+function positionsAlongSegment(from: ScreenPoint, to: ScreenPoint, stepPx: number): ScreenPoint[] {
+    const offsetX = to.x - from.x;
+    const offsetY = to.y - from.y;
+    const distance = Math.hypot(offsetX, offsetY);
+    const stepCount = Math.ceil(distance / stepPx);
+    return Array.from({ length: stepCount }, (_, index) => {
+        const fraction = (index + 1) / stepCount;
+        return { x: from.x + offsetX * fraction, y: from.y + offsetY * fraction };
+    });
 }

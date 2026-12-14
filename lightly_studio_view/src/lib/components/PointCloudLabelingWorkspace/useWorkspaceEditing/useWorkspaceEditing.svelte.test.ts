@@ -10,10 +10,14 @@ import { useWorkspaceEditing } from './useWorkspaceEditing.svelte';
 
 const { invalidateQueries } = vi.hoisted(() => ({ invalidateQueries: vi.fn() }));
 vi.mock('@tanstack/svelte-query', () => ({ useQueryClient: () => ({ invalidateQueries }) }));
-vi.mock('$lib/hooks', () => ({
-    useGlobalStorage: () => ({ addReversibleAction: vi.fn() }),
-    getTickDetailsSequenceQueryKey: (sequence: unknown) => ['tick-details', sequence]
-}));
+vi.mock('$lib/hooks', async () => {
+    const { writable } = await import('svelte/store');
+    return {
+        useGlobalStorage: () => ({ addReversibleAction: vi.fn() }),
+        getTickDetailsSequenceQueryKey: (sequence: unknown) => ['tick-details', sequence],
+        useLocalStorage: <T>(_key: string, initialValue: T) => writable(initialValue)
+    };
+});
 const { captured, createCuboid } = vi.hoisted(() => ({
     captured: { onGeometryUpdated: (): Promise<unknown> => Promise.resolve() },
     createCuboid: vi.fn(async (_box: unknown, onCreated: (id: string) => Promise<void>) =>
@@ -186,6 +190,32 @@ describe('useWorkspaceEditing', () => {
             expect(editing.selectedCuboidId).toBe('cuboid-2');
             expect(refetch).toHaveBeenCalledOnce();
             expect(editing.spray.selection.count).toBe(0);
+        });
+
+        it('keeps a selection painted during a save and stays on the spray tool', async () => {
+            let finishCreate: (() => Promise<void>) | undefined;
+            createCuboid.mockImplementationOnce(
+                (_box: unknown, onCreated: (id: string) => Promise<void>) =>
+                    new Promise((resolve) => {
+                        finishCreate = async () => {
+                            await onCreated('cuboid-2');
+                            resolve(undefined);
+                        };
+                    })
+            );
+            const editing = setupSpray();
+            const pending = editing.spray.save();
+            editing.spray.clear();
+            const indices = [...editing.spray.selection.mask.keys()];
+            editing.spray.selection.apply(indices, 'add', { yaw: 0, origin: [0, 0] }, 0);
+            const count = editing.spray.selection.count;
+
+            await finishCreate!();
+            await pending;
+
+            expect(editing.activeTool).toBe('spray-cuboid');
+            expect(editing.selectedCuboidId).not.toBe('cuboid-2');
+            expect(editing.spray.selection.count).toBe(count);
         });
 
         it('clears the sprayed points after a save when the refresh fails', async () => {

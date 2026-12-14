@@ -2,7 +2,7 @@
     import { T } from '@threlte/core';
     import { onDestroy } from 'svelte';
     import { BufferAttribute, BufferGeometry, PointsMaterial } from 'three';
-    import type { SpraySelection } from './spraySelection.svelte';
+    import type { SpraySelection } from '../spraySelection.svelte';
 
     /** Highlights the sprayed points on top of the point cloud. */
     interface Props {

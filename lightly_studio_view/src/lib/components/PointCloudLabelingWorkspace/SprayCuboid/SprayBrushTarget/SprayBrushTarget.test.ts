@@ -215,6 +215,57 @@ describe('SprayBrushTarget', () => {
         );
     });
 
+    it('selects clusters crossed between animation frames', () => {
+        const frames: FrameRequestCallback[] = [];
+        vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+            frames.push(callback);
+            return frames.length;
+        });
+        const spray = createSpray(createPoints([0, 1, 2]));
+        render(SprayBrushTarget, { props: { spray } });
+
+        canvas.dispatchEvent(pointer('pointerdown', 200, 200));
+        viewport.dispatchEvent(pointer('pointermove', 250, 200));
+        viewport.dispatchEvent(pointer('pointermove', 300, 200));
+        viewport.dispatchEvent(pointer('pointerup', 300, 200, { buttons: 0 }));
+
+        expect(frames).toHaveLength(1);
+        expect(getSelectedIndices(spray)).toEqual(
+            range(GROUND_POINT_COUNT, 3 * OBJECT_POINT_COUNT)
+        );
+    });
+
+    it('selects clusters up to the pointer release', () => {
+        const spray = createSpray(createPoints([0, 1, 2]));
+        render(SprayBrushTarget, { props: { spray } });
+
+        canvas.dispatchEvent(pointer('pointerdown', 200, 200));
+        viewport.dispatchEvent(pointer('pointerup', 300, 200, { buttons: 0 }));
+
+        expect(getSelectedIndices(spray)).toEqual(
+            range(GROUND_POINT_COUNT, 3 * OBJECT_POINT_COUNT)
+        );
+    });
+
+    it('estimates the ground again after the points change during a stroke', () => {
+        const positions = Array.from({ length: 20 }, (_, index) => (index - 10) * 0.1).flatMap(
+            (x) => [x, 0, 5]
+        );
+        const raised = {
+            positions: new Float32Array(positions),
+            count: 20
+        } as PointBatch;
+        const spray = createSpray(raised);
+        render(SprayBrushTarget, { props: { spray } });
+
+        canvas.dispatchEvent(pointer('pointerdown', 200, 200));
+        expect(spray.selection.count).toBe(0);
+        spray.selection.setPoints(createPoints());
+        viewport.dispatchEvent(pointer('pointermove', 200, 200));
+
+        expect(getSelectedIndices(spray)).toEqual(range(GROUND_POINT_COUNT, OBJECT_POINT_COUNT));
+    });
+
     it('the next stroke uses the moved camera', () => {
         const spray = createSpray(createPoints([0, 1]));
         render(SprayBrushTarget, { props: { spray } });

@@ -107,6 +107,10 @@ export function createSpraySelection(): SpraySelection {
             strokeView = view;
             groundZ ??= strokeGroundZ;
             count += changed;
+            if (count === 0) {
+                strokeView = null;
+                groundZ = null;
+            }
             version++;
         },
         clear: resetSelection,

@@ -101,6 +101,21 @@ describe('createSpraySelection', () => {
         expect(box.center[2] - box.size[2] / 2).toBeCloseTo(-0.2);
     });
 
+    it('forgets the ground when erasing removes the last point', () => {
+        const batch = createBoxSurfaceBatch();
+        const selection = createSelection(batch);
+        const indices = Array.from({ length: batch.count }, (_, index) => index);
+
+        selection.apply(indices, 'add', VIEW, -0.2);
+        selection.apply(indices, 'remove', VIEW, 5);
+        expect(selection.count).toBe(0);
+        expect(selection.previewBox).toBeNull();
+
+        selection.apply(indices, 'add', VIEW, 0);
+        const box = selection.previewBox!;
+        expect(box.center[2] - box.size[2] / 2).toBeCloseTo(0);
+    });
+
     it('resets count, ground and preview on clear', () => {
         const batch = createBoxSurfaceBatch();
         const selection = createSelection(batch);

@@ -91,7 +91,9 @@ describe('useSprayCuboid', () => {
     });
 
     it('save creates the preview box and clears after success', async () => {
-        const createCuboid = vi.fn<CreateCuboid>((_box, onCreated) => onCreated());
+        const createCuboid = vi.fn<CreateCuboid>(async (_box, onCreated) => {
+            await onCreated();
+        });
         const { spray } = setup(createCuboid);
         selectAll(spray);
         const previewBox = spray.selection.previewBox;
@@ -121,6 +123,30 @@ describe('useSprayCuboid', () => {
         void spray.save();
 
         expect(createCuboid).toHaveBeenCalledOnce();
+    });
+
+    it('a save does not clear a selection painted while it runs', async () => {
+        let finishSave: (() => Promise<void>) | undefined;
+        const createCuboid = vi.fn<CreateCuboid>(
+            (_box, onCreated) =>
+                new Promise((resolve) => {
+                    finishSave = async () => {
+                        await onCreated();
+                        resolve();
+                    };
+                })
+        );
+        const { spray } = setup(createCuboid);
+        selectAll(spray);
+        const pending = spray.save();
+        spray.clear();
+        selectAll(spray);
+        const count = spray.selection.count;
+
+        await finishSave!();
+        await pending;
+
+        expect(spray.selection.count).toBe(count);
     });
 
     it('a cancelled save keeps the selection', async () => {

@@ -2,6 +2,7 @@
     import { onMount } from 'svelte';
     import { cn } from '$lib/utils';
     import type { ScreenPoint } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+    import { getLastClientPointer } from './lastClientPointer';
 
     /** Circle of the spray brush that follows the pointer over its parent element. */
     interface Props {
@@ -14,11 +15,18 @@
     let cursor: HTMLDivElement;
     let position = $state<ScreenPoint | null>(null);
 
-    function followPointer(event: PointerEvent): void {
+    function place(clientX: number, clientY: number): void {
         // The cursor stays in the layout while invisible, so it keeps its offset parent.
         const origin = (cursor.offsetParent ?? cursor.parentElement)?.getBoundingClientRect();
         if (!origin) return;
-        position = { x: event.clientX - origin.left, y: event.clientY - origin.top };
+        const x = clientX - origin.left;
+        const y = clientY - origin.top;
+        const isInside = x >= 0 && y >= 0 && x <= origin.width && y <= origin.height;
+        position = isInside ? { x, y } : null;
+    }
+
+    function followPointer(event: PointerEvent): void {
+        place(event.clientX, event.clientY);
     }
 
     function hide(): void {
@@ -27,6 +35,8 @@
 
     onMount(() => {
         const container = cursor.parentElement;
+        const lastPointer = getLastClientPointer();
+        if (lastPointer) place(lastPointer.x, lastPointer.y);
         container?.addEventListener('pointermove', followPointer);
         container?.addEventListener('pointerleave', hide);
         return () => {

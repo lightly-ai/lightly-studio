@@ -43,8 +43,9 @@ describe('ToolRail', () => {
 
         await fireEvent.keyDown(window, { key: 'c' });
         await fireEvent.keyDown(window, { key: 'q' });
+        await fireEvent.keyDown(window, { key: 'b' });
 
-        expect(onToolChange.mock.calls).toEqual([['create-cuboid'], ['select']]);
+        expect(onToolChange.mock.calls).toEqual([['create-cuboid'], ['select'], ['spray-cuboid']]);
     });
 
     it('uses the configured shortcut and shows it in the tooltip', async () => {

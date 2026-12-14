@@ -273,6 +273,18 @@ describe('SettingsDialogState', () => {
         }
     );
 
+    it('does not record edit mode on the spray brush size keys', () => {
+        const state = new SettingsDialogState();
+        state.hydrate(TEST_SETTINGS);
+        state.startRecording('toggleEditMode');
+
+        state.handleKeyDown(new KeyboardEvent('keydown', { key: '-' }));
+        state.handleKeyDown(new KeyboardEvent('keydown', { key: '=' }));
+
+        expect(state.recordingShortcut).toBe('toggleEditMode');
+        expect(state.shortcuts.toggleEditMode).toBe('e');
+    });
+
     it('does not record the edit mode key on a point cloud shortcut key', () => {
         const state = new SettingsDialogState();
         state.hydrate(TEST_SETTINGS);

@@ -5,7 +5,7 @@ const ERASE_KEY = 'e';
 const CONFIRM_KEYS = new Set(['Enter', 'Escape']);
 const BRUSH_STEP_BY_KEY: Record<string, 1 | -1> = { '-': -1, '=': 1 };
 const ACTIVATION_TARGET =
-    'button, a, summary, [role="button"], [role="menuitem"], [role="option"], [role="tab"]';
+    'button, a, select, summary, [role="button"], [role="combobox"], [role="menuitem"], [role="option"], [role="tab"]';
 const LISTENER_OPTIONS = { capture: true } as const;
 
 interface Params {
@@ -37,8 +37,8 @@ export function useSprayCuboidShortcuts({ getIsActive, spray }: Params): void {
         const action = getKeyDownAction(event);
         if (!action) return;
         event.preventDefault();
-        // Only E is shared with the header; menus and lists still need Enter and Escape.
-        if (isEraseKey(event)) event.stopPropagation();
+        // E and the brush-size keys are shared with the header. Menus still need Enter and Escape.
+        if (isEraseKey(event) || event.key in BRUSH_STEP_BY_KEY) event.stopPropagation();
         action();
     }
 

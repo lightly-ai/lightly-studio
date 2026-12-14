@@ -124,6 +124,8 @@ const RESERVED_POINT_CLOUD_KEYS = new Set([
     'e',
     ...'123456789'
 ]);
+// Brush size stays available while editing. The edit-mode shortcut can still be E.
+const BRUSH_SIZE_KEYS = new Set(['-', '=']);
 
 export function normalizeShortcutKey(event: ShortcutKeyboardEvent): string {
     if (event.key === ' ') {
@@ -225,7 +227,10 @@ export class SettingsDialogState {
      */
     private isKeyTakenInPointCloud(shortcut: ShortcutSettingKey, key: string): boolean {
         const lowerKey = key.toLowerCase();
-        if (shortcut === 'toggleEditMode') return this.isPointCloudShortcutKey(lowerKey, shortcut);
+        if (shortcut === 'toggleEditMode') {
+            const isBrushSizeKey = BRUSH_SIZE_KEYS.has(key) || BRUSH_SIZE_KEYS.has(lowerKey);
+            return isBrushSizeKey || this.isPointCloudShortcutKey(lowerKey, shortcut);
+        }
         if (!POINT_CLOUD_SHORTCUTS.has(shortcut)) return false;
         const isFixedKey =
             RESERVED_POINT_CLOUD_KEYS.has(key) || RESERVED_POINT_CLOUD_KEYS.has(lowerKey);

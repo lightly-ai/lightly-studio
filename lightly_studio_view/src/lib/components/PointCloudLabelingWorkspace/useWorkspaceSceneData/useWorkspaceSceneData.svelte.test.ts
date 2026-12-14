@@ -1,6 +1,7 @@
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local/types.gen';
+import type { CloudPointFrame } from '$lib/hooks/useCloudPointFrame/types';
 import type { PointCloudWorkspaceContext } from '../provider/types';
 import { useWorkspaceSceneData } from './useWorkspaceSceneData.svelte';
 
@@ -52,7 +53,8 @@ function frame(frameId = 'map') {
     return {
         batch: { positions: new Float32Array(3), intensities: new Float32Array(1), count: 1 },
         channels: [{ frameId }],
-        bounds: null
+        bounds: null as null,
+        currentTickBatches: undefined as CloudPointFrame['currentTickBatches']
     };
 }
 
