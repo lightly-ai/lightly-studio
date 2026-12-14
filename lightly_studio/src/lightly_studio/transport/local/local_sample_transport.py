@@ -15,12 +15,7 @@ from lightly_studio.models.sample_query import (
     SampleQueryRequest,
     SampleRecord,
 )
-from lightly_studio.resolvers import (
-    group_resolver,
-    image_resolver,
-    sample_resolver,
-    video_resolver,
-)
+from lightly_studio.resolvers import image_resolver, sample_resolver, video_resolver
 from lightly_studio.services.sample_services import (
     dataset_query_service,
     sample_query_service,
@@ -46,20 +41,10 @@ class LocalSampleTransport:
 
     def get_group_component(self, group_sample_id: UUID, key: str) -> SampleRecord | None:
         """Get the record of a component of a group sample, without included data."""
-        session = db_manager.persistent_session()
-        component_id, component_type = group_resolver.get_group_component_with_type(
-            session=session, sample_id=group_sample_id, key=key
+        component = sample_records.get_group_component(
+            session=db_manager.persistent_session(), group_sample_id=group_sample_id, key=key
         )
-        if component_id is None:
-            return None
-        records = sample_records.get_records(
-            session=session, sample_type=component_type, sample_ids=[component_id], include=[]
-        )
-        if not records:
-            raise ValueError(
-                f"Sample with id '{component_id}' of type '{component_type.value}' does not exist."
-            )
-        return records[0]
+        return component.sample
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
         """Get one page of the image samples of a collection that match a request."""

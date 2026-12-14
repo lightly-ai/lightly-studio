@@ -9,6 +9,7 @@ from sqlmodel import Session
 from lightly_studio.api.app import app
 from lightly_studio.api.dependencies import authorization
 from lightly_studio.models.collection import CollectionCreate, SampleType
+from lightly_studio.resolvers import collection_resolver
 from lightly_studio.transport.collection_transport import CollectionTransport
 from lightly_studio.transport.remote.http_collection_transport import HttpCollectionTransport
 from tests.api.dependencies import helpers
@@ -147,10 +148,35 @@ class TestHttpCollectionTransport:
                 parent_collection_id=root.collection_id, components=[("img", SampleType.IMAGE)]
             )
 
-    def test_get_group_components(self, test_client: TestClient) -> None:
+    def test_get_group_components(self, test_client: TestClient, db_session: Session) -> None:
+        group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+        components = collection_resolver.create_group_components(
+            session=db_session,
+            parent_collection_id=group.collection_id,
+            components=[("front", SampleType.IMAGE), ("back", SampleType.VIDEO)],
+        )
         transport: CollectionTransport = HttpCollectionTransport(client=test_client)
 
-        with pytest.raises(NotImplementedError):
+        found = transport.get_group_components(parent_collection_id=group.collection_id)
+
+        assert {name: (c.collection_id, c.sample_type) for name, c in found.items()} == {
+            "front": (components["front"].collection_id, SampleType.IMAGE),
+            "back": (components["back"].collection_id, SampleType.VIDEO),
+        }
+
+    def test_get_group_components__not_found(self, test_client: TestClient) -> None:
+        transport: CollectionTransport = HttpCollectionTransport(client=test_client)
+
+        with pytest.raises(ValueError, match="does not exist"):
             transport.get_group_components(
                 parent_collection_id=UUID("00000000-0000-0000-0000-000000000001")
             )
+
+    def test_get_group_components__not_group(
+        self, test_client: TestClient, db_session: Session
+    ) -> None:
+        collection = create_collection(session=db_session, sample_type=SampleType.IMAGE)
+        transport: CollectionTransport = HttpCollectionTransport(client=test_client)
+
+        with pytest.raises(ValueError, match="collections of type GROUP"):
+            transport.get_group_components(parent_collection_id=collection.collection_id)

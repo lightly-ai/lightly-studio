@@ -101,5 +101,13 @@ class HttpCollectionTransport:
     def get_group_components(
         self, parent_collection_id: UUID
     ) -> dict[str, CollectionWithoutChildrenView]:
-        """Get group components. Not supported over HTTP yet."""
-        raise NotImplementedError("Getting group components over HTTP is not supported yet.")
+        """Get the component collections of a group collection by component name."""
+        body = http_requests.get(
+            client=self._client, path=f"/collections/{parent_collection_id}/components"
+        )
+        if body is None:
+            raise ValueError(f"Parent collection with id '{parent_collection_id}' does not exist.")
+        return {
+            name: CollectionWithoutChildrenView.model_validate(collection)
+            for name, collection in body.items()
+        }
