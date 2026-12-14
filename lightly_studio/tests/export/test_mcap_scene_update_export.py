@@ -332,10 +332,8 @@ def test_label_uris(
     assert result == [expected]
 
 
-def test_label_uris__dataset_folder(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-) -> None:
+@pytest.mark.usefixtures("patch_collection")
+def test_label_uris__dataset_folder(tmp_path: Path) -> None:
     _, sequence, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path, metadata_records=METADATA_RECORDS
     )
@@ -353,12 +351,9 @@ def test_label_uris__dataset_folder(
     assert result == ["s3://bucket/labels/my_dataset/run_1/foo.mcap"]
 
 
+@pytest.mark.usefixtures("patch_collection")
 @pytest.mark.parametrize("dataset_name", ["", "a/b", "a?b", "a#b", "fleet::archive"])
-def test_label_uris__unsafe_dataset_name_fails(
-    patch_collection: None,  # noqa: ARG001
-    tmp_path: Path,
-    dataset_name: str,
-) -> None:
+def test_label_uris__unsafe_dataset_name_fails(tmp_path: Path, dataset_name: str) -> None:
     _, sequence, _ = mcap_helpers.index_recording(
         tmp_path=tmp_path, metadata_records=METADATA_RECORDS
     )
