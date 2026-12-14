@@ -57,6 +57,31 @@ class TestDynamicTransformsByTime:
             1_500_000_000,
         ]
 
+    def test_around__two_child_frames(self) -> None:
+        edges = DynamicTransformsByTime(
+            edges=[
+                _edge(timestamp_ns=500_000_000, child_frame_id="base_link"),
+                _edge(timestamp_ns=800_000_000, child_frame_id="base_link"),
+                _edge(timestamp_ns=1_500_000_000, child_frame_id="base_link"),
+                _edge(timestamp_ns=600_000_000, child_frame_id="odom"),
+                _edge(timestamp_ns=700_000_000, child_frame_id="odom"),
+                _edge(timestamp_ns=1_050_000_000, child_frame_id="odom"),
+                _edge(timestamp_ns=1_200_000_000, child_frame_id="odom"),
+                _edge(timestamp_ns=1_300_000_000, child_frame_id="odom"),
+            ]
+        )
+
+        result = edges.around(timestamp_ns=1_000_000_000)
+
+        # Each child frame keeps its own closest edges before and after the window.
+        assert sorted((edge.child_frame_id, edge.timestamp_ns) for edge in result) == [
+            ("base_link", 800_000_000),
+            ("base_link", 1_500_000_000),
+            ("odom", 700_000_000),
+            ("odom", 1_050_000_000),
+            ("odom", 1_200_000_000),
+        ]
+
     def test_around__no_edge_outside_the_window(self) -> None:
         edges = DynamicTransformsByTime(edges=[_edge(timestamp_ns=1_000_000_000)])
 
@@ -162,11 +187,11 @@ def test_load_dynamic_transforms_around__no_stored_edges(db_session: Session) ->
     assert result is None
 
 
-def _edge(timestamp_ns: int) -> StaticTransform:
-    """Builds a `map` to `base_link` edge at a capture time."""
+def _edge(timestamp_ns: int, child_frame_id: str = "base_link") -> StaticTransform:
+    """Builds an edge from `map` to a child frame at a capture time."""
     return StaticTransform(
         parent_frame_id="map",
-        child_frame_id="base_link",
+        child_frame_id=child_frame_id,
         translation=(0.0, 0.0, 0.0),
         rotation=(0.0, 0.0, 0.0, 1.0),
         timestamp_ns=timestamp_ns,
