@@ -6,6 +6,7 @@
 
     interface Props {
         goal: PanelGoal;
+        unavailable?: Partial<Record<PanelGoal, string>>;
         minimumDistance: number;
         objectSource?: string;
         sources: { id: string; name: string }[];
@@ -17,6 +18,7 @@
         minimumDistance = $bindable(),
         objectSource = $bindable(),
         sources,
+        unavailable,
         disabled,
         onchange
     }: Props = $props();
@@ -34,6 +36,7 @@
 
 <GoalPicker
     {goal}
+    {unavailable}
     {disabled}
     onchoose={(value) => {
         goal = value;

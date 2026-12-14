@@ -56,6 +56,7 @@
         args: { onClose: fn() },
         beforeEach: ({ args }) => {
             const collection = '/api/collections/' + args.collectionId;
+            const emptyEndpoints = ['/metadata/info', '/annotation_labels'];
             const id = client.interceptors.request.use((request, options) => {
                 const pathname = new URL(request.url).pathname;
                 if (pathname === collection + '/annotation_collections')
@@ -86,6 +87,8 @@
                     };
                 if (pathname === collection + '/sampling/preview')
                     options.fetch = () => previewResponse(args.collectionId, request);
+                if (emptyEndpoints.some((endpoint) => pathname === collection + endpoint))
+                    options.fetch = async () => Response.json([]);
                 if (pathname === '/api/features') options.fetch = async () => Response.json([]);
                 if (pathname === '/api/analytics/config')
                     options.fetch = async () => Response.json(null);

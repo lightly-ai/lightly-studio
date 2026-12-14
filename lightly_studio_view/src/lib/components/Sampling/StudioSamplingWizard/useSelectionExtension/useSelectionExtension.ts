@@ -1,23 +1,18 @@
-import { untrack } from 'svelte';
-import { useTags } from '$lib/hooks';
 import { derived, toStore, type Readable } from 'svelte/store';
 import type { SamplingScope } from '$lib/api/lightly_studio_local';
 import {
     useSamplingAvailability,
     type Availability
 } from '../../useSamplingCombinationDialog/useSamplingAvailability';
-import type { PresetSettings } from '../useSamplingRequest.svelte';
+import type { PresetSettings, SamplingTagList } from '../useSamplingRequest.svelte';
 
 export function useSelectionExtension(
     collection: () => string,
     scope: () => SamplingScope | null,
     available: () => number | undefined,
-    settings: PresetSettings
+    settings: PresetSettings,
+    tagList: SamplingTagList
 ) {
-    const { tags, isLoading, error, loadTags } = useTags({
-        collection_id: untrack(collection),
-        autoLoad: false
-    });
     const tagId = () => (scope() ? settings.retained || undefined : undefined);
     const counts = useSamplingAvailability(
         collection,
@@ -43,7 +38,7 @@ export function useSelectionExtension(
         const current = lastCapacity?.tagId === state.tagId ? lastCapacity : undefined;
         return {
             ...state,
-            tagList: { tags, isLoading, error, loadTags },
+            tagList,
             availability,
             retry: counts.retry,
             retainedCount: current?.retained,

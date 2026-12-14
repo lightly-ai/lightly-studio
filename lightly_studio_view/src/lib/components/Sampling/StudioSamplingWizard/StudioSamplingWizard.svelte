@@ -5,6 +5,9 @@
     import { Button } from '$lib/components/ui/button';
     import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
     import SelectionExtension from './SelectionExtension/SelectionExtension.svelte';
+    import ExampleTagField from './ExampleTagField/ExampleTagField.svelte';
+    import { isMetadataGoal } from './MetadataGoalSettings/metadataGoals';
+    import MetadataGoalSettings from './MetadataGoalSettings/MetadataGoalSettings.svelte';
     import GoalSettings from './GoalSettings/GoalSettings.svelte';
     import SamplingActions from './SamplingActions/SamplingActions.svelte';
     import SamplingCountField from './SamplingCountField/SamplingCountField.svelte';
@@ -79,10 +82,33 @@
         bind:goal={() => settings.goal, inputs.changeGoal}
         bind:minimumDistance={settings.minimumDistance}
         bind:objectSource={settings.objectSource}
+        unavailable={inputs.metadata.unavailable}
         sources={inputs.sources}
         disabled={saveLocked}
         onchange={clearResult}
     />
+    {#if settings.goal === 'similar'}
+        <ExampleTagField
+            examples={inputs.examples}
+            disabled={saveLocked}
+            onchange={(value) => {
+                settings.exampleTagId = value;
+                clearResult();
+            }}
+        />
+    {:else if isMetadataGoal(settings.goal)}
+        <MetadataGoalSettings
+            goal={settings.goal}
+            {settings}
+            items={inputs.metadata.choices[settings.goal]}
+            reason={inputs.metadata.unavailable[settings.goal]}
+            disabled={saveLocked}
+            onchange={(patch) => {
+                Object.assign(settings, patch);
+                clearResult();
+            }}
+        />
+    {/if}
     <SelectionExtension
         extension={inputs.extension}
         disabled={saveLocked}
