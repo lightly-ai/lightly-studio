@@ -273,16 +273,24 @@ it('can retry loading the selection tags', async () => {
 });
 
 it('drops the previous tag minimum while checking a different tag', async () => {
-    publishCount(props.viewParams, 8);
+    const viewSize = 8;
+    const originalRetained = 5;
+    const replacementRetained = 2;
+    const requestedMaximum = 3;
+    publishCount(props.viewParams, viewSize);
     countSamplingPreselection.mockResolvedValueOnce({
-        data: { available: 3, outside_filter: 0, retained: 5 }
+        data: {
+            available: viewSize - originalRetained,
+            outside_filter: 0,
+            retained: originalRetained
+        }
     });
     await extend();
-    await screen.findByText('5 images kept.');
+    await screen.findByText(`${originalRetained} images kept.`);
     await fireEvent.click(screen.getByRole('button', { name: /Change goal/ }));
     await fireEvent.click(screen.getByRole('button', { name: /^Remove near-duplicates/ }));
     const cap = screen.getByRole('spinbutton', { name: 'Maximum images to keep' });
-    await fireEvent.input(cap, { target: { value: '3' } });
+    await fireEvent.input(cap, { target: { value: String(requestedMaximum) } });
     expect(cap).toHaveAttribute('aria-invalid', 'true');
     const pending = Promise.withResolvers<{ data: PreselectionCounts }>();
     countSamplingPreselection.mockReturnValueOnce(pending.promise);
@@ -294,9 +302,15 @@ it('drops the previous tag minimum while checking a different tag', async () => 
     expect(cap).toHaveAttribute('min', '1');
     expect(cap).not.toHaveAttribute('aria-invalid', 'true');
     expect(preview()).toBeDisabled();
-    pending.resolve({ data: { available: 6, outside_filter: 0, retained: 2 } });
-    await screen.findByText('2 images kept.');
-    expect(cap).toHaveAttribute('min', '2');
+    pending.resolve({
+        data: {
+            available: viewSize - replacementRetained,
+            outside_filter: 0,
+            retained: replacementRetained
+        }
+    });
+    await screen.findByText(`${replacementRetained} images kept.`);
+    expect(cap).toHaveAttribute('min', String(replacementRetained));
     expect(preview()).toBeEnabled();
 });
 
