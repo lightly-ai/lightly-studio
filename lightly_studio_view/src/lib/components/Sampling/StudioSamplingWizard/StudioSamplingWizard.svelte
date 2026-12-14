@@ -37,7 +37,7 @@
         snapshot = { ids: publish(), view: viewParams };
     }
     const preview = useSamplingPreview(
-        () => settings.goal,
+        () => inputs.goal,
         (signal, publish) => {
             if (signal !== request.signal) return;
             if (request.body) publishPreview(publish);

@@ -1,5 +1,4 @@
 import { createStrategyInstance } from '$lib/hooks';
-import { isStrategyInstanceValid } from '$lib/hooks/useStrategyBuilder';
 import { isMetadataGoal, metadataPreset } from './MetadataGoalSettings/metadataGoals';
 import type { PresetSettings } from './useSamplingRequest.svelte';
 
@@ -16,14 +15,12 @@ export function createSamplingPresets() {
     const objects = createStrategyInstance('subpart_diversity');
     const deduplication = createStrategyInstance('deduplication');
     return (
-        { goal, objectSource, minimumDistance, numericStrength }: PresetSettings,
-        eligible: boolean,
-        exampleTagId: string | undefined,
+        { goal, objectSource, minimumDistance, numericStrength, exampleTagId }: PresetSettings,
         field: string | undefined
     ) => {
         if (isMetadataGoal(goal)) return metadataPreset(goal, field, numericStrength);
         if (goal === 'similar') {
-            if (!exampleTagId) return [];
+            if (!exampleTagId) return [similarity];
             return [
                 {
                     ...similarity,
@@ -41,10 +38,9 @@ export function createSamplingPresets() {
                     stopping_condition_minimum_distance: minimumDistance
                 }
             };
-            return isStrategyInstanceValid(instance) ? [instance] : [];
+            return [instance];
         }
         if (goal !== 'diverse' || objectSource === undefined) return presets[goal];
-        if (!eligible) return [];
         return [{ ...objects, params: { ...objects.params, annotation_source_id: objectSource } }];
     };
 }

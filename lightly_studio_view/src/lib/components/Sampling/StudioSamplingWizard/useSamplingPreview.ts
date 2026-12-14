@@ -1,10 +1,10 @@
 import { createMutation } from '@tanstack/svelte-query';
 import { previewSamplingMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
 import { useGlobalStorage, usePostHog } from '$lib/hooks';
-import type { PanelGoal } from '../samplingGoals';
+import type { SamplingGoalSelection } from '../samplingGoals';
 
 export function useSamplingPreview(
-    goal: () => PanelGoal,
+    goal: () => SamplingGoalSelection,
     onResult: (signal: AbortSignal, publish: () => string[]) => void
 ) {
     const { clearSelectAllSnapshot, setAllSelectedSampleIds } = useGlobalStorage();
