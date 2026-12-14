@@ -1,13 +1,14 @@
 """The full state of one annotation in a change log entry.
 
-A snapshot extends the create model of its entity, so a new field with a default goes into
-the change log with no change here. Stored snapshots are never migrated. Increase
-`schema_version` only for a rename or a change of meaning, and upgrade the old version where
-snapshots are read.
+A snapshot extends the create model of its entity. `from_table` fills each field by name, and a
+test fails when the create model gets a field that `from_table` does not know. Stored snapshots
+are never migrated. Increase `schema_version` only for a rename or a change of meaning, and
+upgrade the old version where snapshots are read.
 """
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
@@ -20,22 +21,27 @@ from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
 class AnnotationSnapshot(AnnotationCreate):
     """The full state of one annotation. It holds enough data to restore the annotation.
 
+    Tags and metadata of the annotation are not in the snapshot.
+
     Attributes:
         schema_version: The version of this snapshot format.
         sample_id: The ID of the annotation.
         collection_id: The annotation collection of the annotation.
+        created_at: When the annotation was created. Lists sort annotations by it.
     """
 
     schema_version: Literal[1] = 1
     sample_id: UUID
     collection_id: UUID
+    created_at: datetime
 
     @classmethod
     def from_table(cls, annotation: AnnotationBaseTable, collection_id: UUID) -> AnnotationSnapshot:
-        """Builds the snapshot of an annotation and the details row of its type."""
+        """Builds the snapshot from an annotation and its details rows."""
         return cls(
             sample_id=annotation.sample_id,
             collection_id=collection_id,
+            created_at=annotation.created_at,
             annotation_label_id=annotation.annotation_label_id,
             annotation_type=annotation.annotation_type,
             confidence=annotation.confidence,

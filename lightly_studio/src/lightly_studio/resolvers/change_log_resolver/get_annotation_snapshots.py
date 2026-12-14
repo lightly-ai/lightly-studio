@@ -1,11 +1,11 @@
-"""Load the snapshots of annotations for the change log."""
+"""Get the snapshots of annotations for the change log."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload
 from sqlmodel import Session, col, select
 
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
@@ -14,12 +14,14 @@ from lightly_studio.models.sample import SampleTable
 from lightly_studio.utils import batching
 
 
-def load_annotation_snapshots(
+def get_annotation_snapshots(
     session: Session, annotation_ids: Sequence[UUID]
 ) -> dict[UUID, AnnotationSnapshot]:
-    """Loads the current state of annotations from the database.
+    """Gets the current state of annotations from the database.
 
-    The function reads the flushed state, also of rows that are already in the session.
+    The function reads the flushed state, also of rows that are already in the session. Flush
+    the session before the call: the function replaces the attributes of loaded objects, and
+    discards the changes that are not flushed.
 
     Args:
         session: Database session.
@@ -35,13 +37,13 @@ def load_annotation_snapshots(
             .join(SampleTable, col(SampleTable.sample_id) == col(AnnotationBaseTable.sample_id))
             .where(col(AnnotationBaseTable.sample_id).in_(batch))
             .options(
-                selectinload(AnnotationBaseTable.object_detection_details),
-                selectinload(AnnotationBaseTable.segmentation_details),
-                selectinload(AnnotationBaseTable.polygon_details),
-                selectinload(AnnotationBaseTable.cuboid_3d_details),
-                selectinload(AnnotationBaseTable.temporal_span_details),
+                joinedload(AnnotationBaseTable.object_detection_details),
+                joinedload(AnnotationBaseTable.segmentation_details),
+                joinedload(AnnotationBaseTable.polygon_details),
+                joinedload(AnnotationBaseTable.cuboid_3d_details),
+                joinedload(AnnotationBaseTable.temporal_span_details),
             )
-            # Another statement of the session can change a row with no change to its object.
+            # A Core statement of the session can change a row with no change to its object.
             .execution_options(populate_existing=True)
         ).all()
         for annotation, collection_id in rows:
