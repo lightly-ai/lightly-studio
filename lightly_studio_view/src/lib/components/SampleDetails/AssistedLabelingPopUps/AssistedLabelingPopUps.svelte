@@ -27,6 +27,7 @@
         isSaving={smartSelect.isSaving}
         isPending={smartSelect.isPending}
         needsPositivePoint={smartSelect.needsPositivePoint}
+        hasPoints={smartSelect.points.length > 0}
         onSave={() => void smartSelect.save()}
         onClear={smartSelect.clear}
     />
