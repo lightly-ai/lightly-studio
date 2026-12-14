@@ -452,6 +452,14 @@ With **Remove near-duplicates**, the maximum includes the kept images. For examp
 
 ![Near-duplicate removal with two retained images and a maximum of five](../_static/extend_deduplicated_selection.png)
 
+Choose **Balance my subset** to sample evenly across annotation classes or the values of an indexed categorical field. Under **Balance by**, **Annotation classes** uses labels from all annotation sources. Select a field such as `weather` to balance its categories instead.
+
+![Balancing a subset across weather categories](../_static/sampling_balanced_subset.png)
+
+Choose **Select by a numeric value** to favor images at one end of an indexed numeric field. Select the **Numeric field**, then set **Prefer** to **Higher values** or **Lower values**. For example, choose higher values of `review_priority` to select images for review.
+
+![Selecting images with higher review priority](../_static/sampling_numeric_value.png)
+
 To save the selection for any goal, enter a new **Result tag** name and click **Save tag**. The panel samples from the full filtered view and reports how many images it saved and how many it skipped because they lack embeddings.
 
 ![Sampling goals available for the filtered image view](../_static/direct_sampling_tag.png)
