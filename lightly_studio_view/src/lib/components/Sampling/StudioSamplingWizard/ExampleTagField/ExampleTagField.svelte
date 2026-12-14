@@ -37,6 +37,8 @@
         </p>
     {:else if status === 'empty'}
         <p role="status">Choose an example tag that contains images.</p>
+    {:else if status === 'unembedded'}
+        <p role="status">Choose an example tag with embeddings for at least one image.</p>
     {:else if status === 'no-tags'}
         <p role="status">Create a sample tag containing example images.</p>
     {:else if status === 'missing'}

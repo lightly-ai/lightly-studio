@@ -9,6 +9,7 @@ import {
     saveButton,
     createSampling,
     countSamplingPreselection,
+    hasEmbeddings,
     previewSampling,
     sampleTags,
     tagListLoading,
@@ -18,6 +19,7 @@ import {
     trackEvent,
     setAllSelectedSampleIds
 } from './tests/setupTests';
+import { countSamplingPreselectionOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
 
 async function chooseSimilar() {
     await fireEvent.click(screen.getByRole('button', { name: /Change goal/ }));
@@ -45,7 +47,7 @@ it('previews and saves with the same similarity computation, independently of se
     expect(countSamplingPreselection.mock.lastCall![0]).toMatchObject({
         path: { collection_id: props.collectionId, tag_id: 'keepers' }
     });
-    expect(countSamplingPreselection.mock.lastCall![0].body).toEqual({});
+    expect(countSamplingPreselection.mock.lastCall![0].body).toEqual({ similarity_search: true });
     await fireEvent.click(screen.getByRole('checkbox', { name: 'Extend an existing selection' }));
     await chooseTag('Selection to extend', 'Keepers');
     await screen.findByText('2 images kept.');
@@ -151,4 +153,51 @@ it('discards an in-flight preview when the selected example tag disappears', asy
     await waitFor(() => expect(props.client.isMutating()).toBe(0));
     expect(preview()).toBeDisabled();
     expect(setAllSelectedSampleIds).not.toHaveBeenCalled();
+});
+
+it.each([
+    { hasModel: false, outside: 0 },
+    { hasModel: true, outside: 1 }
+])(
+    'blocks a tag without usable embeddings (default model $hasModel, outside $outside)',
+    async ({ hasModel, outside }) => {
+        hasEmbeddings.mockResolvedValue({ data: hasModel });
+        countSamplingPreselection.mockResolvedValue({
+            data: { retained: 1, outside_filter: outside, available: 0 }
+        });
+        render(StudioSamplingWizard, props);
+        await chooseSimilar();
+        await chooseTag('Example tag', 'Keepers');
+        await nameTag('Similar images');
+        await screen.findByText('Choose an example tag with embeddings for at least one image.');
+        expect(preview()).toBeDisabled();
+        expect(saveButton()).toBeDisabled();
+    }
+);
+
+it('keeps a partly embedded tag usable during refresh and blocks it when its last embedding is gone', async () => {
+    const retained = 2;
+    countSamplingPreselection.mockResolvedValue({
+        data: { retained, outside_filter: 1, available: 0 }
+    });
+    render(StudioSamplingWizard, props);
+    await chooseSimilar();
+    await chooseTag('Example tag', 'Keepers');
+    await waitFor(() => expect(preview()).toBeEnabled());
+
+    const refresh = Promise.withResolvers<{ data: PreselectionCounts }>();
+    countSamplingPreselection.mockReturnValueOnce(refresh.promise);
+    const reloaded = props.client.refetchQueries(
+        countSamplingPreselectionOptions({
+            path: { collection_id: props.collectionId, tag_id: 'keepers' },
+            body: { similarity_search: true }
+        })
+    );
+    await waitFor(() => expect(countSamplingPreselection).toHaveBeenCalledTimes(2));
+    expect(preview()).toBeEnabled();
+
+    refresh.resolve({ data: { retained, outside_filter: retained, available: 0 } });
+    await reloaded;
+    await screen.findByText('Choose an example tag with embeddings for at least one image.');
+    expect(preview()).toBeDisabled();
 });
