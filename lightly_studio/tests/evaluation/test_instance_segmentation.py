@@ -58,12 +58,16 @@ def test_match_image__no_match_at_threshold_zero() -> None:
     label_id = uuid4()
     empty = np.zeros((10, 10), dtype=np.bool_)
     preds = [
-        _instance(_mask(slice(0, 4), slice(0, 4)), label_id, confidence=0.9),
-        _instance(_mask(slice(5, 9), slice(5, 9)), label_id, confidence=0.8),
+        _instance(
+            mask=_mask(rows=slice(0, 4), cols=slice(0, 4)), label_id=label_id, confidence=0.9
+        ),
+        _instance(
+            mask=_mask(rows=slice(5, 9), cols=slice(5, 9)), label_id=label_id, confidence=0.8
+        ),
     ]
     gts = [
-        _instance(_mask(slice(0, 4), slice(5, 9)), label_id),
-        _instance(empty, label_id),
+        _instance(mask=_mask(rows=slice(0, 4), cols=slice(5, 9)), label_id=label_id),
+        _instance(mask=empty, label_id=label_id),
     ]
     result = instance_segmentation_metric.match_image(
         predictions=preds, ground_truths=gts, iou_threshold=0.0, classwise=False

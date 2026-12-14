@@ -37,7 +37,12 @@ from lightly_studio.resolvers import (
 )
 from lightly_studio.services import evaluation_service
 from tests.api.routes.api.evaluation import helpers
-from tests.helpers_resolvers import create_image
+from tests.helpers_resolvers import (
+    create_annotation,
+    create_annotation_label,
+    create_collection,
+    create_image,
+)
 
 
 @pytest.mark.parametrize("outdated_caller", [False, True])
@@ -330,21 +335,31 @@ def test_recompute_evaluation_run__semantic_segmentation_skips_empty_samples(
 ) -> None:
     # Image A has a mask covering the whole image in GT and prediction. Image B is covered
     # by both sources but has no annotations.
-    root = helpers.create_dataset_with_annotations(
-        db_session=db_session,
-        annotation_type=AnnotationType.SEGMENTATION_MASK,
-        annotation_data={
-            "x": 0,
-            "y": 0,
-            "width": 1920,
-            "height": 1080,
-            "segmentation_mask": [0, 1920 * 1080],
-        },
+    root = create_collection(session=db_session)
+    label = create_annotation_label(session=db_session, root_collection_id=root.collection_id)
+    image = create_image(
+        session=db_session,
+        collection_id=root.collection_id,
+        file_path_abs="/path/to/image.png",
+        width=4,
+        height=2,
     )
+    for source_name in ("gt", "pred"):
+        create_annotation(
+            session=db_session,
+            collection_id=root.collection_id,
+            sample_id=image.sample_id,
+            annotation_label_id=label.annotation_label_id,
+            annotation_type=AnnotationType.SEGMENTATION_MASK,
+            annotation_data={"x": 0, "y": 0, "width": 4, "height": 2, "segmentation_mask": [0, 8]},
+            annotation_collection_name=source_name,
+        )
     empty_image = create_image(
         session=db_session,
         collection_id=root.collection_id,
         file_path_abs="/path/to/empty.png",
+        width=4,
+        height=2,
     )
     for source_name in ("gt", "pred"):
         annotation_collection_id = collection_resolver.get_or_create_child_collection(
@@ -382,7 +397,9 @@ def test_recompute_evaluation_run__semantic_segmentation_skips_empty_samples(
     assert sample_metrics[0].value == pytest.approx(1.0)
     warnings = [record for record in caplog.records if record.levelname == "WARNING"]
     assert len(warnings) == 1
-    assert "1" in warnings[0].getMessage()
+    assert warnings[0].getMessage() == (
+        "Semantic segmentation evaluation skipped 1 samples with nothing to score."
+    )
 
 
 @pytest.mark.parametrize("rollback_fails", [False, True])
