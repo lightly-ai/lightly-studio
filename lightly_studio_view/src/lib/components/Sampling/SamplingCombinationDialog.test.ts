@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import { readable, writable, type Readable, type Writable } from 'svelte/store';
+import { readable, writable, type Writable } from 'svelte/store';
+import type { MetadataInfoView } from '$lib/api/lightly_studio_local';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SamplingCombinationDialog from './SamplingDialogHarness.test.svelte';
-import { countSamplingPreselection } from '$lib/api/lightly_studio_local/sdk.gen';
+import { countSamplingPreselection, getMetadataInfo } from '$lib/api/lightly_studio_local/sdk.gen';
 
 vi.mock('$lib/api/lightly_studio_local/sdk.gen', { spy: true });
 
@@ -40,13 +41,10 @@ vi.mock('$lib/hooks/useSamplingDialog/useSamplingDialog', () => ({
     })
 }));
 
-type MockMetadataInfo = { name: string; type: string };
-
 let imageFilterStore: Writable<Record<string, unknown> | null>;
 let videoFilterStore: Writable<Record<string, unknown> | null>;
 const searchStore = writable<{ queryText: string; embedding: number[] } | undefined>();
 let filteredSampleCountStore: Writable<number>;
-let metadataInfoStore: Readable<MockMetadataInfo[]>;
 
 vi.mock('$lib/hooks/useImageFilters/useImageFilters', () => ({
     useImageFilters: () => ({
@@ -64,12 +62,6 @@ vi.mock('$lib/hooks/useGlobalStorage', () => ({
     useGlobalStorage: () => ({
         textEmbedding: searchStore,
         filteredSampleCount: filteredSampleCountStore
-    })
-}));
-
-vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', () => ({
-    useMetadataFilters: () => ({
-        metadataInfo: metadataInfoStore
     })
 }));
 
@@ -107,6 +99,14 @@ vi.mock(
     })
 );
 
+function setMetadataFields(fields: MetadataInfoView[]) {
+    vi.mocked(getMetadataInfo).mockResolvedValue({
+        data: fields,
+        request: new Request('http://localhost'),
+        response: new Response()
+    });
+}
+
 const submitMock = vi.fn();
 let isSubmittingStore: Writable<boolean>;
 let loadingMessageStore: Writable<string>;
@@ -124,11 +124,12 @@ describe('SamplingCombinationDialog', () => {
         vi.clearAllMocks();
         searchStore.set(undefined);
         Element.prototype.scrollIntoView = vi.fn();
+        pageMock.params.collection_id = 'test-collection-id';
         pageMock.data.collection.sample_type = 'image';
         imageFilterStore = writable(null);
         videoFilterStore = writable(null);
         filteredSampleCountStore = writable(0);
-        metadataInfoStore = readable([]);
+        setMetadataFields([]);
         isSubmittingStore = writable(false);
         loadingMessageStore = writable('');
         tagsStore = writable([{ tag_id: 'tag-1', name: 'Query Tag' }]);
@@ -583,7 +584,7 @@ describe('SamplingCombinationDialog', () => {
     });
 
     it('disables metadata weighting when only non-numeric metadata fields are present', async () => {
-        metadataInfoStore = readable([{ name: 'label', type: 'string' }]);
+        setMetadataFields([{ name: 'label', type: 'string' }]);
 
         render(SamplingCombinationDialog);
 
@@ -594,8 +595,32 @@ describe('SamplingCombinationDialog', () => {
         );
     });
 
+    it('does not offer numeric fields from another collection while its fields load', async () => {
+        setMetadataFields([{ name: 'confidence', type: 'float' }]);
+        const first = render(SamplingCombinationDialog);
+        const openMenu = () =>
+            fireEvent.keyDown(screen.getByTestId('add-strategy-button'), { key: 'Enter' });
+        await openMenu();
+        await waitFor(() =>
+            expect(screen.getByTestId('add-strategy-metadata_weighting')).not.toHaveAttribute(
+                'data-disabled'
+            )
+        );
+        await first.unmount();
+        pageMock.params.collection_id = 'next-collection';
+        vi.mocked(getMetadataInfo).mockImplementationOnce(() => new Promise(() => {}));
+        render(SamplingCombinationDialog);
+        await openMenu();
+        expect(await screen.findByTestId('add-strategy-metadata_weighting')).toHaveAttribute(
+            'data-disabled'
+        );
+        expect(getMetadataInfo).toHaveBeenLastCalledWith(
+            expect.objectContaining({ path: { collection_id: 'next-collection' } })
+        );
+    });
+
     it('renders the metadata key selector when numeric fields are available and metadata weighting is added', async () => {
-        metadataInfoStore = readable([
+        setMetadataFields([
             { name: 'sharpness', type: 'float' },
             { name: 'brightness', type: 'integer' }
         ]);
@@ -610,7 +635,7 @@ describe('SamplingCombinationDialog', () => {
     });
 
     it('submit button remains disabled when metadata weighting strategy has no key selected', async () => {
-        metadataInfoStore = readable([{ name: 'sharpness', type: 'float' }]);
+        setMetadataFields([{ name: 'sharpness', type: 'float' }]);
         filteredSampleCountStore.set(100);
 
         render(SamplingCombinationDialog);

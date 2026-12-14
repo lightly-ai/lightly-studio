@@ -1,26 +1,28 @@
 import { croppableAnnotationSources } from '../croppableAnnotationSources';
-import { get } from 'svelte/store';
-import type { MetadataInfoView } from '$lib/api/lightly_studio_local';
+import { createQuery } from '@tanstack/svelte-query';
+import { getMetadataInfoOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
 import {
     useAnnotationCollections,
     useAnnotationLabels,
-    useCategoricalMetadataDistribution,
-    useMetadataFilters
+    useCategoricalMetadataDistribution
 } from '$lib/hooks';
 
-export function useStrategyOptions(getCollectionId: () => string) {
+export function useStrategyOptions(
+    getCollectionId: () => string,
+    { includeValueCounts = true } = {}
+) {
     const annotationLabelsQuery = useAnnotationLabels(() => ({ collectionId: getCollectionId() }));
     const annotationCollectionsQuery = useAnnotationCollections(() => ({
         collectionId: getCollectionId()
     }));
     const categoricalMetadataQuery = useCategoricalMetadataDistribution(() => ({
+        enabled: includeValueCounts,
         collectionId: getCollectionId()
     }));
-    const { metadataInfo } = useMetadataFilters(getCollectionId());
-
-    let metadataInfoValue = $state<MetadataInfoView[]>(get(metadataInfo));
-    $effect(() => metadataInfo.subscribe((v) => (metadataInfoValue = v)));
-
+    const metadata = createQuery(() =>
+        getMetadataInfoOptions({ path: { collection_id: getCollectionId() } })
+    );
+    const metadataInfoValue = $derived(metadata.isSuccess ? metadata.data : []);
     const metadataFieldNames = $derived(
         metadataInfoValue
             .filter((i) => i.type === 'integer' || i.type === 'float')
@@ -44,7 +46,9 @@ export function useStrategyOptions(getCollectionId: () => string) {
         )
     );
     const annotationLabels = $derived(
-        (annotationLabelsQuery.data ?? []).map((l) => l.annotation_label_name)
+        (annotationLabelsQuery.isError ? [] : (annotationLabelsQuery.data ?? [])).map(
+            (l) => l.annotation_label_name
+        )
     );
     const hasAnnotationLabels = $derived(annotationLabels.length > 0);
     const annotationSourceOptions = $derived(
@@ -56,6 +60,12 @@ export function useStrategyOptions(getCollectionId: () => string) {
     const hasCroppableAnnotationSources = $derived(croppableAnnotationSourceOptions.length > 0);
 
     return {
+        get metadataStatus() {
+            return metadata.status;
+        },
+        get labelsStatus() {
+            return annotationLabelsQuery.status;
+        },
         get metadataFieldNames() {
             return metadataFieldNames;
         },
