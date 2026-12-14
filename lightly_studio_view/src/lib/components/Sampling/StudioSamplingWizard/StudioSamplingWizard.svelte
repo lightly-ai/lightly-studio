@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { untrack } from 'svelte';
     import X from '@lucide/svelte/icons/x';
     import { getErrorMessage } from '$lib/api/ApiError';
     import { Button } from '$lib/components/ui/button';
@@ -20,10 +21,6 @@
     let tagDraft = $state({ collectionId: '', name: '' });
     const settings = $state({ ...defaultPresetSettings });
     let snapshot = $state.raw<SamplingResult>();
-    const preview = useSamplingPreview(
-        () => settings.goal,
-        (ids) => (snapshot = { ids, view: viewParams })
-    );
     const result = $derived(snapshot?.view.collection_id === collectionId ? snapshot : undefined);
     const readInputs = useSamplingRequest(
         () => collectionId,
@@ -32,8 +29,30 @@
     );
     const inputs = $derived(readInputs());
     const request = $derived(inputs.request);
+    let pendingPreview = $state.raw<{ signal: AbortSignal; publish: () => string[] }>();
+    function publishPreview(publish: () => string[]) {
+        snapshot = { ids: publish(), view: viewParams };
+    }
+    const preview = useSamplingPreview(
+        () => settings.goal,
+        (signal, publish) => {
+            if (signal !== request.signal) return;
+            if (request.body) publishPreview(publish);
+            else pendingPreview = { signal, publish };
+        }
+    );
     const current = $derived(preview.variables?.signal === request.signal);
     const busy = $derived(current && preview.isPending);
+
+    $effect(() => {
+        const pending = pendingPreview;
+        if (!pending) return;
+        if (pending.signal === request.signal) {
+            if (!request.body) return;
+            untrack(() => publishPreview(pending.publish));
+        }
+        pendingPreview = undefined;
+    });
 
     let actions = $state<SamplingActions>();
     const saveLocked = $derived(actions?.isSaveLocked() ?? false);

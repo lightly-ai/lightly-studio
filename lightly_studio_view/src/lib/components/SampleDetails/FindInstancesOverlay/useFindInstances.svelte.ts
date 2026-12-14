@@ -24,6 +24,8 @@ interface UseFindInstancesParams {
     annotationSource: string | null | undefined;
     annotationSourceBlockedReason?: string | null;
     onSaved: () => void;
+    /** Refreshes the shown sample after an undo or a redo of the save. */
+    refetchSample: () => void;
 }
 
 // Collects a text prompt and boxes, requests previews of all matching instances and saves them.
@@ -44,7 +46,8 @@ export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
     const mutation = createMutation(() => createInstancesAnnotationPreviewMutation());
     const { saveAnnotationPreviews } = useSaveAnnotationPreviews({
         getCollectionId: () => getParams().collectionId,
-        getDatasetId: () => page.params.dataset_id!
+        getDatasetId: () => page.params.dataset_id!,
+        getRefetchSample: () => getParams().refetchSample
     });
 
     // Drops a running request and the empty result hint.

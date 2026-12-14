@@ -3,9 +3,10 @@
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlmodel import Session
+from sqlmodel import Session, col, func, select
 
 from lightly_studio.database import db_insert
+from lightly_studio.models.sample import SampleTagLinkTable
 from lightly_studio.models.tag import TagTable
 from lightly_studio.resolvers import tag_resolver
 
@@ -16,8 +17,8 @@ def create_result_tag(
     tag_name: str,
     selected_sample_ids: Sequence[UUID],
     existing_tag_id: UUID | None,
-) -> None:
-    """Assign to the validated preselection or create a new tag with an exclusive name."""
+) -> int:
+    """Assign to the validated preselection or an exclusive new tag and return its final size."""
     tag_id = existing_tag_id
     if tag_id is None:
         tag = TagTable(name=tag_name, collection_id=collection_id)
@@ -30,3 +31,8 @@ def create_result_tag(
     )
     if assigned is None:
         raise ValueError("The tag was removed or its name is already in use.")
+    return session.exec(
+        select(func.count())
+        .select_from(SampleTagLinkTable)
+        .where(col(SampleTagLinkTable.tag_id) == tag_id)
+    ).one()

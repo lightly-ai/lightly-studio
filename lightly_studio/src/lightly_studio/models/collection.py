@@ -69,6 +69,23 @@ class CollectionCreate(CollectionBase):
     """Collection class when inserting."""
 
 
+class ChildCollectionGetOrCreateRequest(SQLModel):
+    """Request body to get the child collection with a sample type, or to create it."""
+
+    sample_type: SampleType
+    """The sample type of the child collection."""
+
+    name: str | None = None
+    """The name of the child collection. None uses the lowercase value of the sample type."""
+
+
+class GroupComponentsCreateRequest(SQLModel):
+    """Request body to create the component collections of a group collection."""
+
+    components: list[GroupComponentDefinition]
+    """The name and the sample type of each component, in order."""
+
+
 class CollectionWithoutChildrenView(CollectionBase):
     """Collection class when retrieving, without the child collections."""
 

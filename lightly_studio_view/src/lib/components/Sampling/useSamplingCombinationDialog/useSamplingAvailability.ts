@@ -5,7 +5,8 @@ import { countSamplingPreselection } from '$lib/api/lightly_studio_local';
 import type { SamplingScope } from '$lib/api/lightly_studio_local/types.gen';
 
 export type Availability =
-    | { status: 'idle' | 'eligible'; count: number }
+    | { status: 'idle'; count: number }
+    | { status: 'eligible'; count: number; retained: number }
     | { status: 'loading' | 'ineligible' | 'error'; count: null };
 
 export function useSamplingAvailability(
@@ -34,7 +35,7 @@ export function useSamplingAvailability(
         if (query.isError) return { status: 'error', count: null };
         if (!query.data || query.isFetching) return { status: 'loading', count: null };
         if (query.data.outside_filter > 0) return { status: 'ineligible', count: null };
-        return { status: 'eligible', count: query.data.available };
+        return { status: 'eligible', count: query.data.available, retained: query.data.retained };
     });
     return Object.assign(availability, { retry: () => query.refetch() });
 }

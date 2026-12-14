@@ -5,6 +5,7 @@ from uuid import UUID
 
 import pytest
 from pytest_mock import MockerFixture
+from sqlmodel import Session
 
 from lightly_studio.core.mcap import add_labels
 from lightly_studio.core.mcap.annotation_mcap import DEFAULT_SCENE_UPDATE_TOPIC
@@ -44,10 +45,8 @@ COMPONENTS = [
 
 
 class TestMcapDataset:
-    def test_create(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports")
+    def test_create(self, db_session: Session) -> None:
         mcap_ds = McapDataset.create(components=COMPONENTS, name="perception")
 
         assert mcap_ds.name == "perception"
@@ -55,12 +54,14 @@ class TestMcapDataset:
         group_dataset = mcap_ds.group_dataset
         assert group_dataset.name == "perception_groups"
         components = collection_resolver.get_group_components(
-            session=db_manager.persistent_session(),
-            parent_collection_id=group_dataset.collection_id,
+            session=db_session, parent_collection_id=group_dataset.collection_id
         )
         assert sorted(components) == ["front", "pcl_front"]
         assert components["front"].sample_type == SampleType.MCAP
         assert components["pcl_front"].sample_type == SampleType.MCAP
+        assert mcap_group_component_definition_resolver.get_named_data_types_by_group_collection_id(
+            session=db_session, group_collection_id=group_dataset.collection_id
+        ) == [("front", McapDataType.VIDEO_FRAME), ("pcl_front", McapDataType.POINT_CLOUD)]
 
     def test_create__mcap_definitions(
         self,
