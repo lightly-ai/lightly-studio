@@ -16,8 +16,10 @@
 
     let { box, image, number, scale }: Props = $props();
 
-    const x = $derived(box.x * image.width);
-    const y = $derived(Math.max(0, box.y * image.height - TAG_SIZE / scale));
+    // Keeps the tag inside the image at its top and right edges.
+    const tagSizeInImage = $derived(TAG_SIZE / scale);
+    const x = $derived(Math.min(box.x * image.width, image.width - tagSizeInImage));
+    const y = $derived(Math.max(0, box.y * image.height - tagSizeInImage));
 </script>
 
 <NormalizedBoxRect {box} {image} dashed />

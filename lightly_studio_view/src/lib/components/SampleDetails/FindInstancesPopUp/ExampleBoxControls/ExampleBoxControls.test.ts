@@ -61,4 +61,13 @@ describe('ExampleBoxControls', () => {
         expect(screen.getByRole('button', { name: 'Remove example 1' })).toBeDisabled();
         expect(screen.getByRole('button', { name: 'Clear all' })).toBeDisabled();
     });
+
+    // Removing a box cancels the running search, so only adding one is blocked.
+    it('blocks adding a box during a search', () => {
+        render(ExampleBoxControls, { props: { ...defaultProps, boxCount: 1, isGenerating: true } });
+
+        expect(screen.getByRole('button', { name: 'Add example box' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Remove example 1' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Clear all' })).toBeEnabled();
+    });
 });

@@ -5,12 +5,13 @@ import InstancePromptInput from './InstancePromptInput.svelte';
 
 type Instances = ComponentProps<typeof InstancePromptInput>['instances'];
 
-const makeInstances = (canGenerate: boolean) => ({
+const makeInstances = (canGenerate: boolean, boxes: Instances['boxes'] = []) => ({
     canGenerate,
     predictions: [],
-    boxes: [],
+    boxes,
     isGenerating: false,
     isSaving: false,
+    removeBox: vi.fn(),
     clearBoxes: vi.fn(),
     generate: vi.fn()
 });
@@ -68,5 +69,19 @@ describe('InstancePromptInput', () => {
         });
         expect(instances.generate).not.toHaveBeenCalled();
         expect(screen.getByRole('button', { name: 'Find' })).toBeDisabled();
+    });
+
+    it('removes the example box of a chip and clears all boxes', async () => {
+        const boxes = [
+            { x: 0, y: 0, width: 0.1, height: 0.1 },
+            { x: 0.5, y: 0.5, width: 0.1, height: 0.1 }
+        ];
+        const instances = makeInstances(true, boxes);
+        renderInput(instances);
+
+        await fireEvent.click(screen.getByRole('button', { name: 'Remove example 2' }));
+        expect(instances.removeBox).toHaveBeenCalledWith(boxes[1]);
+        await fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+        expect(instances.clearBoxes).toHaveBeenCalledOnce();
     });
 });
