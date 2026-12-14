@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The sampling menu now tells you when example tags or annotation sources are loading or could not load.
 - Semantic segmentation evaluation no longer fails on a sample with nothing to score. The sample gets no mIoU.
 - Evaluation with an IoU threshold of 0 no longer counts a prediction and a ground truth that do not overlap as a match.
+- Polygons with a self-crossing part are filled as evaluation scores them.
 - Holding Escape on a polygon vertex or part now steps up one level only, instead of also deselecting the annotation.
 - A mask brush or eraser stroke no longer deletes the rest of the mask after a stray mouse release, for example after pressing Space during a stroke.
 - A mask brush or eraser stroke is now saved when the annotations reload during the stroke, for example on large images.
