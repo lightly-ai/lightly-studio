@@ -299,7 +299,6 @@ def _create_box(session: Session, x: int) -> AnnotationBaseTable:
     )
 
 
-
 def _add_box(session: Session, next_to: AnnotationBaseTable, x: int) -> UUID:
     """Adds a box in the collection of `next_to` and flushes it, with no commit."""
     sample = SampleTable(collection_id=next_to.sample.collection_id)
