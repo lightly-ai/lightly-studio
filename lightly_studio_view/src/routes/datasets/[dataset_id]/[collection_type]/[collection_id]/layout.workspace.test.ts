@@ -193,6 +193,7 @@ vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilte
 vi.mock('$lib/hooks', async () => ({
     ...(await import('$lib/hooks/useSubmitCombinationSelection/buildSamplingRequest')),
     ...(await import('$lib/hooks/useStrategyBuilder')),
+    ...(await import('$lib/hooks/useAnnotationLabels/useAnnotationLabels')),
     ...(await import('$lib/hooks/useGlobalStorage')),
     ...(await import('$lib/hooks/useMetadataFilters/useMetadataFilters.js')),
     ...(await import('$lib/hooks/useVideoFilters/useVideoFilters')),

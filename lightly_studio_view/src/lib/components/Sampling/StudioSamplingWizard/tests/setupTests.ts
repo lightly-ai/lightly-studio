@@ -18,6 +18,8 @@ const {
     createTag,
     addSampleIdsToTagId,
     readAnnotationCollections,
+    getMetadataInfo,
+    readAnnotationLabels,
     readImages,
     loadTags,
     previewSampling,
@@ -31,6 +33,8 @@ const {
     createTag: vi.fn(),
     addSampleIdsToTagId: vi.fn(),
     readAnnotationCollections: vi.fn(),
+    getMetadataInfo: vi.fn(),
+    readAnnotationLabels: vi.fn(),
     readImages: vi.fn(),
     loadTags: vi.fn(),
     previewSampling: vi.fn(),
@@ -46,6 +50,8 @@ vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
     createTag,
     addSampleIdsToTagId,
     readImages,
+    getMetadataInfo,
+    readAnnotationLabels,
     readAnnotationCollections
 }));
 const defaultTags = [
@@ -65,6 +71,8 @@ vi.mock('$lib/hooks', async () => ({
         selectedSampleIdsByCollection
     }),
     ...(await import('$lib/hooks/useAnnotationCollections/useAnnotationCollections')),
+    ...(await import('$lib/hooks/useAnnotationLabels/useAnnotationLabels')),
+    ...(await import('$lib/hooks/useCategoricalMetadataDistribution')),
     useInvalidateAnnotationGridQueries,
     useTags: () => ({
         loadTags,
@@ -77,7 +85,7 @@ vi.mock('$lib/hooks', async () => ({
 const collectionId = 'c';
 const props = {
     collectionId,
-    client: new QueryClient(),
+    client: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
     viewParams: { collection_id: collectionId, mode: 'normal' as const },
     onClose: vi.fn()
 };
@@ -107,6 +115,8 @@ beforeEach(() => {
     });
     props.client.clear();
     setSources([]);
+    getMetadataInfo.mockResolvedValue({ data: [] });
+    readAnnotationLabels.mockResolvedValue({ data: [] });
     publishCount(props.viewParams, 4);
 });
 
@@ -131,6 +141,8 @@ export {
     preview,
     nameTag,
     previewTwo,
+    getMetadataInfo,
+    readAnnotationLabels,
     saveButton,
     createSampling,
     countSamplingPreselection,

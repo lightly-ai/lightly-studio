@@ -48,7 +48,7 @@ async function persistedTagIds(page: Page, collectionUrl: string) {
     }
 }
 
-async function preview(page: Page, count: number) {
+async function preview(page: Page, count: number, goal?: string) {
     const samplingRequests: string[] = [];
     page.on('request', (request) => {
         if (request.method() === 'POST' && /\/sampling(?:\/preview)?$/.test(request.url())) {
@@ -57,6 +57,10 @@ async function preview(page: Page, count: number) {
     });
     await page.getByTestId('side-panel-tabs-sampling').click();
     const panel = page.getByRole('region', { name: 'Sampling wizard' });
+    if (goal) {
+        await panel.getByRole('button', { name: /Change goal/ }).click();
+        await panel.getByRole('button', { name: goal }).click();
+    }
     await panel.getByRole('spinbutton', { name: 'Number of images' }).fill(String(count));
     const completed = page.waitForResponse('**/sampling/preview');
     await panel.getByRole('button', { name: 'Preview', exact: true }).click();
@@ -279,3 +283,17 @@ for (const goal of ['diverse', 'deduplicate', 'similarity']) {
         expect(await members(original.tag_id)).toEqual([kept]);
     });
 }
+
+test('balances images across all annotation sources', async ({ samplesPage, page }) => {
+    await expect(samplesPage.getSamples().first()).toBeVisible();
+    const response = page.waitForResponse('**/sampling/preview');
+    const previewSize = 4;
+    await preview(page, previewSize, 'Balance my subset');
+    expect((await response).request().postDataJSON().strategies).toEqual([
+        expect.objectContaining({
+            strategy_name: 'balance',
+            annotation_source_id: null,
+            target_distribution: 'uniform'
+        })
+    ]);
+});
