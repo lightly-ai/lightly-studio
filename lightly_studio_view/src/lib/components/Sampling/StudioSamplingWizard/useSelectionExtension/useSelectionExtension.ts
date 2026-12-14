@@ -30,28 +30,29 @@ export function useSelectionExtension(
         tagId: tagId(),
         available: available()
     }));
+    type Capacity = Extract<Availability, { status: 'eligible' }> & { tagId: string | undefined };
     // A refresh suspends submission until the server confirms the new capacity.
-    const capacity = derived(
-        counts,
-        (
-            availability,
-            set: (value: Extract<Availability, { status: 'eligible' }> | undefined) => void
-        ) => {
-            if (availability.status !== 'loading')
-                set(availability.status === 'eligible' ? availability : undefined);
+    const capacity = derived(counts, (availability, set: (value: Capacity | undefined) => void) => {
+        if (availability.status !== 'loading') {
+            set(
+                availability.status === 'eligible' ? { ...availability, tagId: tagId() } : undefined
+            );
         }
-    );
-    return derived([selection, counts, capacity], ([state, availability, lastCapacity]) => ({
-        ...state,
-        tagList: { tags, isLoading, error, loadTags },
-        availability,
-        retry: counts.retry,
-        retainedCount: state.tagId ? lastCapacity?.retained : undefined,
-        remaining:
-            state.value === undefined || state.available === undefined
-                ? state.available
-                : lastCapacity?.count
-    }));
+    });
+    return derived([selection, counts, capacity], ([state, availability, lastCapacity]) => {
+        const current = lastCapacity?.tagId === state.tagId ? lastCapacity : undefined;
+        return {
+            ...state,
+            tagList: { tags, isLoading, error, loadTags },
+            availability,
+            retry: counts.retry,
+            retainedCount: current?.retained,
+            remaining:
+                state.value === undefined || state.available === undefined
+                    ? state.available
+                    : current?.count
+        };
+    });
 }
 
 export type SelectionExtensionState =

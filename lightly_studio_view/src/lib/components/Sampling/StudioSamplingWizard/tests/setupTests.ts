@@ -60,7 +60,10 @@ vi.mock('$lib/hooks', async () => ({
     useInvalidateAnnotationGridQueries,
     useTags: () => ({
         loadTags,
-        tags: writable([{ tag_id: 'keepers', name: 'Keepers' }]),
+        tags: writable([
+            { tag_id: 'keepers', name: 'Keepers' },
+            { tag_id: 'reviewed', name: 'Reviewed' }
+        ]),
         isLoading: tagListLoading,
         error: tagListError
     }),
