@@ -79,6 +79,10 @@ if tag is None:
 
 ## Runtime, persistence and the database
 
+Copy the fields a response or generator will need from ORM objects before the session closes.
+Pass plain values or view models across that boundary. When testing the boundary, use a real
+short-lived session so commit and close can expire or detach objects.
+
 - `database/db_manager.py` centralizes engine and session management.
 - FastAPI dependencies provide short-lived sessions for request handling. A route gets its session from the `SessionDep` argument type by default. The media routes (`api/routes/images.py`, `video_media.py`, `video_frames_media.py`) do not use `SessionDep`: they open and close a session before the file I/O, because the dependency holds a thread pool slot for the full request.
 - The app lifespan also initializes and shuts down plugins, then closes the database engine cleanly.
