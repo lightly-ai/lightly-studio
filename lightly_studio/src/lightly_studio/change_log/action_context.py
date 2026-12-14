@@ -1,9 +1,10 @@
 """Who makes the current change, and through which entry point.
 
-Each entry point sets the context once: the API per request, an operator per run, the SDK per
-connection. The context holds the change log recorder too. A write gets the recorder from it, and
-the recorder reads the actor and the source from it, so the write functions need no parameter for
-them.
+Each entry point sets the context once: the API per request, an operator per run. The context
+holds the change log recorder too. A write gets the recorder from it, and the recorder reads the
+actor and the source from it, so the write functions need no parameter for them. The SDK in
+process sets no context, so its writes do not reach the change log. Its writes through the public
+API get the context of the request.
 """
 
 from __future__ import annotations
@@ -27,7 +28,8 @@ class ChangeSource(str, Enum):
     Attributes:
         UI: A request from the GUI, to any route outside the public API under `/api/v1/`.
         API: A request to the public API under `/api/v1/`.
-        SDK: The Python SDK, in process or through a request that it sends.
+        SDK: A request that the Python SDK sends to the public API, marked with the
+            `X-Action-Source: sdk` header.
         OPERATOR: An operator run, for example SAM3, also when a user starts it from the GUI.
     """
 
