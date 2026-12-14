@@ -20,7 +20,6 @@
     import SceneUpdateTab from './SceneUpdateTab/SceneUpdateTab.svelte';
     import { getDefaultExportType, getExportOptions, type ExportType } from './exportOptions';
     import { getSceneUpdateExportScope } from './sceneUpdateExportScope';
-    import { getDatasetName } from './datasetName';
 
     const { isExportDialogOpen, openExportDialog, closeExportDialog } = useExportDialog();
     const { filteredSampleCount } = useGlobalStorage();
@@ -46,12 +45,6 @@
     );
 
     const collectionId = page.params.collection_id!;
-    const datasetName = $derived(
-        getDatasetName(
-            [page.data.collection, ...(page.data.collectionHierarchy ?? [])],
-            page.params.dataset_id
-        )
-    );
     const tracking = useExportTracking({ collectionId });
 
     let exportType = $state<ExportType>('samples');
@@ -235,7 +228,6 @@
                         <Tabs.Content value="scene_update_mcap" class="pt-0">
                             <SceneUpdateTab
                                 {collectionId}
-                                {datasetName}
                                 scope={sceneUpdateScope}
                                 onDownloadClick={() =>
                                     tracking.handleAnnotationDownloadClick(exportType)}

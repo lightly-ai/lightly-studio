@@ -31,6 +31,16 @@ vi.mock('../useExportDownload', async (importOriginal) => {
     return { ...actual, triggerDownload: mocks.triggerDownload };
 });
 
+vi.mock('$app/state', () => ({
+    page: {
+        params: { dataset_id: 'dataset-id' },
+        data: {
+            collection: { collection_id: 'c1', name: 'cameras' },
+            collectionHierarchy: [{ collection_id: 'dataset-id', name: 'fleet' }]
+        }
+    }
+}));
+
 const auth = vi.hoisted(() => ({ role: undefined as string | undefined }));
 vi.mock('$lib/hooks/useAuth/useAuth', () => ({
     default: () => ({
@@ -174,6 +184,12 @@ describe('SceneUpdateTab', () => {
         await fireEvent.click(screen.getByTestId('scene-update-cloud-tab'));
         expect(screen.getByTestId('scene-update-download-button')).not.toBeVisible();
         expect(screen.getByTestId('scene-update-write-button')).toBeVisible();
+    });
+
+    it('shows the dataset name of the page in the label path', async () => {
+        render(SceneUpdateTab, { props: defaultProps });
+        await fireEvent.click(screen.getByTestId('scene-update-cloud-tab'));
+        expect(screen.getByText(/s3:\/\/bucket\/labels\/fleet\/run\/rec\.mcap/)).toBeVisible();
     });
 
     it('write sends the shared export fields to the recording path', async () => {

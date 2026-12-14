@@ -14,19 +14,26 @@
     import SceneUpdateS3Write from './SceneUpdateS3Write/SceneUpdateS3Write.svelte';
     import { isValidSuffix } from './sceneUpdateFileOptions';
     import { hasMinimumRole, useAuth } from '$lib/hooks';
+    import { page } from '$app/state';
+    import { getDatasetName } from '../datasetName';
 
     interface Props {
         /** The ID of the collection the export runs on. */
         collectionId: string;
-        /** The name of the dataset, shown in the label path. */
-        datasetName?: string;
         /** The recordings to export: one sequence or an MCAP sequence filter. */
         scope: Parameters<typeof exportCollectionSceneUpdateOptions>[0]['body'];
         /** Optional callback invoked when the download button is clicked. */
         onDownloadClick?: () => void;
     }
 
-    let { collectionId, datasetName, scope, onDownloadClick }: Props = $props();
+    let { collectionId, scope, onDownloadClick }: Props = $props();
+
+    const datasetName = $derived(
+        getDatasetName(
+            [page.data.collection, ...(page.data.collectionHierarchy ?? [])],
+            page.params.dataset_id
+        )
+    );
 
     const { user } = useAuth();
     // Writing to S3 is editor-only in enterprise. The download is open to every role.
