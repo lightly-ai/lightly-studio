@@ -37,13 +37,17 @@
 
     const drag = useDragBox(() => ({ interactionRect }));
 
+    // Drawing can end during a drag, e.g. by Find, and the draft box must not stay.
+    $effect(() => {
+        if (!isDrawingBox) drag.cancel();
+    });
+
     // Captured before the panel's handler, so Escape ends the drawing, then clears the boxes
     // and results, and only then closes the tool.
     const onKeyDown = (event: KeyboardEvent) => {
         if (isTextInputTarget(event.target) || isOverlayTarget(event.target)) return;
         if (event.key !== 'Escape') return;
         if (isDrawingBox) {
-            drag.cancel();
             onDrawEnd();
         } else if (instances.boxes.length > 0 || instances.predictions.length > 0) {
             instances.clear();

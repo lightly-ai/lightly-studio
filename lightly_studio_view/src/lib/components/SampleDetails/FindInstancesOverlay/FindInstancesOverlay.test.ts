@@ -77,6 +77,19 @@ describe('FindInstancesOverlay', () => {
         expect(onDrawEnd).toHaveBeenCalledOnce();
     });
 
+    it('drops a draft box when the drawing ends during a drag', async () => {
+        const { container, rerender } = render(FindInstancesOverlay, { props: defaultProps });
+        const rect = getInteractionRect(container);
+        await firePointer(rect, 'pointerdown', 10);
+        await firePointer(rect, 'pointermove', 50);
+        expect(container.querySelectorAll('rect')).toHaveLength(2);
+
+        await rerender({ isDrawingBox: false });
+
+        expect(container.querySelectorAll('rect')).toHaveLength(0);
+        expect(mocks.instances.addBox).not.toHaveBeenCalled();
+    });
+
     it('numbers the drawn boxes in their order', () => {
         mocks.instances.boxes = [
             { x: 0.1, y: 0.1, width: 0.2, height: 0.2 },

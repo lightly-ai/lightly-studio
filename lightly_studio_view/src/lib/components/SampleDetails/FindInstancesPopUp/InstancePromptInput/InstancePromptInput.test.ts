@@ -22,15 +22,30 @@ const defaultProps = {
     onDrawBoxChange: vi.fn()
 };
 
-const renderInput = (instances: ReturnType<typeof makeInstances>) =>
+const renderInput = (
+    instances: ReturnType<typeof makeInstances>,
+    props: Partial<ComponentProps<typeof InstancePromptInput>> = {}
+) =>
     render(InstancePromptInput, {
         props: {
             ...defaultProps,
+            ...props,
             instances: instances as unknown as Instances
         }
     });
 
 describe('InstancePromptInput', () => {
+    it('focuses the prompt only when asked to', () => {
+        const onAutofocus = vi.fn();
+        const { unmount } = renderInput(makeInstances(true), { autofocus: true, onAutofocus });
+        expect(screen.getByLabelText('What do you want to find?')).toHaveFocus();
+        expect(onAutofocus).toHaveBeenCalledOnce();
+        unmount();
+
+        renderInput(makeInstances(true), { autofocus: false });
+        expect(screen.getByLabelText('What do you want to find?')).not.toHaveFocus();
+    });
+
     it('finds instances on Enter but not while an input method composes', async () => {
         const instances = makeInstances(true);
         renderInput(instances);

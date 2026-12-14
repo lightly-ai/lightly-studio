@@ -11,14 +11,28 @@
         onPromptChange: (prompt: string) => void;
         isDrawingBox: boolean;
         onDrawBoxChange: (isDrawingBox: boolean) => void;
+        autofocus?: boolean;
+        onAutofocus?: () => void;
         instances: ReturnType<typeof useFindInstances>;
     }
 
-    let { prompt, onPromptChange, isDrawingBox, onDrawBoxChange, instances }: Props = $props();
+    let {
+        prompt,
+        onPromptChange,
+        isDrawingBox,
+        onDrawBoxChange,
+        autofocus = false,
+        onAutofocus,
+        instances
+    }: Props = $props();
 
     const promptId = $props.id();
     let input = $state<HTMLInputElement | null>(null);
-    onMount(() => input?.focus());
+    onMount(() => {
+        if (!autofocus) return;
+        input?.focus();
+        onAutofocus?.();
+    });
 
     const findObjects = () => {
         if (isDrawingBox) onDrawBoxChange(false);
