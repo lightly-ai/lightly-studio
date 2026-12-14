@@ -21,6 +21,7 @@
 
     const loading = storyArgs('loading');
     const failure = storyArgs('error');
+    const retry = storyArgs('retry');
 
     async function previewResponse(collectionId: string, request: Request): Promise<Response> {
         if (collectionId === loading.collectionId) {
@@ -55,6 +56,7 @@
         component: StudioSamplingWizard,
         args: { onClose: fn() },
         beforeEach: ({ args }) => {
+            let failAssignment = args.collectionId === retry.collectionId;
             const collection = '/api/collections/' + args.collectionId;
             const emptyEndpoints = ['/metadata/info', '/annotation_labels'];
             const id = client.interceptors.request.use((request, options) => {
@@ -76,6 +78,10 @@
                 if (pathname === collection + '/tags/batch/add/samples')
                     options.fetch = async () => {
                         await new Promise((resolve) => setTimeout(resolve, REQUEST_LATENCY_MS));
+                        if (failAssignment) {
+                            failAssignment = false;
+                            return Response.json({}, { status: SERVICE_UNAVAILABLE_STATUS });
+                        }
                         return Response.json(true);
                     };
                 if (pathname === collection + '/sampling')
@@ -245,5 +251,26 @@
         ).toBeVisible();
         await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
         await expect(await canvas.findByText('Save all 4 previewed images.')).toBeVisible();
+    }}
+/>
+
+<Story
+    name="Retry saving outliers"
+    args={retry}
+    {template}
+    play={async ({ canvas, userEvent }) => {
+        await userEvent.click(canvas.getByRole('button', { name: /Change goal/ }));
+        await userEvent.click(canvas.getByRole('button', { name: /^Find outliers/ }));
+        const count = canvas.getByRole('spinbutton', { name: 'Number of images' });
+        await userEvent.clear(count);
+        await userEvent.type(count, '2');
+        await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
+        await canvas.findByText('Save all 2 previewed images.');
+        await userEvent.type(canvas.getByLabelText('Result tag'), 'Review');
+        const save = canvas.getByRole('button', { name: 'Save tag' });
+        await userEvent.click(save);
+        await expect(await canvas.findByRole('alert')).toHaveTextContent('Click Save tag to retry');
+        await userEvent.click(save);
+        await expect(await canvas.findByText('Saved 2 images to Review.')).toBeVisible();
     }}
 />

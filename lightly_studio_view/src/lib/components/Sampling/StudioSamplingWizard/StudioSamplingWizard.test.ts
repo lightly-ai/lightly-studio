@@ -325,5 +325,7 @@ it('keeps the form available after tag creation fails', async () => {
         viewParams: { collection_id: 'other', mode: 'normal' }
     });
     expect(screen.getByLabelText('Result tag')).toHaveValue('');
+    expect(screen.queryByText('Save all 2 previewed images.')).not.toBeInTheDocument();
+    expect(screen.getByText('Save a new tag by sampling the current view.')).toBeVisible();
     expect(saveButton()).toBeDisabled();
 });
