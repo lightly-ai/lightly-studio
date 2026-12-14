@@ -3,7 +3,7 @@
     import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
     import type { ComponentProps } from 'svelte';
     import { readable } from 'svelte/store';
-    import { useStrategyBuilder } from '$lib/hooks/useStrategyBuilder';
+    import { useStrategyBuilder } from '$lib/hooks';
     import StrategyEditor from './StrategyEditor.svelte';
 
     function populated() {
@@ -27,7 +27,9 @@
 
 {#snippet template(args: ComponentProps<typeof StrategyEditor>)}
     <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}
+        client={new QueryClient({
+            defaultOptions: { queries: { initialData: [], staleTime: Infinity } }
+        })}
     >
         <StrategyEditor {...args} />
     </QueryClientProvider>

@@ -4,7 +4,7 @@
     import type { ComponentProps } from 'svelte';
     import { readable } from 'svelte/store';
     import { fn } from 'storybook/test';
-    import { createStrategyInstance, isStrategyInstanceValid } from '$lib/hooks/useStrategyBuilder';
+    import { createStrategyInstance, isStrategyInstanceValid } from '$lib/hooks';
     import WizardAdvanced from './WizardAdvanced.svelte';
 
     const tagList = {
@@ -32,7 +32,9 @@
 
 {#snippet template(args: ComponentProps<typeof WizardAdvanced>)}
     <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}
+        client={new QueryClient({
+            defaultOptions: { queries: { initialData: [], staleTime: Infinity } }
+        })}
     >
         <WizardAdvanced {...args} />
     </QueryClientProvider>
@@ -43,5 +45,11 @@
 <Story
     name="Loading tags"
     args={{ tagList: { ...tagList, isLoading: readable(true) } }}
+    {template}
+/>
+
+<Story
+    name="Tag load error"
+    args={{ tagList: { ...tagList, error: readable(new Error('Offline')) } }}
     {template}
 />
