@@ -455,6 +455,14 @@ describe('useReversibleActions', () => {
             expect(annotationIds.resolve('a')).toBe('a');
         });
 
+        it('clearReversibleActions starts a new history generation', () => {
+            const generationBefore = storage.getHistoryGeneration();
+
+            storage.clearReversibleActions();
+
+            expect(storage.getHistoryGeneration()).not.toBe(generationBefore);
+        });
+
         it('clearReversibleActionsByGroupId removes the group from both stacks', async () => {
             const undoneKept = { ...createAction('undone-kept'), groupId: 'other' };
             const keptOnUndo = { ...createAction('kept-on-undo'), groupId: 'other' };
@@ -533,6 +541,19 @@ describe('useReversibleActions', () => {
                     redone,
                     older
                 ]);
+            });
+
+            it('an edit that started earlier goes below the entries added since', () => {
+                const older = createAction('older');
+                const newer = createAction('newer');
+                const slow = createAction('slow');
+                storage.addReversibleAction(older);
+                const undoStackBefore = get(storage.reversibleActions);
+                storage.addReversibleAction(newer);
+
+                storage.addReversibleAction(slow, undoStackBefore);
+
+                expect(get(storage.reversibleActions)).toEqual([newer, slow, older]);
             });
 
             it('a clear during a redo leaves both stacks empty', async () => {
