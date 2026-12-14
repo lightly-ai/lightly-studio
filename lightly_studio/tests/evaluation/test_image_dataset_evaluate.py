@@ -770,7 +770,9 @@ def test_segmentation_evaluation__skips_samples_with_nothing_to_score(
     ]
     warnings = [record for record in caplog.records if record.levelname == "WARNING"]
     assert len(warnings) == 1
-    assert "2" in warnings[0].getMessage()
+    assert warnings[0].getMessage() == (
+        "Semantic segmentation evaluation skipped 2 samples with nothing to score."
+    )
 
 
 def test_segmentation_evaluation__raises_on_wrong_annotation_type(
