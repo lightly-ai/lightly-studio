@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import AbstractContextManager, contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Protocol
 from uuid import UUID
@@ -84,3 +85,47 @@ def get_recorder() -> ChangeRecorder:
         RuntimeError: If no entry point set the action context.
     """
     return action_context.current_action_context().recorder
+
+
+@contextmanager
+def record_annotation_changes(
+    session: Session, action_type: str, annotation_ids: Sequence[UUID] = ()
+) -> Iterator[CreatedAnnotations]:
+    """Reports the changes that the block makes to annotations as one action of a user.
+
+    The block adds the IDs of the annotations that it creates to the yielded
+    `CreatedAnnotations`. The recorder adds the change to the session after the block, so commit
+    right after the block. If the block commits itself, the change is in the next commit. If the
+    block raises, nothing is reported. Blocks cannot be nested, because the outer block would
+    report the changes of the inner block again.
+
+    Args:
+        session: The session of the write.
+        action_type: The kind of action, for example `annotation.update_geometry`.
+        annotation_ids: The annotations that the block may update or delete.
+
+    Raises:
+        RuntimeError: If no entry point set the action context, or if another block is active.
+    """
+    change_recorder = get_recorder()
+    with (
+        _single_block(),
+        change_recorder.track_annotations(
+            session=session, action_type=action_type, annotation_ids=annotation_ids
+        ) as created,
+    ):
+        yield created
+
+
+_is_block_active: ContextVar[bool] = ContextVar("record_annotation_changes_active", default=False)
+
+
+@contextmanager
+def _single_block() -> Iterator[None]:
+    if _is_block_active.get():
+        raise RuntimeError("Another block of record_annotation_changes is active.")
+    token = _is_block_active.set(True)
+    try:
+        yield
+    finally:
+        _is_block_active.reset(token)
