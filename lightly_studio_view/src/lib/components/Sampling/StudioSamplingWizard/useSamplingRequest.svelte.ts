@@ -8,7 +8,7 @@ import type { croppableAnnotationSources } from '../croppableAnnotationSources';
 import { useExampleTag } from './ExampleTagField/useExampleTag';
 import { createSamplingPresets } from './createSamplingPresets';
 import { samplingScope } from './samplingScope';
-import { observeSamplingGrid } from './samplingViewCounts';
+import { observeSamplingGrid, useNumericCoverage } from './samplingViewCounts';
 import {
     metadataOptions,
     isMetadataGoal,
@@ -93,6 +93,9 @@ export function useSamplingRequest(
     const grid = observeSamplingGrid(view);
     const available = $derived(grid.data?.pages[0]?.total_count);
     const scope = $derived(samplingScope(collection(), view()));
+    const numericCoverage = useNumericCoverage(view, () =>
+        settings.goal === 'numeric' && scope ? fieldValue : undefined
+    );
     const stored = fromStore(
         useSelectionExtension(
             collection,
@@ -111,7 +114,8 @@ export function useSamplingRequest(
     const capacity = $derived(totalCapacity(remaining, kept));
     const additions = $derived(validAdditions(count, settings.goal, capacity, kept));
     const body = $derived.by(() => {
-        if (!scope || additions === undefined || !instances.length) return undefined;
+        if (numericCoverage.reason || !scope || additions === undefined || !instances.length)
+            return undefined;
         return buildSamplingRequest({
             instances,
             preselectedTagId,
@@ -149,6 +153,7 @@ export function useSamplingRequest(
     }));
     return () => ({
         metadata,
+        numericCoverage,
         sources,
         field,
         extension,

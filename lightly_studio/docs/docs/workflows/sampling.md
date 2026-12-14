@@ -460,6 +460,10 @@ Choose **Select by a numeric value** to favor images at one end of an indexed nu
 
 ![Selecting images with higher review priority](../_static/sampling_numeric_value.png)
 
+Every image in the filtered view needs a value for the selected numeric field. If some values are missing, choose another field or narrow the view before you preview or save the selection.
+
+![Numeric sampling with missing confidence values](../_static/sampling_numeric_missing_values.png)
+
 To save the selection for any goal, enter a new **Result tag** name and click **Save tag**. The panel samples from the full filtered view and reports how many images it saved and how many it skipped because they lack embeddings.
 
 ![Sampling goals available for the filtered image view](../_static/direct_sampling_tag.png)

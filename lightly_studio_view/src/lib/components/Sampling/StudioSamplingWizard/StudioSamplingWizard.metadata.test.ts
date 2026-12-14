@@ -9,7 +9,9 @@ import {
     createSampling,
     previewSampling,
     getMetadataInfo,
-    readAnnotationLabels
+    readAnnotationLabels,
+    readImages,
+    publishCount
 } from './tests/setupTests';
 import {
     getMetadataInfoOptions,
@@ -26,6 +28,7 @@ const fields = [
     { name: 'count', type: 'integer' }
 ];
 function offerFields() {
+    readImages.mockResolvedValue({ data: { total_count: 0 } });
     getMetadataInfo.mockResolvedValue({ data: fields });
     readAnnotationLabels.mockResolvedValue({ data: [{ annotation_label_name: 'cat' }] });
 }
@@ -35,6 +38,7 @@ async function select(label: string, value: string) {
 }
 async function runPreview() {
     previewSampling.mockResolvedValue({ data: ['a'] });
+    await waitFor(() => expect(preview()).toBeEnabled());
     await fireEvent.click(preview());
     await screen.findByText('Save all 1 previewed image.');
     return previewSampling.mock.lastCall![0].body;
@@ -169,4 +173,55 @@ it('disables class balancing when its last class disappears and preserves the ca
     await select('Balance by', 'weather');
     expect(preview()).toBeEnabled();
     expect(saveButton()).toBeEnabled();
+});
+
+it('requires a value on every candidate in either numeric direction and rechecks the filtered view', async () => {
+    offerFields();
+    const pending = Promise.withResolvers<{ data: { total_count: number } }>();
+    readImages.mockReturnValueOnce(pending.promise);
+    const panel = render(StudioSamplingWizard, props);
+    await openGoals();
+    await waitFor(() => expect(numeric()).toBeEnabled());
+    await fireEvent.click(numeric());
+    await nameTag('Subset');
+    await fireEvent.input(screen.getByRole('spinbutton'), { target: { value: '1' } });
+    expect(screen.getByText('Checking numeric field coverage…')).toBeVisible();
+    expect(preview()).toBeDisabled();
+    expect(saveButton()).toBeDisabled();
+    pending.resolve({ data: { total_count: 1 } });
+    await screen.findByText(/Some images in this view have no value for confidence/);
+    expect(preview()).toBeDisabled();
+    await select('Prefer', 'Lower values');
+    expect(preview()).toBeDisabled();
+    expect(saveButton()).toBeDisabled();
+    expect(readImages).toHaveBeenCalledTimes(1);
+    const view = {
+        ...props.viewParams,
+        filters: { tag_ids: ['scored'] },
+        categorical_metadata_values: { weather: ['sunny'] }
+    };
+    publishCount(view, 2);
+    await panel.rerender({ ...props, viewParams: view });
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    expect(readImages.mock.lastCall![0].body.filters.sample_filter).toMatchObject({
+        tag_ids: ['scored'],
+        metadata_filters: [
+            { key: 'weather', op: 'in', value: ['sunny'] },
+            { key: 'confidence', op: 'in', value: [null] }
+        ]
+    });
+    expect((await runPreview()).strategies[0].strength).toBe(-1);
+});
+
+it('allows a failed numeric coverage check to be retried', async () => {
+    offerFields();
+    readImages.mockRejectedValueOnce(new Error('offline'));
+    render(StudioSamplingWizard, props);
+    await openGoals();
+    await waitFor(() => expect(numeric()).toBeEnabled());
+    await fireEvent.click(numeric());
+    await screen.findByText('Could not check numeric field coverage.');
+    expect(preview()).toBeDisabled();
+    await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(preview()).toBeEnabled());
 });

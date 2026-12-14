@@ -101,7 +101,8 @@
             goal={settings.goal}
             {settings}
             items={inputs.metadata.choices[settings.goal]}
-            reason={inputs.metadata.unavailable[settings.goal]}
+            reason={inputs.numericCoverage.reason ?? inputs.metadata.unavailable[settings.goal]}
+            onretry={inputs.numericCoverage.retry}
             disabled={saveLocked}
             onchange={(patch) => {
                 Object.assign(settings, patch);
