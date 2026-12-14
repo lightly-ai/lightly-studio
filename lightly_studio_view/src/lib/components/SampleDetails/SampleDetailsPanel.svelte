@@ -288,6 +288,7 @@
         if ($isEditingMode) return;
         setStatus('cursor');
         sampleDetailsToolbarContext.brush.mode = 'brush';
+        sampleDetailsToolbarContext.brush.shape = 'freehand';
         annotationLabelContext.lastCreatedAnnotationId = undefined;
         // A running pan would restore its tool on the Space release and open the next edit
         // session with it.
@@ -309,6 +310,7 @@
         if (currentAnnotationType !== AnnotationType.SEGMENTATION_MASK) {
             sampleDetailsToolbarContext.status = 'cursor';
             sampleDetailsToolbarContext.brush.mode = 'brush';
+            sampleDetailsToolbarContext.brush.shape = 'freehand';
         }
     });
 

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import { usePixelCanvases } from '../mockPixelCanvas';
 import SampleEraserRect from './SampleEraserRect.svelte';
+import { drawPolygon } from '../MaskPolygonDrawer/mockPolygonClicks';
 
 const { mockAnnotationContext, finishEraseMock, decodeRLEToBinaryMaskMock, getImageCoordsMock } =
     vi.hoisted(() => {
@@ -78,7 +79,7 @@ const createMaskAnnotation = (): AnnotationView => ({
 });
 
 // Renders a mask with the original pixel and both stroke pixels set.
-const renderWithMask = () => {
+const renderWithMask = (brushShape: 'freehand' | 'polygon' = 'freehand') => {
     mockAnnotationContext.annotationId = 'annotation-1';
     decodeRLEToBinaryMaskMock.mockImplementation(() => {
         const mask = new Uint8Array(MASK_SIZE * MASK_SIZE);
@@ -92,6 +93,10 @@ const renderWithMask = () => {
         mousePosition: null,
         collectionId: 'collection-1',
         brushSize: 1,
+        brushShape,
+        scale: 1,
+        isPanning: false,
+        sampleId: 'sample-1',
         drawerStrokeColor: 'rgb(0, 0, 255)',
         previewOpacity: 0.3,
         refetch: vi.fn()
@@ -120,6 +125,10 @@ describe('SampleEraserRect', () => {
                 mousePosition: null,
                 collectionId: 'collection-1',
                 brushSize: 10,
+                brushShape: 'freehand' as const,
+                scale: 1,
+                isPanning: false,
+                sampleId: 'sample-1',
                 drawerStrokeColor: 'rgb(0, 0, 255)',
                 previewOpacity: 0.3,
                 refetch: vi.fn()
@@ -138,6 +147,10 @@ describe('SampleEraserRect', () => {
                 mousePosition: { x: 3.7, y: 5.2 },
                 collectionId: 'collection-1',
                 brushSize: 2,
+                brushShape: 'freehand' as const,
+                scale: 1,
+                isPanning: false,
+                sampleId: 'sample-1',
                 drawerStrokeColor: 'rgb(0, 0, 255)',
                 previewOpacity: 0.3,
                 refetch: vi.fn()
@@ -156,6 +169,10 @@ describe('SampleEraserRect', () => {
                 mousePosition: { x: 10.4, y: 19.6 },
                 collectionId: 'collection-1',
                 brushSize: 4,
+                brushShape: 'freehand' as const,
+                scale: 1,
+                isPanning: false,
+                sampleId: 'sample-1',
                 drawerStrokeColor: 'rgb(0, 0, 255)',
                 previewOpacity: 0.3,
                 refetch: vi.fn()
@@ -201,5 +218,25 @@ describe('SampleEraserRect', () => {
             savedMask[pixelIndex(PRESSED_POINT)],
             savedMask[pixelIndex(MOVED_POINT)]
         ]).toEqual([1, 0, 0]);
+    });
+
+    it('cuts a closed polygon out of the mask', () => {
+        usePixelCanvases();
+        const { eraserRect } = renderWithMask('polygon');
+
+        drawPolygon(eraserRect, [
+            [9, 11],
+            [12, 11],
+            [12, 14],
+            [9, 14]
+        ]);
+
+        expect(finishEraseMock).toHaveBeenCalledTimes(1);
+        const savedMask = finishEraseMock.mock.calls[0][0];
+        expect([
+            savedMask[ORIGINAL_PIXEL],
+            savedMask[pixelIndex(PRESSED_POINT)],
+            savedMask[pixelIndex(MOVED_POINT)]
+        ]).toEqual([1, 0, 1]);
     });
 });

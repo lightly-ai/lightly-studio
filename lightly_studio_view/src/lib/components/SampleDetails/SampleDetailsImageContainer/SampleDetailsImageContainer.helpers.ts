@@ -1,11 +1,39 @@
 import { isEqual } from 'lodash-es';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import type { AnnotationHighlight } from '$lib/components/SampleAnnotation/utils';
-import type { ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import type {
+    BrushMode,
+    SampleDetailsToolbarContext,
+    ToolbarStatus
+} from '$lib/contexts/SampleDetailsToolbar.svelte';
 import { isPolygonAnnotation } from '$lib/services/types';
 
 /** The tools that show a crosshair at the pointer while editing. */
 export const CROSSHAIR_TOOLS: ToolbarStatus[] = ['brush', 'bounding-box', 'polygon', 'slic'];
+
+interface GetMaskBrushLayerParams {
+    toolbar: Pick<SampleDetailsToolbarContext, 'status' | 'panFrom' | 'brush'>;
+    isSegmentation: boolean;
+    isEraser: boolean;
+}
+
+/**
+ * The Mask brush layer to show, null for none. A Space pan clears the annotation type, so the
+ * polygon shape keeps its layer, and its draft, during the pan.
+ */
+export const getMaskBrushLayer = ({
+    toolbar,
+    isSegmentation,
+    isEraser
+}: GetMaskBrushLayerParams): BrushMode | null => {
+    const isPanningPolygon =
+        toolbar.status === 'drag' &&
+        toolbar.panFrom === 'brush' &&
+        toolbar.brush.shape === 'polygon';
+    if (isPanningPolygon) return toolbar.brush.mode;
+    if (toolbar.status !== 'brush' || !isSegmentation) return null;
+    return isEraser ? 'eraser' : 'brush';
+};
 
 interface IsPanEnabledParams {
     status: ToolbarStatus;

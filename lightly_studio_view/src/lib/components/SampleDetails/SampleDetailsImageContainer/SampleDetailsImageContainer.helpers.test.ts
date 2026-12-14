@@ -4,11 +4,15 @@ import {
     getAnnotationHighlight,
     getDrawerLabel,
     getEditablePolygon,
+    getMaskBrushLayer,
     isPanEnabled,
     reuseUnchangedAnnotations
 } from './SampleDetailsImageContainer.helpers';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import type {
+    SampleDetailsToolbarContext,
+    ToolbarStatus
+} from '$lib/contexts/SampleDetailsToolbar.svelte';
 
 const params = {
     status: 'cursor' as ToolbarStatus,
@@ -34,6 +38,47 @@ describe('isPanEnabled', () => {
     it('enables panning in the drag status while drawing, but not for the Polygon tool', () => {
         expect(isPanEnabled({ ...params, status: 'drag', isDrawing: true })).toBe(true);
         expect(isPanEnabled({ ...params, status: 'polygon', isDrawing: true })).toBe(false);
+    });
+});
+
+describe('getMaskBrushLayer', () => {
+    const toolbar = (
+        overrides: Partial<SampleDetailsToolbarContext>,
+        brush: Partial<SampleDetailsToolbarContext['brush']> = {}
+    ): SampleDetailsToolbarContext => ({
+        status: 'brush',
+        brush: { mode: 'brush', shape: 'freehand', size: 10, ...brush },
+        slic: { level: 'medium', status: 'idle' },
+        ...overrides
+    });
+    const layerParams = { isSegmentation: true, isEraser: false };
+
+    it('picks the brush or eraser layer for the Mask brush on a segmentation mask', () => {
+        expect(getMaskBrushLayer({ ...layerParams, toolbar: toolbar({}) })).toBe('brush');
+        expect(getMaskBrushLayer({ ...layerParams, toolbar: toolbar({}), isEraser: true })).toBe(
+            'eraser'
+        );
+    });
+
+    it('shows no layer for another tool or annotation type', () => {
+        expect(getMaskBrushLayer({ ...layerParams, toolbar: toolbar({ status: 'cursor' }) })).toBe(
+            null
+        );
+        expect(
+            getMaskBrushLayer({ ...layerParams, toolbar: toolbar({}), isSegmentation: false })
+        ).toBe(null);
+    });
+
+    it('keeps the polygon layer during a Space pan from the Mask brush', () => {
+        const panning = { status: 'drag' as const, panFrom: 'brush' as const };
+        const params = { toolbar: toolbar(panning, { mode: 'eraser', shape: 'polygon' }) };
+
+        expect(getMaskBrushLayer({ ...params, isSegmentation: false, isEraser: false })).toBe(
+            'eraser'
+        );
+        expect(
+            getMaskBrushLayer({ ...layerParams, toolbar: toolbar(panning, { shape: 'freehand' }) })
+        ).toBe(null);
     });
 });
 

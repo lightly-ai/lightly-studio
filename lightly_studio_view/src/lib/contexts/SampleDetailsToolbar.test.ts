@@ -23,11 +23,12 @@ it('initializes and reuses toolbar state and applies tool settings', () => {
     toolbar.setSlicStatus('computing');
     toolbar.setStatus('slic');
     toolbar.setBrushMode('eraser');
+    toolbar.setBrushShape('polygon');
     toolbar.setBrushSize(25);
     expect(context).toEqual({
         status: 'slic',
         slic: { level: 'fine', status: 'computing' },
-        brush: { mode: 'eraser', size: 25 }
+        brush: { mode: 'eraser', shape: 'polygon', size: 25 }
     });
 });
 

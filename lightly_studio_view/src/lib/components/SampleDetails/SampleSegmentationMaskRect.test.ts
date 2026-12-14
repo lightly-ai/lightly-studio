@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import SampleSegmentationMaskRect from './SampleSegmentationMaskRect/SampleSegmentationMaskRect.svelte';
 import { usePixelCanvases } from './mockPixelCanvas';
+import { drawPolygon } from './MaskPolygonDrawer/mockPolygonClicks';
 
 const {
     mockAnnotationContext,
@@ -127,6 +128,9 @@ vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
 const baseProps = {
     collectionId: 'collection-1',
     brushSize: 10,
+    brushShape: 'freehand' as const,
+    scale: 1,
+    isPanning: false,
     drawerStrokeColor: 'rgb(0, 0, 255)',
     previewOpacity: 0.4,
     mousePosition: null,
@@ -222,7 +226,7 @@ const createMaskAnnotation = (): AnnotationView => ({
     }
 });
 
-const renderWithMask = () => {
+const renderWithMask = (brushShape: 'freehand' | 'polygon' = 'freehand') => {
     mockAnnotationContext.annotationId = 'annotation-1';
     decodeRLEToBinaryMaskMock.mockImplementation(() => {
         const mask = new Uint8Array(MASK_SIZE * MASK_SIZE);
@@ -232,6 +236,7 @@ const renderWithMask = () => {
     const props = {
         ...baseProps,
         brushSize: 1,
+        brushShape,
         sampleId: 'sample-1',
         sample: { width: MASK_SIZE, height: MASK_SIZE, annotations: [createMaskAnnotation()] }
     };
@@ -635,5 +640,29 @@ describe('SampleSegmentationMaskRect', () => {
             ([eventName]) => eventName === 'annotation_draw_started'
         );
         expect(drawStartEvents).toHaveLength(2);
+    });
+
+    it('adds a closed polygon to the mask', () => {
+        usePixelCanvases();
+        const savedStrokes = recordSavedStrokes();
+        const { container } = renderWithMask('polygon');
+
+        drawPolygon(getDrawingRect(container), [
+            [2, 2],
+            [6, 2],
+            [6, 6],
+            [2, 6]
+        ]);
+
+        expect(savedStrokes).toHaveLength(1);
+        const { mask, isDrawing } = savedStrokes[0];
+        expect(isDrawing).toBe(true);
+        const insidePixel = pixelIndex({ x: 3, y: 3 });
+        const outsidePixel = pixelIndex({ x: 8, y: 8 });
+        expect([mask[ORIGINAL_PIXEL], mask[insidePixel], mask[outsidePixel]]).toEqual([1, 1, 0]);
+        expect(trackEventMock).toHaveBeenCalledWith(
+            'annotation_draw_started',
+            expect.objectContaining({ tool: 'brush', shape: 'polygon' })
+        );
     });
 });

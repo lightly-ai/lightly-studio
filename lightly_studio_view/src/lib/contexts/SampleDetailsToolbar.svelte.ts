@@ -2,6 +2,7 @@ import { DEFAULT_BRUSH_SIZE } from './brushSize';
 import { getContext, setContext } from 'svelte';
 
 export type BrushMode = 'brush' | 'eraser';
+export type BrushShape = 'freehand' | 'polygon';
 export type SlicLevel = 'coarse' | 'medium' | 'fine';
 export type SlicStatus = 'idle' | 'computing' | 'ready' | 'error';
 export type AssistedLabelingStatus = 'smart-select' | 'find-instances' | 'label-with-model';
@@ -21,6 +22,8 @@ export type SampleDetailsToolbarContext = {
     panFrom?: ToolbarStatus;
     brush: {
         mode: BrushMode;
+        // Freehand strokes or filled polygons.
+        shape: BrushShape;
         // Diameter in image pixels.
         size: number;
     };
@@ -35,7 +38,7 @@ const CONTEXT_KEY = 'sample-details-toolbar-type';
 export function createSampleDetailsToolbarContext(
     initiaValue: SampleDetailsToolbarContext = {
         status: 'cursor',
-        brush: { mode: 'brush', size: DEFAULT_BRUSH_SIZE },
+        brush: { mode: 'brush', shape: 'freehand', size: DEFAULT_BRUSH_SIZE },
         slic: { level: 'medium', status: 'idle' }
     }
 ): SampleDetailsToolbarContext {
@@ -52,6 +55,7 @@ export function createSampleDetailsToolbarContext(
 export function useSampleDetailsToolbarContext(): {
     context: SampleDetailsToolbarContext;
     setBrushMode: (mode: BrushMode) => void;
+    setBrushShape: (shape: BrushShape) => void;
     setBrushSize: (size: number) => void;
     setSlicLevel: (level: SlicLevel) => void;
     setSlicStatus: (status: SlicStatus) => void;
@@ -65,6 +69,10 @@ export function useSampleDetailsToolbarContext(): {
 
     function setBrushMode(mode: BrushMode) {
         context.brush.mode = mode;
+    }
+
+    function setBrushShape(shape: BrushShape) {
+        context.brush.shape = shape;
     }
 
     function setBrushSize(size: number) {
@@ -86,6 +94,7 @@ export function useSampleDetailsToolbarContext(): {
     return {
         context,
         setBrushMode,
+        setBrushShape,
         setBrushSize,
         setSlicLevel,
         setSlicStatus,

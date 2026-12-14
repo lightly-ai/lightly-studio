@@ -55,6 +55,7 @@
         getAnnotationHighlight,
         getDrawerLabel,
         getEditablePolygon,
+        getMaskBrushLayer,
         isPanEnabled,
         reuseUnchangedAnnotations
     } from './SampleDetailsImageContainer.helpers';
@@ -360,6 +361,13 @@
             sampleDetailsToolbarContext.status === 'brush'
         );
     });
+    const maskBrushLayer = $derived(
+        getMaskBrushLayer({
+            toolbar: sampleDetailsToolbarContext,
+            isSegmentation: isSegmentationType(annotationTypeInCurrentView),
+            isEraser
+        })
+    );
     const shouldShowSlicToolPopup = $derived.by(() => {
         if (!$isEditingMode) return false;
         if (sampleDetailsToolbarContext.status !== 'slic') return false;
@@ -508,11 +516,15 @@
             {/if}
         </g>
         {#if $isEditingMode}
-            {#if sampleDetailsToolbarContext.status === 'brush' && isSegmentationType(annotationTypeInCurrentView) && isEraser}
+            {#if maskBrushLayer === 'eraser'}
                 <SampleEraserRect
                     bind:interactionRect
+                    {sampleId}
                     {collectionId}
                     {brushSize}
+                    brushShape={sampleDetailsToolbarContext.brush.shape}
+                    {scale}
+                    isPanning={sampleDetailsToolbarContext.status === 'drag'}
                     {refetch}
                     {sample}
                     {mousePosition}
@@ -520,13 +532,16 @@
                     previewOpacity={previewMaskOpacity}
                     onFinishErasePendingChange={handlePendingChange}
                 />
-            {:else if sampleDetailsToolbarContext.status === 'brush' && isSegmentationType(annotationTypeInCurrentView)}
+            {:else if maskBrushLayer === 'brush'}
                 <SampleSegmentationMaskRect
                     bind:interactionRect
                     {mousePosition}
                     {sampleId}
                     {collectionId}
                     {brushSize}
+                    brushShape={sampleDetailsToolbarContext.brush.shape}
+                    {scale}
+                    isPanning={sampleDetailsToolbarContext.status === 'drag'}
                     {refetch}
                     {drawerStrokeColor}
                     previewOpacity={previewMaskOpacity}

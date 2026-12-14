@@ -16,6 +16,9 @@
     import { useDeleteAnnotation } from '$lib/hooks/useDeleteAnnotation/useDeleteAnnotation';
     import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
     import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
+    import type { BrushShape } from '$lib/contexts/SampleDetailsToolbar.svelte';
+    import type { PolygonPoint } from '$lib/utils';
+    import { applyPolygonToMask, MaskPolygonDrawer } from '../MaskPolygonDrawer';
     import { getBrushCursor, useSegmentationMaskPreview } from '$lib/hooks';
     import { usePendingOperations } from '$lib/hooks/usePendingOperations/usePendingOperations';
     import { useSegmentationMaskEraser } from '$lib/hooks/useSegmentationMaskEraser';
@@ -32,8 +35,13 @@
         };
         interactionRect?: SVGRectElement | null;
         mousePosition: { x: number; y: number } | null;
+        sampleId: string;
         collectionId: string;
         brushSize: number;
+        brushShape: BrushShape;
+        /** The zoom, for the screen distances of the polygon drawer. */
+        scale: number;
+        isPanning: boolean;
         drawerStrokeColor: string;
         previewOpacity: number;
         refetch: () => void;
@@ -44,8 +52,12 @@
         sample,
         interactionRect = $bindable<SVGRectElement>(),
         mousePosition,
+        sampleId,
         collectionId,
         brushSize,
+        brushShape,
+        scale,
+        isPanning,
         drawerStrokeColor,
         previewOpacity,
         refetch,
@@ -77,6 +89,9 @@
         annotationId: annotationLabelContext.annotationId ?? '',
         enabled: !!annotationLabelContext.annotationId
     }));
+
+    const NO_ANNOTATION_SELECTED_MESSAGE = 'No annotation selected for erasing';
+    const ERASER_PREVIEW_FILL = 'rgba(255, 255, 255, 0.15)';
 
     let baseMask = $state<Uint8Array | null>(null);
     let selectedAnnotation = $state<AnnotationView | null>(null);
@@ -240,7 +255,10 @@
             setIsDrawing(false);
             return;
         }
+        commitErase(updatedMask);
+    };
 
+    const commitErase = (updatedMask: Uint8Array) => {
         baseMask = updatedMask;
         const pendingOperation = startFinishErasePending();
         setIsDrawing(false);
@@ -258,12 +276,65 @@
         releasePointerCapture(e);
         cancelStroke();
     };
+
+    const canStartPolygon = () => {
+        if (!annotationLabelContext.annotationId) {
+            toast.error(NO_ANNOTATION_SELECTED_MESSAGE);
+            return false;
+        }
+        return baseMask !== null;
+    };
+
+    // While drawing, the container hides the saved mask, so the preview shows it.
+    const handlePolygonStart = () => {
+        activeStroke = { annotationId: annotationLabelContext.annotationId! };
+        setIsDrawing(true);
+        previewApi.drawMaskToCanvas(baseMask, sample.width, sample.height);
+        previewApi.schedulePreviewCompose({
+            width: sample.width,
+            height: sample.height,
+            color: parsedColor,
+            isDrawing: true
+        });
+    };
+
+    const handlePolygonComplete = (vertices: PolygonPoint[]) => {
+        activeStroke = null;
+        resetPreviewState({ clearDrawing: false });
+        if (!baseMask) {
+            setIsDrawing(false);
+            return;
+        }
+        commitErase(
+            applyPolygonToMask({
+                mask: baseMask,
+                vertices,
+                width: sample.width,
+                height: sample.height,
+                value: 0
+            })
+        );
+    };
 </script>
 
-{#if brushCursor?.type === 'outline'}
+{#if brushShape === 'polygon'}
+    <MaskPolygonDrawer
+        bind:interactionRect
+        {sample}
+        {sampleId}
+        {scale}
+        {isPanning}
+        strokeColor="white"
+        fillColor={ERASER_PREVIEW_FILL}
+        canStart={canStartPolygon}
+        onStart={handlePolygonStart}
+        onComplete={handlePolygonComplete}
+        onCancel={cancelStroke}
+    />
+{:else if brushCursor?.type === 'outline'}
     <path
         d={brushCursor.path}
-        fill="rgba(255, 255, 255, 0.15)"
+        fill={ERASER_PREVIEW_FILL}
         stroke="white"
         stroke-width="1"
         vector-effect="non-scaling-stroke"
@@ -274,7 +345,7 @@
         cx={brushCursor.center.x}
         cy={brushCursor.center.y}
         r={brushCursor.radius}
-        fill="rgba(255, 255, 255, 0.15)"
+        fill={ERASER_PREVIEW_FILL}
         stroke="white"
         stroke-width="1"
         vector-effect="non-scaling-stroke"
@@ -297,66 +368,68 @@
     ></canvas>
 </foreignObject>
 
-<SampleAnnotationRect
-    bind:interactionRect
-    {sample}
-    cursor="crosshair"
-    onpointerdown={(e) => {
-        e.currentTarget?.setPointerCapture?.(e.pointerId);
+{#if brushShape === 'freehand'}
+    <SampleAnnotationRect
+        bind:interactionRect
+        {sample}
+        cursor="crosshair"
+        onpointerdown={(e) => {
+            e.currentTarget?.setPointerCapture?.(e.pointerId);
 
-        if (!annotationLabelContext.annotationId)
-            return toast.error('No annotation selected for erasing');
-        if (!baseMask) return;
+            if (!annotationLabelContext.annotationId)
+                return toast.error(NO_ANNOTATION_SELECTED_MESSAGE);
+            if (!baseMask) return;
 
-        const point = getImageCoordsFromMouse(e, interactionRect, sample.width, sample.height);
-        if (!point) return;
+            const point = getImageCoordsFromMouse(e, interactionRect, sample.width, sample.height);
+            if (!point) return;
 
-        activeStroke = { annotationId: annotationLabelContext.annotationId };
-        setIsDrawing(true);
-        lastBrushPoint = point;
-        isPreviewVisible = false;
-        previewApi.cancelScheduledPreviewCompose();
-        previewApi.drawMaskToCanvas(baseMask, sample.width, sample.height);
-        previewApi.drawBrushDot({
-            point,
-            brushSize,
-            width: sample.width,
-            height: sample.height,
-            compositeOperation: 'destination-out'
-        });
-        previewApi.schedulePreviewCompose({
-            width: sample.width,
-            height: sample.height,
-            color: parsedColor,
-            isDrawing: Boolean(annotationLabelContext.isDrawing)
-        });
-    }}
-    onpointermove={(e) => {
-        if (!activeStroke) return;
+            activeStroke = { annotationId: annotationLabelContext.annotationId };
+            setIsDrawing(true);
+            lastBrushPoint = point;
+            isPreviewVisible = false;
+            previewApi.cancelScheduledPreviewCompose();
+            previewApi.drawMaskToCanvas(baseMask, sample.width, sample.height);
+            previewApi.drawBrushDot({
+                point,
+                brushSize,
+                width: sample.width,
+                height: sample.height,
+                compositeOperation: 'destination-out'
+            });
+            previewApi.schedulePreviewCompose({
+                width: sample.width,
+                height: sample.height,
+                color: parsedColor,
+                isDrawing: Boolean(annotationLabelContext.isDrawing)
+            });
+        }}
+        onpointermove={(e) => {
+            if (!activeStroke) return;
 
-        const point = getImageCoordsFromMouse(e, interactionRect, sample.width, sample.height);
-        if (!point) return;
+            const point = getImageCoordsFromMouse(e, interactionRect, sample.width, sample.height);
+            if (!point) return;
 
-        previewApi.drawBrushLine({
-            from: lastBrushPoint ?? point,
-            to: point,
-            brushSize,
-            width: sample.width,
-            height: sample.height,
-            compositeOperation: 'destination-out'
-        });
+            previewApi.drawBrushLine({
+                from: lastBrushPoint ?? point,
+                to: point,
+                brushSize,
+                width: sample.width,
+                height: sample.height,
+                compositeOperation: 'destination-out'
+            });
 
-        lastBrushPoint = point;
-        previewApi.schedulePreviewCompose({
-            width: sample.width,
-            height: sample.height,
-            color: parsedColor,
-            isDrawing: Boolean(annotationLabelContext.isDrawing)
-        });
-    }}
-    onpointerup={handleStrokeComplete}
-    onpointercancel={handleStrokeCancel}
-/>
+            lastBrushPoint = point;
+            previewApi.schedulePreviewCompose({
+                width: sample.width,
+                height: sample.height,
+                color: parsedColor,
+                isDrawing: Boolean(annotationLabelContext.isDrawing)
+            });
+        }}
+        onpointerup={handleStrokeComplete}
+        onpointercancel={handleStrokeCancel}
+    />
+{/if}
 
 <style>
     .previewHidden {
