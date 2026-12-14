@@ -26,7 +26,6 @@
         instances
     }: Props = $props();
 
-    const promptId = $props.id();
     let input = $state<HTMLInputElement | null>(null);
     onMount(() => {
         if (!autofocus) return;
@@ -48,12 +47,11 @@
     };
 </script>
 
-<label for={promptId} class="text-sm font-medium">What do you want to find?</label>
 <div class="flex items-center gap-1.5">
     <Input
         class="h-8"
         wrapperClass="min-w-0 flex-1"
-        id={promptId}
+        aria-label="What do you want to find?"
         bind:ref={input}
         placeholder="e.g. cow"
         value={prompt}
