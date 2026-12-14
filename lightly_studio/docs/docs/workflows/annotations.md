@@ -20,10 +20,10 @@ and [Video Dataset](video_dataset.md).
 ## Annotations in the GUI
 
 Annotations are shown in sample detail view and in the annotation-focused views. To create, update,
-or delete them, open a sample and click `Edit annotations`. The toolbar on the left of the image
-then shows the editing tools:
+or delete them, open a sample and click the pencil icon (`Edit annotations`) at the top right. The
+toolbar on the left of the image then shows the editing tools:
 
-<div style="display: flex; gap: 1.5rem; align-items: flex-start;" markdown>
+<div style="display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start;" markdown>
 
 ![Annotation toolbar](../_static/annotations/toolbar.png){ width="40" }
 
@@ -38,12 +38,17 @@ then shows the editing tools:
 
 </div>
 
-To change the shortcuts, open `Menu` > `Settings`.
+To change the shortcuts, open `Menu` > `Settings`. If a labeling model is registered, the toolbar
+also shows `Auto-label`, see [Labeling Models](labeling_models.md).
+
+Changes save as you make them. A new annotation gets the annotation class you picked last. The
+class list opens only when no class is picked yet. To create an annotation class, type its name in
+the class list and choose the `Create` row. To change the class of an annotation or delete it, use
+the class dropdown or the trash icon on its card in the side panel.
 
 ### Draw Bounding Boxes
 
-Select the Bounding Box Tool (`B`) and drag over the object. Pick an annotation class from the list,
-or type a new name and press Enter to create one.
+Select the Bounding Box Tool (`B`) and drag over the object.
 
 <video autoplay loop muted playsinline controls style="width: 100%;">
   <source src="../../_static/annotations/box.mp4" type="video/mp4">
@@ -51,7 +56,7 @@ or type a new name and press Enter to create one.
 
 ### Draw and Edit Polygons
 
-In sample detail view, click `Edit Annotations` and select the Polygon tool (`P`):
+Select the Polygon tool (`P`):
 
 - Click or drag to place vertices.
 - Press Backspace to remove the last vertex, or Escape to cancel.
@@ -72,9 +77,9 @@ To edit a polygon, select it:
 
 ### Paint Segmentation Masks
 
-Select the Mask brush (`M`) and paint over the object. After the first stroke, pick the annotation
-class. Set the brush size in the panel at the bottom left, and switch to the eraser (`X`) to remove
-paint. Click `Done` to save the mask.
+Select the Mask brush (`M`) and paint over the object. Each stroke saves when you release the mouse.
+Set the brush size in the panel at the bottom left, and switch to the eraser (`X`) to remove paint.
+Click `Done` to finish the mask, so that the next stroke starts a new one.
 
 <video autoplay loop muted playsinline controls style="width: 100%;">
   <source src="../../_static/annotations/mask.mp4" type="video/mp4">
@@ -90,8 +95,8 @@ region to add it to the mask, and click it again to remove it. Set the region si
 
 ### Add Classifications
 
-In the side panel, click `+` under `Classification` and pick an annotation class for the whole
-sample. Type a new name and press Enter to create a class.
+In the side panel, click `+` under `Classification`, open the new `Select an item` field, and pick
+an annotation class for the whole sample.
 
 <video autoplay loop muted playsinline controls style="width: 100%;">
   <source src="../../_static/annotations/classification.mp4" type="video/mp4">
