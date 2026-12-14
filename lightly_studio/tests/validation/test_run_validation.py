@@ -8,6 +8,7 @@ import pytest
 
 from lightly_studio.core.image.image_dataset import ImageDataset
 from lightly_studio.database import db_manager
+from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
 from tests.helpers_resolvers import (
     create_annotation,
@@ -86,6 +87,38 @@ def test_validate_annotations__clean_dataset_has_no_issues(
 
     assert report.degenerate_boxes == []
     assert report.out_of_bounds_boxes == []
+
+
+def test_validate_object_detection__raises_on_polygon_source(
+    patch_collection: None,  # noqa: ARG001
+) -> None:
+    """A box source that also has a polygon is not an object-detection source."""
+    dataset = ImageDataset.create(name="test_dataset")
+    session = db_manager.persistent_session()
+    label = create_annotation_label(session=session, root_collection_id=dataset.collection_id)
+    image = create_image(
+        session=session, collection_id=dataset.collection_id, width=100, height=100
+    )
+    create_annotation(
+        session=session,
+        collection_id=dataset.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_data={"x": 0, "y": 0, "width": 10, "height": 10},
+        annotation_collection_name="predictions",
+    )
+    create_annotation(
+        session=session,
+        collection_id=dataset.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.POLYGON,
+        annotation_collection_name="predictions",
+        polygons=[[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)]],
+    )
+
+    with pytest.raises(ValueError, match="'object_detection'"):
+        dataset.validate_annotations(annotation_source="predictions")
 
 
 def test_validate_annotations__unknown_source_raises(

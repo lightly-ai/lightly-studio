@@ -30,33 +30,38 @@ def test_validate_different_annotation_sources__raises_for_same_source() -> None
         )
 
 
-def test_validate_no_polygons__passes_without_polygons() -> None:
-    validators._validate_no_polygons(
-        annotation_types=[AnnotationType.SEGMENTATION_MASK.value],
-        task_type=EvaluationTaskType.INSTANCE_SEGMENTATION,
-    )
-
-
-def test_validate_no_polygons__passes_for_task_with_polygon_support() -> None:
-    validators._validate_no_polygons(
-        annotation_types=[AnnotationType.POLYGON.value],
-        task_type=EvaluationTaskType.OBJECT_DETECTION,
-    )
-
-
-def test_validate_no_polygons__raises_for_segmentation_task() -> None:
-    with pytest.raises(ValueError, match="semantic segmentation"):
-        validators._validate_no_polygons(
-            annotation_types=[AnnotationType.POLYGON.value],
-            task_type=EvaluationTaskType.SEMANTIC_SEGMENTATION,
-        )
+@pytest.mark.parametrize(
+    ("task_type", "expected_types"),
+    [
+        (
+            EvaluationTaskType.INSTANCE_SEGMENTATION,
+            frozenset({AnnotationType.SEGMENTATION_MASK, AnnotationType.POLYGON}),
+        ),
+        (
+            EvaluationTaskType.SEMANTIC_SEGMENTATION,
+            frozenset({AnnotationType.SEGMENTATION_MASK, AnnotationType.POLYGON}),
+        ),
+        (
+            EvaluationTaskType.OBJECT_DETECTION,
+            frozenset({AnnotationType.OBJECT_DETECTION}),
+        ),
+        (
+            EvaluationTaskType.CLASSIFICATION,
+            frozenset({AnnotationType.CLASSIFICATION}),
+        ),
+    ],
+)
+def test_get_annotation_types_for_task(
+    task_type: EvaluationTaskType, expected_types: frozenset[AnnotationType]
+) -> None:
+    assert validators.get_annotation_types_for_task(task_type=task_type) == expected_types
 
 
 def test_validate_annotation_types__passes_for_empty_collection() -> None:
     validators._validate_annotation_types(
         annotation_types=[],
         collection_id=uuid.uuid4(),
-        expected_type=AnnotationType.OBJECT_DETECTION,
+        expected_types=frozenset({AnnotationType.OBJECT_DETECTION}),
     )
 
 
@@ -64,7 +69,7 @@ def test_validate_annotation_types__passes_when_all_annotations_match() -> None:
     validators._validate_annotation_types(
         annotation_types=[AnnotationType.OBJECT_DETECTION.value],
         collection_id=uuid.uuid4(),
-        expected_type=AnnotationType.OBJECT_DETECTION,
+        expected_types=frozenset({AnnotationType.OBJECT_DETECTION}),
     )
 
 
@@ -76,7 +81,7 @@ def test_validate_annotation_types__raises_on_type_mismatch() -> None:
                 AnnotationType.OBJECT_DETECTION.value,
             ],
             collection_id=uuid.uuid4(),
-            expected_type=AnnotationType.OBJECT_DETECTION,
+            expected_types=frozenset({AnnotationType.OBJECT_DETECTION}),
         )
 
 
@@ -214,17 +219,46 @@ def test_resolve_and_validate_collection__raises_on_unsupported_task_type(
         )
 
 
-@pytest.mark.parametrize(
-    ("task_type", "task_label"),
-    [
-        (EvaluationTaskType.INSTANCE_SEGMENTATION, "instance segmentation"),
-        (EvaluationTaskType.SEMANTIC_SEGMENTATION, "semantic segmentation"),
-    ],
-)
+_SEGMENTATION_TASK_TYPES = [
+    EvaluationTaskType.INSTANCE_SEGMENTATION,
+    EvaluationTaskType.SEMANTIC_SEGMENTATION,
+]
+
+
+@pytest.mark.parametrize("task_type", _SEGMENTATION_TASK_TYPES)
 def test_resolve_and_validate_collection__polygon_source(
     patch_collection: None,  # noqa: ARG001
     task_type: EvaluationTaskType,
-    task_label: str,
+) -> None:
+    dataset = ImageDataset.create(name="test_dataset")
+    label = create_annotation_label(
+        session=db_manager.persistent_session(), root_collection_id=dataset.collection_id
+    )
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    annotation = create_annotation(
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.POLYGON,
+        annotation_collection_name="gt",
+        polygons=[[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)]],
+    )
+    collection_id = validators.resolve_and_validate_collection(
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        collection_name="gt",
+        task_type=task_type,
+    )
+    assert collection_id == annotation.sample.collection_id
+
+
+@pytest.mark.parametrize("task_type", _SEGMENTATION_TASK_TYPES)
+def test_resolve_and_validate_collection__mixed_source(
+    patch_collection: None,  # noqa: ARG001
+    task_type: EvaluationTaskType,
 ) -> None:
     dataset = ImageDataset.create(name="test_dataset")
     label = create_annotation_label(
@@ -242,7 +276,7 @@ def test_resolve_and_validate_collection__polygon_source(
         annotation_collection_name="gt",
         polygons=[[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)]],
     )
-    create_annotation(
+    annotation = create_annotation(
         session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_id=image.sample_id,
@@ -251,15 +285,40 @@ def test_resolve_and_validate_collection__polygon_source(
         annotation_collection_name="gt",
         annotation_data={"segmentation_mask": [0, 1, 1, 0]},
     )
-    with pytest.raises(
-        ValueError,
-        match=f"Polygon annotations are not yet supported for {task_label} evaluation.",
-    ):
+    collection_id = validators.resolve_and_validate_collection(
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        collection_name="gt",
+        task_type=task_type,
+    )
+    assert collection_id == annotation.sample.collection_id
+
+
+def test_resolve_and_validate_collection__rejects_polygon_for_object_detection(
+    patch_collection: None,  # noqa: ARG001
+) -> None:
+    dataset = ImageDataset.create(name="test_dataset")
+    label = create_annotation_label(
+        session=db_manager.persistent_session(), root_collection_id=dataset.collection_id
+    )
+    image = create_image(
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
+    )
+    create_annotation(
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.POLYGON,
+        annotation_collection_name="gt",
+        polygons=[[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)]],
+    )
+    with pytest.raises(ValueError, match="'object_detection'"):
         validators.resolve_and_validate_collection(
             session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             collection_name="gt",
-            task_type=task_type,
+            task_type=EvaluationTaskType.OBJECT_DETECTION,
         )
 
 
