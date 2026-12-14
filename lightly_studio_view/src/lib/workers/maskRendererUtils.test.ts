@@ -271,6 +271,14 @@ describe('maskRendererUtils', () => {
             [0, 0],
             [2, 2]
         ]);
+        expect(ctx.lineTo.mock.calls).toEqual([
+            [4, 0],
+            [4, 4],
+            [0, 4],
+            [2, 6],
+            [6, 6],
+            [6, 2]
+        ]);
     });
 
     it('skips parts with fewer than three vertices', () => {

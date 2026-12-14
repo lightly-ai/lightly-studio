@@ -249,8 +249,8 @@ export const rleToSvgPath = (rle: number[], width: number): string => {
     return strips.join('');
 };
 
-// One subpath per part, filled with `evenodd` as evaluation rasterizes it. Overlapping parts stack
-// their fills.
+// One subpath per part, filled with `evenodd` as labelformat's `multipolygon_to_mask` does in
+// evaluation. Overlapping parts stack their fills.
 export const polygonPartToSvgPath = (part: PolygonPart): string =>
     part.length < MIN_POLYGON_PART_VERTICES
         ? ''
