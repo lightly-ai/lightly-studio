@@ -239,7 +239,7 @@ describe('SampleAnnotation', () => {
         ]);
     });
 
-    it('draws a self-crossing part as one path, so evenodd leaves its center empty', () => {
+    it('keeps a self-crossing part as one evenodd path', () => {
         // The pentagram center has winding 2: nonzero fills it, evenodd does not.
         const annotation = {
             ...createPolygonAnnotation(),
