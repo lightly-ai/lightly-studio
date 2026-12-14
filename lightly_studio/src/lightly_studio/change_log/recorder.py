@@ -1,7 +1,10 @@
-"""The interface through which a write reports its changes to the change log.
+"""The interface through which a write tells the change log what it changes.
 
-OSS keeps no change log: its default recorder ignores each change. A deployment that keeps a
-change log passes its recorder to `create_app` in `Replaceable.recorder`, and `create_app` sets
+A write runs in a block of the recorder. The recorder of a deployment that keeps a change log
+compares the entities before and after the block, and keeps each change in its own tables. OSS
+keeps no change log: its default recorder runs the block and does nothing else.
+
+A deployment passes its recorder to `create_app` in `Replaceable.recorder`, and `create_app` sets
 it for the process. The recorder is global to the process, because writes also come from jobs
 and operator runs, outside a request.
 
@@ -14,100 +17,63 @@ The recorder of a deployment does not get these writes:
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-from enum import Enum
+from collections.abc import Iterable, Iterator, Sequence
+from contextlib import AbstractContextManager, contextmanager
+from dataclasses import dataclass, field
 from typing import Protocol
 from uuid import UUID
 
-from pydantic import JsonValue
 from sqlmodel import Session
+from typing_extensions import override  # typing.override needs Python 3.12.
 
 
-class ChangeOp(str, Enum):
-    """What a change did to one entity."""
+@dataclass
+class CreatedAnnotations:
+    """The annotations that a block of `track_annotations` creates.
 
-    CREATE = "create"
-    UPDATE = "update"
-    DELETE = "delete"
-
-
-class ChangeEntityType(str, Enum):
-    """The kind of entity that a change describes."""
-
-    ANNOTATION = "annotation"
-    CAPTION = "caption"
-
-
-@dataclass(frozen=True)
-class EntityChange:
-    """The change of one entity, with the full entity before and after.
+    The recorder cannot know their IDs before the block, so the block adds them.
 
     Attributes:
-        entity_type: The kind of the changed entity.
-        entity_id: The ID of the changed entity.
-        owner_sample_id: The sample whose history shows this change, for example the image of
-            an annotation.
-        op: What the change did to the entity.
-        before: The entity before the change. None for a create.
-        after: The entity after the change. None for a delete.
+        annotation_ids: The IDs of the created annotations.
     """
 
-    entity_type: ChangeEntityType
-    entity_id: UUID
-    owner_sample_id: UUID
-    op: ChangeOp
-    before: Mapping[str, JsonValue] | None
-    after: Mapping[str, JsonValue] | None
+    annotation_ids: set[UUID] = field(default_factory=set)
 
-
-@dataclass(frozen=True)
-class Change:
-    """One action of a user, for example "moved a box" or "added 10k annotations".
-
-    The change has no actor and no source. The entry point of the action sets them in the
-    action context, and the recorder reads them from there. All changes of one action have
-    the same actor and source, so a write does not pass them.
-
-    Attributes:
-        action_type: The kind of action, for example `annotation.update_geometry`.
-        collection_id: The collection of the changed entities.
-        entities: The change of each entity that the action changed.
-    """
-
-    action_type: str
-    collection_id: UUID
-    entities: Sequence[EntityChange]
+    def add(self, annotation_ids: Iterable[UUID]) -> None:
+        """Adds the IDs of annotations that the block created."""
+        self.annotation_ids.update(annotation_ids)
 
 
 class ChangeRecorder(Protocol):
-    """Keeps the changes that writes report."""
+    """Keeps the changes that writes make."""
 
-    @property
-    def is_recording(self) -> bool:
-        """Whether the recorder keeps the changes.
+    def track_annotations(
+        self, session: Session, action_type: str, annotation_ids: Sequence[UUID]
+    ) -> AbstractContextManager[CreatedAnnotations]:
+        """Keeps the changes that the block makes to annotations, as one action of a user.
 
-        A write that is not recorded can skip loading the entities before and after it.
+        The block adds the IDs of the annotations that it creates to the yielded
+        `CreatedAnnotations`. After the block, the recorder adds the changes to the session of
+        the block and does not commit, so the caller commits right after the block. If the
+        block raises, the recorder keeps nothing.
+
+        Args:
+            session: The session of the write.
+            action_type: The kind of action, for example `annotation.update_geometry`.
+            annotation_ids: The annotations that the block may update or delete.
         """
 
-    def record(self, session: Session, change: Change) -> None:
-        """Keeps one change in the transaction of the write. Does not commit.
 
-        Call it before the write commits. Then the database saves the write and the change
-        together, or neither of them.
-        """
-
-
-class NoRecorder:
+class NoRecorder(ChangeRecorder):
     """The recorder of OSS. It keeps no changes."""
 
-    @property
-    def is_recording(self) -> bool:
-        """Always False."""
-        return False
-
-    def record(self, session: Session, change: Change) -> None:
-        """Ignores the change."""
+    @override
+    @contextmanager
+    def track_annotations(
+        self, session: Session, action_type: str, annotation_ids: Sequence[UUID]
+    ) -> Iterator[CreatedAnnotations]:
+        """Runs the block and keeps nothing."""
+        yield CreatedAnnotations()
 
 
 @dataclass
