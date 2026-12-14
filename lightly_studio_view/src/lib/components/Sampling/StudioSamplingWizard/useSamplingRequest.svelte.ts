@@ -8,7 +8,8 @@ import type { croppableAnnotationSources } from '../croppableAnnotationSources';
 import { useExampleTag } from './ExampleTagField/useExampleTag';
 import { createSamplingPresets } from './createSamplingPresets';
 import { samplingScope } from './samplingScope';
-import { observeSamplingGrid, useNumericCoverage } from './samplingViewCounts';
+import { observeSamplingGrid } from './samplingViewCounts';
+import { useNumericCoverage } from './useNumericCoverage';
 import {
     metadataOptions,
     isMetadataGoal,
