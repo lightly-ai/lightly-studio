@@ -1,21 +1,27 @@
 import { getAbortSignal, untrack } from 'svelte';
 import { fromStore } from 'svelte/store';
 import { useSelectionExtension } from './useSelectionExtension/useSelectionExtension';
-import { buildSamplingRequest, useAnnotationCollections, useTags } from '$lib/hooks';
+import { buildSamplingRequest, useTags } from '$lib/hooks';
 import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
 import type { PanelGoal } from '../samplingGoals';
-import { croppableAnnotationSources } from '../croppableAnnotationSources';
+import type { croppableAnnotationSources } from '../croppableAnnotationSources';
 import { useExampleTag } from './ExampleTagField/useExampleTag.svelte';
 import { createSamplingPresets } from './createSamplingPresets';
 import { samplingScope } from './samplingScope';
 import { observeSamplingGrid } from './samplingViewCounts';
+import {
+    metadataOptions,
+    isMetadataGoal,
+    type MetadataSettings
+} from './MetadataGoalSettings/metadataGoals';
+import { useStrategyOptions } from '../useSamplingCombinationDialog/useStrategyOptions.svelte';
 
 export type SamplingTagList = Pick<
     ReturnType<typeof useTags>,
     'tags' | 'isLoading' | 'error' | 'loadTags'
 >;
 
-export interface PresetSettings {
+export interface PresetSettings extends MetadataSettings {
     retained?: string | null;
     exampleTagId?: string;
     goal: PanelGoal;
@@ -26,6 +32,7 @@ export interface PresetSettings {
 const DEFAULT_MINIMUM_DISTANCE = 0.2;
 export const defaultPresetSettings: PresetSettings = {
     goal: 'diverse',
+    numericStrength: 1,
     minimumDistance: DEFAULT_MINIMUM_DISTANCE
 };
 
@@ -64,8 +71,14 @@ export function useSamplingRequest(
     view: () => ImagesInfiniteParams,
     settings: PresetSettings
 ) {
-    const collections = useAnnotationCollections(() => ({ collectionId: collection() }));
-    const sources = $derived(croppableAnnotationSources(collections.data));
+    const options = useStrategyOptions(collection, { includeValueCounts: false });
+    const sources = $derived(options.croppableAnnotationSourceOptions);
+    const metadata = $derived(metadataOptions(options));
+    const fieldValue = $derived.by(() => {
+        const { goal } = settings;
+        if (isMetadataGoal(goal))
+            return metadata.choices[goal].find(({ value }) => value === settings[goal])?.value;
+    });
     const eligible = $derived(hasObjectSource(sources, settings.objectSource));
     const tagList = useTags({ collection_id: untrack(collection), autoLoad: false });
     const readExampleTag = useExampleTag(collection, tagList, () =>
@@ -74,7 +87,7 @@ export function useSamplingRequest(
     const examples = $derived(readExampleTag());
     const validExampleId = $derived(examples.status === 'ready' ? examples.value : undefined);
     const presetFor = createSamplingPresets();
-    const instances = $derived(presetFor(settings, eligible, validExampleId));
+    const instances = $derived(presetFor(settings, eligible, validExampleId, fieldValue));
     const grid = observeSamplingGrid(view);
     const available = $derived(grid.data?.pages[0]?.total_count);
     const scope = $derived(samplingScope(collection(), view()));
@@ -119,6 +132,7 @@ export function useSamplingRequest(
     function changeGoal(goal: PanelGoal) {
         if (Number.isNaN(edits.count)) edits.count = null;
         if (Number.isNaN(edits.maximum)) edits.maximum = undefined;
+        if (isMetadataGoal(goal)) settings[goal] ??= metadata.choices[goal][0]?.value;
         settings.goal = goal;
         if (goal === 'similar') void tagList.loadTags();
     }
@@ -131,5 +145,15 @@ export function useSamplingRequest(
         available: kept !== undefined ? capacity : available,
         isError: grid.isError
     }));
-    return () => ({ sources, field, extension, examples, editCount, changeGoal, request, direct });
+    return () => ({
+        metadata,
+        sources,
+        field,
+        extension,
+        examples,
+        editCount,
+        changeGoal,
+        request,
+        direct
+    });
 }

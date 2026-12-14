@@ -58,6 +58,14 @@
             const collection = '/api/collections/' + args.collectionId;
             const id = client.interceptors.request.use((request, options) => {
                 const pathname = new URL(request.url).pathname;
+                if (pathname === collection + '/metadata/info')
+                    options.fetch = async () =>
+                        Response.json([
+                            { name: 'weather', type: 'string' },
+                            { name: 'confidence', type: 'float' }
+                        ]);
+                if (pathname === collection + '/annotation_labels')
+                    options.fetch = async () => Response.json([]);
                 if (pathname === collection + '/annotation_collections')
                     options.fetch = async () =>
                         Response.json([
@@ -220,5 +228,25 @@
         await userEvent.type(maximum, '2');
         await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
         await expect(await canvas.findByText('Save all 2 previewed images.')).toBeVisible();
+    }}
+/>
+
+<Story
+    name="Metadata goals"
+    args={storyArgs('balance')}
+    {template}
+    play={async ({ canvas, userEvent }) => {
+        await userEvent.click(canvas.getByRole('button', { name: /Change goal/ }));
+        const balance = canvas.getByRole('button', { name: /Balance my subset/ });
+        await waitFor(() => expect(balance).toBeEnabled());
+        await userEvent.click(balance);
+        await expect(canvas.getByRole('button', { name: 'Balance by' })).toHaveTextContent(
+            'weather'
+        );
+        await userEvent.click(canvas.getByRole('button', { name: /Change goal/ }));
+        await userEvent.click(canvas.getByRole('button', { name: /Select by a numeric value/ }));
+        await expect(canvas.getByRole('button', { name: 'Prefer' })).toHaveTextContent(
+            'Higher values'
+        );
     }}
 />
