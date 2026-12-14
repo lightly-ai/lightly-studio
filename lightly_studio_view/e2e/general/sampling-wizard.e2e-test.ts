@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Page, Response } from '@playwright/test';
+import type { Locator, Page, Response } from '@playwright/test';
 import type { ImageView, ReadImageSampleIdsRequest, TagView } from '$lib/api/lightly_studio_local';
 import { expect, test as base } from '../utils';
 import { cocoDataset } from './fixtures';
@@ -203,6 +203,30 @@ test('accepts a minimum distance typed in scientific notation', async ({ samples
     ]);
 });
 
+async function verifyRetainedOnlySave(panel: Locator, collectionUrl: string, kept: string) {
+    const page = panel.page();
+    await panel.getByRole('spinbutton', { name: 'Maximum images to keep' }).fill('1');
+    const copyName = `copy-${randomUUID()}`;
+    await panel.getByLabel('Result tag').fill(copyName);
+    await panel.getByRole('button', { name: 'Save tag' }).click();
+    await expect(panel.getByText(`Saved 1 image to ${copyName}.`)).toBeVisible();
+    const copyResponse = await page.request.get(
+        collectionUrl.replace('/api/', '/api/v1/') + '/tags',
+        {
+            params: { name: copyName }
+        }
+    );
+    await expect(copyResponse).toBeOK();
+    const copy: TagView = await copyResponse.json();
+    try {
+        expect(
+            await imageIds(page, collectionUrl, { sample_filter: { tag_ids: [copy.tag_id] } })
+        ).toEqual([kept]);
+    } finally {
+        await expect(await page.request.delete(`${collectionUrl}/tags/${copy.tag_id}`)).toBeOK();
+    }
+}
+
 for (const goal of ['diverse', 'deduplicate']) {
     test(`extends a tag and saves the exact ${goal} preview`, async ({
         samplesPage,
@@ -226,28 +250,8 @@ for (const goal of ['diverse', 'deduplicate']) {
         if (goal === 'deduplicate') {
             await panel.getByRole('button', { name: /Change goal/ }).click();
             await panel.getByRole('button', { name: /^Remove near-duplicates/ }).click();
-            const cap = panel.getByRole('spinbutton', { name: 'Maximum images to keep' });
-            await cap.fill('1');
-            const copyName = `copy-${randomUUID()}`;
-            await panel.getByLabel('Result tag').fill(copyName);
-            await panel.getByRole('button', { name: 'Save tag' }).click();
-            await expect(panel.getByText(`Saved 1 image to ${copyName}.`)).toBeVisible();
-            const copyResponse = await page.request.get(
-                collectionUrl.replace('/api/', '/api/v1/') + '/tags',
-                {
-                    params: { name: copyName }
-                }
-            );
-            await expect(copyResponse).toBeOK();
-            const copy: TagView = await copyResponse.json();
-            try {
-                expect(await members(copy.tag_id)).toEqual([kept]);
-            } finally {
-                await expect(
-                    await page.request.delete(`${collectionUrl}/tags/${copy.tag_id}`)
-                ).toBeOK();
-            }
-            await cap.fill('2');
+            await verifyRetainedOnlySave(panel, collectionUrl, kept);
+            await panel.getByRole('spinbutton', { name: 'Maximum images to keep' }).fill('2');
             await panel.getByRole('spinbutton', { name: /minimum distance/i }).fill('0');
         } else {
             await panel.getByRole('spinbutton', { name: 'Additional images' }).fill('1');
