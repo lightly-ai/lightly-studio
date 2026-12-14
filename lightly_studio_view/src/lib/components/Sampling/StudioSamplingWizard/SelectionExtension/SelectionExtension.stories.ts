@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/sveltekit';
-import { readable, writable } from 'svelte/store';
+import { fromStore, readable, writable } from 'svelte/store';
 import { expect, fn } from 'storybook/test';
 import type { SelectionExtensionState } from '../useSelectionExtension/useSelectionExtension';
 import SelectionExtension from './SelectionExtension.svelte';
@@ -67,6 +67,35 @@ export const RetryTagLoad: Story = {
             await canvas.findByRole('button', { name: 'Selection to extend' })
         ).toBeVisible();
         await expect(canvas.queryByRole('alert')).not.toBeInTheDocument();
+    }
+};
+function retryableAvailability(extension: SelectionExtensionState): SelectionExtensionState {
+    const availability = fromStore(
+        writable<SelectionExtensionState['availability']>({ status: 'error', count: null })
+    );
+    return {
+        ...extension,
+        get availability() {
+            return availability.current;
+        },
+        retry: () => {
+            availability.current = extension.availability;
+            return extension.retry();
+        }
+    };
+}
+export const RetryAvailability: Story = {
+    render: (args) => ({
+        Component: SelectionExtension,
+        props: { ...args, extension: retryableAvailability(args.extension) }
+    }),
+    play: async ({ args, canvas, userEvent }) => {
+        await expect(
+            canvas.getByText('Unable to validate this preselected tag. Please retry.')
+        ).toBeVisible();
+        await userEvent.click(canvas.getByRole('button', { name: 'Retry' }));
+        await expect(args.extension.retry).toHaveBeenCalledOnce();
+        await expect(await canvas.findByText(`${KEPT_IMAGES} images kept.`)).toBeVisible();
     }
 };
 export const UnsupportedGoal: Story = {
