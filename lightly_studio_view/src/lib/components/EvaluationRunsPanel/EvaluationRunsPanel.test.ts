@@ -41,6 +41,7 @@ const noop = () => {};
 const makeRun = (
     overrides: Partial<EvaluationRunView> & Pick<EvaluationRunView, 'id' | 'name'>
 ): EvaluationRunView => ({
+    task_type: 'object_detection',
     evaluation_run_configuration: {},
     created_at: new Date('2026-01-01T00:00:00Z'),
     stale_since: null,
@@ -56,6 +57,7 @@ type Props = {
     error?: string;
     datasetId?: string;
     collectionId?: string;
+    onCompare?: (runIds: string[]) => void;
 };
 
 const renderPanel = (overrides: Partial<Props> = {}) =>
@@ -193,5 +195,75 @@ describe('EvaluationRunsPanel', () => {
         renderPanel({ datasetId: 'dataset-1', collectionId: 'collection-1' });
 
         expect(screen.queryByTestId('evaluation-runs-add-button') !== null).toBe(shown);
+    });
+});
+
+describe('EvaluationRunsPanel comparison', () => {
+    const compareProps = {
+        datasetId: 'dataset-1',
+        collectionId: 'collection-1',
+        onCompare: vi.fn()
+    };
+
+    it('shows the compare button to a viewer, who cannot add runs', () => {
+        auth.role = 'viewer';
+        renderPanel(compareProps);
+
+        expect(screen.queryByTestId('evaluation-runs-add-button')).not.toBeInTheDocument();
+        expect(screen.getByTestId('compare-evaluation-runs-button')).toBeInTheDocument();
+    });
+
+    it('hides the compare checkbox for semantic segmentation runs', () => {
+        renderPanel({
+            ...compareProps,
+            evaluationRuns: [
+                makeRun({ id: 'run-1', name: 'detection' }),
+                makeRun({ id: 'run-2', name: 'semantic', task_type: 'semantic_segmentation' })
+            ]
+        });
+
+        expect(screen.getAllByTestId('evaluation-run-compare-checkbox')).toHaveLength(1);
+    });
+
+    it('compares the ticked runs in list order', async () => {
+        const onCompare = vi.fn();
+        renderPanel({
+            ...compareProps,
+            onCompare,
+            evaluationRuns: [
+                makeRun({ id: 'run-1', name: 'first' }),
+                makeRun({ id: 'run-2', name: 'second' })
+            ]
+        });
+        const [firstCheckbox, secondCheckbox] = screen.getAllByTestId(
+            'evaluation-run-compare-checkbox'
+        );
+        const compareButton = screen.getByTestId('compare-evaluation-runs-button');
+        expect(compareButton).toBeDisabled();
+
+        await fireEvent.click(secondCheckbox);
+        await fireEvent.click(firstCheckbox);
+        expect(compareButton).toHaveTextContent('Compare (2)');
+        await fireEvent.click(compareButton);
+
+        expect(onCompare).toHaveBeenCalledWith(['run-1', 'run-2']);
+    });
+
+    it('disables compare for runs of different task types', async () => {
+        renderPanel({
+            ...compareProps,
+            evaluationRuns: [
+                makeRun({ id: 'run-1', name: 'detection' }),
+                makeRun({ id: 'run-2', name: 'classification', task_type: 'classification' })
+            ]
+        });
+
+        for (const checkbox of screen.getAllByTestId('evaluation-run-compare-checkbox')) {
+            await fireEvent.click(checkbox);
+        }
+
+        const compareButton = screen.getByTestId('compare-evaluation-runs-button');
+        expect(compareButton).toBeDisabled();
+        expect(compareButton).toHaveAttribute('title', 'Select runs of the same task type.');
     });
 });

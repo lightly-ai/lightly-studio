@@ -13,6 +13,13 @@ vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
     useAnnotationCollections: () => ({ data: annotationCollectionsData })
 }));
 
+vi.mock('$lib/hooks/useTags/useTags', async () => {
+    const { readable } = await import('svelte/store');
+    return {
+        useTags: () => ({ tags: readable([{ tag_id: 'tag-1', name: 'vehicles' }]) })
+    };
+});
+
 const triggerMock = vi.fn();
 let isPending = false;
 
@@ -106,6 +113,12 @@ describe('TriggerEvaluationDialog', () => {
         expect(screen.getByTestId('trigger-evaluation-submit')).toBeDisabled();
     });
 
+    it('offers the collection tags to scope the run', () => {
+        render(TriggerEvaluationDialog, { props: defaultProps });
+
+        expect(screen.getByRole('checkbox', { name: 'vehicles' })).toBeInTheDocument();
+    });
+
     it('sends the matching settings of an instance segmentation run', async () => {
         annotationCollectionsData = [
             { collection_id: 'a', name: 'gt', annotation_types: ['segmentation_mask'] },
@@ -119,6 +132,7 @@ describe('TriggerEvaluationDialog', () => {
         await pickOption(user, 'pred-source-select', 'pred');
         expect(screen.getByTestId('iou-threshold-slider')).toBeInTheDocument();
         expect(screen.getByTestId('classwise-switch')).toBeInTheDocument();
+        expect(screen.queryByTestId('compute-average-precision-switch')).not.toBeInTheDocument();
         await user.click(screen.getByTestId('trigger-evaluation-submit'));
 
         expect(triggerMock).toHaveBeenCalledWith(

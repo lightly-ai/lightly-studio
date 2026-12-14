@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from uuid import UUID
+
 from pydantic import BaseModel
 
 
@@ -62,3 +64,51 @@ class EvaluationMetrics(BaseModel):
     accuracy: float | None
     mean_average_precision: float | None = None
     mean_average_precision_by_iou_threshold: dict[float, float] | None = None
+
+
+class EvaluatedSampleSetSummary(BaseModel):
+    """The set of samples that an evaluation run evaluated.
+
+    Attributes:
+        sample_count: Number of distinct evaluated samples.
+        sample_set_hash: SHA-256 hash of the sorted sample IDs. Runs that evaluated the
+            same samples have the same hash.
+    """
+
+    sample_count: int
+    sample_set_hash: str
+
+
+class EvaluationSliceMetricsView(BaseModel):
+    """API view of the aggregate metrics of one run on the evaluated images with a tag.
+
+    Attributes:
+        tag_id: ID of the tag that selects the images.
+        tag_name: Name of the tag.
+        metrics: Aggregate metrics of the run on the tagged images.
+        evaluated_sample_count: Number of evaluated images with the tag.
+    """
+
+    tag_id: UUID
+    tag_name: str
+    metrics: EvaluationMetrics
+    evaluated_sample_count: int
+
+
+class EvaluationRunMetricsView(BaseModel):
+    """API view of the aggregate metrics of one evaluation run.
+
+    Attributes:
+        evaluation_run_id: ID of the evaluation run.
+        metrics: Aggregate metrics of the run.
+        evaluated_sample_count: Number of distinct evaluated samples.
+        evaluated_sample_set_hash: Hash of the evaluated sample IDs. Runs with different
+            hashes evaluated different images.
+        slices: Metrics on the images of each requested tag, in request order.
+    """
+
+    evaluation_run_id: UUID
+    metrics: EvaluationMetrics
+    evaluated_sample_count: int
+    evaluated_sample_set_hash: str
+    slices: list[EvaluationSliceMetricsView] = []
