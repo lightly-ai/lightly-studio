@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 from sqlmodel import Session
 
@@ -99,6 +101,49 @@ def test_update_fields__mcap(db_session: Session) -> None:
     mcap_in_db = mcap_resolver.get_by_id(session=db_session, sample_id=mcap.sample_id)
     assert mcap_in_db is not None
     assert mcap_in_db.channel_id == 2
+
+
+def test_update_fields__value_from_json(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+
+    sample_resolver.update_fields(
+        session=db_session,
+        sample_type=SampleType.IMAGE,
+        sample_fields=[(image.sample_id, {"created_at": "2020-01-02T12:00:00Z"})],
+    )
+
+    db_session.expire_all()
+    image_in_db = image_resolver.get_by_id(session=db_session, sample_id=image.sample_id)
+    assert image_in_db is not None
+    # The database can keep the time in the local time zone. Noon keeps the date.
+    assert image_in_db.created_at.date() == date(2020, 1, 2)
+
+
+@pytest.mark.parametrize(
+    ("fields", "match"),
+    [
+        ({"sample_id": "x"}, r"cannot set \['sample_id'\]"),
+        ({"width": "wide"}, r"error for width\s+Input should be a valid integer"),
+    ],
+)
+def test_update_fields__invalid_fields(
+    db_session: Session, fields: dict[str, str], match: str
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id, width=10)
+
+    with pytest.raises(ValueError, match=match):
+        sample_resolver.update_fields(
+            session=db_session,
+            sample_type=SampleType.IMAGE,
+            sample_fields=[(image.sample_id, {"width": 20}), (image.sample_id, fields)],
+        )
+
+    db_session.expire_all()
+    image_in_db = image_resolver.get_by_id(session=db_session, sample_id=image.sample_id)
+    assert image_in_db is not None
+    assert image_in_db.width == 10
 
 
 def test_update_fields__sample_type_without_fields(db_session: Session) -> None:
