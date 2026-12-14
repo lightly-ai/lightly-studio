@@ -1,25 +1,46 @@
-"""Helpers for tests of the change log."""
+"""A recorder for tests that keeps each block it tracks."""
 
 from __future__ import annotations
 
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from uuid import UUID
+
 from sqlmodel import Session
+from typing_extensions import override
 
-from lightly_studio.change_log.recorder import Change
+from lightly_studio.change_log.recorder import ChangeRecorder, CreatedAnnotations
 
 
-class ListRecorder:
-    """A recorder that keeps each change in a list."""
+@dataclass
+class TrackedBlock:
+    """One block that `ListRecorder.track_annotations` ran to its end."""
+
+    session: Session
+    action_type: str
+    annotation_ids: Sequence[UUID]
+    created_ids: set[UUID] = field(default_factory=set)
+
+
+class ListRecorder(ChangeRecorder):
+    """Keeps each block that ends without an error, with the IDs it got and created."""
 
     def __init__(self) -> None:
-        self.calls: list[tuple[Session, Change]] = []
+        self.calls: list[TrackedBlock] = []
 
-    @property
-    def is_recording(self) -> bool:
-        return True
-
-    def record(self, session: Session, change: Change) -> None:
-        self.calls.append((session, change))
-
-    @property
-    def changes(self) -> list[Change]:
-        return [change for _, change in self.calls]
+    @override
+    @contextmanager
+    def track_annotations(
+        self, session: Session, action_type: str, annotation_ids: Sequence[UUID]
+    ) -> Iterator[CreatedAnnotations]:
+        created = CreatedAnnotations()
+        yield created
+        self.calls.append(
+            TrackedBlock(
+                session=session,
+                action_type=action_type,
+                annotation_ids=list(annotation_ids),
+                created_ids=set(created.annotation_ids),
+            )
+        )

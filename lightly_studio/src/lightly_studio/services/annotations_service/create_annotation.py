@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel
 from sqlmodel import Session
 
+from lightly_studio.change_log import recorder
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
     AnnotationCreate,
@@ -17,7 +18,6 @@ from lightly_studio.models.annotation.polygon import Polygons
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import (
     annotation_resolver,
-    change_log_resolver,
     collection_resolver,
     object_track_resolver,
 )
@@ -74,9 +74,7 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
         annotation_data["object_track_id"] = _resolve_object_track_id(
             session=session, annotation=annotation
         )
-        with change_log_resolver.record_annotation_changes(
-            session=session, action_type=_CREATE
-        ) as created:
+        with recorder.record_annotation_changes(session=session, action_type=_CREATE) as created:
             new_annotation_ids = annotations_service.create_annotations(
                 session=session,
                 parent_collection_id=annotation.collection_id,

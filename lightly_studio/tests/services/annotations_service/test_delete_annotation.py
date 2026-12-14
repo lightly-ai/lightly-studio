@@ -7,7 +7,6 @@ from uuid import UUID
 import pytest
 from sqlmodel import Session
 
-from lightly_studio.change_log.recorder import ChangeOp
 from lightly_studio.models.collection import CollectionCreate, SampleType
 from lightly_studio.models.evaluation_run import EvaluationRunCreate, EvaluationTaskType
 from lightly_studio.resolvers import (
@@ -26,6 +25,8 @@ from tests.helpers_resolvers import (
     create_collection,
     create_image,
 )
+
+pytestmark = pytest.mark.usefixtures("ui_action_context")
 
 
 def test_delete_annotation__success(
@@ -119,21 +120,15 @@ def test_delete_annotation__records_delete(
         collection_id=collection.collection_id,
         sample_id=image.sample_id,
         annotation_label_id=label.annotation_label_id,
-        annotation_data={"x": 1},
     )
     annotation_id = annotation.sample_id
 
     delete_annotation(session=db_session, annotation_id=annotation_id)
 
-    [change] = list_recorder.changes
-    assert change.action_type == "annotation.delete"
-    [entity] = change.entities
-    assert entity.entity_id == annotation_id
-    assert entity.owner_sample_id == image.sample_id
-    assert entity.op == ChangeOp.DELETE
-    assert entity.before is not None
-    assert entity.before["x"] == 1
-    assert entity.after is None
+    [block] = list_recorder.calls
+    assert block.action_type == "annotation.delete"
+    assert block.annotation_ids == [annotation_id]
+    assert block.created_ids == set()
 
 
 def test_delete_annotation__missing_annotation_records_nothing(
@@ -144,4 +139,4 @@ def test_delete_annotation__missing_annotation_records_nothing(
             session=db_session, annotation_id=UUID("00000000-0000-0000-0000-000000000001")
         )
 
-    assert list_recorder.changes == []
+    assert list_recorder.calls == []

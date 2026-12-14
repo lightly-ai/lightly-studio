@@ -8,7 +8,6 @@ import pytest
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
-from lightly_studio.change_log.recorder import ChangeOp
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
     AnnotationType,
@@ -31,6 +30,8 @@ from lightly_studio.services.annotations_service.create_annotation import (
 from tests.change_log.helpers import ListRecorder
 from tests.helpers_resolvers import create_annotation_label, create_collection, create_image
 from tests.services.object_track_service import helpers as track_helpers
+
+pytestmark = pytest.mark.usefixtures("ui_action_context")
 
 
 def test_create_annotation_object_detection(
@@ -566,13 +567,7 @@ def test_create_annotation__records_create(
         ),
     )
 
-    [change] = list_recorder.changes
-    assert change.action_type == "annotation.create"
-    assert change.collection_id == annotation.annotation_collection_id
-    [entity] = change.entities
-    assert entity.entity_id == annotation.sample_id
-    assert entity.owner_sample_id == samples[0].sample_id
-    assert entity.op == ChangeOp.CREATE
-    assert entity.before is None
-    assert entity.after is not None
-    assert entity.after["x"] == 100
+    [block] = list_recorder.calls
+    assert block.action_type == "annotation.create"
+    assert block.annotation_ids == []
+    assert block.created_ids == {annotation.sample_id}

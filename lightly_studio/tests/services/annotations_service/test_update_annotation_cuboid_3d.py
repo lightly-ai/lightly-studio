@@ -14,6 +14,8 @@ from lightly_studio.services import annotations_service
 from lightly_studio.services.annotations_service.create_annotation import AnnotationCreateParams
 from lightly_studio.services.annotations_service.update_annotation import AnnotationUpdate
 
+pytestmark = pytest.mark.usefixtures("ui_action_context")
+
 
 def test_update_annotation__cuboid_3d_geometry(
     db_session: Session,

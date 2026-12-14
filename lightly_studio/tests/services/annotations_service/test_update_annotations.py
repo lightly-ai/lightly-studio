@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import pytest
 from sqlmodel import Session
 
+from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable, AnnotationType
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.collection import CollectionCreate, SampleType
 from lightly_studio.models.evaluation_run import EvaluationRunCreate, EvaluationTaskType
@@ -13,8 +15,10 @@ from lightly_studio.resolvers import (
     evaluation_run_resolver,
     object_track_resolver,
 )
+from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
 from lightly_studio.services import annotations_service
 from lightly_studio.services.annotations_service.update_annotation import AnnotationUpdate
+from tests.change_log.helpers import ListRecorder
 from tests.helpers_resolvers import (
     AnnotationDetails,
     create_annotation,
@@ -24,9 +28,11 @@ from tests.helpers_resolvers import (
     create_image,
 )
 
+pytestmark = pytest.mark.usefixtures("ui_action_context")
+
 
 def test_update_annotations__updates_label_for_all_track_annotations(
-    db_session: Session,
+    db_session: Session, list_recorder: ListRecorder
 ) -> None:
     """Updating one annotation label updates all track siblings."""
     collection = create_collection(session=db_session)
@@ -112,6 +118,10 @@ def test_update_annotations__updates_label_for_all_track_annotations(
     assert outside_after is not None
     assert outside_after.annotation_label_id == label_before.annotation_label_id
 
+    [block] = list_recorder.calls
+    assert block.action_type == "annotation.update_label"
+    assert block.annotation_ids == [annotation_id, sibling_id]
+
 
 def test_update_annotations__marks_evaluation_run_stale(db_session: Session) -> None:
     image_collection = create_collection(session=db_session)
@@ -167,3 +177,102 @@ def test_update_annotations__marks_evaluation_run_stale(db_session: Session) -> 
     refreshed = evaluation_run_resolver.get_by_id(session=db_session, evaluation_id=run.id)
     assert refreshed is not None
     assert refreshed.stale_since is not None
+
+
+def test_update_annotations__box_and_mask_are_one_action(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    annotation = _create_mask(session=db_session)
+
+    annotations_service.update_annotations(
+        session=db_session,
+        annotation_updates=[
+            AnnotationUpdate(
+                annotation_id=annotation.sample_id,
+                collection_id=annotation.annotation_collection_id,
+                bounding_box=BoundingBoxCoordinates(x=1, y=2, width=3, height=4),
+                segmentation_mask=[0, 9],
+            )
+        ],
+    )
+
+    [block] = list_recorder.calls
+    assert block.action_type == "annotation.update_geometry"
+    assert block.annotation_ids == [annotation.sample_id]
+
+
+def test_update_annotations__several_updates_are_one_action(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    first = _create_mask(session=db_session)
+    second = _create_mask(session=db_session)
+
+    annotations_service.update_annotations(
+        session=db_session,
+        annotation_updates=[
+            AnnotationUpdate(
+                annotation_id=annotation.sample_id,
+                collection_id=annotation.annotation_collection_id,
+                segmentation_mask=[0, 9],
+            )
+            for annotation in (first, second)
+        ],
+    )
+
+    [block] = list_recorder.calls
+    assert block.annotation_ids == [first.sample_id, second.sample_id]
+
+
+def test_update_annotations__label_and_geometry_is_a_general_update(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    annotation = _create_mask(session=db_session)
+
+    annotations_service.update_annotations(
+        session=db_session,
+        annotation_updates=[
+            AnnotationUpdate(
+                annotation_id=annotation.sample_id,
+                collection_id=annotation.annotation_collection_id,
+                label_name="dog",
+                segmentation_mask=[0, 9],
+            )
+        ],
+    )
+
+    [block] = list_recorder.calls
+    assert block.action_type == "annotation.update"
+
+
+def test_update_annotations__failed_update_records_nothing(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    annotation = _create_mask(session=db_session)
+
+    with pytest.raises(ValueError, match="does not support polygons"):
+        annotations_service.update_annotations(
+            session=db_session,
+            annotation_updates=[
+                AnnotationUpdate(
+                    annotation_id=annotation.sample_id,
+                    collection_id=annotation.annotation_collection_id,
+                    polygons=[[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0)]],
+                )
+            ],
+        )
+
+    assert list_recorder.calls == []
+
+
+def _create_mask(session: Session) -> AnnotationBaseTable:
+    collection = create_collection(session=session)
+    image = create_image(session=session, collection_id=collection.collection_id)
+    label = create_annotation_label(session=session, root_collection_id=collection.collection_id)
+    return create_annotation(
+        session=session,
+        collection_id=collection.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.SEGMENTATION_MASK,
+        annotation_data={"segmentation_mask": [0, 5]},
+    )
