@@ -35,7 +35,7 @@ from lightly_studio.resolvers import (
     evaluation_run_resolver,
     evaluation_sample_metric_resolver,
 )
-from lightly_studio.services import evaluation_service
+from lightly_studio.services import annotations_service, evaluation_service
 from tests.api.routes.api.evaluation import helpers
 from tests.helpers_resolvers import (
     create_annotation,
@@ -330,24 +330,30 @@ def test_recompute_evaluation_run__instance_segmentation(db_session: Session) ->
 
 
 def test_recompute_evaluation_run__semantic_segmentation_polygons(db_session: Session) -> None:
-    # The GT polygon covers columns 0-1 and the predicted one columns 1-2, so the IoU is 1/3.
+    # The GT polygon covers columns 0-1 and the predicted one columns 1-2, so the first run
+    # scores an IoU of 1/3. The prediction then moves onto the GT, so the recompute scores 1.0.
     root = create_collection(session=db_session)
     label = create_annotation_label(session=db_session, root_collection_id=root.collection_id)
     image = create_image(session=db_session, collection_id=root.collection_id, width=4, height=2)
-    polygons_by_source = {
-        "gt": [[(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)]],
-        "pred": [[(1.0, 0.0), (3.0, 0.0), (3.0, 2.0), (1.0, 2.0)]],
-    }
-    for source_name, polygons in polygons_by_source.items():
-        create_annotation(
-            session=db_session,
-            collection_id=root.collection_id,
-            sample_id=image.sample_id,
-            annotation_label_id=label.annotation_label_id,
-            annotation_type=AnnotationType.POLYGON,
-            polygons=polygons,
-            annotation_collection_name=source_name,
-        )
+    gt_polygons = [[(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)]]
+    create_annotation(
+        session=db_session,
+        collection_id=root.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.POLYGON,
+        polygons=gt_polygons,
+        annotation_collection_name="gt",
+    )
+    pred_annotation = create_annotation(
+        session=db_session,
+        collection_id=root.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.POLYGON,
+        polygons=[[(1.0, 0.0), (3.0, 0.0), (3.0, 2.0), (1.0, 2.0)]],
+        annotation_collection_name="pred",
+    )
     result = evaluation_service.run_evaluation(
         session=db_session,
         collection=root,
@@ -358,6 +364,15 @@ def test_recompute_evaluation_run__semantic_segmentation_polygons(db_session: Se
         name="run-1",
     )
     run_id = result.evaluation_run_id
+    initial_metrics = evaluation_sample_metric_resolver.get_all_by_evaluation_run_id(
+        session=db_session, evaluation_run_id=run_id
+    )
+    assert [metric.value for metric in initial_metrics] == [pytest.approx(1 / 3)]
+    annotations_service.update_annotation_polygons(
+        session=db_session,
+        annotation_id=pred_annotation.sample_id,
+        polygons=gt_polygons,
+    )
     run = evaluation_run_resolver.get_by_id(session=db_session, evaluation_id=run_id)
     assert run is not None
 
@@ -367,7 +382,7 @@ def test_recompute_evaluation_run__semantic_segmentation_polygons(db_session: Se
         session=db_session, evaluation_run_id=run_id
     )
     assert [metric.metric_name for metric in sample_metrics] == ["miou"]
-    assert sample_metrics[0].value == pytest.approx(1 / 3)
+    assert sample_metrics[0].value == pytest.approx(1.0)
 
 
 def test_recompute_evaluation_run__semantic_segmentation_skips_empty_samples(

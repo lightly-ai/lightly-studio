@@ -892,7 +892,9 @@ def test_segmentation_evaluation__skips_sample_with_only_empty_polygons(
     assert miou_values == []
     warnings = [record for record in caplog.records if record.levelname == "WARNING"]
     assert len(warnings) == 1
-    assert "1" in warnings[0].getMessage()
+    assert warnings[0].getMessage() == (
+        "Semantic segmentation evaluation skipped 1 samples with nothing to score."
+    )
 
 
 def test_list_runs(
