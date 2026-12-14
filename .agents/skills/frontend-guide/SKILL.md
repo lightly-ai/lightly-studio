@@ -302,6 +302,9 @@ describe("MyComponent", () => {
 - **Combine related assertions** into one test rather than creating separate tests for closely related checks (e.g., placeholder + accessible label).
 - **Test behavior, not implementation** - don't assert on CSS classes, internal structure, or how hooks are called. Assert on user-visible outcomes.
 - **Remove duplicate tests** that verify the same behavior with different queries.
+- Scope a mock implementation override to its test. Use `mockImplementationOnce` for one call.
+  If the override must cover multiple calls, restore the intended baseline in test setup or
+  teardown. `vi.clearAllMocks()` clears call history and keeps mock implementations.
 
 ### Running tests
 
