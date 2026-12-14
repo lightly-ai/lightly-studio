@@ -95,8 +95,8 @@ region to add it to the mask, and click it again to remove it. Set the region si
 
 ### Add Classifications
 
-In the side panel, click `+` under `Classification`, open the new `Select an item` field, and pick
-an annotation class for the whole sample.
+In the side panel, click `+` under `Classification`, open the new class field, and pick an
+annotation class for the whole sample.
 
 <video autoplay loop muted playsinline controls style="width: 100%;">
   <source src="https://storage.googleapis.com/lightly-public/studio/docs/annotation_classification_v1.6.0.mp4" type="video/mp4">
