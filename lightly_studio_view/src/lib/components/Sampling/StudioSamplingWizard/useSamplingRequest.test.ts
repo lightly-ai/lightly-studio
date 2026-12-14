@@ -28,6 +28,12 @@ it('preserves the requested additions when a combination starts or stops dedupli
     });
     current().applyCombination(original);
     expect(current().field.count).toBe(1);
+    expect(current().request.body).toMatchObject({
+        preselected_tag_id: 'keepers',
+        n_samples_to_select: 1,
+        expected_preselected_count: undefined,
+        strategies: [{ strategy_name: 'diversity' }]
+    });
     current().changeGoal('typical');
     expect(current().custom).toBeUndefined();
 });
@@ -50,7 +56,8 @@ it('checks every distinct example tag before allowing a combination', async () =
     });
     current().applyCombination(draft);
     await waitFor(() => expect(current().problem).toContain('example tag with embeddings'));
-    expect(countSamplingPreselection).toHaveBeenCalledTimes(2);
+    const requestedIds = countSamplingPreselection.mock.calls.map(([{ path }]) => path.tag_id);
+    expect(requestedIds.sort()).toEqual(['keepers', 'reviewed']);
     expect(current().request.body).toBeUndefined();
     sampleTags.set([]);
     expect(current().draftProblem(draft)).toBeDefined();

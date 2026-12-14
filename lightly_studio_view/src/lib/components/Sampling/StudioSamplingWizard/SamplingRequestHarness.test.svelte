@@ -4,15 +4,13 @@
     import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
     import { defaultPresetSettings, useSamplingRequest } from './useSamplingRequest.svelte';
 
-    const {
-        client,
-        viewParams,
-        retained
-    }: {
+    interface Props {
         client: QueryClient;
         viewParams: ImagesInfiniteParams;
         retained?: string;
-    } = $props();
+    }
+
+    const { client, viewParams, retained }: Props = $props();
 
     setQueryClientContext(untrack(() => client));
     const settings = $state({ ...defaultPresetSettings, retained: untrack(() => retained) });

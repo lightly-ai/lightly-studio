@@ -11,7 +11,7 @@ import { useSelectionExtension } from './useSelectionExtension/useSelectionExten
 import { buildSamplingRequest, useTags } from '$lib/hooks';
 import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
 import type { PanelGoal } from '../samplingGoals';
-import { useExampleImages } from './ExampleTagField/useExampleImages';
+import { useExampleImages } from './useExampleImages';
 import { useExampleTag } from './ExampleTagField/useExampleTag';
 import { createSamplingPresets } from './createSamplingPresets';
 import { samplingScope } from './samplingScope';
@@ -98,7 +98,7 @@ export function useSamplingRequest(
     const valid = (draft: StrategyInstance[]) => validCombination(draft, options, tags.current);
     const combinationValid = $derived(valid(instances));
     const exampleIds = $derived.by(() => (custom ? exampleTagIds(custom) : []));
-    const reference = useExampleImages(collection, () => exampleIds);
+    const reference = useExampleImages({ collection, getIds: () => exampleIds });
     const referenceProblem = $derived.by(() => {
         if (!exampleIds.length || reference.status === 'ready') return;
         if (reference.status === 'loading-images') return 'Checking example images…';
