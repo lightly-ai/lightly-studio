@@ -8,6 +8,7 @@ import pytest
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.change_log.recorder import ChangeOp
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
 from lightly_studio.models.collection import CollectionCreate, SampleType
@@ -17,10 +18,12 @@ from lightly_studio.resolvers import (
     collection_resolver,
     evaluation_run_resolver,
 )
+from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
 from lightly_studio.services import annotations_service
 from lightly_studio.services.annotations_service.update_annotation import (
     AnnotationUpdate,
 )
+from tests.change_log.helpers import ListRecorder
 from tests.conftest import AnnotationsTestData
 from tests.helpers_resolvers import (
     create_annotation,
@@ -291,3 +294,96 @@ def test_update_annotation__cuboid_3d_interpolates_track_around_cuboid(
 
     by_tick = track_helpers.cuboids_by_tick(session=db_session, track=track)
     assert track_helpers.px_of(by_tick[ticks[1]][0]) == pytest.approx(5.0)
+
+
+def test_update_annotation__records_bounding_box_change(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
+    annotation = create_annotation(
+        session=db_session,
+        collection_id=collection.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_data={"x": 1, "y": 2, "width": 30, "height": 40},
+    )
+
+    annotations_service.update_annotation(
+        session=db_session,
+        annotation_update=AnnotationUpdate(
+            annotation_id=annotation.sample_id,
+            collection_id=collection.collection_id,
+            bounding_box=BoundingBoxCoordinates(x=5, y=6, width=70, height=80),
+        ),
+    )
+
+    [change] = list_recorder.changes
+    assert change.action_type == "annotation.update_geometry"
+    [entity] = change.entities
+    assert entity.entity_id == annotation.sample_id
+    assert entity.op == ChangeOp.UPDATE
+    assert entity.before is not None
+    assert (entity.before["x"], entity.before["width"]) == (1, 30)
+    assert entity.after is not None
+    assert (entity.after["x"], entity.after["width"]) == (5, 70)
+
+
+def test_update_annotation__records_polygon_change(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
+    annotation = create_annotation(
+        session=db_session,
+        collection_id=collection.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.POLYGON,
+        polygons=[[(0, 0), (2, 0), (2, 2)]],
+    )
+
+    annotations_service.update_annotation(
+        session=db_session,
+        annotation_update=AnnotationUpdate(
+            annotation_id=annotation.sample_id,
+            collection_id=collection.collection_id,
+            polygons=[[(0, 0), (9, 0), (9, 7)]],
+        ),
+    )
+
+    [change] = list_recorder.changes
+    assert change.action_type == "annotation.update_geometry"
+    [entity] = change.entities
+    assert entity.before is not None
+    assert entity.before["polygons"] == [[[0, 0], [2, 0], [2, 2]]]
+    assert entity.after is not None
+    assert entity.after["polygons"] == [[[0, 0], [9, 0], [9, 7]]]
+
+
+def test_update_annotation__failed_update_records_nothing(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
+    box = create_annotation(
+        session=db_session,
+        collection_id=collection.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+    )
+
+    with pytest.raises(ValueError, match="does not support polygons"):
+        annotations_service.update_annotation(
+            session=db_session,
+            annotation_update=AnnotationUpdate(
+                annotation_id=box.sample_id,
+                collection_id=collection.collection_id,
+                polygons=[[(0, 0), (9, 0), (9, 7)]],
+            ),
+        )
+
+    assert list_recorder.changes == []

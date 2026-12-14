@@ -17,10 +17,13 @@ from lightly_studio.models.annotation.polygon import Polygons
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import (
     annotation_resolver,
+    change_log_resolver,
     collection_resolver,
     object_track_resolver,
 )
 from lightly_studio.services import annotations_service, object_track_service
+
+_CREATE = "annotation.create"
 
 
 class AnnotationCreateParams(BaseModel):
@@ -71,13 +74,18 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
         annotation_data["object_track_id"] = _resolve_object_track_id(
             session=session, annotation=annotation
         )
-        new_annotation_ids = annotations_service.create_annotations(
-            session=session,
-            parent_collection_id=annotation.collection_id,
-            annotations=[AnnotationCreate(**annotation_data)],
-            collection_name=annotation.annotation_collection_name,
-            covered_sample_ids=[],
-        )
+        with change_log_resolver.record_annotation_changes(
+            session=session, action_type=_CREATE
+        ) as created:
+            new_annotation_ids = annotations_service.create_annotations(
+                session=session,
+                parent_collection_id=annotation.collection_id,
+                annotations=[AnnotationCreate(**annotation_data)],
+                collection_name=annotation.annotation_collection_name,
+                covered_sample_ids=[],
+            )
+            created.add(annotation_ids=new_annotation_ids)
+        session.commit()
     except Exception:
         session.rollback()
         raise

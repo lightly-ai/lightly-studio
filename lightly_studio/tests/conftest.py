@@ -20,6 +20,8 @@ from lightly_studio.analytics import tracking
 from lightly_studio.api import features
 from lightly_studio.api.app import app
 from lightly_studio.api.routes.api import analytics
+from lightly_studio.change_log import recorder
+from lightly_studio.change_log.action_context import ActionContext, ChangeSource
 from lightly_studio.core import sample_writes
 from lightly_studio.core.dataset_query.query_expr_conversion import UnsupportedQueryError
 from lightly_studio.database import db_manager
@@ -50,6 +52,7 @@ from lightly_studio.resolvers import (
 from lightly_studio.resolvers.annotations.annotations_filter import AnnotationsFilter
 from lightly_studio.transport import active_transport
 from lightly_studio.transport.remote.http_transport import HttpTransport
+from tests.change_log.helpers import ListRecorder
 from tests.helpers_resolvers import (
     ImageStub,
     create_images,
@@ -230,6 +233,24 @@ def media_test_client(
 
     mocker.patch.object(db_manager, "session", session_override)
     return TestClient(app)
+
+
+@pytest.fixture
+def ui_action_context() -> Generator[None, None, None]:
+    """Sets the action context of a GUI request for the test."""
+    with ActionContext(source=ChangeSource.UI, actor_user_id=None).activate():
+        yield
+
+
+@pytest.fixture
+def list_recorder(
+    mocker: MockerFixture,
+    ui_action_context: None,  # noqa: ARG001
+) -> ListRecorder:
+    """Makes a `ListRecorder` the change log recorder of the process for the test."""
+    list_recorder = ListRecorder()
+    mocker.patch.object(recorder._process_recorder, "recorder", list_recorder)
+    return list_recorder
 
 
 @pytest.fixture

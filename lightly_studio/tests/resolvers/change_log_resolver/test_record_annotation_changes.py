@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import contextvars
-from collections.abc import Iterator
 from uuid import UUID
 
 import pytest
@@ -10,11 +9,12 @@ from sqlmodel import Session
 
 from lightly_studio.change_log import recorder
 from lightly_studio.change_log.action_context import ActionContext, ChangeSource
-from lightly_studio.change_log.recorder import Change, ChangeEntityType, ChangeOp, NoRecorder
+from lightly_studio.change_log.recorder import ChangeEntityType, ChangeOp, NoRecorder
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable, AnnotationType
 from lightly_studio.models.annotation.object_detection import ObjectDetectionAnnotationTable
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.resolvers import change_log_resolver
+from tests.change_log.helpers import ListRecorder
 from tests.helpers_resolvers import (
     create_annotation,
     create_annotation_label,
@@ -27,32 +27,8 @@ _MISSING_ID = UUID("00000000-0000-0000-0000-000000000001")
 _UI_CONTEXT = ActionContext(source=ChangeSource.UI, actor_user_id=None)
 
 
-class _ListRecorder:
-    def __init__(self) -> None:
-        self.calls: list[tuple[Session, Change]] = []
-
-    @property
-    def is_recording(self) -> bool:
-        return True
-
-    def record(self, session: Session, change: Change) -> None:
-        self.calls.append((session, change))
-
-    @property
-    def changes(self) -> list[Change]:
-        return [change for _, change in self.calls]
-
-
-@pytest.fixture
-def list_recorder(mocker: MockerFixture) -> Iterator[_ListRecorder]:
-    list_recorder = _ListRecorder()
-    mocker.patch.object(recorder._process_recorder, "recorder", list_recorder)
-    with _UI_CONTEXT.activate():
-        yield list_recorder
-
-
 def test_record_annotation_changes__update(
-    db_session: Session, list_recorder: _ListRecorder
+    db_session: Session, list_recorder: ListRecorder
 ) -> None:
     annotation = _create_box(session=db_session, x=1)
     details = annotation.object_detection_details
@@ -82,7 +58,7 @@ def test_record_annotation_changes__update(
 
 
 def test_record_annotation_changes__update_and_create(
-    db_session: Session, list_recorder: _ListRecorder
+    db_session: Session, list_recorder: ListRecorder
 ) -> None:
     annotation = _create_box(session=db_session, x=1)
     details = annotation.object_detection_details
@@ -102,7 +78,7 @@ def test_record_annotation_changes__update_and_create(
 
 
 def test_record_annotation_changes__create(
-    db_session: Session, list_recorder: _ListRecorder
+    db_session: Session, list_recorder: ListRecorder
 ) -> None:
     annotation = _create_box(session=db_session, x=1)
 
@@ -122,7 +98,7 @@ def test_record_annotation_changes__create(
 
 
 def test_record_annotation_changes__delete(
-    db_session: Session, list_recorder: _ListRecorder, mocker: MockerFixture
+    db_session: Session, list_recorder: ListRecorder, mocker: MockerFixture
 ) -> None:
     # DuckDB cannot delete an annotation and its details row in one transaction.
     annotation = _create_box(session=db_session, x=1)
@@ -147,7 +123,7 @@ def test_record_annotation_changes__delete(
 
 @pytest.mark.postgres_only
 def test_record_annotation_changes__delete_rows(
-    db_session: Session, list_recorder: _ListRecorder
+    db_session: Session, list_recorder: ListRecorder
 ) -> None:
     annotation = _create_box(session=db_session, x=1)
 
@@ -164,7 +140,7 @@ def test_record_annotation_changes__delete_rows(
 
 
 def test_record_annotation_changes__no_change(
-    db_session: Session, list_recorder: _ListRecorder
+    db_session: Session, list_recorder: ListRecorder
 ) -> None:
     annotation = _create_box(session=db_session, x=1)
 
@@ -179,7 +155,7 @@ def test_record_annotation_changes__no_change(
 
 
 def test_record_annotation_changes__block_raises(
-    db_session: Session, list_recorder: _ListRecorder
+    db_session: Session, list_recorder: ListRecorder
 ) -> None:
     annotation = _create_box(session=db_session, x=1)
     details = annotation.object_detection_details
@@ -200,7 +176,7 @@ def test_record_annotation_changes__block_raises(
 
 
 def test_record_annotation_changes__block_commits(
-    db_session: Session, list_recorder: _ListRecorder
+    db_session: Session, list_recorder: ListRecorder
 ) -> None:
     annotation = _create_box(session=db_session, x=1)
     details = annotation.object_detection_details
@@ -222,7 +198,7 @@ def test_record_annotation_changes__block_commits(
 
 def test_record_annotation_changes__nested_blocks(
     db_session: Session,
-    list_recorder: _ListRecorder,  # noqa: ARG001
+    list_recorder: ListRecorder,  # noqa: ARG001
 ) -> None:
     def enter_nested_blocks() -> None:
         with (
@@ -241,7 +217,7 @@ def test_record_annotation_changes__nested_blocks(
 
 def test_record_annotation_changes__annotations_in_two_collections(
     db_session: Session,
-    list_recorder: _ListRecorder,  # noqa: ARG001
+    list_recorder: ListRecorder,  # noqa: ARG001
 ) -> None:
     first = _create_box(session=db_session, x=1)
     second = _create_box(session=db_session, x=1)

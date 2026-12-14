@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -12,8 +14,11 @@ from lightly_studio.models.annotation.annotation_base import (
 )
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
 from lightly_studio.models.annotation.polygon import Polygons
+from lightly_studio.resolvers import change_log_resolver
 from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
 from lightly_studio.services import annotations_service, object_track_service
+
+_UPDATE_GEOMETRY = "annotation.update_geometry"
 
 
 class AnnotationUpdate(BaseModel):
@@ -59,11 +64,16 @@ def update_annotation(session: Session, annotation_update: AnnotationUpdate) -> 
         )
 
     if annotation_update.bounding_box is not None:
-        result = annotations_service.update_annotation_bounding_box(
+        with _record_change(
             session=session,
+            action_type=_UPDATE_GEOMETRY,
             annotation_id=annotation_update.annotation_id,
-            bounding_box=annotation_update.bounding_box,
-        )
+        ):
+            result = annotations_service.update_annotation_bounding_box(
+                session=session,
+                annotation_id=annotation_update.annotation_id,
+                bounding_box=annotation_update.bounding_box,
+            )
     if annotation_update.segmentation_mask is not None:
         result = annotations_service.update_segmentation_mask(
             session=session,
@@ -71,11 +81,16 @@ def update_annotation(session: Session, annotation_update: AnnotationUpdate) -> 
             segmentation_mask=annotation_update.segmentation_mask,
         )
     if annotation_update.polygons is not None:
-        result = annotations_service.update_annotation_polygons(
+        with _record_change(
             session=session,
+            action_type=_UPDATE_GEOMETRY,
             annotation_id=annotation_update.annotation_id,
-            polygons=annotation_update.polygons,
-        )
+        ):
+            result = annotations_service.update_annotation_polygons(
+                session=session,
+                annotation_id=annotation_update.annotation_id,
+                polygons=annotation_update.polygons,
+            )
     if annotation_update.start_time_s is not None and annotation_update.end_time_s is not None:
         result = annotations_service.update_temporal_span(
             session=session,
@@ -112,3 +127,13 @@ def update_annotation(session: Session, annotation_update: AnnotationUpdate) -> 
 def _check_time_span_is_complete(start_time_s: float | None, end_time_s: float | None) -> None:
     if (start_time_s is None) != (end_time_s is None):
         raise ValueError("Both start_time_s and end_time_s must be provided together.")
+
+
+@contextmanager
+def _record_change(session: Session, action_type: str, annotation_id: UUID) -> Iterator[None]:
+    """Reports the change of one annotation to the change log, and commits it."""
+    with change_log_resolver.record_annotation_changes(
+        session=session, action_type=action_type, annotation_ids=[annotation_id]
+    ):
+        yield
+    session.commit()

@@ -8,6 +8,7 @@ import pytest
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.change_log.recorder import ChangeOp
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
     AnnotationType,
@@ -27,6 +28,7 @@ from lightly_studio.services.annotations_service.create_annotation import (
     AnnotationCreateParams,
     create_annotation,
 )
+from tests.change_log.helpers import ListRecorder
 from tests.helpers_resolvers import create_annotation_label, create_collection, create_image
 from tests.services.object_track_service import helpers as track_helpers
 
@@ -541,3 +543,36 @@ def test_create_annotation__cuboid_on_track_interpolates_track(db_session: Sessi
 
     by_tick = track_helpers.cuboids_by_tick(session=db_session, track=track)
     assert track_helpers.px_of(by_tick[ticks[1]][0]) == pytest.approx(5.0)
+
+
+def test_create_annotation__records_create(
+    db_session: Session,
+    collection: CollectionTable,
+    samples: list[ImageTable],
+    annotation_labels: list[AnnotationLabelTable],
+    list_recorder: ListRecorder,
+) -> None:
+    annotation = create_annotation(
+        session=db_session,
+        annotation=AnnotationCreateParams(
+            annotation_label_id=annotation_labels[0].annotation_label_id,
+            annotation_type=AnnotationType.OBJECT_DETECTION,
+            collection_id=collection.collection_id,
+            parent_sample_id=samples[0].sample_id,
+            x=100,
+            y=50,
+            width=200,
+            height=150,
+        ),
+    )
+
+    [change] = list_recorder.changes
+    assert change.action_type == "annotation.create"
+    assert change.collection_id == annotation.annotation_collection_id
+    [entity] = change.entities
+    assert entity.entity_id == annotation.sample_id
+    assert entity.owner_sample_id == samples[0].sample_id
+    assert entity.op == ChangeOp.CREATE
+    assert entity.before is None
+    assert entity.after is not None
+    assert entity.after["x"] == 100
