@@ -7,6 +7,8 @@ import {
     nameTag,
     saveButton,
     createSampling,
+    createTag,
+    addSampleIdsToTagId,
     previewSampling,
     getMetadataInfo,
     readAnnotationLabels,
@@ -224,4 +226,27 @@ it('allows a failed numeric coverage check to be retried', async () => {
     expect(preview()).toBeDisabled();
     await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(preview()).toBeEnabled());
+});
+
+it('saves the exact numeric preview when the new view has missing values', async () => {
+    offerFields();
+    const panel = render(StudioSamplingWizard, props);
+    await openGoals();
+    await waitFor(() => expect(numeric()).toBeEnabled());
+    await fireEvent.click(numeric());
+    await runPreview();
+    readImages.mockResolvedValue({ data: { total_count: 1 } });
+    const view = { ...props.viewParams, filters: { tag_ids: ['other'] } };
+    publishCount(view, 2);
+    await panel.rerender({ ...props, viewParams: view });
+    await screen.findByText(/Some images in this view have no value for confidence/);
+    expect(preview()).toBeDisabled();
+    createTag.mockResolvedValue({ data: { tag_id: 'saved' } });
+    await nameTag('Previewed');
+    await fireEvent.click(saveButton());
+    await screen.findByText('Saved 1 image to Previewed.');
+    expect(addSampleIdsToTagId).toHaveBeenCalledWith(
+        expect.objectContaining({ body: { sample_ids: ['a'] } })
+    );
+    expect(createSampling).not.toHaveBeenCalled();
 });

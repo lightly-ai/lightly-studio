@@ -460,7 +460,7 @@ Choose **Select by a numeric value** to favor images at one end of an indexed nu
 
 ![Selecting images with higher review priority](../_static/sampling_numeric_value.png)
 
-Every image in the filtered view needs a value for the selected numeric field. If some values are missing, choose another field or narrow the view before you preview or save the selection.
+To sample the current view, every image in it needs a value for the selected numeric field. If some values are missing, choose another field or narrow the view. You can still save the images from an existing preview.
 
 ![Numeric sampling with missing confidence values](../_static/sampling_numeric_missing_values.png)
 
