@@ -1,16 +1,23 @@
-import { getAbortSignal } from 'svelte';
+import { getAbortSignal, untrack } from 'svelte';
 import { fromStore } from 'svelte/store';
 import { useSelectionExtension } from './useSelectionExtension/useSelectionExtension';
-import { buildSamplingRequest, useAnnotationCollections } from '$lib/hooks';
+import { buildSamplingRequest, useAnnotationCollections, useTags } from '$lib/hooks';
 import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
 import type { PanelGoal } from '../samplingGoals';
 import { croppableAnnotationSources } from '../croppableAnnotationSources';
+import { useExampleTag } from './ExampleTagField/useExampleTag';
 import { createSamplingPresets } from './createSamplingPresets';
 import { samplingScope } from './samplingScope';
 import { observeSamplingGrid } from './samplingViewCounts';
 
+export type SamplingTagList = Pick<
+    ReturnType<typeof useTags>,
+    'tags' | 'isLoading' | 'error' | 'loadTags'
+>;
+
 export interface PresetSettings {
     retained?: string | null;
+    exampleTagId?: string;
     goal: PanelGoal;
     objectSource?: string;
     minimumDistance: number;
@@ -60,10 +67,16 @@ export function useSamplingRequest(
     const collections = useAnnotationCollections(() => ({ collectionId: collection() }));
     const sources = $derived(croppableAnnotationSources(collections.data));
     const eligible = $derived(hasObjectSource(sources, settings.objectSource));
-    const presetFor = createSamplingPresets();
-    const instances = $derived(
-        presetFor(settings.goal, settings.objectSource, eligible, settings.minimumDistance)
+    const tagList = useTags({ collection_id: untrack(collection), autoLoad: false });
+    const exampleTag = fromStore(
+        useExampleTag(collection, tagList, () =>
+            settings.goal === 'similar' ? settings.exampleTagId : undefined
+        )
     );
+    const examples = $derived(exampleTag.current);
+    const validExampleId = $derived(examples.status === 'ready' ? examples.value : undefined);
+    const presetFor = createSamplingPresets();
+    const instances = $derived(presetFor(settings, eligible, validExampleId));
     const grid = observeSamplingGrid(view);
     const available = $derived(grid.data?.pages[0]?.total_count);
     const scope = $derived(samplingScope(collection(), view()));
@@ -72,7 +85,8 @@ export function useSamplingRequest(
             collection,
             () => scope,
             () => available,
-            settings
+            settings,
+            tagList
         )
     );
     const extension = $derived(stored.current);
@@ -108,6 +122,7 @@ export function useSamplingRequest(
         if (Number.isNaN(edits.count)) edits.count = null;
         if (Number.isNaN(edits.maximum)) edits.maximum = undefined;
         settings.goal = goal;
+        if (goal === 'similar') void tagList.loadTags();
     }
     function editCount(value: number | undefined) {
         edits[countKey] = value;
@@ -118,5 +133,5 @@ export function useSamplingRequest(
         available: kept !== undefined ? capacity : available,
         isError: grid.isError
     }));
-    return () => ({ sources, field, extension, editCount, changeGoal, request, direct });
+    return () => ({ sources, field, extension, examples, editCount, changeGoal, request, direct });
 }

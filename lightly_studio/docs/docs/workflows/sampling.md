@@ -431,7 +431,7 @@ need reusable, configurable, or combined sampling in code.
 
 ### In the GUI
 
-Apply filters on the image grid and open **Sample** in the right sidebar. Under **Goal**, choose **Select a diverse subset** to cover different scenes, **Select typical examples** to favor images that resemble many others, **Find outliers** to favor unusual images, or **Remove near-duplicates** to keep distinct images.
+Apply filters on the image grid and open **Sample** in the right sidebar. Under **Goal**, choose **Select a diverse subset** to cover different scenes, **Select typical examples** to favor images that resemble many others, **Find outliers** to favor unusual images, **Remove near-duplicates** to keep distinct images, or **Find more like my examples** to find images similar to a tagged set.
 For a diverse subset, **Scenes** compares whole-image embeddings. Choose **Annotated objects** to compare crop embeddings and return whole images. This option is available for annotation sources with object detections, segmentation masks, or polygons. Use **All eligible sources** or select one **Annotation source**.
 
 ![Sampling annotated objects across all eligible sources](../_static/annotated_object_sampling.png)
@@ -439,6 +439,10 @@ For a diverse subset, **Scenes** compares whole-image embeddings. Choose **Annot
 Choose **Remove near-duplicates** to keep images that are at least the **Minimum Distance** apart in embedding space. The distance starts at `0.2`. Leave **Maximum images to keep** blank to use the full filtered view, or enter a total cap. When fewer images meet the distance threshold, Preview and Save report the actual count.
 
 ![Near-duplicate removal in the image sampling panel](../_static/near_duplicate_sampling.png)
+
+Choose **Find more like my examples** and select an **Example tag** from this collection. At least one tagged image must have an embedding from the default model. Studio compares the filtered candidates with the tagged images that have embeddings. Examples can guide the selection from outside the current view. An example in the view can also be selected. To keep an example that matches the current filters, include it in the tag you select under **Extend an existing selection**.
+
+![Selecting images similar to a tagged example set](../_static/sampling_similar_examples.png)
 
 For goals that request an exact count, choose the **Number of images**. To keep images from an existing tag and add more, check **Extend an existing selection** and select the tag. Every image in the tag must match the current filters. **Additional images** controls how many more to select. For example, keeping two images and requesting three more can produce a tag of five.
 
