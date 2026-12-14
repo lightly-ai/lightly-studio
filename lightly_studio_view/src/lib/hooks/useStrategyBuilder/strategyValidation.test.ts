@@ -8,6 +8,13 @@ const defaultDiversity: StrategyInstance = {
     isExpanded: true
 };
 
+const defaultSubpartDiversity: StrategyInstance = {
+    id: '1',
+    type: 'subpart_diversity',
+    params: { annotation_source_id: 'src-1', strength: 1 },
+    isExpanded: true
+};
+
 const defaultDeduplication: StrategyInstance = {
     id: '1',
     type: 'deduplication',
@@ -64,6 +71,7 @@ describe('isStrategyInstanceValid', () => {
     describe('strength validation', () => {
         it.each([
             defaultDiversity,
+            defaultSubpartDiversity,
             defaultTypicality,
             defaultClassBalancing,
             defaultSimilarity,
@@ -78,6 +86,7 @@ describe('isStrategyInstanceValid', () => {
 
         it.each([
             defaultDiversity,
+            defaultSubpartDiversity,
             defaultClassBalancing,
             defaultMetadataBalancing,
             defaultDeduplication
