@@ -80,8 +80,15 @@ it('previews and saves with the same similarity computation, independently of se
         { tag_id: 'keepers', name: 'Keepers' },
         { tag_id: 'other', name: 'Other' }
     ]);
+    const otherMembers = Promise.withResolvers<{ data: PreselectionCounts }>();
+    countSamplingPreselection.mockReturnValueOnce(otherMembers.promise);
     await chooseTag('Example tag', 'Other');
+    await screen.findByText('Loading example images…');
     expect(screen.queryByText('Save all 4 previewed images.')).toBeNull();
+    expect(preview()).toBeDisabled();
+    otherMembers.resolve({ data: { retained: 0, outside_filter: 0, available: 4 } });
+    await screen.findByText('Choose an example tag that contains images.');
+    expect(preview()).toBeDisabled();
 });
 
 it('shows tag list loading, retry, and an empty collection separately', async () => {
@@ -141,7 +148,7 @@ it('discards an in-flight preview when the selected example tag disappears', asy
     await screen.findByText('This example tag is unavailable. Choose another tag.');
     await waitFor(() => expect(previewSampling.mock.lastCall![0].signal.aborted).toBe(true));
     pending.resolve({ data: ['stale'] });
-    await pending.promise;
+    await waitFor(() => expect(props.client.isMutating()).toBe(0));
     expect(preview()).toBeDisabled();
     expect(setAllSelectedSampleIds).not.toHaveBeenCalled();
 });
