@@ -608,7 +608,7 @@ describe('SamplingCombinationDialog', () => {
         );
         await first.unmount();
         pageMock.params.collection_id = 'next-collection';
-        vi.mocked(getMetadataInfo).mockImplementationOnce(() => new Promise(() => {}));
+        vi.mocked(getMetadataInfo).mockImplementationOnce(() => new Promise<never>(() => {}));
         render(SamplingCombinationDialog);
         await openMenu();
         expect(await screen.findByTestId('add-strategy-metadata_weighting')).toHaveAttribute(
