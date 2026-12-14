@@ -1,3 +1,4 @@
+import { QueryClient, type QueryStatus } from '@tanstack/svelte-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { readable, writable, type Writable } from 'svelte/store';
 import type { MetadataInfoView } from '$lib/api/lightly_studio_local';
@@ -65,10 +66,13 @@ vi.mock('$lib/hooks/useGlobalStorage', () => ({
     })
 }));
 
+let classesStatus: QueryStatus;
 let annotationLabelsData: { annotation_label_name: string }[] = [];
 
 vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
     useAnnotationLabels: () => ({
+        status: classesStatus,
+        isError: classesStatus === 'error',
         data: annotationLabelsData
     })
 }));
@@ -99,12 +103,16 @@ vi.mock(
     })
 );
 
-function setMetadataFields(fields: MetadataInfoView[]) {
-    vi.mocked(getMetadataInfo).mockResolvedValue({
+function metadataResponse(fields: MetadataInfoView[]) {
+    return {
         data: fields,
         request: new Request('http://localhost'),
         response: new Response()
-    });
+    };
+}
+
+function setMetadataFields(fields: MetadataInfoView[]) {
+    vi.mocked(getMetadataInfo).mockResolvedValue(metadataResponse(fields));
 }
 
 const submitMock = vi.fn();
@@ -133,6 +141,7 @@ describe('SamplingCombinationDialog', () => {
         isSubmittingStore = writable(false);
         loadingMessageStore = writable('');
         tagsStore = writable([{ tag_id: 'tag-1', name: 'Query Tag' }]);
+        classesStatus = 'success';
         annotationLabelsData = [];
         annotationCollectionsData = [];
         categoricalMetadataData = undefined;
@@ -583,41 +592,76 @@ describe('SamplingCombinationDialog', () => {
         );
     });
 
-    it('disables metadata weighting when only non-numeric metadata fields are present', async () => {
-        setMetadataFields([{ name: 'label', type: 'string' }]);
-
+    it('enables categorical balancing after loading a collection with only categorical fields', async () => {
+        setMetadataFields([{ name: 'weather', type: 'string' }]);
         render(SamplingCombinationDialog);
-
         await fireEvent.keyDown(screen.getByTestId('add-strategy-button'), { key: 'Enter' });
-
-        expect(await screen.findByTestId('add-strategy-metadata_weighting')).toHaveAttribute(
-            'data-disabled'
-        );
-    });
-
-    it('does not offer numeric fields from another collection while its fields load', async () => {
-        setMetadataFields([{ name: 'confidence', type: 'float' }]);
-        const first = render(SamplingCombinationDialog);
-        const openMenu = () =>
-            fireEvent.keyDown(screen.getByTestId('add-strategy-button'), { key: 'Enter' });
-        await openMenu();
         await waitFor(() =>
-            expect(screen.getByTestId('add-strategy-metadata_weighting')).not.toHaveAttribute(
+            expect(screen.getByTestId('add-strategy-metadata_balancing')).not.toHaveAttribute(
                 'data-disabled'
             )
         );
-        await first.unmount();
-        pageMock.params.collection_id = 'next-collection';
-        vi.mocked(getMetadataInfo).mockImplementationOnce(() => new Promise<never>(() => {}));
-        render(SamplingCombinationDialog);
-        await openMenu();
-        expect(await screen.findByTestId('add-strategy-metadata_weighting')).toHaveAttribute(
-            'data-disabled'
-        );
-        expect(getMetadataInfo).toHaveBeenLastCalledWith(
-            expect.objectContaining({ path: { collection_id: 'next-collection' } })
+        expect(screen.getByTestId('add-strategy-metadata_weighting')).toHaveAccessibleDescription(
+            /No numeric metadata fields found/
         );
     });
+
+    it('offers only the next collection’s fields after switching collections', async () => {
+        const client = new QueryClient();
+        setMetadataFields([{ name: 'confidence', type: 'float' }]);
+        const first = render(SamplingCombinationDialog, { client });
+        const openMenu = () =>
+            fireEvent.keyDown(screen.getByTestId('add-strategy-button'), { key: 'Enter' });
+        const weighting = () => screen.getByTestId('add-strategy-metadata_weighting');
+        await openMenu();
+        await waitFor(() => expect(weighting()).not.toHaveAttribute('data-disabled'));
+        await first.unmount();
+
+        pageMock.params.collection_id = 'next-collection';
+        const pending = Promise.withResolvers<ReturnType<typeof metadataResponse>>();
+        vi.mocked(getMetadataInfo).mockReturnValueOnce(pending.promise);
+        render(SamplingCombinationDialog, { client });
+        await openMenu();
+        expect(weighting()).toHaveAttribute('data-disabled');
+        expect(weighting()).toHaveAccessibleDescription(/Loading metadata fields/);
+        pending.resolve(metadataResponse([{ name: 'sharpness', type: 'float' }]));
+        await waitFor(() => expect(weighting()).not.toHaveAttribute('data-disabled'));
+        await fireEvent.pointerUp(weighting());
+        await fireEvent.keyDown(screen.getByTestId('strategy-metadata-key-input'), {
+            key: 'Enter'
+        });
+        expect(await screen.findByRole('option', { name: 'sharpness' })).toBeVisible();
+        expect(screen.queryByRole('option', { name: 'confidence' })).toBeNull();
+    });
+
+    it('explains why field-based strategies are unavailable after a metadata request fails', async () => {
+        vi.mocked(getMetadataInfo).mockRejectedValueOnce(new Error('offline'));
+        render(SamplingCombinationDialog);
+        await fireEvent.keyDown(screen.getByTestId('add-strategy-button'), { key: 'Enter' });
+        await waitFor(() =>
+            expect(
+                screen.getByTestId('add-strategy-metadata_weighting')
+            ).toHaveAccessibleDescription(/Could not load metadata fields/)
+        );
+        expect(screen.getByTestId('add-strategy-metadata_balancing')).toHaveAccessibleDescription(
+            /Could not load metadata fields/
+        );
+    });
+
+    it.each([
+        ['pending', 'Loading annotation classes'],
+        ['error', 'Could not load annotation classes']
+    ] as const)(
+        'explains why class balancing is unavailable when the classes request is %s',
+        async (status, reason) => {
+            classesStatus = status;
+            render(SamplingCombinationDialog);
+            await fireEvent.keyDown(screen.getByTestId('add-strategy-button'), { key: 'Enter' });
+            const option = await screen.findByTestId('add-strategy-class_balancing');
+            expect(option).toHaveAttribute('data-disabled');
+            expect(option).toHaveAccessibleDescription(expect.stringContaining(reason));
+        }
+    );
 
     it('renders the metadata key selector when numeric fields are available and metadata weighting is added', async () => {
         setMetadataFields([
