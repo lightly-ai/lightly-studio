@@ -8,26 +8,54 @@ drawing.
 PR #3899 fixed the two triggers found in STU-257. Both came from flaws in the design, and the next
 trigger will lose data again unless we fix the flaws.
 
+A mask exists in three copies. The rest of this doc writes these terms in italics:
+
+- **Stored mask:** in the database. Each save overwrites it whole.
+- **Cached mask:** the RLE in the query cache, which one TanStack query fills with the sample's
+  annotations. After a save, the code invalidates the query, and a reload replaces the cached
+  mask. Window focus and reconnect also reload it.
+- **Tool copy:** the _cached mask_, decoded by the brush. It is decoded again on each reload and
+  lost when the tool unmounts. The eraser and SLIC keep their own.
+
 Today a brush stroke works like this:
 
-1. The brush layer copies the selected mask from the query cache.
-2. On pointer down it draws that copy on a canvas and paints the stroke on top.
-3. On pointer up it saves the other masks with the overlap cut out, then the whole canvas as the
-   new mask. The server overwrites the stored masks.
+1. On pointer down, the brush draws its _tool copy_ on a canvas and paints the stroke on top.
+2. On pointer up, it saves the other masks with the overlap cut out, then the whole canvas as the
+   new mask. The canvas also becomes the new _tool copy_.
+3. After the save, it adds an undo entry with the _cached masks_, and reloads.
 
-The flaws:
+The three copies match only when nothing is in flight. Three gaps let them drift apart:
 
-1. **Each tool owns a copy of the mask.** Brush, eraser and SLIC each take one from the query
-   cache, and nothing checks that it is current. A stale copy, saved whole, overwrites good data
-   (STU-370).
-2. **Saves and reloads arrive in any order.** Each stroke saves on its own, so an add and a later
-   erase can reach the server in reverse order. A late reload can also replace newer local state:
-   stroke 1's reload arrives after stroke 2 ends but before it is saved; stroke 3 starts from
-   stroke 1's mask, and its save drops stroke 2 (STU-261).
-3. **A quick second stroke creates a second mask,** because the first stroke's create hasn't
-   returned and nothing is selected yet (STU-261).
-4. **The other masks are trimmed before the stroke is saved.** If the save fails, the trimmed
+- **Save to reload.** The _stored mask_ has the stroke; the _cached mask_ doesn't. A _tool copy_ or
+  undo entry taken in this gap is stale.
+- **Reload sent to reload arrived.** A reload sent before a save returns a _cached mask_ without
+  it, and when it arrives it still replaces the _tool copy_.
+- **Stroke to stroke.** The next stroke starts at once, so the saves and creates of quick strokes
+  overlap.
+
+Races through these gaps:
+
+1. **Each tool has its own _tool copy_** (save to reload), and nothing checks that it is current.
+   For example: the user draws stroke 1, then switches to the eraser before the reload arrives.
+   The eraser's _tool copy_ lacks stroke 1, and its first stroke saves it whole over the _stored
+   mask_, so stroke 1 is lost (STU-370).
+2. **Saves and reloads arrive in any order** (all three). Each stroke saves on its own, so an add
+   and a later erase can reach the server in reverse order. A late reload can also replace a newer
+   _tool copy_: stroke 1's reload arrives after stroke 2 ends but before it is saved; stroke 3
+   starts from stroke 1's mask, and its save drops stroke 2 (STU-261).
+3. **A quick second stroke creates a second mask** (stroke to stroke), because the first stroke's
+   create hasn't returned and nothing is selected yet (STU-261).
+4. **Undo stores the _cached masks_** (save to reload). If the cache was stale, undoing
+   stroke 2 also removes stroke 1. The entry is added after the save, so quick strokes can add
+   their entries out of order.
+
+Failures part-way, whatever the timing:
+
+5. **The other masks are trimmed before the stroke is saved.** If the save fails, the trimmed
    pixels are gone from every mask.
+6. **Undo has the same order.** It restores the target before the trimmed masks, so a failure
+   part-way loses pixels. Also, the brush and the eraser add the undo entry even when the save
+   failed.
 
 ## Goals
 
@@ -36,6 +64,7 @@ The flaws:
   unmounts in this tab.
 - A quick second stroke edits the mask the first one created.
 - A failed save leaves an overlap, never a lost pixel.
+- Undo puts back exactly what the stroke changed.
 
 **Scope:** strokes from brush, eraser and SLIC, and their undo. Frontend only.
 
@@ -70,7 +99,7 @@ The flaws:
 ## Approaches
 
 - **A. A queue that owns the masks.** It applies each stroke to its own copy of the masks at once
-  and sends the results in order. Fixes flaws 1–4 for one tab, with no backend change.
+  and sends the results in order. Fixes flaws 1–6 for one tab, with no backend change.
 - **B. A queue that only orders requests.** Smaller, but tools still build on the cache, so
   stroke 3 in the example above still starts from a stale mask. Flaw 1 stays.
 - **C. The server applies strokes** (the previous version of this design). Safe across tabs, but
@@ -216,7 +245,7 @@ the queue, and exact PR boundaries.
 ## Follow-ups
 
 - **A guard on the server against stale saves.** The browser sends a hash of the mask it expects
-  to replace; the server rejects the save if the stored mask differs. A stale save from another
+  to replace; the server rejects the save if the _stored mask_ differs. A stale save from another
   tab, or from a bug we haven't found, then fails loudly instead of losing pixels. A small backend
   change, with no pixel logic on the server.
 - **A stroke controller** that replaces the shared `isDrawing` flag (STU-371).
