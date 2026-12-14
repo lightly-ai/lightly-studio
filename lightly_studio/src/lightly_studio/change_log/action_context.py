@@ -14,12 +14,9 @@ from collections.abc import Iterator
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from enum import Enum
-from typing import TYPE_CHECKING
 from uuid import UUID
 
-if TYPE_CHECKING:
-    # The recorder module reads the context, so import it only for type checks.
-    from lightly_studio.change_log.recorder import ChangeRecorder
+from lightly_studio.change_log.recorder import ChangeRecorder
 
 
 class ChangeSource(str, Enum):

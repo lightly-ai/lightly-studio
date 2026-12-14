@@ -3,21 +3,13 @@
 A write runs in a block of the recorder. The recorder of a deployment that keeps a change log
 compares the entities before and after the block, and keeps each change in its own tables. OSS
 keeps no change log: its default recorder runs the block and does nothing else.
-
-A deployment replaces `Replaceable.get_recorder`. Each request puts that recorder in its action
-context, and a write gets it from there with `get_recorder`. An operator run and a job copy the
-context of the request that starts them, so they use the same recorder.
-
-A process with its own entry point, for example a worker, sets an action context with its
-recorder. A script that connects to the database with `lightly_studio.connect()` does not reach
-the recorder of a deployment. Its writes go through the recorder after the SDK sends them over
-HTTP.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator, Sequence
-from contextlib import AbstractContextManager, contextmanager
+import contextlib
+from collections.abc import Collection, Iterable, Iterator
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from typing import Protocol
 from uuid import UUID
@@ -25,7 +17,7 @@ from uuid import UUID
 from sqlmodel import Session
 from typing_extensions import override  # typing.override needs Python 3.12.
 
-from lightly_studio.change_log import action_context
+from lightly_studio.change_log.action_type import AnnotationAction
 
 
 @dataclass
@@ -49,7 +41,10 @@ class ChangeRecorder(Protocol):
     """Keeps the changes that writes make."""
 
     def track_annotations(
-        self, session: Session, action_type: str, annotation_ids: Sequence[UUID]
+        self,
+        session: Session,
+        action_type: AnnotationAction,
+        annotation_ids: Collection[UUID],
     ) -> AbstractContextManager[CreatedAnnotations]:
         """Keeps the changes that the block makes to annotations, as one action of a user.
 
@@ -60,8 +55,8 @@ class ChangeRecorder(Protocol):
 
         Args:
             session: The session of the write.
-            action_type: The kind of action, for example `annotation.update_geometry`.
-            annotation_ids: The annotations that the block may update or delete.
+            action_type: The kind of action.
+            annotation_ids: The annotations that the block may update or delete, in no order.
         """
 
 
@@ -69,18 +64,12 @@ class NoRecorder(ChangeRecorder):
     """The recorder of OSS. It keeps no changes."""
 
     @override
-    @contextmanager
+    @contextlib.contextmanager
     def track_annotations(
-        self, session: Session, action_type: str, annotation_ids: Sequence[UUID]
+        self,
+        session: Session,
+        action_type: AnnotationAction,
+        annotation_ids: Collection[UUID],
     ) -> Iterator[CreatedAnnotations]:
         """Runs the block and keeps nothing."""
         yield CreatedAnnotations()
-
-
-def get_recorder() -> ChangeRecorder:
-    """Returns the recorder of the current action.
-
-    Raises:
-        RuntimeError: If no entry point set the action context.
-    """
-    return action_context.current_action_context().recorder
