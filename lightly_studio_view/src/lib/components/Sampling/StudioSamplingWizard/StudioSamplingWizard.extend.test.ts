@@ -272,6 +272,34 @@ it('can retry loading the selection tags', async () => {
     expect(preview()).toBeDisabled();
 });
 
+it('drops the previous tag minimum while checking a different tag', async () => {
+    publishCount(props.viewParams, 8);
+    countSamplingPreselection.mockResolvedValueOnce({
+        data: { available: 3, outside_filter: 0, retained: 5 }
+    });
+    await extend();
+    await screen.findByText('5 images kept.');
+    await fireEvent.click(screen.getByRole('button', { name: /Change goal/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Remove near-duplicates/ }));
+    const cap = screen.getByRole('spinbutton', { name: 'Maximum images to keep' });
+    await fireEvent.input(cap, { target: { value: '3' } });
+    expect(cap).toHaveAttribute('aria-invalid', 'true');
+    const pending = Promise.withResolvers<{ data: PreselectionCounts }>();
+    countSamplingPreselection.mockReturnValueOnce(pending.promise);
+    await fireEvent.keyDown(screen.getByRole('button', { name: 'Selection to extend' }), {
+        key: 'Enter'
+    });
+    await fireEvent.pointerUp(await screen.findByRole('option', { name: 'Reviewed' }));
+    await screen.findByText('Checking selected samples…');
+    expect(cap).toHaveAttribute('min', '1');
+    expect(cap).not.toHaveAttribute('aria-invalid', 'true');
+    expect(preview()).toBeDisabled();
+    pending.resolve({ data: { available: 6, outside_filter: 0, retained: 2 } });
+    await screen.findByText('2 images kept.');
+    expect(cap).toHaveAttribute('min', '2');
+    expect(preview()).toBeEnabled();
+});
+
 it('refreshes a stale retained count and recalculates the additions before retry', async () => {
     countSamplingPreselection.mockResolvedValueOnce({
         data: { available: 2, outside_filter: 0, retained: 2 }
