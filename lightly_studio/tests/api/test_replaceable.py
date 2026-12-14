@@ -14,7 +14,6 @@ from lightly_studio.api.dependencies import authorization, identity
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.dependencies.identity import Identity, IdentityDep, Role
 from lightly_studio.api.replaceable import NOT_REPLACEABLE, Replaceable
-from lightly_studio.change_log.recorder import NoRecorder
 from lightly_studio.errors import ForbiddenError
 from lightly_studio.jobs import job_runner
 
@@ -36,14 +35,12 @@ class TestReplaceable:
 
     def test_fields(self) -> None:
         defaults = {field.name: field.default for field in dataclasses.fields(Replaceable)}
-        recorder_default = defaults.pop("recorder")
 
         assert defaults == {
             "get_identity": identity.get_identity,
             "get_policy": authorization.get_policy,
             "get_job_runner": job_runner.get_job_runner,
         }
-        assert isinstance(recorder_default, NoRecorder)
 
 
 def test_not_replaceable() -> None:

@@ -5,15 +5,12 @@ from __future__ import annotations
 from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
-from pytest_mock import MockerFixture
 
 from lightly_studio.api import app as app_module
 from lightly_studio.api.dependencies import identity
 from lightly_studio.api.dependencies.identity import Identity, IdentityDep, Role
 from lightly_studio.api.replaceable import Replaceable
 from lightly_studio.api.routes.api.status import HTTP_STATUS_OK
-from lightly_studio.change_log import recorder
-from lightly_studio.change_log.recorder import NoRecorder
 
 _ADA = Identity(email="ada@example.com", role=Role.VIEWER, user_id=None)
 
@@ -61,25 +58,6 @@ def test_create_app__replace_with_default() -> None:
     app = app_module.create_app(replace=Replaceable(get_identity=identity.get_identity))
 
     assert app.dependency_overrides == {}
-
-
-def test_create_app__replace_sets_recorder(mocker: MockerFixture) -> None:
-    mocker.patch.object(recorder._process_recorder, "recorder", NoRecorder())
-    replacement = NoRecorder()
-
-    app = app_module.create_app(replace=Replaceable(recorder=replacement))
-
-    assert recorder.get_recorder() is replacement
-    assert app.dependency_overrides == {}
-
-
-def test_create_app__no_replace_keeps_recorder(mocker: MockerFixture) -> None:
-    deployment_recorder = NoRecorder()
-    mocker.patch.object(recorder._process_recorder, "recorder", deployment_recorder)
-
-    app_module.create_app()
-
-    assert recorder.get_recorder() is deployment_recorder
 
 
 def test_create_app__replace_per_app() -> None:

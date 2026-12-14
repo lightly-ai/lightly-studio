@@ -58,7 +58,6 @@ from lightly_studio.api.routes.api.exceptions import (
     register_exception_handlers,
 )
 from lightly_studio.api.routes.api.v1.router import v1_router
-from lightly_studio.change_log import recorder
 from lightly_studio.database import db_manager
 from lightly_studio.dataset.env import (
     LIGHTLY_STUDIO_DEBUG,
@@ -112,15 +111,13 @@ def create_app(
     Args:
         routers: Extra routers. They are served under `/api`, before the webapp catch-all.
         replace: The replaceable dependencies. Each field that is not its default replaces
-            the default in every route of this app. Its `recorder` becomes the change log
-            recorder of the process. `None` keeps all defaults and the recorder.
+            the default in every route of this app. `None` keeps all defaults.
         actions: Extra action enums, for example of another deployment. `GET /api/capabilities`
             lists their allowed members after the ones of `Action`.
     """
     app = FastAPI(lifespan=lifespan)
     if replace is not None:
         _set_replacements(app=app, replace=replace)
-        recorder.set_recorder(recorder=replace.recorder)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -187,9 +184,6 @@ def use_route_names_as_operation_ids(app: FastAPI) -> None:
 def _set_replacements(app: FastAPI, replace: Replaceable) -> None:
     """Make FastAPI call each replacement instead of its default."""
     for field in dataclasses.fields(Replaceable):
-        # The recorder is not a route dependency, see `Replaceable`.
-        if field.name == "recorder":
-            continue
         default = getattr(Replaceable, field.name)
         replacement = getattr(replace, field.name)
         if replacement is not default:
