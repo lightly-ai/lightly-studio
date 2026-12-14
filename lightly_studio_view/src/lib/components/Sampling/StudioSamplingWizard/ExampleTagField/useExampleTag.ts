@@ -1,4 +1,4 @@
-import { useExampleImages } from './useExampleImages';
+import { useExampleImages } from '../useExampleImages';
 import { derived, fromStore, toStore, type Readable } from 'svelte/store';
 import type { SamplingTagList } from '../useSamplingRequest.svelte';
 
@@ -28,7 +28,10 @@ export function useExampleTag(
     const tagId = fromStore(
         derived([selection, listStatus], ([{ value }, status]) => (status ? undefined : value))
     );
-    const images = useExampleImages(collection, () => (tagId.current ? [tagId.current] : []));
+    const images = useExampleImages({
+        collection,
+        getIds: () => (tagId.current ? [tagId.current] : [])
+    });
     const imageStatus = toStore(() => images.status);
     return derived(
         [selection, listStatus, imageStatus],

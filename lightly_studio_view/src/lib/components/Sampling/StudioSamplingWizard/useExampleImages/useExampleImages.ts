@@ -4,7 +4,20 @@ import {
     hasEmbeddingsOptions
 } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
 
-export function useExampleImages(collection: () => string, getIds: () => string[]) {
+interface UseExampleImagesParams {
+    collection: () => string;
+    getIds: () => string[];
+}
+
+interface UseExampleImagesReturn {
+    readonly status: 'idle' | 'images-error' | 'loading-images' | 'empty' | 'unembedded' | 'ready';
+    retry: () => Promise<void>;
+}
+
+export function useExampleImages({
+    collection,
+    getIds
+}: UseExampleImagesParams): UseExampleImagesReturn {
     const model = createQuery(() => ({
         ...hasEmbeddingsOptions({ path: { collection_id: collection() } }),
         enabled: getIds().length > 0
@@ -37,6 +50,8 @@ export function useExampleImages(collection: () => string, getIds: () => string[
                 return 'unembedded';
             return 'ready';
         },
-        retry: () => Promise.all([model.refetch(), ...members.map((query) => query.refetch())])
+        async retry() {
+            await Promise.all([model.refetch(), ...members.map((query) => query.refetch())]);
+        }
     };
 }
