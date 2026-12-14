@@ -59,7 +59,13 @@
                 <p role="alert">Could not load example tags.</p>
                 <Button variant="outline" onclick={loadTags}>Retry</Button>
             {/if}
-            <StrategyEditor {collectionId} {builder} tags={$tags} />
+            <StrategyEditor
+                {collectionId}
+                {builder}
+                tags={$tags}
+                isVideoCollection={false}
+                isSequenceCollection={false}
+            />
         </div>
         {#if problem}<p role="status" class="text-sm text-muted-foreground">{problem}</p>{/if}
         <Dialog.Footer>
