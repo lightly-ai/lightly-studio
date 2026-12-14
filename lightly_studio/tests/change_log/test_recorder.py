@@ -31,7 +31,6 @@ _CHANGE = Change(
         )
     ],
 )
-_UI_CONTEXT = ActionContext(source=ChangeSource.UI, actor_user_id=None)
 
 
 class _ListRecorder:
@@ -58,22 +57,12 @@ class TestNoRecorder:
         assert session.mock_calls == []
 
 
-def test_set_recorder(mocker: MockerFixture) -> None:
-    # Restores the recorder of the process after the test.
-    mocker.patch.object(recorder._process_recorder, "recorder", NoRecorder())
-    list_recorder = _ListRecorder()
-    session = mocker.MagicMock(spec=Session)
-
-    recorder.set_recorder(recorder=list_recorder)
-    with _UI_CONTEXT.activate():
-        recorder.get_recorder().record(session=session, change=_CHANGE)
-
-    assert list_recorder.calls == [(session, _CHANGE)]
-
-
 def test_get_recorder() -> None:
-    with _UI_CONTEXT.activate():
-        assert isinstance(recorder.get_recorder(), NoRecorder)
+    list_recorder = _ListRecorder()
+    context = ActionContext(source=ChangeSource.UI, actor_user_id=None, recorder=list_recorder)
+
+    with context.activate():
+        assert recorder.get_recorder() is list_recorder
 
 
 def test_get_recorder__raises_without_context() -> None:

@@ -298,9 +298,9 @@ def test_execute_operator__runs_with_the_operator_source(
 
     assert response.status_code == HTTP_STATUS_OK
     # The local user has no user ID.
-    assert operator.captured_action_context == ActionContext(
-        source=ChangeSource.OPERATOR, actor_user_id=None
-    )
+    assert operator.captured_action_context is not None
+    assert operator.captured_action_context.source == ChangeSource.OPERATOR
+    assert operator.captured_action_context.actor_user_id is None
 
 
 def _get_operator_id_by_name(registry: OperatorRegistry, target_name: str) -> str:
