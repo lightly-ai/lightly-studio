@@ -331,7 +331,7 @@ def test_recompute_evaluation_run__semantic_segmentation_skips_empty_samples(
     # Image A has a mask covering the whole image in GT and prediction. Image B is covered
     # by both sources but has no annotations.
     root = helpers.create_dataset_with_annotations(
-        db_session,
+        db_session=db_session,
         annotation_type=AnnotationType.SEGMENTATION_MASK,
         annotation_data={
             "x": 0,

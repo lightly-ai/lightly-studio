@@ -697,8 +697,8 @@ def test_segmentation_evaluation(
     assert metric.value == pytest.approx(1.0)
 
 
+@pytest.mark.usefixtures("patch_collection")
 def test_segmentation_evaluation__skips_samples_with_nothing_to_score(
-    patch_collection: None,  # noqa: ARG001
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
