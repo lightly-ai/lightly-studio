@@ -36,7 +36,8 @@ vi.mock('$lib/hooks', async () => {
         useDeleteAnnotation: () => ({ deleteAnnotation: mocks.deleteAnnotation }),
         useGlobalStorage: () => ({
             addReversibleAction: mocks.addReversibleAction,
-            getHistoryGeneration: useReversibleActions().getHistoryGeneration
+            getHistoryGeneration: useReversibleActions().getHistoryGeneration,
+            reversibleActions: useReversibleActions().reversibleActions
         })
     };
 });
@@ -228,6 +229,35 @@ describe('useSaveAnnotationPreviews', () => {
 
         expect(mocks.deleteAnnotation).toHaveBeenCalledTimes(2);
         expect(restoreDeletedPolygons).not.toHaveBeenCalled();
+    });
+
+    it('undoes an edit made during the save before the save', async () => {
+        const history = useReversibleActions();
+        history.clearReversibleActions();
+        mocks.addReversibleAction.mockImplementationOnce(history.addReversibleAction);
+        let resolveCreate: (annotation: object) => void = () => {};
+        mocks.createAnnotation.mockReturnValue(
+            new Promise((resolve) => {
+                resolveCreate = resolve;
+            })
+        );
+        const pendingSave = save(vi.fn());
+        await vi.waitFor(() => expect(mocks.createAnnotation).toHaveBeenCalled());
+        const revertClassChange = vi.fn();
+        history.addReversibleAction({
+            id: 'class-change',
+            description: 'Change class',
+            execute: revertClassChange,
+            timestamp: new Date(),
+            groupId: 'annotation-update'
+        });
+        resolveCreate({ sample_id: 'mask-1', annotation_type: 'segmentation_mask' });
+        await pendingSave;
+
+        await history.undo();
+
+        expect(revertClassChange).toHaveBeenCalledOnce();
+        expect(mocks.deleteAnnotation).not.toHaveBeenCalled();
     });
 
     it('keeps an undo entry for the annotations saved before a create fails', async () => {

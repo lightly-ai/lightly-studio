@@ -55,10 +55,18 @@ async function applyHistory(callback: ReversibleActionCallback) {
     }
 }
 
-function addReversibleAction(action: ReversibleAction) {
+/**
+ * Adds an edit to the undo stack. Give `undoStackBefore`, the undo stack when the edit started,
+ * for an edit that takes long: the edits added since are newer, so they are undone first.
+ */
+function addReversibleAction(action: ReversibleAction, undoStackBefore?: ReversibleAction[]) {
     addedActionCount++;
     // The edit request may still fail. The mutation hooks call invalidateRedo() when it succeeds.
-    undoStack.update((actions) => [action, ...actions].slice(0, MAX_ENTRIES));
+    undoStack.update((actions) =>
+        undoStackBefore
+            ? insertBelowNewEntries(actions, undoStackBefore, action)
+            : [action, ...actions].slice(0, MAX_ENTRIES)
+    );
 }
 
 async function undo() {

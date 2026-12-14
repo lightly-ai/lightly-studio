@@ -19,7 +19,9 @@ interface CreatedAnnotation {
 
 interface AddAnnotationsCreateToUndoStackParams {
     created: CreatedAnnotation[];
-    addReversibleAction: (action: ReversibleAction) => void;
+    /** The undo stack when the action started. The edits added since stay above the entry. */
+    undoStackBefore: ReversibleAction[];
+    addReversibleAction: (action: ReversibleAction, undoStackBefore: ReversibleAction[]) => void;
     /** Must not refresh: the entry refreshes once for all the annotations. */
     deleteAnnotation: (
         annotationId: string,
@@ -39,6 +41,7 @@ interface AddAnnotationsCreateToUndoStackParams {
 /** Adds one entry that undoes, and redoes, all the annotations that one action created. */
 export const addAnnotationsCreateToUndoStack = ({
     created,
+    undoStackBefore,
     addReversibleAction,
     deleteAnnotation,
     createAnnotation,
@@ -80,12 +83,15 @@ export const addAnnotationsCreateToUndoStack = ({
         }
     };
 
-    addReversibleAction({
-        id: `annotations-create-${created[0]?.annotationId}-${Date.now()}`,
-        description,
-        execute,
-        redo,
-        timestamp: new Date(),
-        groupId: ANNOTATION_CREATE_GROUP_ID
-    });
+    addReversibleAction(
+        {
+            id: `annotations-create-${created[0]?.annotationId}-${Date.now()}`,
+            description,
+            execute,
+            redo,
+            timestamp: new Date(),
+            groupId: ANNOTATION_CREATE_GROUP_ID
+        },
+        undoStackBefore
+    );
 };

@@ -543,6 +543,19 @@ describe('useReversibleActions', () => {
                 ]);
             });
 
+            it('an edit that started earlier goes below the entries added since', () => {
+                const older = createAction('older');
+                const newer = createAction('newer');
+                const slow = createAction('slow');
+                storage.addReversibleAction(older);
+                const undoStackBefore = get(storage.reversibleActions);
+                storage.addReversibleAction(newer);
+
+                storage.addReversibleAction(slow, undoStackBefore);
+
+                expect(get(storage.reversibleActions)).toEqual([newer, slow, older]);
+            });
+
             it('a clear during a redo leaves both stacks empty', async () => {
                 const redone = createAction('redone');
                 storage.addReversibleAction(redone);

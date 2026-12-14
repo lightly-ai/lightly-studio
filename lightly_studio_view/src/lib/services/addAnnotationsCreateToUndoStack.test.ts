@@ -20,6 +20,8 @@ const created = [
     { annotationId: 'a2', annotationType: 'segmentation_mask', input: makeInput(2) }
 ];
 
+const undoStackBefore: ReversibleAction[] = [];
+
 const setup = () => {
     const addReversibleAction = vi.fn();
     const deleteAnnotation = vi.fn().mockResolvedValue(undefined);
@@ -30,6 +32,7 @@ const setup = () => {
     const refetch = vi.fn();
     addAnnotationsCreateToUndoStack({
         created,
+        undoStackBefore,
         addReversibleAction,
         deleteAnnotation,
         createAnnotation,
@@ -46,7 +49,7 @@ describe('addAnnotationsCreateToUndoStack', () => {
     it('adds one redoable entry for all the annotations', () => {
         const { addReversibleAction, action } = setup();
 
-        expect(addReversibleAction).toHaveBeenCalledTimes(1);
+        expect(addReversibleAction.mock.calls).toEqual([[action, undoStackBefore]]);
         expect(action.description).toBe('Smart select');
         expect(action.groupId).toBe('annotation-create');
         expect(action.redo).toBeDefined();
