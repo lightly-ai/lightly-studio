@@ -201,9 +201,12 @@ class TestLocalIngestionTransport:
             components=[("front", McapDataType.VIDEO_FRAME)],
         )
 
-        assert mcap_group_component_definition_resolver.get_named_data_types_by_group_collection_id(
+        created = mcap_group_component_definition_resolver.get_components_by_group_collection_id(
             session=session, group_collection_id=group_collection.collection_id
-        ) == [("front", McapDataType.VIDEO_FRAME)]
+        )
+        assert [(c.name, c.mcap_data_type) for c in created] == [
+            ("front", McapDataType.VIDEO_FRAME)
+        ]
 
     def test_add_mcaps_from_path(self, tmp_path: Path) -> None:
         mcap_helpers.write_mcap(tmp_path / "a.mcap")
