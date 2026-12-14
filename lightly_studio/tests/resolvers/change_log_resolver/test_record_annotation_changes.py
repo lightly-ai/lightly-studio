@@ -8,9 +8,14 @@ import pytest
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
-from lightly_studio.change_log import recorder
 from lightly_studio.change_log.action_context import ActionContext, ChangeSource
-from lightly_studio.change_log.recorder import Change, ChangeEntityType, ChangeOp, NoRecorder
+from lightly_studio.change_log.recorder import (
+    Change,
+    ChangeEntityType,
+    ChangeOp,
+    ChangeRecorder,
+    NoRecorder,
+)
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable, AnnotationType
 from lightly_studio.models.annotation.object_detection import ObjectDetectionAnnotationTable
 from lightly_studio.models.sample import SampleTable
@@ -24,7 +29,6 @@ from tests.helpers_resolvers import (
 
 _ACTION_TYPE = "annotation.update_geometry"
 _MISSING_ID = UUID("00000000-0000-0000-0000-000000000001")
-_UI_CONTEXT = ActionContext(source=ChangeSource.UI, actor_user_id=None)
 
 
 class _ListRecorder:
@@ -44,10 +48,9 @@ class _ListRecorder:
 
 
 @pytest.fixture
-def list_recorder(mocker: MockerFixture) -> Iterator[_ListRecorder]:
+def list_recorder() -> Iterator[_ListRecorder]:
     list_recorder = _ListRecorder()
-    mocker.patch.object(recorder._process_recorder, "recorder", list_recorder)
-    with _UI_CONTEXT.activate():
+    with _ui_context(recorder=list_recorder).activate():
         yield list_recorder
 
 
@@ -266,11 +269,10 @@ def test_record_annotation_changes__not_recording(
     db_session: Session, mocker: MockerFixture
 ) -> None:
     annotation = _create_box(session=db_session, x=1)
-    mocker.patch.object(recorder._process_recorder, "recorder", NoRecorder())
     spy_get = mocker.spy(change_log_resolver, "get_annotation_snapshots")
 
     with (
-        _UI_CONTEXT.activate(),
+        _ui_context(recorder=NoRecorder()).activate(),
         change_log_resolver.record_annotation_changes(
             session=db_session, action_type=_ACTION_TYPE, annotation_ids=[annotation.sample_id]
         ) as created,
@@ -289,6 +291,10 @@ def test_record_annotation_changes__raises_without_context(db_session: Session) 
 
     with pytest.raises(RuntimeError, match="No action context is set"):
         contextvars.Context().run(enter_block)
+
+
+def _ui_context(recorder: ChangeRecorder) -> ActionContext:
+    return ActionContext(source=ChangeSource.UI, actor_user_id=None, recorder=recorder)
 
 
 def _create_box(session: Session, x: int) -> AnnotationBaseTable:
