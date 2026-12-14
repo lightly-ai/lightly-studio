@@ -95,7 +95,7 @@ export function useSamplingRequest(
     const available = $derived(grid.data?.pages[0]?.total_count);
     const scope = $derived(samplingScope(collection(), view()));
     const numericCoverage = useNumericCoverage(view, () =>
-        settings.goal === 'numeric' && scope ? fieldValue : undefined
+        settings.goal === 'numeric' && scope && fieldValue ? [fieldValue] : []
     );
     const stored = fromStore(
         useSelectionExtension(
