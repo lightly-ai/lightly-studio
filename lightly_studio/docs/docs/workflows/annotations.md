@@ -78,7 +78,8 @@ To edit a polygon, select it:
 ### Paint Segmentation Masks
 
 Select the Mask brush (`M`) and paint over the object. Each stroke saves when you release the mouse.
-Set the brush size in the panel at the bottom left, and switch to the eraser (`X`) to remove paint.
+Set the brush size in the panel at the bottom left. To remove paint, click the eraser in that panel,
+or press `X` when the size field is not focused.
 Click `Done` to finish the mask, so that the next stroke starts a new one.
 
 <video autoplay loop muted playsinline controls style="width: 100%;">
