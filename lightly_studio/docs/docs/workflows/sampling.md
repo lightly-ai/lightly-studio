@@ -431,7 +431,7 @@ need reusable, configurable, or combined sampling in code.
 
 ### In the GUI
 
-Apply filters on the image grid and open **Sample** in the right sidebar. Under **Goal**, choose **Select a diverse subset** to cover different scenes, **Select typical examples** to favor images that resemble many others, **Find outliers** to favor unusual images, or **Remove near-duplicates** to keep distinct images.
+Apply filters on the image grid and open **Sample** in the right sidebar. Under **Goal**, choose **Select a diverse subset** to cover different scenes, **Select typical examples** to favor images that resemble many others, **Find outliers** to favor unusual images, **Remove near-duplicates** to keep distinct images, or **Find more like my examples** to find images similar to a tagged set.
 For a diverse subset, **Scenes** compares whole-image embeddings. Choose **Annotated objects** to compare crop embeddings and return whole images. This option is available for annotation sources with object detections, segmentation masks, or polygons. Use **All eligible sources** or select one **Annotation source**.
 
 ![Sampling annotated objects across all eligible sources](../_static/annotated_object_sampling.png)
