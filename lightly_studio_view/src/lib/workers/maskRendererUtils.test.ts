@@ -189,7 +189,7 @@ describe('maskRendererUtils', () => {
         ]);
     });
 
-    it('fills all parts of a polygon in one nonzero path, then strokes it', () => {
+    it('fills and strokes each part as its own evenodd path', () => {
         const ctx = createPolygonContext();
         const strokeColor: [number, number, number, number] = [255, 0, 0, 255];
         const fillColor: [number, number, number, number] = [255, 0, 0, 102];
@@ -217,7 +217,7 @@ describe('maskRendererUtils', () => {
             CLIP_RECT
         );
 
-        expect(ctx.beginPath).toHaveBeenCalledTimes(2);
+        expect(ctx.beginPath).toHaveBeenCalledTimes(3);
         expect(ctx.moveTo.mock.calls).toEqual([
             [0, 0],
             [2, 2]
@@ -229,8 +229,8 @@ describe('maskRendererUtils', () => {
             [6, 6]
         ]);
         expect(ctx.closePath).toHaveBeenCalledTimes(2);
-        expect(ctx.fill).toHaveBeenCalledExactlyOnceWith('nonzero');
-        expect(ctx.stroke).toHaveBeenCalledTimes(1);
+        expect(ctx.fill.mock.calls).toEqual([['evenodd'], ['evenodd']]);
+        expect(ctx.stroke).toHaveBeenCalledTimes(2);
         expect(ctx.lineWidth).toBe(2);
         expect(ctx.fillStyleAtFill).toBe(rgbaFromBytes(fillColor));
         expect(ctx.strokeStyleAtStroke).toBe(rgbaFromBytes(strokeColor));
@@ -239,7 +239,7 @@ describe('maskRendererUtils', () => {
         );
     });
 
-    it('draws parts of opposite winding in the same direction', () => {
+    it('keeps the vertex order of each part', () => {
         const ctx = createPolygonContext();
 
         drawPolygonsOnContext(
@@ -269,7 +269,7 @@ describe('maskRendererUtils', () => {
 
         expect(ctx.moveTo.mock.calls).toEqual([
             [0, 0],
-            [6, 2]
+            [2, 2]
         ]);
     });
 

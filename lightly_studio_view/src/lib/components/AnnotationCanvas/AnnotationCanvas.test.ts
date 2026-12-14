@@ -698,7 +698,7 @@ describe('AnnotationCanvas', () => {
             expect(context?.moveTo).toHaveBeenCalledWith(20, 20);
             expect(context?.lineTo).toHaveBeenCalledWith(100, 20);
             expect(context?.lineTo).toHaveBeenCalledWith(100, 80);
-            expect(context?.fill).toHaveBeenCalledWith('nonzero');
+            expect(context?.fill).toHaveBeenCalledWith('evenodd');
             expect(context?.strokeRect).not.toHaveBeenCalled();
         });
 
@@ -831,7 +831,7 @@ describe('AnnotationCanvas', () => {
             expect(context?.clip).toHaveBeenCalled();
             expect(context?.rect).toHaveBeenCalledWith(0, 0, 4, 4);
             expect(context?.moveTo).toHaveBeenCalledWith(0, 0);
-            expect(context?.fill).toHaveBeenCalledWith('nonzero');
+            expect(context?.fill).toHaveBeenCalledWith('evenodd');
             expect(context?.putImageData.mock.invocationCallOrder[0]).toBeLessThan(
                 context?.fill.mock.invocationCallOrder[0] as number
             );

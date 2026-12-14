@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import type { ComponentProps } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
@@ -198,9 +198,74 @@ describe('SampleAnnotation', () => {
             }
         });
 
-        expect(screen.getByTestId('annotation_polygon')).toHaveAttribute('d', 'M1 2L11 2L11 14Z');
+        expect(screen.getByTestId('annotation_polygon_part')).toHaveAttribute(
+            'd',
+            'M1 2L11 2L11 14Z'
+        );
         expect(screen.queryByTestId('annotation_box')).not.toBeInTheDocument();
         expect(screen.queryByTestId('resize-handle-nw')).not.toBeInTheDocument();
+    });
+
+    it('fills each part as its own evenodd path inside one polygon group', () => {
+        const annotation = {
+            ...createPolygonAnnotation(),
+            polygon_details: {
+                x: 0,
+                y: 0,
+                width: 30,
+                height: 30,
+                polygons: [
+                    [
+                        [1, 2],
+                        [11, 2],
+                        [11, 14]
+                    ],
+                    [
+                        [20, 20],
+                        [30, 20],
+                        [30, 30]
+                    ]
+                ]
+            }
+        } satisfies ComponentProps<typeof SampleAnnotation>['annotation'];
+        render(SampleAnnotation, { props: { ...polygonProps, annotation } });
+
+        const polygon = screen.getByTestId('annotation_polygon');
+        expect(polygon).toHaveAttribute('fill-rule', 'evenodd');
+        const partPaths = within(polygon).getAllByTestId('annotation_polygon_part');
+        expect(partPaths.map((partPath) => partPath.getAttribute('d'))).toEqual([
+            'M1 2L11 2L11 14Z',
+            'M20 20L30 20L30 30Z'
+        ]);
+    });
+
+    it('draws a self-crossing part as one path, so evenodd leaves its center empty', () => {
+        // The pentagram center has winding 2: nonzero fills it, evenodd does not.
+        const annotation = {
+            ...createPolygonAnnotation(),
+            polygon_details: {
+                x: 0,
+                y: 0,
+                width: 4,
+                height: 4,
+                polygons: [
+                    [
+                        [2, 0],
+                        [3.2, 4],
+                        [0, 1.5],
+                        [4, 1.5],
+                        [0.8, 4]
+                    ]
+                ]
+            }
+        } satisfies ComponentProps<typeof SampleAnnotation>['annotation'];
+        render(SampleAnnotation, { props: { ...polygonProps, annotation } });
+
+        expect(screen.getByTestId('annotation_polygon')).toHaveAttribute('fill-rule', 'evenodd');
+        expect(screen.getByTestId('annotation_polygon_part')).toHaveAttribute(
+            'd',
+            'M2 0L3.2 4L0 1.5L4 1.5L0.8 4Z'
+        );
     });
 
     it('draws the polygon when bounding boxes are hidden', () => {
