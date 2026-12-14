@@ -7,21 +7,30 @@ import pytest
 
 from lightly_studio.change_log import action_context
 from lightly_studio.change_log.action_context import ActionContext, ChangeSource
+from lightly_studio.change_log.recorder import NoRecorder
+
+_RECORDER = NoRecorder()
 
 
 class TestActionContext:
     def test_with_source(self) -> None:
         context = ActionContext(
-            source=ChangeSource.UI, actor_user_id=UUID("0b6f3c1e-8f2a-4d4b-9a51-3c2e7d9f1a6b")
+            source=ChangeSource.UI,
+            actor_user_id=UUID("0b6f3c1e-8f2a-4d4b-9a51-3c2e7d9f1a6b"),
+            recorder=_RECORDER,
         )
 
         assert context.with_source(source=ChangeSource.OPERATOR) == ActionContext(
-            source=ChangeSource.OPERATOR, actor_user_id=UUID("0b6f3c1e-8f2a-4d4b-9a51-3c2e7d9f1a6b")
+            source=ChangeSource.OPERATOR,
+            actor_user_id=UUID("0b6f3c1e-8f2a-4d4b-9a51-3c2e7d9f1a6b"),
+            recorder=_RECORDER,
         )
 
     def test_activate(self) -> None:
         context = ActionContext(
-            source=ChangeSource.OPERATOR, actor_user_id=UUID("0b6f3c1e-8f2a-4d4b-9a51-3c2e7d9f1a6b")
+            source=ChangeSource.OPERATOR,
+            actor_user_id=UUID("0b6f3c1e-8f2a-4d4b-9a51-3c2e7d9f1a6b"),
+            recorder=_RECORDER,
         )
 
         def _activate_and_leave() -> None:
@@ -34,7 +43,9 @@ class TestActionContext:
 
     def test_activate__nested(self) -> None:
         outer = ActionContext(
-            source=ChangeSource.UI, actor_user_id=UUID("0b6f3c1e-8f2a-4d4b-9a51-3c2e7d9f1a6b")
+            source=ChangeSource.UI,
+            actor_user_id=UUID("0b6f3c1e-8f2a-4d4b-9a51-3c2e7d9f1a6b"),
+            recorder=_RECORDER,
         )
         inner = outer.with_source(source=ChangeSource.OPERATOR)
 
@@ -48,7 +59,9 @@ class TestActionContext:
 
     def test_activate__restores_after_an_error(self) -> None:
         outer = ActionContext(
-            source=ChangeSource.UI, actor_user_id=UUID("0b6f3c1e-8f2a-4d4b-9a51-3c2e7d9f1a6b")
+            source=ChangeSource.UI,
+            actor_user_id=UUID("0b6f3c1e-8f2a-4d4b-9a51-3c2e7d9f1a6b"),
+            recorder=_RECORDER,
         )
         inner = outer.with_source(source=ChangeSource.OPERATOR)
 
