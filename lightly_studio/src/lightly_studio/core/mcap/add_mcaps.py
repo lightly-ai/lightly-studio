@@ -81,8 +81,9 @@ def index_recordings(  # noqa: PLR0913
 ) -> list[UUID]:
     """Index several recordings into a dataset, one sequence each.
 
-    A recording whose URI is already in the dataset is skipped, including a path that
-    appears twice in `mcap_paths`. A recording that cannot be indexed, e.g. because the
+    A recording whose URI or file name is already in the dataset is skipped. The same
+    path or file name twice in `mcap_paths` is skipped too, so one file on two object
+    storage paths is indexed once. A recording that cannot be indexed, e.g. because the
     file is missing, is not an MCAP file or lacks a topic of a component, is logged with
     the reason and the others are still indexed.
 
@@ -122,14 +123,15 @@ def index_recordings(  # noqa: PLR0913
     )
     report = FileOutcomeReport()
     sequence_sample_ids: list[UUID] = []
-    # The set starts with URIs already in the dataset and grows with URIs seen in this
-    # call, so both already-present and in-run duplicate paths are skipped.
     seen_or_existing_uris = _existing_uris(session=session, dataset_id=target.dataset_id)
+    seen_or_existing_file_names = {_file_name(uri) for uri in seen_or_existing_uris}
     for mcap_path in mcap_paths:
         with report.track(mcap_path):
-            if mcap_path in seen_or_existing_uris:
-                raise AlreadyPresentInputFileError()
-            seen_or_existing_uris.add(mcap_path)
+            _require_new_recording(
+                mcap_path=mcap_path,
+                seen_uris=seen_or_existing_uris,
+                seen_file_names=seen_or_existing_file_names,
+            )
             try:
                 sequence_sample_ids.append(
                     index_recording(
@@ -756,3 +758,32 @@ def _existing_uris(session: Session, dataset_id: UUID) -> set[str]:
     """Return the URIs of recordings already indexed into the dataset."""
     recordings = recording_resolver.get_all_by_dataset_id(session=session, dataset_id=dataset_id)
     return {recording.uri for recording in recordings}
+
+
+def _require_new_recording(mcap_path: str, seen_uris: set[str], seen_file_names: set[str]) -> None:
+    """Record a path that this call will index.
+
+    The sets start with recordings already in the dataset and grow with paths seen in
+    this call. A repeated path or file name is rejected before the file is read.
+
+    Raises:
+        AlreadyPresentInputFileError: If the URI or the file name is already indexed.
+    """
+    file_name = _file_name(mcap_path)
+    if mcap_path in seen_uris:
+        raise AlreadyPresentInputFileError()
+    if file_name in seen_file_names:
+        logger.info(
+            "Skipping '%s': a recording named '%s' is already indexed.",
+            mcap_path,
+            file_name,
+        )
+        raise AlreadyPresentInputFileError()
+    seen_uris.add(mcap_path)
+    seen_file_names.add(file_name)
+
+
+def _file_name(uri: str) -> str:
+    """Return the last path component of a local path or URI."""
+    normalized = uri.replace("\\", "/").rstrip("/")
+    return normalized.rsplit("/", maxsplit=1)[-1]

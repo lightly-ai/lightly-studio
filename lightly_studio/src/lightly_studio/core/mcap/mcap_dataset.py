@@ -235,9 +235,10 @@ class McapDataset:
         Topics are not stored, so `components` is passed on every call. They must be the
         components the dataset was created with.
 
-        A recording that is already indexed is skipped. A recording that cannot be read
-        is reported and the others are still indexed. Files named `*_labeled.mcap` are
-        annotation MCAPs, not recordings, and are not indexed.
+        A recording that is already indexed is skipped, including the same file name
+        stored under another path. A recording that cannot be read is reported and the
+        others are still indexed. Files named `*_labeled.mcap` are annotation MCAPs,
+        not recordings, and are not indexed.
 
         Args:
             path: A folder of `.mcap` files, a single file, or a glob. It can also be a

@@ -730,6 +730,71 @@ def test_index_recordings__skips_already_present(
     assert len(recordings) == 1
 
 
+def test_index_recordings__skips_same_file_name_at_another_path(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    first = tmp_path / "bucket-a" / "recording.mcap"
+    second = tmp_path / "bucket-b" / "recording.mcap"
+    first.parent.mkdir()
+    second.parent.mkdir()
+    helpers.write_mcap(first)
+    helpers.write_mcap(second)
+    dataset = McapDataset.create(components=COMPONENTS, name="perception")
+    first_ids = add_mcaps.index_recordings(
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        mcap_paths=[str(first)],
+        sync_component=POINT_CLOUD_COMPONENT,
+        components=COMPONENTS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
+    )
+
+    second_ids = add_mcaps.index_recordings(
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        mcap_paths=[str(second), f"s3://other-bucket/runs/{second.name}"],
+        sync_component=POINT_CLOUD_COMPONENT,
+        components=COMPONENTS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
+    )
+
+    assert first_ids != []
+    assert second_ids == []
+    recordings = recording_resolver.get_all_by_dataset_id(
+        session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
+    )
+    assert [recording.uri for recording in recordings] == [str(first)]
+
+
+def test_index_recordings__skips_same_file_name_in_the_same_call(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    first = tmp_path / "bucket-a" / "recording.mcap"
+    second = tmp_path / "bucket-b" / "recording.mcap"
+    first.parent.mkdir()
+    second.parent.mkdir()
+    helpers.write_mcap(first)
+    helpers.write_mcap(second)
+    dataset = McapDataset.create(components=COMPONENTS, name="perception")
+
+    sequence_sample_ids = add_mcaps.index_recordings(
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        mcap_paths=[str(first), str(second)],
+        sync_component=POINT_CLOUD_COMPONENT,
+        components=COMPONENTS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
+    )
+
+    assert len(sequence_sample_ids) == 1
+    recordings = recording_resolver.get_all_by_dataset_id(
+        session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
+    )
+    assert [recording.uri for recording in recordings] == [str(first)]
+
+
 def test_index_recordings__skips_duplicate_paths_in_the_same_call(
     patch_collection: None,  # noqa: ARG001
     mcap_path: Path,
