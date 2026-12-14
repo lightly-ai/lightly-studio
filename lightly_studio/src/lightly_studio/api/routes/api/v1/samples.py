@@ -21,7 +21,10 @@ from lightly_studio.models.compute_job import SamplingBody
 from lightly_studio.models.job import JobStartedView
 from lightly_studio.models.sample_query import (
     GroupComponentResponse,
+    MetadataBatchGetRequest,
+    MetadataBatchGetResponse,
     MetadataQueryBody,
+    MetadataRecord,
     MetadataUpdateRequest,
     SampleBatchGetRequest,
     SampleBatchGetResponse,
@@ -83,6 +86,20 @@ def v1_read_group_component(
         )
     except KeyError as error:
         raise NotFoundError(error.args[0]) from error
+
+
+@samples_router.post("/samples:batchGetMetadata", response_model=MetadataBatchGetResponse)
+def v1_batch_get_metadata(
+    session: SessionDep, request: MetadataBatchGetRequest
+) -> MetadataBatchGetResponse:
+    """Get the metadata of samples. A sample without a metadata row is not in the result."""
+    rows = metadata_resolver.get_by_sample_ids(session=session, sample_ids=request.sample_ids)
+    return MetadataBatchGetResponse(
+        metadata={
+            row.sample_id: MetadataRecord(data=row.data, metadata_schema=row.metadata_schema)
+            for row in rows
+        }
+    )
 
 
 @samples_router.post(

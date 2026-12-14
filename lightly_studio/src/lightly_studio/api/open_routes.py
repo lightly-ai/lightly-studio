@@ -105,6 +105,7 @@ OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/v1/jobs/{job_id}"),
         ("GET", "/api/v1/samples/{sample_id}/component"),
         ("POST", "/api/v1/samples:batchGet"),
+        ("POST", "/api/v1/samples:batchGetMetadata"),
         ("POST", "/api/v1/samples:batchGetTagNames"),
         ("GET", "/api/version"),
         ("GET", "/api/videos/{sample_id}"),
