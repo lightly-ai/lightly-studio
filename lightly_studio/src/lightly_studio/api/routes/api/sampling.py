@@ -46,7 +46,7 @@ class SamplingPreviewRequest(SamplingScope):
     expected_preselected_count: int | None = Field(
         default=None,
         ge=0,
-        description="Expected retained tag size when applying a total sample cap",
+        description="Expected retained tag size for a capped selection. Save to a new tag.",
     )
 
     @model_validator(mode="after")
@@ -111,7 +111,8 @@ def create_sampling(
     config, input_sample_ids, retained_ids = _prepare_sampling(
         session=session, collection=collection, request=request
     )
-    if request.require_new_tag and request.sampling_result_tag_name == config.preselected_tag_name:
+    needs_new_tag = request.require_new_tag or request.expected_preselected_count is not None
+    if needs_new_tag and request.sampling_result_tag_name == config.preselected_tag_name:
         raise ValueError("The result tag already exists. Choose a new name.")
     if request.n_samples_to_select == 0:
         tag_resolver.create_result_tag(
@@ -119,9 +120,7 @@ def create_sampling(
             collection_id=collection.collection_id,
             tag_name=request.sampling_result_tag_name,
             selected_sample_ids=retained_ids,
-            existing_tag_id=request.preselected_tag_id
-            if request.sampling_result_tag_name == config.preselected_tag_name
-            else None,
+            existing_tag_id=None,
         )
         return SamplingResponse(n_samples_selected=len(retained_ids), n_samples_without_embedding=0)
     sampling_metadata.compute_metadata(

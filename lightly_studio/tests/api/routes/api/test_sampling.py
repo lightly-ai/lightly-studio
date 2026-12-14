@@ -164,6 +164,17 @@ def test_retained_only_sampling(
     )
     assert changed.status_code == 400
     assert "changed" in changed.json()["error"]
+    if endpoint == "sampling":
+        for additions in (0, 1):
+            same_tag = {
+                **body,
+                "require_new_tag": False,
+                "sampling_result_tag_name": tag.name,
+                "n_samples_to_select": additions,
+            }
+            same_result = test_client.post(url, json=same_tag)
+            assert same_result.status_code == 400
+            assert "new name" in same_result.json()["error"]
     outside = {"filter_type": "image", "sample_filter": {"sample_ids": [str(retained[0])]}}
     assert test_client.post(url, json={**body, "filter": outside}).status_code == 400
     response = test_client.post(url, json=body)
