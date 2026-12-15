@@ -54,3 +54,46 @@ def test_v1_add_images_from_path__forbidden(test_client: TestClient) -> None:
 
     assert response.status_code == HTTP_STATUS_FORBIDDEN
     assert response.json() == {"error": "The action 'sample.create' is not allowed."}
+
+
+def test_v1_add_videos_from_path(
+    test_client: TestClient, mocker: MockerFixture, tmp_path: Path
+) -> None:
+    collection_id = uuid.uuid4()
+    job_id = uuid.uuid4()
+    runner = mocker.MagicMock()
+    runner.submit.return_value = job_id
+    app.dependency_overrides[job_runner.get_job_runner] = lambda: runner
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/samples:addVideosFromPath",
+        json={"path": str(tmp_path), "target_fps": 2.5},
+    )
+
+    assert response.status_code == HTTP_STATUS_ACCEPTED
+    assert response.json() == {"job_id": str(job_id)}
+    runner.submit.assert_called_once_with(
+        job_name="add_videos_from_path",
+        job_input={
+            "path": str(tmp_path),
+            "allowed_extensions": None,
+            "num_decode_threads": None,
+            "embed": True,
+            "embed_frames": True,
+            "target_fps": 2.5,
+            "limit": None,
+            "use_hardware_decoder": True,
+            "collection_id": str(collection_id),
+        },
+    )
+
+
+def test_v1_add_videos_from_path__forbidden(test_client: TestClient) -> None:
+    app.dependency_overrides[authorization.get_policy] = helpers.get_deny_all_policy
+
+    response = test_client.post(
+        f"/api/v1/collections/{uuid.uuid4()}/samples:addVideosFromPath", json={"path": "/videos"}
+    )
+
+    assert response.status_code == HTTP_STATUS_FORBIDDEN
+    assert response.json() == {"error": "The action 'sample.create' is not allowed."}

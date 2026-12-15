@@ -21,10 +21,15 @@ from lightly_studio.jobs import job_runner
 from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.mcap_group_component_definition import McapDataType
-from lightly_studio.resolvers import image_resolver, mcap_group_component_definition_resolver
+from lightly_studio.resolvers import (
+    image_resolver,
+    mcap_group_component_definition_resolver,
+    video_resolver,
+)
 from lightly_studio.transport.ingestion_transport import IngestionTransport
 from lightly_studio.transport.remote.http_ingestion_transport import HttpIngestionTransport
 from tests.helpers_resolvers import create_collection
+from tests.resolvers.video.helpers import create_video_file
 
 
 @pytest.fixture
@@ -117,21 +122,69 @@ class TestHttpIngestionTransport:
             with pytest.raises(NotImplementedError):
                 transport.embed_images(collection_id=uuid4(), sample_ids=[])
 
-    def test_add_videos_from_path(self) -> None:
-        with httpx.Client() as client:
-            transport: IngestionTransport = HttpIngestionTransport(client=client)
+    def test_add_videos_from_path(
+        self, transport: HttpIngestionTransport, db_session: Session, tmp_path: Path
+    ) -> None:
+        collection_id = create_collection(
+            session=db_session, sample_type=SampleType.VIDEO
+        ).collection_id
+        create_video_file(output_path=tmp_path / "video1.mp4", width=16, height=16, num_frames=2)
+        create_video_file(output_path=tmp_path / "video2.mov", width=16, height=16, num_frames=2)
 
-            with pytest.raises(NotImplementedError):
-                transport.add_videos_from_path(
-                    collection_id=uuid4(),
-                    path="/videos",
-                    allowed_extensions=None,
-                    num_decode_threads=None,
-                    embed=False,
-                    embed_frames=False,
-                    target_fps=None,
-                    limit=None,
-                )
+        transport.add_videos_from_path(
+            collection_id=collection_id,
+            path=str(tmp_path),
+            allowed_extensions=[".mp4"],
+            num_decode_threads=1,
+            embed=False,
+            embed_frames=False,
+            target_fps=None,
+            limit=None,
+            use_hardware_decoder=False,
+        )
+
+        videos = video_resolver.get_all_by_collection_id(
+            session=db_session, collection_id=collection_id
+        ).samples
+        assert [video.file_name for video in videos] == ["video1.mp4"]
+
+    def test_add_videos_from_path__missing_path(
+        self, transport: HttpIngestionTransport, db_session: Session, tmp_path: Path
+    ) -> None:
+        collection_id = create_collection(
+            session=db_session, sample_type=SampleType.VIDEO
+        ).collection_id
+
+        with pytest.raises(ValueError, match=r"Path does not exist: .*missing$"):
+            transport.add_videos_from_path(
+                collection_id=collection_id,
+                path=str(tmp_path / "missing"),
+                allowed_extensions=None,
+                num_decode_threads=None,
+                embed=False,
+                embed_frames=False,
+                target_fps=None,
+                limit=None,
+            )
+
+    def test_add_videos_from_path__invalid_target_fps(
+        self, transport: HttpIngestionTransport, db_session: Session, tmp_path: Path
+    ) -> None:
+        collection_id = create_collection(
+            session=db_session, sample_type=SampleType.VIDEO
+        ).collection_id
+
+        with pytest.raises(ValueError, match=r"target_fps must be greater than 0, got 0\.0\."):
+            transport.add_videos_from_path(
+                collection_id=collection_id,
+                path=str(tmp_path),
+                allowed_extensions=None,
+                num_decode_threads=None,
+                embed=False,
+                embed_frames=False,
+                target_fps=0,
+                limit=None,
+            )
 
     def test_add_videos(self) -> None:
         with httpx.Client() as client:
