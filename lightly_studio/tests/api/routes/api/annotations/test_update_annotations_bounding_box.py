@@ -80,3 +80,9 @@ def test_update_annotations__returns_the_updated_annotations(
 
     assert response.status_code == HTTP_STATUS_OK
     assert [annotation["sample_id"] for annotation in response.json()] == [annotation_id]
+    # The update response has no geometry, so read the annotation.
+    annotation = test_client.get(
+        f"/api/collections/{collection_id}/annotations/{annotation_id}"
+    ).json()
+    details = annotation["object_detection_details"]
+    assert (details["x"], details["y"], details["width"], details["height"]) == (10, 20, 200, 200)

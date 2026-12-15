@@ -17,14 +17,15 @@ def test_get_ids_by_object_track_ids(db_session: Session) -> None:
     collection = create_collection(session=db_session)
     label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
     image = create_image(session=db_session, collection_id=collection.collection_id)
-    track_a, track_b = object_track_resolver.create_many(
+    track_a, track_b, track_c = object_track_resolver.create_many(
         session=db_session,
         tracks=[
             ObjectTrackCreate(object_track_number=1, dataset_id=collection.dataset_id),
             ObjectTrackCreate(object_track_number=2, dataset_id=collection.dataset_id),
+            ObjectTrackCreate(object_track_number=3, dataset_id=collection.dataset_id),
         ],
     )
-    first_a, second_a, _only_b, _no_track = create_annotations(
+    first_a, second_a, only_b, _only_c, _no_track = create_annotations(
         session=db_session,
         collection_id=collection.collection_id,
         annotations=[
@@ -33,15 +34,15 @@ def test_get_ids_by_object_track_ids(db_session: Session) -> None:
                 annotation_label_id=label.annotation_label_id,
                 object_track_id=track_id,
             )
-            for track_id in (track_a, track_a, track_b, None)
+            for track_id in (track_a, track_a, track_b, track_c, None)
         ],
     )
 
     ids = annotation_resolver.get_ids_by_object_track_ids(
-        session=db_session, object_track_ids=[track_a]
+        session=db_session, object_track_ids=[track_a, track_b]
     )
 
-    assert ids == {first_a.sample_id, second_a.sample_id}
+    assert ids == {first_a.sample_id, second_a.sample_id, only_b.sample_id}
 
 
 def test_get_ids_by_object_track_ids__no_ids(db_session: Session) -> None:

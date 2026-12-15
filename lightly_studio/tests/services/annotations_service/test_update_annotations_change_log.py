@@ -66,6 +66,7 @@ def test_update_annotations__several_updates_are_one_action(
     )
 
     [block] = list_recorder.blocks
+    assert block.action_type == AnnotationAction.UPDATE_GEOMETRY
     assert block.annotation_ids == [first.sample_id, second.sample_id]
 
 

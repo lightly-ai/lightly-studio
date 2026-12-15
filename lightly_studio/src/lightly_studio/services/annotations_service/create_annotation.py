@@ -60,6 +60,7 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
     created atomically with the next available track number for the dataset,
     and the annotation is linked to it. A cuboid added to a track interpolates the track
     around it. The new annotation is one action of the change log, and the function commits it.
+    The action does not name the interpolated cuboids that the new cuboid creates or replaces.
 
     Args:
         session: Database session for executing the operation.
