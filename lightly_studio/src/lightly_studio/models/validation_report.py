@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+import pydantic
+from pydantic import BaseModel
 
 from lightly_studio.models.sample_query import SampleQueryRequest
 
@@ -44,5 +45,5 @@ class ValidateAnnotationsBody(BaseModel):
     """
 
     request: SampleQueryRequest
-    limit: int | None = Field(default=None, ge=0)
+    limit: int | None = pydantic.Field(default=None, ge=0)
     annotation_source: str

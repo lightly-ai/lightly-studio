@@ -189,15 +189,19 @@ def v1_get_covered_sequence_ids(session: SessionDep, annotation_source_id: UUID)
     )
 
 
-@annotations_router.post("/collections/{collection_id}/annotations:validate")
+@annotations_router.post(
+    "/collections/{collection_id}/annotations:validate", response_model=ValidationReport
+)
 def v1_validate_annotations(
     session: SessionDep, collection_id: UUID, body: ValidateAnnotationsBody
 ) -> ValidationReport:
     """Check the object-detection annotations of the matching image samples.
 
-    A collection that is not an image collection, or an annotation source that does not exist
-    or has annotations other than object-detection boxes, gives status 400.
+    A collection that does not exist gives status 404. A collection that is not an image
+    collection, or an annotation source that does not exist or has annotations other than
+    object-detection boxes, gives status 400.
     """
+    collections.get_collection(session=session, collection_id=collection_id)
     return validation_service.validate_matching_images(
         session=session,
         collection_id=collection_id,

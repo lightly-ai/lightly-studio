@@ -522,18 +522,27 @@ def test_v1_validate_annotations(test_client: TestClient, db_session: Session) -
     collection_id = create_collection(session=db_session).collection_id
     label = create_annotation_label(session=db_session, root_collection_id=collection_id)
     narrow = create_image(
-        session=db_session, collection_id=collection_id, file_path_abs="/a.png", width=60
+        session=db_session,
+        collection_id=collection_id,
+        file_path_abs="/a.png",
+        width=60,
+        height=100,
     )
     wide = create_image(
-        session=db_session, collection_id=collection_id, file_path_abs="/b.png", width=100
+        session=db_session,
+        collection_id=collection_id,
+        file_path_abs="/b.png",
+        width=100,
+        height=100,
     )
-    # The box spans x from 50 to 70: out of bounds in the narrow image only.
+    # The box spans x from 50 to 70 and y from 0 to 10: out of bounds in the narrow image only.
+    box = {"x": 50, "y": 0, "width": 20, "height": 10}
     out_of_bounds = create_annotation(
         session=db_session,
         collection_id=collection_id,
         sample_id=narrow.sample_id,
         annotation_label_id=label.annotation_label_id,
-        annotation_data={"x": 50, "width": 20},
+        annotation_data=box,
         annotation_collection_name="predictions",
     )
     create_annotation(
@@ -541,7 +550,7 @@ def test_v1_validate_annotations(test_client: TestClient, db_session: Session) -
         collection_id=collection_id,
         sample_id=wide.sample_id,
         annotation_label_id=label.annotation_label_id,
-        annotation_data={"x": 50, "width": 20},
+        annotation_data=box,
         annotation_collection_name="predictions",
     )
 
@@ -557,6 +566,15 @@ def test_v1_validate_annotations(test_client: TestClient, db_session: Session) -
             {"sample_id": str(narrow.sample_id), "annotation_id": str(out_of_bounds.sample_id)}
         ],
     }
+
+
+def test_v1_validate_annotations__collection_not_found(test_client: TestClient) -> None:
+    response = test_client.post(
+        f"/api/v1/collections/{MISSING_ID}/annotations:validate",
+        json={"request": {}, "annotation_source": "predictions"},
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
 
 
 def test_v1_validate_annotations__unknown_annotation_source(
