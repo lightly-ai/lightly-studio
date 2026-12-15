@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
@@ -132,21 +134,25 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
     async def _request_validation_error_handler(
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
+        """Handle a request that does not match the route parameters.
+
+        The request values can hold secrets, for example an API key. The log, the error report,
+        and the response do not contain the request body or the `input` of each error.
+        """
+        errors = _without_request_values(errors=exc.errors())
         _report_error(
-            exc=exc,
+            exc=RequestValidationError(errors=errors, endpoint_ctx=exc.endpoint_ctx),
             status_code=HTTP_STATUS_UNPROCESSABLE_ENTITY,
         )
-        body = (await request.body()).decode("utf-8", errors="replace")
         logger.warning(
-            "Request validation error on %s?%s | errors=%s | body=%s",
+            "Request validation error on %s?%s | errors=%s",
             request.url.path,
             request.url.query,
-            exc.errors(),
-            body[:500],  # don't log huge bodies
+            errors,
         )
         return JSONResponse(
             status_code=HTTP_STATUS_UNPROCESSABLE_ENTITY,
-            content={"detail": jsonable_encoder(exc.errors())},
+            content={"detail": jsonable_encoder(errors)},
         )
 
     @app.exception_handler(NotFoundError)
@@ -296,3 +302,8 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
             status_code=HTTP_STATUS_INTERNAL_SERVER_ERROR,
             content={"error": "Internal server error."},
         )
+
+
+def _without_request_values(errors: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Return the validation errors without the `input` entry, which has the request value."""
+    return [{key: value for key, value in error.items() if key != "input"} for error in errors]
