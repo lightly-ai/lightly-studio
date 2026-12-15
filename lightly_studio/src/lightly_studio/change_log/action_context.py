@@ -42,7 +42,8 @@ class ActionContext:
 
     Attributes:
         source: The entry point through which the change comes.
-        actor_user_id: The id of the user. None for the local user.
+        actor_user_id: The id of the user. None for the local user, and for a request without the
+            user id header.
         recorder: Keeps the changes of the action.
     """
 

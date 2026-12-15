@@ -30,8 +30,10 @@ class Replaceable:
             allows every action.
         get_job_runner: Returns the runner of background jobs. The default runs the jobs in
             the Studio process.
-        get_recorder: Returns the recorder that keeps the changes of a request. Each request
-            puts it in its action context, where writes get it. The default keeps no changes.
+        get_recorder: Returns the recorder that keeps the changes of a request. Each built-in
+            route puts it in its action context, where writes get it. A job that the request
+            starts keeps it after the response, so it must not hold the session of the request.
+            The default keeps no changes.
     """
 
     get_identity: Callable[..., Identity] = identity.get_identity

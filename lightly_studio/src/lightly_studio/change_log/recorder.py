@@ -55,7 +55,8 @@ class ChangeRecorder(Protocol):
 
         The change log is best-effort. A block can commit its write before the recorder adds
         the changes. If the block or the recorder then fails, the write stays and the change
-        log misses it.
+        log misses it. An error of the recorder also fails the request of the user, so a
+        recorder that must not stop a write handles its own errors.
 
         Args:
             session: The session of the write.
