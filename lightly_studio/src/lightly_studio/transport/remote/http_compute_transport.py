@@ -23,17 +23,21 @@ from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetri
 from lightly_studio.models.evaluation_task import EvaluationResult, EvaluationTask
 from lightly_studio.models.job import JobStartedView
 from lightly_studio.models.sample_query import SampleQueryRequest
-from lightly_studio.models.validation_report import ValidationReport
+from lightly_studio.models.validation_report import ValidateAnnotationsBody, ValidationReport
 from lightly_studio.sampling.sampling_config import SamplingConfig
 from lightly_studio.transport.remote import http_requests
 from lightly_studio.transport.remote.http_job import Job
+
+# The validation of a large dataset can take longer than the read timeout of the client.
+_VALIDATE_TIMEOUT = httpx.Timeout(timeout=5.0, read=None)
 
 
 class HttpComputeTransport:
     """Implements `ComputeTransport` over HTTP.
 
-    Each computation runs on the server as a background job, so that a large dataset does not
-    hit the request timeout. A method starts the job and waits until it ends.
+    Each computation that writes runs on the server as a background job, so that a large dataset
+    does not hit the request timeout. A method starts the job and waits until it ends. The
+    annotation validation only reads, so it is one request.
     """
 
     def __init__(self, client: httpx.Client) -> None:
@@ -125,8 +129,22 @@ class HttpComputeTransport:
         limit: int | None,
         annotation_source: str,
     ) -> ValidationReport:
-        """Check the annotations of the matching image samples. Not supported over HTTP yet."""
-        raise NotImplementedError("Validating annotations over HTTP is not supported yet.")
+        """Check the object-detection annotations of the matching image samples.
+
+        Raises:
+            ValueError: If the collection is not an image collection, or the annotation source
+                or the query is not valid.
+            NotImplementedError: If the server is older and has no route for it.
+        """
+        report = http_requests.post(
+            client=self._client,
+            path=f"/collections/{collection_id}/annotations:validate",
+            body=ValidateAnnotationsBody(
+                request=request, limit=limit, annotation_source=annotation_source
+            ).model_dump(mode="json"),
+            timeout=_VALIDATE_TIMEOUT,
+        )
+        return ValidationReport.model_validate(report)
 
     def list_evaluation_runs(self, collection_id: UUID) -> list[EvaluationRunView]:
         """List the evaluation runs of the dataset of a collection, newest first.

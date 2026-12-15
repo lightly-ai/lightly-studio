@@ -787,7 +787,6 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             ValueError: If the annotation source does not exist, if it has annotations other than
                 object-detection boxes, or if ``query`` belongs to another dataset.
             UnsupportedQueryError: If the transport is remote and cannot send the query.
-            NotImplementedError: If the Python client uses a remote transport.
         """
         if query is None:
             query = self.query()

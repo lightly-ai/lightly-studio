@@ -25,6 +25,7 @@ from lightly_studio.models.evaluation_task import (
     ObjectDetectionEvaluationConfig,
 )
 from lightly_studio.models.sample_query import SampleQueryRequest
+from lightly_studio.models.validation_report import ValidationReport
 from lightly_studio.sampling.sampling_config import EmbeddingDiversityStrategy, SamplingConfig
 from lightly_studio.transport.remote.http_compute_transport import HttpComputeTransport
 from lightly_studio.transport.remote.http_job import JobFailedError
@@ -262,13 +263,44 @@ class TestHttpComputeTransport:
                 task=_OBJECT_DETECTION_TASK.model_copy(update={"gt_annotation_source": "unknown"}),
             )
 
-    def test_validate_annotations__not_implemented(self, transport: HttpComputeTransport) -> None:
-        with pytest.raises(NotImplementedError, match=r"^Validating annotations over HTTP"):
+    def test_validate_annotations(
+        self, transport: HttpComputeTransport, db_session: Session
+    ) -> None:
+        # Each annotation box spans x from 50 to 70, so it is out of bounds in the first image.
+        collection_id = evaluation_helpers.create_dataset_with_annotations(
+            db_session=db_session, image_widths=(60, 100, 60)
+        ).collection_id
+
+        report = transport.validate_annotations(
+            collection_id=collection_id,
+            request=SampleQueryRequest(offset=1),
+            limit=1,
+            annotation_source="pred",
+        )
+        all_report = transport.validate_annotations(
+            collection_id=collection_id,
+            request=SampleQueryRequest(),
+            limit=None,
+            annotation_source="pred",
+        )
+
+        assert report == ValidationReport(degenerate_boxes=[], out_of_bounds_boxes=[])
+        assert all_report.degenerate_boxes == []
+        assert len(all_report.out_of_bounds_boxes) == 2
+
+    def test_validate_annotations__unknown_annotation_source(
+        self, transport: HttpComputeTransport, db_session: Session
+    ) -> None:
+        collection_id = evaluation_helpers.create_dataset_with_annotations(
+            db_session=db_session
+        ).collection_id
+
+        with pytest.raises(ValueError, match=r"^Annotation source 'unknown' not found\.$"):
             transport.validate_annotations(
-                collection_id=uuid.uuid4(),
+                collection_id=collection_id,
                 request=SampleQueryRequest(),
                 limit=None,
-                annotation_source="pred",
+                annotation_source="unknown",
             )
 
     def test_list_evaluation_runs(
