@@ -29,7 +29,9 @@ def decode_binary_mask(
         segmentation mask nor polygon details. A polygon outside the image gives an empty mask.
 
     Raises:
-        ValueError: If the annotation's RLE does not cover the image.
+        ValueError: If the annotation's RLE does not cover the image, or a polygon part has
+            fewer than 3 vertices or a vertex that is not finite or larger than 1e9 in absolute
+            value.
     """
     segmentation = annotation.segmentation_details
     if segmentation is not None and segmentation.segmentation_mask is not None:
