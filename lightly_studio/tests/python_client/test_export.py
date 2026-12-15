@@ -152,7 +152,7 @@ def test_export__video_frame_images(
     query = dataset.frames().match(VideoFrameSampleField.frame_number >= 1)
     VideoFrameDatasetExport(
         session=session, dataset_id=dataset.dataset_id, samples=query
-    ).to_image_files(output_dir=tmp_path / "sql")
+    ).to_image_files(output_dir=tmp_path / "sql", extension=".jpg")
     connect_transport()
     track = mocker.patch.object(tracking, "track")
     output_url = (tmp_path / "frames").as_uri()
@@ -161,10 +161,10 @@ def test_export__video_frame_images(
         VideoDataset.load(name="my_videos")
         .frames()
         .export(query=query)
-        .to_image_files(output_dir=output_url)
+        .to_image_files(output_dir=output_url, extension=".jpg")
     )
 
-    image_names = ["a-1-mp4.png", "a-2-mp4.png", "b-1-mp4.png", "b-2-mp4.png"]
+    image_names = ["a-1-mp4.jpg", "a-2-mp4.jpg", "b-1-mp4.jpg", "b-2-mp4.jpg"]
     assert paths == [f"{output_url}/{name}" for name in image_names]
     assert sorted(path.name for path in (tmp_path / "frames").iterdir()) == image_names
     for name in image_names:
