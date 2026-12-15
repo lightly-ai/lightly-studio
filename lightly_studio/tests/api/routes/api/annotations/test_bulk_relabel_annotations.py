@@ -2,14 +2,18 @@ from __future__ import annotations
 
 from uuid import UUID, uuid4
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
+from lightly_studio.api.dependencies import recorder as recorder_dependency
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_OK,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
+from lightly_studio.change_log.action_type import AnnotationAction
 from lightly_studio.resolvers import annotation_resolver
+from tests.change_log.helpers import ListRecorder
 from tests.helpers_resolvers import (
     AnnotationDetails,
     create_annotation_label,
@@ -44,6 +48,31 @@ def test_bulk_relabel_annotations(db_session: Session, test_client: TestClient) 
         "cat",
         "bird",
     ]
+
+
+def test_bulk_relabel_annotations__is_one_action(
+    db_session: Session, test_client: TestClient
+) -> None:
+    list_recorder = ListRecorder()
+    app = test_client.app
+    assert isinstance(app, FastAPI)
+    app.dependency_overrides[recorder_dependency.get_recorder] = lambda: list_recorder
+    annotation_collection_id, _, annotation_ids = _create_cat_cat_dog_annotations(
+        session=db_session
+    )
+
+    response = test_client.post(
+        f"/api/collections/{annotation_collection_id}/annotations/bulk_relabel",
+        json={
+            "annotation_ids": [str(annotation_ids[0]), str(annotation_ids[2])],
+            "label_name": "bird",
+        },
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    [block] = list_recorder.blocks
+    assert block.action_type == AnnotationAction.UPDATE_CLASS
+    assert block.annotation_ids == [annotation_ids[0], annotation_ids[2]]
 
 
 def test_bulk_relabel_annotations__ignores_missing_id(
