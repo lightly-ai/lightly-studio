@@ -9,7 +9,7 @@ from uuid import UUID
 
 import httpx
 
-from lightly_studio.errors import AnnotationSourceInUseError
+from lightly_studio.errors import AnnotationSourceInUseError, NotFoundError
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationView
 from lightly_studio.models.annotation.annotation_requests import (
     MAX_ANNOTATIONS_PER_REQUEST,
@@ -23,7 +23,15 @@ from lightly_studio.models.annotation.annotation_requests import (
     AnnotationSegmentationMaskUpdateRequest,
     AnnotationSourceDeleteResponse,
 )
-from lightly_studio.models.annotation.object_track import ObjectTrackCreate
+from lightly_studio.models.annotation.object_track import (
+    MAX_OBJECT_TRACKS_PER_REQUEST,
+    FreeObjectTrackNumbersResponse,
+    ObjectTrackCreate,
+    ObjectTrackCreateRequest,
+    ObjectTrackCreateResponse,
+    ObjectTrackDeleteEmptyRequest,
+    ObjectTrackDeleteEmptyResponse,
+)
 from lightly_studio.models.annotation.polygon import Polygons
 from lightly_studio.models.annotation_label import (
     MAX_LABEL_NAMES_PER_REQUEST,
@@ -197,16 +205,60 @@ class HttpAnnotationTransport:
         return AnnotationSourceDeleteResponse.model_validate(body).deleted_annotation_count
 
     def delete_empty_object_tracks(self, object_track_ids: Sequence[UUID]) -> int:
-        """Delete empty object tracks. Not supported over HTTP yet."""
-        raise NotImplementedError("Object tracks over HTTP are not supported yet.")
+        """Delete the object tracks that have no annotations and no child tracks.
+
+        A parent track that becomes empty is also deleted. IDs that do not exist are ignored.
+
+        Returns:
+            The number of deleted object tracks.
+        """
+        deleted_count = 0
+        for batch in batching.batched(
+            items=object_track_ids, batch_size=MAX_OBJECT_TRACKS_PER_REQUEST
+        ):
+            body = http_requests.post(
+                client=self._client,
+                path="/object_tracks:deleteEmpty",
+                body=ObjectTrackDeleteEmptyRequest(object_track_ids=batch).model_dump(mode="json"),
+            )
+            deleted_count += ObjectTrackDeleteEmptyResponse.model_validate(body).deleted_count
+        return deleted_count
 
     def get_free_object_track_numbers(self, dataset_id: UUID, count: int) -> list[int]:
-        """Get free object track numbers. Not supported over HTTP yet."""
-        raise NotImplementedError("Object tracks over HTTP are not supported yet.")
+        """Get the `count` lowest positive object track numbers that the dataset does not use.
+
+        Over HTTP, `count` is at most 100 000.
+
+        Raises:
+            NotFoundError: If the dataset does not exist.
+        """
+        body = http_requests.get(
+            client=self._client,
+            path=f"/datasets/{dataset_id}/free_object_track_numbers",
+            params={"count": count},
+        )
+        if body is None:
+            raise NotFoundError(f"Dataset with ID {dataset_id} not found.")
+        return FreeObjectTrackNumbersResponse.model_validate(body).object_track_numbers
 
     def create_object_tracks(self, tracks: Sequence[ObjectTrackCreate]) -> list[UUID]:
-        """Add object tracks. Not supported over HTTP yet."""
-        raise NotImplementedError("Object tracks over HTTP are not supported yet.")
+        """Add object tracks. A failed batch keeps the tracks of the earlier batches.
+
+        Returns:
+            The IDs of the new object tracks, in the order of `tracks`.
+
+        Raises:
+            ValueError: If a parent track does not exist or is in a different dataset.
+        """
+        object_track_ids: list[UUID] = []
+        for batch in batching.batched(items=tracks, batch_size=MAX_OBJECT_TRACKS_PER_REQUEST):
+            body = http_requests.post(
+                client=self._client,
+                path="/object_tracks:create",
+                body=ObjectTrackCreateRequest(tracks=batch).model_dump(mode="json"),
+            )
+            object_track_ids.extend(ObjectTrackCreateResponse.model_validate(body).object_track_ids)
+        return object_track_ids
 
     def _batch_get(
         self, sample_ids: Sequence[UUID], annotation_source_id: UUID | None
