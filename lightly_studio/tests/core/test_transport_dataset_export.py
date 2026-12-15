@@ -287,4 +287,5 @@ class TestTransportVideoFrameDatasetExport:
 
         export.to_pascalvoc_segmentation_mask(output_folder=tmp_path)
 
+        export_locally.assert_called_once_with(mocker.ANY, tmp_path, None)
         assert isinstance(export_locally.call_args.args[0], VideoFrameDatasetExport)

@@ -111,16 +111,17 @@ def test_export__video_frames(connect_transport: Callable[[], None], tmp_path: P
         annotation_label_id=cat.annotation_label_id,
         annotation_data={"x": 10, "y": 20, "width": 30, "height": 40},
     )
-    query = dataset.frames().match(VideoFrameSampleField.frame_number >= 2)
+    query = dataset.frames().match(VideoFrameSampleField.frame_number >= 1)
     VideoFrameDatasetExport(
         session=session, dataset_id=dataset.dataset_id, samples=query
     ).to_coco_object_detections(output_json=tmp_path / "sql.json")
     connect_transport()
 
-    VideoDataset.load(name="my_videos").frames().export(query).to_coco_object_detections(
+    VideoDataset.load(name="my_videos").frames().export(query=query).to_coco_object_detections(
         output_json=tmp_path / "coco.json"
     )
 
     coco = json.loads((tmp_path / "coco.json").read_text())
     assert coco == json.loads((tmp_path / "sql.json").read_text())
+    assert len(coco["images"]) == 2
     assert [annotation["bbox"] for annotation in coco["annotations"]] == [[10.0, 20.0, 30.0, 40.0]]

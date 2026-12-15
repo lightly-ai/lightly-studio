@@ -158,14 +158,6 @@ class TransportImageDatasetExport(TransportDatasetExport[ImageDatasetExport], Im
     """Exports the samples of an image query through the active transport."""
 
     @override
-    def _create_sql_export(self) -> ImageDatasetExport:
-        return ImageDatasetExport(
-            session=db_manager.persistent_session(),
-            dataset_id=self._dataset_id,
-            samples=self._query,
-        )
-
-    @override
     def to_csv_classifications(
         self, output_csv: PathLike | None = None, annotation_collection_id: UUID | None = None
     ) -> None:
@@ -176,6 +168,14 @@ class TransportImageDatasetExport(TransportDatasetExport[ImageDatasetExport], Im
             output_path=output_csv,
             annotation_collection_id=annotation_collection_id,
             export_locally=ImageDatasetExport.to_csv_classifications,
+        )
+
+    @override
+    def _create_sql_export(self) -> ImageDatasetExport:
+        return ImageDatasetExport(
+            session=db_manager.persistent_session(),
+            dataset_id=self._dataset_id,
+            samples=self._query,
         )
 
 
