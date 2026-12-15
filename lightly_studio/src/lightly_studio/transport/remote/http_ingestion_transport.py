@@ -9,10 +9,14 @@ import httpx
 
 from lightly_studio.core.create_sample import CreateSample
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
-from lightly_studio.core.mcap.matching import MatchFunction
+from lightly_studio.core.mcap.matching import BuiltInMatch, MatchFunction
 from lightly_studio.models.dynamic_transform import DynamicTransformCreate
 from lightly_studio.models.image import AddImagesResult, ImageCreate
-from lightly_studio.models.ingestion_job import AddImagesFromPathBody, AddVideosFromPathBody
+from lightly_studio.models.ingestion_job import (
+    AddImagesFromPathBody,
+    AddMcapsFromPathBody,
+    AddVideosFromPathBody,
+)
 from lightly_studio.models.mcap_group_component_definition import (
     McapComponentsCreateRequest,
     McapDataType,
@@ -175,8 +179,34 @@ class HttpIngestionTransport:
         reference_frame_ids: Sequence[str] | None,
         embed: bool,
     ) -> None:
-        """Index every `.mcap` recording under a path. Not supported over HTTP yet."""
-        raise NotImplementedError("Adding MCAP recordings over HTTP is not supported yet.")
+        """Index every `.mcap` recording under a path that the server can read.
+
+        The recordings run through a job on the server, so that a large folder does not hit the
+        request timeout.
+
+        Raises:
+            ValueError: If `sync_rule` is a custom function, if the options are not valid, or if
+                the path does not exist on the server.
+            JobFailedError: If the job fails for a different reason.
+        """
+        if not isinstance(sync_rule, BuiltInMatch):
+            raise ValueError(
+                "A custom sync rule cannot run on the server. "
+                "Use ls.matching.closest or ls.matching.latest_at_or_before."
+            )
+        http_job.run_job(
+            client=self._client,
+            path=f"/collections/{collection_id}/samples:addMcapsFromPath",
+            body=AddMcapsFromPathBody(
+                path=path,
+                sync_component=sync_component,
+                components=components,
+                sync_rule=sync_rule,
+                limit=limit,
+                reference_frame_ids=reference_frame_ids,
+                embed=embed,
+            ),
+        )
 
     def add_sequence_samples(
         self, sequence_sample_id: UUID, links: Sequence[SampleSequenceLinkCreate]

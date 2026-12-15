@@ -10,11 +10,16 @@ from pydantic import JsonValue
 from lightly_studio.database import db_manager
 from lightly_studio.jobs import job_function
 from lightly_studio.jobs.job_function import JobInput, ProgressCallback
-from lightly_studio.models.ingestion_job import AddImagesFromPathBody, AddVideosFromPathBody
+from lightly_studio.models.ingestion_job import (
+    AddImagesFromPathBody,
+    AddMcapsFromPathBody,
+    AddVideosFromPathBody,
+)
 from lightly_studio.transport.local.local_ingestion_transport import LocalIngestionTransport
 
 ADD_IMAGES_FROM_PATH = "add_images_from_path"
 ADD_VIDEOS_FROM_PATH = "add_videos_from_path"
+ADD_MCAPS_FROM_PATH = "add_mcaps_from_path"
 
 
 def add_images_from_path(job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
@@ -55,5 +60,28 @@ def add_videos_from_path(job_input: JobInput, _report_progress: ProgressCallback
             target_fps=body.target_fps,
             limit=body.limit,
             use_hardware_decoder=body.use_hardware_decoder,
+        )
+    return None
+
+
+def add_mcaps_from_path(job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
+    """Index the MCAP recordings under a path into an MCAP dataset. Return None.
+
+    Raises:
+        ValueError: If the options are not valid, do not match the dataset, or the path does not
+            exist.
+        AllInputFilesFailedError: If every recording under the path failed.
+    """
+    body = AddMcapsFromPathBody.model_validate(job_input)
+    with db_manager.session() as session:
+        LocalIngestionTransport(session=session).add_mcaps_from_path(
+            collection_id=job_function.get_collection_id(job_input=job_input),
+            path=body.path,
+            sync_component=body.sync_component,
+            components=body.components,
+            sync_rule=body.sync_rule,
+            limit=body.limit,
+            reference_frame_ids=body.reference_frame_ids,
+            embed=body.embed,
         )
     return None

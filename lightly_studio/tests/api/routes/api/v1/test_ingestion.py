@@ -97,3 +97,63 @@ def test_v1_add_videos_from_path__forbidden(test_client: TestClient) -> None:
 
     assert response.status_code == HTTP_STATUS_FORBIDDEN
     assert response.json() == {"error": "The action 'sample.create' is not allowed."}
+
+
+def test_v1_add_mcaps_from_path(
+    test_client: TestClient, mocker: MockerFixture, tmp_path: Path
+) -> None:
+    collection_id = uuid.uuid4()
+    job_id = uuid.uuid4()
+    runner = mocker.MagicMock()
+    runner.submit.return_value = job_id
+    app.dependency_overrides[job_runner.get_job_runner] = lambda: runner
+    component = {
+        "name": "lidar",
+        "mcap_data_type": "point_cloud",
+        "topic": "/lidar/points",
+        "camera_info_topic": None,
+        "frame_id": "lidar_frame",
+    }
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/samples:addMcapsFromPath",
+        json={
+            "path": str(tmp_path),
+            "sync_component": "lidar",
+            "components": [component],
+            "sync_rule": {"kind": "closest", "max_diff_ns": 10},
+        },
+    )
+
+    assert response.status_code == HTTP_STATUS_ACCEPTED
+    assert response.json() == {"job_id": str(job_id)}
+    runner.submit.assert_called_once_with(
+        job_name="add_mcaps_from_path",
+        job_input={
+            "path": str(tmp_path),
+            "sync_component": "lidar",
+            "components": [component],
+            "sync_rule": {"kind": "closest", "max_diff_ns": 10},
+            "limit": None,
+            "reference_frame_ids": None,
+            "embed": True,
+            "collection_id": str(collection_id),
+        },
+    )
+
+
+def test_v1_add_mcaps_from_path__forbidden(test_client: TestClient) -> None:
+    app.dependency_overrides[authorization.get_policy] = helpers.get_deny_all_policy
+
+    response = test_client.post(
+        f"/api/v1/collections/{uuid.uuid4()}/samples:addMcapsFromPath",
+        json={
+            "path": "/recordings",
+            "sync_component": "lidar",
+            "components": [],
+            "sync_rule": {"kind": "closest"},
+        },
+    )
+
+    assert response.status_code == HTTP_STATUS_FORBIDDEN
+    assert response.json() == {"error": "The action 'sample.create' is not allowed."}
