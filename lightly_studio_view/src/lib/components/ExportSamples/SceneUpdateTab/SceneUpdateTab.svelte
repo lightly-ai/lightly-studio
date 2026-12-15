@@ -2,10 +2,7 @@
     import { createQuery } from '@tanstack/svelte-query';
     import { FormField, Select, AnnotationSourceSelect } from '$lib/components';
     import * as Tabs from '$lib/components/ui/tabs/index.js';
-    import {
-        exportCollectionSceneUpdatePrepare,
-        type exportCollectionSceneUpdateOptions
-    } from '$lib/api/lightly_studio_local';
+    import { exportCollectionSceneUpdatePrepare } from '$lib/api/lightly_studio_local';
     import { exportCollectionSceneUpdateOptionsOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
     import { PUBLIC_LIGHTLY_STUDIO_API_URL } from '$env/static/public';
     import { useExportDownload, triggerDownload } from '../useExportDownload';
@@ -16,12 +13,14 @@
     import { hasMinimumRole, useAuth } from '$lib/hooks';
     import { page } from '$app/state';
     import { getDatasetName } from '../datasetName';
+    import { ExtensionSlot, type SceneUpdateScope } from '$lib/extensions';
+    import { withRequestQuery, type RequestQuery } from './withRequestQuery';
 
     interface Props {
         /** The ID of the collection the export runs on. */
         collectionId: string;
         /** The recordings to export: one sequence or an MCAP sequence filter. */
-        scope: Parameters<typeof exportCollectionSceneUpdateOptions>[0]['body'];
+        scope: SceneUpdateScope;
         /** Optional callback invoked when the download button is clicked. */
         onDownloadClick?: () => void;
     }
@@ -50,6 +49,7 @@
     let selectedFrameId = $state<string>();
     let topicInput = $state<string>();
     let suffixInput = $state<string>();
+    let requestQuery = $state<RequestQuery>();
 
     const annotationCollections = $derived(optionsQuery.data?.annotation_collections ?? []);
     const sources = $derived(
@@ -86,10 +86,12 @@
     });
 
     const { isLoading, errorMessage, handleDownload } = useExportDownload(async () => {
-        const response = await exportCollectionSceneUpdatePrepare({
-            path: { collection_id: collectionId },
-            body: requestBody()
-        });
+        const response = await exportCollectionSceneUpdatePrepare(
+            withRequestQuery(
+                { path: { collection_id: collectionId }, body: requestBody() },
+                requestQuery
+            )
+        );
         if (response.error) throw response.error;
         const exportKey = response.data?.export_key;
         if (!exportKey) throw new Error('Unexpected empty response data');
@@ -136,6 +138,14 @@
                 The selected recordings share no coordinate frame.
             </p>
         {/if}
+        <ExtensionSlot
+            name="export.scene-update.options"
+            props={{
+                collectionId,
+                scope,
+                setRequestQuery: (query) => (requestQuery = query)
+            }}
+        />
     </div>
 
     {#snippet downloadButton()}
@@ -165,7 +175,13 @@
                 {@render downloadButton()}
             </Tabs.Content>
             <Tabs.Content value="cloud">
-                <SceneUpdateS3Write {collectionId} {datasetName} {canExport} {requestBody} />
+                <SceneUpdateS3Write
+                    {collectionId}
+                    {datasetName}
+                    {canExport}
+                    {requestBody}
+                    requestQuery={() => requestQuery}
+                />
             </Tabs.Content>
         </Tabs.Root>
     {:else}

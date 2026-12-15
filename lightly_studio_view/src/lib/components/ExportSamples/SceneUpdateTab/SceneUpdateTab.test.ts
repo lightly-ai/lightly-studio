@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SceneUpdateTab from './SceneUpdateTab.svelte';
+import { registry } from '$lib/extensions/registry';
+import type { SlotRegistry } from '$lib/extensions';
+import FakeExportOptionsSlotItem from '$lib/extensions/ExtensionSlot/FakeExportOptionsSlotItem.test.svelte';
 
 const mocks = vi.hoisted(() => ({
     exportCollectionSceneUpdatePrepare: vi.fn(),
@@ -31,6 +34,7 @@ vi.mock('../useExportDownload', async (importOriginal) => {
     return { ...actual, triggerDownload: mocks.triggerDownload };
 });
 
+vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
 vi.mock('$app/state', () => ({
     page: {
         params: { dataset_id: 'dataset-id' },
@@ -65,6 +69,7 @@ describe('SceneUpdateTab', () => {
         vi.resetAllMocks();
         mocks.createQuery.mockReturnValue({ data: defaultOptions });
         auth.role = undefined;
+        delete registry['export.scene-update.options'];
     });
 
     it.each([
@@ -249,5 +254,56 @@ describe('SceneUpdateTab', () => {
             screen.queryByText('The selected recordings share no coordinate frame.')
         ).not.toBeInTheDocument();
         expect(screen.getByTestId('scene-update-download-button')).toBeDisabled();
+    });
+
+    describe('export options slot', () => {
+        beforeEach(() => {
+            registry['export.scene-update.options'] = [FakeExportOptionsSlotItem];
+        });
+
+        it('renders the export options slot below the fields', () => {
+            render(SceneUpdateTab, { props: defaultProps });
+            expect(screen.getByTestId('fake-export-options')).toHaveTextContent('c1');
+        });
+
+        it("sends the slot's query with the prepare call", async () => {
+            mocks.exportCollectionSceneUpdatePrepare.mockResolvedValue({
+                data: { export_key: 'key-1' }
+            });
+            render(SceneUpdateTab, { props: defaultProps });
+            await fireEvent.click(screen.getByTestId('scene-update-download-button'));
+            await waitFor(() => {
+                expect(mocks.exportCollectionSceneUpdatePrepare).toHaveBeenCalledWith(
+                    expect.objectContaining({ query: { extra: 'x' } })
+                );
+            });
+        });
+
+        it("sends the slot's query with the write call", async () => {
+            auth.role = 'editor';
+            mocks.exportCollectionSceneUpdateWrite.mockResolvedValue({ data: { uris: [] } });
+            render(SceneUpdateTab, { props: defaultProps });
+            await fireEvent.click(screen.getByTestId('scene-update-cloud-tab'));
+            await fireEvent.click(screen.getByTestId('scene-update-write-button'));
+            await waitFor(() => {
+                expect(mocks.exportCollectionSceneUpdateWrite).toHaveBeenCalledWith(
+                    expect.objectContaining({ query: { extra: 'x' } })
+                );
+            });
+        });
+    });
+
+    it('sends no query without a slot component', async () => {
+        mocks.exportCollectionSceneUpdatePrepare.mockResolvedValue({
+            data: { export_key: 'key-1' }
+        });
+        render(SceneUpdateTab, { props: defaultProps });
+        await fireEvent.click(screen.getByTestId('scene-update-download-button'));
+        await waitFor(() => {
+            expect(mocks.exportCollectionSceneUpdatePrepare).toHaveBeenCalled();
+        });
+        expect(mocks.exportCollectionSceneUpdatePrepare.mock.calls[0][0]).not.toHaveProperty(
+            'query'
+        );
     });
 });
