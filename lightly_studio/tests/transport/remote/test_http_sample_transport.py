@@ -285,17 +285,56 @@ class TestHttpSampleTransport:
                 collection_id=uuid4(), sample_type=SampleType.IMAGE, query=SqlSampleQuery()
             )
 
-    def test_get_image_ids_by_paths(self, test_client: TestClient) -> None:
+    def test_get_image_ids_by_paths__in_batches(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        mocker.patch.object(http_sample_transport, "MAX_SAMPLE_IDS_PER_REQUEST", 2)
+        collection_id = create_collection(session=db_session).collection_id
+        other_collection_id = create_collection(session=db_session).collection_id
+        image_a = create_image(
+            session=db_session, collection_id=collection_id, file_path_abs="/a.png"
+        )
+        image_c = create_image(
+            session=db_session, collection_id=collection_id, file_path_abs="/c.png"
+        )
+        create_image(session=db_session, collection_id=other_collection_id, file_path_abs="/b.png")
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+        post_spy = mocker.spy(http_requests, "post")
+
+        ids_by_path = transport.get_image_ids_by_paths(
+            collection_id=collection_id, file_paths=["/a.png", "/b.png", "/c.png"]
+        )
+
+        assert ids_by_path == {"/a.png": image_a.sample_id, "/c.png": image_c.sample_id}
+        assert post_spy.call_count == 2
+
+    def test_get_video_ids_by_stems(self, test_client: TestClient, db_session: Session) -> None:
+        collection_id = create_collection(
+            session=db_session, sample_type=SampleType.VIDEO
+        ).collection_id
+        video = create_video(
+            session=db_session, collection_id=collection_id, video=VideoStub(path="/v/clip.mp4")
+        )
         transport: SampleTransport = HttpSampleTransport(client=test_client)
 
-        with pytest.raises(NotImplementedError):
-            transport.get_image_ids_by_paths(collection_id=uuid4(), file_paths=["/a.png"])
+        ids_by_stem = transport.get_video_ids_by_stems(collection_id=collection_id)
 
-    def test_get_video_ids_by_stems(self, test_client: TestClient) -> None:
+        assert ids_by_stem == {"clip": video.sample_id}
+
+    def test_get_video_ids_by_stems__duplicate_stem(
+        self, test_client: TestClient, db_session: Session
+    ) -> None:
+        collection_id = create_collection(
+            session=db_session, sample_type=SampleType.VIDEO
+        ).collection_id
+        for path in ["/a/clip.mp4", "/b/clip.avi"]:
+            create_video(
+                session=db_session, collection_id=collection_id, video=VideoStub(path=path)
+            )
         transport: SampleTransport = HttpSampleTransport(client=test_client)
 
-        with pytest.raises(NotImplementedError):
-            transport.get_video_ids_by_stems(collection_id=uuid4())
+        with pytest.raises(ValueError, match="Duplicate video stem 'clip'"):
+            transport.get_video_ids_by_stems(collection_id=collection_id)
 
     def test_update_fields__in_batches(
         self, test_client: TestClient, db_session: Session, mocker: MockerFixture

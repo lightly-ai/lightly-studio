@@ -18,6 +18,8 @@ from lightly_studio.models.sample_query import (
     SampleFieldsUpdate,
     SampleFieldsUpdateRequest,
     SampleInclude,
+    SampleLookupRequest,
+    SampleLookupResponse,
     SamplePage,
     SampleQueryRequest,
     SampleRecord,
@@ -126,12 +128,31 @@ class HttpSampleTransport:
     def get_image_ids_by_paths(
         self, collection_id: UUID, file_paths: Sequence[str]
     ) -> dict[str, UUID]:
-        """Get the sample IDs of images by path. Not supported over HTTP yet."""
-        raise NotImplementedError("Getting images by path over HTTP is not supported yet.")
+        """Get the sample IDs of the images of a collection by absolute file path.
+
+        Sends one request for each `MAX_SAMPLE_IDS_PER_REQUEST` paths. Paths without an image in
+        the collection are not in the result.
+        """
+        ids_by_path: dict[str, UUID] = {}
+        for batch in batching.batched(items=file_paths, batch_size=MAX_SAMPLE_IDS_PER_REQUEST):
+            body = http_requests.post(
+                client=self._client,
+                path=f"/collections/{collection_id}/samples:lookup",
+                body=SampleLookupRequest(file_paths=list(batch)).model_dump(mode="json"),
+            )
+            ids_by_path.update(SampleLookupResponse.model_validate(body).sample_ids)
+        return ids_by_path
 
     def get_video_ids_by_stems(self, collection_id: UUID) -> dict[str, UUID]:
-        """Get the sample IDs of videos by stem. Not supported over HTTP yet."""
-        raise NotImplementedError("Getting videos by stem over HTTP is not supported yet.")
+        """Get the sample IDs of all videos of a collection by file name stem.
+
+        Raises:
+            ValueError: If two videos of the collection have the same stem.
+        """
+        body = http_requests.get(
+            client=self._client, path=f"/collections/{collection_id}/video_stems"
+        )
+        return SampleLookupResponse.model_validate(body).sample_ids
 
     def update_fields(
         self, sample_type: SampleType, sample_fields: Sequence[tuple[UUID, Mapping[str, Any]]]
