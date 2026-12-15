@@ -239,16 +239,19 @@ A failed request, a 404 included:
 The store never re-creates an annotation that someone deleted.
 
 **Undo stays usable.** The store sends one request at a time, so the strokes before the failed one
-are saved in full, and no stroke after it reached the server. The failed stroke may be saved in
-part, but its undo entry holds whole masks, so undo brings back the masks from before it, whatever
-part was saved. So each entry left matches the server, and Ctrl+Z removes a stroke saved in part,
-overlap included.
+are saved in full, and no stroke after it reached the server. The browser can't know how much of
+the failed stroke was saved: a request can commit on the server and still fail in the browser.
+Its undo entry holds whole masks, so undo brings back the masks from before it, whatever part was
+saved. So each entry left matches the server, and Ctrl+Z removes a stroke saved in part, overlap
+included.
 
-- The failed stroke keeps its entry only if part of it was saved. A create that failed saved
-  nothing, so its entry goes too.
-- If the failed request came from an undo, the undo callback fails and its entry stays on the
-  undo stack, which the stack does today. The undo may be done in part, and the entries below
-  it need it undone.
+- The failed stroke always keeps its entry. If nothing was saved, its undo only sends masks the
+  server already has.
+- A create that committed but returned no ID can't be undone: undo restores only the trimmed
+  annotations, and the new annotation shows up after the reload.
+- If the failed request came from an undo, its entry stays on the undo stack: the stack keeps an
+  entry when its callback rejects, so the store's undo callback rejects when one of its requests
+  fails. The undo may be done in part, and the entries below it need it undone.
 
 Until the reload succeeds, the store refuses new strokes and undo, and keeps `masks`. Dropping
 them at once would let a stroke build on the stale cache and overwrite edits that were already
@@ -311,8 +314,9 @@ the store, and exact PR boundaries.
     the strokes after it are dropped; older entries stay.
   - A stroke whose trim fails after its target was saved: undo after the reload restores every
     mask from before the stroke.
-  - A failed create: its entry is dropped.
-  - A failed undo request: the entry stays on the undo stack.
+  - A request that the server commits but the browser sees fail: its stroke keeps its entry, and
+    undo of it removes the saved pixels.
+  - A failed undo request, sent through the store: the entry stays on the undo stack.
   - Undo between a failure and its reload is refused.
   - A 404 on a stroke's update: the failure path, no re-create.
   - A stroke between a failure and its reload is refused.
