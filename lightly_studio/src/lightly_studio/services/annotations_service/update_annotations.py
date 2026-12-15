@@ -114,7 +114,9 @@ def _get_actions(annotation_update: AnnotationUpdate) -> set[AnnotationAction]:
 def _get_changed_annotation_ids(
     session: Session, annotation_updates: list[AnnotationUpdate]
 ) -> list[UUID]:
-    updated_ids = [annotation_update.annotation_id for annotation_update in annotation_updates]
+    updated_ids = list(
+        dict.fromkeys(annotation_update.annotation_id for annotation_update in annotation_updates)
+    )
     # A new label goes to all annotations of the track after the update, see
     # `update_annotations`. Another update of the list can move the annotation to that track.
     # The track before the update is included too, because the recorder gets the annotations

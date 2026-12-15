@@ -421,6 +421,28 @@ def test_update_annotations__temporal_span(
     assert block.action_type == AnnotationAction.UPDATE_TEMPORAL_SPAN
 
 
+def test_update_annotations__names_an_annotation_once(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    annotation = _create_mask(session=db_session)
+    annotation_id = annotation.sample_id
+
+    annotations_service.update_annotations(
+        session=db_session,
+        annotation_updates=[
+            AnnotationUpdate(
+                annotation_id=annotation_id,
+                collection_id=annotation.annotation_collection_id,
+                bounding_box=BoundingBoxCoordinates(x=x, y=1, width=2, height=2),
+            )
+            for x in (1, 2)
+        ],
+    )
+
+    [block] = list_recorder.blocks
+    assert block.annotation_ids == [annotation_id]
+
+
 def test_update_annotations__no_updates_records_nothing(
     db_session: Session, list_recorder: ListRecorder
 ) -> None:

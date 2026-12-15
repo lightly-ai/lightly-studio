@@ -68,18 +68,22 @@ def test_writes_commit_the_change_of_the_recorder(db_session: Session) -> None:
             ),
         )
         annotation_id = annotation.sample_id
+        annotation_collection_id = annotation.annotation_collection_id
+        # Each rollback drops what the write before it did not commit.
+        db_session.rollback()
         annotations_service.update_annotations(
             session=db_session,
             annotation_updates=[
                 AnnotationUpdate(
                     annotation_id=annotation_id,
-                    collection_id=annotation.annotation_collection_id,
+                    collection_id=annotation_collection_id,
                     label_name="dog",
                 )
             ],
         )
+        db_session.rollback()
         annotations_service.delete_annotation(session=db_session, annotation_id=annotation_id)
-    db_session.rollback()
+        db_session.rollback()
 
     assert len(row_recorder.row_ids) == 3
     assert all(
