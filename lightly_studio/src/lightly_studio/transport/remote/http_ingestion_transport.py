@@ -12,6 +12,7 @@ from lightly_studio.core.mcap.component_spec import McapComponentSpec
 from lightly_studio.core.mcap.matching import MatchFunction
 from lightly_studio.models.dynamic_transform import DynamicTransformCreate
 from lightly_studio.models.image import AddImagesResult, ImageCreate
+from lightly_studio.models.ingestion_job import AddImagesFromPathBody
 from lightly_studio.models.mcap_group_component_definition import (
     McapComponentsCreateRequest,
     McapDataType,
@@ -19,11 +20,11 @@ from lightly_studio.models.mcap_group_component_definition import (
 from lightly_studio.models.sensor_calibration import SensorCalibrationCreate
 from lightly_studio.models.sequence import SampleSequenceLinkCreate
 from lightly_studio.models.static_transform import StaticTransformCreate
-from lightly_studio.transport.remote import http_requests
+from lightly_studio.transport.remote import http_job, http_requests
 
 
 class HttpIngestionTransport:
-    """Implements `IngestionTransport` over HTTP. Only MCAP components are supported."""
+    """Implements `IngestionTransport` over HTTP. Only some methods are supported."""
 
     def __init__(self, client: httpx.Client) -> None:
         """Create the transport with an HTTP client for the Studio backend."""
@@ -38,8 +39,26 @@ class HttpIngestionTransport:
         tag_depth: int,
         limit: int | None,
     ) -> None:
-        """Add the raw images from a path to a collection. Not supported over HTTP yet."""
-        raise NotImplementedError("Adding images over HTTP is not supported yet.")
+        """Add the raw images from a path that the server can read to a collection.
+
+        The images run through a job on the server, so that a large folder does not hit the request
+        timeout.
+
+        Raises:
+            ValueError: If the options are not valid or the path does not exist on the server.
+            JobFailedError: If the job fails for a different reason.
+        """
+        http_job.run_job(
+            client=self._client,
+            path=f"/collections/{collection_id}/samples:addImagesFromPath",
+            body=AddImagesFromPathBody(
+                path=path,
+                allowed_extensions=allowed_extensions,
+                embed=embed,
+                tag_depth=tag_depth,
+                limit=limit,
+            ),
+        )
 
     def add_images(self, collection_id: UUID, images: Sequence[ImageCreate]) -> AddImagesResult:
         """Add images with known dimensions to a collection. Not supported over HTTP yet."""

@@ -24,6 +24,7 @@ from lightly_studio.resolvers import (
     image_resolver,
     mcap_group_component_definition_resolver,
     recording_resolver,
+    sequence_resolver,
     static_transform_resolver,
     tag_resolver,
     video_resolver,
@@ -38,6 +39,21 @@ from tests.resolvers.video.helpers import create_video_file
 
 @pytest.mark.usefixtures("patch_collection")
 class TestLocalIngestionTransport:
+    def test_init__session(self, mocker: MockerFixture) -> None:
+        session = mocker.Mock()
+        persistent_session = mocker.spy(db_manager, "persistent_session")
+        add_samples = mocker.patch.object(sequence_resolver, "add_samples")
+        sequence_sample_id = uuid4()
+
+        LocalIngestionTransport(session=session).add_sequence_samples(
+            sequence_sample_id=sequence_sample_id, links=[]
+        )
+
+        add_samples.assert_called_once_with(
+            session=session, sequence_sample_id=sequence_sample_id, links=[]
+        )
+        persistent_session.assert_not_called()
+
     def test_add_images_from_path(self, tmp_path: Path) -> None:
         for name in ["cat/a.png", "cat/b.jpg", "dog/c.png"]:
             (tmp_path / name).parent.mkdir(exist_ok=True)

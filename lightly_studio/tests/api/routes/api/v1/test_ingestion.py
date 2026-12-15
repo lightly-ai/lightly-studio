@@ -1,0 +1,56 @@
+from __future__ import annotations
+
+import uuid
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+from pytest_mock import MockerFixture
+
+from lightly_studio.api.app import app
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.routes.api.status import (
+    HTTP_STATUS_ACCEPTED,
+    HTTP_STATUS_FORBIDDEN,
+)
+from lightly_studio.jobs import job_runner
+from tests.api.dependencies import helpers
+
+
+def test_v1_add_images_from_path(
+    test_client: TestClient, mocker: MockerFixture, tmp_path: Path
+) -> None:
+    collection_id = uuid.uuid4()
+    job_id = uuid.uuid4()
+    runner = mocker.MagicMock()
+    runner.submit.return_value = job_id
+    app.dependency_overrides[job_runner.get_job_runner] = lambda: runner
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/samples:addImagesFromPath",
+        json={"path": str(tmp_path), "tag_depth": 1},
+    )
+
+    assert response.status_code == HTTP_STATUS_ACCEPTED
+    assert response.json() == {"job_id": str(job_id)}
+    runner.submit.assert_called_once_with(
+        job_name="add_images_from_path",
+        job_input={
+            "path": str(tmp_path),
+            "allowed_extensions": None,
+            "embed": True,
+            "tag_depth": 1,
+            "limit": None,
+            "collection_id": str(collection_id),
+        },
+    )
+
+
+def test_v1_add_images_from_path__forbidden(test_client: TestClient) -> None:
+    app.dependency_overrides[authorization.get_policy] = helpers.get_deny_all_policy
+
+    response = test_client.post(
+        f"/api/v1/collections/{uuid.uuid4()}/samples:addImagesFromPath", json={"path": "/images"}
+    )
+
+    assert response.status_code == HTTP_STATUS_FORBIDDEN
+    assert response.json() == {"error": "The action 'sample.create' is not allowed."}
