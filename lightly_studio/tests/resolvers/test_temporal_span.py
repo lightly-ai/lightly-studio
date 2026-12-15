@@ -140,6 +140,29 @@ def test_create_many__mcap_sequence_rejects_seconds_span(db_session: Session) ->
         )
 
 
+def test_create_many__rejects_seconds_and_ns_span(db_session: Session) -> None:
+    fixture = mcap_helpers.create_mcap_sequence(session=db_session)
+    collection_id = fixture.sequence_collection.collection_id
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+
+    with pytest.raises(ValueError, match="require a video or MCAP sequence parent"):
+        annotation_resolver.create_many(
+            session=db_session,
+            parent_collection_id=collection_id,
+            annotations=[
+                AnnotationCreate(
+                    parent_sample_id=fixture.sample_id,
+                    annotation_label_id=label.annotation_label_id,
+                    annotation_type=AnnotationType.CLASSIFICATION,
+                    start_time_s=0.0,
+                    end_time_s=1.0,
+                    start_time_ns=START_TIME_NS,
+                    end_time_ns=END_TIME_NS,
+                )
+            ],
+        )
+
+
 def test_create_many__video_rejects_ns_span(db_session: Session) -> None:
     collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
     video = create_video(

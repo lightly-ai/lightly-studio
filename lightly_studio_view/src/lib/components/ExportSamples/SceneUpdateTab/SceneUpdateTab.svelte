@@ -49,7 +49,7 @@
     let selectedFrameId = $state<string>();
     let topicInput = $state<string>();
     let suffixInput = $state<string>();
-    let requestQuery = $state<RequestQuery>();
+    let requestQuery = $state.raw<RequestQuery | undefined>(undefined);
 
     const annotationCollections = $derived(optionsQuery.data?.annotation_collections ?? []);
     const sources = $derived(

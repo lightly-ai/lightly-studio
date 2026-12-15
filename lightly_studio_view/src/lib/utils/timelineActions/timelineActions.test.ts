@@ -53,9 +53,9 @@ describe('assignActionLanes', () => {
     });
 
     it('keeps the extra fields of the actions', () => {
-        const { actions } = assignActionLanes([{ ...makeAction({}), source: 'actions' }]);
+        const { actions } = assignActionLanes([{ ...makeAction({}), note: 'kept' }]);
 
-        expect(actions[0].source).toBe('actions');
+        expect(actions[0].note).toBe('kept');
     });
 });
 
