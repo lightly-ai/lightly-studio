@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from datetime import datetime, timezone
 from types import ModuleType
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from pytest_mock import MockerFixture
@@ -133,6 +133,19 @@ def test_get_adjacent_annotations__raises_with_filter_missing_collection_id(
             session=db_session,
             sample_id=annotation.sample_id,
             filters=AnnotationsFilter(collection_ids=[]),
+        )
+
+
+def test_get_adjacent_annotations__raises_with_embedding_region_for_several_collections(
+    db_session: Session,
+) -> None:
+    region = EmbeddingRegion(polygon=[Point2D(x=0, y=0), Point2D(x=1, y=0), Point2D(x=1, y=1)])
+
+    with pytest.raises(ValueError, match=r"An embedding region needs exactly one collection ID"):
+        annotation_resolver.get_adjacent_annotations(
+            session=db_session,
+            sample_id=uuid4(),
+            filters=AnnotationsFilter(collection_ids=[uuid4(), uuid4()], embedding_region=region),
         )
 
 

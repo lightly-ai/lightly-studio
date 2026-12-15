@@ -43,11 +43,15 @@ def get_adjacent_annotations(
         The adjacency result, or ``None`` if the anchor is not in the filtered set.
 
     Raises:
-        ValueError: If the filters do not scope the collection.
+        ValueError: If the filters do not scope the collection, or if they set an embedding
+            region for more than one collection.
     """
     if not filters.collection_ids:
         raise ValueError("Collection IDs must be provided in filters.")
     if filters.embedding_region is not None:
+        # A region is drawn on the 2D layout of one collection. It has no meaning for others.
+        if len(filters.collection_ids) > 1:
+            raise ValueError("An embedding region needs exactly one collection ID in filters.")
         filters.region_sample_ids = embedding_region_resolver.get_sample_ids_in_region(
             session=session,
             collection_id=filters.collection_ids[0],
