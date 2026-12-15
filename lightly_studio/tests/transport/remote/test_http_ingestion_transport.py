@@ -1,9 +1,6 @@
 from __future__ import annotations
 
-import contextlib
 import re
-import time
-from collections.abc import Generator
 from pathlib import Path
 from uuid import uuid4
 
@@ -14,15 +11,11 @@ from PIL import Image
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
-from lightly_studio.api.app import app
 from lightly_studio.core.image.create_image import CreateImage
 from lightly_studio.core.mcap import matching
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
 from lightly_studio.core.mcap.create_mcap import CreateMcap
 from lightly_studio.core.video.create_video import CreateVideo
-from lightly_studio.database import db_manager
-from lightly_studio.jobs import job_runner
-from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.ingestion_job import AddMcapsFromPathBody
 from lightly_studio.models.mcap_group_component_definition import McapDataType
@@ -49,21 +42,6 @@ MCAP_COMPONENTS = [
         frame_id=mcap_helpers.LIDAR_FRAME_ID,
     ),
 ]
-
-
-@pytest.fixture
-def transport(
-    test_client: TestClient, db_session: Session, mocker: MockerFixture
-) -> Generator[HttpIngestionTransport, None, None]:
-    """The transport for the app in this process. The jobs run in a new runner."""
-    runner = InProcessJobRunner()
-    app.dependency_overrides[job_runner.get_job_runner] = lambda: runner
-    # DuckDB has one connection, so the jobs use the test session.
-    mocker.patch.object(db_manager, "session", return_value=contextlib.nullcontext(db_session))
-    mocker.patch.object(time, "sleep")
-    yield HttpIngestionTransport(client=test_client)
-    runner.shutdown()
-    app.dependency_overrides.pop(job_runner.get_job_runner, None)
 
 
 class TestHttpIngestionTransport:
@@ -117,13 +95,6 @@ class TestHttpIngestionTransport:
                 tag_depth=0,
                 limit=0,
             )
-
-    def test_add_images(self) -> None:
-        with httpx.Client() as client:
-            transport: IngestionTransport = HttpIngestionTransport(client=client)
-
-            with pytest.raises(NotImplementedError):
-                transport.add_images(collection_id=uuid4(), images=[])
 
     def test_add_directory_tags(self) -> None:
         with httpx.Client() as client:
@@ -204,15 +175,6 @@ class TestHttpIngestionTransport:
                 target_fps=0,
                 limit=None,
             )
-
-    def test_add_videos(self) -> None:
-        with httpx.Client() as client:
-            transport: IngestionTransport = HttpIngestionTransport(client=client)
-
-            with pytest.raises(NotImplementedError):
-                transport.add_videos(
-                    collection_id=uuid4(), paths=[], embed_frames=False, target_fps=None
-                )
 
     def test_embed_videos(self) -> None:
         with httpx.Client() as client:

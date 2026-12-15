@@ -69,6 +69,16 @@ JOB_DEFINITIONS: dict[str, JobDefinition] = {
             action=Action.SAMPLE_CREATE,
             function=ingestion_jobs.add_mcaps_from_path,
         ),
+        JobDefinition(
+            name=ingestion_jobs.ADD_IMAGES,
+            action=Action.SAMPLE_CREATE,
+            function=ingestion_jobs.add_images,
+        ),
+        JobDefinition(
+            name=ingestion_jobs.ADD_VIDEOS,
+            action=Action.SAMPLE_CREATE,
+            function=ingestion_jobs.add_videos,
+        ),
     )
 }
 

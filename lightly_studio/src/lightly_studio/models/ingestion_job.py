@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
 from lightly_studio.core.mcap.matching import BuiltInMatch
+from lightly_studio.models.image import ImageCreate
 
 
 class AddImagesFromPathBody(BaseModel):
@@ -31,6 +32,16 @@ class AddImagesFromPathBody(BaseModel):
     embed: bool = True
     tag_depth: int = 0
     limit: int | None = None
+
+
+class AddImagesBody(BaseModel):
+    """The body of a request to add images with known dimensions to a collection.
+
+    Attributes:
+        images: The images to add. Each path must be on the server or in a cloud bucket.
+    """
+
+    images: Sequence[ImageCreate]
 
 
 class AddVideosFromPathBody(BaseModel):
@@ -57,6 +68,20 @@ class AddVideosFromPathBody(BaseModel):
     target_fps: float | None = None
     limit: int | None = None
     use_hardware_decoder: bool = True
+
+
+class AddVideosBody(BaseModel):
+    """The body of a request to add videos from a list of file paths to a collection.
+
+    Attributes:
+        paths: The video files to add. Each path must be on the server or in a cloud bucket.
+        embed_frames: If True, compute embeddings for the video frames.
+        target_fps: The frame rate to keep frames at. None keeps all frames.
+    """
+
+    paths: Sequence[str]
+    embed_frames: bool
+    target_fps: float | None = None
 
 
 class AddMcapsFromPathBody(BaseModel):
