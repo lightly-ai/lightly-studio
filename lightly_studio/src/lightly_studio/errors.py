@@ -44,6 +44,19 @@ class ExportError(Exception):
     """An export cannot be written. The message says why and is shown to the user."""
 
 
+class RangeNotSatisfiableError(Exception):
+    """The Range header of a request starts at or after the end of the file.
+
+    Attributes:
+        file_size: The total size of the file in bytes.
+    """
+
+    def __init__(self, file_size: int) -> None:
+        """Create the error for a file of `file_size` bytes."""
+        super().__init__(f"The range starts at or after the end of the file of {file_size} bytes.")
+        self.file_size = file_size
+
+
 class AnnotationSourceInUseError(Exception):
     """Exception raised when an annotation source cannot change because other rows use it."""
 

@@ -14,6 +14,7 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.api.routes import video_media
+from lightly_studio.errors import RangeNotSatisfiableError
 from lightly_studio.models.collection import SampleType
 from tests.helpers_resolvers import create_collection
 from tests.resolvers.video.helpers import VideoStub, create_video
@@ -134,6 +135,31 @@ def test_serve_video_by_sample_id__cloud_full_file(
     assert response.content == VIDEO_BYTES
 
 
+def test_serve_video_by_sample_id__cloud_range_after_end(
+    media_test_client: TestClient, db_session: Session, cloud_video_path: str
+) -> None:
+    sample_id = _create_video(session=db_session, path=cloud_video_path)
+
+    response = media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=32-"})
+
+    assert response.status_code == 416
+    assert response.headers["content-range"] == "bytes */32"
+    assert response.json()["error"] == (
+        "The range starts at or after the end of the file of 32 bytes."
+    )
+
+
+def test_serve_video_by_sample_id__cloud_malformed_range(
+    media_test_client: TestClient, db_session: Session, cloud_video_path: str
+) -> None:
+    sample_id = _create_video(session=db_session, path=cloud_video_path)
+
+    response = media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=a-9"})
+
+    assert response.status_code == 400
+    assert response.json()["error"] == "The Range header 'bytes=a-9' is not a byte range."
+
+
 def test_serve_video_by_sample_id__unknown_sample(media_test_client: TestClient) -> None:
     sample_id = uuid4()
 
@@ -183,24 +209,38 @@ def test_serve_video_by_sample_id__access_error_without_strerror(
     [
         ("bytes=0-9", (0, 9)),
         ("bytes=5-", (5, None)),
+        ("bytes=31-31", (31, 31)),
+        ("bytes=0-100", (0, 31)),
         ("bytes=-5", (27, 31)),
         ("bytes=-100", (0, 31)),
-        (None, None),
-        ("items=0-9", None),
-        ("bytes=10", None),
-        ("bytes=a-9", None),
-        ("bytes=9-5", None),
-        ("bytes=0-32", None),
-        ("bytes=32-", None),
-        ("bytes=-0", None),
     ],
 )
-def test_parse_range_header(range_header: str | None, expected: tuple[int, int | None]) -> None:
+def test_parse_range_header(range_header: str, expected: tuple[int, int | None]) -> None:
     file_size = 32
 
     assert video_media._parse_range_header(range_header=range_header, file_size=file_size) == (
         expected
     )
+
+
+@pytest.mark.parametrize(
+    "range_header",
+    ["", "items=0-9", "bytes=10", "bytes=-", "bytes=a-9", "bytes=0-1,4-5", "bytes=9-5"],
+)
+def test_parse_range_header__malformed(range_header: str) -> None:
+    file_size = 32
+
+    with pytest.raises(ValueError, match=r"is not a byte range|before its first byte"):
+        video_media._parse_range_header(range_header=range_header, file_size=file_size)
+
+
+@pytest.mark.parametrize("range_header", ["bytes=32-", "bytes=40-50", "bytes=-0"])
+def test_parse_range_header__not_satisfiable(range_header: str) -> None:
+    file_size = 32
+
+    with pytest.raises(RangeNotSatisfiableError) as exc_info:
+        video_media._parse_range_header(range_header=range_header, file_size=file_size)
+    assert exc_info.value.file_size == 32
 
 
 @pytest.mark.parametrize(

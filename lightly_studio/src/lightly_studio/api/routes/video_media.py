@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from fsspec.implementations.local import LocalFileSystem
 
 from lightly_studio.database import db_manager
-from lightly_studio.errors import NotFoundError
+from lightly_studio.errors import NotFoundError, RangeNotSatisfiableError
 from lightly_studio.models import video
 from lightly_studio.utils import executor
 
@@ -60,6 +60,8 @@ async def serve_video_by_sample_id(
 
     Raises:
         NotFoundError: If the sample does not exist or the file cannot be read.
+        ValueError: If the Range header of a cloud file is not a single byte range.
+        RangeNotSatisfiableError: If the range of a cloud file starts at or after its end.
     """
     file_path = _get_video_file_path(sample_id=sample_id)
     video_file = await _resolve_video_file(file_path=file_path)
@@ -112,8 +114,7 @@ def _stream_cloud_file(
     media_type: str,
     range_header: str | None,
 ) -> StreamingResponse:
-    byte_range = _parse_range_header(range_header=range_header, file_size=video_file.size)
-    if byte_range is None:
+    if range_header is None:
         return StreamingResponse(
             _read_byte_range(video_file=video_file, start=0, end=video_file.size - 1),
             media_type=media_type,
@@ -124,7 +125,7 @@ def _stream_cloud_file(
             },
         )
 
-    start, requested_end = byte_range
+    start, requested_end = _parse_range_header(range_header=range_header, file_size=video_file.size)
     end = (
         requested_end
         if requested_end is not None
@@ -143,8 +144,11 @@ def _stream_cloud_file(
     )
 
 
-def _parse_range_header(range_header: str | None, file_size: int) -> tuple[int, int | None] | None:
+def _parse_range_header(range_header: str, file_size: int) -> tuple[int, int | None]:
     """Parse a single-range `Range` header.
+
+    The errors are the same as those of Starlette's `FileResponse`, which serves the
+    local files.
 
     Args:
         range_header: The Range header value, for example "bytes=0-1023", "bytes=500-"
@@ -153,14 +157,17 @@ def _parse_range_header(range_header: str | None, file_size: int) -> tuple[int, 
 
     Returns:
         The first byte and the last byte of the range, both inclusive. The last byte is
-        `None` for an open-ended range such as "bytes=500-". `None` if the header is
-        missing or not valid.
+        `None` for an open-ended range such as "bytes=500-". A last byte after the end of
+        the file becomes the last byte of the file.
+
+    Raises:
+        ValueError: If the header is not a single byte range, or its last byte is before
+            its first byte.
+        RangeNotSatisfiableError: If the range starts at or after the end of the file.
     """
-    if not range_header or not range_header.startswith("bytes="):
-        return None
     start_str, separator, end_str = range_header.removeprefix("bytes=").partition("-")
-    if not separator:
-        return None
+    if not range_header.startswith("bytes=") or not separator:
+        raise ValueError(f"The Range header '{range_header}' is not a byte range.")
 
     try:
         if start_str:
@@ -170,11 +177,16 @@ def _parse_range_header(range_header: str | None, file_size: int) -> tuple[int, 
             # A suffix range "bytes=-500" asks for the last 500 bytes.
             start = max(0, file_size - int(end_str))
             end = file_size - 1
-    except ValueError:
-        return None
+    except ValueError as exc:
+        raise ValueError(f"The Range header '{range_header}' is not a byte range.") from exc
 
-    is_valid = 0 <= start < file_size and (end is None or start <= end < file_size)
-    return (start, end) if is_valid else None
+    if start >= file_size:
+        raise RangeNotSatisfiableError(file_size=file_size)
+    if end is None:
+        return start, None
+    if end < start:
+        raise ValueError(f"The Range header '{range_header}' ends before its first byte.")
+    return start, min(end, file_size - 1)
 
 
 def _open_range_end(start: int, file_size: int) -> int:
@@ -224,7 +236,9 @@ async def _read_byte_range(
 
 
 def _get_stream_executor() -> ThreadPoolExecutor:
-    return executor.get_media_executor("video_stream", max_workers=STREAM_WORKER_COUNT)
+    return executor.get_media_executor(
+        thread_name_prefix="video_stream", max_workers=STREAM_WORKER_COUNT
+    )
 
 
 def _get_content_type(file_path: str) -> str:
