@@ -59,6 +59,25 @@ def _create_mask(mask_path: Path, mask: NDArray[np.uint8]) -> None:
     Image.fromarray(mask).save(mask_path)
 
 
+def _add_coco_annotations_with_embeddings(dataset: ImageDataset, tmp_path: Path) -> None:
+    annotations_path = tmp_path / "annotations.json"
+    annotations_path.write_text(json.dumps(_coco_dict_with(["image1.jpg"])))
+    dataset.add_annotations_from_coco(
+        annotations_json=annotations_path,
+        images_root=tmp_path / "images",
+        annotation_source="gt",
+        embed_annotations=True,
+    )
+
+
+def _add_yolo_annotations_with_embeddings(dataset: ImageDataset, tmp_path: Path) -> None:
+    yaml_path = tmp_path / "data.yaml"
+    yaml_path.write_text(yaml.dump({"train": "images", "nc": 1, "names": ["class_0"]}))
+    dataset.add_annotations_from_yolo(
+        data_yaml=yaml_path, annotation_source="gt", embed_annotations=True
+    )
+
+
 def _setup_dataset_with_images(tmp_path: Path, file_names: list[str]) -> tuple[ImageDataset, Path]:
     images_path = tmp_path / "images"
     images_path.mkdir()
@@ -518,7 +537,7 @@ def test_add_annotations_from_yolo__without_embeddings(
 
 
 @pytest.mark.usefixtures("both_transports")
-def test_add_annotations_from_pascal_voc_segmentations__both_transports(
+def test_add_annotations_from_pascal_voc_segmentations__without_embeddings(
     persistent_session: Session, tmp_path: Path
 ) -> None:
     images_path = tmp_path / "images"
@@ -542,18 +561,21 @@ def test_add_annotations_from_pascal_voc_segmentations__both_transports(
 
 
 @pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
-def test_add_annotations_from_coco__remote_embeddings(
-    persistent_session: Session, connect_transport: Callable[[], None], tmp_path: Path
+@pytest.mark.parametrize(
+    "add_annotations",
+    [_add_coco_annotations_with_embeddings, _add_yolo_annotations_with_embeddings],
+)
+def test_add_annotations__remote_embeddings(
+    persistent_session: Session,
+    connect_transport: Callable[[], None],
+    add_annotations: Callable[[ImageDataset, Path], None],
+    tmp_path: Path,
 ) -> None:
-    dataset, images_path = _setup_dataset_with_images(tmp_path, ["image1.jpg"])
-    annotations_path = tmp_path / "annotations.json"
-    annotations_path.write_text(json.dumps(_coco_dict_with(["image1.jpg"])))
+    dataset, _ = _setup_dataset_with_images(tmp_path, ["image1.jpg"])
     connect_transport()
 
     with pytest.raises(NotImplementedError, match="Pass embed_annotations=False"):
-        dataset.add_annotations_from_coco(
-            annotations_json=annotations_path, images_root=images_path, annotation_source="gt"
-        )
+        add_annotations(dataset, tmp_path)
 
     source = collection_resolver.get_by_name(
         session=persistent_session, name="gt", parent_collection_id=dataset.collection_id
