@@ -14,6 +14,7 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
 from lightly_studio.models.annotation.object_track import (
+    MAX_FREE_OBJECT_TRACK_NUMBERS,
     MAX_OBJECT_TRACKS_PER_REQUEST,
     ObjectTrackCreate,
 )
@@ -86,6 +87,38 @@ def test_v1_create_object_tracks__too_many_tracks(test_client: TestClient) -> No
     response = test_client.post(
         "/api/v1/object_tracks:create",
         json={"tracks": [track] * (MAX_OBJECT_TRACKS_PER_REQUEST + 1)},
+    )
+
+    assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
+
+
+def test_v1_get_free_object_track_numbers(test_client: TestClient, db_session: Session) -> None:
+    dataset_id = create_collection(session=db_session).dataset_id
+    object_track_resolver.create_many(
+        session=db_session,
+        tracks=[ObjectTrackCreate(object_track_number=2, dataset_id=dataset_id)],
+    )
+
+    response = test_client.get(
+        f"/api/v1/datasets/{dataset_id}/free_object_track_numbers", params={"count": 3}
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.json()["object_track_numbers"] == [1, 3, 4]
+
+
+def test_v1_get_free_object_track_numbers__dataset_not_found(test_client: TestClient) -> None:
+    response = test_client.get(
+        f"/api/v1/datasets/{MISSING_ID}/free_object_track_numbers", params={"count": 1}
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_v1_get_free_object_track_numbers__count_too_large(test_client: TestClient) -> None:
+    response = test_client.get(
+        f"/api/v1/datasets/{MISSING_ID}/free_object_track_numbers",
+        params={"count": MAX_FREE_OBJECT_TRACK_NUMBERS + 1},
     )
 
     assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
