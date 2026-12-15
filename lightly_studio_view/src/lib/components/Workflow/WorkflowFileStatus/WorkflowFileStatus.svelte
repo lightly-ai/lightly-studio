@@ -31,6 +31,12 @@
         {turn.text}
     </span>
     {#if activeTime?.seconds !== undefined}
-        <Stopwatch seconds={activeTime.seconds} counting={activeTime.counting} />
+        <Stopwatch
+            seconds={activeTime.seconds}
+            counting={activeTime.counting}
+            paused={activeTime.paused}
+            onPause={activeTime.pause}
+            onResume={activeTime.resume}
+        />
     {/if}
 </div>

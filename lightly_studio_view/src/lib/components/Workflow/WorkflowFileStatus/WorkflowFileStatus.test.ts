@@ -35,7 +35,16 @@ describe('WorkflowFileStatus', () => {
 
     it('shows the stopwatch right after Your turn on the user’s turn', () => {
         render(WorkflowFileStatus, {
-            props: { file: workflowFile, activeTime: { seconds: 272, counting: true } }
+            props: {
+                file: workflowFile,
+                activeTime: {
+                    seconds: 272,
+                    counting: true,
+                    paused: false,
+                    pause: () => {},
+                    resume: () => {}
+                }
+            }
         });
 
         const turn = screen.getByTestId('workflow-turn');

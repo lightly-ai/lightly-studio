@@ -17,9 +17,19 @@ export interface ActiveTimeTarget {
 export interface ActiveTime {
     readonly seconds: number | undefined;
     readonly counting: boolean;
+    readonly paused: boolean;
+    pause(): void;
+    resume(): void;
 }
 
-type SendHeartbeat = (params: WorkflowFileParams, at: number) => Promise<void>;
+type SendHeartbeat = (params: WorkflowFileParams, at: number, startsSpan: boolean) => Promise<void>;
+
+// The pause belongs to the person, not the file: it outlives a file switch and the page.
+const pause = $state({ paused: false });
+
+export function resumeActiveTime() {
+    pause.paused = false;
+}
 
 const tracksTime = (file: WorkflowFile | undefined): file is WorkflowFile =>
     file !== undefined && file.can_edit && file.your_turn && file.your_role !== null;
@@ -45,9 +55,10 @@ export function trackActiveTime(
         if (document.hidden || !target || !tracksTime(target.file)) return;
         const key = creditKey(target.file);
         credited.set(key, (credited.get(key) ?? 0) + creditedGap(lastSentAt, at));
+        const startsSpan = lastSentAt === null;
         lastSentAt = at;
         // Best effort: a lost heartbeat must not interrupt the user's work.
-        send(target.params, at).catch((error: unknown) =>
+        send(target.params, at, startsSpan).catch((error: unknown) =>
             console.warn('Could not record active time', error)
         );
     };
@@ -60,7 +71,7 @@ export function trackActiveTime(
     $effect(() =>
         subscribeUiActivity(
             ({ at }) => {
-                if (document.hidden || !tracksTime(getTarget()?.file)) return;
+                if (pause.paused || document.hidden || !tracksTime(getTarget()?.file)) return;
                 if (lastSentAt === null || at - lastSentAt >= HEARTBEAT_INTERVAL_MS) {
                     beat(at);
                 } else {
@@ -91,6 +102,18 @@ export function trackActiveTime(
         },
         get counting() {
             return tracksTime(file) && trailing !== null;
-        }
+        },
+        get paused() {
+            return pause.paused;
+        },
+        pause() {
+            if (trailing !== null) {
+                clearTimeout(trailing);
+                sendTrailing();
+            }
+            lastSentAt = null;
+            pause.paused = true;
+        },
+        resume: resumeActiveTime
     };
 }

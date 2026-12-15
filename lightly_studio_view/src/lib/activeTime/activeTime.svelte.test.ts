@@ -6,6 +6,7 @@ import type { WorkflowFile } from '$lib/hooks';
 import {
     HEARTBEAT_INTERVAL_MS,
     IDLE_CUTOFF_MS,
+    resumeActiveTime,
     trackActiveTime,
     type ActiveTime,
     type ActiveTimeTarget
@@ -55,6 +56,7 @@ beforeEach(() => {
 
 afterEach(() => {
     cleanups.splice(0).forEach((cleanup) => cleanup());
+    resumeActiveTime();
     vi.restoreAllMocks();
     vi.useRealTimers();
 });
@@ -62,7 +64,7 @@ afterEach(() => {
 it('sends a heartbeat for canvas activity on the user’s turn', () => {
     const { send, node } = track({ params, file: yourTurn });
     node.dispatchEvent(new Event('wheel'));
-    expect(send).toHaveBeenCalledWith(params, Date.parse('2026-12-15T12:00:00Z'));
+    expect(send).toHaveBeenCalledWith(params, Date.parse('2026-12-15T12:00:00Z'), true);
 });
 
 it.each(['pointerdown', 'wheel'])('counts %s as activity', (type) => {
@@ -122,7 +124,7 @@ it('sends at most one heartbeat per interval, also across files', () => {
     vi.advanceTimersByTime(1);
     click(node);
     expect(send).toHaveBeenCalledTimes(2);
-    expect(send).toHaveBeenLastCalledWith({ ...params, sampleId: 's2' }, expect.any(Number));
+    expect(send).toHaveBeenLastCalledWith({ ...params, sampleId: 's2' }, expect.any(Number), false);
 });
 
 it.each([
@@ -281,5 +283,75 @@ describe('the user’s time on the file', () => {
     ])('shows no time when %s', (_, change) => {
         const { time } = track({ params, file: { ...yourTurn, ...change } as WorkflowFile });
         expect(time().seconds).toBeUndefined();
+    });
+});
+
+describe('pause and resume', () => {
+    const tick = (seconds: number) => {
+        vi.advanceTimersByTime(seconds * 1_000);
+        flushSync();
+    };
+
+    it('stops counting at once, saving the seconds counted so far', () => {
+        const { node, send, time } = track({ params, file: yourTurn });
+        click(node);
+        tick(5);
+        click(node);
+        tick(3);
+        time().pause();
+        flushSync();
+        expect(time().paused).toBe(true);
+        expect(time().counting).toBe(false);
+        expect(time().seconds).toBe(8);
+        expect(send).toHaveBeenLastCalledWith(params, Date.now(), false);
+        tick(30);
+        expect(time().seconds).toBe(8);
+        expect(send).toHaveBeenCalledTimes(2);
+    });
+
+    it('sends nothing and stays paused while the user keeps working', () => {
+        const { node, send, time } = track({ params, file: yourTurn });
+        time().pause();
+        click(node);
+        node.dispatchEvent(new KeyboardEvent('keydown'));
+        tick(HEARTBEAT_INTERVAL_MS / 1_000 + 1);
+        click(node);
+        expect(send).not.toHaveBeenCalled();
+        expect(time().paused).toBe(true);
+        expect(time().seconds).toBe(0);
+    });
+
+    it('counts again after Resume, starting a new span that credits nothing for the pause', () => {
+        const { node, send, time } = track({ params, file: yourTurn });
+        click(node);
+        tick(5);
+        click(node);
+        tick(5);
+        time().pause();
+        tick(20);
+        time().resume();
+        flushSync();
+        expect(time().paused).toBe(false);
+        click(node);
+        expect(send).toHaveBeenLastCalledWith(params, Date.now(), true);
+        expect(time().seconds).toBe(10);
+        tick(15);
+        click(node);
+        expect(time().seconds).toBe(25);
+    });
+
+    it('stays paused on the next file and on a new page', () => {
+        const first = track({ params, file: yourTurn });
+        first.time().pause();
+        first.setTarget({
+            params: { ...params, sampleId: 's2' },
+            file: { ...yourTurn, sample_id: 's2' }
+        });
+        flushSync();
+        expect(first.time().paused).toBe(true);
+        const next = track({ params, file: yourTurn });
+        expect(next.time().paused).toBe(true);
+        click(next.node);
+        expect(next.send).not.toHaveBeenCalled();
     });
 });
