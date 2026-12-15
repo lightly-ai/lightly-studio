@@ -24,13 +24,14 @@ from lightly_studio.models.ingestion_job import (
 from lightly_studio.models.mcap_group_component_definition import (
     McapComponentsCreateRequest,
     McapDataType,
+    McapDefinitionUpdateRequest,
 )
 from lightly_studio.models.sensor_calibration import (
     SensorCalibrationAddRequest,
     SensorCalibrationAddResponse,
     SensorCalibrationCreate,
 )
-from lightly_studio.models.sequence import SampleSequenceLinkCreate
+from lightly_studio.models.sequence import SampleSequenceLinkAddRequest, SampleSequenceLinkCreate
 from lightly_studio.models.static_transform import (
     StaticTransformAddRequest,
     StaticTransformAddResponse,
@@ -39,6 +40,9 @@ from lightly_studio.models.static_transform import (
 from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 from lightly_studio.transport.remote import http_job, http_requests
 from lightly_studio.utils import batching
+
+# A large write can take longer than the read timeout of the client.
+_WRITE_TIMEOUT = httpx.Timeout(timeout=5.0, read=None)
 
 
 class HttpIngestionTransport:
@@ -221,8 +225,17 @@ class HttpIngestionTransport:
     def update_mcap_component_definition(
         self, collection_id: UUID, channel_id: int | None, frame_id: str | None
     ) -> None:
-        """Update an MCAP component definition. Not supported over HTTP yet."""
-        raise NotImplementedError("Updating MCAP components over HTTP is not supported yet.")
+        """Fill the channel and the frame of an MCAP component, first write wins.
+
+        Raises:
+            ValueError: If the collection has no MCAP component definition.
+        """
+        request = McapDefinitionUpdateRequest(channel_id=channel_id, frame_id=frame_id)
+        http_requests.post(
+            client=self._client,
+            path=f"/collections/{collection_id}:updateMcapDefinition",
+            body=request.model_dump(mode="json"),
+        )
 
     def add_mcaps_from_path(  # noqa: PLR0913
         self,
@@ -267,8 +280,19 @@ class HttpIngestionTransport:
     def add_sequence_samples(
         self, sequence_sample_id: UUID, links: Sequence[SampleSequenceLinkCreate]
     ) -> None:
-        """Put groups in the slots of an MCAP sequence. Not supported over HTTP yet."""
-        raise NotImplementedError("Adding sequence samples over HTTP is not supported yet.")
+        """Put groups in the slots of an MCAP sequence, in a single commit.
+
+        Raises:
+            ValueError: If the sequence or a group does not exist, or a `seq_number` is negative.
+            httpx.HTTPStatusError: If a group is already in a sequence or a slot is taken.
+        """
+        request = SampleSequenceLinkAddRequest(links=list(links))
+        http_requests.post(
+            client=self._client,
+            path=f"/sequences/{sequence_sample_id}/samples:add",
+            body=request.model_dump(mode="json"),
+            timeout=_WRITE_TIMEOUT,
+        )
 
 
 def _check_rows_not_empty(rows: Sequence[object]) -> None:
