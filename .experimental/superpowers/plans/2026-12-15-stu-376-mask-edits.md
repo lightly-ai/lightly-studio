@@ -26,7 +26,7 @@ Nine stacked PRs. Each branch is based on the one above it.
 | 8 | `michal-stu-376-8-eraser-store` | 8.1 | Eraser goes through the store; old eraser path removed; changelog | ~80 |
 | 9 | `michal-stu-376-9-mask-edits-view` | 9.1 | The image view and the cards show the current masks | ~90 |
 
-PR 1 is the current branch. Commit only the spec and the plan there: the working tree also has unrelated toolbar changes (`BreadcrumbHeaderActions`, `SampleDetailsImageContainer`, `SampleDetailsToolbar`, `Toolbar`, `EditAnnotationsToolbar/`) that must not be staged.
+PR 1 is the current branch. It holds only the spec and this plan.
 
 The spec's rollout puts all removals in step 4. This plan removes each old path in the PR that stops using it (7 and 8), so no PR leaves dead code; PR 9 only changes the view.
 
