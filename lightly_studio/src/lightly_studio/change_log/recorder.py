@@ -53,6 +53,10 @@ class ChangeRecorder(Protocol):
         the block and does not commit, so the caller commits right after the block. If the
         block raises, the recorder keeps nothing.
 
+        The change log is best-effort. A block can commit its write before the recorder adds
+        the changes. If the block or the recorder then fails, the write stays and the change
+        log misses it.
+
         Args:
             session: The session of the write.
             action_type: The kind of action.
