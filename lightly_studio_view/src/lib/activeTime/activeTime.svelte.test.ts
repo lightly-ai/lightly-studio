@@ -1,5 +1,5 @@
 import { flushSync } from 'svelte';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { uiActivityArea } from '$lib/utils';
 import type { WorkflowFile } from '$lib/hooks';
 import { HEARTBEAT_INTERVAL_MS, trackActiveTime, type ActiveTimeTarget } from './activeTime.svelte';
@@ -37,6 +37,7 @@ beforeEach(() => {
 
 afterEach(() => {
     cleanups.splice(0).forEach((cleanup) => cleanup());
+    vi.restoreAllMocks();
     vi.useRealTimers();
 });
 
@@ -46,10 +47,18 @@ it('sends a heartbeat for canvas activity on the user’s turn', () => {
     expect(send).toHaveBeenCalledWith(params, Date.parse('2026-12-15T12:00:00Z'));
 });
 
-it.each(['pointerdown', 'wheel', 'pointermove'])('counts %s as activity', (type) => {
+it.each(['pointerdown', 'wheel'])('counts %s as activity', (type) => {
     const { send, node } = track({ params, file: yourTurn });
     node.dispatchEvent(new MouseEvent(type));
     expect(send).toHaveBeenCalledOnce();
+});
+
+it('does not count a plain mouse move', () => {
+    const { send, node } = track({ params, file: yourTurn });
+    node.dispatchEvent(new MouseEvent('pointermove'));
+    vi.advanceTimersByTime(HEARTBEAT_INTERVAL_MS * 2);
+    node.dispatchEvent(new MouseEvent('pointermove'));
+    expect(send).not.toHaveBeenCalled();
 });
 
 it('counts a drag as activity', () => {
@@ -116,6 +125,32 @@ it('keeps working when a heartbeat fails', async () => {
     vi.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
     click(node);
     expect(send).toHaveBeenCalledTimes(2);
+});
+
+describe('while the tab is hidden', () => {
+    beforeEach(() => vi.spyOn(document, 'hidden', 'get').mockReturnValue(true));
+
+    it('sends nothing for activity', () => {
+        const { send, node } = track({ params, file: yourTurn });
+        click(node);
+        node.dispatchEvent(new Event('wheel'));
+        expect(send).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing even while playback keeps going', () => {
+        const { send, area } = track({ params, file: yourTurn });
+        area.update?.({ view: 'sample-details.image', playing: true });
+        vi.advanceTimersByTime(HEARTBEAT_INTERVAL_MS * 2);
+        expect(send).not.toHaveBeenCalled();
+    });
+
+    it('counts again once the tab is visible', () => {
+        const { send, node } = track({ params, file: yourTurn });
+        click(node);
+        vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+        click(node);
+        expect(send).toHaveBeenCalledOnce();
+    });
 });
 
 it('stops listening when torn down', () => {

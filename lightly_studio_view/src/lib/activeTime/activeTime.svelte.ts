@@ -4,15 +4,7 @@ import { sendHeartbeat } from './sendHeartbeat';
 
 // The workflow service counts gaps up to 60 s between heartbeats as active.
 export const HEARTBEAT_INTERVAL_MS = 15_000;
-const ACTIVE_KINDS: UiActivityKind[] = [
-    'click',
-    'key',
-    'wheel',
-    'drag',
-    'pointer-move',
-    'edit',
-    'playback'
-];
+const ACTIVE_KINDS: UiActivityKind[] = ['click', 'key', 'wheel', 'drag', 'edit', 'playback'];
 
 export interface ActiveTimeTarget {
     params: WorkflowFileParams;
@@ -29,6 +21,7 @@ export function trackActiveTime(
     $effect(() =>
         subscribeUiActivity(
             ({ at }) => {
+                if (document.hidden) return;
                 const target = getTarget();
                 if (!target?.file?.can_edit || !target.file.your_turn) return;
                 if (lastSentAt !== null && at - lastSentAt < HEARTBEAT_INTERVAL_MS) return;
