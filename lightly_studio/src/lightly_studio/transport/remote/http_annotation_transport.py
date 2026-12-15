@@ -9,6 +9,7 @@ from uuid import UUID
 
 import httpx
 
+from lightly_studio.errors import AnnotationSourceInUseError
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationView
 from lightly_studio.models.annotation.annotation_requests import (
     MAX_ANNOTATIONS_PER_REQUEST,
@@ -20,6 +21,7 @@ from lightly_studio.models.annotation.annotation_requests import (
     AnnotationDeleteRequest,
     AnnotationPolygonsUpdateRequest,
     AnnotationSegmentationMaskUpdateRequest,
+    AnnotationSourceDeleteResponse,
 )
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.annotation.polygon import Polygons
@@ -162,6 +164,31 @@ class HttpAnnotationTransport:
                 path="/annotations:delete",
                 body=AnnotationDeleteRequest(annotation_ids=batch).model_dump(mode="json"),
             )
+
+    def delete_annotation_source(
+        self, dataset_collection_id: UUID, annotation_source_id: UUID
+    ) -> int:
+        """Delete an annotation source, all its annotations and their captions.
+
+        Raises:
+            httpx.HTTPStatusError: If the annotation source does not exist.
+            AnnotationSourceInUseError: If evaluation runs, export jobs or child collections
+                use the annotation source.
+        """
+        try:
+            body = http_requests.post(
+                client=self._client,
+                path=(
+                    f"/collections/{dataset_collection_id}"
+                    f"/annotation_sources/{annotation_source_id}:delete"
+                ),
+                body=None,
+            )
+        except httpx.HTTPStatusError as error:
+            if error.response.status_code != httpx.codes.CONFLICT:
+                raise
+            raise AnnotationSourceInUseError(error.response.json()["error"]) from error
+        return AnnotationSourceDeleteResponse.model_validate(body).deleted_annotation_count
 
     def delete_empty_object_tracks(self, object_track_ids: Sequence[UUID]) -> int:
         """Delete empty object tracks. Not supported over HTTP yet."""
