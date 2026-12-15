@@ -2,8 +2,8 @@ import { untrack } from 'svelte';
 import { fromStore } from 'svelte/store';
 import type { PointBatch } from '$lib/components/PointCloudViewer';
 import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
-import { useLocalStorage } from '$lib/hooks';
-import { SPRAY_BRUSH_RADIUS, stepBrushRadius } from '../sprayBrushRadius';
+import { useLocalStorage } from '$lib/hooks/useLocalStorage/useLocalStorage';
+import { clampBrushRadius, SPRAY_BRUSH_RADIUS, stepBrushRadius } from '../sprayBrushRadius';
 import { createSpraySelection, type SpraySelection } from '../spraySelection.svelte';
 
 const BRUSH_RADIUS_STORAGE_KEY = 'lightlyStudio_pointCloudSprayBrushRadius';
@@ -76,7 +76,8 @@ export function useSprayCuboid({
     return {
         selection,
         get brushRadius() {
-            return brushRadius.current;
+            // The browser storage can hold any value.
+            return clampBrushRadius(brushRadius.current);
         },
         get isErasing() {
             return isErasing;

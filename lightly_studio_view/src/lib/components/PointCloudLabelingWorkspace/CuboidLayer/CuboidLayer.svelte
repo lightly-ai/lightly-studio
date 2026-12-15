@@ -6,7 +6,10 @@
     import type * as Domain from '../domain';
     import type { createCuboidTransformState } from './cuboidTransformState';
     import { CuboidDraftTarget } from '../CuboidDraft';
-    import { SprayBrushTarget, type SprayCuboid } from '../SprayCuboid';
+    import {
+        SprayBrushTarget,
+        type SprayCuboid
+    } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
     import type { PointBatch } from '$lib/components/PointCloudViewer';
     import CuboidItem from './CuboidItem/CuboidItem.svelte';
     import { provideCuboidLayerContext } from './cuboidLayerContext';

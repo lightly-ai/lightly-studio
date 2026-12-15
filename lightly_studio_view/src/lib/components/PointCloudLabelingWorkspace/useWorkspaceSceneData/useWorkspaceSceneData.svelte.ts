@@ -3,7 +3,7 @@ import { useAnnotationCollections } from '$lib/hooks';
 import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
 import { getColorByLabel } from '$lib/utils';
 import { tickAnnotationsToClasses, tickAnnotationsToCuboids } from '../tickAnnotationsToCuboids';
-import { getCurrentTickPoints } from '../SprayCuboid';
+import { getCurrentTickPoints } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
 import type { PointCloudWorkspaceContext } from '../provider/types';
 import type { WorkspaceOptions } from '../workspaceOptions';
 import { mapSourceStylesToIds, setSourceStyleDataset, useSourceStyles } from '../useSourceStyles';

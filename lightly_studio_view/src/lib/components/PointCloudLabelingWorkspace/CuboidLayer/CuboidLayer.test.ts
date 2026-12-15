@@ -6,7 +6,7 @@ import { createAnnotationFixture } from '$lib/components/PointCloudLabelingWorks
 import { createCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
 import { createCuboidTransformState } from './cuboidTransformState';
 import { createCuboidRenderItems } from './cuboidRenderItems';
-import type { SprayCuboid } from '../SprayCuboid';
+import type { SprayCuboid } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
 import CuboidLayer from './CuboidLayer.svelte';
 
 vi.mock('@threlte/core', () => ({

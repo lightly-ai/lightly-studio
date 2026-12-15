@@ -25,7 +25,7 @@ export interface SpraySelection {
         groundZ: number | null
     ): void;
     clear(): void;
-    /** Packed xyz of the selected points. */
+    /** Packed xyz of the selected points. All callers share one array per version; do not change it. */
     getSelectedPositions(): Float32Array;
 }
 
@@ -36,10 +36,14 @@ export function createSpraySelection(): SpraySelection {
     let count = $state(0);
     let strokeView = $state<SelectionFitView | null>(null);
     let groundZ = $state<number | null>(null);
-    // The first stroke fixes the ground, and null (no ground found) is a valid result.
-    let hasGround = false;
 
-    function getSelectedPositions(): Float32Array {
+    // The preview and each viewport read the positions, so collect them once per version.
+    const selectedPositions = $derived.by(() => {
+        void version;
+        return collectSelectedPositions();
+    });
+
+    function collectSelectedPositions(): Float32Array {
         const selected = new Float32Array(count * 3);
         let pointIndex = 0;
         let offset = 0;
@@ -55,9 +59,8 @@ export function createSpraySelection(): SpraySelection {
     }
 
     const previewBox = $derived.by(() => {
-        void version;
         if (!strokeView) return null;
-        return fitCuboidToSelection(getSelectedPositions(), groundZ, strokeView);
+        return fitCuboidToSelection(selectedPositions, groundZ, strokeView);
     });
 
     function resetSelection() {
@@ -65,14 +68,25 @@ export function createSpraySelection(): SpraySelection {
         count = 0;
         strokeView = null;
         groundZ = null;
-        hasGround = false;
         version++;
     }
 
+    /** Keeps the lowest ground: a stroke can start on a curb and a later one can reach the road. */
     function recordGround(strokeGroundZ: number | null) {
-        if (hasGround) return;
-        groundZ = strokeGroundZ;
-        hasGround = true;
+        if (strokeGroundZ === null) return;
+        groundZ = groundZ === null ? strokeGroundZ : Math.min(groundZ, strokeGroundZ);
+    }
+
+    /** Writes the value at the valid indices and returns how many of them changed. */
+    function setMask(indices: readonly number[], value: 0 | 1): number {
+        let changed = 0;
+        for (const index of indices) {
+            if (!Number.isInteger(index) || index < 0 || index >= mask.length) continue;
+            if (mask[index] === value) continue;
+            mask[index] = value;
+            changed++;
+        }
+        return changed;
     }
 
     function countPoints(batch: PointBatch | undefined): number {
@@ -104,26 +118,18 @@ export function createSpraySelection(): SpraySelection {
             resetSelection();
         },
         apply(indices, mode, view, strokeGroundZ) {
-            const value = mode === 'add' ? 1 : 0;
-            let changed = 0;
-            for (const index of indices) {
-                if (!Number.isInteger(index) || index < 0 || index >= mask.length) continue;
-                if (mask[index] === value) continue;
-                mask[index] = value;
-                changed += value ? 1 : -1;
-            }
+            const changed = setMask(indices, mode === 'add' ? 1 : 0);
             if (changed === 0) return;
             strokeView = view;
-            recordGround(strokeGroundZ);
-            count += changed;
+            if (mode === 'add') recordGround(strokeGroundZ);
+            count += mode === 'add' ? changed : -changed;
             if (count === 0) {
                 strokeView = null;
                 groundZ = null;
-                hasGround = false;
             }
             version++;
         },
         clear: resetSelection,
-        getSelectedPositions
+        getSelectedPositions: () => selectedPositions
     };
 }

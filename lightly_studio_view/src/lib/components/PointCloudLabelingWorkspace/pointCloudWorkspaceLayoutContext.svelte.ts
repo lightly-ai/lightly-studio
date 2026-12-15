@@ -9,7 +9,7 @@ import type { createCuboidTransformState } from './CuboidLayer/cuboidTransformSt
 import type { createWorkspaceController } from './createWorkspaceController.svelte';
 import type { HistoryMode } from './workspaceOptions';
 import type { PanelDock } from './PanelDockToggle';
-import type { SprayCuboid } from './SprayCuboid';
+import type { SprayCuboid } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
 import type { SourceStylesById } from './useSourceStyles';
 
 /** Inclusive range of timeline ticks already available for playback. */

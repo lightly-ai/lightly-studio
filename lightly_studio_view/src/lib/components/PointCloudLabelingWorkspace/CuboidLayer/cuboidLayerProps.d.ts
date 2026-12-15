@@ -2,7 +2,7 @@ import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/Cubo
 import type { PointBatch } from '$lib/components/PointCloudViewer';
 import type * as Domain from '../domain';
 import type { createCuboidTransformState } from './cuboidTransformState';
-import type { SprayCuboid } from '../SprayCuboid';
+import type { SprayCuboid } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
 /** Annotation rendering and editing inputs for one viewport's cuboid layer. */
 export interface CuboidLayerProps {
     /** Cuboid annotations rendered in this viewport. */

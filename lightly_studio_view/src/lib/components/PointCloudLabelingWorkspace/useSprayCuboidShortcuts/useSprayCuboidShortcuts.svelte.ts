@@ -1,5 +1,5 @@
 import { isOverlayTarget, isTextInputTarget } from '$lib/utils';
-import type { SprayCuboid } from '../SprayCuboid';
+import type { SprayCuboid } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
 
 const ERASE_KEY = 'r';
 const CONFIRM_KEYS = new Set(['Enter', 'Escape']);

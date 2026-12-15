@@ -7,6 +7,7 @@ import { createScreenProjection, type ViewportRect } from './screenProjection';
 
 /** Pick radii in pixels; the larger ones reach the ground between lidar rings. */
 export const PICK_RADII_PX = [6, 12, 24, 48] as const;
+const MAX_PICK_RADIUS_PX = PICK_RADII_PX[PICK_RADII_PX.length - 1];
 
 /**
  * Point from the smallest pick radius that contains one, or null. The first radius gives the
@@ -18,9 +19,12 @@ export function pickFrontPoint(
     viewport: ViewportRect,
     pointer: ScreenPoint
 ): Vector3 | null {
-    const projection = createScreenProjection(camera, viewport);
     const pointerXPx = pointer.x - viewport.left;
     const pointerYPx = pointer.y - viewport.top;
+    const projection = createScreenProjection(camera, viewport, {
+        minXPx: pointerXPx - MAX_PICK_RADIUS_PX,
+        maxXPx: pointerXPx + MAX_PICK_RADIUS_PX
+    });
     const projected = new Float32Array(3);
     const picks: (Vector3 | null)[] = PICK_RADII_PX.map(() => null);
     const pickScores: number[] = PICK_RADII_PX.map(() => Infinity);

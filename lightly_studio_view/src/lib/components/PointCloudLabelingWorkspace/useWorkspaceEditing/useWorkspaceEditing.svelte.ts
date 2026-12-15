@@ -17,7 +17,7 @@ import { getTickDetailsSequenceQueryKey, useGlobalStorage } from '$lib/hooks';
 import type { WorkspaceTool } from '../domain';
 import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
 import type { CuboidTarget } from '../useCuboidTargetSource';
-import { useSprayCuboid } from '../SprayCuboid';
+import { useSprayCuboid } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
 
 /** Shared annotation selection, tools, and persistence for every scene viewport. */
 export function useWorkspaceEditing(

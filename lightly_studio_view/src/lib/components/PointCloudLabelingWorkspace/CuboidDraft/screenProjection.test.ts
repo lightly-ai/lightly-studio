@@ -70,6 +70,17 @@ describe('createScreenProjection', () => {
         expect(inFront.out[2]).toBeCloseTo(5, 4);
     });
 
+    it('rejects a point outside the column', () => {
+        const column = { minXPx: 190, maxXPx: 210 };
+        const projection = createScreenProjection(createTopCamera(), viewport, column);
+        const out = new Float32Array(3);
+
+        // 50 px per meter: the points are at 200, 250 and 150 px.
+        expect(projection.project(0, 3, 0, out, 0)).toBe(true);
+        expect(projection.project(1, 0, 0, out, 0)).toBe(false);
+        expect(projection.project(-1, 0, 0, out, 0)).toBe(false);
+    });
+
     it('rejects a point behind an orthographic camera', () => {
         const camera = createTopCamera();
 

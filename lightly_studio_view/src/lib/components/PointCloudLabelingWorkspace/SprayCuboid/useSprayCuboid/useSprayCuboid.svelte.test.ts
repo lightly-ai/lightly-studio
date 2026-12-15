@@ -160,6 +160,16 @@ describe('useSprayCuboid', () => {
         expect(spray.selection.count).toBe(count);
     });
 
+    it.each([
+        ['"large"', 20],
+        ['0', 5],
+        ['1000', 100]
+    ])('reads the stored radius %s as %d', (stored, expected) => {
+        localStorage.setItem(STORAGE_KEY, stored);
+
+        expect(setup().spray.brushRadius).toBe(expected);
+    });
+
     it('stepBrushRadius changes brushRadius within the limits and persists it', () => {
         const { spray } = setup();
         expect(spray.brushRadius).toBe(SPRAY_BRUSH_RADIUS.initial);

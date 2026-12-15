@@ -15,7 +15,10 @@
     } from '../domain';
     import type { SourceStylesById } from '../useSourceStyles';
     import type { createCuboidTransformState } from '../CuboidLayer/cuboidTransformState';
-    import { SprayBrushCursor, type SprayCuboid } from '../SprayCuboid';
+    import {
+        SprayBrushCursor,
+        type SprayCuboid
+    } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
     interface Props {
         header?: Snippet;
         tools?: Snippet;

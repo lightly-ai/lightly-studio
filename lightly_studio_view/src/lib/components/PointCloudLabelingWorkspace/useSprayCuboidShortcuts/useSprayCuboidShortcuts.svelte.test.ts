@@ -1,6 +1,6 @@
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SprayCuboid } from '../SprayCuboid';
+import type { SprayCuboid } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
 import { useSprayCuboidShortcuts } from './useSprayCuboidShortcuts.svelte';
 
 const disposers: (() => void)[] = [];

@@ -26,19 +26,44 @@ function createSelection(batch: PointBatch) {
 }
 
 describe('createSpraySelection', () => {
-    it('keeps the ground of the first stroke, also when no ground was found', () => {
-        const batch = createBoxSurfaceBatch();
-        const firstHalf = Array.from({ length: 15 }, (_, index) => index);
-        const secondHalf = Array.from({ length: 15 }, (_, index) => index + 15);
-        const expected = createSelection(batch);
-        expected.apply(firstHalf, 'add', VIEW, null);
-        expected.apply(secondHalf, 'add', VIEW, null);
-        const selection = createSelection(batch);
+    it.each([
+        { name: 'a later stroke is lower', first: 0.3, second: -0.1 },
+        { name: 'the first stroke is lower', first: -0.1, second: 0.3 },
+        { name: 'the first stroke finds no ground', first: null, second: -0.1 },
+        { name: 'a later stroke finds no ground', first: -0.1, second: null }
+    ])('puts the box on the lowest ground when $name', ({ first, second }) => {
+        // The lowest selected point is at z = 0.
+        const selection = createSelection(createBoxSurfaceBatch());
+        const indices = [...selection.mask.keys()];
 
-        selection.apply(firstHalf, 'add', VIEW, null);
-        selection.apply(secondHalf, 'add', VIEW, -0.1);
+        selection.apply(indices.slice(0, 15), 'add', VIEW, first);
+        selection.apply(indices.slice(15), 'add', VIEW, second);
 
-        expect(selection.previewBox).toEqual(expected.previewBox);
+        const box = selection.previewBox!;
+        expect(box.center[2] - box.size[2] / 2).toBeCloseTo(-0.1);
+    });
+
+    it('does not use the ground of an erase stroke', () => {
+        const selection = createSelection(createBoxSurfaceBatch());
+
+        selection.apply([...selection.mask.keys()], 'add', VIEW, 0);
+        selection.apply([0], 'remove', VIEW, -0.1);
+
+        const box = selection.previewBox!;
+        expect(box.center[2] - box.size[2] / 2).toBeCloseTo(0);
+    });
+
+    it('collects the selected positions once per version', () => {
+        const selection = createSelection(createBatch([0, 0, 0, 1, 0, 0]));
+        const dispose = $effect.root(() => {
+            selection.apply([0], 'add', VIEW, null);
+            const positions = selection.getSelectedPositions();
+            expect(selection.getSelectedPositions()).toBe(positions);
+
+            selection.apply([1], 'add', VIEW, null);
+            expect(selection.getSelectedPositions()).toEqual(new Float32Array([0, 0, 0, 1, 0, 0]));
+        });
+        dispose();
     });
 
     it('adds and removes points', () => {
@@ -102,18 +127,6 @@ describe('createSpraySelection', () => {
         );
         expect(selection.previewBox).not.toBeNull();
         expect(selection.getSelectedPositions().length).toBe(batch.count * 3);
-    });
-
-    it('keeps the ground of the first stroke', () => {
-        const batch = createBoxSurfaceBatch();
-        const selection = createSelection(batch);
-        const indices = Array.from({ length: batch.count }, (_, index) => index);
-
-        selection.apply(indices.slice(0, 15), 'add', VIEW, -0.2);
-        selection.apply(indices.slice(15), 'add', VIEW, 5);
-
-        const box = selection.previewBox!;
-        expect(box.center[2] - box.size[2] / 2).toBeCloseTo(-0.2);
     });
 
     it('forgets the ground when erasing removes the last point', () => {
