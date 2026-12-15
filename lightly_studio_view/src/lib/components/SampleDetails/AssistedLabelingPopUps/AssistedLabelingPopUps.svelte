@@ -42,8 +42,6 @@
         onSaveAsChange={(value) => (toolState.saveAs = value)}
         isDrawingBox={toolState.isDrawingInstancesBox}
         onDrawBoxChange={(value) => (toolState.isDrawingInstancesBox = value)}
-        autofocus={!toolState.hasFocusedInstancesPrompt}
-        onAutofocus={() => (toolState.hasFocusedInstancesPrompt = true)}
         {instances}
         onClear={assistedLabeling.clearInstances}
     />

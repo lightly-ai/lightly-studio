@@ -22,8 +22,6 @@
         onSaveAsChange: (saveAs: SaveAs) => void;
         isDrawingBox: boolean;
         onDrawBoxChange: (isDrawingBox: boolean) => void;
-        autofocus?: boolean;
-        onAutofocus?: () => void;
         // Owned by the parent, so the overlay reads the same boxes and results.
         instances: ReturnType<typeof useFindInstances>;
         onClear: () => void;
@@ -39,8 +37,6 @@
         onSaveAsChange,
         isDrawingBox,
         onDrawBoxChange,
-        autofocus = false,
-        onAutofocus,
         instances,
         onClear
     }: Props = $props();
@@ -51,15 +47,7 @@
 </script>
 
 <AnnotationToolPopUp title="Find objects">
-    <InstancePromptInput
-        {prompt}
-        {onPromptChange}
-        {isDrawingBox}
-        {onDrawBoxChange}
-        {autofocus}
-        {onAutofocus}
-        {instances}
-    />
+    <InstancePromptInput {prompt} {onPromptChange} {isDrawingBox} {onDrawBoxChange} {instances} />
 
     {#if instances.isEmptyResult}
         <p role="status" class="text-sm text-muted-foreground">
