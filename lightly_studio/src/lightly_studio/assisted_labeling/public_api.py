@@ -56,6 +56,8 @@ def register_remote_labeling_model(
     Raises:
         RemoteLabelingModelError: If the server cannot be reached or used, or its model ID
             is longer than 200 characters. Nothing is stored then.
+        NotImplementedError: If the LightlyStudio server of ``ls.connect()`` does not have
+            this function.
     """
     active_transport.get_transport().labeling_models.register_remote(
         dataset_id=dataset.dataset_id, url=url, api_key=api_key

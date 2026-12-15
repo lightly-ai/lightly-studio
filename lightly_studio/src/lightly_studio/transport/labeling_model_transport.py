@@ -21,6 +21,7 @@ class LabelingModelTransport(Protocol):
             api_key: The bearer token of the server, or None if the server needs none.
 
         Raises:
+            NotFoundError: Locally, if the dataset does not exist.
             RemoteLabelingModelError: If the server cannot be reached or used, or its model ID
                 is too long. Nothing is saved then. Over HTTP, every status 400 or 422 gives
                 this error.
