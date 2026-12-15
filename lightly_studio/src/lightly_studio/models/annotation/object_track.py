@@ -10,8 +10,6 @@ from sqlalchemy.orm import Mapped, relationship
 from sqlmodel import Field, Relationship, SQLModel
 
 MAX_OBJECT_TRACKS_PER_REQUEST = 1000
-# The free numbers come from one query, so a client cannot split a larger count.
-MAX_FREE_OBJECT_TRACK_NUMBERS = 100_000
 
 
 class ObjectTrackTable(SQLModel, table=True):
@@ -121,9 +119,3 @@ class ObjectTrackDeleteEmptyResponse(BaseModel):
     """Response body with the number of deleted object tracks."""
 
     deleted_count: int
-
-
-class FreeObjectTrackNumbersResponse(BaseModel):
-    """Response body with the lowest object track numbers that a dataset does not use."""
-
-    object_track_numbers: list[int]
