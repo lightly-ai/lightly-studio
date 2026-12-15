@@ -26,6 +26,8 @@ def test_job_definitions() -> None:
         "add_images_from_path": Action.SAMPLE_CREATE,
         "add_videos_from_path": Action.SAMPLE_CREATE,
         "add_mcaps_from_path": Action.SAMPLE_CREATE,
+        "add_images": Action.SAMPLE_CREATE,
+        "add_videos": Action.SAMPLE_CREATE,
     }
     assert all(name == definition.name for name, definition in job_registry.JOB_DEFINITIONS.items())
 

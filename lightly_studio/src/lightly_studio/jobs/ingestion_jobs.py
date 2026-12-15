@@ -5,14 +5,19 @@ The input of each job is the body of its v1 route with the key `collection_id` a
 
 from __future__ import annotations
 
+from pathlib import PurePosixPath
+
 from pydantic import JsonValue
 
 from lightly_studio.database import db_manager
+from lightly_studio.dataset import fsspec_lister
 from lightly_studio.jobs import job_function
 from lightly_studio.jobs.job_function import JobInput, ProgressCallback
 from lightly_studio.models.ingestion_job import (
+    AddImagesBody,
     AddImagesFromPathBody,
     AddMcapsFromPathBody,
+    AddVideosBody,
     AddVideosFromPathBody,
 )
 from lightly_studio.transport.local.local_ingestion_transport import LocalIngestionTransport
@@ -20,6 +25,8 @@ from lightly_studio.transport.local.local_ingestion_transport import LocalIngest
 ADD_IMAGES_FROM_PATH = "add_images_from_path"
 ADD_VIDEOS_FROM_PATH = "add_videos_from_path"
 ADD_MCAPS_FROM_PATH = "add_mcaps_from_path"
+ADD_IMAGES = "add_images"
+ADD_VIDEOS = "add_videos"
 
 
 def add_images_from_path(job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
@@ -85,3 +92,37 @@ def add_mcaps_from_path(job_input: JobInput, _report_progress: ProgressCallback)
             embed=body.embed,
         )
     return None
+
+
+def add_images(job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
+    """Add images with known dimensions to a collection. Return the JSON of `AddImagesResult`.
+
+    Raises:
+        ValueError: If a file does not have an image file extension.
+    """
+    body = AddImagesBody.model_validate(job_input)
+    # The files are not opened, so the extension keeps other server files out of the media routes.
+    for image in body.images:
+        if PurePosixPath(image.file_path_abs).suffix.lower() not in fsspec_lister.IMAGE_EXTENSIONS:
+            raise ValueError(f"File is not an image: {image.file_path_abs}")
+    with db_manager.session() as session:
+        result = LocalIngestionTransport(session=session).add_images(
+            collection_id=job_function.get_collection_id(job_input=job_input), images=body.images
+        )
+    return result.model_dump(mode="json")
+
+
+def add_videos(job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
+    """Add videos from a list of file paths to a collection.
+
+    Return the sample ID of each new video as a string, by its file path.
+    """
+    body = AddVideosBody.model_validate(job_input)
+    with db_manager.session() as session:
+        video_path_to_id = LocalIngestionTransport(session=session).add_videos(
+            collection_id=job_function.get_collection_id(job_input=job_input),
+            paths=body.paths,
+            embed_frames=body.embed_frames,
+            target_fps=body.target_fps,
+        )
+    return {path: str(sample_id) for path, sample_id in video_path_to_id.items()}

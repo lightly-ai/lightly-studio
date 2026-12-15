@@ -2,36 +2,27 @@
 
 from __future__ import annotations
 
-import dataclasses
 from collections.abc import Mapping, Sequence
 from uuid import UUID
 
 import httpx
+from pydantic import TypeAdapter
 
-from lightly_studio.core import path_utils
 from lightly_studio.core.create_sample import CreateSample
-from lightly_studio.core.image.create_image import CreateImage
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
-from lightly_studio.core.mcap.create_mcap import CreateMcap
 from lightly_studio.core.mcap.matching import BuiltInMatch, MatchFunction
-from lightly_studio.core.video.create_video import CreateVideo
 from lightly_studio.models.dynamic_transform import (
     DynamicTransformAddRequest,
     DynamicTransformAddResponse,
     DynamicTransformCreate,
 )
-from lightly_studio.models.group_requests import (
-    ComponentSample,
-    GroupSamplesAddRequest,
-    GroupSamplesAddResponse,
-    ImageComponentSample,
-    McapComponentSample,
-    VideoComponentSample,
-)
+from lightly_studio.models.group_requests import GroupSamplesAddRequest, GroupSamplesAddResponse
 from lightly_studio.models.image import AddImagesResult, ImageCreate
 from lightly_studio.models.ingestion_job import (
+    AddImagesBody,
     AddImagesFromPathBody,
     AddMcapsFromPathBody,
+    AddVideosBody,
     AddVideosFromPathBody,
 )
 from lightly_studio.models.mcap_group_component_definition import (
@@ -51,11 +42,12 @@ from lightly_studio.models.static_transform import (
     StaticTransformCreate,
 )
 from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
-from lightly_studio.transport.remote import http_job, http_requests
+from lightly_studio.transport.remote import component_samples, http_job, http_requests
 from lightly_studio.utils import batching
 
 # A large write can take longer than the read timeout of the client.
 _WRITE_TIMEOUT = httpx.Timeout(timeout=5.0, read=None)
+_VIDEO_PATH_TO_ID_ADAPTER = TypeAdapter(dict[str, UUID])
 
 
 class HttpIngestionTransport:
@@ -96,8 +88,22 @@ class HttpIngestionTransport:
         )
 
     def add_images(self, collection_id: UUID, images: Sequence[ImageCreate]) -> AddImagesResult:
-        """Add images with known dimensions to a collection. Not supported over HTTP yet."""
-        raise NotImplementedError("Adding images over HTTP is not supported yet.")
+        """Add images with known dimensions to a collection.
+
+        The images run through a job on the server, so that a long list does not hit the request
+        timeout. The files are not uploaded, so the paths must be on the server or in a cloud
+        bucket.
+
+        Raises:
+            ValueError: If the input is not valid.
+            JobFailedError: If the job fails for a different reason.
+        """
+        result = http_job.run_job(
+            client=self._client,
+            path=f"/collections/{collection_id}/samples:addImages",
+            body=AddImagesBody(images=images),
+        )
+        return AddImagesResult.model_validate(result)
 
     def add_directory_tags(
         self, collection_id: UUID, path: str, sample_ids: Sequence[UUID], tag_depth: int
@@ -152,8 +158,22 @@ class HttpIngestionTransport:
         embed_frames: bool,
         target_fps: float | None,
     ) -> dict[str, UUID]:
-        """Add videos from a list of file paths to a collection. Not supported over HTTP yet."""
-        raise NotImplementedError("Adding videos over HTTP is not supported yet.")
+        """Add videos from a list of file paths to a collection.
+
+        The videos run through a job on the server, so that a long list does not hit the request
+        timeout. The files are not uploaded, so the paths must be on the server or in a cloud
+        bucket.
+
+        Raises:
+            ValueError: If `target_fps` is not valid.
+            JobFailedError: If the job fails for a different reason.
+        """
+        result = http_job.run_job(
+            client=self._client,
+            path=f"/collections/{collection_id}/samples:addVideos",
+            body=AddVideosBody(paths=paths, embed_frames=embed_frames, target_fps=target_fps),
+        )
+        return _VIDEO_PATH_TO_ID_ADAPTER.validate_python(result)
 
     def embed_videos(self, collection_id: UUID, sample_ids: Sequence[UUID]) -> None:
         """Compute embeddings for videos. Not supported over HTTP yet."""
@@ -174,7 +194,10 @@ class HttpIngestionTransport:
         """
         request = GroupSamplesAddRequest(
             groups=[
-                {name: _component_sample(create_sample=sample) for name, sample in group.items()}
+                {
+                    name: component_samples.to_component_sample(create_sample=sample)
+                    for name, sample in group.items()
+                }
                 for group in groups
             ]
         )
@@ -333,20 +356,3 @@ def _check_rows_not_empty(rows: Sequence[object]) -> None:
     # Local mode raises the same error. An empty list sends no request.
     if not rows:
         raise ValueError("rows must be non-empty.")
-
-
-def _component_sample(create_sample: CreateSample) -> ComponentSample:
-    # The server can have another working directory, so a local path is sent as an absolute path.
-    # An exact type check rejects a subclass, because the server cannot run its overrides.
-    if type(create_sample) is CreateImage:
-        path = path_utils.normalize_path_root(path=create_sample.path)
-        return ImageComponentSample(sample=dataclasses.replace(create_sample, path=path))
-    if type(create_sample) is CreateVideo:
-        path = path_utils.normalize_path_root(path=create_sample.path)
-        return VideoComponentSample(sample=dataclasses.replace(create_sample, path=path))
-    if type(create_sample) is CreateMcap:
-        return McapComponentSample(sample=create_sample)
-    raise ValueError(
-        f"A sample of type '{type(create_sample).__name__}' cannot be sent to the server. "
-        "Use CreateImage, CreateVideo or CreateMcap."
-    )
