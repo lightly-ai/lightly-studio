@@ -90,15 +90,20 @@ describe('FindInstancesOverlay', () => {
         expect(mocks.instances.addBox).not.toHaveBeenCalled();
     });
 
-    it('numbers the drawn boxes in their order', () => {
+    it('numbers the drawn boxes in their order and paints the numbers above all boxes', () => {
         mocks.instances.boxes = [
             { x: 0.1, y: 0.1, width: 0.2, height: 0.2 },
-            { x: 0.5, y: 0.5, width: 0.2, height: 0.2 }
+            { x: 0.2, y: 0.2, width: 0.2, height: 0.2 }
         ];
-        render(FindInstancesOverlay, { props: { ...defaultProps, isDrawingBox: false } });
+        const { container } = render(FindInstancesOverlay, {
+            props: { ...defaultProps, isDrawingBox: false }
+        });
 
         const tags = screen.getAllByTestId('example-box-tag');
         expect(tags.map((tag) => tag.textContent?.trim())).toEqual(['1', '2']);
+        // SVG paints in document order, so the second box must come before the first tag.
+        const secondBox = container.querySelectorAll(':scope > rect')[1];
+        expect(secondBox.compareDocumentPosition(tags[0])).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     });
 
     it('ends the drawing when the pointer is cancelled', async () => {

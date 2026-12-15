@@ -1,10 +1,10 @@
 import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import ExampleBox from './ExampleBox.svelte';
+import ExampleBoxTag from './ExampleBoxTag.svelte';
 
-describe('ExampleBox', () => {
-    it('shows the number of the box above its top-left corner', () => {
-        render(ExampleBox, {
+describe('ExampleBoxTag', () => {
+    it('shows the number above the top-left corner of the box', () => {
+        render(ExampleBoxTag, {
             props: {
                 box: { x: 0.5, y: 0.5, width: 0.25, height: 0.25 },
                 image: { width: 200, height: 100 },
@@ -20,7 +20,7 @@ describe('ExampleBox', () => {
     });
 
     it('keeps the tag inside the right edge of the image', () => {
-        render(ExampleBox, {
+        render(ExampleBoxTag, {
             props: {
                 box: { x: 0.98, y: 0.5, width: 0.01, height: 0.25 },
                 image: { width: 200, height: 100 },

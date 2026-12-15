@@ -33,11 +33,13 @@ describe('ExampleBoxControls', () => {
         const onRemoveBox = vi.fn();
         render(ExampleBoxControls, { props: { ...defaultProps, boxCount: 2, onRemoveBox } });
 
-        expect(screen.getByRole('button', { name: 'Remove example 1' })).toHaveTextContent(
-            'Example 1'
-        );
-        await fireEvent.click(screen.getByRole('button', { name: 'Remove example 2' }));
-        expect(onRemoveBox).toHaveBeenCalledWith(1);
+        const examples = screen.getAllByRole('button', { name: /Remove example/ });
+        expect(examples[0]).toHaveTextContent('Example 1');
+        expect(examples[1]).toHaveTextContent('Example 2');
+        await fireEvent.click(examples[0]);
+        await fireEvent.click(examples[1]);
+        expect(onRemoveBox).toHaveBeenNthCalledWith(1, 0);
+        expect(onRemoveBox).toHaveBeenNthCalledWith(2, 1);
     });
 
     it('clears all boxes', async () => {
@@ -51,6 +53,7 @@ describe('ExampleBoxControls', () => {
     it('shows no chips without boxes', () => {
         render(ExampleBoxControls, { props: defaultProps });
 
+        expect(screen.queryByRole('button', { name: /Remove example/ })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
     });
 

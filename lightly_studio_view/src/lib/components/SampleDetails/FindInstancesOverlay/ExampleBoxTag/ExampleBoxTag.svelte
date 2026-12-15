@@ -1,5 +1,4 @@
 <script lang="ts">
-    import NormalizedBoxRect from '$lib/components/SampleDetails/NormalizedBoxRect/NormalizedBoxRect.svelte';
     import type { boxFromPoints } from '$lib/components/SampleDetails/useDragBox/useDragBox.helpers';
 
     const TAG_SIZE = 18;
@@ -22,7 +21,6 @@
     const y = $derived(Math.max(0, box.y * image.height - tagSizeInImage));
 </script>
 
-<NormalizedBoxRect {box} {image} dashed />
 <!-- Plain SVG, as WebKit misplaces styled HTML in a scaled foreignObject. -->
 <g
     transform={`translate(${x} ${y}) scale(${1 / scale})`}

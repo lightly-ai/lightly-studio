@@ -108,9 +108,9 @@ describe('useFindInstances', () => {
 
     it('drops the results but keeps the drawn boxes when the prompt changes', async () => {
         const { instances, params } = setup();
-        await generateResults(instances);
         const box = { x: 0.1, y: 0.1, width: 0.2, height: 0.2 };
         instances.addBox(box);
+        await generateResults(instances);
 
         params.prompt = 'trucks';
         flushSync();

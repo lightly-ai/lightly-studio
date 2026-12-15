@@ -4,7 +4,7 @@
     import SampleAnnotationRect from '$lib/components/SampleDetails/SampleAnnotationRect/SampleAnnotationRect.svelte';
     import AnnotationPreview from '$lib/components/SampleDetails/AnnotationPreview/AnnotationPreview.svelte';
     import NormalizedBoxRect from '$lib/components/SampleDetails/NormalizedBoxRect/NormalizedBoxRect.svelte';
-    import ExampleBox from './ExampleBox/ExampleBox.svelte';
+    import ExampleBoxTag from './ExampleBoxTag/ExampleBoxTag.svelte';
     import { useDragBox } from '$lib/components/SampleDetails/useDragBox/useDragBox.svelte';
     import { PreviewDeleteButton } from '$lib/components/SampleDetails/PreviewDeleteButton';
     import type { useFindInstances } from './useFindInstances.svelte';
@@ -79,8 +79,12 @@
 {#if drag.box}
     <NormalizedBoxRect box={drag.box} image={sample} dashed />
 {/if}
+{#each instances.boxes as box (box)}
+    <NormalizedBoxRect {box} image={sample} dashed />
+{/each}
+<!-- After all boxes, so an overlapping box does not cover a tag. -->
 {#each instances.boxes as box, index (box)}
-    <ExampleBox {box} image={sample} number={index + 1} {scale} />
+    <ExampleBoxTag {box} image={sample} number={index + 1} {scale} />
 {/each}
 {#if isDrawingBox}
     <SampleAnnotationRect
