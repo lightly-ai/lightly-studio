@@ -165,7 +165,7 @@ def test_build_export_request(mocker: MockerFixture) -> None:
     "unsupported",
     [
         {"filters_sample_ids": True},
-        {"sample_type": SampleType.VIDEO},
+        {"sample_type": SampleType.GROUP},
         {"match_expression": VideoFrameSampleField.parent_video.width > 1},
         {"order_by": [OrderByField(VideoFrameSampleField.frame_number)]},
     ],
@@ -236,6 +236,16 @@ def test_build_embedding_request__not_supported(
         match=r"^Only image, video and video frame queries without sample IDs are supported\.$",
     ):
         build()
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_get_metadata__remote_group_query(mocker: MockerFixture) -> None:
+    session = db_manager.persistent_session()
+    collection = create_collection(session=session, sample_type=SampleType.GROUP)
+    mocker.patch.object(active_transport, "is_remote", return_value=True)
+
+    with pytest.raises(UnsupportedQueryError, match=r"^Only image queries"):
+        transport_query.get_metadata(query=DatasetQuery(dataset=collection))
 
 
 @pytest.mark.usefixtures("patch_collection", "_transport_queries")

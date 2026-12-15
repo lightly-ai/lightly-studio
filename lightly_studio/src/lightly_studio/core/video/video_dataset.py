@@ -16,6 +16,7 @@ from lightly_studio.core import path_utils
 from lightly_studio.core.dataset import BaseSampleDataset
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.video import add_annotations, add_videos
+from lightly_studio.core.video.transport_video_dataset_export import TransportVideoDatasetExport
 from lightly_studio.core.video.video_frame_dataset import VideoFrameDataset
 from lightly_studio.core.video.video_sample import VideoSample
 from lightly_studio.database import db_manager
@@ -76,7 +77,7 @@ class VideoDataset(BaseSampleDataset[VideoSample]):
         """Return an export interface for the (optionally filtered) video dataset."""
         if query is None:
             query = self.query()
-        return VideoDatasetExport(session=db_manager.persistent_session(), samples=query)
+        return TransportVideoDatasetExport(query=query)
 
     def frames(self) -> VideoFrameDataset:
         """Return a dataset over the individual frames of this dataset's videos.

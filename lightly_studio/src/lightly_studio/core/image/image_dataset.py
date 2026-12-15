@@ -23,7 +23,6 @@ from labelformat.model.instance_segmentation import (
 from labelformat.model.object_detection import (
     ObjectDetectionInput,
 )
-from sqlmodel import Session
 
 from lightly_studio.analytics import ingest_tracking
 from lightly_studio.analytics.ingest_tracking import IngestFormat
@@ -172,7 +171,11 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             images_root: Root path used to construct absolute image paths for matching.
             annotation_source: Name of the annotation source.
             embed_annotations: If True, generate embeddings for the annotation crops.
+
+        Raises:
+            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
+        _check_annotation_embedding(embed=embed_annotations)
         missing = add_annotations.add_annotations_from_labelformat(
             root_collection_id=self.collection_id,
             input_labels=input_labels,
@@ -181,7 +184,6 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         )
         _log_missing_images(annotation_source=annotation_source, missing_paths=missing)
         _generate_embeddings_annotations(
-            session=db_manager.persistent_session(),
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
@@ -209,6 +211,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
 
         Raises:
             ValueError: If both `annotation_task` and `annotation_type` are set.
+            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
         task = annotation_file_task.resolve_annotation_task(
             annotation_task=annotation_task, annotation_type=annotation_type
@@ -237,7 +240,11 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             embed_annotations: If True, generate embeddings for the annotation crops.
             annotation_task: What to read from the label files. `OBJECT_DETECTION` (default)
                 reads boxes. `INSTANCE_SEGMENTATION` reads polygons, one per line.
+
+        Raises:
+            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
+        _check_annotation_embedding(embed=embed_annotations)
         task = annotation_file_task.resolve_annotation_task(
             annotation_task=annotation_task, annotation_type=None
         )
@@ -255,7 +262,6 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             )
         _log_missing_images(annotation_source=annotation_source, missing_paths=missing)
         _generate_embeddings_annotations(
-            session=db_manager.persistent_session(),
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
@@ -370,7 +376,6 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             embed=embed,
         )
         _generate_embeddings_annotations(
-            session=db_manager.persistent_session(),
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
@@ -479,7 +484,6 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             embed=embed,
         )
         _generate_embeddings_annotations(
-            session=db_manager.persistent_session(),
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
@@ -564,7 +568,6 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             tag_depth=tag_depth,
         )
         _generate_embeddings_annotations(
-            session=db_manager.persistent_session(),
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
@@ -697,7 +700,6 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             embed=embed,
         )
         _generate_embeddings_annotations(
-            session=db_manager.persistent_session(),
             root_collection_id=self.collection_id,
             annotation_collection_name=annotation_source,
             embed=embed_annotations,
@@ -841,8 +843,16 @@ def _normalize_input_path(path: PathLike) -> PathLike:
     return str(path)
 
 
+def _check_annotation_embedding(embed: bool) -> None:
+    # Check before the import, so that a remote import does not stop after the annotations.
+    if embed and active_transport.is_remote():
+        raise NotImplementedError(
+            "Annotation embeddings are not supported with a remote connection yet. "
+            "Pass embed_annotations=False."
+        )
+
+
 def _generate_embeddings_annotations(
-    session: Session,
     root_collection_id: UUID,
     annotation_collection_name: str | None,
     embed: bool,
@@ -852,7 +862,6 @@ def _generate_embeddings_annotations(
     Object-detection and segmentation-mask annotations are both embedded.
 
     Args:
-        session: Database session for resolver operations.
         root_collection_id: The ID of the root collection whose annotation child
             collection should receive embeddings.
         annotation_collection_name: Name of the annotation child collection. If None,
@@ -861,6 +870,7 @@ def _generate_embeddings_annotations(
     """
     if not embed:
         return
+    session = db_manager.persistent_session()
     # Get annotation collection if it exists. Otherwise skip embedding generation.
     child_collection_name = annotation_collection_name or SampleType.ANNOTATION.value.lower()
     annotation_collection_id = collection_resolver.get_by_name(
