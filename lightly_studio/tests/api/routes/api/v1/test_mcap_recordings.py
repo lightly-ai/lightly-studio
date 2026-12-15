@@ -12,6 +12,7 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_BAD_REQUEST,
     HTTP_STATUS_CREATED,
     HTTP_STATUS_FORBIDDEN,
+    HTTP_STATUS_NO_CONTENT,
 )
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.dynamic_transform import DynamicTransformTable
@@ -20,13 +21,17 @@ from lightly_studio.models.recording import RecordingFormat
 from lightly_studio.resolvers import (
     collection_resolver,
     mcap_group_component_definition_resolver,
+    mcap_group_sequence_resolver,
     recording_resolver,
     sensor_calibration_resolver,
+    sequence_resolver,
     static_transform_resolver,
 )
 from tests.api.dependencies import helpers
-from tests.helpers_resolvers import create_collection
+from tests.helpers_resolvers import create_collection, create_groups
 
+# A fixed ID keeps the test IDs the same in each pytest-xdist worker.
+UNKNOWN_SEQUENCE_ID = UUID("00000000-0000-0000-0000-000000000001")
 CAMERA_MATRIX = [600.0, 0.0, 320.0, 0.0, 600.0, 240.0, 0.0, 0.0, 1.0]
 TRANSFORM = {
     "parent": "base_link",
@@ -148,12 +153,52 @@ def test_v1_add_dynamic_transforms__empty_frame_id(
     assert response.json() == {"error": "parent must be non-empty."}
 
 
+def test_v1_add_sequence_samples(test_client: TestClient, db_session: Session) -> None:
+    sequence_sample_id = _create_sequence_sample_id(session=db_session)
+    _, group_ids = create_groups(session=db_session, count=2)
+
+    response = test_client.post(
+        f"/api/v1/sequences/{sequence_sample_id}/samples:add",
+        json={
+            "links": [
+                {"sample_id": str(group_ids[0]), "seq_number": 0, "timestamp_ns": 100},
+                {"sample_id": str(group_ids[1]), "seq_number": 1},
+            ]
+        },
+    )
+
+    assert response.status_code == HTTP_STATUS_NO_CONTENT
+    links = sequence_resolver.get_sample_links(
+        session=db_session, sequence_sample_id=sequence_sample_id
+    )
+    assert [(link.sample_id, link.seq_number, link.timestamp_ns) for link in links] == [
+        (group_ids[0], 0, 100),
+        (group_ids[1], 1, None),
+    ]
+
+
+def test_v1_add_sequence_samples__negative_seq_number(
+    test_client: TestClient, db_session: Session
+) -> None:
+    sequence_sample_id = _create_sequence_sample_id(session=db_session)
+    _, group_ids = create_groups(session=db_session, count=1)
+
+    response = test_client.post(
+        f"/api/v1/sequences/{sequence_sample_id}/samples:add",
+        json={"links": [{"sample_id": str(group_ids[0]), "seq_number": -1}]},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": "seq_number must not be negative, got -1."}
+
+
 @pytest.mark.parametrize(
     ("path", "body"),
     [
         ("/api/v1/sensor_calibrations:add", {"sensor_calibrations": []}),
         ("/api/v1/static_transforms:add", {"static_transforms": []}),
         ("/api/v1/dynamic_transforms:add", {"dynamic_transforms": []}),
+        (f"/api/v1/sequences/{UNKNOWN_SEQUENCE_ID}/samples:add", {"links": []}),
     ],
 )
 def test_v1_mcap_recording_routes__forbidden(
@@ -189,3 +234,16 @@ def _create_video_frame_collection_id(session: Session) -> UUID:
         session=session, collection_id=collection_id, mcap_data_type=McapDataType.VIDEO_FRAME
     )
     return collection_id
+
+
+def _create_sequence_sample_id(session: Session) -> UUID:
+    collection = create_collection(session=session, sample_type=SampleType.SEQUENCE)
+    recording_id = recording_resolver.create(
+        session=session,
+        dataset_id=collection.dataset_id,
+        uri="/data/perception.mcap",
+        format_=RecordingFormat.MCAP,
+    )
+    return mcap_group_sequence_resolver.create(
+        session=session, collection_id=collection.collection_id, recording_id=recording_id
+    )

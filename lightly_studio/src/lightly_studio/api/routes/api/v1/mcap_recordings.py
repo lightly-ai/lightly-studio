@@ -1,12 +1,14 @@
-"""v1 routes to add the calibrations and the transforms of MCAP recordings."""
+"""v1 routes to add the calibrations, transforms, and sequence samples of MCAP recordings."""
 
 from __future__ import annotations
+
+from uuid import UUID
 
 from fastapi import APIRouter, Depends
 
 from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
-from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED
+from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED, HTTP_STATUS_NO_CONTENT
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.models.dynamic_transform import (
     DynamicTransformAddRequest,
@@ -16,6 +18,7 @@ from lightly_studio.models.sensor_calibration import (
     SensorCalibrationAddRequest,
     SensorCalibrationAddResponse,
 )
+from lightly_studio.models.sequence import SampleSequenceLinkAddRequest
 from lightly_studio.models.static_transform import (
     StaticTransformAddRequest,
     StaticTransformAddResponse,
@@ -23,6 +26,7 @@ from lightly_studio.models.static_transform import (
 from lightly_studio.resolvers import (
     dynamic_transform_resolver,
     sensor_calibration_resolver,
+    sequence_resolver,
     static_transform_resolver,
 )
 
@@ -87,3 +91,22 @@ def v1_add_dynamic_transforms(
         session=session, rows=request.dynamic_transforms
     )
     return DynamicTransformAddResponse(dynamic_transform_ids=transform_ids)
+
+
+@mcap_recordings_router.post(
+    "/sequences/{sequence_sample_id}/samples:add",
+    status_code=HTTP_STATUS_NO_CONTENT,
+    dependencies=[Depends(authorization.require(action=Action.SAMPLE_CREATE))],
+)
+def v1_add_sequence_samples(
+    session: SessionDep, sequence_sample_id: UUID, request: SampleSequenceLinkAddRequest
+) -> None:
+    """Put samples in the slots of a sequence, in a single commit.
+
+    An unknown sequence or sample, or a negative `seq_number`, gives status 400. A sample that
+    is already in a sequence, or a slot that is taken, gives status 409. An empty list of links
+    writes nothing and gives status 204, also for an unknown sequence.
+    """
+    sequence_resolver.add_samples(
+        session=session, sequence_sample_id=sequence_sample_id, links=request.links
+    )
