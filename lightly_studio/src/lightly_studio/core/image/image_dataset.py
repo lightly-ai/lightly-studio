@@ -787,17 +787,26 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         Raises:
             ValueError: If the annotation source does not exist, if it has annotations other than
                 object-detection boxes, or if ``query`` belongs to another dataset.
+            UnsupportedQueryError: If the transport is remote and cannot send the query.
             NotImplementedError: If the Python client uses a remote transport.
         """
         if query is None:
             query = self.query()
         if query.dataset.collection_id != self.collection_id:
             raise ValueError("The query belongs to another dataset.")
-        return run_validation.validate_object_detection(
-            session=db_manager.persistent_session(),
+        request = query.build_evaluation_request()
+        if request is None:
+            return run_validation.validate_object_detection(
+                session=db_manager.persistent_session(),
+                collection_id=self.collection_id,
+                annotation_source=annotation_source,
+                sample_ids=list(query.iter_sample_ids()),
+            )
+        return active_transport.get_transport().compute.validate_annotations(
             collection_id=self.collection_id,
+            request=request,
+            limit=query.slice_limit,
             annotation_source=annotation_source,
-            sample_ids=list(query.iter_sample_ids()),
         )
 
 

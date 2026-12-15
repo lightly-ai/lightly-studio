@@ -15,7 +15,7 @@ from lightly_studio.resolvers import image_resolver, tag_resolver
 from lightly_studio.resolvers.image_filter import ImageFilter
 from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
 from lightly_studio.sampling.sampling_config import EmbeddingDiversityStrategy, SamplingConfig
-from lightly_studio.services import evaluation_service, sampling_service
+from lightly_studio.services import evaluation_service, sampling_service, validation_service
 from lightly_studio.transport.compute_transport import ComputeTransport
 from lightly_studio.transport.local.local_compute_transport import LocalComputeTransport
 from tests.api.routes.api.evaluation import helpers as evaluation_helpers
@@ -125,6 +125,27 @@ class TestLocalComputeTransport:
             task=OBJECT_DETECTION_TASK,
         )
         assert result == evaluate_matching_images.return_value
+
+    def test_validate_annotations(self, mocker: MockerFixture) -> None:
+        validate_matching_images = mocker.patch.object(
+            validation_service, "validate_matching_images"
+        )
+        collection_id = uuid4()
+        request = SampleQueryRequest(offset=1)
+        transport: ComputeTransport = LocalComputeTransport()
+
+        report = transport.validate_annotations(
+            collection_id=collection_id, request=request, limit=2, annotation_source="pred"
+        )
+
+        validate_matching_images.assert_called_once_with(
+            session=db_manager.persistent_session(),
+            collection_id=collection_id,
+            request=request,
+            limit=2,
+            annotation_source="pred",
+        )
+        assert report == validate_matching_images.return_value
 
     def test_list_evaluation_runs(self) -> None:
         collection_id, run_id = _create_evaluation_run(image_widths=(10,), label_name="dog")

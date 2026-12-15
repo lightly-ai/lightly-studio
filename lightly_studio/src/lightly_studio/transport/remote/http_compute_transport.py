@@ -22,6 +22,7 @@ from lightly_studio.models.evaluation_run import EvaluationRunView
 from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricView
 from lightly_studio.models.evaluation_task import EvaluationResult, EvaluationTask
 from lightly_studio.models.sample_query import SampleQueryRequest
+from lightly_studio.models.validation_report import ValidationReport
 from lightly_studio.sampling.sampling_config import SamplingConfig
 from lightly_studio.transport.remote import http_job, http_requests
 
@@ -118,6 +119,16 @@ class HttpComputeTransport:
             body=EvaluateBody(request=request, limit=limit, task=task),
         )
         return EvaluationResult.model_validate(result)
+
+    def validate_annotations(
+        self,
+        collection_id: UUID,
+        request: SampleQueryRequest,
+        limit: int | None,
+        annotation_source: str,
+    ) -> ValidationReport:
+        """Check the annotations of the matching image samples. Not supported over HTTP yet."""
+        raise NotImplementedError("Validating annotations over HTTP is not supported yet.")
 
     def list_evaluation_runs(self, collection_id: UUID) -> list[EvaluationRunView]:
         """List the evaluation runs of the dataset of a collection, newest first.
