@@ -10,11 +10,10 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
-from typing import BinaryIO, cast
+from typing import BinaryIO
 from uuid import UUID
 
 import fsspec
-import numpy as np
 from av import FFmpegError
 from av.video.frame import VideoFrame as AVVideoFrame
 from labelformat.model.instance_segmentation_track import (
@@ -39,7 +38,7 @@ from lightly_studio.core.file_outcome_report import (
     InputFileError,
     MissingInputFileError,
 )
-from lightly_studio.core.video import video_reader
+from lightly_studio.core.video import frame_decoding, video_reader
 from lightly_studio.dataset import fsspec_lister, remote_storage
 from lightly_studio.embed import embed_samples
 from lightly_studio.models.annotation.annotation_base import (
@@ -589,7 +588,7 @@ def _create_video_frame_samples(
             frame_timestamp_s=frame_timestamp_s,
             frame_timestamp_pts=frame.pts if frame.pts is not None else -1,
             parent_sample_id=context.video_sample_id,
-            rotation_deg=_get_frame_rotation_deg(frame=frame),
+            rotation_deg=frame_decoding.get_frame_rotation_deg(frame=frame),
         )
         samples_to_create.append(sample)
         if image is not None:
@@ -644,38 +643,6 @@ def _flush_frame_batch(
 def _default_decode_threads() -> int:
     """Leave a CPU core free and cap the number of FFmpeg worker threads."""
     return max(1, min((os.cpu_count() or 1) - 1, 16))
-
-
-def _get_frame_rotation_deg(frame: AVVideoFrame) -> int:
-    """Get the rotation metadata from a video frame.
-
-    Reads DISPLAYMATRIX side data to determine rotation.
-
-    Args:
-        frame: A decoded video frame.
-
-    Returns:
-        The rotation in degrees. Valid values are 0, 90, 180, 270.
-    """
-    matrix_data = frame.side_data.get("DISPLAYMATRIX")
-    if matrix_data is None:
-        return 0
-    buffer = cast(bytes, matrix_data)
-    matrix = np.frombuffer(buffer=buffer, dtype=np.int32).reshape((3, 3))
-
-    # The top left 2x2 sub-matrix has four possible configurations. The rotation can be
-    # determined from the first two values.
-    #
-    #  0        90       180      270
-    #  x  0     0 -x    -x  0     0  x
-    #  0  x     x  0     0 -x    -x  0
-    if matrix[0, 0] > 0:
-        return 0
-    if matrix[0, 0] < 0:
-        return 180
-    if matrix[0, 1] < 0:
-        return 90
-    return 270
 
 
 def _resolve_video_paths_from_labelformat(

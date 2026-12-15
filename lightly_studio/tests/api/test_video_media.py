@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import time
 from collections.abc import Generator
 from pathlib import Path
 from uuid import uuid4
@@ -14,9 +16,11 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.api.routes import video_media
+from lightly_studio.core.video import preview
+from lightly_studio.dataset import env
 from lightly_studio.models.collection import SampleType
 from tests.helpers_resolvers import create_collection
-from tests.resolvers.video.helpers import VideoStub, create_video
+from tests.resolvers.video.helpers import VideoStub, create_video, create_video_file
 
 VIDEO_BYTES = bytes(range(32))
 
@@ -36,6 +40,13 @@ def cloud_video_path() -> Generator[str, None, None]:
     memory_fs.pipe_file(fs_path, VIDEO_BYTES)
     yield f"memory://{fs_path}"
     memory_fs.rm(fs_path)
+
+
+@pytest.fixture
+def preview_cache_dir(tmp_path: Path, mocker: MockerFixture) -> Path:
+    cache_dir = tmp_path / "previews"
+    mocker.patch.object(env, "LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_DIR", cache_dir)
+    return cache_dir
 
 
 def test_serve_video_by_sample_id__local_range(
@@ -176,6 +187,81 @@ def test_serve_video_by_sample_id__access_error_without_strerror(
     assert response.status_code == 404
     assert response.json()["error"] == "Error accessing file s3://bucket/video.mp4: OSError"
     assert "https://minio:9000" in caplog.text
+
+
+def test_serve_video_preview_by_sample_id(
+    media_test_client: TestClient,
+    db_session: Session,
+    tmp_path: Path,
+    preview_cache_dir: Path,
+    mocker: MockerFixture,
+) -> None:
+    video_path = create_video_file(output_path=tmp_path / "video.mp4", width=640, height=480)
+    sample_id = _create_video(session=db_session, path=str(video_path))
+    generate_spy = mocker.spy(preview, "generate_preview")
+
+    first_response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+    second_response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+
+    cached_preview = (preview_cache_dir / f"{sample_id}.mp4").read_bytes()
+    assert first_response.status_code == 200
+    assert first_response.headers["content-type"] == "video/mp4"
+    assert first_response.content == cached_preview
+    assert second_response.content == cached_preview
+    assert generate_spy.call_count == 1
+
+
+def test_serve_video_preview_by_sample_id__falls_back_to_original(
+    media_test_client: TestClient,
+    db_session: Session,
+    local_video_path: Path,
+    preview_cache_dir: Path,
+    mocker: MockerFixture,
+) -> None:
+    sample_id = _create_video(session=db_session, path=str(local_video_path))
+    generate_spy = mocker.spy(preview, "generate_preview")
+
+    first_response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+    second_response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+
+    assert first_response.content == VIDEO_BYTES
+    assert second_response.content == VIDEO_BYTES
+    assert generate_spy.call_count == 1
+    assert list(preview_cache_dir.iterdir()) == []
+
+
+def test_serve_video_preview_by_sample_id__unknown_sample(media_test_client: TestClient) -> None:
+    sample_id = uuid4()
+
+    response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+
+    assert response.status_code == 404
+    assert response.json()["error"] == f"Video sample not found: {sample_id}"
+
+
+def test_get_or_create_preview__requests_share_one_job(
+    preview_cache_dir: Path, mocker: MockerFixture
+) -> None:
+    def create_preview(_video_path: str, preview_path: Path) -> None:
+        time.sleep(0.05)
+        preview_path.parent.mkdir(parents=True, exist_ok=True)
+        preview_path.write_bytes(b"clip")
+
+    create_mock = mocker.patch.object(video_media, "_create_preview", side_effect=create_preview)
+    sample_id = uuid4()
+
+    async def request_three_times() -> list[Path]:
+        return await asyncio.gather(
+            *(
+                video_media._get_or_create_preview(sample_id=sample_id, video_path="video.mp4")
+                for _ in range(3)
+            )
+        )
+
+    preview_paths = asyncio.run(request_three_times())
+
+    assert preview_paths == [preview_cache_dir / f"{sample_id}.mp4"] * 3
+    assert create_mock.call_count == 1
 
 
 @pytest.mark.parametrize(

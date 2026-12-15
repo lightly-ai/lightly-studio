@@ -1,4 +1,4 @@
-"""Video serving endpoint with HTTP Range support for local and cloud files."""
+"""Video serving endpoints with HTTP Range support for local and cloud files."""
 
 from __future__ import annotations
 
@@ -9,13 +9,18 @@ import os
 from collections.abc import AsyncGenerator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from pathlib import Path
+from uuid import UUID
 
+import av
 import fsspec
 from fastapi import APIRouter, Header
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fsspec.implementations.local import LocalFileSystem
 
+from lightly_studio.core.video import preview
 from lightly_studio.database import db_manager
+from lightly_studio.dataset import env
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models import video
 from lightly_studio.utils import executor
@@ -31,6 +36,11 @@ MAX_OPEN_RANGE_BYTES = 8 * STREAM_CHUNK_BYTES
 # The workers wait for storage, not for the CPU, so the pool is larger than the CPU count.
 STREAM_WORKER_COUNT = 32
 CACHE_CONTROL = "public, max-age=3600"
+# Each preview job decodes and encodes video on the CPU.
+PREVIEW_WORKER_COUNT = 2
+
+_preview_jobs: dict[UUID, asyncio.Future[None]] = {}
+_failed_preview_sample_ids: set[UUID] = set()
 
 
 @dataclass(frozen=True)
@@ -62,6 +72,42 @@ async def serve_video_by_sample_id(
         NotFoundError: If the sample does not exist or the file cannot be read.
     """
     file_path = _get_video_file_path(sample_id=sample_id)
+    return await _serve_video_file(file_path=file_path, range_header=range_header)
+
+
+@app_router.get("/{sample_id}/preview")
+async def serve_video_preview_by_sample_id(
+    sample_id: UUID,
+    range_header: str | None = Header(None, alias="range"),
+) -> Response:
+    """Serve a low-resolution preview clip of a video, for hover playback in the grid.
+
+    The first request for a video makes the clip and keeps it in the preview cache
+    directory. Later requests read the clip from there. If the clip cannot be made, for
+    example because the codec is not supported, the original video is served.
+
+    Args:
+        sample_id: The ID of the video sample.
+        range_header: The HTTP Range header value. Used only for the original video.
+
+    Raises:
+        NotFoundError: If the sample does not exist or the file cannot be read.
+    """
+    file_path = _get_video_file_path(sample_id=str(sample_id))
+    if sample_id in _failed_preview_sample_ids:
+        return await _serve_video_file(file_path=file_path, range_header=range_header)
+    try:
+        preview_path = await _get_or_create_preview(sample_id=sample_id, video_path=file_path)
+    except (ValueError, av.FFmpegError, OSError) as exc:
+        logger.warning("Cannot create a preview of %s: %s", file_path, exc)
+        _failed_preview_sample_ids.add(sample_id)
+        return await _serve_video_file(file_path=file_path, range_header=range_header)
+    return FileResponse(
+        path=preview_path, media_type="video/mp4", headers={"Cache-Control": CACHE_CONTROL}
+    )
+
+
+async def _serve_video_file(file_path: str, range_header: str | None) -> Response:
     video_file = await _resolve_video_file(file_path=file_path)
     media_type = _get_content_type(file_path=file_path)
 
@@ -74,6 +120,35 @@ async def serve_video_by_sample_id(
     return _stream_cloud_file(
         video_file=video_file, media_type=media_type, range_header=range_header
     )
+
+
+async def _get_or_create_preview(sample_id: UUID, video_path: str) -> Path:
+    """Return the path of the cached preview clip, and make the clip first if necessary.
+
+    Requests for the same video that arrive while its clip is made wait for the same job.
+    """
+    preview_path = env.LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_DIR / f"{sample_id}.mp4"
+    if preview_path.exists():
+        return preview_path
+    job = _preview_jobs.get(sample_id)
+    if job is None:
+        job = asyncio.get_running_loop().run_in_executor(
+            executor.get_media_executor("video_preview", max_workers=PREVIEW_WORKER_COUNT),
+            _create_preview,
+            video_path,
+            preview_path,
+        )
+        _preview_jobs[sample_id] = job
+        job.add_done_callback(lambda _: _preview_jobs.pop(sample_id, None))
+    # A request that is cancelled, for example when the mouse leaves the tile, must not
+    # cancel the job of the other requests.
+    await asyncio.shield(job)
+    return preview_path
+
+
+def _create_preview(video_path: str, preview_path: Path) -> None:
+    preview_path.parent.mkdir(parents=True, exist_ok=True)
+    preview.generate_preview(video_path=video_path, output_path=preview_path)
 
 
 def _get_video_file_path(sample_id: str) -> str:
