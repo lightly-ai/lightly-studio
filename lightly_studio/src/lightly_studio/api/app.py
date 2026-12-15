@@ -115,7 +115,8 @@ def create_app(
         routers: Extra routers. They are served under `/api`, before the webapp catch-all.
             They get no change log action context, because it needs a user and another service
             can call them without one. A route that changes annotations must add
-            `Depends(set_action_context)` from `api.dependencies.action_context`.
+            `Depends(set_action_context)` from `api.dependencies.action_context`. The source of
+            its changes is `ui`, unless its path starts with `/api/v1/`.
         replace: The replaceable dependencies. Each field that is not its default replaces
             the default in every route of this app. `None` keeps all defaults.
         actions: Extra action enums, for example of another deployment. `GET /api/capabilities`
