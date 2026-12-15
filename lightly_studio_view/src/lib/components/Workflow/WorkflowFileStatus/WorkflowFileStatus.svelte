@@ -1,14 +1,14 @@
 <script lang="ts">
     import type { WorkflowFile } from '$lib/hooks';
-    import { Stopwatch } from '$lib/activeTime';
+    import { Stopwatch, type ActiveTime } from '$lib/activeTime';
     import { TURN_COLORS, WORKFLOW_STATES, roundText, turnText } from '../workflowFileTexts';
 
     interface Props {
         file: Pick<WorkflowFile, 'state' | 'round' | 'your_turn' | 'waiting_for'>;
-        activeSeconds?: number;
+        activeTime?: ActiveTime;
     }
 
-    const { file, activeSeconds }: Props = $props();
+    const { file, activeTime }: Props = $props();
 
     const state = $derived(WORKFLOW_STATES[file.state]);
     const turn = $derived(turnText(file));
@@ -30,5 +30,7 @@
     >
         {turn.text}
     </span>
-    {#if activeSeconds !== undefined}<Stopwatch seconds={activeSeconds} />{/if}
+    {#if activeTime?.seconds !== undefined}
+        <Stopwatch seconds={activeTime.seconds} counting={activeTime.counting} />
+    {/if}
 </div>

@@ -41,7 +41,7 @@
     <div class="flex items-center gap-4">
         {@render breadcrumb()}
         {#if workflow?.file}
-            <WorkflowFileStatus file={workflow.file} activeSeconds={workflow.activeSeconds} />
+            <WorkflowFileStatus file={workflow.file} activeTime={workflow.activeTime} />
         {/if}
     </div>
     <div class="flex items-center gap-1">

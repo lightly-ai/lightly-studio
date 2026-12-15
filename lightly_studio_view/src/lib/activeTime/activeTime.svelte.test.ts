@@ -38,12 +38,15 @@ function track(target: ActiveTimeTarget | null) {
         send,
         node,
         area,
-        seconds: () => activeTime?.seconds,
+        time: () => activeTime!,
         setTarget: (next: ActiveTimeTarget | null) => (current = next)
     };
 }
 
-const click = (node: HTMLElement) => node.dispatchEvent(new Event('pointerdown'));
+const click = (node: HTMLElement) => {
+    node.dispatchEvent(new Event('pointerdown'));
+    flushSync();
+};
 
 beforeEach(() => {
     vi.useFakeTimers();
@@ -192,56 +195,91 @@ describe('the user’s time on the file', () => {
         flushSync();
     };
 
-    it('starts from the saved time and counts up while the user is active', () => {
-        const { node, seconds } = track({ params, file: { ...yourTurn, your_active_seconds: 90 } });
-        expect(seconds()).toBe(90);
+    it('starts from the saved time and adds the time between heartbeats, like the service', () => {
+        const { node, send, time } = track({
+            params,
+            file: { ...yourTurn, your_active_seconds: 90 }
+        });
+        expect(time().seconds).toBe(90);
+        click(node);
         tick(5);
-        expect(seconds()).toBe(90);
         click(node);
-        tick(10);
-        expect(seconds()).toBe(100);
+        expect(time().counting).toBe(true);
+        tick(5);
+        expect(time().seconds).toBe(100);
+        tick(5);
+        expect(send).toHaveBeenCalledTimes(2);
+        expect(time().seconds).toBe(105);
+        expect(time().counting).toBe(false);
+        tick(30);
+        expect(time().seconds).toBe(105);
     });
 
-    it('starts near 0:00 on a file the user never worked on', () => {
-        const { node, seconds } = track({ params, file: yourTurn });
+    it('starts at 0:00 on a file the user never worked on', () => {
+        const { node, time } = track({ params, file: yourTurn });
         click(node);
-        tick(3);
-        expect(seconds()).toBe(3);
+        expect(time().seconds).toBe(0);
     });
 
-    it('stops counting past the idle cutoff', () => {
-        const { node, seconds } = track({ params, file: yourTurn });
+    it('credits nothing for a gap past the idle cutoff', () => {
+        const { node, time } = track({ params, file: yourTurn });
         click(node);
-        tick(IDLE_CUTOFF_MS / 1_000 + 30);
-        expect(seconds()).toBe(IDLE_CUTOFF_MS / 1_000);
+        tick(IDLE_CUTOFF_MS / 1_000 + 1);
+        click(node);
+        expect(time().seconds).toBe(0);
     });
 
-    it('stops counting while the tab is hidden', () => {
-        const { node, seconds } = track({ params, file: yourTurn });
+    it('credits a gap up to the cutoff, as the service does', () => {
+        const { node, time } = track({ params, file: yourTurn });
+        click(node);
+        tick(40);
+        click(node);
+        expect(time().seconds).toBe(40);
+    });
+
+    it('sends no trailing heartbeat and stops counting once the tab is hidden', () => {
+        const { node, send, time } = track({ params, file: yourTurn });
         click(node);
         tick(2);
+        click(node);
         vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
-        tick(5);
-        expect(seconds()).toBe(2);
+        tick(20);
+        expect(send).toHaveBeenCalledOnce();
+        expect(time().counting).toBe(false);
+        expect(time().seconds).toBe(0);
     });
 
-    it('shows the next file’s own saved time after a switch', () => {
-        const { node, seconds, setTarget } = track({ params, file: yourTurn });
+    it('shows the next file’s own saved time after a switch, and credits the switch to it', () => {
+        const { node, time, setTarget } = track({ params, file: yourTurn });
         click(node);
-        tick(4);
         setTarget({
             params: { ...params, sampleId: 's2' },
             file: { ...yourTurn, sample_id: 's2', your_active_seconds: 30 }
         });
         flushSync();
-        expect(seconds()).toBe(30);
+        expect(time().seconds).toBe(30);
+        tick(20);
+        click(node);
+        expect(time().seconds).toBe(50);
+    });
+
+    it('goes back to the saved time once the file is read again', () => {
+        const { node, time, setTarget } = track({ params, file: yourTurn });
+        click(node);
+        tick(20);
+        click(node);
+        expect(time().seconds).toBe(20);
+        setTarget({ params, file: { ...yourTurn, your_active_seconds: 20 } });
+        flushSync();
+        expect(time().seconds).toBe(20);
     });
 
     it.each([
         ['it is not the user’s turn', { your_turn: false }],
-        ['the user is not an assignee', { your_role: null, your_turn: false }]
-    ])('is undefined when %s', (_, change) => {
-        const { seconds } = track({ params, file: { ...yourTurn, ...change } as WorkflowFile });
-        expect(seconds()).toBeUndefined();
+        ['the user is a manager, admin or viewer of the file', { your_role: null }],
+        ['the user cannot edit the file', { can_edit: false }]
+    ])('shows no time when %s', (_, change) => {
+        const { time } = track({ params, file: { ...yourTurn, ...change } as WorkflowFile });
+        expect(time().seconds).toBeUndefined();
     });
 });

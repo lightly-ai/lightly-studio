@@ -35,7 +35,6 @@ export interface WorkflowFile {
     instructions: string;
     instructions_updated_by: string | null;
     instructions_updated_at: string | null;
-    /** The user's own active seconds on this file, in any role. */
     your_active_seconds: number;
 }
 

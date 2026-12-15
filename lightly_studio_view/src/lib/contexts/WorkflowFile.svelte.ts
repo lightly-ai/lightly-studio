@@ -5,7 +5,7 @@ import {
     type WorkflowFile,
     type WorkflowFileParams
 } from '$lib/hooks';
-import { trackActiveTime } from '$lib/activeTime';
+import { trackActiveTime, type ActiveTime } from '$lib/activeTime';
 
 /** URL search parameters that open a sample inside a hosted workflow batch. */
 export const WORKFLOW_PROJECT_PARAM = 'workflow_project';
@@ -36,7 +36,7 @@ type WorkflowFileContext = {
     registerNext(goToNext: () => void): () => void;
     /** Opens the next sample, if the page registered one; otherwise stays on this sample. */
     goToNext(): void;
-    readonly activeSeconds: number | undefined;
+    readonly activeTime: ActiveTime | undefined;
 };
 
 const CONTEXT_KEY = 'workflow-file';
@@ -102,8 +102,8 @@ export function createWorkflowFileContext(
         goToNext() {
             goToNextHandler?.();
         },
-        get activeSeconds() {
-            return this.active ? activeTime.seconds : undefined;
+        get activeTime() {
+            return this.active ? activeTime : undefined;
         }
     };
     setContext(CONTEXT_KEY, context);
