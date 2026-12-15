@@ -200,6 +200,10 @@ async def _read_byte_range(
 
     Each chunk is one ranged read, so the file system does not read ahead of the
     response. Starlette stops the generator when the client disconnects.
+
+    Raises:
+        OSError: If a read returns a different number of bytes than requested. For
+            example, an HTTP server that ignores the Range header sends the full file.
     """
     loop = asyncio.get_running_loop()
     position = start
@@ -208,7 +212,14 @@ async def _read_byte_range(
         read_chunk = functools.partial(
             video_file.fs.cat_file, video_file.fs_path, start=position, end=chunk_end
         )
-        yield await loop.run_in_executor(_get_stream_executor(), read_chunk)
+        chunk = await loop.run_in_executor(_get_stream_executor(), read_chunk)
+        expected_length = chunk_end - position
+        if len(chunk) != expected_length:
+            raise OSError(
+                f"Read {len(chunk)} bytes of '{video_file.fs_path}' at byte {position}, "
+                f"expected {expected_length}."
+            )
+        yield chunk
         position = chunk_end
 
 

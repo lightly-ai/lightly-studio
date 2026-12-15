@@ -9,6 +9,7 @@ from uuid import uuid4
 import fsspec
 import pytest
 from fastapi.testclient import TestClient
+from fsspec.implementations.memory import MemoryFileSystem
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
@@ -106,6 +107,19 @@ def test_serve_video_by_sample_id__cloud_open_range_is_limited(
     assert response.headers["content-range"] == "bytes 4-11/32"
     assert response.headers["content-length"] == "8"
     assert response.content == VIDEO_BYTES[4:12]
+
+
+def test_serve_video_by_sample_id__cloud_server_ignores_range(
+    media_test_client: TestClient,
+    db_session: Session,
+    cloud_video_path: str,
+    mocker: MockerFixture,
+) -> None:
+    mocker.patch.object(MemoryFileSystem, "cat_file", return_value=VIDEO_BYTES)
+    sample_id = _create_video(session=db_session, path=cloud_video_path)
+
+    with pytest.raises(OSError, match=r"Read 32 bytes of '.*' at byte 4, expected 6\."):
+        media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=4-9"})
 
 
 def test_serve_video_by_sample_id__cloud_full_file(
