@@ -26,6 +26,7 @@ from lightly_studio.models.temporal_span import TemporalSpanTable
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     collection_resolver,
+    mcap_group_sequence_resolver,
     sample_resolver,
 )
 
@@ -143,14 +144,8 @@ def create_many(
             annotation=annotation_create, annotation_type=annotation_type
         )
         if temporal_span is not None:
-            start_time_s, end_time_s = temporal_span
-            temporal_spans.append(
-                TemporalSpanTable(
-                    sample_id=base_annotations[i].sample_id,
-                    start_time_s=start_time_s,
-                    end_time_s=end_time_s,
-                )
-            )
+            temporal_span.sample_id = base_annotations[i].sample_id
+            temporal_spans.append(temporal_span)
 
     # Bulk save object detection annotations
     session.bulk_save_objects(object_detection_annotations)
@@ -186,38 +181,57 @@ def _validate_bbox(annotation: AnnotationCreate, kind: str) -> tuple[int, int, i
 def _validate_temporal_span_parents(
     session: Session, parent_collection_id: UUID, annotations: list[AnnotationCreate]
 ) -> None:
-    parent_ids = {
-        annotation.parent_sample_id
-        for annotation in annotations
-        if annotation.start_time_s is not None or annotation.end_time_s is not None
-    }
+    seconds_parent_ids = {a.parent_sample_id for a in annotations if _has_seconds_span(a)}
+    ns_parent_ids = {a.parent_sample_id for a in annotations if _has_ns_span(a)}
+    parent_ids = seconds_parent_ids | ns_parent_ids
     if not parent_ids:
         return
     parents = sample_resolver.get_many_by_id(session=session, sample_ids=list(parent_ids))
-    video_parent_ids_in_collection = {
-        parent.sample_id
-        for parent in parents
-        if parent.collection_id == parent_collection_id
-        and parent.collection.sample_type == SampleType.VIDEO
+    parents_in_collection = [p for p in parents if p.collection_id == parent_collection_id]
+    video_parent_ids = {
+        p.sample_id for p in parents_in_collection if p.collection.sample_type == SampleType.VIDEO
     }
-    if parent_ids != video_parent_ids_in_collection:
-        raise ValueError("Temporal annotations require a video parent in the specified collection.")
+    mcap_sequence_parent_ids = {
+        p.sample_id
+        for p in parents_in_collection
+        if p.collection.sample_type == SampleType.SEQUENCE
+        and mcap_group_sequence_resolver.get_by_id(session=session, sample_id=p.sample_id)
+    }
+    # A video parent takes only seconds. An MCAP sequence parent takes only nanoseconds.
+    if not (seconds_parent_ids <= video_parent_ids and ns_parent_ids <= mcap_sequence_parent_ids):
+        raise ValueError(
+            "Temporal annotations require a video or MCAP sequence parent in the specified "
+            "collection."
+        )
+
+
+def _has_seconds_span(annotation: AnnotationCreate) -> bool:
+    return annotation.start_time_s is not None or annotation.end_time_s is not None
+
+
+def _has_ns_span(annotation: AnnotationCreate) -> bool:
+    return annotation.start_time_ns is not None or annotation.end_time_ns is not None
 
 
 def _validate_optional_temporal_span(
     annotation: AnnotationCreate, annotation_type: AnnotationType
-) -> tuple[float, float] | None:
-    start_time_s = annotation.start_time_s
-    end_time_s = annotation.end_time_s
-    if start_time_s is None and end_time_s is None:
+) -> TemporalSpanTable | None:
+    """Return the temporal span row without its sample ID, or None if there is no span."""
+    if not _has_seconds_span(annotation) and not _has_ns_span(annotation):
         return None
 
     if annotation_type != AnnotationType.CLASSIFICATION:
-        raise ValueError(
-            "start_time_s and end_time_s are only supported for CLASSIFICATION annotations."
-        )
+        raise ValueError("Temporal spans are only supported for CLASSIFICATION annotations.")
 
     kind = annotation_type.value
+    if _has_ns_span(annotation):
+        return _validate_ns_span(annotation=annotation, kind=kind)
+    return _validate_seconds_span(annotation=annotation, kind=kind)
+
+
+def _validate_seconds_span(annotation: AnnotationCreate, kind: str) -> TemporalSpanTable:
+    start_time_s = annotation.start_time_s
+    end_time_s = annotation.end_time_s
     if start_time_s is None or end_time_s is None:
         raise ValueError(f"Missing start_time_s or end_time_s properties for {kind}.")
     if start_time_s < 0:
@@ -225,7 +239,18 @@ def _validate_optional_temporal_span(
     if start_time_s >= end_time_s:
         raise ValueError(f"start_time_s must be less than end_time_s for {kind}.")
 
-    return (start_time_s, end_time_s)
+    return TemporalSpanTable(start_time_s=start_time_s, end_time_s=end_time_s)
+
+
+def _validate_ns_span(annotation: AnnotationCreate, kind: str) -> TemporalSpanTable:
+    start_time_ns = annotation.start_time_ns
+    end_time_ns = annotation.end_time_ns
+    if start_time_ns is None or end_time_ns is None:
+        raise ValueError(f"Missing start_time_ns or end_time_ns properties for {kind}.")
+    if start_time_ns >= end_time_ns:
+        raise ValueError(f"start_time_ns must be less than end_time_ns for {kind}.")
+
+    return TemporalSpanTable(start_time_ns=start_time_ns, end_time_ns=end_time_ns)
 
 
 def _cuboid_details(annotation: AnnotationCreate) -> Cuboid3DAnnotationTable:

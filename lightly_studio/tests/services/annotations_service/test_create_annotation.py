@@ -268,7 +268,7 @@ def test_create_annotation__rejects_temporal_span_on_image(
         start_time_s=2.5,
         end_time_s=8.0,
     )
-    with pytest.raises(ValueError, match="require a video parent"):
+    with pytest.raises(ValueError, match="require a video or MCAP sequence parent"):
         create_annotation(session=db_session, annotation=annotation)
 
 
