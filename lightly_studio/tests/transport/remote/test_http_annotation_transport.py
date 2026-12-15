@@ -165,11 +165,13 @@ class TestHttpAnnotationTransport:
         with pytest.raises(ValueError, match=r"not found"):
             transport.update_segmentation_mask(annotation_id=uuid.uuid4(), segmentation_mask=[1])
 
-    def test_update_polygons(self) -> None:
-        transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
+    def test_update_polygons__not_found(self, test_client: TestClient) -> None:
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
 
-        with pytest.raises(NotImplementedError):
-            transport.update_polygons(annotation_id=uuid.uuid4(), polygons=[])
+        with pytest.raises(ValueError, match=r"not found"):
+            transport.update_polygons(
+                annotation_id=uuid.uuid4(), polygons=[[(0, 0), (4, 0), (4, 4)]]
+            )
 
     def test_delete__in_batches(
         self, test_client: TestClient, db_session: Session, mocker: MockerFixture

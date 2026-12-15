@@ -18,6 +18,7 @@ from lightly_studio.models.annotation.annotation_requests import (
     AnnotationCreateRequest,
     AnnotationCreateResponse,
     AnnotationDeleteRequest,
+    AnnotationPolygonsUpdateRequest,
     AnnotationSegmentationMaskUpdateRequest,
 )
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
@@ -141,8 +142,12 @@ class HttpAnnotationTransport:
         )
 
     def update_polygons(self, annotation_id: UUID, polygons: Polygons) -> None:
-        """Replace the polygons of an annotation. Not supported over HTTP yet."""
-        raise NotImplementedError("Updating annotations over HTTP is not supported yet.")
+        """Replace the polygons of an annotation. Mark the evaluation runs stale."""
+        http_requests.post(
+            client=self._client,
+            path=f"/annotations/{annotation_id}:updatePolygons",
+            body=AnnotationPolygonsUpdateRequest(polygons=polygons).model_dump(mode="json"),
+        )
 
     def delete(self, annotation_ids: Sequence[UUID]) -> None:
         """Delete annotations by ID. A batch with a missing annotation deletes nothing.
