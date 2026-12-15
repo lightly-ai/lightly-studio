@@ -37,7 +37,7 @@ class HttpComputeTransport:
 
     Each computation that writes runs on the server as a background job, so that a large dataset
     does not hit the request timeout. A method starts the job and waits until it ends. The
-    annotation validation only reads, so it is one request.
+    annotation validation is one request without a read timeout.
     """
 
     def __init__(self, client: httpx.Client) -> None:
@@ -135,6 +135,7 @@ class HttpComputeTransport:
             ValueError: If the collection is not an image collection, or the annotation source
                 or the query is not valid.
             NotImplementedError: If the server is older and has no route for it.
+            httpx.HTTPStatusError: If the server fails, or the collection does not exist.
         """
         report = http_requests.post(
             client=self._client,

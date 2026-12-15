@@ -25,7 +25,6 @@ from lightly_studio.models.evaluation_task import (
     ObjectDetectionEvaluationConfig,
 )
 from lightly_studio.models.sample_query import SampleQueryRequest
-from lightly_studio.models.validation_report import ValidationReport
 from lightly_studio.sampling.sampling_config import EmbeddingDiversityStrategy, SamplingConfig
 from lightly_studio.transport.remote.http_compute_transport import HttpComputeTransport
 from lightly_studio.transport.remote.http_job import JobFailedError
@@ -263,30 +262,35 @@ class TestHttpComputeTransport:
                 task=_OBJECT_DETECTION_TASK.model_copy(update={"gt_annotation_source": "unknown"}),
             )
 
+    @pytest.mark.parametrize(
+        ("sample_query", "limit", "out_of_bounds_count"),
+        [
+            (SampleQueryRequest(offset=1), 1, 0),
+            (SampleQueryRequest(), None, 2),
+        ],
+    )
     def test_validate_annotations(
-        self, transport: HttpComputeTransport, db_session: Session
+        self,
+        transport: HttpComputeTransport,
+        db_session: Session,
+        sample_query: SampleQueryRequest,
+        limit: int | None,
+        out_of_bounds_count: int,
     ) -> None:
-        # Each annotation box spans x from 50 to 70, so it is out of bounds in the first image.
+        # Each box spans x from 50 to 70, so it is out of bounds only in the images of width 60.
+        # It spans y from 0 to 10, inside the image height of 1080 that the helper sets.
         collection_id = evaluation_helpers.create_dataset_with_annotations(
-            db_session=db_session, image_widths=(60, 100, 60)
+            db_session=db_session,
+            image_widths=(60, 100, 60),
+            annotation_data={"x": 50, "y": 0, "width": 20, "height": 10},
         ).collection_id
 
         report = transport.validate_annotations(
-            collection_id=collection_id,
-            request=SampleQueryRequest(offset=1),
-            limit=1,
-            annotation_source="pred",
-        )
-        all_report = transport.validate_annotations(
-            collection_id=collection_id,
-            request=SampleQueryRequest(),
-            limit=None,
-            annotation_source="pred",
+            collection_id=collection_id, request=sample_query, limit=limit, annotation_source="pred"
         )
 
-        assert report == ValidationReport(degenerate_boxes=[], out_of_bounds_boxes=[])
-        assert all_report.degenerate_boxes == []
-        assert len(all_report.out_of_bounds_boxes) == 2
+        assert report.degenerate_boxes == []
+        assert len(report.out_of_bounds_boxes) == out_of_bounds_count
 
     def test_validate_annotations__unknown_annotation_source(
         self, transport: HttpComputeTransport, db_session: Session
