@@ -276,6 +276,26 @@ def test_v1_lookup_samples__too_many_paths(test_client: TestClient) -> None:
     assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
 
 
+def test_v1_lookup_samples__video_collection(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    body = {"file_paths": ["/a.mp4"]}
+
+    response = test_client.post(f"/api/v1/collections/{collection_id}/samples:lookup", json=body)
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": f"Collection {collection_id} is not an image collection."}
+
+
+def test_v1_lookup_samples__not_found(test_client: TestClient) -> None:
+    body = {"file_paths": ["/a.png"]}
+
+    response = test_client.post(f"/api/v1/collections/{UUID(int=1)}/samples:lookup", json=body)
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
 def test_v1_get_video_stems(test_client: TestClient, db_session: Session) -> None:
     collection_id = create_collection(
         session=db_session, sample_type=SampleType.VIDEO
@@ -301,6 +321,12 @@ def test_v1_get_video_stems__duplicate_stem(test_client: TestClient, db_session:
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
     assert "Duplicate video stem 'clip'" in response.json()["error"]
+
+
+def test_v1_get_video_stems__not_found(test_client: TestClient) -> None:
+    response = test_client.get(f"/api/v1/collections/{UUID(int=1)}/video_stems")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
 
 
 def test_v1_read_group_component(test_client: TestClient, db_session: Session) -> None:

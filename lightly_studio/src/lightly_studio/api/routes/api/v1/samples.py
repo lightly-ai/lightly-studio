@@ -16,6 +16,7 @@ from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.jobs import compute_jobs
 from lightly_studio.metadata import metadata_arrow
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.compute_job import SamplingBody
 from lightly_studio.models.job import JobStartedView
 from lightly_studio.models.sample_query import (
@@ -87,8 +88,12 @@ def v1_lookup_samples(
 ) -> SampleLookupResponse:
     """Get the sample IDs of the images of a collection by file path.
 
-    Paths without an image in the collection are not in the result.
+    Paths without an image in the collection are not in the result. A collection that does not
+    exist gives status 404. A collection that is not an image collection gives status 400.
     """
+    collection = collections.get_collection(session=session, collection_id=collection_id)
+    if collection.sample_type != SampleType.IMAGE:
+        raise ValueError(f"Collection {collection_id} is not an image collection.")
     sample_ids = image_resolver.get_sample_ids_by_paths(
         session=session, collection_id=collection_id, file_paths_abs=request.file_paths
     )
@@ -99,8 +104,12 @@ def v1_lookup_samples(
 def v1_get_video_stems(session: SessionDep, collection_id: UUID) -> SampleLookupResponse:
     """Get the sample IDs of all videos of a collection by file name stem.
 
-    Two videos with the same stem give status 400.
+    Two videos with the same stem give status 400. A collection that does not exist gives
+    status 404. A collection that is not a video collection gives status 400.
     """
+    collection = collections.get_collection(session=session, collection_id=collection_id)
+    if collection.sample_type != SampleType.VIDEO:
+        raise ValueError(f"Collection {collection_id} is not a video collection.")
     sample_ids = video_resolver.get_sample_ids_by_stems(
         session=session, collection_id=collection_id
     )
