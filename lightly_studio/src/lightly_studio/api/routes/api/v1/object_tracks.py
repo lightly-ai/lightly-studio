@@ -1,10 +1,12 @@
-"""v1 routes to add object tracks and to delete empty object tracks."""
+"""v1 routes to add object tracks, to get free track numbers and to delete empty tracks."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlmodel import Session
 
 from lightly_studio.api.dependencies import authorization
@@ -13,6 +15,8 @@ from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED
 from lightly_studio.api.routes.api.v1 import datasets
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.models.annotation.object_track import (
+    MAX_FREE_OBJECT_TRACK_NUMBERS,
+    FreeObjectTrackNumbersResponse,
     ObjectTrackCreate,
     ObjectTrackCreateRequest,
     ObjectTrackCreateResponse,
@@ -39,6 +43,23 @@ def v1_create_object_tracks(
     _validate_parent_tracks_in_dataset(session=session, tracks=request.tracks)
     object_track_ids = object_track_resolver.create_many(session=session, tracks=request.tracks)
     return ObjectTrackCreateResponse(object_track_ids=object_track_ids)
+
+
+@object_tracks_router.get(
+    "/datasets/{dataset_id}/free_object_track_numbers",
+    response_model=FreeObjectTrackNumbersResponse,
+)
+def v1_get_free_object_track_numbers(
+    session: SessionDep,
+    dataset_id: UUID,
+    count: Annotated[int, Query(ge=0, le=MAX_FREE_OBJECT_TRACK_NUMBERS)],
+) -> FreeObjectTrackNumbersResponse:
+    """Get the `count` lowest positive object track numbers that the dataset does not use."""
+    datasets.validate_dataset_exists(session=session, dataset_id=dataset_id)
+    numbers = object_track_resolver.get_free_numbers(
+        session=session, dataset_id=dataset_id, count=count
+    )
+    return FreeObjectTrackNumbersResponse(object_track_numbers=numbers)
 
 
 @object_tracks_router.post(
