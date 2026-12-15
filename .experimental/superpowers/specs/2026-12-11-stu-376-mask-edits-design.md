@@ -146,8 +146,8 @@ what it has queued.
 them is a reason to rethink the change.
 
 1. **`masks` is what the server will hold once the request queue is empty.**
-2. **A request is fixed when it is queued.** Only the ID of an annotation the store created is
-   looked up when the request is sent.
+2. **A request is fixed when it is queued.** Only its ID is looked up when it is sent: the real
+   ID of a placeholder, or the new ID of an annotation an undo re-created.
 3. **One failure path.** Anything the server does that the store didn't predict goes through
    section 6: no retry, no re-create, no repair.
 
@@ -175,8 +175,8 @@ When a stroke ends, the store, in one synchronous step:
    moment. They go in the **safe order**: annotations that gain pixels, then annotations that only
    lose pixels, then deletes. A failure part-way leaves an overlap, not a lost pixel. For a stroke
    this means the target before the trimmed annotations; today the order is reversed. A request
-   is fixed when it is queued; a later stroke or undo never changes it. Only the ID of an
-   annotation the store created is looked up when the request is sent.
+   is fixed when it is queued; a later stroke or undo never changes it. Only its ID is looked up
+   when it is sent (rule 2).
 4. Adds the undo entry (section 4).
 
 Outcomes stay as today, with one small change:
