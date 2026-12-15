@@ -29,6 +29,7 @@ from lightly_studio.models.annotation.annotation_requests import (
     AnnotationSegmentationMaskUpdateRequest,
     AnnotationSourceDeleteResponse,
 )
+from lightly_studio.models.validation_report import ValidateAnnotationsBody, ValidationReport
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     annotation_label_resolver,
@@ -37,7 +38,11 @@ from lightly_studio.resolvers import (
 )
 from lightly_studio.resolvers.annotation_resolver import parent_track_lookup
 from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
-from lightly_studio.services import annotation_source_service, annotations_service
+from lightly_studio.services import (
+    annotation_source_service,
+    annotations_service,
+    validation_service,
+)
 
 annotations_router = APIRouter()
 
@@ -181,6 +186,24 @@ def v1_get_covered_sequence_ids(session: SessionDep, annotation_source_id: UUID)
         annotation_collection_coverage_resolver.sequence_sample_ids(
             session=session, annotation_collection_id=annotation_source_id
         )
+    )
+
+
+@annotations_router.post("/collections/{collection_id}/annotations:validate")
+def v1_validate_annotations(
+    session: SessionDep, collection_id: UUID, body: ValidateAnnotationsBody
+) -> ValidationReport:
+    """Check the object-detection annotations of the matching image samples.
+
+    A collection that is not an image collection, or an annotation source that does not exist
+    or has annotations other than object-detection boxes, gives status 400.
+    """
+    return validation_service.validate_matching_images(
+        session=session,
+        collection_id=collection_id,
+        request=body.request,
+        limit=body.limit,
+        annotation_source=body.annotation_source,
     )
 
 

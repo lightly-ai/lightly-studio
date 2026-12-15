@@ -516,3 +516,74 @@ def test_v1_get_covered_sequence_ids(test_client: TestClient, db_session: Sessio
     assert covered.json() == [str(sequence_id)]
     assert missing.status_code == HTTP_STATUS_OK
     assert missing.json() == []
+
+
+def test_v1_validate_annotations(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    narrow = create_image(
+        session=db_session, collection_id=collection_id, file_path_abs="/a.png", width=60
+    )
+    wide = create_image(
+        session=db_session, collection_id=collection_id, file_path_abs="/b.png", width=100
+    )
+    # The box spans x from 50 to 70: out of bounds in the narrow image only.
+    out_of_bounds = create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=narrow.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_data={"x": 50, "width": 20},
+        annotation_collection_name="predictions",
+    )
+    create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=wide.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_data={"x": 50, "width": 20},
+        annotation_collection_name="predictions",
+    )
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/annotations:validate",
+        json={"request": {}, "limit": None, "annotation_source": "predictions"},
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.json() == {
+        "degenerate_boxes": [],
+        "out_of_bounds_boxes": [
+            {"sample_id": str(narrow.sample_id), "annotation_id": str(out_of_bounds.sample_id)}
+        ],
+    }
+
+
+def test_v1_validate_annotations__unknown_annotation_source(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/annotations:validate",
+        json={"request": {}, "annotation_source": "unknown"},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": "Annotation source 'unknown' not found."}
+
+
+def test_v1_validate_annotations__video_collection(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/annotations:validate",
+        json={"request": {}, "annotation_source": "predictions"},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": f"Collection {collection_id} is not an image collection."}
