@@ -1,4 +1,4 @@
-"""v1 routes to add annotations to samples and to delete annotations."""
+"""v1 routes to get, add, update and delete annotations and to delete annotation sources."""
 
 from __future__ import annotations
 
@@ -13,16 +13,51 @@ from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED, HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.database.db_manager import SessionDep
-from lightly_studio.models.annotation.annotation_base import AnnotationCreate
+from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationView
 from lightly_studio.models.annotation.annotation_requests import (
+    AnnotationBatchGetRequest,
+    AnnotationBatchGetResponse,
+    AnnotationBoundingBoxUpdateRequest,
     AnnotationCreateRequest,
     AnnotationCreateResponse,
     AnnotationDeleteRequest,
+    AnnotationPolygonsUpdateRequest,
+    AnnotationSegmentationMaskUpdateRequest,
+    AnnotationSourceDeleteResponse,
 )
-from lightly_studio.resolvers import annotation_label_resolver, object_track_resolver
-from lightly_studio.services import annotations_service
+from lightly_studio.resolvers import (
+    annotation_label_resolver,
+    annotation_resolver,
+    object_track_resolver,
+)
+from lightly_studio.resolvers.annotation_resolver import parent_track_lookup
+from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
+from lightly_studio.services import annotation_source_service, annotations_service
 
 annotations_router = APIRouter()
+
+
+@annotations_router.post("/annotations:batchGet", response_model=AnnotationBatchGetResponse)
+def v1_batch_get_annotations(
+    session: SessionDep, request: AnnotationBatchGetRequest
+) -> AnnotationBatchGetResponse:
+    """Get the annotations of samples."""
+    annotations = annotation_resolver.get_all_by_parent_sample_ids(
+        session=session,
+        parent_sample_ids=request.parent_sample_ids,
+        load_view_relationships=True,
+    )
+    parent_track_class_names = parent_track_lookup.fetch_parent_track_class_names(
+        session=session, annotations=annotations
+    )
+    return AnnotationBatchGetResponse(
+        annotations=[
+            AnnotationView.from_annotation_table(
+                annotation=annotation, parent_track_class_names=parent_track_class_names
+            )
+            for annotation in annotations
+        ]
+    )
 
 
 @annotations_router.post(
@@ -66,6 +101,71 @@ def v1_create_annotations(
 def v1_delete_annotations(session: SessionDep, request: AnnotationDeleteRequest) -> None:
     """Delete annotations by ID. Delete nothing and give status 404 if an annotation is missing."""
     annotations_service.delete_annotations(session=session, annotation_ids=request.annotation_ids)
+
+
+@annotations_router.post(
+    "/annotations/{annotation_id}:updateBoundingBox",
+    status_code=HTTP_STATUS_NO_CONTENT,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
+)
+def v1_update_bounding_box(
+    session: SessionDep, annotation_id: UUID, request: AnnotationBoundingBoxUpdateRequest
+) -> None:
+    """Replace the bounding box of an annotation. Mark the evaluation runs stale."""
+    annotations_service.update_annotation_bounding_box(
+        session=session,
+        annotation_id=annotation_id,
+        bounding_box=BoundingBoxCoordinates(**request.model_dump()),
+    )
+
+
+@annotations_router.post(
+    "/annotations/{annotation_id}:updateSegmentationMask",
+    status_code=HTTP_STATUS_NO_CONTENT,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
+)
+def v1_update_segmentation_mask(
+    session: SessionDep, annotation_id: UUID, request: AnnotationSegmentationMaskUpdateRequest
+) -> None:
+    """Replace the segmentation mask of an annotation. Mark the evaluation runs stale."""
+    annotations_service.update_segmentation_mask(
+        session=session, annotation_id=annotation_id, segmentation_mask=request.segmentation_mask
+    )
+
+
+@annotations_router.post(
+    "/annotations/{annotation_id}:updatePolygons",
+    status_code=HTTP_STATUS_NO_CONTENT,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
+)
+def v1_update_polygons(
+    session: SessionDep, annotation_id: UUID, request: AnnotationPolygonsUpdateRequest
+) -> None:
+    """Replace the polygons of an annotation. Mark the evaluation runs stale."""
+    annotations_service.update_annotation_polygons(
+        session=session, annotation_id=annotation_id, polygons=request.polygons
+    )
+
+
+@annotations_router.post(
+    "/collections/{collection_id}/annotation_sources/{annotation_source_id}:delete",
+    response_model=AnnotationSourceDeleteResponse,
+    dependencies=[Depends(authorization.require(action=Action.COLLECTION_DELETE))],
+)
+def v1_delete_annotation_source(
+    session: SessionDep, collection_id: UUID, annotation_source_id: UUID
+) -> AnnotationSourceDeleteResponse:
+    """Delete an annotation source, all its annotations and their captions.
+
+    An unknown annotation source gives status 404. An annotation source that evaluation runs,
+    export jobs or child collections use gives status 409.
+    """
+    deleted_count = annotation_source_service.delete_annotation_source(
+        session=session,
+        dataset_collection_id=collection_id,
+        annotation_source_id=annotation_source_id,
+    )
+    return AnnotationSourceDeleteResponse(deleted_annotation_count=deleted_count)
 
 
 def _validate_labels_in_dataset(

@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Edit polygons on the annotation details page: move, add, and delete vertices, and move and delete parts, as in the sample view.
 - Click a point in the embedding plot to open its details page.
 - Draw segmentation masks with the Polygon tool: select Save as Mask, then click the vertices.
+- Instance and semantic segmentation evaluation accept polygon annotations, alone or mixed with masks, including COCO polygon sources. If your sources have polygons, run segmentation evaluation again: earlier runs left them out.
 
 ### Changed
 

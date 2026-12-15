@@ -45,11 +45,31 @@ class TestHttpAnnotationTransport:
             ["cat"],
         ]
 
-    def test_get_by_sample_ids(self) -> None:
-        transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
+    def test_get_by_sample_ids__in_batches(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        mocker.patch.object(http_annotation_transport, "MAX_SAMPLE_IDS_PER_REQUEST", 1)
+        collection_id = create_collection(session=db_session).collection_id
+        images = [
+            create_image(session=db_session, collection_id=collection_id, file_path_abs=path)
+            for path in ["/a.png", "/b.png"]
+        ]
+        label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+        for image in images:
+            create_annotation(
+                session=db_session,
+                collection_id=collection_id,
+                sample_id=image.sample_id,
+                annotation_label_id=label.annotation_label_id,
+            )
+        image_ids = [image.sample_id for image in images]
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
+        post_spy = mocker.spy(http_requests, "post")
 
-        with pytest.raises(NotImplementedError):
-            transport.get_by_sample_ids(sample_ids=[uuid.uuid4()])
+        annotations = transport.get_by_sample_ids(sample_ids=[*image_ids, image_ids[0]])
+
+        assert [annotation.parent_sample_id for annotation in annotations] == image_ids
+        assert post_spy.call_count == 2
 
     def test_get_by_sample_ids_and_collection(self) -> None:
         transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
@@ -130,26 +150,28 @@ class TestHttpAnnotationTransport:
         )
         assert predictions_id is not None
 
-    def test_update_bounding_box(self) -> None:
-        transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
+    def test_update_bounding_box__not_found(self, test_client: TestClient) -> None:
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
 
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(ValueError, match=r"not found"):
             transport.update_bounding_box(
                 annotation_id=uuid.uuid4(),
                 bounding_box=BoundingBoxCoordinates(x=0, y=0, width=1, height=1),
             )
 
-    def test_update_segmentation_mask(self) -> None:
-        transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
+    def test_update_segmentation_mask__not_found(self, test_client: TestClient) -> None:
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
 
-        with pytest.raises(NotImplementedError):
+        with pytest.raises(ValueError, match=r"not found"):
             transport.update_segmentation_mask(annotation_id=uuid.uuid4(), segmentation_mask=[1])
 
-    def test_update_polygons(self) -> None:
-        transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
+    def test_update_polygons__not_found(self, test_client: TestClient) -> None:
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
 
-        with pytest.raises(NotImplementedError):
-            transport.update_polygons(annotation_id=uuid.uuid4(), polygons=[])
+        with pytest.raises(ValueError, match=r"not found"):
+            transport.update_polygons(
+                annotation_id=uuid.uuid4(), polygons=[[(0, 0), (4, 0), (4, 4)]]
+            )
 
     def test_delete__in_batches(
         self, test_client: TestClient, db_session: Session, mocker: MockerFixture

@@ -2,18 +2,26 @@
 
 from __future__ import annotations
 
+import dataclasses
 import itertools
 from collections.abc import Sequence
 from uuid import UUID
 
 import httpx
 
+from lightly_studio.errors import AnnotationSourceInUseError
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationView
 from lightly_studio.models.annotation.annotation_requests import (
     MAX_ANNOTATIONS_PER_REQUEST,
+    AnnotationBatchGetRequest,
+    AnnotationBatchGetResponse,
+    AnnotationBoundingBoxUpdateRequest,
     AnnotationCreateRequest,
     AnnotationCreateResponse,
     AnnotationDeleteRequest,
+    AnnotationPolygonsUpdateRequest,
+    AnnotationSegmentationMaskUpdateRequest,
+    AnnotationSourceDeleteResponse,
 )
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.annotation.polygon import Polygons
@@ -55,8 +63,17 @@ class HttpAnnotationTransport:
         return labels
 
     def get_by_sample_ids(self, sample_ids: Sequence[UUID]) -> list[AnnotationView]:
-        """Get the annotations of samples. Not supported over HTTP yet."""
-        raise NotImplementedError("Getting annotations over HTTP is not supported yet.")
+        """Get the annotations of samples."""
+        annotations: list[AnnotationView] = []
+        unique_ids = list(dict.fromkeys(sample_ids))
+        for batch in batching.batched(items=unique_ids, batch_size=MAX_SAMPLE_IDS_PER_REQUEST):
+            body = http_requests.post(
+                client=self._client,
+                path="/annotations:batchGet",
+                body=AnnotationBatchGetRequest(parent_sample_ids=batch).model_dump(mode="json"),
+            )
+            annotations.extend(AnnotationBatchGetResponse.model_validate(body).annotations)
+        return annotations
 
     def get_by_sample_ids_and_collection(
         self, sample_ids: Sequence[UUID], annotation_collection_id: UUID
@@ -107,18 +124,32 @@ class HttpAnnotationTransport:
     def update_bounding_box(
         self, annotation_id: UUID, bounding_box: BoundingBoxCoordinates
     ) -> None:
-        """Replace the bounding box of an annotation. Not supported over HTTP yet."""
-        raise NotImplementedError("Updating annotations over HTTP is not supported yet.")
+        """Replace the bounding box of an annotation. Mark the evaluation runs stale."""
+        request = AnnotationBoundingBoxUpdateRequest(**dataclasses.asdict(bounding_box))
+        http_requests.post(
+            client=self._client,
+            path=f"/annotations/{annotation_id}:updateBoundingBox",
+            body=request.model_dump(mode="json"),
+        )
 
     def update_segmentation_mask(
         self, annotation_id: UUID, segmentation_mask: Sequence[int]
     ) -> None:
-        """Replace the segmentation mask of an annotation. Not supported over HTTP yet."""
-        raise NotImplementedError("Updating annotations over HTTP is not supported yet.")
+        """Replace the segmentation mask of an annotation. Mark the evaluation runs stale."""
+        request = AnnotationSegmentationMaskUpdateRequest(segmentation_mask=list(segmentation_mask))
+        http_requests.post(
+            client=self._client,
+            path=f"/annotations/{annotation_id}:updateSegmentationMask",
+            body=request.model_dump(mode="json"),
+        )
 
     def update_polygons(self, annotation_id: UUID, polygons: Polygons) -> None:
-        """Replace the polygons of an annotation. Not supported over HTTP yet."""
-        raise NotImplementedError("Updating annotations over HTTP is not supported yet.")
+        """Replace the polygons of an annotation. Mark the evaluation runs stale."""
+        http_requests.post(
+            client=self._client,
+            path=f"/annotations/{annotation_id}:updatePolygons",
+            body=AnnotationPolygonsUpdateRequest(polygons=polygons).model_dump(mode="json"),
+        )
 
     def delete(self, annotation_ids: Sequence[UUID]) -> None:
         """Delete annotations by ID. A batch with a missing annotation deletes nothing.
@@ -133,6 +164,31 @@ class HttpAnnotationTransport:
                 path="/annotations:delete",
                 body=AnnotationDeleteRequest(annotation_ids=batch).model_dump(mode="json"),
             )
+
+    def delete_annotation_source(
+        self, dataset_collection_id: UUID, annotation_source_id: UUID
+    ) -> int:
+        """Delete an annotation source, all its annotations and their captions.
+
+        Raises:
+            httpx.HTTPStatusError: If the annotation source does not exist.
+            AnnotationSourceInUseError: If evaluation runs, export jobs or child collections
+                use the annotation source.
+        """
+        try:
+            body = http_requests.post(
+                client=self._client,
+                path=(
+                    f"/collections/{dataset_collection_id}"
+                    f"/annotation_sources/{annotation_source_id}:delete"
+                ),
+                body=None,
+            )
+        except httpx.HTTPStatusError as error:
+            if error.response.status_code != httpx.codes.CONFLICT:
+                raise
+            raise AnnotationSourceInUseError(error.response.json()["error"]) from error
+        return AnnotationSourceDeleteResponse.model_validate(body).deleted_annotation_count
 
     def delete_empty_object_tracks(self, object_track_ids: Sequence[UUID]) -> int:
         """Delete empty object tracks. Not supported over HTTP yet."""
