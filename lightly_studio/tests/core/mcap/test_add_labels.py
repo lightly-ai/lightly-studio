@@ -9,7 +9,10 @@ from lightly_studio.core.mcap import add_labels
 from lightly_studio.core.mcap.errors import McapAccessError
 from lightly_studio.core.mcap.sequence import McapSequenceEntry
 from lightly_studio.core.mcap.type_definitions import CuboidLabel, FrameTags, SceneUpdateLabels
+from lightly_studio.database import db_manager
+from lightly_studio.resolvers import tag_resolver
 from tests.core.mcap import helpers
+from tests.export import mcap_helpers
 
 TIMESTAMP_NS = helpers.LIDAR_LOG_TIMES_NS[0]
 SCENE_UPDATE_SCHEMA = "foxglove_msgs/msg/SceneUpdate"
@@ -178,3 +181,33 @@ def test_read_scene_updates(tmp_path: Path) -> None:
     assert log_time_ns == TIMESTAMP_NS
     assert labels.cuboids[0].track_id == 7
     assert labels.cuboids[0].timestamp_ns == TIMESTAMP_NS
+
+
+def test_add_labels__skips_reserved_frame_tags(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    dataset, sequence, group_ids = mcap_helpers.index_recording(tmp_path=tmp_path)
+    first_ns = helpers.LIDAR_LOG_TIMES_NS[0]
+
+    add_labels.write_sequence_labels(
+        dataset=dataset,
+        sequence=sequence,
+        annotation_mcap_uri="memory://reserved_tags.mcap",
+        messages=[
+            (
+                first_ns,
+                SceneUpdateLabels(
+                    cuboids=(),
+                    frame_tags=FrameTags(
+                        timestamp_ns=first_ns, tags=("lightly_x", "keep_me"), note=None
+                    ),
+                ),
+            ),
+        ],
+    )
+
+    tag_names = tag_resolver.get_names_by_sample_ids(
+        session=db_manager.persistent_session(), sample_ids=group_ids
+    )
+    assert tag_names == {group_ids[0]: ["keep_me"]}

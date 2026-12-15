@@ -19,7 +19,12 @@ from lightly_studio.core.mcap.errors import McapAccessError, TopicNotFoundError
 from lightly_studio.core.mcap.reader import McapFileReader
 from lightly_studio.core.mcap.sequence import McapSequence, McapSequenceEntry
 from lightly_studio.core.mcap.topic_kind import TopicKind
-from lightly_studio.core.mcap.type_definitions import CuboidLabel, FrameTags, SceneUpdateLabels
+from lightly_studio.core.mcap.type_definitions import (
+    RESERVED_FRAME_TAG_PREFIX,
+    CuboidLabel,
+    FrameTags,
+    SceneUpdateLabels,
+)
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
@@ -453,10 +458,15 @@ def _annotation_creates(
 
 
 def _add_frame_tags(collection_id: UUID, tags_by_group: Mapping[UUID, FrameTags]) -> None:
-    """Get or create a sample tag for each frame tag name and add its groups to it."""
+    """Get or create a sample tag for each frame tag name and add its groups to it.
+
+    Frame tags with the reserved prefix are skipped.
+    """
     group_ids_by_tag_name: dict[str, list[UUID]] = defaultdict(list)
     for group_id, frame_tags in tags_by_group.items():
         for tag_name in frame_tags.tags:
+            if tag_name.startswith(RESERVED_FRAME_TAG_PREFIX):
+                continue
             group_ids_by_tag_name[tag_name].append(group_id)
     tags = active_transport.get_transport().tags
     for tag_name, group_ids in group_ids_by_tag_name.items():
