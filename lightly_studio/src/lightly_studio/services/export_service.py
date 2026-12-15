@@ -84,7 +84,9 @@ def export_samples(
     export_of_sample_type = _SAMPLE_TYPE_EXPORTS.get(collection.sample_type)
     if export_of_sample_type is None:
         raise ValueError(f"Export of {collection.sample_type.value} collections is not supported.")
-    export_of_sample_type(session, collection, request, limit, task)
+    export_of_sample_type(
+        session=session, collection=collection, request=request, limit=limit, task=task
+    )
 
 
 def export_name(export_format: ExportFormat) -> str:
@@ -99,8 +101,8 @@ def _export_images(
     limit: int | None,
     task: ExportTask,
 ) -> None:
-    export_samples = _IMAGE_EXPORTS.get(task.export_format)
-    if export_samples is None:
+    write_export = _IMAGE_EXPORTS.get(task.export_format)
+    if write_export is None:
         raise ValueError(f"Export format '{task.export_format.value}' is not supported for images.")
     images = sample_query_service.get_images(
         session=session, collection_id=collection.collection_id, request=request, limit=limit
@@ -111,7 +113,7 @@ def _export_images(
         dataset_id=collection.dataset_id,
         samples=[image_sample.ImageSample(record=record) for record in records],
     )
-    export_samples(exporter, task.output_path, task.annotation_collection_id)
+    write_export(exporter, task.output_path, task.annotation_collection_id)
 
 
 def _export_videos(
@@ -121,8 +123,8 @@ def _export_videos(
     limit: int | None,
     task: ExportTask,
 ) -> None:
-    export_samples = _VIDEO_EXPORTS.get(task.export_format)
-    if export_samples is None:
+    write_export = _VIDEO_EXPORTS.get(task.export_format)
+    if write_export is None:
         raise ValueError(f"Export format '{task.export_format.value}' is not supported for videos.")
     sample_ids = sample_query_service.get_sample_ids(
         session=session,
@@ -138,7 +140,7 @@ def _export_videos(
         session=session,
         samples=[VideoSample(record=cast(VideoSampleRecord, record)) for record in records],
     )
-    export_samples(exporter, task.output_path, task.annotation_collection_id)
+    write_export(exporter, task.output_path, task.annotation_collection_id)
 
 
 _SAMPLE_TYPE_EXPORTS = {
