@@ -1,11 +1,17 @@
 from __future__ import annotations
 
 import io
-from uuid import uuid4
+import time
+from uuid import UUID, uuid4
 
+import httpx
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from lightly_studio_serve import server
+from lightly_studio_serve.embedder import TextEmbedder
+from lightly_studio_serve.types import EmbeddingResult, EmbeddingSpaceSpec
+from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.api.routes.api.status import (
@@ -16,8 +22,13 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
 from lightly_studio.embed import embedding_arrow
+from lightly_studio.embed.remote import connection
 from lightly_studio.models.collection import SampleType
-from lightly_studio.resolvers import collection_embedding_model_resolver, sample_embedding_resolver
+from lightly_studio.resolvers import (
+    collection_embedding_model_resolver,
+    embedding_model_resolver,
+    sample_embedding_resolver,
+)
 from tests.helpers_resolvers import (
     ImageStub,
     create_collection,
@@ -29,6 +40,21 @@ from tests.helpers_resolvers import (
 from tests.resolvers.video.helpers import VideoStub, create_video
 
 _HEADERS = {"Content-Type": embedding_arrow.MEDIA_TYPE}
+_EMBEDDER_URL = "http://embedder.test"
+
+
+class _ServerTextEmbedder(TextEmbedder):
+    """Server-side text embedder that returns an all-ones vector for every text."""
+
+    def __init__(self, space_key: str, dimension: int) -> None:
+        self._spec = EmbeddingSpaceSpec(space_key=space_key, dimension=dimension)
+
+    def embedding_space_spec(self) -> EmbeddingSpaceSpec:
+        return self._spec
+
+    def embed_text(self, texts: list[str]) -> EmbeddingResult:
+        embeddings = np.ones((len(texts), self._spec.dimension), dtype=np.float32)
+        return EmbeddingResult(embeddings=embeddings, kept_indices=list(range(len(texts))))
 
 
 def test_v1_add_embeddings(test_client: TestClient, db_session: Session) -> None:
@@ -255,3 +281,117 @@ def test_v1_query_embeddings__unknown_collection(media_test_client: TestClient) 
     )
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_v1_register_remote_embedder(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture
+) -> None:
+    collection = create_collection(session=db_session)
+    embedding_model = create_embedding_model(
+        session=db_session,
+        collection_id=collection.collection_id,
+        embedding_model_name="space_a",
+        embedding_dimension=3,
+    )
+    _serve(embedder=_ServerTextEmbedder(space_key="space_a", dimension=3), mocker=mocker)
+
+    response = test_client.post(
+        f"/api/v1/datasets/{collection.dataset_id}/embedding_models:registerRemote",
+        json={"url": _EMBEDDER_URL, "api_key": "key"},
+    )
+
+    assert response.status_code == HTTP_STATUS_NO_CONTENT
+    db_session.expire_all()
+    stored = embedding_model_resolver.get_by_id(
+        session=db_session, embedding_model_id=embedding_model.embedding_model_id
+    )
+    assert stored is not None
+    assert stored.remote_embedder_url == _EMBEDDER_URL
+    assert stored.api_key == "key"
+
+
+def test_v1_register_remote_embedder__unreachable(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture
+) -> None:
+    mocker.patch.object(time, "sleep")
+    collection = create_collection(session=db_session)
+    embedding_model = create_embedding_model(
+        session=db_session, collection_id=collection.collection_id, embedding_model_name="space_a"
+    )
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("Connection refused", request=request)
+
+    mocker.patch.object(
+        connection,
+        "build_client",
+        side_effect=lambda url: httpx.Client(transport=httpx.MockTransport(refuse), base_url=url),
+    )
+
+    response = test_client.post(
+        f"/api/v1/datasets/{collection.dataset_id}/embedding_models:registerRemote",
+        json={"url": _EMBEDDER_URL},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert "did not answer" in response.json()["error"]
+    _assert_no_remote_embedder(
+        session=db_session, embedding_model_id=embedding_model.embedding_model_id
+    )
+
+
+def test_v1_register_remote_embedder__unknown_space(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture
+) -> None:
+    collection = create_collection(session=db_session)
+    embedding_model = create_embedding_model(
+        session=db_session,
+        collection_id=collection.collection_id,
+        embedding_model_name="space_a",
+        embedding_dimension=3,
+    )
+    _serve(embedder=_ServerTextEmbedder(space_key="space_b", dimension=3), mocker=mocker)
+
+    response = test_client.post(
+        f"/api/v1/datasets/{collection.dataset_id}/embedding_models:registerRemote",
+        json={"url": _EMBEDDER_URL},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json()["error"] == (
+        "The embedding server produces space 'space_b', which the dataset does not hold. "
+        "Known spaces: ['space_a']."
+    )
+    _assert_no_remote_embedder(
+        session=db_session, embedding_model_id=embedding_model.embedding_model_id
+    )
+
+
+def test_v1_register_remote_embedder__unknown_dataset(test_client: TestClient) -> None:
+    response = test_client.post(
+        f"/api/v1/datasets/{uuid4()}/embedding_models:registerRemote",
+        json={"url": _EMBEDDER_URL},
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def _serve(embedder: TextEmbedder, mocker: MockerFixture) -> None:
+    """Serve `embedder` to each client that `connection.build_client` opens."""
+    mocker.patch.object(
+        connection,
+        "build_client",
+        side_effect=lambda url: TestClient(
+            server.create_app(embedder=embedder), base_url=url, follow_redirects=False
+        ),
+    )
+
+
+def _assert_no_remote_embedder(session: Session, embedding_model_id: UUID) -> None:
+    session.expire_all()
+    embedding_model = embedding_model_resolver.get_by_id(
+        session=session, embedding_model_id=embedding_model_id
+    )
+    assert embedding_model is not None
+    assert embedding_model.remote_embedder_url is None
+    assert embedding_model.api_key is None
