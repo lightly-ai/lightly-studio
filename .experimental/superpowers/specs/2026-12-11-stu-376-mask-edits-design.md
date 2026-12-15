@@ -126,8 +126,8 @@ mounting and unmounting tools doesn't touch it. The rest of this doc calls it th
 
 The store keeps:
 
-- **`masks`:** its own pixel mask of each annotation it has edited, and which annotations it
-  deleted.
+- **`masks`:** the newest pixel mask of each annotation it has edited, with every stroke applied,
+  saved or not, and which annotations it deleted.
 - **The request queue:** the requests not yet finished, in order, the one in flight first. Each
   request is one server call on one annotation: a create, an update or a delete. A create or an
   update carries the annotation's whole mask as RLE, because the server only overwrites whole masks.
@@ -232,16 +232,27 @@ A class change keeps the ID and the pixels, so it leaves the store alone.
 A failed request, a 404 included:
 
 - drops every request not yet sent,
+- drops the undo entries of the strokes after the failed one,
 - reloads the sample,
-- clears the undo stack,
 - shows one error toast.
 
-*(My call: later requests may depend on the failed one, and finding exactly which undo entries to
-drop isn't worth it for a rare case.)* The store never re-creates an annotation that someone
-deleted.
+The store never re-creates an annotation that someone deleted.
 
-Until the reload succeeds, the store refuses new strokes and keeps `masks`. Dropping them at once
-would let a stroke build on the stale cache and overwrite edits that were already saved.
+**Undo stays usable.** The store sends one request at a time, so the strokes before the failed one
+are saved in full, and no stroke after it reached the server. The failed stroke may be saved in
+part, but its undo entry holds whole masks, so undo brings back the masks from before it, whatever
+part was saved. So each entry left matches the server, and Ctrl+Z removes a stroke saved in part,
+overlap included.
+
+- The failed stroke keeps its entry only if part of it was saved. A create that failed saved
+  nothing, so its entry goes too.
+- If the failed request came from an undo, the undo callback fails and its entry stays on the
+  undo stack, which the stack does today. The undo may be done in part, and the entries below
+  it need it undone.
+
+Until the reload succeeds, the store refuses new strokes and undo, and keeps `masks`. Dropping
+them at once would let a stroke build on the stale cache and overwrite edits that were already
+saved.
 
 A failure in an old sample's store only shows the toast: the undo stack by then belongs to
 another sample.
@@ -296,8 +307,13 @@ the store, and exact PR boundaries.
   - Undo right after a stroke, before its save.
   - Undo of a stroke that trimmed two overlapping annotations gives the pixel back to both.
 - Errors:
-  - A failed request: the request queue empties, the sample reloads, one toast, no undo entries
-    left.
+  - A failed request: the request queue empties, the sample reloads, one toast. The entries of
+    the strokes after it are dropped; older entries stay.
+  - A stroke whose trim fails after its target was saved: undo after the reload restores every
+    mask from before the stroke.
+  - A failed create: its entry is dropped.
+  - A failed undo request: the entry stays on the undo stack.
+  - Undo between a failure and its reload is refused.
   - A 404 on a stroke's update: the failure path, no re-create.
   - A stroke between a failure and its reload is refused.
   - A card delete makes the store forget the annotation; a queued update on it then fails.
