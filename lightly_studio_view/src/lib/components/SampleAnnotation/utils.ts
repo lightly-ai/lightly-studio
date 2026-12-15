@@ -11,8 +11,8 @@ import {
     getColorByLabel,
     getColorBySource,
     MIN_POLYGON_PART_VERTICES,
-    normalizePolygonWinding,
-    withAlpha
+    withAlpha,
+    type PolygonPart
 } from '$lib/utils';
 
 export function getBoundingBox(annotation: Annotation): BoundingBox {
@@ -249,13 +249,12 @@ export const rleToSvgPath = (rle: number[], width: number): string => {
     return strips.join('');
 };
 
-// Convert polygon parts to a closed SVG subpath each. All parts get the same winding, so the
-// `nonzero` fill rule fills them all and never cuts a hole.
-export const polygonsToSvgPath = (polygons: Array<Array<[number, number]>>): string =>
-    normalizePolygonWinding(polygons)
-        .filter((part) => part.length >= MIN_POLYGON_PART_VERTICES)
-        .map((part) => `M${part.map(([x, y]) => `${x} ${y}`).join('L')}Z`)
-        .join('');
+// One subpath per part, filled with `evenodd` as labelformat's `multipolygon_to_mask` does in
+// evaluation. Overlapping parts stack their fills.
+export const polygonPartToSvgPath = (part: PolygonPart): string =>
+    part.length < MIN_POLYGON_PART_VERTICES
+        ? ''
+        : `M${part.map(([x, y]) => `${x} ${y}`).join('L')}Z`;
 
 const getRunStrips = (start: number, count: number, width: number): string[] => {
     const strips: string[] = [];

@@ -46,6 +46,8 @@ class Action(ActionBase):
     EXPORT_WRITE = "export.write"
     METADATA_WRITE = "metadata.write"
     OPERATOR_RUN = "operator.run"
+    SAMPLE_UPDATE = "sample.update"
+    """Can change file paths. Give it only to trusted roles."""
     SAMPLING_RUN = "sampling.run"
     SETTINGS_WRITE = "settings.write"
     TAG_WRITE = "tag.write"

@@ -65,7 +65,7 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
 
         return JSONResponse(
             status_code=HTTP_STATUS_CONFLICT,
-            content={"error": _exc.statement or "Database constraint violated."},
+            content={"error": "Database constraint violated."},
         )
 
     @app.exception_handler(OperationalError)
@@ -77,7 +77,7 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
         )
         return JSONResponse(
             status_code=HTTP_STATUS_INTERNAL_SERVER_ERROR,
-            content={"error": _exc.statement or "Database operation failed."},
+            content={"error": "Database operation failed."},
         )
 
     @app.exception_handler(DataError)
@@ -89,7 +89,7 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
         )
         return JSONResponse(
             status_code=HTTP_STATUS_BAD_REQUEST,
-            content={"error": _exc.statement or "Invalid response."},
+            content={"error": "Invalid response."},
         )
 
     @app.exception_handler(ResponseValidationError)

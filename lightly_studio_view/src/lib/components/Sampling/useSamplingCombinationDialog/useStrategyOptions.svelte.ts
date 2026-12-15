@@ -43,6 +43,9 @@ export function useStrategyFields(getCollectionId: () => string) {
     const hasCroppableAnnotationSources = $derived(croppableAnnotationSourceOptions.length > 0);
 
     return {
+        get sourcesStatus() {
+            return annotationCollectionsQuery.status;
+        },
         get metadataStatus() {
             return metadata.status;
         },

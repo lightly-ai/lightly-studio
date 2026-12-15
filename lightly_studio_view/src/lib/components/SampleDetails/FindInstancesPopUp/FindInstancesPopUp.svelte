@@ -8,7 +8,6 @@
     } from '$lib/components/SampleDetails/AnnotationToolPopUp';
     import type { useFindInstances } from '$lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte';
     import InstancePromptInput from './InstancePromptInput/InstancePromptInput.svelte';
-    import MaxInstancesInput from './MaxInstancesInput/MaxInstancesInput.svelte';
 
     type SaveAs = ComponentProps<typeof SaveAsToggle>['saveAs'];
 
@@ -16,8 +15,6 @@
         collectionId: string;
         prompt: string;
         onPromptChange: (prompt: string) => void;
-        maxInstances: number;
-        onMaxInstancesChange: (value: number) => void;
         annotationClass?: string | null;
         onAnnotationClassChange: (value: string) => void;
         saveAs: SaveAs;
@@ -33,8 +30,6 @@
         collectionId,
         prompt,
         onPromptChange,
-        maxInstances,
-        onMaxInstancesChange,
         annotationClass,
         onAnnotationClassChange,
         saveAs,
@@ -46,7 +41,7 @@
     }: Props = $props();
 </script>
 
-<AnnotationToolPopUp title="Find all instances">
+<AnnotationToolPopUp title="Find objects">
     <p class="text-xs text-muted-foreground">
         {#if instances.predictions.length > 0}
             Instances found: {instances.predictions.length}.
@@ -61,14 +56,12 @@
         {/if}
     </p>
     <InstancePromptInput {prompt} {onPromptChange} {isDrawingBox} {onDrawBoxChange} {instances} />
-    <MaxInstancesInput value={maxInstances} onChange={onMaxInstancesChange} />
 
     {#snippet saveControls()}
         <AnnotationClassSelect
             {collectionId}
             value={annotationClass}
             onChange={onAnnotationClassChange}
-            label="Annotation class"
             className="h-8"
         />
         <SaveAsToggle {saveAs} {onSaveAsChange} />
