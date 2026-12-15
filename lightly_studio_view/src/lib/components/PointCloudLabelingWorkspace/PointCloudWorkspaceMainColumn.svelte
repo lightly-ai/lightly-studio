@@ -185,5 +185,13 @@
         showFrameTags={tagTracksPanel.visible}
         onHideFrameTags={tagTracksPanel.toggle}
         frameTags={tickTagsQuery.query.data?.tags ?? []}
+        sequenceWorkspace={{
+            datasetId: layout.datasetId,
+            sequenceId: layout.sequenceId,
+            ticks: layout.workspace.ticks,
+            currentTick: layout.workspace.currentTick,
+            isEditing: layout.isEditingMode,
+            onSelectTick: layout.onSelectTick
+        }}
     />
 </div>
