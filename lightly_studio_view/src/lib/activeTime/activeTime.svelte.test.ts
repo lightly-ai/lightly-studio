@@ -23,6 +23,7 @@ function track(target: ActiveTimeTarget | null) {
     return {
         send,
         node,
+        area,
         setTarget: (next: ActiveTimeTarget | null) => (current = next)
     };
 }
@@ -48,6 +49,21 @@ it('sends a heartbeat for canvas activity on the user’s turn', () => {
 it.each(['pointerdown', 'wheel', 'pointermove'])('counts %s as activity', (type) => {
     const { send, node } = track({ params, file: yourTurn });
     node.dispatchEvent(new MouseEvent(type));
+    expect(send).toHaveBeenCalledOnce();
+});
+
+it('counts a drag as activity', () => {
+    const { send, node } = track({ params, file: yourTurn });
+    node.dispatchEvent(new MouseEvent('pointermove', { buttons: 1 }));
+    expect(send).toHaveBeenCalledOnce();
+});
+
+it('counts playback as activity while it plays', () => {
+    const { send, area } = track({ params, file: yourTurn });
+    area.update?.({ view: 'sample-details.image', playing: true });
+    expect(send).toHaveBeenCalledOnce();
+    area.update?.({ view: 'sample-details.image', playing: false });
+    vi.advanceTimersByTime(HEARTBEAT_INTERVAL_MS * 2);
     expect(send).toHaveBeenCalledOnce();
 });
 

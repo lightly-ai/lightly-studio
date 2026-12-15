@@ -1,10 +1,11 @@
 import { getContext, setContext } from 'svelte';
-import { useWorkflowFile, useWorkflowFileTransition, type WorkflowFile } from '$lib/hooks';
-import { trackActiveTime } from '$lib/activeTime/activeTime.svelte';
-
-type WorkflowFileParams = Parameters<typeof useWorkflowFile>[0] extends () => infer P
-    ? NonNullable<P>
-    : never;
+import {
+    useWorkflowFile,
+    useWorkflowFileTransition,
+    type WorkflowFile,
+    type WorkflowFileParams
+} from '$lib/hooks';
+import { trackActiveTime } from '$lib/activeTime';
 
 /** URL search parameters that open a sample inside a hosted workflow batch. */
 export const WORKFLOW_PROJECT_PARAM = 'workflow_project';
