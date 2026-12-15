@@ -112,6 +112,7 @@ vi.mock('./SampleDetailsImageContainer/SampleDetailsImageContainer.svelte', asyn
 }));
 
 import SampleDetailsPanel from './SampleDetailsPanel.svelte';
+import { subscribeUiActivity, type UiActivityEvent } from '$lib/utils';
 
 const emptySnippet = createRawSnippet(() => ({ render: () => '<div></div>' }));
 const defaultProps = {
@@ -518,5 +519,33 @@ describe('SampleDetailsPanel annotation locks', () => {
         await rerender(defaultProps);
 
         expect(mockAnnotationLabelContext.lockedAnnotationIds).toEqual(new Set());
+    });
+});
+
+describe('SampleDetailsPanel UI activity', () => {
+    it('reports activity on the canvas under the view it is given', async () => {
+        const events: UiActivityEvent[] = [];
+        const unsubscribe = subscribeUiActivity((event) => events.push(event));
+        const { getByTestId } = render(SampleDetailsPanel, {
+            props: { ...defaultProps, activityView: 'sample-details.image' }
+        });
+
+        await fireEvent.pointerDown(getByTestId('sample-details-canvas'));
+        unsubscribe();
+
+        expect(events).toEqual([
+            { kind: 'click', at: expect.any(Number), view: 'sample-details.image' }
+        ]);
+    });
+
+    it('reports nothing without a view', async () => {
+        const events: UiActivityEvent[] = [];
+        const unsubscribe = subscribeUiActivity((event) => events.push(event));
+        const { getByTestId } = render(SampleDetailsPanel, { props: defaultProps });
+
+        await fireEvent.pointerDown(getByTestId('sample-details-canvas'));
+        unsubscribe();
+
+        expect(events).toEqual([]);
     });
 });

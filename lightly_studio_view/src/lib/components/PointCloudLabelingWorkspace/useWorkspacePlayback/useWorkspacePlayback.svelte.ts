@@ -30,6 +30,10 @@ export function useWorkspacePlayback(
             : getWorkspace().currentTick
     );
     $effect(() => {
+        const isPlaying = getWorkspace().isPlaying;
+        untrack(() => getOptions().onPlayingChange?.(isPlaying));
+    });
+    $effect(() => {
         const scope = bufferingScope;
         const enabled = buffering.current;
         untrack(() => {

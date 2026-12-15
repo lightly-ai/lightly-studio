@@ -67,6 +67,12 @@ describe('ImageDetails breadcrumb', () => {
         pageState.state = {};
     });
 
+    it('takes part in UI activity as the image view', () => {
+        render(ImageDetails, { props: defaultProps });
+
+        expect(screen.getByTestId('activity-view')).toHaveTextContent('sample-details.image');
+    });
+
     it('shows the batch path when opened from a batch link', () => {
         pageState.url = new URL(`${SAMPLE_URL}${BATCH_QUERY}`);
         render(ImageDetails, { props: defaultProps });

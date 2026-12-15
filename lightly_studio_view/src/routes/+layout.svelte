@@ -8,6 +8,7 @@
     import { Toaster } from 'svelte-sonner';
     import { PluginExecutingOverlay } from '$lib/components/PluginExecutingOverlay';
     import { shouldRetryQuery } from '$lib/api/shouldRetryQuery';
+    import { reportUiEdits } from '$lib/utils';
 
     const queryClient = new QueryClient({
         defaultOptions: {
@@ -25,6 +26,8 @@
             usePostHog();
         }
     });
+
+    onMount(() => reportUiEdits(queryClient));
 
     let { children } = $props();
     const { settingsStore } = useSettings();

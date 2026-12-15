@@ -7,6 +7,7 @@ import { load } from './+page';
 import type { PageData } from './$types';
 import { workflowFile } from '$lib/components/Workflow/workflowFile.fixture';
 import type { WorkflowFile } from '$lib/hooks';
+import { subscribeUiActivity, type UiActivityEvent } from '$lib/utils';
 
 let summaryData: { file_name: string; lidar_channels: []; camera_channels: [] } | undefined;
 const adjacentSequences = vi.hoisted(() => ({
@@ -390,6 +391,23 @@ describe('[collection_type]/[collection_id]/mcap-sequences/[sequence_id] page', 
         expect(within(header).queryByTestId('workflow-file-status')).not.toBeInTheDocument();
         expect(within(header).queryByRole('status')).not.toBeInTheDocument();
         expect(within(header).getByTestId('breadcrumb-edit-button')).toBeEnabled();
+    });
+
+    it('takes part in UI activity as the MCAP view, playback included', async () => {
+        const user = userEvent.setup();
+        const events: UiActivityEvent[] = [];
+        const unsubscribe = subscribeUiActivity((event) => events.push(event));
+        render(Page, { props: { data: mockPageData } });
+
+        await user.click(await screen.findByRole('button', { name: 'Play frames' }));
+        unsubscribe();
+
+        expect(events.map(({ kind, view }) => [kind, view])).toEqual(
+            expect.arrayContaining([
+                ['click', 'sample-details.mcap'],
+                ['playback', 'sample-details.mcap']
+            ])
+        );
     });
 
     it('renders the workspace', async () => {

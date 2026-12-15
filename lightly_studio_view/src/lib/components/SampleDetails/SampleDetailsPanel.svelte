@@ -30,7 +30,13 @@
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
     import { useWorkflowFileContext } from '$lib/contexts/WorkflowFile.svelte';
-    import { isDeleteKey, isOverlayTarget, isTextInputTarget } from '$lib/utils';
+    import {
+        isDeleteKey,
+        isOverlayTarget,
+        isTextInputTarget,
+        uiActivityArea,
+        type UiViewName
+    } from '$lib/utils';
 
     const {
         sampleId,
@@ -45,7 +51,8 @@
         sidePanelItem,
         isOnAnnotationDetailsView = false,
         selectableBox,
-        dataTestId
+        dataTestId,
+        activityView
     }: {
         sampleId: string;
         collectionId: string;
@@ -67,6 +74,7 @@
         selectableBox?: Snippet;
         dataTestId?: string;
         isOnAnnotationDetailsView?: boolean;
+        activityView?: UiViewName;
     } = $props();
 
     const {
@@ -307,7 +315,11 @@
                 <Card className="h-full">
                     <CardContent className="h-full">
                         <div class="h-full w-full overflow-hidden">
-                            <div class="sample relative h-full w-full">
+                            <div
+                                class="sample relative h-full w-full"
+                                data-testid="sample-details-canvas"
+                                use:uiActivityArea={{ view: activityView }}
+                            >
                                 {#if selectableBox}
                                     {@render selectableBox()}
                                 {:else}

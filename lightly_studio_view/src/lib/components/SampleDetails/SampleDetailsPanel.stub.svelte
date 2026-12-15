@@ -6,11 +6,14 @@
         children?: Snippet;
         /** Rendered like SampleDetailsPanel does, so page tests can check the breadcrumb. */
         breadcrumb?: Snippet<[{ collection: CollectionViewWithCount }]>;
+        activityView?: string;
         [key: string]: unknown;
     }
 
-    let { children, breadcrumb }: Props = $props();
+    let { children, breadcrumb, activityView }: Props = $props();
 </script>
+
+{#if activityView}<p data-testid="activity-view">{activityView}</p>{/if}
 
 {@render breadcrumb?.({ collection: { name: 'Root collection' } as CollectionViewWithCount })}
 {@render children?.()}

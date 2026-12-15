@@ -524,6 +524,17 @@ describe('PointCloudLabelingWorkspace', () => {
         expect(onTickChange).toHaveBeenLastCalledWith(1);
     });
 
+    it('reports when frame playback starts and stops', async () => {
+        const onPlayingChange = vi.fn();
+        render(PointCloudLabelingWorkspace, { props: { ...defaultProps, onPlayingChange } });
+
+        await fireEvent.click(screen.getByRole('button', { name: 'Play frames' }));
+        expect(onPlayingChange).toHaveBeenLastCalledWith(true);
+
+        await fireEvent.click(screen.getByRole('button', { name: 'Pause frames' }));
+        expect(onPlayingChange).toHaveBeenLastCalledWith(false);
+    });
+
     it('shows when playback is waiting for an unbuffered frame and lets the user pause', async () => {
         prefetchState.bufferedRanges = [];
         render(PointCloudLabelingWorkspace, { props: defaultProps });

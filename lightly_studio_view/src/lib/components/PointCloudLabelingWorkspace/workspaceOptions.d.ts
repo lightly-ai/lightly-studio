@@ -20,6 +20,8 @@ export interface WorkspaceOptions {
     tickNumber?: number;
     /** Reports the active tick as a 1-based number for route synchronization. */
     onTickChange?: (tickNumber: number) => void;
+    /** Reports when frame playback starts or stops. */
+    onPlayingChange?: (isPlaying: boolean) => void;
     /** Camera shown in the enlarged camera dialog, or undefined when it is closed. */
     openCamera?: string;
     /**

@@ -60,6 +60,7 @@
 
 {#if sampleImage}
     <SampleDetailsPanel
+        activityView="sample-details.image"
         {collectionId}
         {sampleId}
         {sampleURL}

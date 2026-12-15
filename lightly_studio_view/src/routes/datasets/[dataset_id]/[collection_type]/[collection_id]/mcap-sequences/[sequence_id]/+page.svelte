@@ -7,6 +7,7 @@
     import { useCanNavigateDataset } from '$lib/hooks/useCanNavigateDataset/useCanNavigateDataset';
     import { useSequenceHashState } from './useSequenceHashState.svelte';
     import { routeHelpers } from '$lib/routes';
+    import { uiActivityArea } from '$lib/utils';
     import { useSequenceNeighbours } from './useSequenceNeighbours.svelte';
     import {
         createWorkflowFileContext,
@@ -25,6 +26,7 @@
     // A sequence opened from a hosted workflow batch is that batch's file: the header shows
     // its state and transitions, and editing follows whose turn it is.
     const workflow = createWorkflowFileContext(() => getWorkflowParams(page.url, sequenceId));
+    let playing = $state(false);
     const hashState = useSequenceHashState({ getSequenceId: () => sequenceId });
     // The workspace loads the same summary, so this query is deduplicated by TanStack.
     const { summary } = useMcapSequenceSummary({
@@ -114,6 +116,7 @@
 <div
     class="flex h-full min-h-0 w-full flex-1 bg-card px-2 pb-2 pt-4"
     data-testid="point-cloud-labeling-route"
+    use:uiActivityArea={{ view: 'sample-details.mcap', playing }}
 >
     <div class="h-full min-h-0 w-full overflow-hidden">
         <PointCloudLabelingWorkspace
@@ -126,6 +129,7 @@
             openCamera={hashState.openCamera}
             onOpenCameraChange={hashState.setOpenCamera}
             onTickChange={hashState.setTick}
+            onPlayingChange={(isPlaying) => (playing = isPlaying)}
             onPreviousSequence={neighbours.onPreviousSequence}
             onNextSequence={neighbours.onNextSequence}
         />
