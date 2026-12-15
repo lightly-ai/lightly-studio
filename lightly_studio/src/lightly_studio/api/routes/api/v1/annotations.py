@@ -26,6 +26,7 @@ from lightly_studio.resolvers import (
     annotation_resolver,
     object_track_resolver,
 )
+from lightly_studio.resolvers.annotation_resolver import parent_track_lookup
 from lightly_studio.services import annotations_service
 
 annotations_router = APIRouter()
@@ -41,9 +42,14 @@ def v1_batch_get_annotations(
         parent_sample_ids=request.parent_sample_ids,
         load_view_relationships=True,
     )
+    parent_track_class_names = parent_track_lookup.fetch_parent_track_class_names(
+        session=session, annotations=annotations
+    )
     return AnnotationBatchGetResponse(
         annotations=[
-            AnnotationView.from_annotation_table(annotation=annotation)
+            AnnotationView.from_annotation_table(
+                annotation=annotation, parent_track_class_names=parent_track_class_names
+            )
             for annotation in annotations
         ]
     )

@@ -14,8 +14,10 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_OK,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
+from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     annotation_resolver,
@@ -57,6 +59,86 @@ def test_v1_batch_get_annotations(test_client: TestClient, db_session: Session) 
     annotations = response.json()["annotations"]
     assert [annotation["sample_id"] for annotation in annotations] == [str(annotation_id)]
     assert annotations[0]["annotation_label"]["annotation_label_name"] == "cat"
+
+
+def test_v1_batch_get_annotations__object_track(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    (parent_track_id,) = object_track_resolver.create_many(
+        session=db_session,
+        tracks=[ObjectTrackCreate(object_track_number=7, dataset_id=collection.dataset_id)],
+    )
+    (child_track_id,) = object_track_resolver.create_many(
+        session=db_session,
+        tracks=[
+            ObjectTrackCreate(
+                object_track_number=8,
+                dataset_id=collection.dataset_id,
+                parent_object_track_id=parent_track_id,
+            )
+        ],
+    )
+    truck = create_annotation_label(
+        session=db_session, root_collection_id=collection.collection_id, label_name="truck"
+    )
+    cabin = create_annotation_label(
+        session=db_session, root_collection_id=collection.collection_id, label_name="cabin"
+    )
+    annotation_resolver.create_many(
+        session=db_session,
+        parent_collection_id=collection.collection_id,
+        annotations=[
+            AnnotationCreate(
+                parent_sample_id=image.sample_id,
+                annotation_label_id=label_id,
+                annotation_type=AnnotationType.OBJECT_DETECTION,
+                object_track_id=track_id,
+                x=1,
+                y=2,
+                width=3,
+                height=4,
+            )
+            for label_id, track_id in [
+                (truck.annotation_label_id, parent_track_id),
+                (cabin.annotation_label_id, child_track_id),
+            ]
+        ],
+    )
+
+    response = test_client.post(
+        "/api/v1/annotations:batchGet", json={"parent_sample_ids": [str(image.sample_id)]}
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    annotations = {
+        annotation["annotation_label"]["annotation_label_name"]: annotation
+        for annotation in response.json()["annotations"]
+    }
+    cabin_annotation = annotations["cabin"]
+    assert cabin_annotation["object_detection_details"] == {"x": 1, "y": 2, "width": 3, "height": 4}
+    assert cabin_annotation["object_track_number"] == 8
+    assert cabin_annotation["parent_object_track_number"] == 7
+    assert cabin_annotation["parent_object_track_class_name"] == "truck"
+    assert annotations["truck"]["parent_object_track_class_name"] is None
+
+
+def test_v1_batch_get_annotations__no_samples(test_client: TestClient) -> None:
+    response = test_client.post("/api/v1/annotations:batchGet", json={"parent_sample_ids": []})
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.json() == {"annotations": []}
+
+
+def test_v1_batch_get_annotations__too_many_samples(test_client: TestClient) -> None:
+    sample_ids = [str(UUID(int=i)) for i in range(MAX_SAMPLE_IDS_PER_REQUEST + 1)]
+
+    response = test_client.post(
+        "/api/v1/annotations:batchGet", json={"parent_sample_ids": sample_ids}
+    )
+
+    assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
 
 
 def test_v1_create_annotations(test_client: TestClient, db_session: Session) -> None:
