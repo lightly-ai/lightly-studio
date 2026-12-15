@@ -16,7 +16,14 @@ from lightly_studio.change_log.recorder import ChangeRecorder, CreatedAnnotation
 
 @dataclass
 class TrackedBlock:
-    """One block that `ListRecorder.track_annotations` ran to its end."""
+    """One block that `ListRecorder.track_annotations` ran to its end.
+
+    Attributes:
+        session: The session of the write.
+        action_type: The kind of action.
+        annotation_ids: The IDs that the recorder got, as they were before the block.
+        created_ids: The IDs that the block added to `CreatedAnnotations`.
+    """
 
     session: Session
     action_type: AnnotationAction
@@ -25,7 +32,11 @@ class TrackedBlock:
 
 
 class ListRecorder(ChangeRecorder):
-    """Keeps each block that ends without an error, with the IDs it got and created."""
+    """Keeps each block that ends without an error, with the IDs it got and created.
+
+    Attributes:
+        blocks: The tracked blocks, in the order in which they ended.
+    """
 
     def __init__(self) -> None:
         self.blocks: list[TrackedBlock] = []
