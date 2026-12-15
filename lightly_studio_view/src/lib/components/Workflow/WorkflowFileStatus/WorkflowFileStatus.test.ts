@@ -32,4 +32,19 @@ describe('WorkflowFileStatus', () => {
         );
         expect(screen.getByTestId('workflow-turn')).toHaveStyle({ color: '#9f9fa6' });
     });
+
+    it('shows the stopwatch right after Your turn when given the user’s time', () => {
+        render(WorkflowFileStatus, { props: { file: workflowFile, activeSeconds: 272 } });
+
+        const turn = screen.getByTestId('workflow-turn');
+        expect(turn.nextElementSibling?.contains(screen.getByTestId('active-time-stopwatch'))).toBe(
+            true
+        );
+    });
+
+    it('shows no stopwatch without the user’s time', () => {
+        render(WorkflowFileStatus, { props: { file: workflowFile } });
+
+        expect(screen.queryByTestId('active-time-stopwatch')).toBeNull();
+    });
 });

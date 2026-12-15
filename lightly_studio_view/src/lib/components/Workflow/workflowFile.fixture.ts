@@ -22,5 +22,6 @@ export const workflowFile: WorkflowFile = {
     next_sample_id: 'sample-4',
     instructions: 'Box every car.',
     instructions_updated_by: 'marta@example.com',
-    instructions_updated_at: '2026-11-10T09:30:00Z'
+    instructions_updated_at: '2026-11-10T09:30:00Z',
+    your_active_seconds: 0
 };

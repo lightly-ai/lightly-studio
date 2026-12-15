@@ -3,16 +3,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/svelte-query';
 import { reportUiEdits, uiActivityArea } from '$lib/utils';
 import type { WorkflowFile } from '$lib/hooks';
-import { HEARTBEAT_INTERVAL_MS, trackActiveTime, type ActiveTimeTarget } from './activeTime.svelte';
+import {
+    HEARTBEAT_INTERVAL_MS,
+    IDLE_CUTOFF_MS,
+    trackActiveTime,
+    type ActiveTime,
+    type ActiveTimeTarget
+} from './activeTime.svelte';
 
 const params = { projectId: 'p', batchId: 'b', sampleId: 's1' };
-const yourTurn = { sample_id: 's1', can_edit: true, your_turn: true } as WorkflowFile;
+const yourTurn = {
+    sample_id: 's1',
+    can_edit: true,
+    your_turn: true,
+    your_role: 'labeler',
+    your_active_seconds: 0
+} as WorkflowFile;
 const cleanups: (() => void)[] = [];
 
 function track(target: ActiveTimeTarget | null) {
-    let current = target;
+    let current = $state(target);
     const send = vi.fn(async () => {});
-    cleanups.push($effect.root(() => trackActiveTime(() => current, send)));
+    let activeTime: ActiveTime | undefined;
+    cleanups.push($effect.root(() => void (activeTime = trackActiveTime(() => current, send))));
     flushSync();
     const node = document.createElement('div');
     document.body.appendChild(node);
@@ -25,6 +38,7 @@ function track(target: ActiveTimeTarget | null) {
         send,
         node,
         area,
+        seconds: () => activeTime?.seconds,
         setTarget: (next: ActiveTimeTarget | null) => (current = next)
     };
 }
@@ -132,7 +146,7 @@ it('keeps working when a heartbeat fails', async () => {
     const { send, node } = track({ params, file: yourTurn });
     send.mockRejectedValueOnce(new Error('offline'));
     click(node);
-    await vi.runAllTimersAsync();
+    await vi.advanceTimersByTimeAsync(0);
     expect(warn).toHaveBeenCalled();
     vi.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
     click(node);
@@ -170,4 +184,64 @@ it('stops listening when torn down', () => {
     cleanups.shift()?.();
     click(node);
     expect(send).not.toHaveBeenCalled();
+});
+
+describe('the user’s time on the file', () => {
+    const tick = (seconds: number) => {
+        vi.advanceTimersByTime(seconds * 1_000);
+        flushSync();
+    };
+
+    it('starts from the saved time and counts up while the user is active', () => {
+        const { node, seconds } = track({ params, file: { ...yourTurn, your_active_seconds: 90 } });
+        expect(seconds()).toBe(90);
+        tick(5);
+        expect(seconds()).toBe(90);
+        click(node);
+        tick(10);
+        expect(seconds()).toBe(100);
+    });
+
+    it('starts near 0:00 on a file the user never worked on', () => {
+        const { node, seconds } = track({ params, file: yourTurn });
+        click(node);
+        tick(3);
+        expect(seconds()).toBe(3);
+    });
+
+    it('stops counting past the idle cutoff', () => {
+        const { node, seconds } = track({ params, file: yourTurn });
+        click(node);
+        tick(IDLE_CUTOFF_MS / 1_000 + 30);
+        expect(seconds()).toBe(IDLE_CUTOFF_MS / 1_000);
+    });
+
+    it('stops counting while the tab is hidden', () => {
+        const { node, seconds } = track({ params, file: yourTurn });
+        click(node);
+        tick(2);
+        vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+        tick(5);
+        expect(seconds()).toBe(2);
+    });
+
+    it('shows the next file’s own saved time after a switch', () => {
+        const { node, seconds, setTarget } = track({ params, file: yourTurn });
+        click(node);
+        tick(4);
+        setTarget({
+            params: { ...params, sampleId: 's2' },
+            file: { ...yourTurn, sample_id: 's2', your_active_seconds: 30 }
+        });
+        flushSync();
+        expect(seconds()).toBe(30);
+    });
+
+    it.each([
+        ['it is not the user’s turn', { your_turn: false }],
+        ['the user is not an assignee', { your_role: null, your_turn: false }]
+    ])('is undefined when %s', (_, change) => {
+        const { seconds } = track({ params, file: { ...yourTurn, ...change } as WorkflowFile });
+        expect(seconds()).toBeUndefined();
+    });
 });

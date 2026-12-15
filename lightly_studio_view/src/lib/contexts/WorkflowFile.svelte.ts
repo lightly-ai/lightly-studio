@@ -36,6 +36,7 @@ type WorkflowFileContext = {
     registerNext(goToNext: () => void): () => void;
     /** Opens the next sample, if the page registered one; otherwise stays on this sample. */
     goToNext(): void;
+    readonly activeSeconds: number | undefined;
 };
 
 const CONTEXT_KEY = 'workflow-file';
@@ -52,7 +53,7 @@ export function createWorkflowFileContext(
 ): WorkflowFileContext {
     const { query } = useWorkflowFile(getParams);
     const { mutation } = useWorkflowFileTransition(getParams);
-    trackActiveTime(() => {
+    const activeTime = trackActiveTime(() => {
         const params = getParams();
         return params && { params, file: query.data };
     });
@@ -100,6 +101,9 @@ export function createWorkflowFileContext(
         },
         goToNext() {
             goToNextHandler?.();
+        },
+        get activeSeconds() {
+            return this.active ? activeTime.seconds : undefined;
         }
     };
     setContext(CONTEXT_KEY, context);
