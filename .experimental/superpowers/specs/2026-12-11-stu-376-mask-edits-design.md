@@ -136,9 +136,11 @@ if `masks` doesn't have it. Tools, trimming, locks and the image view all read t
 never the cache directly. So a stroke shows at once, and a stale reload can't bring an old mask
 back.
 
-Navigation waits for the request queue (section 8), so a sample never has two stores at once. A
-new store reloads the sample and refuses strokes until that succeeds, so it never builds on a
-cache older than the last store's saves.
+A closed store still sends the requests it has queued. A new store waits until the earlier stores
+of its sample have sent them, then reloads the sample, and refuses strokes until that reload
+succeeds. A load that started before this reload doesn't count. So it never builds on a cache older than the last store's saves, whatever the timing of
+the navigation. Navigation also waits for the request queue (section 8), so the user rarely
+notices this wait.
 
 ### 2. A stroke
 
@@ -146,6 +148,10 @@ Tools hand the store only the stroke: the pixels it covers and whether it adds o
 stroke itself is never sent: the store turns it into whole masks. The brush and the eraser paint
 the stroke on an empty canvas instead of on top of the mask. SLIC hands the pixels of the
 superpixels it touched.
+
+A stroke goes to the store that was current when it started. If that store has closed when the
+stroke ends, for example after a browser back while the class picker was open, the stroke sends
+nothing, as when a tool unmounts mid-stroke.
 
 When a stroke ends, the store, in one synchronous step:
 
@@ -184,7 +190,8 @@ A stroke without a selected annotation creates one:
 3. When its turn comes, the create request waits for the class list, creates a missing class and
    then creates the annotation, as today. A missing class that can't be created fails the request
    (section 6); the trims are queued after the create, so they are dropped with it.
-4. When the create returns, the selection moves to the real ID, as today.
+4. When the create returns, the selection moves to the real ID, as today, unless the store has
+   closed or the create was undone.
 
 While a create is queued or sent, a stroke without a selected annotation in the same class joins
 it instead of creating a second one *(my call: the user can't have meant a new annotation that
@@ -219,8 +226,9 @@ The store drops `masks` once the cache has caught up with this tab's edits:
 If no reload succeeds, `masks` stays. That only keeps showing this tab's edits, which match the
 server.
 
-Delete and move tell the store to forget the annotation, so `masks` can't keep showing an
-annotation they removed or replaced. A queued request on that annotation then fails (section 6).
+Delete and move tell the store to forget the annotation: `masks` marks it deleted until the
+cache has caught up, so neither the screen nor the next stroke shows an annotation they removed
+or replaced. A queued request on that annotation then fails (section 6).
 A class change keeps the ID and the pixels, so it leaves the store alone.
 
 ### 6. Errors
@@ -252,6 +260,10 @@ included.
 Until the reload succeeds, the store refuses new strokes and undo, and keeps `masks`. Dropping
 them at once would let a stroke build on the stale cache and overwrite edits that were already
 saved.
+
+**Limit:** a request can also commit after the browser saw it fail, for example when a proxy times
+out while the server still works. If it commits after the reload, it overwrites the edits made
+since. The store can't detect this; the server guard in Follow-ups can.
 
 ### 7. Busy
 
@@ -302,6 +314,10 @@ the store, and exact PR boundaries.
   - `masks` is dropped after the first successful reload once the request queue is empty, also one
     another caller started. A failed reload, or a stroke queued meanwhile, keeps it.
   - A new store refuses strokes until its first reload succeeds.
+  - A new store waits for the earlier stores of its sample to send their requests before it
+    reloads, also after two quick navigations; a load that started before its reload doesn't
+    unblock it.
+  - A stroke that ends after its store closed sends nothing.
 - Strokes:
   - Save order: the target before the trimmed annotations; for its undo, the trimmed annotations
     first.
@@ -313,6 +329,8 @@ the store, and exact PR boundaries.
   - A missing class that can't be created: the create fails and its trims are never sent.
 - Undo:
   - Undo right after a stroke, before its save.
+  - Undo of a first stroke before its create returns deletes the annotation after the create,
+    and the create doesn't select it.
   - Undo of a stroke that trimmed two overlapping annotations gives the pixel back to both.
 - Errors:
   - A failed request: the request queue empties, the sample reloads, one toast. The entries of
@@ -325,7 +343,8 @@ the store, and exact PR boundaries.
   - Undo between a failure and its reload is refused.
   - A 404 on a stroke's update: the failure path, no re-create.
   - A stroke between a failure and its reload is refused.
-  - A card delete makes the store forget the annotation; a queued update on it then fails.
+  - A card delete makes the store forget the annotation: a queued update on it then fails, and a
+    stroke before the reload doesn't trim it.
 - Navigation waits for the queue, also browser back; a newer one replaces it.
 
 **Tools:** brush, eraser and SLIC hand only the stroke; an unmount mid-stroke sends nothing.
