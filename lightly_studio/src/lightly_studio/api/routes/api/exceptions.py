@@ -24,6 +24,7 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
 from lightly_studio.assisted_labeling.provider import ProviderError, ProviderUnavailableError
+from lightly_studio.assisted_labeling.remote_labeling_model_runner import RemoteLabelingModelError
 from lightly_studio.core.file_outcome_report import AllInputFilesFailedError
 from lightly_studio.core.mcap.errors import McapAccessError
 from lightly_studio.embed.errors import QueryEmbedderError, RemoteEmbedderUnavailableError
@@ -275,6 +276,14 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
         return JSONResponse(
             status_code=HTTP_STATUS_SERVICE_UNAVAILABLE, content={"error": str(_exc)}
         )
+
+    @app.exception_handler(RemoteLabelingModelError)
+    async def _remote_labeling_model_error_handler(
+        _request: Request, _exc: RemoteLabelingModelError
+    ) -> JSONResponse:
+        """Handle a labeling server that cannot be registered."""
+        _report_error(exc=_exc, status_code=HTTP_STATUS_BAD_REQUEST)
+        return JSONResponse(status_code=HTTP_STATUS_BAD_REQUEST, content={"error": str(_exc)})
 
     @app.exception_handler(Exception)
     async def _unhandled_exception_handler(_request: Request, _exc: Exception) -> JSONResponse:

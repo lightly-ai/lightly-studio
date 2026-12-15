@@ -14,6 +14,7 @@ from lightly_studio.api.routes.api.v1 import (
     group_samples,
     ingestion,
     jobs,
+    labeling_models,
     mcap_components,
     mcap_recordings,
     metadata,
@@ -33,6 +34,7 @@ v1_router.include_router(exports.exports_router)
 v1_router.include_router(group_samples.group_samples_router)
 v1_router.include_router(ingestion.ingestion_router)
 v1_router.include_router(jobs.jobs_router)
+v1_router.include_router(labeling_models.labeling_models_router)
 v1_router.include_router(mcap_components.mcap_components_router)
 v1_router.include_router(mcap_recordings.mcap_recordings_router)
 v1_router.include_router(metadata.metadata_router)
