@@ -262,9 +262,10 @@ another sample.
 
 ### 7. Busy
 
-The store is busy while its request queue isn't empty or a stroke is in progress. It reports this
-through the same pending changes as the brush today, so the Finish button and the SLIC button wait
-for it.
+The store is busy while its request queue isn't empty. It reports this through the same pending
+changes as the brush today. The tools stay pending from the end of a stroke until they hand it to
+the store, as today. So the Finish button and the SLIC button wait for both. A stroke in progress
+needs no busy state: the tool captures the pointer, so neither button can be clicked.
 
 ## Rollout
 
