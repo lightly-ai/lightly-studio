@@ -1,5 +1,6 @@
 import { getContext, setContext } from 'svelte';
 import { useWorkflowFile, useWorkflowFileTransition, type WorkflowFile } from '$lib/hooks';
+import { trackActiveTime } from '$lib/activeTime/activeTime.svelte';
 
 type WorkflowFileParams = Parameters<typeof useWorkflowFile>[0] extends () => infer P
     ? NonNullable<P>
@@ -50,6 +51,10 @@ export function createWorkflowFileContext(
 ): WorkflowFileContext {
     const { query } = useWorkflowFile(getParams);
     const { mutation } = useWorkflowFileTransition(getParams);
+    trackActiveTime(() => {
+        const params = getParams();
+        return params && { params, file: query.data };
+    });
     /** The page's → target, registered by its stepper. */
     let goToNextHandler: (() => void) | undefined;
     const context: WorkflowFileContext = {

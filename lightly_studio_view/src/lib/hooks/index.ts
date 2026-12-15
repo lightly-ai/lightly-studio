@@ -146,7 +146,9 @@ export {
     fetchWorkflowFile,
     useWorkflowFile,
     useWorkflowFileTransition,
-    type WorkflowFile
+    workflowFilePath,
+    type WorkflowFile,
+    type WorkflowFileParams
 } from '$lib/hooks/useWorkflowFile/useWorkflowFile.svelte';
 export { useAnnotationTarget } from '$lib/hooks/useAnnotationTarget/useAnnotationTarget.svelte';
 export { useSetTargetSource } from '$lib/hooks/useAnnotationTarget/useSetTargetSource';

@@ -1,6 +1,6 @@
 import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 
-interface WorkflowFileParams {
+export interface WorkflowFileParams {
     projectId: string;
     batchId: string;
     sampleId: string;
@@ -39,7 +39,7 @@ export interface WorkflowFile {
 
 type WorkflowFileState = WorkflowFile['state'];
 
-const filePath = ({ projectId, batchId, sampleId }: WorkflowFileParams) => {
+export const workflowFilePath = ({ projectId, batchId, sampleId }: WorkflowFileParams) => {
     const [project, batch, sample] = [projectId, batchId, sampleId].map(encodeURIComponent);
     return `/workflow/projects/${project}/batches/${batch}/files/${sample}`;
 };
@@ -51,7 +51,7 @@ const workflowFileKey = (params: WorkflowFileParams | null) => ['workflow-file',
  * The proxy verifies the session cookie and tells the service who is asking.
  */
 export async function fetchWorkflowFile(params: WorkflowFileParams): Promise<WorkflowFile> {
-    const response = await fetch(`${filePath(params)}/context`, {
+    const response = await fetch(`${workflowFilePath(params)}/context`, {
         credentials: 'same-origin',
         headers: { Accept: 'application/json' }
     });
@@ -89,7 +89,7 @@ export async function transitionWorkflowFile(
     params: WorkflowFileParams,
     state: WorkflowFileState
 ): Promise<void> {
-    const response = await fetch(`${filePath(params)}/transitions`, {
+    const response = await fetch(`${workflowFilePath(params)}/transitions`, {
         method: 'POST',
         credentials: 'same-origin',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
