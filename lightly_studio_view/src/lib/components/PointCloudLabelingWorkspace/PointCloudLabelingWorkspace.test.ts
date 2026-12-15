@@ -558,7 +558,8 @@ describe('PointCloudLabelingWorkspace', () => {
 
     it('plays through ticks at the selected interval and stops at the end', async () => {
         vi.useFakeTimers();
-        render(PointCloudLabelingWorkspace, { props: defaultProps });
+        const onPlayingChange = vi.fn();
+        render(PointCloudLabelingWorkspace, { props: { ...defaultProps, onPlayingChange } });
 
         await fireEvent.click(screen.getByRole('button', { name: 'Play frames' }));
         await vi.advanceTimersByTimeAsync(100);
@@ -568,6 +569,7 @@ describe('PointCloudLabelingWorkspace', () => {
         await vi.advanceTimersByTimeAsync(100);
         flushSync();
         expect(screen.getByRole('button', { name: 'Play frames' })).toBeInTheDocument();
+        expect(onPlayingChange).toHaveBeenLastCalledWith(false);
     });
 
     it('updates the active frame when the route tick changes', async () => {

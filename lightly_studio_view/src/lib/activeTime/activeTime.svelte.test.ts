@@ -1,6 +1,7 @@
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { uiActivityArea } from '$lib/utils';
+import { QueryClient } from '@tanstack/svelte-query';
+import { reportUiEdits, uiActivityArea } from '$lib/utils';
 import type { WorkflowFile } from '$lib/hooks';
 import { HEARTBEAT_INTERVAL_MS, trackActiveTime, type ActiveTimeTarget } from './activeTime.svelte';
 
@@ -80,6 +81,17 @@ it('counts a key press over the canvas as activity', () => {
     const { send, node } = track({ params, file: yourTurn });
     node.dispatchEvent(new Event('pointerenter'));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+    expect(send).toHaveBeenCalledOnce();
+});
+
+it('counts a saved annotation edit as activity', async () => {
+    const client = new QueryClient();
+    cleanups.push(reportUiEdits(client));
+    const { send } = track({ params, file: yourTurn });
+    await client
+        .getMutationCache()
+        .build(client, { mutationFn: async () => 'ok' })
+        .execute(undefined);
     expect(send).toHaveBeenCalledOnce();
 });
 
