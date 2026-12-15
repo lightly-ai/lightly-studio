@@ -45,6 +45,7 @@ class HttpExportTransport:
             limit=limit,
             export_format=task.export_format,
             annotation_collection_id=task.annotation_collection_id,
+            image_extension=task.image_extension,
         )
         path = f"/collections/{collection_id}/exports"
         created = http_requests.post(

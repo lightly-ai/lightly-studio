@@ -36,7 +36,7 @@ from tests.helpers_resolvers import (
     create_collection,
     create_image,
 )
-from tests.resolvers.video.helpers import VideoStub, create_video_with_frames
+from tests.resolvers.video.helpers import VideoStub, create_video_file, create_video_with_frames
 
 
 @pytest.mark.usefixtures("patch_collection")
@@ -326,6 +326,36 @@ class TestLocalExportTransport:
         expected_files = _read_files(path=tmp_path / "expected")
         assert expected_files
         assert _read_files(path=tmp_path / "export") == expected_files
+
+    def test_export__video_frame_images(self, tmp_path: Path) -> None:
+        session = db_manager.persistent_session()
+        dataset = VideoDataset.create(name="videos")
+        video_path = create_video_file(tmp_path / "a.mp4", width=8, height=8, num_frames=2, fps=1)
+        create_video_with_frames(
+            session=session,
+            collection_id=dataset.collection_id,
+            video=VideoStub(path=str(video_path), width=8, height=8, duration_s=2.0, fps=1.0),
+        )
+        frames = dataset.frames()
+        VideoFrameDatasetExport(
+            session=session, dataset_id=dataset.dataset_id, samples=frames
+        ).to_image_files(output_dir=tmp_path / "expected", extension=".jpg")
+
+        LocalExportTransport().export(
+            collection_id=frames.collection_id,
+            request=SampleQueryRequest(),
+            limit=None,
+            task=ExportTask(
+                export_format=ExportFormat.VIDEO_FRAME_IMAGES,
+                output_path=tmp_path / "export",
+                annotation_collection_id=None,
+                image_extension=".jpg",
+            ),
+        )
+
+        exported = _read_files(path=tmp_path / "export")
+        assert sorted(exported) == ["a-0-mp4.jpg", "a-1-mp4.jpg"]
+        assert exported == _read_files(path=tmp_path / "expected")
 
     def test_export__video_frames_format_not_supported(self, tmp_path: Path) -> None:
         dataset = VideoDataset.create(name="videos")

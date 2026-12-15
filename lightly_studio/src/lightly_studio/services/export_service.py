@@ -73,6 +73,7 @@ _EXPORT_NAMES: dict[ExportFormat, str] = {
     ExportFormat.INSTANCE_SEGMENTATION_YOLO: "yolo_instance_segmentation",
     ExportFormat.PASCAL_VOC: "pascalvoc",
     ExportFormat.YOUTUBE_VIS_SEGMENTATION: "youtube_vis_segmentation_mask_export.json",
+    ExportFormat.VIDEO_FRAME_IMAGES: "video_frame_images",
 }
 
 
@@ -170,8 +171,9 @@ def _export_video_frames(
     limit: int | None,
     task: ExportTask,
 ) -> None:
+    is_frame_images = task.export_format == ExportFormat.VIDEO_FRAME_IMAGES
     write_export = _VIDEO_FRAME_EXPORTS.get(task.export_format)
-    if write_export is None:
+    if write_export is None and not is_frame_images:
         raise ValueError(
             f"Export format '{task.export_format.value}' is not supported for video frames."
         )
@@ -192,7 +194,10 @@ def _export_video_frames(
             VideoFrameSample(record=cast(VideoFrameSampleRecord, record)) for record in records
         ],
     )
-    write_export(exporter, task.output_path, task.annotation_collection_id)
+    if is_frame_images:
+        exporter.to_image_files(output_dir=task.output_path, extension=task.image_extension)
+    elif write_export is not None:
+        write_export(exporter, task.output_path, task.annotation_collection_id)
 
 
 _SAMPLE_TYPE_EXPORTS = {
