@@ -31,6 +31,7 @@ from lightly_studio.models.sample_query import (
     SamplePage,
     SampleQueryRequest,
 )
+from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 from lightly_studio.resolvers import (
     collection_resolver,
     group_resolver,
@@ -48,6 +49,7 @@ from tests.helpers_resolvers import (
     create_image,
     create_tag,
 )
+from tests.resolvers.video.helpers import VideoStub, create_video
 
 UNKNOWN_FIELD = {"table": "image", "name": "unknown"}
 UNKNOWN_FIELD_FILTER = {"type": "integer_expr", "field": UNKNOWN_FIELD, "operator": ">", "value": 1}
@@ -252,6 +254,80 @@ def test_v1_batch_get_samples__invalid_body(
     response = test_client.post("/api/v1/samples:batchGet", json=body)
 
     assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
+
+
+def test_v1_lookup_samples(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    other_collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.png")
+    create_image(session=db_session, collection_id=other_collection_id, file_path_abs="/b.png")
+    body = {"file_paths": ["/a.png", "/b.png", "/c.png"]}
+
+    response = test_client.post(f"/api/v1/collections/{collection_id}/samples:lookup", json=body)
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.json() == {"sample_ids": {"/a.png": str(image.sample_id)}}
+
+
+def test_v1_lookup_samples__too_many_paths(test_client: TestClient) -> None:
+    body = {"file_paths": [f"/{i}.png" for i in range(MAX_SAMPLE_IDS_PER_REQUEST + 1)]}
+
+    response = test_client.post(f"/api/v1/collections/{UUID(int=1)}/samples:lookup", json=body)
+
+    assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
+
+
+def test_v1_lookup_samples__video_collection(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    body = {"file_paths": ["/a.mp4"]}
+
+    response = test_client.post(f"/api/v1/collections/{collection_id}/samples:lookup", json=body)
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": f"Collection {collection_id} is not an image collection."}
+
+
+def test_v1_lookup_samples__not_found(test_client: TestClient) -> None:
+    body = {"file_paths": ["/a.png"]}
+
+    response = test_client.post(f"/api/v1/collections/{UUID(int=1)}/samples:lookup", json=body)
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_v1_get_video_stems(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    video = create_video(
+        session=db_session, collection_id=collection_id, video=VideoStub(path="/v/clip.mp4")
+    )
+
+    response = test_client.get(f"/api/v1/collections/{collection_id}/video_stems")
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.json() == {"sample_ids": {"clip": str(video.sample_id)}}
+
+
+def test_v1_get_video_stems__duplicate_stem(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    for path in ["/a/clip.mp4", "/b/clip.avi"]:
+        create_video(session=db_session, collection_id=collection_id, video=VideoStub(path=path))
+
+    response = test_client.get(f"/api/v1/collections/{collection_id}/video_stems")
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert "Duplicate video stem 'clip'" in response.json()["error"]
+
+
+def test_v1_get_video_stems__not_found(test_client: TestClient) -> None:
+    response = test_client.get(f"/api/v1/collections/{UUID(int=1)}/video_stems")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
 
 
 def test_v1_read_group_component(test_client: TestClient, db_session: Session) -> None:
