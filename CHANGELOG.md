@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: After `ls.connect()`, load existing MCAP datasets with `McapDataset.load` and `McapDataset.load_or_create`.
 - Python SDK: After `ls.connect()`, iterate over the group samples of a group or MCAP dataset, and filter them by tag.
 - Python SDK: After `ls.connect()`, read the metadata of each sample with `sample.metadata`.
+- Python SDK: After `ls.connect()`, add ActivityNet annotations to existing videos with `add_annotations_from_activitynet`.
 - Python SDK: After `ls.connect()`, add images, videos, and MCAP recordings to a dataset. The files must be in a cloud bucket or on a path that the server can read.
 
 - Press Delete or Backspace on the annotation details page to delete the annotation in Edit mode. A confirmation opens first.
