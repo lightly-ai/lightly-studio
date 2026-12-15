@@ -8,6 +8,7 @@ import { useDeleteCuboidAnnotation } from '../useDeleteCuboidAnnotation';
 import { useUpdateCuboidAnnotation } from '../useUpdateCuboidAnnotation';
 import { useStartSequenceTrack } from '../useStartSequenceTrack';
 import { useExtendSequenceTrack } from '../useExtendSequenceTrack';
+import { useApplyTrackDimensions } from '../useApplyTrackDimensions';
 import { useDeleteSequenceTrack } from '../useDeleteSequenceTrack';
 import { useUpdateCuboidClass } from '../useUpdateCuboidClass';
 import { getSequenceTracksSequenceQueryKey } from '../FrameTimeline/sequenceTracksQueryKey';
@@ -125,6 +126,13 @@ export function useWorkspaceEditing(
         getDatasetId: () => getOptions().datasetId,
         getSequenceId: () => getOptions().sequenceId,
         onExtended: () => getWorkspace().tickDetails.refetch({ throwOnError: true })
+    });
+
+    const { handleApplyDimensions } = useApplyTrackDimensions({
+        getDatasetId: () => getOptions().datasetId,
+        getSequenceId: () => getOptions().sequenceId,
+        waitForSaves,
+        onApplied: () => getWorkspace().tickDetails.refetch({ throwOnError: true })
     });
 
     const { handleDeleteTrack: deleteTrack } = useDeleteSequenceTrack({
@@ -334,6 +342,7 @@ export function useWorkspaceEditing(
         handleDeleteCuboid,
         handleStartTrack,
         handleExtendTrack,
+        handleApplyDimensions,
         handleDeleteTrack,
         handleLabelChange,
         handleTrackChange,

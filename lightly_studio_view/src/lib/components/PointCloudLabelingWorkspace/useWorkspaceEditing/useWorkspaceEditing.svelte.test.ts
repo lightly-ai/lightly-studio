@@ -48,6 +48,7 @@ vi.mock('../useUpdateCuboidAnnotation', () => ({
 }));
 vi.mock('../useStartSequenceTrack', () => ({ useStartSequenceTrack: () => ({}) }));
 vi.mock('../useExtendSequenceTrack', () => ({ useExtendSequenceTrack: () => ({}) }));
+vi.mock('../useApplyTrackDimensions', () => ({ useApplyTrackDimensions: () => ({}) }));
 vi.mock('../useDeleteSequenceTrack', () => ({ useDeleteSequenceTrack: () => ({}) }));
 vi.mock('../useUpdateCuboidClass', () => ({ useUpdateCuboidClass: () => ({}) }));
 
