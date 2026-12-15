@@ -188,14 +188,6 @@ class TransportVideoFrameDatasetExport(
     """Exports a video frame query through the active transport."""
 
     @override
-    def _create_sql_export(self) -> VideoFrameDatasetExport:
-        return VideoFrameDatasetExport(
-            session=db_manager.persistent_session(),
-            dataset_id=self._dataset_id,
-            samples=self._query,
-        )
-
-    @override
     def to_image_files(self, output_dir: PathLike, extension: str = ".png") -> list[str]:
         """Export video frames as image files to a local or S3 directory.
 
@@ -208,23 +200,45 @@ class TransportVideoFrameDatasetExport(
         """
         request = self._query.build_export_request()
         if request is None or not active_transport.is_remote():
-            return super().to_image_files(output_dir=output_dir, extension=extension)
-        if fsspec.utils.get_protocol(str(output_dir)) != "file":
-            raise ValueError("In remote mode, the output directory must be a local directory.")
-        image_names = self._download_image_files(
-            request=request, output_folder=Path(output_dir), extension=extension
+            image_paths = super().to_image_files(output_dir=output_dir, extension=extension)
+        else:
+            image_paths = self._download_image_files(
+                request=request, output_dir=output_dir, extension=extension
+            )
+        tracking.track(
+            event=tracking.EXPORT_TRIGGERED,
+            properties={
+                "source": "sdk",
+                "export_format": ExportFormat.VIDEO_FRAME_IMAGES.value,
+                "remote": active_transport.is_remote(),
+            },
         )
-        output_dir_str = str(output_dir).rstrip("/\\").replace("\\", "/")
-        return [f"{output_dir_str}/{image_name}" for image_name in image_names]
+        return image_paths
+
+    @override
+    def _create_sql_export(self) -> VideoFrameDatasetExport:
+        return VideoFrameDatasetExport(
+            session=db_manager.persistent_session(),
+            dataset_id=self._dataset_id,
+            samples=self._query,
+        )
 
     def _download_image_files(
-        self, request: SampleQueryRequest, output_folder: Path, extension: str
+        self, request: SampleQueryRequest, output_dir: PathLike, extension: str
     ) -> list[str]:
-        """Export the frame images through the transport into the output folder.
+        """Export the frame images through the transport into a local output directory.
 
         Returns:
-            The sorted names of the image files.
+            The paths of the image files, sorted by file name.
+
+        Raises:
+            ValueError: If the output directory is not local.
         """
+        output_dir_str = str(output_dir).rstrip("/\\").replace("\\", "/")
+        if fsspec.utils.get_protocol(output_dir_str) != "file":
+            raise ValueError("In remote mode, the output directory must be a local directory.")
+        _, fs_path = fsspec.core.url_to_fs(url=output_dir_str)
+        output_folder = Path(fs_path)
         output_folder.mkdir(parents=True, exist_ok=True)
         # A folder in the output folder, so that a move does not copy the files.
         with tempfile.TemporaryDirectory(dir=output_folder) as download_dir:
@@ -243,4 +257,4 @@ class TransportVideoFrameDatasetExport(
             image_names = sorted(path.name for path in frames_folder.iterdir())
             for image_name in image_names:
                 (frames_folder / image_name).replace(output_folder / image_name)
-        return image_names
+        return [f"{output_dir_str}/{image_name}" for image_name in image_names]

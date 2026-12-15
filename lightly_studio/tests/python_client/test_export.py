@@ -7,8 +7,10 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from pytest_mock import MockerFixture
 
 from lightly_studio import ImageDataset, VideoDataset
+from lightly_studio.analytics import tracking
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
 from lightly_studio.core.dataset_query.order_by import OrderByField
 from lightly_studio.core.dataset_query.video_frame_sample_field import VideoFrameSampleField
@@ -17,6 +19,7 @@ from lightly_studio.database import db_manager
 from lightly_studio.export.video_dataset_export import VideoDatasetExport
 from lightly_studio.export.video_frame_dataset_export import VideoFrameDatasetExport
 from lightly_studio.models.annotation.annotation_base import AnnotationType
+from lightly_studio.transport import active_transport
 from tests.helpers_resolvers import create_annotation, create_annotation_label, create_image
 from tests.resolvers.video.helpers import (
     VideoStub,
@@ -134,7 +137,9 @@ def test_export__video_frames(connect_transport: Callable[[], None], tmp_path: P
 
 @pytest.mark.usefixtures("patch_collection")
 @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
-def test_export__video_frame_images(connect_transport: Callable[[], None], tmp_path: Path) -> None:
+def test_export__video_frame_images(
+    mocker: MockerFixture, connect_transport: Callable[[], None], tmp_path: Path
+) -> None:
     session = db_manager.persistent_session()
     dataset = VideoDataset.create(name="my_videos")
     for name in ["b.mp4", "a.mp4"]:
@@ -149,19 +154,29 @@ def test_export__video_frame_images(connect_transport: Callable[[], None], tmp_p
         session=session, dataset_id=dataset.dataset_id, samples=query
     ).to_image_files(output_dir=tmp_path / "sql")
     connect_transport()
+    track = mocker.patch.object(tracking, "track")
+    output_url = (tmp_path / "frames").as_uri()
 
     paths = (
         VideoDataset.load(name="my_videos")
         .frames()
-        .export(query)
-        .to_image_files(output_dir=tmp_path / "frames")
+        .export(query=query)
+        .to_image_files(output_dir=output_url)
     )
 
     image_names = ["a-1-mp4.png", "a-2-mp4.png", "b-1-mp4.png", "b-2-mp4.png"]
-    assert paths == [f"{tmp_path / 'frames'}/{name}".replace("\\", "/") for name in image_names]
+    assert paths == [f"{output_url}/{name}" for name in image_names]
     assert sorted(path.name for path in (tmp_path / "frames").iterdir()) == image_names
     for name in image_names:
         assert (tmp_path / "frames" / name).read_bytes() == (tmp_path / "sql" / name).read_bytes()
+    track.assert_called_once_with(
+        event="export_triggered",
+        properties={
+            "source": "sdk",
+            "export_format": "video_frame_images",
+            "remote": active_transport.is_remote(),
+        },
+    )
 
 
 @pytest.mark.usefixtures("patch_collection")
