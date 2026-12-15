@@ -41,6 +41,10 @@ let isRedoInvalidatedDuringStep = false;
 // The callbacks never add edits themselves.
 let addedActionCount = 0;
 
+// Changes on each clear, e.g. on navigation. An edit request that started before the clear
+// compares it, so that its entry does not go into the history of another view.
+let historyGeneration = 0;
+
 async function applyHistory(callback: ReversibleActionCallback) {
     isApplyingHistory = true;
     isRedoInvalidatedDuringStep = false;
@@ -51,10 +55,18 @@ async function applyHistory(callback: ReversibleActionCallback) {
     }
 }
 
-function addReversibleAction(action: ReversibleAction) {
+/**
+ * Adds an edit to the undo stack. Give `undoStackBefore`, the undo stack when the edit started,
+ * for an edit that takes long: the edits added since are newer, so they are undone first.
+ */
+function addReversibleAction(action: ReversibleAction, undoStackBefore?: ReversibleAction[]) {
     addedActionCount++;
     // The edit request may still fail. The mutation hooks call invalidateRedo() when it succeeds.
-    undoStack.update((actions) => [action, ...actions].slice(0, MAX_ENTRIES));
+    undoStack.update((actions) =>
+        undoStackBefore
+            ? insertBelowNewEntries(actions, undoStackBefore, action)
+            : [action, ...actions].slice(0, MAX_ENTRIES)
+    );
 }
 
 async function undo() {
@@ -119,6 +131,7 @@ function invalidateRedo() {
 }
 
 function clearReversibleActions() {
+    historyGeneration++;
     undoStack.set([]);
     redoStack.set([]);
     annotationIds.reset();
@@ -133,6 +146,10 @@ function hasReversibleActions() {
     return get(undoStack).length > 0;
 }
 
+function getHistoryGeneration() {
+    return historyGeneration;
+}
+
 export const useReversibleActions = () => ({
     reversibleActions,
     redoableActions,
@@ -142,5 +159,6 @@ export const useReversibleActions = () => ({
     invalidateRedo,
     clearReversibleActions,
     clearReversibleActionsByGroupId,
-    hasReversibleActions
+    hasReversibleActions,
+    getHistoryGeneration
 });

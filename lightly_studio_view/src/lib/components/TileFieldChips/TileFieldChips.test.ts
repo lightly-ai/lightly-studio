@@ -9,14 +9,16 @@ const MORE_CHIP_WIDTH = 30;
 const NARROW_ROW_WIDTH = 100;
 
 const chips: TileChip[] = [
-    { id: 'tag:t1', kind: 'tag', text: 'checked', title: 'Tag: checked' },
-    { id: 'tag:t2', kind: 'tag', text: 'fixed', title: 'Tag: fixed' },
+    { id: 'tag:t1', kind: 'tag', text: 'checked', group: 'Tags' },
+    { id: 'tag:t2', kind: 'tag', text: 'fixed', group: 'Tags' },
+    { id: 'tag:t3', kind: 'tag', text: 'indoor', group: 'Tags' },
+    { id: 'tag:t4', kind: 'tag', text: 'outdoor', group: 'Tags' },
     {
         id: 'metadata:camera',
         kind: 'metadata',
         label: 'camera',
         text: 'cam_03',
-        title: 'camera: cam_03'
+        group: 'camera'
     }
 ];
 
@@ -50,27 +52,27 @@ describe('TileFieldChips', () => {
         const { row } = renderTile();
 
         expect(within(row).getByText('fixed')).toBeInTheDocument();
-        expect(within(row).queryByText('cam_03')).not.toBeInTheDocument();
+        expect(within(row).queryByText('indoor')).not.toBeInTheDocument();
 
-        await userEvent.hover(within(row).getByText('+1'));
+        await userEvent.hover(within(row).getByText('+3'));
         const tooltip = await screen.findByRole('tooltip');
-        expect(tooltip).toHaveTextContent('camera: cam_03');
+        expect(tooltip).toHaveTextContent(/^Tags\s*indoor, outdoor\s*camera\s*cam_03$/);
     });
 
     it('lists the hidden chips when +N gets the keyboard focus', async () => {
         const { row } = renderTile();
 
-        const moreChip = within(row).getByText('+1').closest<HTMLElement>('[tabindex="0"]');
+        const moreChip = within(row).getByText('+3').closest<HTMLElement>('[tabindex="0"]');
         moreChip?.focus();
 
         const tooltip = await screen.findByRole('tooltip');
-        expect(tooltip).toHaveTextContent('camera: cam_03');
+        expect(within(tooltip).getByText('indoor, outdoor')).toBeInTheDocument();
     });
 
     it('lets a click on +N select the tile', async () => {
         const { onSelect, row } = renderTile();
 
-        await userEvent.click(within(row).getByText('+1'));
+        await userEvent.click(within(row).getByText('+3'));
 
         expect(onSelect).toHaveBeenCalledTimes(1);
     });

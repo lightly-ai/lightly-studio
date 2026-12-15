@@ -20,7 +20,7 @@ from lightly_studio.resolvers import (
 )
 from lightly_studio.resolvers.image_filter import ImageFilter
 from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
-from lightly_studio.sampling import sampling_helpers, sampling_via_db
+from lightly_studio.sampling import sampling_via_db
 from lightly_studio.sampling.mundig import Mundig
 from lightly_studio.sampling.sampling_config import (
     AnnotationClassBalancingStrategy,
@@ -35,7 +35,6 @@ from lightly_studio.sampling.sampling_config import (
 from lightly_studio.sampling.sampling_via_db import (
     SamplingResult,
     _aggregate_class_distributions,
-    _check_result_tag_name_free,
     _get_subpart_embeddings,
     sampling_via_database,
 )
@@ -749,7 +748,7 @@ def test_sampling_via_database__preselection_matches_single_sampling(
     preselected_sample_ids = tag_resolver.get_sample_ids_by_tag_id(
         session=db_session, tag_id=first_tag.tag_id
     )
-    spy_create_result_tag = mocker.spy(sampling_helpers, "create_result_tag")
+    spy_create_result_tag = mocker.spy(tag_resolver, "create_result_tag")
 
     sampling_via_database(
         session=db_session,
@@ -1490,7 +1489,7 @@ def test_sampling_via_database_with_annotation_class_balancing_input(
     assert samples_in_tag[0].sample_id == sample_ids[0]
 
 
-def test_check_result_tag_name_free__existing_tag_is_not_the_preselected_one(
+def test_sampling_via_database__existing_tag_is_not_the_preselected_one(
     db_session: Session,
 ) -> None:
     """Raises when the result tag exists and a different tag is preselected."""
@@ -1499,9 +1498,11 @@ def test_check_result_tag_name_free__existing_tag_is_not_the_preselected_one(
     )
     create_tag(session=db_session, collection_id=collection_id, tag_name="result")
 
+    create_tag(session=db_session, collection_id=collection_id, tag_name="preselected")
     with pytest.raises(ValueError, match="Tag with name result already exists"):
-        _check_result_tag_name_free(
+        sampling_via_db.sampling_via_database(
             session=db_session,
+            input_sample_ids=[],
             config=SamplingConfig(
                 collection_id=collection_id,
                 n_samples_to_select=1,

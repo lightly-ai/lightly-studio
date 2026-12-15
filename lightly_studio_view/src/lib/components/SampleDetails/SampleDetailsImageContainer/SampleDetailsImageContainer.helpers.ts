@@ -81,24 +81,22 @@ interface GetEditablePolygonParams {
     selectedId: string | null | undefined;
     isEditingMode: boolean;
     activeTool: ToolbarStatus | undefined;
-    isOnAnnotationDetailsView: boolean;
     isLocked: (annotationId: string) => boolean;
 }
 
 /**
- * The selected polygon, when the selection tool or the Polygon tool can edit it. The annotation
- * details view and locked annotations stay read-only.
+ * The selected polygon, when the selection tool or the Polygon tool can edit it. Locked
+ * annotations stay read-only.
  */
 export const getEditablePolygon = ({
     annotations,
     selectedId,
     isEditingMode,
     activeTool,
-    isOnAnnotationDetailsView,
     isLocked
 }: GetEditablePolygonParams): AnnotationView | undefined => {
     const isEditTool = activeTool === 'cursor' || activeTool === 'polygon';
-    const canEdit = isEditingMode && isEditTool && !isOnAnnotationDetailsView;
+    const canEdit = isEditingMode && isEditTool;
     if (!canEdit || !selectedId || isLocked(selectedId)) return undefined;
     const selected = annotations.find((annotation) => annotation.sample_id === selectedId);
     return selected && isPolygonAnnotation(selected) ? selected : undefined;

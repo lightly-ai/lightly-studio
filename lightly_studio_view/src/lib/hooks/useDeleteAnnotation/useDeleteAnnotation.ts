@@ -4,6 +4,13 @@ import { usePostHog } from '$lib/hooks';
 import { useInvalidateAnnotationQueries } from '$lib/hooks/useInvalidateAnnotationQueries';
 import { useReversibleActions, type EditRequestOptions } from '$lib/hooks/useReversibleActions';
 
+interface DeleteAnnotationOptions extends EditRequestOptions {
+    /** What started the delete. Left out for deletes that no single action starts. */
+    trigger?: 'keyboard' | 'button';
+    /** Skips the refresh, so a caller that deletes many annotations refreshes once at the end. */
+    skipRefetch?: boolean;
+}
+
 export const useDeleteAnnotation = ({ getCollectionId }: { getCollectionId: () => string }) => {
     const mutation = createMutation(() => deleteAnnotationMutation());
     const { trackEvent } = usePostHog();
@@ -14,7 +21,7 @@ export const useDeleteAnnotation = ({ getCollectionId }: { getCollectionId: () =
         annotationId: string,
         annotationType: string,
         collectionId = getCollectionId(),
-        options: EditRequestOptions = {}
+        options: DeleteAnnotationOptions = {}
     ): Promise<void> => {
         // No per-call callbacks: TanStack drops them when the observer unmounts.
         await mutation.mutateAsync({
@@ -24,10 +31,11 @@ export const useDeleteAnnotation = ({ getCollectionId }: { getCollectionId: () =
             }
         });
         if (!options.fromHistory) invalidateRedo();
-        refetch(collectionId);
+        if (!options.skipRefetch) refetch(collectionId);
         trackEvent('annotation_deleted', {
             collection_id: collectionId,
-            annotation_type: annotationType
+            annotation_type: annotationType,
+            ...(options.trigger && { trigger: options.trigger })
         });
     };
 

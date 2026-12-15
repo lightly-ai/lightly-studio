@@ -80,6 +80,15 @@ describe('SampleImageGridItem', () => {
         expect(screen.getByText('cat_01.jpg')).toHaveAttribute('title', 'cat_01.jpg');
     });
 
+    it('darkens the bottom of the tile behind a filename only', async () => {
+        const { rerender } = render(SampleImageGridItem, { props: defaultProps });
+        expect(screen.queryByTestId('filename-scrim')).not.toBeInTheDocument();
+
+        await rerender({ ...defaultProps, displayTextOnImage: 'cat_01.jpg' });
+
+        expect(screen.getByTestId('filename-scrim')).toBeInTheDocument();
+    });
+
     it('draws no chips and no class label when no field is ticked', () => {
         render(SampleImageGridItem, { props: defaultProps });
 

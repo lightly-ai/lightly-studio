@@ -1,0 +1,112 @@
+"""v1 routes to add the calibrations, transforms, and sequence samples of MCAP recordings."""
+
+from __future__ import annotations
+
+from uuid import UUID
+
+from fastapi import APIRouter, Depends
+
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
+from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED, HTTP_STATUS_NO_CONTENT
+from lightly_studio.database.db_manager import SessionDep
+from lightly_studio.models.dynamic_transform import (
+    DynamicTransformAddRequest,
+    DynamicTransformAddResponse,
+)
+from lightly_studio.models.sensor_calibration import (
+    SensorCalibrationAddRequest,
+    SensorCalibrationAddResponse,
+)
+from lightly_studio.models.sequence import SampleSequenceLinkAddRequest
+from lightly_studio.models.static_transform import (
+    StaticTransformAddRequest,
+    StaticTransformAddResponse,
+)
+from lightly_studio.resolvers import (
+    dynamic_transform_resolver,
+    sensor_calibration_resolver,
+    sequence_resolver,
+    static_transform_resolver,
+)
+
+mcap_recordings_router = APIRouter()
+
+
+@mcap_recordings_router.post(
+    "/sensor_calibrations:add",
+    status_code=HTTP_STATUS_CREATED,
+    response_model=SensorCalibrationAddResponse,
+    dependencies=[Depends(authorization.require(action=Action.SAMPLE_CREATE))],
+)
+def v1_add_sensor_calibrations(
+    session: SessionDep, request: SensorCalibrationAddRequest
+) -> SensorCalibrationAddResponse:
+    """Add camera calibrations to MCAP recordings.
+
+    No calibrations, an unknown recording, or a component that does not carry video frames
+    gives status 400. A component that already has a calibration on the recording gives
+    status 409.
+    """
+    calibration_ids = sensor_calibration_resolver.create_many(
+        session=session, rows=request.sensor_calibrations
+    )
+    return SensorCalibrationAddResponse(sensor_calibration_ids=calibration_ids)
+
+
+@mcap_recordings_router.post(
+    "/static_transforms:add",
+    status_code=HTTP_STATUS_CREATED,
+    response_model=StaticTransformAddResponse,
+    dependencies=[Depends(authorization.require(action=Action.SAMPLE_CREATE))],
+)
+def v1_add_static_transforms(
+    session: SessionDep, request: StaticTransformAddRequest
+) -> StaticTransformAddResponse:
+    """Add static transforms between the coordinate frames of MCAP recordings.
+
+    No transforms, an empty frame id, or an unknown recording gives status 400. An edge that
+    the recording already has gives status 409.
+    """
+    transform_ids = static_transform_resolver.create_many(
+        session=session, rows=request.static_transforms
+    )
+    return StaticTransformAddResponse(static_transform_ids=transform_ids)
+
+
+@mcap_recordings_router.post(
+    "/dynamic_transforms:add",
+    status_code=HTTP_STATUS_CREATED,
+    response_model=DynamicTransformAddResponse,
+    dependencies=[Depends(authorization.require(action=Action.SAMPLE_CREATE))],
+)
+def v1_add_dynamic_transforms(
+    session: SessionDep, request: DynamicTransformAddRequest
+) -> DynamicTransformAddResponse:
+    """Add dynamic transforms between the coordinate frames of MCAP recordings.
+
+    No transforms, an empty frame id, or an unknown recording gives status 400.
+    """
+    transform_ids = dynamic_transform_resolver.create_many(
+        session=session, rows=request.dynamic_transforms
+    )
+    return DynamicTransformAddResponse(dynamic_transform_ids=transform_ids)
+
+
+@mcap_recordings_router.post(
+    "/sequences/{sequence_sample_id}/samples:add",
+    status_code=HTTP_STATUS_NO_CONTENT,
+    dependencies=[Depends(authorization.require(action=Action.SAMPLE_CREATE))],
+)
+def v1_add_sequence_samples(
+    session: SessionDep, sequence_sample_id: UUID, request: SampleSequenceLinkAddRequest
+) -> None:
+    """Put samples in the slots of a sequence, in a single commit.
+
+    An unknown sequence or sample, or a negative `seq_number`, gives status 400. A sample that
+    is already in a sequence, or a slot that is taken, gives status 409. An empty list of links
+    writes nothing and gives status 204, also for an unknown sequence.
+    """
+    sequence_resolver.add_samples(
+        session=session, sequence_sample_id=sequence_sample_id, links=request.links
+    )

@@ -62,6 +62,22 @@ describe('useDeleteAnnotation', () => {
         });
     });
 
+    it('adds the trigger to annotation_deleted only when given', async () => {
+        const { deleteAnnotation } = useDeleteAnnotation({ getCollectionId: () => 'col-1' });
+        await deleteAnnotation('ann-1', 'polygon', undefined, { trigger: 'keyboard' });
+        await deleteAnnotation('ann-2', 'polygon');
+
+        expect(trackEvent).toHaveBeenNthCalledWith(1, 'annotation_deleted', {
+            collection_id: 'col-1',
+            annotation_type: 'polygon',
+            trigger: 'keyboard'
+        });
+        expect(trackEvent).toHaveBeenNthCalledWith(2, 'annotation_deleted', {
+            collection_id: 'col-1',
+            annotation_type: 'polygon'
+        });
+    });
+
     it('uses an explicit collection after navigation and includes the annotation type', async () => {
         const { deleteAnnotation } = useDeleteAnnotation({ getCollectionId: () => 'new-col' });
         await deleteAnnotation('ann-1', 'object_detection', 'col-1');
@@ -82,6 +98,16 @@ describe('useDeleteAnnotation', () => {
         ]);
         expect(invalidateAnnotationGridQueries).toHaveBeenCalledTimes(1);
         expect(trackEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips the refresh when the caller refreshes later', async () => {
+        const { deleteAnnotation } = useDeleteAnnotation({ getCollectionId: () => 'col-1' });
+        await deleteAnnotation('ann-1', 'classification', undefined, { skipRefetch: true });
+
+        expect(mockMutateAsync).toHaveBeenCalledOnce();
+        expect(invalidateAnnotationGridQueries).not.toHaveBeenCalled();
+        expect(invalidateQueries).not.toHaveBeenCalled();
+        expect(trackEvent).toHaveBeenCalledOnce();
     });
 
     it('clears the redo history after a successful delete', async () => {

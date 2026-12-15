@@ -137,6 +137,18 @@ describe('AnnotationCard', () => {
         expect(windowListener).not.toHaveBeenCalled();
     });
 
+    it('keeps a held Esc from other window listeners without repeating the action', async () => {
+        const windowListener = vi.fn();
+        window.addEventListener('keydown', windowListener);
+        await renderCard();
+
+        await fireEvent.keyDown(document.body, { key: 'Escape', repeat: true });
+        window.removeEventListener('keydown', windowListener);
+
+        expect(mocks.escape).not.toHaveBeenCalled();
+        expect(windowListener).not.toHaveBeenCalled();
+    });
+
     it('closes on the close button', async () => {
         await renderCard();
 

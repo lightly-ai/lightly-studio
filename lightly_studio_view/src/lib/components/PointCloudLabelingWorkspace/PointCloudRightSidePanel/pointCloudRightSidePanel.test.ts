@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import * as hooks from '$lib/hooks';
@@ -7,7 +7,16 @@ import {
     createCuboidAnnotation,
     type CuboidAnnotation
 } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type { SlotRegistry } from '$lib/extensions';
+import { registry } from '$lib/extensions/registry';
+import FakeSlotItem from '$lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
 import PointCloudRightSidePanel from './PointCloudRightSidePanel.svelte';
+
+vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
+
+beforeEach(() => {
+    delete registry['sample.details.side-panel'];
+});
 
 vi.mock('$lib/hooks/useAuth/useAuth', () => ({
     default: vi.fn(() => ({ user: undefined }))
@@ -58,6 +67,18 @@ describe('PointCloudRightSidePanel', () => {
 
         expect(screen.queryByText('Sequence tags')).not.toBeInTheDocument();
         expect(screen.queryByText('Frame tags')).not.toBeInTheDocument();
+    });
+
+    it('renders the components registered in the side panel slot for the sequence', () => {
+        registry['sample.details.side-panel'] = [FakeSlotItem];
+        render(PointCloudRightSidePanel, {
+            props: {
+                ...defaultProps,
+                sequence: { sampleId: 'sequence-1', collectionId: 'sequence-collection', tags: [] }
+            }
+        });
+
+        expect(screen.getByTestId('fake-slot-item')).toHaveTextContent('sequence-1');
     });
 
     it('shows the tags of the sequence above the tags of the tick', () => {

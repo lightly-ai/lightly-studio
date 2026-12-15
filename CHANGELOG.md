@@ -8,18 +8,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Combine strategies in the image sampling panel with **Advanced**. Adjust their strengths and preview the selection before saving it to a tag.
+- Open the image sampling panel from **Menu > Sampling** or the **Sample** tab. Choose **Filter to this tag and sample** from a tag’s menu to start with that tag.
+- Python SDK: Find object-detection boxes with a zero or negative width or height, or outside the image, with `dataset.validate_annotations()`.
+- Python SDK: After `ls.connect()`, load existing group datasets with `GroupDataset.load_or_create` and get the component samples of a group sample with `group_sample["key"]`.
+- Python SDK: After `ls.connect()`, read the data type, the channel, and the frame of an MCAP dataset component with `get_component`.
+- Python SDK: After `ls.connect()`, load existing MCAP datasets with `McapDataset.load` and `McapDataset.load_or_create`.
+- Python SDK: After `ls.connect()`, iterate over the group samples of a group or MCAP dataset, and filter them by tag.
+- Python SDK: After `ls.connect()`, read the metadata of each sample with `sample.metadata`.
+- Python SDK: After `ls.connect()`, add images, videos, and MCAP recordings to a dataset. The files must be in a cloud bucket or on a path that the server can read.
+
+- Press Delete or Backspace on the annotation details page to delete the annotation in Edit mode. A confirmation opens first.
+- Edit polygons on the annotation details page: move, add, and delete vertices, and move and delete parts, as in the sample view.
+- Click a point in the embedding plot to open its details page.
+- Instance and semantic segmentation evaluation accept polygon annotations, alone or mixed with masks, including COCO polygon sources. If your sources have polygons, run segmentation evaluation again: earlier runs left them out.
 
 - Label 3D point clouds with the new Spray cuboid tool (`B`). Paint over an object's points to fit a cuboid, then press Enter to save it.
 
 ### Changed
 
+- You can set a sampling strategy’s strength to zero. An empty strength field now prevents sampling.
+
+- Rename the **Smart select** tool to **Select object** and **Find all instances** to **Find objects**. Their pop-ups show clearer instructions and save buttons.
+
+- In **Find objects**, add example boxes around objects that the description misses, and remove each box on its own.
+
+- Python SDK: `VideoDataset.add_videos_from_path` and `CreateVideo` use hardware decoding when available. Pass `use_hardware_decoder=False` to either to use the CPU.
+
 ### Deprecated
 
 ### Removed
 
+- Remove the **Maximum instances** setting from **Find objects**. It now shows up to 32 objects.
+
 ### Fixed
 
+- Python SDK: Indexing MCAP recordings skips a recording when a file with the same name is already in the dataset, even under another path.
+- The sampling menu now tells you when example tags or annotation sources are loading or could not load.
+- Semantic segmentation evaluation no longer fails on a sample with nothing to score. The sample gets no mIoU.
+- Evaluation with an IoU threshold of 0 no longer counts a prediction and a ground truth that do not overlap as a match.
+- Polygons with a self-crossing part are filled as evaluation scores them.
+- Holding Escape on a polygon vertex or part now steps up one level only, instead of also deselecting the annotation.
+- A mask brush or eraser stroke no longer deletes the rest of the mask after a stray mouse release, for example after pressing Space during a stroke.
+- A mask brush or eraser stroke is now saved when the annotations reload during the stroke, for example on large images.
+- Undo and Redo now include annotations saved with "Smart select", "Find all instances", and "Auto-label". One Undo removes all the annotations of one save.
+
 ### Security
+
+- Database errors from the server no longer show the SQL statement. The server log still has it.
 
 ## \[1.6.0\] - 2026-12-09
 

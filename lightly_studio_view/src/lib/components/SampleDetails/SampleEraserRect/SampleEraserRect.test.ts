@@ -1,13 +1,33 @@
-import { render } from '@testing-library/svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render } from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import { usePixelCanvases } from '../mockPixelCanvas';
 import SampleEraserRect from './SampleEraserRect.svelte';
+
+const { mockAnnotationContext, finishEraseMock, decodeRLEToBinaryMaskMock, getImageCoordsMock } =
+    vi.hoisted(() => {
+        const context = { annotationId: null as string | null, isDrawing: false };
+        return {
+            mockAnnotationContext: context,
+            finishEraseMock: vi.fn<(mask: Uint8Array) => Promise<void>>(() => Promise.resolve()),
+            decodeRLEToBinaryMaskMock: vi.fn(),
+            getImageCoordsMock: vi.fn(() => ({ x: 10, y: 12 }))
+        };
+    });
 
 vi.mock('$app/state', () => ({ page: { params: { dataset_id: 'dataset-1' } } }));
 
+vi.mock('$lib/components/SampleAnnotation/utils', () => ({
+    decodeRLEToBinaryMask: decodeRLEToBinaryMaskMock,
+    getImageCoordsFromMouse: getImageCoordsMock
+}));
+
 vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
     useAnnotationLabelContext: () => ({
-        context: { annotationId: null, isDrawing: false },
-        setIsDrawing: vi.fn(),
+        context: mockAnnotationContext,
+        setIsDrawing: (value: boolean) => {
+            mockAnnotationContext.isDrawing = value;
+        },
         setAnnotationId: vi.fn()
     })
 }));
@@ -37,10 +57,57 @@ vi.mock('$lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation'
 }));
 
 vi.mock('$lib/hooks/useSegmentationMaskEraser', () => ({
-    useSegmentationMaskEraser: () => ({})
+    useSegmentationMaskEraser: () => ({ finishErase: finishEraseMock })
 }));
 
+const MASK_SIZE = 20;
+const ORIGINAL_PIXEL = 0;
+const PRESSED_POINT = { x: 10, y: 12 };
+const MOVED_POINT = { x: 15, y: 12 };
+
+const pixelIndex = (point: { x: number; y: number }) => point.y * MASK_SIZE + point.x;
+
+const createMaskAnnotation = (): AnnotationView => ({
+    parent_sample_id: 'parent-sample-1',
+    sample_id: 'annotation-1',
+    annotation_type: 'segmentation_mask',
+    annotation_label: { annotation_label_name: 'label-1' },
+    annotation_collection_id: 'collection-1',
+    created_at: new Date('1970-01-01T00:00:00.000Z'),
+    segmentation_details: { x: 0, y: 0, width: 1, height: 1, segmentation_mask: [0, 1] }
+});
+
+// Renders a mask with the original pixel and both stroke pixels set.
+const renderWithMask = () => {
+    mockAnnotationContext.annotationId = 'annotation-1';
+    decodeRLEToBinaryMaskMock.mockImplementation(() => {
+        const mask = new Uint8Array(MASK_SIZE * MASK_SIZE);
+        [ORIGINAL_PIXEL, pixelIndex(PRESSED_POINT), pixelIndex(MOVED_POINT)].forEach((pixel) => {
+            mask[pixel] = 1;
+        });
+        return mask;
+    });
+    const props = {
+        sample: { width: MASK_SIZE, height: MASK_SIZE, annotations: [createMaskAnnotation()] },
+        mousePosition: null,
+        collectionId: 'collection-1',
+        brushSize: 1,
+        drawerStrokeColor: 'rgb(0, 0, 255)',
+        previewOpacity: 0.3,
+        refetch: vi.fn()
+    };
+    const result = render(SampleEraserRect, { props });
+    const eraserRect = result.container.querySelector('rect') as SVGRectElement;
+    return { ...result, props, eraserRect };
+};
+
 describe('SampleEraserRect', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mockAnnotationContext.annotationId = null;
+        mockAnnotationContext.isDrawing = false;
+    });
+
     afterEach(() => vi.restoreAllMocks());
 
     it('draws the eraser preview with the given opacity', () => {
@@ -101,5 +168,38 @@ describe('SampleEraserRect', () => {
             circle?.getAttribute('cy'),
             circle?.getAttribute('r')
         ]).toEqual(['10', '20', '2']);
+    });
+
+    it('ignores a pointer up without a pointer down while another tool is drawing', async () => {
+        usePixelCanvases();
+        const { eraserRect } = renderWithMask();
+        // For example, the shared drawing flag stayed on after another tool.
+        mockAnnotationContext.isDrawing = true;
+
+        await fireEvent.pointerUp(eraserRect, { pointerId: 1 });
+
+        expect(finishEraseMock).not.toHaveBeenCalled();
+    });
+
+    it('completes an erase stroke when the annotations refresh during the stroke', async () => {
+        usePixelCanvases();
+        const { eraserRect, rerender, props } = renderWithMask();
+
+        await fireEvent.pointerDown(eraserRect, { pointerId: 1 });
+        await rerender({
+            ...props,
+            sample: { ...props.sample, annotations: [createMaskAnnotation()] }
+        });
+        getImageCoordsMock.mockReturnValueOnce(MOVED_POINT);
+        await fireEvent.pointerMove(eraserRect, { pointerId: 1 });
+        await fireEvent.pointerUp(eraserRect, { pointerId: 1 });
+
+        expect(finishEraseMock).toHaveBeenCalledTimes(1);
+        const savedMask = finishEraseMock.mock.calls[0][0];
+        expect([
+            savedMask[ORIGINAL_PIXEL],
+            savedMask[pixelIndex(PRESSED_POINT)],
+            savedMask[pixelIndex(MOVED_POINT)]
+        ]).toEqual([1, 0, 0]);
     });
 });

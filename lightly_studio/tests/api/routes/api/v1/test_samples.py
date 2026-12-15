@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import uuid
+from datetime import date
 from uuid import UUID
 
 import pytest
@@ -30,7 +31,13 @@ from lightly_studio.models.sample_query import (
     SamplePage,
     SampleQueryRequest,
 )
-from lightly_studio.resolvers import metadata_resolver, tag_resolver
+from lightly_studio.resolvers import (
+    collection_resolver,
+    group_resolver,
+    image_resolver,
+    metadata_resolver,
+    tag_resolver,
+)
 from lightly_studio.services.sample_services import sample_query_service
 from tests.api.dependencies import helpers
 from tests.helpers_resolvers import (
@@ -60,6 +67,7 @@ def test_v1_query_samples__pages(test_client: TestClient, db_session: Session) -
         url, json={"sort": sort, "limit": 2, "cursor": first["next_cursor"]}
     ).json()
 
+    assert first["sample_type"] == "image"
     assert [s["file_name"] for s in first["samples"]] == ["c.png", "b.png"]
     assert [s["file_name"] for s in second["samples"]] == ["a.png"]
     assert second["next_cursor"] is None
@@ -151,6 +159,33 @@ def test_v1_query_samples__bad_request(
     assert response.status_code == status_code
 
 
+def test_v1_query_samples__group_collection(test_client: TestClient, db_session: Session) -> None:
+    group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+    group_ids = group_resolver.create_many(
+        session=db_session, collection_id=group.collection_id, groups=[set(), set()]
+    )
+    tag = create_tag(session=db_session, collection_id=group.collection_id, tag_name="reviewed")
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=tag.tag_id, sample_ids=[group_ids[1]]
+    )
+    tags_filter = {
+        "type": "tags_contains_expr",
+        "field": {"table": "group", "name": "tags"},
+        "tag_name": "reviewed",
+    }
+    body = {"query_expr": {"match_expr": tags_filter}, "include": ["tags"]}
+
+    response = test_client.post(
+        f"/api/v1/collections/{group.collection_id}/samples:query", json=body
+    )
+
+    page = response.json()
+    assert page["sample_type"] == "group"
+    assert [(s["sample_id"], s["tags"]) for s in page["samples"]] == [
+        (str(group_ids[1]), ["reviewed"])
+    ]
+
+
 def test_v1_query_samples__video_collection(test_client: TestClient, db_session: Session) -> None:
     collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
 
@@ -219,6 +254,87 @@ def test_v1_batch_get_samples__invalid_body(
     assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
 
 
+def test_v1_read_group_component(test_client: TestClient, db_session: Session) -> None:
+    group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+    components = collection_resolver.create_group_components(
+        session=db_session,
+        parent_collection_id=group.collection_id,
+        components=[("front", SampleType.IMAGE), ("back", SampleType.IMAGE)],
+    )
+    image = create_image(
+        session=db_session,
+        collection_id=components["front"].collection_id,
+        file_path_abs="/front.png",
+    )
+    [group_id] = group_resolver.create_many(
+        session=db_session, collection_id=group.collection_id, groups=[{image.sample_id}]
+    )
+    url = f"/api/v1/samples/{group_id}/component"
+
+    front_response = test_client.get(url, params={"key": "front"})
+    back_response = test_client.get(url, params={"key": "back"})
+
+    assert front_response.status_code == HTTP_STATUS_OK
+    assert back_response.status_code == HTTP_STATUS_OK
+    front = front_response.json()
+    back = back_response.json()
+    assert (front["sample_type"], front["sample"]["file_name"]) == ("image", "front.png")
+    assert back == {"sample_type": "image", "sample": None}
+
+
+def test_v1_read_group_component__unknown_key(test_client: TestClient, db_session: Session) -> None:
+    group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+    collection_resolver.create_group_components(
+        session=db_session,
+        parent_collection_id=group.collection_id,
+        components=[("front", SampleType.IMAGE)],
+    )
+    [group_id] = group_resolver.create_many(
+        session=db_session, collection_id=group.collection_id, groups=[set()]
+    )
+
+    response = test_client.get(f"/api/v1/samples/{group_id}/component", params={"key": "side"})
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert "side" in response.json()["error"]
+
+
+def test_v1_read_group_component__group_not_found(test_client: TestClient) -> None:
+    response = test_client.get(f"/api/v1/samples/{uuid.uuid4()}/component", params={"key": "front"})
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_v1_batch_get_metadata(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.png")
+    other = create_image(session=db_session, collection_id=collection_id, file_path_abs="/b.png")
+    metadata_resolver.bulk_update_metadata(
+        session=db_session,
+        sample_metadata=[(image.sample_id, {"location": GPSCoordinate(lat=1.5, lon=2.5)})],
+    )
+    body = {"sample_ids": [str(image.sample_id), str(other.sample_id)]}
+
+    response = test_client.post("/api/v1/samples:batchGetMetadata", json=body)
+
+    assert response.json() == {
+        "metadata": {
+            str(image.sample_id): {
+                "data": {"location": {"lat": 1.5, "lon": 2.5}},
+                "metadata_schema": {"location": "gps_coordinate"},
+            }
+        }
+    }
+
+
+def test_v1_batch_get_metadata__too_many_samples(test_client: TestClient) -> None:
+    sample_ids = [str(UUID(int=i)) for i in range(1001)]
+
+    response = test_client.post("/api/v1/samples:batchGetMetadata", json={"sample_ids": sample_ids})
+
+    assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
+
+
 def test_v1_update_metadata(test_client: TestClient, db_session: Session) -> None:
     collection_id = create_collection(session=db_session).collection_id
     image = create_image(session=db_session, collection_id=collection_id)
@@ -260,6 +376,42 @@ def test_v1_update_metadata__too_many_samples(test_client: TestClient) -> None:
     samples = [{"sample_id": str(UUID(int=i)), "metadata": {}} for i in range(1001)]
 
     response = test_client.post("/api/v1/samples:updateMetadata", json={"samples": samples})
+
+    assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
+
+
+def test_v1_update_sample_fields(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id, width=10)
+    fields = {"width": 20, "created_at": "2020-01-02T12:00:00Z"}
+    body = {
+        "sample_type": "image",
+        "samples": [{"sample_id": str(image.sample_id), "fields": fields}],
+    }
+
+    response = test_client.post("/api/v1/samples:updateFields", json=body)
+
+    assert response.status_code == HTTP_STATUS_NO_CONTENT
+    db_session.expire_all()
+    image_in_db = image_resolver.get_by_id(session=db_session, sample_id=image.sample_id)
+    assert image_in_db is not None
+    assert (image_in_db.width, image_in_db.created_at.date()) == (20, date(2020, 1, 2))
+
+
+def test_v1_update_sample_fields__field_that_cannot_be_set(test_client: TestClient) -> None:
+    sample = {"sample_id": str(UUID(int=1)), "fields": {"sample_id": str(UUID(int=2))}}
+    body = {"sample_type": "image", "samples": [sample]}
+
+    response = test_client.post("/api/v1/samples:updateFields", json=body)
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": "Samples of type 'image' cannot set ['sample_id']."}
+
+
+def test_v1_update_sample_fields__no_fields(test_client: TestClient) -> None:
+    body = {"sample_type": "image", "samples": [{"sample_id": str(UUID(int=1)), "fields": {}}]}
+
+    response = test_client.post("/api/v1/samples:updateFields", json=body)
 
     assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
 

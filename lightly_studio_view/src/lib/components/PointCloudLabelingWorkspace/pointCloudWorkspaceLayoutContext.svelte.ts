@@ -10,6 +10,7 @@ import type { createWorkspaceController } from './createWorkspaceController.svel
 import type { HistoryMode } from './workspaceOptions';
 import type { PanelDock } from './PanelDockToggle';
 import type { SprayCuboid } from './SprayCuboid';
+import type { SourceStylesById } from './useSourceStyles';
 
 /** Inclusive range of timeline ticks already available for playback. */
 interface BufferRange {
@@ -41,6 +42,8 @@ export interface PointCloudWorkspaceLayoutState {
     annotationClasses: readonly AnnotationClass[];
     /** Available annotation sources for the active sequence. */
     annotationSources: readonly AnnotationSource[];
+    /** Line style and opacity of the annotation sources, by source ID. */
+    sourceStyles: SourceStylesById;
     /** The annotation source new cuboids go to. */
     cuboidTarget: CuboidTarget;
     /** Shared annotation transforms and their persistence actions. */

@@ -19,6 +19,7 @@ from tests.helpers_resolvers import create_collection
 
 
 class TestMcapSequence:
+    @pytest.mark.usefixtures("both_transports")
     def test_add_samples(self, persistent_session: Session) -> None:
         sequence, group_collection_id = _create_sequence(session=persistent_session)
         sample_ids = _create_samples(
@@ -40,6 +41,7 @@ class TestMcapSequence:
             McapSequenceEntry(sample_id=sample_ids[2], seq_number=2, timestamp_ns=1_000_000_002),
         ]
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_samples__ordered_by_seq_number(self, persistent_session: Session) -> None:
         sequence, group_collection_id = _create_sequence(session=persistent_session)
         sample_ids = _create_samples(
@@ -59,6 +61,7 @@ class TestMcapSequence:
             sample_ids[0],
         ]
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_samples__without_timestamp(self, persistent_session: Session) -> None:
         sequence, group_collection_id = _create_sequence(session=persistent_session)
         sample_ids = _create_samples(
@@ -71,6 +74,7 @@ class TestMcapSequence:
             McapSequenceEntry(sample_id=sample_ids[0], seq_number=0, timestamp_ns=None)
         ]
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_samples__empty(self, persistent_session: Session) -> None:
         sequence, _ = _create_sequence(session=persistent_session)
 
@@ -78,6 +82,7 @@ class TestMcapSequence:
 
         assert sequence.get_samples() == []
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_samples__unknown_sample(self, persistent_session: Session) -> None:
         sequence, _ = _create_sequence(session=persistent_session)
         sample_id = uuid4()
@@ -85,6 +90,7 @@ class TestMcapSequence:
         with pytest.raises(ValueError, match=f"Sample with sample_id {sample_id} not found"):
             sequence.add_samples(entries=[McapSequenceEntry(sample_id=sample_id, seq_number=0)])
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_samples__negative_seq_number(self, persistent_session: Session) -> None:
         sequence, group_collection_id = _create_sequence(session=persistent_session)
         sample_ids = _create_samples(

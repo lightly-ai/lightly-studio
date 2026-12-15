@@ -255,7 +255,7 @@ def _load_transforms(
     """Loads the transforms of a recording that the ticks need, once for all ticks."""
     window_ns = calibration.DYNAMIC_TRANSFORM_WINDOW_NS
     timestamps_ns = [tick.timestamp_ns for tick in ticks]
-    dynamic_transforms = load_dynamic_transforms.load_dynamic_transforms_between(
+    dynamic_transforms = load_dynamic_transforms.load_dynamic_transforms_around(
         session=session,
         recording_id=recording.recording_id,
         start_ns=max(min(timestamps_ns) - window_ns, 0),
@@ -288,7 +288,7 @@ def _map_tick(
     dynamic_transforms = (
         None
         if transforms.dynamic_transforms is None
-        else transforms.dynamic_transforms.near(timestamp_ns=tick.timestamp_ns)
+        else transforms.dynamic_transforms.around(timestamp_ns=tick.timestamp_ns)
     )
     try:
         return cuboids_in_frame.map_cuboids(

@@ -5,6 +5,7 @@
     import { Button } from '$lib/components';
     import { WorkspaceLayoutToggles, type LayoutToggle } from '../WorkspaceLayoutToggles';
     import type { WorkspaceCrumb } from '../types';
+    import { ExtensionSlot } from '$lib/extensions';
 
     /** Inputs and callbacks for workspace header. */
     interface Props {
@@ -36,7 +37,9 @@
     class="flex shrink-0 items-center justify-between border-b pb-2"
     data-testid="workspace-header"
 >
-    <WorkspaceBreadcrumb {sequenceId} {sourcePath} />
+    <ExtensionSlot name="sample.details.breadcrumb" props={{ sampleId: sequenceId }}>
+        <WorkspaceBreadcrumb {sequenceId} {sourcePath} />
+    </ExtensionSlot>
     <div class="flex shrink-0 items-center gap-1">
         {#if layoutToggles.length > 0}
             <WorkspaceLayoutToggles toggles={layoutToggles} onToggle={onToggleLayout} />

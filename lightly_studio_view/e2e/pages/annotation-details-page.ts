@@ -1,7 +1,9 @@
 import { type Page, expect } from '@playwright/test';
 
-// An annotation draws a box, or a polygon for a polygon annotation.
-const ANNOTATION_SHAPE = '[data-testid="annotation_box"], [data-testid="annotation_polygon"]';
+// An annotation draws a box, or a polygon for a polygon annotation. In Edit mode, the selected
+// polygon draws its part fills.
+const ANNOTATION_SHAPE =
+    '[data-testid="annotation_box"], [data-testid="annotation_polygon"], [data-testid="polygon-part-fill"]';
 
 export class AnnotationDetailsPage {
     constructor(public readonly page: Page) {

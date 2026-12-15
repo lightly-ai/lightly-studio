@@ -1,0 +1,1 @@
+export { useNumericCoverage } from './useNumericCoverage';

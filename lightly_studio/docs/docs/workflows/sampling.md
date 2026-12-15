@@ -431,14 +431,83 @@ need reusable, configurable, or combined sampling in code.
 
 ### In the GUI
 
-Open the dialog from the `Menu` button in the top-right corner and select `Sampling`. The dialog
-shows a dropdown with the sampling strategies available in the GUI. Specify the number of samples and
-the tag name to store the result under. [Python](#in-python) supports more strategies and lets you
-combine them.
+#### Choose images to sample
 
-<video autoplay loop muted playsinline controls style="width: 100%;">
-  <source src="https://storage.googleapis.com/lightly-public/studio/sampling_workflow.mp4" type="video/mp4">
-</video>
+On the image grid, open **Sample** in the right sidebar or choose **Menu > Sampling**.
+Both open the same panel. Sampling uses all images that match your filters and search, including
+images on pages you haven't loaded. Selecting thumbnails doesn't narrow the candidate set.
+
+To start with a tag, open **…** beside it in **Tags** and choose **Filter to this tag and sample**.
+This replaces the current tag filter and keeps your other filters. The tag limits which images
+can be selected. To keep every image in a tag, use **Extend an existing selection**.
+
+![The tag menu with Filter to this tag and sample](../_static/sampling_tag_shortcut.png)
+
+#### Choose a goal
+
+Under **Goal**, choose **Select a diverse subset** to cover different scenes, **Select typical examples** to favor images that resemble many others, **Find outliers** to favor unusual images, **Remove near-duplicates** to keep distinct images, or **Find more like my examples** to find images similar to a tagged set.
+For a diverse subset, **Scenes** compares whole-image embeddings. Choose **Annotated objects** to compare crop embeddings and return whole images. This option is available for annotation sources with object detections, segmentation masks, or polygons. Use **All eligible sources** or select one **Annotation source**.
+
+![Sampling annotated objects across all eligible sources](../_static/annotated_object_sampling.png)
+
+Choose **Remove near-duplicates** to keep images that are at least the **Minimum Distance** apart in embedding space. The distance starts at `0.2`. Leave **Maximum images to keep** blank to use the full filtered view, or enter a total cap. When fewer images meet the distance threshold, Preview and Save report the actual count.
+
+![Near-duplicate removal in the image sampling panel](../_static/near_duplicate_sampling.png)
+
+Choose **Find more like my examples** and select an **Example tag** from this collection. At least one tagged image must have an embedding from the default model. Studio compares the filtered candidates with the tagged images that have embeddings. Examples can guide the selection from outside the current view. An example in the view can also be selected. To keep an example that matches the current filters, include it in the tag you select under **Extend an existing selection**.
+
+![Selecting images similar to a tagged example set](../_static/sampling_similar_examples.png)
+
+#### Extend a selection
+
+For goals that request an exact count, choose the **Number of images**. To keep images from an existing tag and add more, check **Extend an existing selection** and select the tag. Every image in the tag must match the current filters. **Additional images** controls how many more to select. For example, keeping two images and requesting three more can produce a tag of five.
+
+![Extending a tagged selection in the image sampling panel](../_static/extend_sampling_selection.png)
+
+With **Remove near-duplicates**, the maximum includes the kept images. For example, with two kept images and a maximum of five, Studio adds up to three images that meet the distance threshold. Set the maximum to two to preview or save exactly the two kept images.
+
+![Near-duplicate removal with two retained images and a maximum of five](../_static/extend_deduplicated_selection.png)
+
+#### Balance or rank images
+
+Choose **Balance my subset** to sample evenly across annotation classes or the values of an indexed categorical field. Under **Balance by**, **Annotation classes** uses annotation classes from all annotation sources. Select a field such as `weather` to balance its categories instead.
+
+![Balancing a subset across weather categories](../_static/sampling_balanced_subset.png)
+
+Choose **Select by a numeric value** to favor images at one end of an indexed numeric field. Select the **Numeric field**, then set **Prefer** to **Higher values** or **Lower values**. For example, choose higher values of `review_priority` to select images for review.
+
+![Selecting images with higher review priority](../_static/sampling_numeric_value.png)
+
+To sample the current view, every image in it needs a value for the selected numeric field. If some values are missing, choose another field or narrow the view. You can still save the images from an existing preview.
+
+![Numeric sampling with missing confidence values](../_static/sampling_numeric_missing_values.png)
+
+#### Preview or save directly
+
+To save without a preview, enter a new **Result tag** name and click **Save tag**. The panel samples from the full filtered view and reports how many images it saved and how many it skipped because they lack embeddings.
+
+![Saving one of two filtered images to a new tag](../_static/direct_sampling_tag.png)
+
+To inspect the selection first, click **Preview**. The preview replaces your grid selection and leaves your tags unchanged.
+
+To keep the preview, enter a new **Result tag** and click **Save tag**. The tag contains every image from that preview, even if you change the grid filters or clear the grid selection before saving.
+To sample the updated view, click **Preview** again. Changing the goal, count, or selection
+settings clears the preview. If Studio creates the tag but cannot add the images, click **Save tag**
+again to retry with the same tag.
+
+![Four previewed images ready to save to a new tag](../_static/diverse_sampling_preview.png)
+
+#### Combine strategies
+
+To combine strategies in the **Sample** panel, choose a goal and click **Advanced**. Use **Add strategy** and adjust each **Strength**. For example, set Diversity to 1 and Typicality to 0.5 to give diversity twice the weight.
+
+![Advanced sampling with diversity and typicality](../_static/sampling_advanced.png)
+
+Click **Apply** to use the combination for preview and save. **Cancel** keeps your previous settings. If you add deduplication, the maximum includes images from the tag you extend.
+
+#### Video and point cloud collections
+
+On video and point cloud grids, **Menu > Sampling** opens the sampling dialog. Choose the strategies, the number of samples and a tag name for the result.
 
 Choose a **Preselected Tag** to extend an earlier batch. Every sample in the tag must match the
 current filters. If any fall outside the filters, adjust the filters or choose another tag.

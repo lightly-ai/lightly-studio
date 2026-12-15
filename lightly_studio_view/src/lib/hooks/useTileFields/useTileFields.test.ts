@@ -29,16 +29,25 @@ describe('useTileFields', () => {
     });
 
     it('keeps the fields of each collection separate, each from its own defaults', () => {
-        const { tileFields, toggleTileField, clearTileFields } = useTileFields();
+        const { tileFields, toggleTileField } = useTileFields();
 
         toggleTileField('c1', 'tags', DEFAULTS);
         toggleTileField('c2', 'classes', []);
-        clearTileFields('c1');
 
-        expect(get(tileFields)).toEqual({ c1: [], c2: ['classes'] });
+        expect(get(tileFields)).toEqual({ c1: ['classifications', 'tags'], c2: ['classes'] });
     });
 
-    it('shows the default fields until the user picks some, and none after a clear', () => {
+    it('shows the default fields of a collection again after a reset', () => {
+        const { tileFields, shownTileFields, resetTileFields } = useTileFields();
+        tileFields.set({ c1: ['tags'], c2: ['classes'] });
+
+        resetTileFields('c1');
+
+        expect(get(shownTileFields)('c1', DEFAULTS)).toEqual(['classifications']);
+        expect(get(tileFields)).toEqual({ c2: ['classes'] });
+    });
+
+    it('shows the default fields until the user picks some, and none for a stored empty list', () => {
         const { tileFields, shownTileFields } = useTileFields();
         tileFields.set({ c1: ['tags'], c2: [] });
 

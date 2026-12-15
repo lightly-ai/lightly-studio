@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { readable, writable } from 'svelte/store';
 import '@testing-library/jest-dom';
 
@@ -159,8 +159,8 @@ describe('DatasetGridHeader', () => {
 
         await fireEvent.click(screen.getByTestId('tile-fields-trigger'));
 
-        const showing = await screen.findByTestId('tile-fields-showing');
-        expect(within(showing).getByText('Class name')).toBeInTheDocument();
+        const classNameRow = (await screen.findByText('Class name')).closest('[aria-checked]');
+        expect(classNameRow).toHaveAttribute('aria-checked', 'true');
     });
 
     it('renders the "Show on thumbnails" menu on MCAP sequences, offering the filename', async () => {

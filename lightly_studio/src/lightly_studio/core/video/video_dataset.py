@@ -12,6 +12,7 @@ from labelformat.formats import (
 
 from lightly_studio.analytics import ingest_tracking
 from lightly_studio.analytics.ingest_tracking import IngestFormat
+from lightly_studio.core import path_utils
 from lightly_studio.core.dataset import BaseSampleDataset
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.video import add_annotations, add_videos
@@ -101,6 +102,7 @@ class VideoDataset(BaseSampleDataset[VideoSample]):
         embed_frames: bool = True,
         target_fps: float | None = None,
         limit: int | None = None,
+        use_hardware_decoder: bool = True,
     ) -> None:
         """Adding video frames from the specified path to the dataset.
 
@@ -109,7 +111,7 @@ class VideoDataset(BaseSampleDataset[VideoSample]):
             allowed_extensions: An iterable container of allowed video file
                 extensions in lowercase, including the leading dot. If None,
                 uses default VIDEO_EXTENSIONS.
-            num_decode_threads: Optional override for the number of FFmpeg decode threads.
+            num_decode_threads: Optional override for the number of CPU decode threads.
                 If omitted, the available CPU cores - 1 (max 16) are used.
             embed: If True, generate embeddings for the newly added videos.
             embed_frames: If True, generate image embeddings for the extracted video frames
@@ -118,20 +120,27 @@ class VideoDataset(BaseSampleDataset[VideoSample]):
                 frame rate, only selected frames are kept. frame_number values remain
                 original. Must be greater than 0.
             limit: Maximum number of samples to load. By default, all samples are loaded.
+            use_hardware_decoder: Try hardware decoding when indexing frames. Set to False
+                to use the CPU.
         """
         source = ingest_tracking.get_source(path=path)
         active_transport.get_transport().ingestion.add_videos_from_path(
             collection_id=self.collection_id,
-            path=str(path),
+            # The server can have another working directory than the client.
+            path=path_utils.normalize_path_root(path=path),
             allowed_extensions=None if allowed_extensions is None else list(allowed_extensions),
             num_decode_threads=num_decode_threads,
+            use_hardware_decoder=use_hardware_decoder,
             embed=embed,
             embed_frames=embed_frames,
             target_fps=target_fps,
             limit=limit,
         )
         ingest_tracking.track_samples_ingested(
-            source=source, sample_type=SampleType.VIDEO, ingest_format=IngestFormat.FOLDER
+            source=source,
+            sample_type=SampleType.VIDEO,
+            ingest_format=IngestFormat.FOLDER,
+            use_hardware_decoder=use_hardware_decoder,
         )
 
     def add_videos_from_youtube_vis(  # noqa: PLR0913

@@ -47,6 +47,7 @@
         handleEscape,
         sample,
         metadataValue,
+        sidePanelHeader,
         breadcrumb,
         sidePanelItem,
         isOnAnnotationDetailsView = false,
@@ -68,6 +69,7 @@
         handleEscape: () => void;
         children?: Snippet;
         metadataValue?: Snippet;
+        sidePanelHeader?: Snippet;
         sidePanelItem?: Snippet;
         breadcrumb: Snippet<[{ collection: CollectionViewWithCount }]>;
         selectableBox?: Snippet;
@@ -384,6 +386,7 @@
                         onUpdate={refetch}
                         {collectionId}
                         {isPanModeEnabled}
+                        header={sidePanelHeader}
                     >
                         {#snippet metadataItem()}
                             {#if metadataValue}

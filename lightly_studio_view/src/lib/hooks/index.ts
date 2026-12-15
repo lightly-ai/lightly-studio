@@ -100,6 +100,12 @@ export {
     useClassColorPicker,
     useSourceColorPicker
 } from '$lib/hooks/useColorPicker/useColorPicker.svelte';
+export { buildSamplingRequest } from './useSubmitCombinationSelection/buildSamplingRequest';
+export {
+    createStrategyInstance,
+    isStrategyInstanceValid,
+    useStrategyBuilder
+} from './useStrategyBuilder';
 export { useSubmitCombinationSelection } from '$lib/hooks/useSubmitCombinationSelection/useSubmitCombinationSelection';
 export { usePostHog } from '$lib/hooks/usePostHog';
 export {

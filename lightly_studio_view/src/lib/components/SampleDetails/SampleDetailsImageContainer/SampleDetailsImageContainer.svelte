@@ -246,7 +246,6 @@
             selectedId: annotationLabelContext.annotationId,
             isEditingMode: $isEditingMode,
             activeTool: getActiveTool(sampleDetailsToolbarContext),
-            isOnAnnotationDetailsView: annotationLabelContext.isOnAnnotationDetailsView ?? false,
             isLocked: isAnnotationLocked
         })
     );

@@ -13,6 +13,7 @@
         CameraMode,
         WorkspaceTool
     } from '../domain';
+    import type { SourceStylesById } from '../useSourceStyles';
     import type { createCuboidTransformState } from '../CuboidLayer/cuboidTransformState';
     import { SprayBrushCursor, type SprayCuboid } from '../SprayCuboid';
     interface Props {
@@ -26,6 +27,7 @@
         cuboids?: readonly CuboidAnnotation[];
         annotationClasses?: readonly AnnotationClass[];
         annotationSources?: readonly AnnotationSource[];
+        sourceStyles?: SourceStylesById;
         transforms: ReturnType<typeof createCuboidTransformState>;
         pointCloudBounds?: Bounds3;
         fitKey?: string;

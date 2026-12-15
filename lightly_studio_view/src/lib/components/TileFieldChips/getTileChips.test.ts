@@ -76,9 +76,9 @@ describe('getImageTileChips', () => {
         expect(getImageTileChips({ ...defaultParams, fields: ['filename'] })).toEqual([]);
     });
 
-    it('gives one chip per class, with a count when the class is repeated', () => {
+    it('gives one chip per class, with a count when repeated, by name when counts tie', () => {
         const chips = getImageTileChips({ ...defaultParams, fields: ['classes'] });
-        expect(chips.map((chip) => chip.text)).toEqual(['deer ×2', 'car ×2']);
+        expect(chips.map((chip) => chip.text)).toEqual(['car ×2', 'deer ×2']);
         expect(chips.every((chip) => chip.kind === 'class' && chip.color)).toBe(true);
     });
 
@@ -88,20 +88,20 @@ describe('getImageTileChips', () => {
             car: { color: '#ffdc00', alpha: 1 }
         };
         const chips = getImageTileChips({ ...defaultParams, fields: ['classes'], customColors });
-        expect(chips.map(({ color, textColor }) => [color, textColor])).toEqual([
-            ['rgba(18, 52, 86, 1)', 'white'],
-            ['rgba(255, 220, 0, 1)', 'black']
+        expect(chips.map(({ text, color, textColor }) => [text, color, textColor])).toEqual([
+            ['car ×2', 'rgba(255, 220, 0, 1)', 'black'],
+            ['deer ×2', 'rgba(18, 52, 86, 1)', 'white']
         ]);
     });
 
     it('fills a class chip opaque, also when its custom label color is translucent', () => {
         const customColors = { deer: { color: '#123456', alpha: 0.2 } };
-        const [deerChip] = getImageTileChips({
+        const deerChip = getImageTileChips({
             ...defaultParams,
             fields: ['classes'],
             customColors
-        });
-        expect(deerChip.color).toBe('rgba(18, 52, 86, 1)');
+        }).find((chip) => chip.text === 'deer ×2');
+        expect(deerChip?.color).toBe('rgba(18, 52, 86, 1)');
     });
 
     it('skips classification annotations', () => {
@@ -136,7 +136,7 @@ describe('getImageTileChips', () => {
                 id: 'classification:cat',
                 kind: 'class',
                 text: 'cat',
-                title: 'cat',
+                group: 'Classifications',
                 color: 'rgba(18, 52, 86, 1)',
                 textColor: 'white'
             }
@@ -182,18 +182,62 @@ describe('getImageTileChips', () => {
         expect(getImageTileChips({ ...defaultParams, fields: ['source:other'] })).toEqual([]);
     });
 
-    it('stacks classifications, classes, sources, tags, then metadata', () => {
+    it('stacks tags, classifications, classes, sources, then metadata', () => {
         const chips = getImageTileChips({
             ...defaultParams,
-            fields: ['metadata:camera', 'tag:t1', 'source:pred', 'classes', 'classifications']
+            fields: ['metadata:camera', 'source:pred', 'classes', 'classifications', 'tag:t1']
         });
         expect(chips.map((chip) => chip.id)).toEqual([
+            'tag:t1',
             'classification:cat',
             'class:deer',
             'class:car',
             'source:pred:car',
-            'tag:t1',
             'metadata:camera'
+        ]);
+    });
+
+    it('puts the class with the most annotations first, for classes and for sources', () => {
+        const fewDeerManyCars = {
+            annotations: [
+                annotation('deer', 'gt'),
+                annotation('car', 'gt'),
+                annotation('car', 'gt')
+            ]
+        } as unknown as GetImageTileChipsParams['sample'];
+        const params = { ...defaultParams, sample: fewDeerManyCars };
+        const classes = getImageTileChips({ ...params, fields: ['classes'] });
+        const source = getImageTileChips({ ...params, fields: ['source:gt'] });
+        expect(classes.map((chip) => chip.text)).toEqual(['car ×2', 'deer']);
+        expect(source.map((chip) => chip.text)).toEqual(['car ×2', 'deer']);
+    });
+
+    it('shows a class of a ticked source once, as the source chip with its count', () => {
+        const chips = getImageTileChips({
+            ...defaultParams,
+            fields: ['classes', 'classifications', 'source:gt']
+        });
+        expect(chips.map((chip) => [chip.kind, chip.text])).toEqual([
+            ['class', 'car'],
+            ['source', 'deer ×2'],
+            ['source', 'car'],
+            ['source', 'cat']
+        ]);
+    });
+
+    it('names the tooltip line of each chip: its kind, source name or metadata key', () => {
+        const chips = getImageTileChips({
+            ...defaultParams,
+            fields: ['tags', 'classifications', 'classes', 'source:pred', 'metadata:camera']
+        });
+        expect(chips.map((chip) => [chip.text, chip.group])).toEqual([
+            ['checked', 'Tags'],
+            ['fixed', 'Tags'],
+            ['cat', 'Classifications'],
+            ['deer ×2', 'Classes'],
+            ['car', 'Classes'],
+            ['car', 'Predictions'],
+            ['cam_03', 'camera']
         ]);
     });
 });
@@ -209,7 +253,7 @@ describe('getAnnotationTileChips', () => {
                 id: 'class:deer',
                 kind: 'class',
                 text: 'deer',
-                title: 'Class: deer',
+                group: 'Classes',
                 color: 'rgba(18, 52, 86, 1)',
                 textColor: 'white'
             }

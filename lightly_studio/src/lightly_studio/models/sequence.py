@@ -29,6 +29,13 @@ class SampleSequenceLinkCreate(SQLModel):
     timestamp_ns: int | None = None
 
 
+class SampleSequenceLinkAddRequest(SQLModel):
+    """Request body to put samples in the slots of a sequence."""
+
+    links: list[SampleSequenceLinkCreate]
+    """The samples to put in the sequence and the slot of each."""
+
+
 class SampleSequenceLinkTable(SQLModel, table=True):
     """Model to define the ordered links between a Sequence and Samples One-to-Many."""
 

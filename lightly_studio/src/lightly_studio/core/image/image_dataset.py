@@ -27,7 +27,7 @@ from sqlmodel import Session
 
 from lightly_studio.analytics import ingest_tracking
 from lightly_studio.analytics.ingest_tracking import IngestFormat
-from lightly_studio.core import annotation_file_task
+from lightly_studio.core import annotation_file_task, path_utils
 from lightly_studio.core.annotation_file_task import AnnotationFileTask
 from lightly_studio.core.dataset import BaseSampleDataset
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
@@ -42,10 +42,11 @@ from lightly_studio.embed import embed_samples
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.validation_report import ValidationReport
 from lightly_studio.resolvers import collection_resolver
-from lightly_studio.services import annotation_source_service
 from lightly_studio.transport import active_transport
 from lightly_studio.type_definitions import PathLike
+from lightly_studio.validation import run_validation
 
 logger = logging.getLogger(__name__)
 
@@ -142,7 +143,8 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         source = ingest_tracking.get_source(path=path)
         active_transport.get_transport().ingestion.add_images_from_path(
             collection_id=self.collection_id,
-            path=str(path),
+            # The server can have another working directory than the client.
+            path=path_utils.normalize_path_root(path=path),
             allowed_extensions=None if allowed_extensions is None else list(allowed_extensions),
             embed=embed,
             tag_depth=tag_depth,
@@ -310,17 +312,14 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             AnnotationSourceInUseError: If evaluation runs or export jobs use the annotation
                 source, or if it has child collections other than captions.
         """
-        source = collection_resolver.get_annotation_source_by_name(
-            session=db_manager.persistent_session(),
-            dataset_collection_id=self.collection_id,
-            name=annotation_source,
+        transport = active_transport.get_transport()
+        source = transport.collections.get_by_name(
+            name=annotation_source, parent_collection_id=self.collection_id
         )
-        if source is None:
+        if source is None or source.sample_type != SampleType.ANNOTATION:
             raise ValueError(f"The dataset has no annotation source '{annotation_source}'.")
-        return annotation_source_service.delete_annotation_source(
-            session=db_manager.persistent_session(),
-            dataset_collection_id=self.collection_id,
-            annotation_source_id=source.collection_id,
+        return transport.annotations.delete_annotation_source(
+            dataset_collection_id=self.collection_id, annotation_source_id=source.collection_id
         )
 
     def add_samples_from_labelformat(  # noqa: PLR0913
@@ -770,6 +769,36 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         if query is None:
             query = self.query()
         return TransportImageDatasetEvaluate(collection_id=self.collection_id, query=query)
+
+    # TODO(Szabolcs, 11/2026): Add validate_annotations to video frame datasets.
+    def validate_annotations(
+        self, annotation_source: str, query: DatasetQuery | None = None
+    ) -> ValidationReport:
+        """Check the dataset's object-detection annotations for integrity problems.
+
+        Args:
+            annotation_source: Name of the annotation source to check.
+            query: The dataset query to check. If None, the default query
+                ``self.query()`` is used.
+
+        Returns:
+            A report of the flagged annotations.
+
+        Raises:
+            ValueError: If the annotation source does not exist, if it has annotations other than
+                object-detection boxes, or if ``query`` belongs to another dataset.
+            NotImplementedError: If the Python client uses a remote transport.
+        """
+        if query is None:
+            query = self.query()
+        if query.dataset.collection_id != self.collection_id:
+            raise ValueError("The query belongs to another dataset.")
+        return run_validation.validate_object_detection(
+            session=db_manager.persistent_session(),
+            collection_id=self.collection_id,
+            annotation_source=annotation_source,
+            sample_ids=list(query.iter_sample_ids()),
+        )
 
 
 def _postprocess_created_images(

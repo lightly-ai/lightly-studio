@@ -81,19 +81,22 @@ describe('useTags Hook', () => {
         expect(get(tags)).toEqual([]);
     });
 
-    it('should handle error state', async () => {
+    it('recovers from an error when tags load on retry', async () => {
         const testError = new Error('Test error');
 
         // Mock error state
         vi.spyOn(lightly_studio_local, 'readTags').mockRejectedValueOnce(testError);
 
-        const { error, tags } = useTags({ collection_id: 'error-collection' });
+        const { error, tags, loadTags } = useTags({ collection_id: 'error-collection' });
 
         expect(get(tags)).toEqual([]);
 
         await waitFor(() => {
             expect(get(error)).toEqual(testError);
         });
+        await loadTags();
+        expect(get(error)).toBeNull();
+        expect(get(tags)).toEqual(mockTags);
     });
 
     it('loads the tags of all pages', async () => {
@@ -239,6 +242,17 @@ describe('useTags Hook', () => {
         setTagsSelected(['2', '3']);
 
         expect(get(tagsSelected)).toEqual(new Set(['2', '3']));
+    });
+
+    it('filters to one tag without tracking individual toggles for a shortcut', () => {
+        const { tagsSelected, setTagsSelected, filterToTag } = useTags({
+            collection_id: 'shortcut'
+        });
+        setTagsSelected(['1', '2']);
+        trackEvent.mockClear();
+        filterToTag('3');
+        expect(get(tagsSelected)).toEqual(new Set(['3']));
+        expect(trackEvent).not.toHaveBeenCalled();
     });
 
     it('fires grid_filter_toggled for each tag changed by setTagsSelected', async () => {

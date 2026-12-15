@@ -24,6 +24,7 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
 from lightly_studio.assisted_labeling.provider import ProviderError, ProviderUnavailableError
+from lightly_studio.core.file_outcome_report import AllInputFilesFailedError
 from lightly_studio.core.mcap.errors import McapAccessError
 from lightly_studio.embed.errors import QueryEmbedderError, RemoteEmbedderUnavailableError
 from lightly_studio.embed.remote.errors import RemoteEmbedderError
@@ -65,7 +66,7 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
 
         return JSONResponse(
             status_code=HTTP_STATUS_CONFLICT,
-            content={"error": _exc.statement or "Database constraint violated."},
+            content={"error": "Database constraint violated."},
         )
 
     @app.exception_handler(OperationalError)
@@ -77,7 +78,7 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
         )
         return JSONResponse(
             status_code=HTTP_STATUS_INTERNAL_SERVER_ERROR,
-            content={"error": _exc.statement or "Database operation failed."},
+            content={"error": "Database operation failed."},
         )
 
     @app.exception_handler(DataError)
@@ -89,7 +90,7 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
         )
         return JSONResponse(
             status_code=HTTP_STATUS_BAD_REQUEST,
-            content={"error": _exc.statement or "Invalid response."},
+            content={"error": "Invalid response."},
         )
 
     @app.exception_handler(ResponseValidationError)
@@ -224,6 +225,14 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
     @app.exception_handler(McapAccessError)
     async def _mcap_access_error_handler(_request: Request, _exc: McapAccessError) -> JSONResponse:
         """Handle an MCAP recording that cannot be read."""
+        _report_error(exc=_exc, status_code=HTTP_STATUS_BAD_REQUEST)
+        return JSONResponse(status_code=HTTP_STATUS_BAD_REQUEST, content={"error": str(_exc)})
+
+    @app.exception_handler(AllInputFilesFailedError)
+    async def _all_input_files_failed_error_handler(
+        _request: Request, _exc: AllInputFilesFailedError
+    ) -> JSONResponse:
+        """Handle a request in which each input file is missing or broken."""
         _report_error(exc=_exc, status_code=HTTP_STATUS_BAD_REQUEST)
         return JSONResponse(status_code=HTTP_STATUS_BAD_REQUEST, content={"error": str(_exc)})
 

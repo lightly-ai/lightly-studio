@@ -5,7 +5,6 @@ from __future__ import annotations
 from uuid import uuid4
 
 import pytest
-from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
 from lightly_studio.models.collection import SampleType
@@ -119,11 +118,13 @@ def test_create__duplicate_collection_id(db_session: Session) -> None:
         channel_id=3,
     )
 
-    with pytest.raises(IntegrityError):
+    with pytest.raises(
+        ValueError,
+        match=f"MCAP group component definition with collection_id '{collection_id}' already",
+    ):
         mcap_group_component_definition_resolver.create(
             session=db_session,
             collection_id=collection_id,
             mcap_data_type=McapDataType.POINT_CLOUD,
             channel_id=5,
         )
-    db_session.rollback()

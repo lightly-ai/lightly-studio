@@ -14,7 +14,8 @@
         triggerTabIndex,
         children
     }: {
-        content: string;
+        /** Plain text, or a snippet for content with markup. */
+        content: string | Snippet;
         position?: 'top' | 'bottom' | 'left' | 'right';
         class?: string;
         triggerClass?: string;
@@ -137,7 +138,11 @@
             role="tooltip"
             id="tooltip"
         >
-            {content}
+            {#if typeof content === 'string'}
+                {content}
+            {:else}
+                {@render content()}
+            {/if}
         </div>
     {/if}
 </div>

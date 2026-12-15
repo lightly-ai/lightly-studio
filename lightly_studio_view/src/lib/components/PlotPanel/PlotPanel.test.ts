@@ -67,14 +67,30 @@ vi.stubGlobal('ResizeObserver', ResizeObserverMock);
 const IMAGES_ROUTE = '/datasets/[dataset_id]/[collection_type]/[collection_id]/images';
 const VIDEOS_ROUTE = '/datasets/[dataset_id]/[collection_type]/[collection_id]/videos';
 const ANNOTATIONS_ROUTE = '/datasets/[dataset_id]/[collection_type]/[collection_id]/annotations';
-// Route is read per-render, so tests set `routeState.id` before rendering to pick a grid type.
+const SEQUENCES_ROUTE = '/datasets/[dataset_id]/[collection_type]/[collection_id]/mcap-sequences';
+// Route and params are read per-render, so tests set them before rendering to pick a grid type.
 const routeState = vi.hoisted(() => ({ id: '' }));
+const paramsState = vi.hoisted(() => ({
+    dataset_id: 'test-dataset-id',
+    collection_type: 'image',
+    collection_id: 'test-collection-id'
+}));
 
 vi.mock('$app/state', () => ({
     page: {
-        params: { collection_id: 'test-collection-id' },
+        params: paramsState,
         route: routeState
     }
+}));
+
+const { mockOpenDetails, mockTrackEvent } = vi.hoisted(() => ({
+    mockOpenDetails: vi.fn(),
+    mockTrackEvent: vi.fn()
+}));
+vi.mock('$lib/utils/openDetails', () => ({ openDetails: mockOpenDetails }));
+vi.mock('$lib/hooks', async (importOriginal) => ({
+    ...((await importOriginal()) as object),
+    usePostHog: () => ({ trackEvent: mockTrackEvent })
 }));
 
 // Mock dependencies
@@ -279,6 +295,7 @@ describe('PlotPanel.svelte', () => {
         vi.resetAllMocks();
         vi.stubGlobal('ResizeObserver', ResizeObserverMock);
         routeState.id = IMAGES_ROUTE;
+        paramsState.collection_type = 'image';
         actualVideoFilters = null;
         setGate(DEFAULT_GATE_STATE);
         clearAnnotationPlotSelection('test-collection-id');
@@ -1081,6 +1098,100 @@ describe('PlotPanel.svelte', () => {
             expect(get(usePlotViewState('test-collection-id').viewport)).toBeNull();
         });
     });
+    describe('a click on a point', () => {
+        it.each([
+            { route: IMAGES_ROUTE, collectionType: 'image', itemType: 'image' },
+            { route: VIDEOS_ROUTE, collectionType: 'video', itemType: 'video' },
+            { route: ANNOTATIONS_ROUTE, collectionType: 'image', itemType: 'annotation' },
+            { route: SEQUENCES_ROUTE, collectionType: 'point_cloud', itemType: 'sequence' }
+        ])('opens the $itemType details', async ({ route, collectionType, itemType }) => {
+            routeState.id = route;
+            paramsState.collection_type = collectionType;
+            vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+                () => new DOMRect(0, 0, PLOT_SIZE_PX, PLOT_SIZE_PX)
+            );
+            const point = new Float32Array([0]);
+            plotDataStore.set({ x: point, y: point, category: new Uint8Array([0]) });
+            render(PlotPanel, { props: { collectionId: 'test-collection-id' } });
+            const plot = await screen.findByTestId('plot-viewport');
+
+            plot.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+            await fireEvent.click(screen.getByRole('button', { name: 'Open point' }));
+
+            expect(mockOpenDetails).toHaveBeenCalledExactlyOnceWith(itemType, {
+                datasetId: 'test-dataset-id',
+                collectionType,
+                collectionId: 'test-collection-id',
+                itemId: 'sample-1'
+            });
+            expect(mockTrackEvent).toHaveBeenCalledExactlyOnceWith('embedding_point_opened', {
+                collection_id: 'test-collection-id',
+                item_type: itemType
+            });
+        });
+
+        it('keeps the plot filter', async () => {
+            vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+                () => new DOMRect(0, 0, PLOT_SIZE_PX, PLOT_SIZE_PX)
+            );
+            const point = new Float32Array([0]);
+            plotDataStore.set({ x: point, y: point, category: new Uint8Array([0]) });
+            mockSetPlotSelectionCount.mockImplementation((_collectionId: string, count: number) =>
+                plotSelectionCountStore.set(count)
+            );
+            mockClearPlotSelectionCount.mockImplementation(() => plotSelectionCountStore.set(0));
+            plotSelectionCountStore.set(3);
+            render(PlotPanel, { props: { collectionId: 'test-collection-id' } });
+            const plot = await screen.findByTestId('plot-viewport');
+            expect(await screen.findByTestId('plot-selection-chip')).toHaveTextContent(
+                /^3 images$/
+            );
+
+            plot.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+            await fireEvent.click(screen.getByRole('button', { name: 'Open point' }));
+
+            expect(mockOpenDetails).toHaveBeenCalledOnce();
+            expect(screen.getByTestId('plot-selection-chip')).toHaveTextContent(/^3 images$/);
+        });
+
+        it('does not open a grey point', async () => {
+            vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+                () => new DOMRect(0, 0, PLOT_SIZE_PX, PLOT_SIZE_PX)
+            );
+            const point = new Float32Array([0]);
+            plotDataStore.set({ x: point, y: point, category: new Uint8Array([0]) });
+            render(PlotPanel, { props: { collectionId: 'test-collection-id' } });
+            const plot = await screen.findByTestId('plot-viewport');
+
+            plot.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+            await fireEvent.click(screen.getByRole('button', { name: 'Open grey point' }));
+
+            expect(mockOpenDetails).not.toHaveBeenCalled();
+            expect(mockTrackEvent).not.toHaveBeenCalled();
+        });
+
+        it('does not open a point while new points load', async () => {
+            vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+                () => new DOMRect(0, 0, PLOT_SIZE_PX, PLOT_SIZE_PX)
+            );
+            const point = new Float32Array([0]);
+            plotDataStore.set({ x: point, y: point, category: new Uint8Array([0]) });
+            vi.mocked(useEmbeddings).mockReturnValue({
+                isLoading: false,
+                isPlaceholderData: true,
+                data: { columns: {}, legend: new Map() }
+            } as unknown as ReturnType<typeof useEmbeddings>);
+            render(PlotPanel, { props: { collectionId: 'test-collection-id' } });
+            const plot = await screen.findByTestId('plot-viewport');
+
+            plot.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+            await fireEvent.click(screen.getByRole('button', { name: 'Open point' }));
+
+            expect(mockOpenDetails).not.toHaveBeenCalled();
+            expect(mockTrackEvent).not.toHaveBeenCalled();
+        });
+    });
+
     describe('while embeddings load', () => {
         it('keeps the plot on screen while a filter change loads', async () => {
             vi.mocked(useEmbeddings).mockReturnValue({

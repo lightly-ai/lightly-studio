@@ -170,6 +170,7 @@ vi.mock('$lib/hooks/useImageFilters/useImageFilters', () => ({
         imageFilter: writable(null),
         filterParams: writable(null),
         imageQueryExpression: writable(null),
+        imageSortBy: writable(null),
         updateQueryExpr: vi.fn()
     }))
 }));
@@ -190,6 +191,10 @@ vi.mock('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilte
 }));
 // The panels also import these hooks through the barrel, so reuse their mocks from above.
 vi.mock('$lib/hooks', async () => ({
+    ...(await import('$lib/hooks/useSubmitCombinationSelection/buildSamplingRequest')),
+    ...(await import('$lib/hooks/useStrategyBuilder')),
+    ...(await import('$lib/hooks/useAnnotationLabels/useAnnotationLabels')),
+    ...(await import('$lib/hooks/useGlobalStorage')),
     ...(await import('$lib/hooks/useMetadataFilters/useMetadataFilters.js')),
     ...(await import('$lib/hooks/useVideoFilters/useVideoFilters')),
     ...(await import('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter')),
@@ -199,6 +204,7 @@ vi.mock('$lib/hooks', async () => ({
         selectedCount: writable(0),
         clearSelection: vi.fn()
     })),
+    useAnnotationCollections: vi.fn(() => ({ data: [] })),
     useImageAnnotationCounts: vi.fn(() => ({ data: undefined })),
     useMcapSequenceAnnotationCounts: vi.fn(() => ({ data: undefined })),
     useImageAnnotationCountsQueryKey: ['imageAnnotationCounts'],
@@ -214,6 +220,7 @@ vi.mock('$lib/hooks', async () => ({
     })),
     usePostHog: vi.fn(() => ({ trackEvent: vi.fn() })),
     useFeatureFlags: vi.fn(() => ({ featureFlags: writable([]), ready: Promise.resolve() })),
+    useInvalidateAnnotationGridQueries: () => vi.fn(),
     useTrackSampleInspected: vi.fn(),
     useSeedAnnotationSourceFilter: vi.fn(),
     setAnnotationClasses: vi.fn(),
@@ -228,6 +235,9 @@ vi.mock('$lib/hooks', async () => ({
     useMetadataDistributionsBySampleTags: vi.fn(() => ({ data: undefined })),
     useTags: vi.fn(() => ({
         tags: writable([{ tag_id: 'tag-a', name: 'Reviewed' }]),
+        isLoading: writable(false),
+        error: writable(null),
+        loadTags: vi.fn(),
         tagsSelected: writable(new Set())
     })),
     useOnboarding: vi.fn(() => ({
@@ -729,6 +739,14 @@ describe('right panel – main content stability', () => {
 
         expect(screen.getByTestId('layout-test-child')).toBeInTheDocument();
         expect(screen.queryByTestId('pane-group-layout')).not.toBeInTheDocument();
+    });
+
+    it('opens the sampling wizard alongside the image grid', async () => {
+        setPageRoute(APP_ROUTES.images);
+        mockActivePanel.set('sampling');
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        expect(await screen.findByRole('region', { name: 'Sampling wizard' })).toBeInTheDocument();
+        expect(screen.getByTestId('layout-test-child')).toBeInTheDocument();
     });
 
     it('child content is still present after opening an evaluationRuns panel', async () => {
