@@ -161,7 +161,7 @@ describe('DetailsHeader', () => {
         );
     });
 
-    it('shows only the breadcrumb and extra actions when compact, keeping the edit shortcut', async () => {
+    it('shows only the breadcrumb and extra actions when compact, keeping the edit shortcut and the file status mounted', async () => {
         mocks.workflow = {
             active: true,
             canEdit: true,
@@ -178,7 +178,7 @@ describe('DetailsHeader', () => {
         expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
         expect(screen.getByTestId('breadcrumb-edit-button')).not.toBeVisible();
         expect(screen.queryByTestId('side-panel-toggle')).not.toBeInTheDocument();
-        expect(screen.queryByTestId('workflow-file-status')).not.toBeInTheDocument();
+        expect(screen.getByTestId('workflow-file-status')).not.toBeVisible();
         expect(screen.queryByTestId('workflow-file-actions')).not.toBeInTheDocument();
 
         await fireEvent.keyDown(window, { key: 'e' });

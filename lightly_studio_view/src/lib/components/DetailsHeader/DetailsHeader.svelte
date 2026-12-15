@@ -40,8 +40,11 @@
 <div class="flex w-full items-center justify-between">
     <div class="flex items-center gap-4">
         {@render breadcrumb()}
-        {#if workflow?.file}
-            <WorkflowFileStatus file={workflow.file} />
+        {#if context?.file}
+            <!-- Stays mounted when compact, so what other builds add after it keeps running. -->
+            <div class={compact ? 'hidden' : 'contents'} hidden={compact}>
+                <WorkflowFileStatus file={context.file} />
+            </div>
         {/if}
     </div>
     <div class="flex items-center gap-1">
