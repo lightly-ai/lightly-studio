@@ -219,11 +219,11 @@ every annotation the stroke changed, as it was just before.
   target is cleared, or before a created annotation is deleted. The callback waits for its requests.
 - Undo is last in, first out, so the masks are exactly as the stroke left them. Restoring them is
   exact, overlaps included.
-- Undo of an erase that deleted the annotation re-creates it, and so does undo for a trimmed
-  annotation that the store knows is gone, as today. Entries follow new IDs, placeholders
-  included.
-- If the server answers that an annotation is missing, undo takes the failure path (section 6)
-  instead of re-creating it, as a stroke does. Today undo re-creates it.
+- Undo re-creates an annotation only when the entry's own stroke deleted it (an erase) and it
+  has no current mask. After a failed erase, the reload brings the annotation back, so undo
+  updates it instead. Entries follow new IDs, placeholders included.
+- Any other annotation that is gone, for example one deleted in another tab, makes the undo's
+  update fail (section 6). Today undo re-creates a trimmed annotation that is gone.
 - **Redo** of an erase that deleted the annotation deletes it again, as today.
 - Undo ignores locks, as today.
 
