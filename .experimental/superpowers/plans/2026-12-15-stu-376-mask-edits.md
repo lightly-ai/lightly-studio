@@ -24,7 +24,7 @@ Nine stacked PRs. Each branch is based on the one above it.
 | 6 | `michal-stu-376-6-mask-edit-store-panel` | 6.1–6.3 | Context, panel wiring, navigation guard, forget on delete and move, busy | ~130 |
 | 7 | `michal-stu-376-7-brush-slic-store` | 7.1–7.4 | Brush and SLIC go through the store; old brush paths removed | ~180 |
 | 8 | `michal-stu-376-8-eraser-store` | 8.1 | Eraser goes through the store; old eraser path removed; changelog | ~80 |
-| 9 | `michal-stu-376-9-mask-edits-view` | 9.1 | The image view draws the current masks | ~90 |
+| 9 | `michal-stu-376-9-mask-edits-view` | 9.1 | The image view and the cards show the current masks | ~90 |
 
 PR 1 is the current branch. Commit only the spec and the plan there: the working tree also has unrelated toolbar changes (`BreadcrumbHeaderActions`, `SampleDetailsImageContainer`, `SampleDetailsToolbar`, `Toolbar`, `EditAnnotationsToolbar/`) that must not be staged.
 
@@ -759,12 +759,12 @@ it('sends nothing when it unmounts mid-stroke', ...);
 
 ## PR 9: The view draws the current masks
 
-### Task 9.1: `applyMaskEdits`
+### Task 9.1: `applyMaskEdits` in the panel
 
 **Files:**
-- Create: `lightly_studio_view/src/lib/components/SampleDetails/SampleDetailsImageContainer/applyMaskEdits.ts`, `SampleDetails/PendingMasks/PendingMasks.svelte`
-- Modify: `SampleDetailsImageContainer.svelte`
-- Test: `.../SampleDetailsImageContainer/applyMaskEdits.test.ts`, `SampleDetails/PendingMasks/PendingMasks.test.ts`
+- Create: `lightly_studio_view/src/lib/components/SampleDetails/applyMaskEdits/applyMaskEdits.ts`, `SampleDetails/PendingMasks/PendingMasks.svelte`
+- Modify: `SampleDetailsPanel.svelte`, `SampleDetailsImageContainer.svelte`
+- Test: `.../applyMaskEdits/applyMaskEdits.test.ts`, `SampleDetails/PendingMasks/PendingMasks.test.ts`, `SampleDetails/SampleDetailsPanel.test.ts`
 
 **Interfaces:**
 - Produces:
@@ -784,12 +784,15 @@ it('shows the edited mask and its bounding box instead of the cached one', ...);
 it('hides an annotation the store deleted', ...);
 it('lists an annotation the store created until the cache has it', ...);
 it('returns the same objects when there are no edits', ...); // keeps reuseUnchangedAnnotations working
+// SampleDetailsPanel.test.ts
+it('hands the edited annotations to the image view and the cards', ...);
+it('moves an annotation with its current mask', ...); // a stroke still queued is in the copy
 // PendingMasks.test.ts
 it('draws each pending mask in the color of its class', ...);
 it('hides the pending mask being drawn, and all of them when annotations are hidden', ...); // annotationLabelContext.isDrawing + annotationId; $isHidden
 ```
 
-- [ ] **Step 2–4:** fail, implement, pass. The container applies `applyMaskEdits` after `applyEditedPolygons`, so the tools' hidden-while-drawing rule and the card read the same list. Write the edited mask where `getBoundingBox` and `SampleDetailsAnnotation` read it. `PendingMasks` draws each pending mask with `SampleAnnotationSegmentationRLE` in its class color, as `SampleDetailsAnnotation` picks it; it can't be selected and isn't in the side panel. It follows the rules of the cached masks: it hides the annotation being drawn (`annotationLabelContext.isDrawing` and `annotationId`, as the container's loop does), so a tool's preview isn't drawn on top of it, and it hides all masks while `$isHidden`.
+- [ ] **Step 2–4:** fail, implement, pass. The panel applies `applyMaskEdits` to `sample.annotations` once and hands the result to the image container and the side panel, so the image view, the cards and a move read the current masks. The store still gets the cached list in `setCachedAnnotations` (Task 6.1). The container applies `applyEditedPolygons` on top, as today, and lists the pending masks from its list and the store's `edits`. Write the edited mask where `getBoundingBox` and `SampleDetailsAnnotation` read it. `PendingMasks` draws each pending mask with `SampleAnnotationSegmentationRLE` in its class color, as `SampleDetailsAnnotation` picks it; it can't be selected and isn't in the side panel. It follows the rules of the cached masks: it hides the annotation being drawn (`annotationLabelContext.isDrawing` and `annotationId`, as the container's loop does), so a tool's preview isn't drawn on top of it, and it hides all masks while `$isHidden`.
 - [ ] **Step 5: Commit** — `fix: show mask strokes before their save`
 
 ---

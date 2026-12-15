@@ -132,8 +132,8 @@ The store keeps:
 `masks` outlives the requests: it stays until the cache has caught up (section 5).
 
 The **current mask** of an annotation is its pixel mask in `masks`, or its _cached mask_ decoded
-if `masks` doesn't have it. Tools, trimming, locks and the image view all read the current mask,
-never the cache directly. So a stroke shows at once, and a stale reload can't bring an old mask
+if `masks` doesn't have it. Tools, trimming, locks, the image view and the annotation cards all
+read the current mask, never the cache directly; a move copies it. So a stroke shows at once, and a stale reload can't bring an old mask
 back.
 
 A navigation waits until the request queue is empty before it shows the next page (section 8),
