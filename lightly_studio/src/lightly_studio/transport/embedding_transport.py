@@ -13,7 +13,7 @@ from lightly_studio.models.sample_query import SampleQueryRequest
 
 
 class EmbeddingTransport(Protocol):
-    """Stores the embeddings of samples."""
+    """Stores the embeddings of samples and the remote embedding servers of a dataset."""
 
     def add(
         self,
@@ -85,4 +85,21 @@ class EmbeddingTransport(Protocol):
         Only the local transport supports it. It is for the samples of a query that `get`
         cannot send, for example a query with `filter_by_sample_ids`. The result and errors are
         as in `get`.
+        """
+
+    def register_remote_embedder(self, dataset_id: UUID, url: str, api_key: str | None) -> None:
+        """Store a remote embedding server for the embedding space that it produces.
+
+        The process that owns the database calls the server, because it embeds the search
+        queries later. Both modes raise `RemoteEmbedderError` with the reason of a failure.
+
+        Args:
+            dataset_id: The dataset whose embedding space the server produces.
+            url: The base URL of the embedding server.
+            api_key: The bearer token of the server, or None if the server needs none.
+
+        Raises:
+            RemoteEmbedderError: If the server cannot be reached or used, or produces an
+                embedding space that the dataset does not hold with the same dimension.
+                Nothing is stored then.
         """
