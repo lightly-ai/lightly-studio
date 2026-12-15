@@ -123,12 +123,18 @@ export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
         }
     };
 
-    const addBox = (box: NormalizedBox) => {
+    // The results came from the previous boxes, so each box change drops them.
+    const setBoxes = (nextBoxes: NormalizedBox[]) => {
         if (isSaving) return;
-        // The results stay until the next search replaces them.
-        cancelSearch();
-        boxes = [...boxes, box];
+        dropPredictions();
+        boxes = nextBoxes;
     };
+
+    const addBox = (box: NormalizedBox) => setBoxes([...boxes, box]);
+
+    const removeBox = (box: NormalizedBox) => setBoxes(boxes.filter((other) => other !== box));
+
+    const clearBoxes = () => setBoxes([]);
 
     const filterOutPrediction = (preview: AnnotationPreview) => {
         predictions = predictions.filter((prediction) => prediction !== preview);
@@ -194,6 +200,8 @@ export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
         },
         generate,
         addBox,
+        removeBox,
+        clearBoxes,
         removePrediction,
         clear,
         save
