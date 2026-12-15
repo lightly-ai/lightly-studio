@@ -42,7 +42,8 @@ class _SupportedSampleTypes:
 
 
 _EXPORT_SAMPLE_TYPES = _SupportedSampleTypes(
-    sample_types=frozenset({SampleType.IMAGE, SampleType.VIDEO}), names="image and video"
+    sample_types=frozenset({SampleType.IMAGE, SampleType.VIDEO, SampleType.VIDEO_FRAME}),
+    names="image, video and video frame",
 )
 _ITER_SAMPLE_TYPES = _SupportedSampleTypes(
     sample_types=frozenset({SampleType.IMAGE, SampleType.GROUP}), names="image and group"

@@ -12,9 +12,15 @@ from sqlmodel import select
 from lightly_studio.analytics import tracking
 from lightly_studio.core.dataset_query import ImageSampleField, OrderByField
 from lightly_studio.core.image.image_dataset import ImageDataset
-from lightly_studio.core.image.transport_image_dataset_export import TransportImageDatasetExport
+from lightly_studio.core.transport_dataset_export import (
+    TransportImageDatasetExport,
+    TransportVideoFrameDatasetExport,
+)
+from lightly_studio.core.video.video_dataset import VideoDataset
 from lightly_studio.database import db_manager
+from lightly_studio.export.dataset_export import DatasetExport
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
+from lightly_studio.export.video_frame_dataset_export import VideoFrameDatasetExport
 from lightly_studio.models.export_format import ExportFormat
 from lightly_studio.models.export_task import ExportTask
 from lightly_studio.models.query_expr import (
@@ -154,27 +160,27 @@ class TestTransportImageDatasetExport:
         [
             (
                 lambda export, path: export.to_coco_object_detections(output_json=path),
-                "to_coco_object_detections",
+                (DatasetExport, "to_coco_object_detections"),
             ),
             (
                 lambda export, path: export.to_yolo_object_detections(output_folder=path),
-                "to_yolo_object_detections",
+                (DatasetExport, "to_yolo_object_detections"),
             ),
             (
                 lambda export, path: export.to_coco_instance_segmentation(output_json=path),
-                "to_coco_instance_segmentation",
+                (DatasetExport, "to_coco_instance_segmentation"),
             ),
             (
                 lambda export, path: export.to_yolo_instance_segmentation(output_folder=path),
-                "to_yolo_instance_segmentation",
+                (DatasetExport, "to_yolo_instance_segmentation"),
             ),
             (
                 lambda export, path: export.to_pascalvoc_segmentation_mask(output_folder=path),
-                "to_pascalvoc_segmentation_mask",
+                (DatasetExport, "to_pascalvoc_segmentation_mask"),
             ),
             (
                 lambda export, path: export.to_csv_classifications(output_csv=path),
-                "to_csv_classifications",
+                (ImageDatasetExport, "to_csv_classifications"),
             ),
         ],
     )
@@ -183,11 +189,11 @@ class TestTransportImageDatasetExport:
         mocker: MockerFixture,
         tmp_path: Path,
         export_samples: Callable[[TransportImageDatasetExport, Path], None],
-        local_export_method: str,
+        local_export_method: tuple[type[DatasetExport], str],
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         query = dataset.query().filter_by_sample_ids(select(SampleTable.sample_id))
-        export_locally = mocker.patch.object(ImageDatasetExport, local_export_method)
+        export_locally = mocker.patch.object(*local_export_method)
         transport_export = mocker.spy(LocalExportTransport, "export")
 
         export_samples(
@@ -247,3 +253,38 @@ class TestTransportImageDatasetExport:
         assert coco == json.loads((tmp_path / "sql.json").read_text())
         assert [image["file_name"] for image in coco["images"]] == ["/a.png"]
         transport_export.assert_called_once()
+
+
+@pytest.mark.usefixtures("patch_collection")
+class TestTransportVideoFrameDatasetExport:
+    def test_to_pascalvoc_segmentation_mask(self, mocker: MockerFixture, tmp_path: Path) -> None:
+        frames = VideoDataset.create(name="test_dataset").frames()
+        transport = mocker.patch.object(active_transport, "get_transport").return_value
+
+        TransportVideoFrameDatasetExport(
+            dataset_id=frames.dataset_id, query=frames.query()[:2]
+        ).to_pascalvoc_segmentation_mask(output_folder=tmp_path)
+
+        transport.export.export.assert_called_once_with(
+            collection_id=frames.collection_id,
+            request=SampleQueryRequest(),
+            limit=2,
+            task=ExportTask(
+                export_format=ExportFormat.PASCAL_VOC,
+                output_path=tmp_path,
+                annotation_collection_id=None,
+            ),
+        )
+
+    @pytest.mark.filterwarnings("ignore:filter_by_sample_ids is deprecated:DeprecationWarning")
+    def test_to_pascalvoc_segmentation_mask__unsupported_query(
+        self, mocker: MockerFixture, tmp_path: Path
+    ) -> None:
+        frames = VideoDataset.create(name="test_dataset").frames()
+        query = frames.query().filter_by_sample_ids(select(SampleTable.sample_id))
+        export_locally = mocker.patch.object(DatasetExport, "to_pascalvoc_segmentation_mask")
+        export = TransportVideoFrameDatasetExport(dataset_id=frames.dataset_id, query=query)
+
+        export.to_pascalvoc_segmentation_mask(output_folder=tmp_path)
+
+        assert isinstance(export_locally.call_args.args[0], VideoFrameDatasetExport)

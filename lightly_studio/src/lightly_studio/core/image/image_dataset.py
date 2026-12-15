@@ -34,7 +34,7 @@ from lightly_studio.core.image import add_annotations, add_images
 from lightly_studio.core.image.add_images import BrokenImageCollector
 from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.image.transport_image_dataset_evaluate import TransportImageDatasetEvaluate
-from lightly_studio.core.image.transport_image_dataset_export import TransportImageDatasetExport
+from lightly_studio.core.transport_dataset_export import TransportImageDatasetExport
 from lightly_studio.database import db_manager
 from lightly_studio.dataset import fsspec_lister
 from lightly_studio.embed import embed_samples

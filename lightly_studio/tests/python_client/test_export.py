@@ -11,12 +11,14 @@ import pytest
 from lightly_studio import ImageDataset, VideoDataset
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
 from lightly_studio.core.dataset_query.order_by import OrderByField
+from lightly_studio.core.dataset_query.video_frame_sample_field import VideoFrameSampleField
 from lightly_studio.core.dataset_query.video_sample_field import VideoSampleField
 from lightly_studio.database import db_manager
 from lightly_studio.export.video_dataset_export import VideoDatasetExport
+from lightly_studio.export.video_frame_dataset_export import VideoFrameDatasetExport
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from tests.helpers_resolvers import create_annotation, create_annotation_label, create_image
-from tests.resolvers.video.helpers import VideoStub, create_video
+from tests.resolvers.video.helpers import VideoStub, create_video, create_video_with_frames
 
 
 @pytest.mark.usefixtures("patch_collection")
@@ -89,3 +91,36 @@ def test_export__video(connect_transport: Callable[[], None], tmp_path: Path) ->
     csv_rows = (tmp_path / "export.csv").read_text().splitlines()
     assert csv_rows == (tmp_path / "sql.csv").read_text().splitlines()
     assert [row.split(",")[0] for row in csv_rows] == ["file_path_abs", "/b.mp4"]
+
+
+@pytest.mark.usefixtures("patch_collection")
+@pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+def test_export__video_frames(connect_transport: Callable[[], None], tmp_path: Path) -> None:
+    session = db_manager.persistent_session()
+    dataset = VideoDataset.create(name="my_videos")
+    video = create_video_with_frames(
+        session=session,
+        collection_id=dataset.collection_id,
+        video=VideoStub(path="/a.mp4", width=100, height=100, duration_s=3.0, fps=1.0),
+    )
+    cat = create_annotation_label(session=session, root_collection_id=dataset.collection_id)
+    create_annotation(
+        session=session,
+        collection_id=video.video_frames_collection_id,
+        sample_id=video.frame_sample_ids[2],
+        annotation_label_id=cat.annotation_label_id,
+        annotation_data={"x": 10, "y": 20, "width": 30, "height": 40},
+    )
+    query = dataset.frames().match(VideoFrameSampleField.frame_number >= 2)
+    VideoFrameDatasetExport(
+        session=session, dataset_id=dataset.dataset_id, samples=query
+    ).to_coco_object_detections(output_json=tmp_path / "sql.json")
+    connect_transport()
+
+    VideoDataset.load(name="my_videos").frames().export(query).to_coco_object_detections(
+        output_json=tmp_path / "coco.json"
+    )
+
+    coco = json.loads((tmp_path / "coco.json").read_text())
+    assert coco == json.loads((tmp_path / "sql.json").read_text())
+    assert [annotation["bbox"] for annotation in coco["annotations"]] == [[10.0, 20.0, 30.0, 40.0]]

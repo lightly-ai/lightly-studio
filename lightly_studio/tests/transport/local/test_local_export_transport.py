@@ -307,7 +307,10 @@ class TestLocalExportTransport:
                 annotation_label_id=cat.annotation_label_id,
             )
         frames = dataset.frames()
-        export_locally(frames.export(), tmp_path / "expected")
+        sql_export = VideoFrameDatasetExport(
+            session=session, dataset_id=dataset.dataset_id, samples=frames
+        )
+        export_locally(sql_export, tmp_path / "expected")
 
         LocalExportTransport().export(
             collection_id=frames.collection_id,
