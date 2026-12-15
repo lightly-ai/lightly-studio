@@ -8,20 +8,26 @@ drawing.
 PR #3899 fixed the two triggers found in STU-257. Both came from flaws in the design, and the next
 trigger will lose data again unless we fix the flaws.
 
+In this doc an **annotation** is a segmentation annotation, and its **mask** is its pixels. A mask
+takes one of two forms:
+
+- **RLE:** run lengths, as the server and the query cache keep it.
+- **Pixel mask:** one byte per pixel, decoded from the RLE. Tools and trimming work on it.
+
 A mask exists in three copies. The rest of this doc writes these terms in italics:
 
-- **Stored mask:** in the database. Each save overwrites it whole.
+- **Stored mask:** the RLE in the database. Each save overwrites it whole.
 - **Cached mask:** the RLE in the query cache, which one TanStack query fills with the sample's
   annotations. After a save, the code invalidates the query, and a reload replaces the cached
   mask. Window focus and reconnect also reload it.
-- **Tool copy:** the _cached mask_, decoded by the brush. It is decoded again on each reload and
-  lost when the tool unmounts. The eraser and SLIC keep their own.
+- **Tool copy:** the _cached mask_, decoded by the brush into a pixel mask. It is decoded again on
+  each reload and lost when the tool unmounts. The eraser and SLIC keep their own.
 
 Today a brush stroke works like this:
 
 1. On pointer down, the brush draws its _tool copy_ on a canvas and paints the stroke on top.
-2. On pointer up, it saves the other masks with the overlap cut out, then the whole canvas as the
-   new mask. The canvas also becomes the new _tool copy_.
+2. On pointer up, it saves the other annotations with the overlap cut out of their masks, then the
+   whole canvas as the new mask. The canvas also becomes the new _tool copy_.
 3. After the save, it adds an undo entry with the _cached masks_, and reloads.
 
 The three copies match only when nothing is in flight. Three gaps let them drift apart:
@@ -43,17 +49,17 @@ Races through these gaps:
    and a later erase can reach the server in reverse order. A late reload can also replace a newer
    _tool copy_: stroke 1's reload arrives after stroke 2 ends but before it is saved; stroke 3
    starts from stroke 1's mask, and its save drops stroke 2 (STU-261).
-3. **A quick second stroke creates a second mask** (stroke to stroke), because the first stroke's
-   create hasn't returned and nothing is selected yet (STU-261).
+3. **A quick second stroke creates a second annotation** (stroke to stroke), because the first
+   stroke's create hasn't returned and nothing is selected yet (STU-261).
 4. **Undo stores the _cached masks_** (save to reload). If the cache was stale, undoing
    stroke 2 also removes stroke 1. The entry is added after the save, so quick strokes can add
    their entries out of order.
 
 Failures part-way, whatever the timing:
 
-5. **The other masks are trimmed before the stroke is saved.** If the save fails, the trimmed
-   pixels are gone from every mask.
-6. **Undo has the same order.** It restores the target before the trimmed masks, so a failure
+5. **The other annotations are trimmed before the stroke is saved.** If the save fails, the
+   trimmed pixels are in no annotation.
+6. **Undo has the same order.** It restores the target before the trimmed annotations, so a failure
    part-way loses pixels. Also, the brush and the eraser add the undo entry even when the save
    failed.
 
@@ -62,7 +68,7 @@ Failures part-way, whatever the timing:
 - One place in the browser owns the masks that mask edits build on. Tools only make strokes.
 - A stroke can't change pixels it doesn't cover, whatever the order of saves, reloads and
   unmounts in this tab.
-- A quick second stroke edits the mask the first one created.
+- A quick second stroke edits the annotation the first one created.
 - A failed save leaves an overlap, never a lost pixel.
 - Undo puts back exactly what the stroke changed.
 
@@ -71,22 +77,23 @@ Failures part-way, whatever the timing:
 ## Non-goals
 
 - **Several tabs or users.** Each still overwrites whole masks, as today. See Follow-ups.
-- **Atomic saves.** A request that saves several masks commits once per mask, and DuckDB can't do
-  better. The save order below keeps a partial save safe instead.
+- **Atomic saves.** The server commits each annotation on its own, even within one request, and
+  DuckDB can't do better. The save order below keeps a partial save safe instead.
 - **The shared `isDrawing` flag** (STU-371). #3899 fixed its known triggers; a stroke controller
   can replace it later.
 - **Card actions** (delete, class change, move to another source) keep bypassing the queue and
-  don't wait for it. Delete and move only tell the queue to forget the mask (section 5).
+  don't wait for it. Delete and move only tell the queue to forget the annotation (section 5).
 - **Navigation that waits for saves.** Today it waits only for a stroke in progress, and saves
   finish in the background. That stays.
-- **New redo.** Today only an erase that deletes the mask can be redone. That stays.
+- **New redo.** Today only an erase that deletes the annotation can be redone. That stays.
 - **Boxes, polygons and cuboids.**
 - **A change in what the user sees,** apart from the fixed bugs.
 
 ## Anti-goals
 
 - **Waiting between strokes.** The next stroke starts while the last one saves.
-- **Losing exclusive masks.** Painting over another mask still removes those pixels from it.
+- **Losing exclusive masks.** Painting over another annotation still removes those pixels from its
+  mask.
 
 ## Constraints
 
@@ -118,12 +125,19 @@ unmounting tools doesn't touch it.
 
 The queue keeps:
 
-- **`masks`:** its own decoded copy of each mask it has edited, and which masks it deleted.
-- **The requests** not yet sent, in order. It sends one at a time.
+- **`masks`:** its own pixel mask of each annotation it has edited, and which annotations it
+  deleted.
+- **The requests** not yet finished, in order, the one in flight first. Each request is one server
+  call on one annotation: a create, an update or a delete. A create or an update carries the
+  annotation's whole mask as RLE, because the server only overwrites whole masks. The queue sends
+  one request at a time and removes it when its response arrives.
 
-The **current mask** of an annotation is the one in `masks`, or in the query cache if `masks`
-doesn't have it. Tools, trimming, locks and the image view all read the current mask, never the
-cache directly. So a stroke shows at once, and a stale reload can't bring an old mask back.
+`masks` outlives the requests: it stays until the cache has caught up (section 5).
+
+The **current mask** of an annotation is its pixel mask in `masks`, or its _cached mask_ decoded
+if `masks` doesn't have it. Tools, trimming, locks and the image view all read the current mask,
+never the cache directly. So a stroke shows at once, and a stale reload can't bring an old mask
+back.
 
 When the user moves to another sample, the old queue keeps sending its requests, but its results
 change nothing on screen. The panel keeps it until it is back on the cache (section 5) and reuses
@@ -132,63 +146,68 @@ it if the user returns. Two queues for one sample would overwrite each other's s
 ### 2. A stroke
 
 Tools hand the queue only the stroke: the pixels it covers and whether it adds or removes. The
+stroke itself is never sent: the queue turns it into whole masks. The
 brush and the eraser paint the stroke on an empty canvas instead of on top of the mask. SLIC hands
 the pixels of the superpixels it touched.
 
 When a stroke ends, the queue, in one synchronous step:
 
 1. Computes the new masks from the current masks, with today's rules:
-   - **Add** (brush, SLIC): drop the pixels a locked mask holds, set the rest in the target and
-     clear them in the other unlocked masks. The annotation details page never trims.
+   - **Add** (brush, SLIC): drop the pixels a locked annotation holds, set the rest in the target
+     and clear them in the other unlocked annotations. The annotation details page never trims.
    - **Remove** (eraser, SLIC): clear the pixels in the target. The eraser ignores locks; SLIC
-     respects them. SLIC picks add or remove from the current mask under the first superpixel.
+     respects them. SLIC picks add or remove from the target's current mask under the first
+     superpixel.
 2. Writes the results into `masks`, so the next stroke and the screen see them at once.
-3. Queues whole-mask requests in the **safe order**: masks that gain pixels, then masks that only
+3. Queues one request for each annotation it changed, with its whole mask encoded to RLE at this
+   moment. They go in the **safe order**: annotations that gain pixels, then annotations that only
    lose pixels, then deletes. A failure part-way leaves an overlap, not a lost pixel. For a stroke
-   this means the target before the trimmed masks; today the order is reversed.
+   this means the target before the trimmed annotations; today the order is reversed.
 4. Adds the undo entry (section 4).
 
 Outcomes stay as today, with one small change:
 
-- A brush or SLIC stroke on a locked mask does nothing.
-- A first stroke that locked masks cover entirely shows "Invalid segmentation mask" and queues
-  nothing. The same stroke on an existing mask also queues nothing; today it saves the unchanged
-  mask *(my call: the change can't be seen)*.
-- An eraser stroke that empties the mask deletes it: the queue marks it deleted, deselects it and
-  queues the delete. On the annotation details page it then goes to the next annotation.
+- A brush or SLIC stroke on a locked annotation does nothing.
+- A first stroke that locked annotations cover entirely shows "Invalid segmentation mask" and
+  queues nothing. The same stroke on an existing annotation also queues nothing; today it saves
+  the unchanged mask *(my call: the change can't be seen)*.
+- An eraser stroke that empties the mask deletes the annotation: the queue marks it deleted,
+  deselects it and queues the delete. On the annotation details page it then goes to the next
+  annotation.
 - A SLIC remove that empties the mask shows "Invalid segmentation mask" and queues nothing.
 
 ### 3. Creates
 
-A stroke without a selected mask creates one:
+A stroke without a selected annotation creates one:
 
 1. The tool checks the annotation source guard and gets the class name: the sticky class, or the
    class picker when there is none. The picker is modal, so no other stroke starts meanwhile.
-2. The queue gives the new mask a placeholder ID, puts the stroke's pixels under it in `masks`,
-   and queues the create.
+2. The queue gives the new annotation a placeholder ID, puts the stroke's pixels under it in
+   `masks`, and queues the create.
 3. When its turn comes, the create request waits for the class list, creates a missing class and
-   then creates the mask, as today. A missing class that can't be created fails the request
+   then creates the annotation, as today. A missing class that can't be created fails the request
    (section 6); the trims are queued after the create, so they are dropped with it.
 4. When the create returns, the selection moves to the real ID, as today.
 
-While a create is queued or sent, a stroke without a selected mask in the same class joins it
-instead of creating a second mask *(my call: the user can't have meant a new mask that quickly)*.
+While a create is queued or sent, a stroke without a selected annotation in the same class joins
+it instead of creating a second one *(my call: the user can't have meant a new annotation that
+quickly)*.
 Its update is queued after the create and sent with the real ID.
 
 ### 4. Undo
 
 Each stroke is one undo entry, added when the stroke ends, so Ctrl+Z right after a stroke undoes
-it *(my call; today the entry appears only after the save)*. The entry holds every mask the
-stroke changed, as it was just before.
+it *(my call; today the entry appears only after the save)*. The entry holds the mask of
+every annotation the stroke changed, as it was just before.
 
 - **Undo** puts those masks back. It goes through the queue like a stroke: it updates `masks` at
-  once and queues requests in the safe order. So the trimmed masks are restored before the target
-  is cleared, or before a created mask is deleted. The callback waits for its requests.
+  once and queues requests in the safe order. So the trimmed annotations are restored before the
+  target is cleared, or before a created annotation is deleted. The callback waits for its requests.
 - Undo is last in, first out, so the masks are exactly as the stroke left them. Restoring them is
   exact, overlaps included.
-- Undo of an erase that deleted the mask re-creates it, and so does undo for a trimmed mask that
-  is gone, as today. Entries follow new IDs, placeholders included.
-- **Redo** of an erase that deleted the mask deletes it again, as today.
+- Undo of an erase that deleted the annotation re-creates it, and so does undo for a trimmed
+  annotation that is gone, as today. Entries follow new IDs, placeholders included.
+- **Redo** of an erase that deleted the annotation deletes it again, as today.
 - Undo ignores locks, as today.
 
 ### 5. Back to the cache
@@ -204,21 +223,22 @@ The queue drops `masks` once the cache has caught up with this tab's edits:
 If no reload succeeds, `masks` stays. That only keeps showing this tab's edits, which match the
 server.
 
-Delete and move tell the queue to forget the mask, so `masks` can't keep showing a mask they
-removed or replaced. A queued request on that mask then fails (section 6). A class change keeps
-the ID and the pixels, so it leaves the queue alone.
+Delete and move tell the queue to forget the annotation, so `masks` can't keep showing an
+annotation they removed or replaced. A queued request on that annotation then fails (section 6).
+A class change keeps the ID and the pixels, so it leaves the queue alone.
 
 ### 6. Errors
 
 A failed request, a 404 included:
 
-- drops every request still queued,
+- drops every request not yet sent,
 - reloads the sample,
 - clears the undo stack,
 - shows one error toast.
 
 *(My call: later requests may depend on the failed one, and finding exactly which undo entries to
-drop isn't worth it for a rare case.)* The queue never re-creates a mask that someone deleted.
+drop isn't worth it for a rare case.)* The queue never re-creates an annotation that someone
+deleted.
 
 Until the reload succeeds, the queue refuses new strokes and keeps `masks`. Dropping them at once
 would let a stroke build on the stale cache and overwrite edits that were already saved.
@@ -263,21 +283,21 @@ the queue, and exact PR boundaries.
   - Back on a sample whose queue still saves: the same queue is used.
   - A response after the user moved to the next sample changes nothing on screen.
 - Strokes:
-  - Save order: the target before the trimmed masks; for its undo, the trimmed masks first.
-  - A first stroke entirely over a locked mask sends nothing.
-  - The eraser erases a locked mask; a SLIC remove on a locked mask does nothing.
-  - An erase that empties a mask, then a brush stroke: the stroke creates a new mask.
+  - Save order: the target before the trimmed annotations; for its undo, the trimmed masks first.
+  - A first stroke entirely over a locked annotation sends nothing.
+  - The eraser erases a locked annotation; a SLIC remove on a locked annotation does nothing.
+  - An erase that deletes an annotation, then a brush stroke: the stroke creates a new one.
 - Creates:
   - A second stroke during a pending create joins it; its update is sent with the real ID.
   - A missing class that can't be created: the create fails and its trims are never sent.
 - Undo:
   - Undo right after a stroke, before its save.
-  - Undo of a stroke that trimmed two overlapping masks gives the pixel back to both.
+  - Undo of a stroke that trimmed two overlapping annotations gives the pixel back to both.
 - Errors:
   - A failed request: the queue empties, the sample reloads, one toast, no undo entries left.
   - A 404 on a stroke's update: the failure path, no re-create.
   - A stroke between a failure and its reload is refused.
-  - A card delete makes the queue forget the mask; a queued update on it then fails.
+  - A card delete makes the queue forget the annotation; a queued update on it then fails.
 
 **Tools:** brush, eraser and SLIC hand only the stroke; an unmount mid-stroke sends nothing.
 
