@@ -4,6 +4,7 @@ import contextlib
 import io
 import uuid
 from collections.abc import Iterable, Iterator, Mapping, Sequence
+from typing import Any
 from uuid import UUID
 
 import pyarrow as pa
@@ -32,6 +33,7 @@ from tests.helpers_resolvers import (
     create_image,
     create_images,
 )
+from tests.resolvers.video.helpers import VideoStub, create_video_with_frames
 
 
 @pytest.fixture
@@ -211,6 +213,36 @@ def test_stream_metadata__short_sessions() -> None:
 
     metadata = metadata_arrow.read_batches(source=io.BytesIO(b"".join(stream)))
     assert metadata == {sample_id: {"weather": "sunny"}}
+
+
+@pytest.mark.usefixtures("session_events")
+def test_stream_metadata__videos_and_video_frames(db_session: Session) -> None:
+    video_collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    # The video has 2 frames.
+    video = create_video_with_frames(
+        session=db_session,
+        collection_id=video_collection_id,
+        video=VideoStub(path="/a.mp4", duration_s=0.2, fps=10.0),
+    )
+    frame_0, frame_1 = video.frame_sample_ids
+    metadata_by_collection_id: dict[UUID, dict[UUID, dict[str, Any]]] = {
+        video_collection_id: {video.video_sample_id: {"weather": "sunny"}},
+        video.video_frames_collection_id: {frame_0: {"speed": 1}, frame_1: {"speed": 2}},
+    }
+
+    for collection_id, expected_metadata in metadata_by_collection_id.items():
+        metadata_resolver.bulk_update_metadata(
+            session=db_session, sample_metadata=list(expected_metadata.items())
+        )
+        stream = metadata_query_service.stream_metadata(
+            collection_id=collection_id, query=MetadataQueryBody(request=SampleQueryRequest())
+        )
+
+        metadata = metadata_arrow.read_batches(source=io.BytesIO(b"".join(stream)))
+        assert list(metadata) == list(expected_metadata)
+        assert metadata == expected_metadata
 
 
 @pytest.mark.usefixtures("session_events")

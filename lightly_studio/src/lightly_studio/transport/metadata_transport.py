@@ -43,6 +43,8 @@ class MetadataTransport(Protocol):
                 frame or group. In remote mode, also if the filter or the sort uses an unknown
                 field.
             QueryExprError: In local mode, if the filter or the sort uses an unknown field.
+            NotFoundError: In local mode, if the collection does not exist.
+            httpx.HTTPStatusError: In remote mode, if the collection does not exist.
         """
 
     def update(self, sample_metadata: Sequence[tuple[UUID, Mapping[str, Any]]]) -> None:

@@ -36,6 +36,8 @@ class LocalMetadataTransport:
 
         Raises:
             NotFoundError: If the collection does not exist.
+            ValueError: If the sample type of the collection is not supported.
+            QueryExprError: If the filter or the sort uses an unknown field.
         """
         session = db_manager.persistent_session()
         collection = collection_resolver.get_by_id(session=session, collection_id=collection_id)
