@@ -20,6 +20,12 @@ interface Stroke {
     lastPainted: ScreenPoint | null;
 }
 
+/** A pointer position with the point batch and erase mode that were current when it arrived. */
+interface PendingPosition extends ScreenPoint {
+    points: PointBatch | undefined;
+    isErasing: boolean;
+}
+
 const POINTER_EVENTS = [
     'pointerdown',
     'pointermove',
@@ -37,7 +43,7 @@ export function useSprayBrush({ getSpray }: UseSprayBrushParams): void {
     const pointerTarget = dom;
     const cache = createProjectionCache();
     // Pointer positions since the last sample. A fast zigzag within one frame still paints its path.
-    let pendingPositions: ScreenPoint[] = [];
+    let pendingPositions: PendingPosition[] = [];
     const brush: BrushSample = { center: { x: 0, y: 0 }, radiusPx: 0, groundZ: null };
     let stroke: Stroke | null = null;
     let hasPendingSample = false;
@@ -46,29 +52,34 @@ export function useSprayBrush({ getSpray }: UseSprayBrushParams): void {
     function sample(active: Stroke): void {
         const { selection, brushRadius } = getSpray();
         const { points } = selection;
-        if (!points) return;
+        const queued = pendingPositions;
+        pendingPositions = [];
+        if (!points || queued.length === 0) return;
+        // Positions recorded on another batch do not belong to these points. Keep only the latest
+        // pointer position, so the stroke starts again from where the pointer is now.
+        const current = queued.filter((target) => target.points === points);
+        const targets = current.length > 0 ? current : [{ ...queued[queued.length - 1], points }];
         // A new batch needs its own ground. The previous stroke ground belongs to the old points.
         if (active.points !== points) {
             active.points = points;
             active.groundZ = undefined;
+            active.lastPainted = null;
         }
         const stepPx = Math.max(brushRadius, 1);
-        const targets = pendingPositions;
-        pendingPositions = [];
         for (const target of targets) {
             const stepped = active.lastPainted
                 ? positionsAlongSegment(active.lastPainted, target, stepPx)
                 : [];
             // A move that stays put still paints, so erase and a new point batch take effect.
             for (const position of stepped.length > 0 ? stepped : [target]) {
-                paintAt(active, position);
+                paintAt(active, position, target.isErasing);
             }
             active.lastPainted = target;
         }
     }
 
-    function paintAt(active: Stroke, client: ScreenPoint): void {
-        const { selection, isErasing, brushRadius } = getSpray();
+    function paintAt(active: Stroke, client: ScreenPoint, isErasing: boolean): void {
+        const { selection, brushRadius } = getSpray();
         const { points } = selection;
         if (!points) return;
         const rect = canvas.getBoundingClientRect();
@@ -89,7 +100,13 @@ export function useSprayBrush({ getSpray }: UseSprayBrushParams): void {
     }
 
     function queuePointer(event: PointerEvent): void {
-        pendingPositions.push({ x: event.clientX, y: event.clientY });
+        const { selection, isErasing } = getSpray();
+        pendingPositions.push({
+            x: event.clientX,
+            y: event.clientY,
+            points: selection.points,
+            isErasing
+        });
     }
 
     function samplePending(): void {

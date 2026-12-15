@@ -250,6 +250,42 @@ describe('SprayBrushTarget', () => {
         );
     });
 
+    it('erases the path it crossed while E was held, when E is released before the frame', () => {
+        const spray = createSpray(createPoints([0, 1, 2]));
+        render(SprayBrushTarget, { props: { spray } });
+        stroke(250, 200);
+        vi.stubGlobal('requestAnimationFrame', () => 1);
+        spray.setErasing(true);
+
+        canvas.dispatchEvent(pointer('pointerdown', 200, 200));
+        viewport.dispatchEvent(pointer('pointermove', 300, 200));
+        spray.setErasing(false);
+        viewport.dispatchEvent(pointer('pointerup', 300, 200, { buttons: 0 }));
+
+        expect(getSelectedIndices(spray)).toEqual(
+            range(GROUND_POINT_COUNT + 2 * OBJECT_POINT_COUNT, OBJECT_POINT_COUNT)
+        );
+    });
+
+    it('does not replay a path recorded on the previous point batch', () => {
+        const frames: FrameRequestCallback[] = [];
+        vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+            frames.push(callback);
+            return frames.length;
+        });
+        const spray = createSpray(createPoints([0, 1, 2]));
+        render(SprayBrushTarget, { props: { spray } });
+
+        canvas.dispatchEvent(pointer('pointerdown', 200, 200));
+        viewport.dispatchEvent(pointer('pointermove', 300, 200));
+        spray.selection.setPoints(createPoints([0, 1, 2]));
+        frames[0](0);
+
+        expect(getSelectedIndices(spray)).toEqual(
+            range(GROUND_POINT_COUNT + 2 * OBJECT_POINT_COUNT, OBJECT_POINT_COUNT)
+        );
+    });
+
     it('a stroke selects the object points under the brush of a perspective camera', () => {
         const perspective = new PerspectiveCamera(90, 1, 0.1, 100);
         perspective.position.set(0, 0, 10);
