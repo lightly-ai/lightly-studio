@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +24,8 @@ from lightly_studio.resolvers import (
     collection_resolver,
 )
 from tests.helpers_resolvers import create_image
+
+IMAGE_SIZE = 10
 
 
 def _coco_dict_with(file_names: list[str]) -> dict[str, Any]:
@@ -48,10 +50,10 @@ def _coco_dict_with(file_names: list[str]) -> dict[str, Any]:
     }
 
 
-def _create_sample_images(image_paths: list[Path]) -> None:
+def _create_sample_images(image_paths: Sequence[Path]) -> None:
     for image_path in image_paths:
         image_path.parent.mkdir(parents=True, exist_ok=True)
-        Image.new("RGB", (10, 10)).save(image_path)
+        Image.new("RGB", (IMAGE_SIZE, IMAGE_SIZE)).save(image_path)
 
 
 def _create_mask(mask_path: Path, mask: NDArray[np.uint8]) -> None:
@@ -545,7 +547,10 @@ def test_add_annotations_from_pascal_voc_segmentations__without_embeddings(
         session=persistent_session, image_paths=[images_path / "image1.jpg"]
     )
     masks_path = tmp_path / "masks"
-    _create_mask(masks_path / "image1.png", np.zeros((10, 10), dtype=np.uint8))
+    _create_mask(
+        mask_path=masks_path / "image1.png",
+        mask=np.zeros((IMAGE_SIZE, IMAGE_SIZE), dtype=np.uint8),
+    )
 
     dataset.add_annotations_from_pascal_voc_segmentations(
         masks_path=masks_path,
@@ -571,7 +576,7 @@ def test_add_annotations__remote_embeddings(
     add_annotations: Callable[[ImageDataset, Path], None],
     tmp_path: Path,
 ) -> None:
-    dataset, _ = _setup_dataset_with_images(tmp_path, ["image1.jpg"])
+    dataset, _ = _setup_dataset_with_images(tmp_path=tmp_path, file_names=["image1.jpg"])
     connect_transport()
 
     with pytest.raises(NotImplementedError, match="Pass embed_annotations=False"):
@@ -583,16 +588,16 @@ def test_add_annotations__remote_embeddings(
     assert source is None
 
 
-def _create_dataset_with_image_rows(session: Session, image_paths: list[Path]) -> ImageDataset:
+def _create_dataset_with_image_rows(session: Session, image_paths: Sequence[Path]) -> ImageDataset:
     # Adding images from a path does not work over HTTP, so the test writes the image rows.
-    _create_sample_images(image_paths)
+    _create_sample_images(image_paths=image_paths)
     dataset = ImageDataset.create(name="test_dataset")
     for image_path in image_paths:
         create_image(
             session=session,
             collection_id=dataset.collection_id,
             file_path_abs=str(image_path),
-            width=10,
-            height=10,
+            width=IMAGE_SIZE,
+            height=IMAGE_SIZE,
         )
     return dataset
