@@ -13,7 +13,11 @@ from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED, HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.database.db_manager import SessionDep
-from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationView
+from lightly_studio.models.annotation.annotation_base import (
+    AnnotationBaseTable,
+    AnnotationCreate,
+    AnnotationView,
+)
 from lightly_studio.models.annotation.annotation_requests import (
     AnnotationBatchGetRequest,
     AnnotationBatchGetResponse,
@@ -41,12 +45,8 @@ annotations_router = APIRouter()
 def v1_batch_get_annotations(
     session: SessionDep, request: AnnotationBatchGetRequest
 ) -> AnnotationBatchGetResponse:
-    """Get the annotations of samples."""
-    annotations = annotation_resolver.get_all_by_parent_sample_ids(
-        session=session,
-        parent_sample_ids=request.parent_sample_ids,
-        load_view_relationships=True,
-    )
+    """Get the annotations of samples, optionally of one annotation source only."""
+    annotations = _get_annotations(session=session, request=request)
     parent_track_class_names = parent_track_lookup.fetch_parent_track_class_names(
         session=session, annotations=annotations
     )
@@ -166,6 +166,24 @@ def v1_delete_annotation_source(
         annotation_source_id=annotation_source_id,
     )
     return AnnotationSourceDeleteResponse(deleted_annotation_count=deleted_count)
+
+
+def _get_annotations(
+    session: Session, request: AnnotationBatchGetRequest
+) -> Sequence[AnnotationBaseTable]:
+    """Get the annotations of the requested samples and annotation source."""
+    if request.annotation_source_id is None:
+        return annotation_resolver.get_all_by_parent_sample_ids(
+            session=session,
+            parent_sample_ids=request.parent_sample_ids,
+            load_view_relationships=True,
+        )
+    return annotation_resolver.get_all_by_parent_sample_ids_and_annotation_collection_id(
+        session=session,
+        parent_sample_ids=request.parent_sample_ids,
+        annotation_collection_id=request.annotation_source_id,
+        load_view_relationships=True,
+    )
 
 
 def _validate_labels_in_dataset(
