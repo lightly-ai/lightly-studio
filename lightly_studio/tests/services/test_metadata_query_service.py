@@ -25,7 +25,13 @@ from lightly_studio.models.sample_query import (
 from lightly_studio.models.sort_direction import SortDirection
 from lightly_studio.resolvers import metadata_resolver
 from lightly_studio.services import metadata_query_service
-from tests.helpers_resolvers import ImageStub, create_collection, create_image, create_images
+from tests.helpers_resolvers import (
+    ImageStub,
+    create_collection,
+    create_groups,
+    create_image,
+    create_images,
+)
 
 
 @pytest.fixture
@@ -208,12 +214,29 @@ def test_stream_metadata__short_sessions() -> None:
 
 
 @pytest.mark.usefixtures("session_events")
-def test_stream_metadata__not_image_collection(db_session: Session) -> None:
+def test_stream_metadata__groups(db_session: Session) -> None:
+    collection_id, group_ids = create_groups(session=db_session, count=1)
+    metadata_resolver.bulk_update_metadata(
+        session=db_session, sample_metadata=[(group_ids[0], {"weather": "sunny"})]
+    )
+
+    stream = metadata_query_service.stream_metadata(
+        collection_id=collection_id, query=MetadataQueryBody(request=SampleQueryRequest())
+    )
+
+    metadata = metadata_arrow.read_batches(source=io.BytesIO(b"".join(stream)))
+    assert metadata == {group_ids[0]: {"weather": "sunny"}}
+
+
+@pytest.mark.usefixtures("session_events")
+def test_stream_metadata__unsupported_sample_type(db_session: Session) -> None:
     collection_id = create_collection(
-        session=db_session, sample_type=SampleType.VIDEO
+        session=db_session, sample_type=SampleType.ANNOTATION
     ).collection_id
 
-    with pytest.raises(ValueError, match=r"^The metadata query supports only image collections\.$"):
+    with pytest.raises(
+        ValueError, match=r"^The sample query does not support samples of type annotation\.$"
+    ):
         metadata_query_service.stream_metadata(
             collection_id=collection_id, query=MetadataQueryBody(request=SampleQueryRequest())
         )

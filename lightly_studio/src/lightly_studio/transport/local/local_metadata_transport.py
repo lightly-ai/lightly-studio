@@ -7,9 +7,9 @@ from typing import Any
 from uuid import UUID
 
 from lightly_studio.database import db_manager
-from lightly_studio.models.collection import SampleType
+from lightly_studio.errors import NotFoundError
 from lightly_studio.models.sample_query import SampleQueryRequest
-from lightly_studio.resolvers import metadata_resolver
+from lightly_studio.resolvers import collection_resolver, metadata_resolver
 from lightly_studio.services.sample_services import sample_query_service
 
 
@@ -32,11 +32,19 @@ class LocalMetadataTransport:
     def query(
         self, collection_id: UUID, request: SampleQueryRequest, limit: int | None
     ) -> dict[UUID, dict[str, Any]]:
-        """Get the metadata of the matching image samples, in the order of the request."""
+        """Get the metadata of the matching samples, in the order of the request.
+
+        Raises:
+            NotFoundError: If the collection does not exist.
+        """
+        session = db_manager.persistent_session()
+        collection = collection_resolver.get_by_id(session=session, collection_id=collection_id)
+        if collection is None:
+            raise NotFoundError(f"Collection with ID {collection_id} not found.")
         sample_ids = sample_query_service.get_sample_ids(
-            session=db_manager.persistent_session(),
+            session=session,
             collection_id=collection_id,
-            sample_type=SampleType.IMAGE,
+            sample_type=collection.sample_type,
             request=request,
             limit=limit,
         )
