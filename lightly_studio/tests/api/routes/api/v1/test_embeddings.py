@@ -367,6 +367,30 @@ def test_v1_register_remote_embedder__unknown_space(
     )
 
 
+def test_v1_register_remote_embedder__dimension_mismatch(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture
+) -> None:
+    collection = create_collection(session=db_session)
+    embedding_model = create_embedding_model(
+        session=db_session,
+        collection_id=collection.collection_id,
+        embedding_model_name="space_a",
+        embedding_dimension=3,
+    )
+    _serve(embedder=_ServerTextEmbedder(space_key="space_a", dimension=4), mocker=mocker)
+
+    response = test_client.post(
+        f"/api/v1/datasets/{collection.dataset_id}/embedding_models:registerRemote",
+        json={"url": _EMBEDDER_URL},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert "'space_a' with dimension 4" in response.json()["error"]
+    _assert_no_remote_embedder(
+        session=db_session, embedding_model_id=embedding_model.embedding_model_id
+    )
+
+
 def test_v1_register_remote_embedder__unknown_dataset(test_client: TestClient) -> None:
     response = test_client.post(
         f"/api/v1/datasets/{uuid4()}/embedding_models:registerRemote",
