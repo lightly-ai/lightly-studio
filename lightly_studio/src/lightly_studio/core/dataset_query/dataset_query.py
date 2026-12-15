@@ -382,13 +382,13 @@ class DatasetQuery(Generic[T]):
             offset=self._offset,
         )
 
-    def _build_embedding_request(self) -> SampleQueryRequest | None:
-        """Build the request of an embedding download through the transport. None means SQL.
+    def _build_download_request(self) -> SampleQueryRequest | None:
+        """Build the request of an embedding or metadata download. None means SQL.
 
         Raises:
             UnsupportedQueryError: If the transport is remote and cannot send the query.
         """
-        return transport_query.build_embedding_request(
+        return transport_query.build_download_request(
             sample_type=self.dataset.sample_type,
             match_expression=self.match_expression,
             order_by=self.order_by_expressions or [],
@@ -436,8 +436,7 @@ class DatasetQuery(Generic[T]):
 
         Raises:
             ValueError: If the dataset has no such embedding model.
-            UnsupportedQueryError: In remote mode, for a group query or a query with
-                `filter_by_sample_ids`.
+            UnsupportedQueryError: In remote mode, for a query with `filter_by_sample_ids`.
 
         Example:
             ```python
@@ -446,7 +445,7 @@ class DatasetQuery(Generic[T]):
         """
         return transport_query.get_embeddings(
             query=self,
-            request=self._build_embedding_request(),
+            request=self._build_download_request(),
             embedding_model_name=embedding_model_name,
         )
 
@@ -461,8 +460,7 @@ class DatasetQuery(Generic[T]):
             The metadata values for each sample ID.
 
         Raises:
-            UnsupportedQueryError: In remote mode, for a video query, a group query, or a query
-                with `filter_by_sample_ids`.
+            UnsupportedQueryError: In remote mode, for a query with `filter_by_sample_ids`.
 
         Example:
             ```python
@@ -472,7 +470,7 @@ class DatasetQuery(Generic[T]):
             df = pd.DataFrame.from_dict(metadata, orient="index")
             ```
         """
-        return transport_query.get_metadata(query=self)
+        return transport_query.get_metadata(query=self, request=self._build_download_request())
 
     def add_tag(self, tag_name: str) -> None:
         """Add a tag to all samples returned by this query.
