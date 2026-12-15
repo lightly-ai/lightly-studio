@@ -11,7 +11,7 @@ const BRUSH_RADIUS_STORAGE_KEY = 'lightlyStudio_pointCloudSprayBrushRadius';
 export interface SprayCuboid {
     readonly selection: SpraySelection;
     readonly brushRadius: number;
-    /** True while E is held; brush samples remove instead of add. */
+    /** True while R is held; brush samples remove instead of add. */
     readonly isErasing: boolean;
     setErasing(isErasing: boolean): void;
     stepBrushRadius(direction: 1 | -1): void;

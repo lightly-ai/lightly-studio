@@ -92,8 +92,8 @@ export const staticPointCloudShortcuts: readonly StaticShortcutConfig[] = [
         label: 'Move selected cuboid 0.1 m (top, side, front)',
         displayValue: 'Ctrl/Cmd + ← / ↑ / → / ↓'
     },
-    { id: 'spray-brush-size', label: 'Spray brush size', displayValue: '- / =' },
-    { id: 'spray-remove-points', label: 'Remove sprayed points', displayValue: 'Hold E + drag' },
+    { id: 'spray-brush-size', label: 'Spray brush size', displayValue: 'Z / X' },
+    { id: 'spray-remove-points', label: 'Remove sprayed points', displayValue: 'Hold R + drag' },
     { id: 'cancel-deselect', label: 'Cancel or deselect', displayValue: 'Escape' },
     { id: 'confirm-geometry', label: 'Confirm geometry field', displayValue: 'Enter' },
     { id: 'zoom-timeline', label: 'Zoom timeline', displayValue: 'Ctrl/Cmd + scroll' }

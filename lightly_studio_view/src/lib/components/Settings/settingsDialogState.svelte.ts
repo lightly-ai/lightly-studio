@@ -107,7 +107,7 @@ const POINT_CLOUD_SHORTCUTS = new Set<ShortcutSettingKey>([
     'keyPointCloudSprayCuboid'
 ]);
 // Fixed keys of the point cloud workspace: playback, ticks, camera movement, confirm, delete,
-// open camera 1–9, spray brush size, and erase. A point cloud shortcut on one of them would fire both actions.
+// open camera 1–9, spray brush size, and remove points. A point cloud shortcut on one of them would fire both actions.
 const RESERVED_POINT_CLOUD_KEYS = new Set([
     ' ',
     'ArrowLeft',
@@ -119,13 +119,13 @@ const RESERVED_POINT_CLOUD_KEYS = new Set([
     'Enter',
     'Delete',
     'Backspace',
-    '-',
-    '=',
-    'e',
+    'z',
+    'x',
+    'r',
     ...'123456789'
 ]);
-// Brush size stays available while editing. The edit-mode shortcut can still be E.
-const BRUSH_SIZE_KEYS = new Set(['-', '=']);
+// Brush size and remove points stay available while editing, so the edit-mode shortcut cannot use them.
+const SPRAY_KEYS = new Set(['z', 'x', 'r']);
 
 export function normalizeShortcutKey(event: ShortcutKeyboardEvent): string {
     if (event.key === ' ') {
@@ -228,8 +228,8 @@ export class SettingsDialogState {
     private isKeyTakenInPointCloud(shortcut: ShortcutSettingKey, key: string): boolean {
         const lowerKey = key.toLowerCase();
         if (shortcut === 'toggleEditMode') {
-            const isBrushSizeKey = BRUSH_SIZE_KEYS.has(key) || BRUSH_SIZE_KEYS.has(lowerKey);
-            return isBrushSizeKey || this.isPointCloudShortcutKey(lowerKey, shortcut);
+            const isSprayKey = SPRAY_KEYS.has(key) || SPRAY_KEYS.has(lowerKey);
+            return isSprayKey || this.isPointCloudShortcutKey(lowerKey, shortcut);
         }
         if (!POINT_CLOUD_SHORTCUTS.has(shortcut)) return false;
         const isFixedKey =

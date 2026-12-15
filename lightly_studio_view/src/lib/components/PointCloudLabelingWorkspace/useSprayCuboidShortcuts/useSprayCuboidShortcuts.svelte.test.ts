@@ -85,15 +85,16 @@ describe('useSprayCuboidShortcuts', () => {
         expect(onUnhandled).not.toHaveBeenCalled();
     });
 
-    it('changes the brush size with minus and equals', () => {
+    it('changes the brush size with Z and X, in both letter cases', () => {
         const { spray, headerKeyDown } = setup();
 
-        const minus = pressKey('-');
-        pressKey('=');
+        const smaller = pressKey('z');
+        pressKey('x');
+        pressKey('X', document.body, { shiftKey: true });
 
-        expect(spray.stepBrushRadius.mock.calls).toEqual([[-1], [1]]);
+        expect(spray.stepBrushRadius.mock.calls).toEqual([[-1], [1], [1]]);
         expect(headerKeyDown).not.toHaveBeenCalled();
-        expect(minus.defaultPrevented).toBe(true);
+        expect(smaller.defaultPrevented).toBe(true);
     });
 
     it('does nothing while the tool is inactive', () => {
@@ -101,7 +102,7 @@ describe('useSprayCuboidShortcuts', () => {
 
         pressKey('Enter');
         pressKey('Escape');
-        pressKey('-');
+        pressKey('z');
 
         expect(spray.save).not.toHaveBeenCalled();
         expect(spray.clear).not.toHaveBeenCalled();
@@ -165,35 +166,35 @@ describe('useSprayCuboidShortcuts', () => {
     });
 
     describe('erasing', () => {
-        it('erases while E is held, in both letter cases', () => {
+        it('erases while R is held, in both letter cases', () => {
             const { spray } = setup();
 
-            pressKey('e');
-            dispatchKey('keyup', 'e');
-            pressKey('E', document.body, { shiftKey: true });
+            pressKey('r');
+            dispatchKey('keyup', 'r');
+            pressKey('R', document.body, { shiftKey: true });
 
             expect(spray.setErasing.mock.calls).toEqual([[true], [false], [true]]);
         });
 
-        it('does not erase on E with Ctrl, Meta, or Alt', () => {
+        it('does not erase on R with Ctrl, Meta, or Alt', () => {
             const { spray } = setup();
 
-            pressKey('e', document.body, { ctrlKey: true });
-            pressKey('e', document.body, { metaKey: true });
-            pressKey('e', document.body, { altKey: true });
+            pressKey('r', document.body, { ctrlKey: true });
+            pressKey('r', document.body, { metaKey: true });
+            pressKey('r', document.body, { altKey: true });
 
             expect(spray.setErasing).not.toHaveBeenCalled();
         });
 
-        it('stops erasing on an E key up with a modifier or from a text input', () => {
+        it('stops erasing on an R key up with a modifier or from a text input', () => {
             const { spray } = setup();
             const input = document.createElement('input');
             document.body.append(input);
 
-            pressKey('e');
-            dispatchKey('keyup', 'e', document.body, { ctrlKey: true });
-            pressKey('e');
-            dispatchKey('keyup', 'e', input);
+            pressKey('r');
+            dispatchKey('keyup', 'r', document.body, { ctrlKey: true });
+            pressKey('r');
+            dispatchKey('keyup', 'r', input);
 
             expect(spray.setErasing.mock.calls).toEqual([[true], [false], [true], [false]]);
         });
@@ -206,31 +207,31 @@ describe('useSprayCuboidShortcuts', () => {
             expect(spray.setErasing).toHaveBeenCalledExactlyOnceWith(false);
         });
 
-        it('keeps E from the edit mode shortcut while the tool is active', () => {
+        it('keeps R from the edit mode shortcut while the tool is active', () => {
             const { headerKeyDown } = setup();
 
-            pressKey('e');
+            pressKey('r');
 
             expect(headerKeyDown).not.toHaveBeenCalled();
         });
 
-        it('leaves E to the edit mode shortcut while the tool is inactive', () => {
+        it('leaves R to the edit mode shortcut while the tool is inactive', () => {
             const { spray, headerKeyDown } = setup({ isActive: false });
 
-            pressKey('e');
+            pressKey('r');
 
             expect(headerKeyDown).toHaveBeenCalledOnce();
             expect(spray.setErasing).not.toHaveBeenCalled();
         });
 
-        it('ignores E typed into a text input', () => {
+        it('ignores R typed into a text input', () => {
             const { spray, headerKeyDown } = setup();
             const input = document.createElement('input');
             document.body.append(input);
             const inputKeyDown = vi.fn();
             input.addEventListener('keydown', inputKeyDown);
 
-            pressKey('e', input);
+            pressKey('r', input);
 
             expect(spray.setErasing).not.toHaveBeenCalled();
             expect(inputKeyDown).toHaveBeenCalledOnce();

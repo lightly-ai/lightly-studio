@@ -1,9 +1,9 @@
 import { isOverlayTarget, isTextInputTarget } from '$lib/utils';
 import type { SprayCuboid } from '../SprayCuboid';
 
-const ERASE_KEY = 'e';
+const ERASE_KEY = 'r';
 const CONFIRM_KEYS = new Set(['Enter', 'Escape']);
-const BRUSH_STEP_BY_KEY: Record<string, 1 | -1> = { '-': -1, '=': 1 };
+const BRUSH_STEP_BY_KEY: Record<string, 1 | -1> = { z: -1, x: 1 };
 const ACTIVATION_TARGET =
     'button, a, select, summary, [role="button"], [role="combobox"], [role="menuitem"], [role="option"], [role="tab"]';
 const LISTENER_OPTIONS = { capture: true } as const;
@@ -14,15 +14,15 @@ interface Params {
 }
 
 /**
- * Handles the spray keys while the spray tool is active: Enter saves, Escape clears, `-` and `=`
- * change the brush size, and a held E removes points.
+ * Handles the spray keys while the spray tool is active: Enter saves, Escape clears, Z and X
+ * change the brush size, and a held R removes points.
  */
 export function useSprayCuboidShortcuts({ getIsActive, spray }: Params): void {
     function getKeyDownAction(event: KeyboardEvent): (() => void) | undefined {
         if (isEraseKey(event)) return () => spray.setErasing(true);
         if (event.key === 'Escape') return spray.clear;
         if (event.key === 'Enter' && !event.repeat) return saveSpray;
-        const brushStep = BRUSH_STEP_BY_KEY[event.key];
+        const brushStep = BRUSH_STEP_BY_KEY[event.key.toLowerCase()];
         if (brushStep) return () => spray.stepBrushRadius(brushStep);
         return undefined;
     }
@@ -37,8 +37,10 @@ export function useSprayCuboidShortcuts({ getIsActive, spray }: Params): void {
         const action = getKeyDownAction(event);
         if (!action) return;
         event.preventDefault();
-        // E and the brush-size keys are shared with the header. Menus still need Enter and Escape.
-        if (isEraseKey(event) || event.key in BRUSH_STEP_BY_KEY) event.stopPropagation();
+        // R and the brush-size keys must not also reach the header. Menus still need Enter and Escape.
+        if (isEraseKey(event) || event.key.toLowerCase() in BRUSH_STEP_BY_KEY) {
+            event.stopPropagation();
+        }
         action();
     }
 
@@ -52,12 +54,12 @@ export function useSprayCuboidShortcuts({ getIsActive, spray }: Params): void {
     }
 
     function onBlur(): void {
-        // The key up of a held E does not come when the window loses focus.
+        // The key up of a held R does not come when the window loses focus.
         spray.setErasing(false);
     }
 
     $effect(() => {
-        // The capture phase runs before the edit mode shortcut of the header, which also uses E.
+        // The capture phase runs before the header shortcuts, so a spray key never fires both actions.
         window.addEventListener('keydown', onKeyDown, LISTENER_OPTIONS);
         window.addEventListener('keyup', onKeyUp, LISTENER_OPTIONS);
         window.addEventListener('blur', onBlur);
@@ -70,7 +72,7 @@ export function useSprayCuboidShortcuts({ getIsActive, spray }: Params): void {
 }
 
 function isEraseKey(event: KeyboardEvent): boolean {
-    // Shift and Caps Lock give an uppercase E.
+    // Shift and Caps Lock give an uppercase R.
     return event.key.toLowerCase() === ERASE_KEY;
 }
 
