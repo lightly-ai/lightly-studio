@@ -135,7 +135,7 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
         """Handle a request that does not match the route parameters.
 
         The request values can hold secrets, for example an API key. The log, the error report,
-        and the response do not contain them.
+        and the response do not contain the request body or the `input` of each error.
         """
         errors = _without_request_values(errors=exc.errors())
         _report_error(
