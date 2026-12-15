@@ -4,7 +4,7 @@
 
 **Goal:** Brush, eraser and SLIC strokes go through one mask edit store per sample, so no stroke, reload or failed save can lose pixels.
 
-**Architecture:** Pure functions apply a stroke to the current masks and order the resulting changes. A plain-TypeScript store (svelte/store `writable`s, no runes) owns the edited masks, sends one request at a time, adds the undo entry, handles failures and drops its masks once the query cache has caught up. The sample details panel makes one store per sample and shares it by context; a navigation waits in `onNavigate` until the store's request queue is empty, so the next sample's store never overlaps with it. Tools hand the store only the stroke; the image view draws the current masks.
+**Architecture:** Pure functions apply a stroke to the current masks and order the resulting changes. A plain-TypeScript store (svelte/store `writable`s, no runes) owns the edited masks, sends one request at a time, adds the undo entry, handles failures and drops its masks once the query cache has caught up. The sample details panel makes one store per sample and shares it by context; a navigation waits in `onNavigate` until the store's request queue is empty, so the next sample's store never overlaps with it. Tools hand the store only the stroke; the image view and the annotation cards show the current masks.
 
 **Tech Stack:** SvelteKit, Svelte 5, TypeScript, svelte/store, TanStack Query, vitest.
 
@@ -805,12 +805,12 @@ it('hides the pending mask being drawn, and all of them when annotations are hid
 
 | Spec | Tasks |
 |---|---|
-| §1 store, current mask, one store per sample, first load | 3.1, 4.2, 6.1, 9.1 |
+| §1 store, current mask, one store per sample, first load | 3.1, 4.2, 5.2, 6.1, 9.1 |
 | §2 stroke rules, safe order, outcomes | 2.1, 2.2, 3.1, 8.1 |
 | §3 creates and joins | 3.2, 5.1, 6.1 |
 | §4 undo and redo | 4.1 |
 | §5 back to the cache, forget | 4.2, 5.2, 6.3 |
-| §6 errors | 4.3 |
+| §6 errors, reload on a refused stroke | 4.2, 4.3, 5.2 |
 | §7 busy | 3.1, 6.1 |
 | §8 navigation | 3.1, 4.2, 4.3, 6.2, 7.2 |
 | Tools hand only the stroke; unmount sends nothing | 7.1–7.4, 8.1 |

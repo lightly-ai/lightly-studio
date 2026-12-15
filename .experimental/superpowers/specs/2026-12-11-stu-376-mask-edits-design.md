@@ -133,8 +133,8 @@ The store keeps:
 
 The **current mask** of an annotation is its pixel mask in `masks`, or its _cached mask_ decoded
 if `masks` doesn't have it. Tools, trimming, locks, the image view and the annotation cards all
-read the current mask, never the cache directly; a move copies it. So a stroke shows at once, and a stale reload can't bring an old mask
-back.
+read the current mask, never the cache directly; a move copies it. So a stroke shows at once, and
+a stale reload can't bring an old mask back.
 
 A navigation waits until the request queue is empty before it shows the next page (section 8),
 so only one store exists at a time. A new store reloads the sample and refuses strokes until that
@@ -149,7 +149,7 @@ them is a reason to rethink the change.
 2. **A request is fixed when it is queued.** Only its ID is looked up when it is sent: the real
    ID of a placeholder, or the new ID of an annotation an undo re-created.
 3. **One failure path.** Anything the server does that the store didn't predict goes through
-   section 6: no retry, no re-create, no repair.
+   section 6: no retried request, no re-create, no repair.
 
 ### 2. A stroke
 
@@ -298,8 +298,8 @@ page. The panel waits in SvelteKit's `onNavigate`, which SvelteKit awaits before
 so no navigation is cancelled and sent again: browser back and navigation options work as usual.
 The old sample stays on screen while it waits; a stroke made then is saved before the page
 changes. If the user navigates again meanwhile, the newest navigation decides the page they end
-on. Closing the tab or going to another site doesn't wait. The user waits only for the requests not yet finished: on a local server, about
-60 ms after a stroke and 0.4 s after a burst of five. A wait longer than 150 ms shows a busy
+on. Closing the tab or going to another site doesn't wait. The user waits only for the requests
+not yet finished: on a local server, about 60 ms after a stroke and 0.4 s after a burst of five. A wait longer than 150 ms shows a busy
 cursor; a shorter one shows nothing, so the cursor doesn't flicker after each stroke.
 
 ## Rollout
@@ -308,7 +308,8 @@ cursor; a shorter one shows nothing, so the cursor doesn't flicker after each st
 2. Brush and SLIC go through the store: strokes, creates, save order, undo, navigation. Closes
    STU-261 and most of STU-370.
 3. The eraser goes through the store. Closes STU-370.
-4. The image view draws the current mask. Remove the old save and undo paths.
+4. The image view and the annotation cards show the current mask. Remove the old save and undo
+   paths.
 
 Left to the builder: module and type names, how the canvases are reused, how the image view reads
 the store, and exact PR boundaries.
@@ -348,6 +349,8 @@ the store, and exact PR boundaries.
   - Undo of a first stroke before its create returns deletes the annotation after the create,
     and the create doesn't select it.
   - Undo of a stroke that trimmed two overlapping annotations gives the pixel back to both.
+  - Undo of an erase whose delete failed updates the annotation; it doesn't create a copy.
+  - Undo of a stroke that trimmed an annotation deleted elsewhere: the failure path, no re-create.
 - Errors:
   - A failed request: the request queue empties, the sample reloads, one toast. The entries of
     the strokes after it are dropped; older entries stay.
@@ -358,9 +361,11 @@ the store, and exact PR boundaries.
   - A failed undo request, sent through the store: the entry stays on the undo stack.
   - Undo between a failure and its reload is refused.
   - An update on a missing annotation, from a stroke or an undo: the failure path, no re-create.
-  - A stroke between a failure and its reload is refused.
+  - A stroke between a failure and its reload is refused, and starts a reload when the last one
+    failed.
   - A card delete makes the store forget the annotation: a queued update on it then fails, and a
     stroke before the reload doesn't trim it.
+  - A move right after a stroke copies the mask with that stroke.
 - Navigation waits for the queue, also browser back and a navigation with options; a stroke made
   during the wait is saved before the page changes.
 
