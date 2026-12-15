@@ -27,7 +27,6 @@ ANNOTATION_BOX = {"x": 50, "y": 0, "width": 20, "height": 10}
 
 class TestImageDataset:
     @pytest.mark.usefixtures("both_transports")
-    @pytest.mark.remote_unsupported(reason="Validating annotations over HTTP is not supported yet.")
     def test_validate_annotations__both_transports(self, db_session: Session) -> None:
         collection = evaluation_helpers.create_dataset_with_annotations(
             db_session=db_session,

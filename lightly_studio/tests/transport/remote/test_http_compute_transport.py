@@ -262,13 +262,49 @@ class TestHttpComputeTransport:
                 task=_OBJECT_DETECTION_TASK.model_copy(update={"gt_annotation_source": "unknown"}),
             )
 
-    def test_validate_annotations__not_implemented(self, transport: HttpComputeTransport) -> None:
-        with pytest.raises(NotImplementedError, match=r"^Validating annotations over HTTP"):
+    @pytest.mark.parametrize(
+        ("sample_query", "limit", "out_of_bounds_count"),
+        [
+            (SampleQueryRequest(offset=1), 1, 0),
+            (SampleQueryRequest(), None, 2),
+        ],
+    )
+    def test_validate_annotations(
+        self,
+        transport: HttpComputeTransport,
+        db_session: Session,
+        sample_query: SampleQueryRequest,
+        limit: int | None,
+        out_of_bounds_count: int,
+    ) -> None:
+        # Each box spans x from 50 to 70, so it is out of bounds only in the images of width 60.
+        # It spans y from 0 to 10, inside the image height of 1080 that the helper sets.
+        collection_id = evaluation_helpers.create_dataset_with_annotations(
+            db_session=db_session,
+            image_widths=(60, 100, 60),
+            annotation_data={"x": 50, "y": 0, "width": 20, "height": 10},
+        ).collection_id
+
+        report = transport.validate_annotations(
+            collection_id=collection_id, request=sample_query, limit=limit, annotation_source="pred"
+        )
+
+        assert report.degenerate_boxes == []
+        assert len(report.out_of_bounds_boxes) == out_of_bounds_count
+
+    def test_validate_annotations__unknown_annotation_source(
+        self, transport: HttpComputeTransport, db_session: Session
+    ) -> None:
+        collection_id = evaluation_helpers.create_dataset_with_annotations(
+            db_session=db_session
+        ).collection_id
+
+        with pytest.raises(ValueError, match=r"^Annotation source 'unknown' not found\.$"):
             transport.validate_annotations(
-                collection_id=uuid.uuid4(),
+                collection_id=collection_id,
                 request=SampleQueryRequest(),
                 limit=None,
-                annotation_source="pred",
+                annotation_source="unknown",
             )
 
     def test_list_evaluation_runs(
