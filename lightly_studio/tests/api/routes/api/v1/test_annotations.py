@@ -17,12 +17,14 @@ from lightly_studio.api.routes.api.status import (
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.sequence import SampleSequenceLinkCreate
 from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     annotation_resolver,
     collection_resolver,
     object_track_resolver,
+    sequence_resolver,
 )
 from tests.helpers_resolvers import (
     create_annotation,
@@ -30,6 +32,7 @@ from tests.helpers_resolvers import (
     create_collection,
     create_image,
 )
+from tests.resolvers.sequence_resolver import helpers as sequence_helpers
 
 MISSING_ID = UUID("00000000-0000-0000-0000-000000000001")
 
@@ -486,3 +489,30 @@ def test_v1_delete_annotation_source(test_client: TestClient, db_session: Sessio
     assert deleted.status_code == HTTP_STATUS_OK
     assert deleted.json() == {"deleted_annotation_count": 1}
     assert collection_resolver.get_by_id(session=db_session, collection_id=source_id) is None
+
+
+def test_v1_get_covered_sequence_ids(test_client: TestClient, db_session: Session) -> None:
+    sequence_id, group_ids = sequence_helpers.create_sequence_and_samples(
+        session=db_session, sample_count=2
+    )
+    # Only the first group is in the sequence.
+    sequence_resolver.add_samples(
+        session=db_session,
+        sequence_sample_id=sequence_id,
+        links=[SampleSequenceLinkCreate(sample_id=group_ids[0], seq_number=0)],
+    )
+    source_id = create_collection(
+        session=db_session, sample_type=SampleType.ANNOTATION
+    ).collection_id
+    annotation_collection_coverage_resolver.add_many(
+        session=db_session, annotation_collection_id=source_id, parent_sample_ids=group_ids
+    )
+    url = "/api/v1/annotation_sources/{}/covered_sequence_ids"
+
+    covered = test_client.get(url.format(source_id))
+    missing = test_client.get(url.format(MISSING_ID))
+
+    assert covered.status_code == HTTP_STATUS_OK
+    assert covered.json() == [str(sequence_id)]
+    assert missing.status_code == HTTP_STATUS_OK
+    assert missing.json() == []
