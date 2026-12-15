@@ -27,7 +27,8 @@ def update_annotations(
     in the same track are provided, the last update in the list determines the final label
     for all annotations in that track.
 
-    The updates are one action of the change log, and the function commits them.
+    The updates are one action of the change log, and the function commits them. The action does
+    not name the interpolated cuboids that a cuboid or track update creates.
 
     Args:
         session: Database session for executing the operation.
