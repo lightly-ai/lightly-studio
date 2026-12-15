@@ -88,6 +88,8 @@ export interface AnnotationsCache {
     /** Reloads the sample's annotations. Cancels a load in flight, also a first one without data,
      *  and works when no component observes the query. */
     reload(): void;
+    /** True while a load of the sample's query is in flight. */
+    isLoading(): boolean;
     /** Calls `listener` after each successful load. Returns the unsubscribe function. */
     onLoaded(listener: () => void): () => void;
 }
@@ -295,7 +297,7 @@ export function createMaskEditStore(params: {
 }): MaskEditStore;
 ```
 
-Test helpers (`maskEditStore.testHelpers.ts`): `SIZE = { width: 4, height: 1 }`; `m(bits)`; `segmentation(id, bits, labelName = 'cat')` builds an `AnnotationView` with the RLE; `createFakeApi()` records each call as `{ kind, id, bits, options, resolve, reject }` (bits decoded from the RLE) and has `respond()` / `fail(error)` for the oldest open call; `createFakeCache()` counts `reloads` and has `emitLoaded()`; `createTestStore(cached = [])` wires them, calls `setCachedAnnotations(cached)` and emits the first load, so the store accepts strokes (Task 4.2); `brush(targetId, bits)`, `eraser(...)`, `slic(...)` build a `StrokeInput` with a fresh `beginStroke()` (no locks, `trimsOthers: true`); `flush()` awaits pending promises.
+Test helpers (`maskEditStore.testHelpers.ts`): `SIZE = { width: 4, height: 1 }`; `m(bits)`; `segmentation(id, bits, labelName = 'cat')` builds an `AnnotationView` with the RLE; `createFakeApi()` records each call as `{ kind, id, bits, options, resolve, reject }` (bits decoded from the RLE) and has `respond()` / `fail(error)` for the oldest open call; `createFakeCache()` counts `reloads`, has `emitLoaded()` and a settable `loading` for `isLoading()`; `createTestStore(cached = [])` wires them, calls `setCachedAnnotations(cached)` and emits the first load, so the store accepts strokes (Task 4.2); `brush(targetId, bits)`, `eraser(...)`, `slic(...)` build a `StrokeInput` with a fresh `beginStroke()` (no locks, `trimsOthers: true`); `flush()` awaits pending promises.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -427,7 +429,7 @@ it('resolves the undo callback when its requests finish', ...);
 
 ```ts
 it('reloads when it is created and refuses strokes until that load succeeds', ...); // stroke → { kind: 'refused' }, nothing sent; emitLoaded → strokes go through
-it('keeps refusing strokes when the first load fails', ...);
+it('keeps refusing strokes when the first load fails, and reloads on a refused stroke', ...); // no reload while one is in flight
 it('reloads once when the request queue becomes empty', ...);          // cache.reloads === 1 after the first load
 it('drops edits after the first successful load once the queue is empty', ...); // emitLoaded → edits empty
 it('also drops them after a load that another caller started', ...);    // same event, the fake cannot tell callers apart
@@ -438,7 +440,7 @@ it('refuses strokes after destroy and still sends what is queued', ...);
 ```
 
 - [ ] **Step 2: Run them to see them fail.**
-- [ ] **Step 3: Implement** — On creation: set `loaded = false` and call `cache.reload()`; it cancels the loads that started earlier, so the first `onLoaded` after it has data from after the last store's saves. No wait for an earlier store: the navigation waited until it was idle (Task 6.2). `destroy` sets `destroyed`, which refuses strokes and undo. Until the first `onLoaded`, `stroke` returns `refused` and undo rejects (spec §1). `onEmpty`: set `awaitingLoad`, call `cache.reload()`. A new stroke or undo clears `awaitingLoad`. In the `onLoaded` listener: set `loaded`; if `awaitingLoad` and the queue is empty, clear `edits`. Correctness relies on `reload` cancelling earlier fetches (Task 5.2), so the first load reported after creation started after it.
+- [ ] **Step 3: Implement** — On creation: set `loaded = false` and call `cache.reload()`; it cancels the loads that started earlier, so the first `onLoaded` after it has data from after the last store's saves. No wait for an earlier store: the navigation waited until it was idle (Task 6.2). `destroy` sets `destroyed`, which refuses strokes and undo. Until the first `onLoaded`, `stroke` returns `refused` and undo rejects (spec §1). A refused stroke calls `cache.reload()` unless `cache.isLoading()`, so a failed load doesn't block strokes for good; Task 4.3 reuses this after a failure. `onEmpty`: set `awaitingLoad`, call `cache.reload()`. A new stroke or undo clears `awaitingLoad`. In the `onLoaded` listener: set `loaded`; if `awaitingLoad` and the queue is empty, clear `edits`. Correctness relies on `reload` cancelling earlier fetches (Task 5.2), so the first load reported after creation started after it.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: load first and drop mask edits once the cache has caught up`
 
@@ -466,6 +468,7 @@ it('undo removes the pixels of a request that the server committed but the brows
 it('undo of a create that failed restores only the trimmed annotations', ...); // placeholder has no real ID → no delete
 it('keeps the entry of an undo whose request fails, and shows no store toast', ...); // execute rejects
 it('refuses strokes and undo between a failure and its reload', ...); // stroke → { kind: 'refused' }, execute rejects, nothing sent
+it('reloads on a refused stroke after the recovery reload failed', ...);
 it('takes the failure path when an update finds no annotation, from a stroke or an undo, without a re-create', ...); // the server answers 400
 it('shows the message of AnnotationClassNotAvailableError and never sends the trims', ...);
 it('fails a queued update on an annotation that a card delete made it forget', ...); // forget('b'); api rejects on b → failure path
@@ -538,11 +541,12 @@ it('reloads a query that no component observes', ...);  // reload → queryFn ca
 it('cancels a load in flight, so only the newer one reports', ...); // slow fetch with data, reload, resolve both → listener called once, data from the reload
 it('cancels also a first load without data', ...);
 it('reports only successful loads of its own query', ...); // error and other keys → no call
+it('is loading while a load of its query is in flight', ...);
 it('accepts the options of the three sample queries', ...); // readImageOptions, getFrameByIdOptions, getAnnotationWithPayloadOptions; make static-checks type-checks it
 ```
 
 - [ ] **Step 2: Run them to see them fail.**
-- [ ] **Step 3: Implement** — `reload`: `await queryClient.cancelQueries({ queryKey, exact: true })`, then `queryClient.fetchQuery({ ...query, staleTime: 0 })`, ignoring its rejection. `cancelQueries` cancels whether or not the query has data (`refetchQueries` only does when it has data). `onLoaded`: `queryClient.getQueryCache().subscribe` for `updated` events with `action.type === 'success'` and not `manual`, on `hashKey(queryKey)`.
+- [ ] **Step 3: Implement** — `reload`: `await queryClient.cancelQueries({ queryKey, exact: true })`, then `queryClient.fetchQuery({ ...query, staleTime: 0 })`, ignoring its rejection. `cancelQueries` cancels whether or not the query has data (`refetchQueries` only does when it has data). `isLoading`: `queryClient.isFetching({ queryKey, exact: true }) > 0`. `onLoaded`: `queryClient.getQueryCache().subscribe` for `updated` events with `action.type === 'success'` and not `manual`, on `hashKey(queryKey)`.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: connect the mask edit store to the query cache`
 

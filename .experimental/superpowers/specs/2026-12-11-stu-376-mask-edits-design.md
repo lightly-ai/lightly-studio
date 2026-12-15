@@ -273,7 +273,8 @@ included.
 
 Until the reload succeeds, the store refuses new strokes and undo, and keeps `masks`. Dropping
 them at once would let a stroke build on the stale cache and overwrite edits that were already
-saved.
+saved. A refused stroke starts another reload when none is in flight, so a failed reload doesn't
+block editing for good. The same holds for the first reload of a new store (section 1).
 
 **Limit:** a request can also commit after the browser saw it fail, for example when a proxy times
 out while the server still works. If it commits after the reload, it overwrites the edits made
