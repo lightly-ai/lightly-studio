@@ -66,8 +66,8 @@ Failures part-way, whatever the timing:
 ## Goals
 
 - One place in the browser owns the masks that mask edits build on. Tools only make strokes.
-- A stroke can't change pixels it doesn't cover, whatever the order of saves, reloads and
-  unmounts in this tab.
+- A stroke can't change pixels it doesn't cover, whatever the order of saves, reloads,
+  unmounts and navigation in this tab.
 - A quick second stroke edits the annotation the first one created.
 - A failed save leaves an overlap, never a lost pixel.
 - Undo puts back exactly what the stroke changed.
@@ -83,8 +83,6 @@ Failures part-way, whatever the timing:
   can replace it later.
 - **Card actions** (delete, class change, move to another source) keep bypassing the store and
   don't wait for it. Delete and move only tell the store to forget the annotation (section 5).
-- **Navigation that waits for saves.** Today it waits only for a stroke in progress, and saves
-  finish in the background. That stays.
 - **New redo.** Today only an erase that deletes the annotation can be redone. That stays.
 - **Boxes, polygons and cuboids.**
 - **A change in what the user sees,** apart from the fixed bugs.
@@ -99,9 +97,7 @@ Failures part-way, whatever the timing:
 
 - The backend stays as it is: `PUT /annotations` overwrites whole masks; create and delete are
   separate requests.
-- The undo stack is global and awaits async callbacks.
-- The sample details panel stays mounted when the user moves to the next sample. Images, video
-  frames and the annotation details page all use it.
+- The undo stack is global and awaits async callbacks. It is cleared after each navigation.
 
 ## Approaches
 
@@ -140,9 +136,9 @@ if `masks` doesn't have it. Tools, trimming, locks and the image view all read t
 never the cache directly. So a stroke shows at once, and a stale reload can't bring an old mask
 back.
 
-When the user moves to another sample, the old store keeps sending its requests, but its results
-change nothing on screen. The panel keeps it until it is back on the cache (section 5) and reuses
-it if the user returns. Two stores for one sample would overwrite each other's saves.
+Navigation waits for the request queue (section 8), so a sample never has two stores at once. A
+new store reloads the sample and refuses strokes until that succeeds, so it never builds on a
+cache older than the last store's saves.
 
 ### 2. A stroke
 
@@ -257,9 +253,6 @@ Until the reload succeeds, the store refuses new strokes and undo, and keeps `ma
 them at once would let a stroke build on the stale cache and overwrite edits that were already
 saved.
 
-A failure in an old sample's store only shows the toast: the undo stack by then belongs to
-another sample.
-
 ### 7. Busy
 
 The store is busy while its request queue isn't empty. It reports this through the same pending
@@ -267,11 +260,23 @@ changes as the brush today. The tools stay pending from the end of a stroke unti
 the store, as today. So the Finish button and the SLIC button wait for both. A stroke in progress
 needs no busy state: the tool captures the pointer, so neither button can be clicked.
 
+### 8. Navigation
+
+Today navigation doesn't wait for saves: they finish after the user has left the sample. If the
+user comes back before they finish, the next stroke starts from a mask without them and
+overwrites them.
+
+Now a navigation inside the app waits until the request queue is empty. If the user navigates
+again meanwhile, only the newest navigation happens. Closing the tab or going to another site
+doesn't wait. The user waits only for the requests not yet finished: on a local server, about
+60 ms after a stroke and 0.4 s after a burst of five. A wait longer than 150 ms shows a busy
+cursor; a shorter one shows nothing, so the cursor doesn't flicker after each stroke.
+
 ## Rollout
 
 1. The store as a module with unit tests, not used yet.
-2. Brush and SLIC go through the store: strokes, creates, save order, undo. Closes STU-261 and
-   most of STU-370.
+2. Brush and SLIC go through the store: strokes, creates, save order, undo, navigation. Closes
+   STU-261 and most of STU-370.
 3. The eraser goes through the store. Closes STU-370.
 4. The image view draws the current mask. Remove the old save and undo paths.
 
@@ -296,8 +301,7 @@ the store, and exact PR boundaries.
   - A reload that started before a save lands after it: the current mask stays.
   - `masks` is dropped after the first successful reload once the request queue is empty, also one
     another caller started. A failed reload, or a stroke queued meanwhile, keeps it.
-  - Back on a sample whose store still saves: the same store is used.
-  - A response after the user moved to the next sample changes nothing on screen.
+  - A new store refuses strokes until its first reload succeeds.
 - Strokes:
   - Save order: the target before the trimmed annotations; for its undo, the trimmed annotations
     first.
@@ -322,6 +326,7 @@ the store, and exact PR boundaries.
   - A 404 on a stroke's update: the failure path, no re-create.
   - A stroke between a failure and its reload is refused.
   - A card delete makes the store forget the annotation; a queued update on it then fails.
+- Navigation waits for the queue, also browser back; a newer one replaces it.
 
 **Tools:** brush, eraser and SLIC hand only the stroke; an unmount mid-stroke sends nothing.
 
