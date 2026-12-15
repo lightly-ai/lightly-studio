@@ -1,4 +1,4 @@
-"""v1 routes to upload and to download the embeddings of samples."""
+"""v1 routes to upload and to download the embeddings of samples, and to store embedders."""
 
 from __future__ import annotations
 
@@ -13,10 +13,13 @@ from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.status import HTTP_STATUS_NO_CONTENT
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.embed import embedding_arrow, embedding_storage
+from lightly_studio.embed.remote.errors import RemoteEmbedderError
 from lightly_studio.errors import NotFoundError
+from lightly_studio.models.dataset import DatasetTable
+from lightly_studio.models.embedding_model import RemoteEmbedderRegisterRequest
 from lightly_studio.models.sample_query import EmbeddingQueryBody
 from lightly_studio.resolvers import collection_resolver
-from lightly_studio.services import embedding_query_service
+from lightly_studio.services import embedding_query_service, remote_embedder_service
 
 embeddings_router = APIRouter()
 # pgvector stores at most 16000 dimensions in a `vector` column.
@@ -73,3 +76,29 @@ def v1_query_embeddings(collection_id: UUID, body: EmbeddingQueryBody) -> Stream
         content=embedding_query_service.stream_embeddings(collection_id=collection_id, query=body),
         media_type=embedding_arrow.MEDIA_TYPE,
     )
+
+
+@embeddings_router.post(
+    "/datasets/{dataset_id}/embedding_models:registerRemote",
+    status_code=HTTP_STATUS_NO_CONTENT,
+    dependencies=[Depends(authorization.require(action=Action.SETTINGS_WRITE))],
+)
+def v1_register_remote_embedder(
+    session: SessionDep, dataset_id: UUID, request: RemoteEmbedderRegisterRequest
+) -> None:
+    """Store a remote embedding server for the embedding space that it produces.
+
+    The server calls the embedding server, because it embeds the search queries later. A
+    dataset that does not exist gives status 404. An embedding server that cannot be reached
+    or used, or that produces a space that the dataset does not hold, gives status 400 with the
+    reason. Nothing is stored then.
+    """
+    if session.get(DatasetTable, dataset_id) is None:
+        raise NotFoundError(f"Dataset with ID {dataset_id} not found.")
+    try:
+        remote_embedder_service.register_remote_embedder(
+            session=session, dataset_id=dataset_id, url=request.url, api_key=request.api_key
+        )
+    except RemoteEmbedderError as error:
+        # The global handler hides the reason behind a 502. The caller must see it.
+        raise ValueError(str(error)) from error

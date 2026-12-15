@@ -10,6 +10,8 @@ from uuid import UUID, uuid4
 from sqlalchemy import BigInteger, Index
 from sqlmodel import Field, SQLModel
 
+from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
+
 
 class DynamicTransformEdge(NamedTuple):
     """The edge fields of one dynamic transform row.
@@ -69,6 +71,20 @@ class DynamicTransformCreate(DynamicTransformBase):
     """Input model for inserting a dynamic transform row."""
 
     recording_id: UUID
+
+
+class DynamicTransformAddRequest(SQLModel):
+    """Request body to add dynamic transforms to MCAP recordings."""
+
+    dynamic_transforms: list[DynamicTransformCreate] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
+    """The dynamic transforms to add."""
+
+
+class DynamicTransformAddResponse(SQLModel):
+    """Response body with the IDs of the new dynamic transforms, in the order of the request."""
+
+    dynamic_transform_ids: list[UUID]
+    """The IDs of the new dynamic transforms."""
 
 
 class DynamicTransformTable(DynamicTransformBase, table=True):

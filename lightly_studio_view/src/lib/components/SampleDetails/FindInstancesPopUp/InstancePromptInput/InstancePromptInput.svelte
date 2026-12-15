@@ -1,10 +1,9 @@
 <script lang="ts">
     import Loader2 from '@lucide/svelte/icons/loader-2';
-    import Sparkles from '@lucide/svelte/icons/sparkles';
-    import SquareDashedMousePointer from '@lucide/svelte/icons/square-dashed-mouse-pointer';
     import { Button } from '$lib/components/ui/button';
     import { Input } from '$lib/components/ui/input';
     import type { useFindInstances } from '$lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte';
+    import ExampleBoxControls from '../ExampleBoxControls/ExampleBoxControls.svelte';
 
     interface Props {
         prompt: string;
@@ -16,12 +15,17 @@
 
     let { prompt, onPromptChange, isDrawingBox, onDrawBoxChange, instances }: Props = $props();
 
+    const findObjects = () => {
+        if (isDrawingBox) onDrawBoxChange(false);
+        void instances.generate();
+    };
+
     const onKeydown = (event: KeyboardEvent) => {
         // Enter also confirms an input method candidate, which must not start a search.
         // Safari sends that Enter with isComposing false and keyCode 229.
         const isComposing = event.isComposing || event.keyCode === 229;
         if (event.key !== 'Enter' || isComposing || !instances.canGenerate) return;
-        void instances.generate();
+        findObjects();
     };
 </script>
 
@@ -29,35 +33,33 @@
     <Input
         class="h-8"
         wrapperClass="min-w-0 flex-1"
-        aria-label="Instance prompt"
-        placeholder="e.g. cars"
+        aria-label="What do you want to find?"
+        placeholder="e.g. cow"
         value={prompt}
         oninput={(event) => onPromptChange(event.currentTarget.value)}
         onkeydown={onKeydown}
     />
     <Button
-        variant={isDrawingBox ? 'secondary' : 'outline'}
-        size="icon"
-        class="size-8 shrink-0"
-        aria-label="Draw box"
-        aria-pressed={isDrawingBox}
-        title="Draw box"
-        onclick={() => onDrawBoxChange(!isDrawingBox)}
-    >
-        <SquareDashedMousePointer />
-    </Button>
-    <Button
-        size="icon"
-        class="size-8 shrink-0"
-        aria-label="Find instances"
-        title="Find instances"
+        variant={instances.predictions.length ? 'outline' : 'default'}
+        size="sm"
+        class="h-8 shrink-0"
         disabled={!instances.canGenerate}
-        onclick={() => void instances.generate()}
+        onclick={findObjects}
     >
         {#if instances.isGenerating}
-            <Loader2 class="animate-spin" />
+            <Loader2 class="animate-spin" /> Finding…
         {:else}
-            <Sparkles />
+            Find
         {/if}
     </Button>
 </div>
+
+<ExampleBoxControls
+    {isDrawingBox}
+    {onDrawBoxChange}
+    boxCount={instances.boxes.length}
+    isSaving={instances.isSaving}
+    isGenerating={instances.isGenerating}
+    onRemoveBox={(index) => instances.removeBox(instances.boxes[index])}
+    onClearBoxes={instances.clearBoxes}
+/>

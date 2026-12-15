@@ -47,9 +47,12 @@ class AnnotationBatchGetRequest(BaseModel):
 
     Attributes:
         parent_sample_ids: The samples to get the annotations of.
+        annotation_source_id: The annotation source to get the annotations of. None gets the
+            annotations of all annotation sources.
     """
 
     parent_sample_ids: list[UUID] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
+    annotation_source_id: UUID | None = None
 
 
 class AnnotationBatchGetResponse(BaseModel):

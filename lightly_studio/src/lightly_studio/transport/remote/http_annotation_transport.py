@@ -64,26 +64,32 @@ class HttpAnnotationTransport:
 
     def get_by_sample_ids(self, sample_ids: Sequence[UUID]) -> list[AnnotationView]:
         """Get the annotations of samples."""
-        annotations: list[AnnotationView] = []
-        unique_ids = list(dict.fromkeys(sample_ids))
-        for batch in batching.batched(items=unique_ids, batch_size=MAX_SAMPLE_IDS_PER_REQUEST):
-            body = http_requests.post(
-                client=self._client,
-                path="/annotations:batchGet",
-                body=AnnotationBatchGetRequest(parent_sample_ids=batch).model_dump(mode="json"),
-            )
-            annotations.extend(AnnotationBatchGetResponse.model_validate(body).annotations)
-        return annotations
+        return self._batch_get(sample_ids=sample_ids, annotation_source_id=None)
 
     def get_by_sample_ids_and_collection(
         self, sample_ids: Sequence[UUID], annotation_collection_id: UUID
     ) -> list[AnnotationView]:
-        """Get the annotations of samples in a collection. Not supported over HTTP yet."""
-        raise NotImplementedError("Getting annotations over HTTP is not supported yet.")
+        """Get the annotations of samples that are in one annotation collection."""
+        annotations = self._batch_get(
+            sample_ids=sample_ids, annotation_source_id=annotation_collection_id
+        )
+        # An older server ignores the filter and returns all annotation sources.
+        return [
+            annotation
+            for annotation in annotations
+            if annotation.annotation_collection_id == annotation_collection_id
+        ]
 
     def get_covered_sequence_ids(self, annotation_collection_id: UUID) -> list[UUID]:
-        """Get the covered sequences. Not supported over HTTP yet."""
-        raise NotImplementedError("Finding labeled sequences over HTTP is not supported yet.")
+        """Get the IDs of the sequences that have groups covered by the annotation collection.
+
+        The order is not defined.
+        """
+        body = http_requests.get(
+            client=self._client,
+            path=f"/annotation_sources/{annotation_collection_id}/covered_sequence_ids",
+        )
+        return [UUID(sequence_id) for sequence_id in body]
 
     def create(
         self,
@@ -201,3 +207,21 @@ class HttpAnnotationTransport:
     def create_object_tracks(self, tracks: Sequence[ObjectTrackCreate]) -> list[UUID]:
         """Add object tracks. Not supported over HTTP yet."""
         raise NotImplementedError("Object tracks over HTTP are not supported yet.")
+
+    def _batch_get(
+        self, sample_ids: Sequence[UUID], annotation_source_id: UUID | None
+    ) -> list[AnnotationView]:
+        """Get the annotations of samples. None gets the annotations of all sources."""
+        annotations: list[AnnotationView] = []
+        unique_ids = list(dict.fromkeys(sample_ids))
+        for batch in batching.batched(items=unique_ids, batch_size=MAX_SAMPLE_IDS_PER_REQUEST):
+            request = AnnotationBatchGetRequest(
+                parent_sample_ids=batch, annotation_source_id=annotation_source_id
+            )
+            body = http_requests.post(
+                client=self._client,
+                path="/annotations:batchGet",
+                body=request.model_dump(mode="json"),
+            )
+            annotations.extend(AnnotationBatchGetResponse.model_validate(body).annotations)
+        return annotations

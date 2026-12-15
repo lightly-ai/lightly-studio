@@ -9,7 +9,15 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
-from lightly_studio.resolvers import annotation_resolver, collection_resolver
+from lightly_studio.models.annotation.annotation_requests import AnnotationBatchGetRequest
+from lightly_studio.models.collection import SampleType
+from lightly_studio.models.sequence import SampleSequenceLinkCreate
+from lightly_studio.resolvers import (
+    annotation_collection_coverage_resolver,
+    annotation_resolver,
+    collection_resolver,
+    sequence_resolver,
+)
 from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
 from lightly_studio.transport.annotation_transport import AnnotationTransport
 from lightly_studio.transport.remote import http_annotation_transport, http_requests
@@ -20,6 +28,7 @@ from tests.helpers_resolvers import (
     create_collection,
     create_image,
 )
+from tests.resolvers.sequence_resolver import helpers as sequence_helpers
 
 
 class TestHttpAnnotationTransport:
@@ -71,19 +80,110 @@ class TestHttpAnnotationTransport:
         assert [annotation.parent_sample_id for annotation in annotations] == image_ids
         assert post_spy.call_count == 2
 
-    def test_get_by_sample_ids_and_collection(self) -> None:
-        transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
-
-        with pytest.raises(NotImplementedError):
-            transport.get_by_sample_ids_and_collection(
-                sample_ids=[uuid.uuid4()], annotation_collection_id=uuid.uuid4()
+    def test_get_by_sample_ids_and_collection__in_batches(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        mocker.patch.object(http_annotation_transport, "MAX_SAMPLE_IDS_PER_REQUEST", 1)
+        collection_id = create_collection(session=db_session).collection_id
+        images = [
+            create_image(session=db_session, collection_id=collection_id, file_path_abs=path)
+            for path in ["/a.png", "/b.png"]
+        ]
+        label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+        for image in images:
+            create_annotation(
+                session=db_session,
+                collection_id=collection_id,
+                sample_id=image.sample_id,
+                annotation_label_id=label.annotation_label_id,
+                annotation_collection_name="ground_truth",
             )
+        predictions = [
+            create_annotation(
+                session=db_session,
+                collection_id=collection_id,
+                sample_id=image.sample_id,
+                annotation_label_id=label.annotation_label_id,
+                annotation_collection_name="predictions",
+            )
+            for image in images
+        ]
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
+        post_spy = mocker.spy(http_requests, "post")
 
-    def test_get_covered_sequence_ids(self) -> None:
-        transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
+        annotations = transport.get_by_sample_ids_and_collection(
+            sample_ids=[image.sample_id for image in images],
+            annotation_collection_id=predictions[0].annotation_collection_id,
+        )
 
-        with pytest.raises(NotImplementedError, match="Finding labeled sequences"):
-            transport.get_covered_sequence_ids(annotation_collection_id=uuid.uuid4())
+        assert {annotation.sample_id for annotation in annotations} == {
+            prediction.sample_id for prediction in predictions
+        }
+        assert post_spy.call_count == 2
+
+    def test_get_by_sample_ids_and_collection__server_ignores_filter(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        collection_id = create_collection(session=db_session).collection_id
+        image = create_image(session=db_session, collection_id=collection_id)
+        label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+        ground_truth, prediction = [
+            create_annotation(
+                session=db_session,
+                collection_id=collection_id,
+                sample_id=image.sample_id,
+                annotation_label_id=label.annotation_label_id,
+                annotation_collection_name=name,
+            )
+            for name in ["ground_truth", "predictions"]
+        ]
+        # The request drops the filter, as an older server does.
+        mocker.patch.object(
+            http_annotation_transport,
+            "AnnotationBatchGetRequest",
+            side_effect=lambda parent_sample_ids, **_: AnnotationBatchGetRequest(
+                parent_sample_ids=parent_sample_ids
+            ),
+        )
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
+        assert ground_truth.annotation_collection_id != prediction.annotation_collection_id
+
+        annotations = transport.get_by_sample_ids_and_collection(
+            sample_ids=[image.sample_id],
+            annotation_collection_id=prediction.annotation_collection_id,
+        )
+
+        assert [annotation.sample_id for annotation in annotations] == [prediction.sample_id]
+
+    def test_get_covered_sequence_ids(self, test_client: TestClient, db_session: Session) -> None:
+        covered_sequence_id, covered_group_ids = sequence_helpers.create_sequence_and_samples(
+            session=db_session, sample_count=1
+        )
+        other_sequence_id, other_group_ids = sequence_helpers.create_sequence_and_samples(
+            session=db_session, sample_count=1
+        )
+        for sequence_id, group_ids in [
+            (covered_sequence_id, covered_group_ids),
+            (other_sequence_id, other_group_ids),
+        ]:
+            sequence_resolver.add_samples(
+                session=db_session,
+                sequence_sample_id=sequence_id,
+                links=[SampleSequenceLinkCreate(sample_id=group_ids[0], seq_number=0)],
+            )
+        source_id = create_collection(
+            session=db_session, sample_type=SampleType.ANNOTATION
+        ).collection_id
+        annotation_collection_coverage_resolver.add_many(
+            session=db_session,
+            annotation_collection_id=source_id,
+            parent_sample_ids=covered_group_ids,
+        )
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
+
+        sequence_ids = transport.get_covered_sequence_ids(annotation_collection_id=source_id)
+
+        assert sequence_ids == [covered_sequence_id]
 
     def test_create__in_batches(
         self, test_client: TestClient, db_session: Session, mocker: MockerFixture

@@ -370,3 +370,25 @@ class GroupComponentResponse(BaseModel):
 
     sample_type: SampleType
     sample: AnySampleRecord | None
+
+
+class SampleLookupRequest(BaseModel):
+    """The image file paths to look up in a collection.
+
+    Attributes:
+        file_paths: Absolute, normalized file paths. The lookup compares them exactly to the
+            stored image paths.
+    """
+
+    file_paths: list[str] = pydantic.Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
+
+
+class SampleLookupResponse(BaseModel):
+    """The sample IDs of a lookup by a key, for example a file path or a file name stem.
+
+    Attributes:
+        sample_ids: The sample ID for each key that has a sample. A key without a sample is not
+            in the result.
+    """
+
+    sample_ids: dict[str, UUID]

@@ -17,12 +17,14 @@ from lightly_studio.api.routes.api.status import (
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.sequence import SampleSequenceLinkCreate
 from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     annotation_resolver,
     collection_resolver,
     object_track_resolver,
+    sequence_resolver,
 )
 from tests.helpers_resolvers import (
     create_annotation,
@@ -30,6 +32,7 @@ from tests.helpers_resolvers import (
     create_collection,
     create_image,
 )
+from tests.resolvers.sequence_resolver import helpers as sequence_helpers
 
 MISSING_ID = UUID("00000000-0000-0000-0000-000000000001")
 
@@ -122,6 +125,37 @@ def test_v1_batch_get_annotations__object_track(
     assert cabin_annotation["parent_object_track_number"] == 7
     assert cabin_annotation["parent_object_track_class_name"] == "truck"
     assert annotations["truck"]["parent_object_track_class_name"] is None
+
+
+def test_v1_batch_get_annotations__annotation_source(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    ground_truth, prediction = [
+        create_annotation(
+            session=db_session,
+            collection_id=collection_id,
+            sample_id=image.sample_id,
+            annotation_label_id=label.annotation_label_id,
+            annotation_collection_name=name,
+        )
+        for name in ["ground_truth", "predictions"]
+    ]
+    assert ground_truth.annotation_collection_id != prediction.annotation_collection_id
+
+    response = test_client.post(
+        "/api/v1/annotations:batchGet",
+        json={
+            "parent_sample_ids": [str(image.sample_id)],
+            "annotation_source_id": str(prediction.annotation_collection_id),
+        },
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    annotations = response.json()["annotations"]
+    assert [annotation["sample_id"] for annotation in annotations] == [str(prediction.sample_id)]
 
 
 def test_v1_batch_get_annotations__no_samples(test_client: TestClient) -> None:
@@ -455,3 +489,119 @@ def test_v1_delete_annotation_source(test_client: TestClient, db_session: Sessio
     assert deleted.status_code == HTTP_STATUS_OK
     assert deleted.json() == {"deleted_annotation_count": 1}
     assert collection_resolver.get_by_id(session=db_session, collection_id=source_id) is None
+
+
+def test_v1_get_covered_sequence_ids(test_client: TestClient, db_session: Session) -> None:
+    sequence_id, group_ids = sequence_helpers.create_sequence_and_samples(
+        session=db_session, sample_count=2
+    )
+    # Only the first group is in the sequence.
+    sequence_resolver.add_samples(
+        session=db_session,
+        sequence_sample_id=sequence_id,
+        links=[SampleSequenceLinkCreate(sample_id=group_ids[0], seq_number=0)],
+    )
+    source_id = create_collection(
+        session=db_session, sample_type=SampleType.ANNOTATION
+    ).collection_id
+    annotation_collection_coverage_resolver.add_many(
+        session=db_session, annotation_collection_id=source_id, parent_sample_ids=group_ids
+    )
+    url = "/api/v1/annotation_sources/{}/covered_sequence_ids"
+
+    covered = test_client.get(url.format(source_id))
+    missing = test_client.get(url.format(MISSING_ID))
+
+    assert covered.status_code == HTTP_STATUS_OK
+    assert covered.json() == [str(sequence_id)]
+    assert missing.status_code == HTTP_STATUS_OK
+    assert missing.json() == []
+
+
+def test_v1_validate_annotations(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    narrow = create_image(
+        session=db_session,
+        collection_id=collection_id,
+        file_path_abs="/a.png",
+        width=60,
+        height=100,
+    )
+    wide = create_image(
+        session=db_session,
+        collection_id=collection_id,
+        file_path_abs="/b.png",
+        width=100,
+        height=100,
+    )
+    # The box spans x from 50 to 70 and y from 0 to 10: out of bounds in the narrow image only.
+    box = {"x": 50, "y": 0, "width": 20, "height": 10}
+    out_of_bounds = create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=narrow.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_data=box,
+        annotation_collection_name="predictions",
+    )
+    create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=wide.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_data=box,
+        annotation_collection_name="predictions",
+    )
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/annotations:validate",
+        json={"request": {}, "limit": None, "annotation_source": "predictions"},
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.json() == {
+        "degenerate_boxes": [],
+        "out_of_bounds_boxes": [
+            {"sample_id": str(narrow.sample_id), "annotation_id": str(out_of_bounds.sample_id)}
+        ],
+    }
+
+
+def test_v1_validate_annotations__collection_not_found(test_client: TestClient) -> None:
+    response = test_client.post(
+        f"/api/v1/collections/{MISSING_ID}/annotations:validate",
+        json={"request": {}, "annotation_source": "predictions"},
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_v1_validate_annotations__unknown_annotation_source(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/annotations:validate",
+        json={"request": {}, "annotation_source": "unknown"},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": "Annotation source 'unknown' not found."}
+
+
+def test_v1_validate_annotations__video_collection(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/annotations:validate",
+        json={"request": {}, "annotation_source": "predictions"},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": f"Collection {collection_id} is not an image collection."}

@@ -27,7 +27,7 @@ from sqlmodel import Session
 
 from lightly_studio.analytics import ingest_tracking
 from lightly_studio.analytics.ingest_tracking import IngestFormat
-from lightly_studio.core import annotation_file_task
+from lightly_studio.core import annotation_file_task, path_utils
 from lightly_studio.core.annotation_file_task import AnnotationFileTask
 from lightly_studio.core.dataset import BaseSampleDataset
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
@@ -143,7 +143,8 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         source = ingest_tracking.get_source(path=path)
         active_transport.get_transport().ingestion.add_images_from_path(
             collection_id=self.collection_id,
-            path=str(path),
+            # The server can have another working directory than the client.
+            path=path_utils.normalize_path_root(path=path),
             allowed_extensions=None if allowed_extensions is None else list(allowed_extensions),
             embed=embed,
             tag_depth=tag_depth,
@@ -786,17 +787,25 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         Raises:
             ValueError: If the annotation source does not exist, if it has annotations other than
                 object-detection boxes, or if ``query`` belongs to another dataset.
-            NotImplementedError: If the Python client uses a remote transport.
+            UnsupportedQueryError: If the transport is remote and cannot send the query.
         """
         if query is None:
             query = self.query()
         if query.dataset.collection_id != self.collection_id:
             raise ValueError("The query belongs to another dataset.")
-        return run_validation.validate_object_detection(
-            session=db_manager.persistent_session(),
+        request = query.build_evaluation_request()
+        if request is None:
+            return run_validation.validate_object_detection(
+                session=db_manager.persistent_session(),
+                collection_id=self.collection_id,
+                annotation_source=annotation_source,
+                sample_ids=list(query.iter_sample_ids()),
+            )
+        return active_transport.get_transport().compute.validate_annotations(
             collection_id=self.collection_id,
+            request=request,
+            limit=query.slice_limit,
             annotation_source=annotation_source,
-            sample_ids=list(query.iter_sample_ids()),
         )
 
 

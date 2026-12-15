@@ -41,6 +41,20 @@ class TagSamplesBody(SQLModel):
     sample_ids: list[UUID] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
 
 
+class DirectoryTagsAddRequest(SQLModel):
+    """Request body to tag images with the names of their folders.
+
+    Attributes:
+        path: The absolute root path that the images were added from.
+        sample_ids: The IDs of the images, at most `MAX_SAMPLE_IDS_PER_REQUEST`.
+        tag_depth: The number of folder levels below `path` to tag the images by.
+    """
+
+    path: str
+    sample_ids: list[UUID] = Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
+    tag_depth: int
+
+
 class TagNamesBatchGetRequest(SQLModel):
     """Request body to get the tag names of samples.
 

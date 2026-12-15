@@ -1,4 +1,4 @@
-"""v1 routes to get, add, update and delete annotations and to delete annotation sources."""
+"""v1 routes for annotations and annotation sources."""
 
 from __future__ import annotations
 
@@ -13,7 +13,11 @@ from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED, HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.database.db_manager import SessionDep
-from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationView
+from lightly_studio.models.annotation.annotation_base import (
+    AnnotationBaseTable,
+    AnnotationCreate,
+    AnnotationView,
+)
 from lightly_studio.models.annotation.annotation_requests import (
     AnnotationBatchGetRequest,
     AnnotationBatchGetResponse,
@@ -25,14 +29,20 @@ from lightly_studio.models.annotation.annotation_requests import (
     AnnotationSegmentationMaskUpdateRequest,
     AnnotationSourceDeleteResponse,
 )
+from lightly_studio.models.validation_report import ValidateAnnotationsBody, ValidationReport
 from lightly_studio.resolvers import (
+    annotation_collection_coverage_resolver,
     annotation_label_resolver,
     annotation_resolver,
     object_track_resolver,
 )
 from lightly_studio.resolvers.annotation_resolver import parent_track_lookup
 from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
-from lightly_studio.services import annotation_source_service, annotations_service
+from lightly_studio.services import (
+    annotation_source_service,
+    annotations_service,
+    validation_service,
+)
 
 annotations_router = APIRouter()
 
@@ -41,12 +51,8 @@ annotations_router = APIRouter()
 def v1_batch_get_annotations(
     session: SessionDep, request: AnnotationBatchGetRequest
 ) -> AnnotationBatchGetResponse:
-    """Get the annotations of samples."""
-    annotations = annotation_resolver.get_all_by_parent_sample_ids(
-        session=session,
-        parent_sample_ids=request.parent_sample_ids,
-        load_view_relationships=True,
-    )
+    """Get the annotations of samples, optionally of one annotation source only."""
+    annotations = _get_annotations(session=session, request=request)
     parent_track_class_names = parent_track_lookup.fetch_parent_track_class_names(
         session=session, annotations=annotations
     )
@@ -166,6 +172,61 @@ def v1_delete_annotation_source(
         annotation_source_id=annotation_source_id,
     )
     return AnnotationSourceDeleteResponse(deleted_annotation_count=deleted_count)
+
+
+@annotations_router.get(
+    "/annotation_sources/{annotation_source_id}/covered_sequence_ids", response_model=list[UUID]
+)
+def v1_get_covered_sequence_ids(session: SessionDep, annotation_source_id: UUID) -> list[UUID]:
+    """Get the IDs of the sequences that have groups covered by the annotation source.
+
+    The order is not defined. An unknown annotation source gives an empty list.
+    """
+    return list(
+        annotation_collection_coverage_resolver.sequence_sample_ids(
+            session=session, annotation_collection_id=annotation_source_id
+        )
+    )
+
+
+@annotations_router.post(
+    "/collections/{collection_id}/annotations:validate", response_model=ValidationReport
+)
+def v1_validate_annotations(
+    session: SessionDep, collection_id: UUID, body: ValidateAnnotationsBody
+) -> ValidationReport:
+    """Check the object-detection annotations of the matching image samples.
+
+    A collection that does not exist gives status 404. A collection that is not an image
+    collection, or an annotation source that does not exist or has annotations other than
+    object-detection boxes, gives status 400.
+    """
+    collections.get_collection(session=session, collection_id=collection_id)
+    return validation_service.validate_matching_images(
+        session=session,
+        collection_id=collection_id,
+        request=body.request,
+        limit=body.limit,
+        annotation_source=body.annotation_source,
+    )
+
+
+def _get_annotations(
+    session: Session, request: AnnotationBatchGetRequest
+) -> Sequence[AnnotationBaseTable]:
+    """Get the annotations of the requested samples and annotation source."""
+    if request.annotation_source_id is None:
+        return annotation_resolver.get_all_by_parent_sample_ids(
+            session=session,
+            parent_sample_ids=request.parent_sample_ids,
+            load_view_relationships=True,
+        )
+    return annotation_resolver.get_all_by_parent_sample_ids_and_annotation_collection_id(
+        session=session,
+        parent_sample_ids=request.parent_sample_ids,
+        annotation_collection_id=request.annotation_source_id,
+        load_view_relationships=True,
+    )
 
 
 def _validate_labels_in_dataset(
