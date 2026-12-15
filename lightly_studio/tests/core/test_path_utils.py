@@ -58,3 +58,7 @@ def test_normalize_path_root__absolute_path_is_left_unchanged(tmp_path: Path) ->
     result = path_utils.normalize_path_root(str(absolute_path))
 
     assert result == absolute_path.as_posix()
+
+
+def test_normalize_path_root__expands_home() -> None:
+    assert path_utils.normalize_path_root("~/images") == (Path.home() / "images").as_posix()
