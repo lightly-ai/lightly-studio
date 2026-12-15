@@ -1,4 +1,4 @@
-"""v1 routes to query and get samples, to get and set metadata, to set fields and to sample."""
+"""v1 routes to query, get and look up samples, to get and set metadata and fields, to sample."""
 
 from __future__ import annotations
 
@@ -28,10 +28,17 @@ from lightly_studio.models.sample_query import (
     SampleBatchGetRequest,
     SampleBatchGetResponse,
     SampleFieldsUpdateRequest,
+    SampleLookupRequest,
+    SampleLookupResponse,
     SamplePage,
     SampleQueryRequest,
 )
-from lightly_studio.resolvers import metadata_resolver, sample_resolver
+from lightly_studio.resolvers import (
+    image_resolver,
+    metadata_resolver,
+    sample_resolver,
+    video_resolver,
+)
 from lightly_studio.services import metadata_query_service
 from lightly_studio.services.sample_services import sample_query_service, sample_records
 
@@ -70,6 +77,34 @@ def v1_batch_get_samples(
         include=request.include,
     )
     return SampleBatchGetResponse.model_validate({"samples": records})
+
+
+@samples_router.post(
+    "/collections/{collection_id}/samples:lookup", response_model=SampleLookupResponse
+)
+def v1_lookup_samples(
+    session: SessionDep, collection_id: UUID, request: SampleLookupRequest
+) -> SampleLookupResponse:
+    """Get the sample IDs of the images of a collection by file path.
+
+    Paths without an image in the collection are not in the result.
+    """
+    sample_ids = image_resolver.get_sample_ids_by_paths(
+        session=session, collection_id=collection_id, file_paths_abs=request.file_paths
+    )
+    return SampleLookupResponse(sample_ids=sample_ids)
+
+
+@samples_router.get("/collections/{collection_id}/video_stems", response_model=SampleLookupResponse)
+def v1_get_video_stems(session: SessionDep, collection_id: UUID) -> SampleLookupResponse:
+    """Get the sample IDs of all videos of a collection by file name stem.
+
+    Two videos with the same stem give status 400.
+    """
+    sample_ids = video_resolver.get_sample_ids_by_stems(
+        session=session, collection_id=collection_id
+    )
+    return SampleLookupResponse(sample_ids=sample_ids)
 
 
 # The key is a query parameter, because a component name can contain a slash.
