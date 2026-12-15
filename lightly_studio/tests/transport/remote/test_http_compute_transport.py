@@ -262,6 +262,15 @@ class TestHttpComputeTransport:
                 task=_OBJECT_DETECTION_TASK.model_copy(update={"gt_annotation_source": "unknown"}),
             )
 
+    def test_validate_annotations__not_implemented(self, transport: HttpComputeTransport) -> None:
+        with pytest.raises(NotImplementedError, match=r"^Validating annotations over HTTP"):
+            transport.validate_annotations(
+                collection_id=uuid.uuid4(),
+                request=SampleQueryRequest(),
+                limit=None,
+                annotation_source="pred",
+            )
+
     def test_list_evaluation_runs(
         self, transport: HttpComputeTransport, db_session: Session
     ) -> None:
