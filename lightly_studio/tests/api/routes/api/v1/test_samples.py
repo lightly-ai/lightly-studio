@@ -31,6 +31,7 @@ from lightly_studio.models.sample_query import (
     SamplePage,
     SampleQueryRequest,
 )
+from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 from lightly_studio.resolvers import (
     collection_resolver,
     group_resolver,
@@ -269,7 +270,7 @@ def test_v1_lookup_samples(test_client: TestClient, db_session: Session) -> None
 
 
 def test_v1_lookup_samples__too_many_paths(test_client: TestClient) -> None:
-    body = {"file_paths": [f"/{i}.png" for i in range(1001)]}
+    body = {"file_paths": [f"/{i}.png" for i in range(MAX_SAMPLE_IDS_PER_REQUEST + 1)]}
 
     response = test_client.post(f"/api/v1/collections/{UUID(int=1)}/samples:lookup", json=body)
 
