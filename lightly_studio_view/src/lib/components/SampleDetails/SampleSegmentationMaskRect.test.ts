@@ -6,6 +6,7 @@ import type { useSegmentationMaskBrush } from '$lib/hooks/useSegmentationMaskBru
 import SampleSegmentationMaskRect from './SampleSegmentationMaskRect/SampleSegmentationMaskRect.svelte';
 import { usePixelCanvases } from './mockPixelCanvas';
 import { clickPolygonPoint, drawPolygon } from './MaskPolygonDrawer/mockPolygonClicks';
+import type { PolygonPoint } from '$lib/utils';
 import type { MaskShape } from '$lib/contexts/SampleDetailsToolbar.svelte';
 
 type FinishBrush = ReturnType<typeof useSegmentationMaskBrush>['finishBrush'];
@@ -774,6 +775,51 @@ describe('SampleSegmentationMaskRect', () => {
             [9, 9],
             [6, 9]
         ]);
+
+        expect(savedMasks).toHaveLength(2);
+        const firstPolygonPixel = pixelIndex({ x: 2, y: 2 });
+        const secondPolygonPixel = pixelIndex({ x: 7, y: 7 });
+        expect([savedMasks[1][firstPolygonPixel], savedMasks[1][secondPolygonPixel]]).toEqual([
+            0, 1
+        ]);
+    });
+
+    it('does not build a polygon on a save that is still pending', async () => {
+        usePixelCanvases();
+        const savedMasks: Uint8Array[] = [];
+        let failFirstSave: (() => void) | undefined;
+        useSegmentationMaskBrushMock.mockImplementationOnce(() => ({
+            finishBrush: vi.fn<FinishBrush>(async (mask) => {
+                if (!mask) return false;
+                savedMasks.push(mask);
+                if (savedMasks.length > 1) return true;
+                return new Promise<boolean>((resolve) => {
+                    failFirstSave = () => resolve(false);
+                });
+            })
+        }));
+        const { container } = renderWithMask('polygon');
+        const rect = getDrawingRect(container);
+        const firstPolygon: PolygonPoint[] = [
+            [1, 1],
+            [3, 1],
+            [3, 3],
+            [1, 3]
+        ];
+        const secondPolygon: PolygonPoint[] = [
+            [6, 6],
+            [9, 6],
+            [9, 9],
+            [6, 9]
+        ];
+
+        drawPolygon(rect, firstPolygon);
+        drawPolygon(rect, secondPolygon);
+        expect(savedMasks).toHaveLength(1);
+
+        failFirstSave?.();
+        await new Promise((resolve) => setTimeout(resolve));
+        drawPolygon(rect, secondPolygon);
 
         expect(savedMasks).toHaveLength(2);
         const firstPolygonPixel = pixelIndex({ x: 2, y: 2 });

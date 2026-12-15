@@ -241,10 +241,11 @@
         setBrushMode('brush');
     };
 
-    // Also after a Space pan, which clears the annotation type.
-    const applyPolygonTool = () => {
+    const applyPolygonTool = (isPanEnd: boolean) => {
         const annotationType = getPolygonAnnotationType(sampleDetailsToolbarContext.polygon.output);
         setAnnotationType(annotationType);
+        // A pan only clears the annotation type. A new polygon can be selected before its refetch.
+        if (isPanEnd) return;
         setLastCreatedAnnotationId(null);
         // A mask layer adds to the selected annotation, so it must not be a polygon or a box.
         const keepsSelection =
@@ -278,19 +279,22 @@
     let previousStatus: ToolbarStatus | undefined;
     let statusBeforeDrag: ToolbarStatus | undefined;
 
+    // A pan between two uses of the same tool keeps the selection.
+    const isPanEndTo = (status: ToolbarStatus) =>
+        previousStatus === 'drag' && statusBeforeDrag === status;
+
     $effect(() => {
         const { status } = sampleDetailsToolbarContext;
-        // A pan between two uses of the selection tool keeps the selection.
-        const isPanEndToCursor = previousStatus === 'drag' && statusBeforeDrag === 'cursor';
+        const isPanEnd = isPanEndTo(status);
         if (status === 'drag' && previousStatus !== 'drag') statusBeforeDrag = previousStatus;
         previousStatus = status;
         if (status === 'cursor') {
-            if (!keepsSelectionOnCursor(isPanEndToCursor)) setAnnotationId(null);
+            if (!keepsSelectionOnCursor(isPanEnd)) setAnnotationId(null);
             applyCursorTool();
         } else if (isDrawingToolStatus(status)) {
             applyDrawingTool(status);
         } else if (status === 'polygon') {
-            applyPolygonTool();
+            applyPolygonTool(isPanEnd);
         } else if (status === 'drag') {
             setAnnotationType(null);
         } else if (isAssistedLabelingStatus(status)) {

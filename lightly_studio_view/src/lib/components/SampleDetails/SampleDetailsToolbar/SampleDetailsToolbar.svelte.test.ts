@@ -279,6 +279,21 @@ describe('SampleDetailsToolbar', () => {
         expect(mockAnnotationLabelContext.annotationId).toBeNull();
     });
 
+    it('a Space pan in the Polygon tool keeps a new polygon selected', () => {
+        mockSampleDetailsToolbarContext.status = 'polygon';
+        render(SampleDetailsToolbar);
+        // The new polygon is not in the annotations until the refetch.
+        mockAnnotationLabelContext.annotationId = 'new-polygon';
+
+        mockSampleDetailsToolbarContext.status = 'drag';
+        flushSync();
+        mockSampleDetailsToolbarContext.status = 'polygon';
+        flushSync();
+
+        expect(mockAnnotationLabelContext.annotationType).toBe(AnnotationType.POLYGON);
+        expect(mockAnnotationLabelContext.annotationId).toBe('new-polygon');
+    });
+
     it('shows the Polygon tool on the details view of a mask only', () => {
         mockAnnotationLabelContext.isOnAnnotationDetailsView = true;
         const { queryByLabelText, unmount } = render(SampleDetailsToolbar, {

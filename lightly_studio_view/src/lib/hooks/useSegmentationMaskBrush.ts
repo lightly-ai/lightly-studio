@@ -146,6 +146,17 @@ export function useSegmentationMaskBrush({
         return { annotationLabelName, labelList };
     };
 
+    // The constraints trim other masks on the server before the save, so a failed save puts
+    // them back.
+    const restoreAfterFailedSave = async (restoreOverriddenAnnotations: () => Promise<void>) => {
+        try {
+            await restoreOverriddenAnnotations();
+        } catch (error) {
+            console.error('Failed to restore trimmed masks:', (error as Error).message);
+        }
+        refetch();
+    };
+
     const updateExistingMask = async ({
         selectedAnnotation,
         bbox,
@@ -160,25 +171,26 @@ export function useSegmentationMaskBrush({
                 bounding_box: bbox,
                 segmentation_mask: rle
             });
-
-            setAnnotationType('segmentation_mask');
-            refetch();
-
-            addAnnotationUpdateToUndoStack({
-                annotation: selectedAnnotation,
-                collection_id: collectionId,
-                addReversibleAction,
-                updateAnnotation,
-                onUndo: async () => {
-                    await restoreOverriddenAnnotations();
-                    refetch();
-                }
-            });
-            return true;
         } catch (error) {
             console.error('Failed to update annotation:', (error as Error).message);
+            await restoreAfterFailedSave(restoreOverriddenAnnotations);
             return false;
         }
+
+        setAnnotationType('segmentation_mask');
+        refetch();
+
+        addAnnotationUpdateToUndoStack({
+            annotation: selectedAnnotation,
+            collection_id: collectionId,
+            addReversibleAction,
+            updateAnnotation,
+            onUndo: async () => {
+                await restoreOverriddenAnnotations();
+                refetch();
+            }
+        });
+        return true;
     };
 
     const createNewMask = async ({
@@ -188,24 +200,30 @@ export function useSegmentationMaskBrush({
         rle,
         restoreOverriddenAnnotations
     }: CreateNewMaskParams): Promise<void> => {
-        if (!label) {
-            label = await createLabel({
-                dataset_id: datasetId,
-                annotation_label_name: annotationLabelName!
-            });
-        }
+        let newAnnotation: Awaited<ReturnType<typeof createAnnotation>>;
+        try {
+            if (!label) {
+                label = await createLabel({
+                    dataset_id: datasetId,
+                    annotation_label_name: annotationLabelName!
+                });
+            }
 
-        const newAnnotation = await createAnnotation({
-            parent_sample_id: sampleId,
-            annotation_type: 'segmentation_mask',
-            x: bbox.x,
-            y: bbox.y,
-            width: bbox.width,
-            height: bbox.height,
-            segmentation_mask: rle,
-            annotation_label_id: label.annotation_label_id!,
-            annotation_collection_name: annotationLabelContext.annotationSource ?? undefined
-        });
+            newAnnotation = await createAnnotation({
+                parent_sample_id: sampleId,
+                annotation_type: 'segmentation_mask',
+                x: bbox.x,
+                y: bbox.y,
+                width: bbox.width,
+                height: bbox.height,
+                segmentation_mask: rle,
+                annotation_label_id: label.annotation_label_id!,
+                annotation_collection_name: annotationLabelContext.annotationSource ?? undefined
+            });
+        } catch (error) {
+            await restoreAfterFailedSave(restoreOverriddenAnnotations);
+            throw error;
+        }
 
         addAnnotationCreateToUndoStack({
             annotation: newAnnotation,

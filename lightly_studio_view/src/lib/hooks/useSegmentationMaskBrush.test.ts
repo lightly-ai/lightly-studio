@@ -732,6 +732,71 @@ describe('useSegmentationMaskBrush', () => {
         expect(annotationLabelContext.annotationId).toBeNull();
     });
 
+    describe('when the save fails after other masks were trimmed', () => {
+        const trimmedMask = {
+            sample_id: 'other',
+            annotation_type: 'segmentation_mask',
+            segmentation_details: { segmentation_mask: [4, 5, 6] }
+        } as AnnotationView;
+
+        const renderBrush = () => {
+            updateAnnotations.mockResolvedValue(undefined);
+            vi.mocked(applySegmentationMaskConstraints).mockResolvedValue([trimmedMask]);
+            const refetch = vi.fn();
+            const { finishBrush } = useSegmentationMaskBrush({
+                collectionId: 'c1',
+                datasetId,
+                sampleId: 's1',
+                sample,
+                refetch,
+                deleteAnnotation
+            });
+            return { finishBrush, refetch };
+        };
+
+        const expectTrimmedMaskRestored = (refetch: ReturnType<typeof vi.fn>) => {
+            expect(updateAnnotations).toHaveBeenCalledWith(
+                [expect.objectContaining({ annotation_id: 'other' })],
+                'c1',
+                HISTORY_REQUEST
+            );
+            expect(refetch).toHaveBeenCalled();
+        };
+
+        it('restores them when the update fails', async () => {
+            const { finishBrush, refetch } = renderBrush();
+            const failingUpdate = vi.fn().mockRejectedValue(new Error('server down'));
+
+            const isSaved = await finishBrush(
+                mask,
+                { sample_id: 'existing-id' } as AnnotationView,
+                [],
+                failingUpdate
+            );
+
+            expect(isSaved).toBe(false);
+            expectTrimmedMaskRestored(refetch);
+        });
+
+        it('restores them when the create fails', async () => {
+            const { finishBrush, refetch } = renderBrush();
+            const serverError = new Error('server down');
+            createAnnotation.mockRejectedValue(serverError);
+            useGlobalStorage().updateLastAnnotationLabel('c1', 'car');
+
+            await expect(
+                finishBrush(
+                    mask,
+                    null,
+                    [{ annotation_label_id: 'label-1', annotation_label_name: 'car' }],
+                    updateAnnotation
+                )
+            ).rejects.toBe(serverError);
+
+            expectTrimmedMaskRestored(refetch);
+        });
+    });
+
     it('restores trimmed masks and refetches when the update undo action is executed', async () => {
         const { undo } = useReversibleActions();
         const refetch = vi.fn();

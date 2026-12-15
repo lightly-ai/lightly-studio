@@ -260,6 +260,10 @@
     const isLocked = (annotation: ReturnType<typeof resolveSelectedAnnotation>) =>
         Boolean(annotation && isAnnotationLocked(annotation.sample_id));
 
+    // A stroke drawn during a save builds on its pixels, so a failed save would leak into it.
+    let isSaving = $state(false);
+    const canStartStroke = () => !isSaving && !isLocked(resolveSelectedAnnotation());
+
     const trackDrawStart = () => {
         if (drawStartFired) return;
         trackEvent('annotation_draw_started', {
@@ -304,6 +308,7 @@
         const previousBaseMask = baseMask;
         baseMask = updatedMask;
 
+        isSaving = true;
         const pendingOperation = startFinishBrushPending();
         void (async () => {
             let isSaved = false;
@@ -321,6 +326,7 @@
             } finally {
                 // A cancelled class picker saves nothing, so the next stroke must not keep it.
                 if (!isSaved && baseMask === updatedMask) baseMask = previousBaseMask;
+                isSaving = false;
                 endFinishBrushPending(pendingOperation);
             }
         })();
@@ -381,7 +387,7 @@
         {isPanning}
         strokeColor={drawerStrokeColor}
         fillColor={withAlpha(drawerStrokeColor, PREVIEW_FILL_ALPHA)}
-        canStart={() => !isLocked(resolveSelectedAnnotation())}
+        canStart={canStartStroke}
         onStart={handlePolygonStart}
         onComplete={handlePolygonComplete}
         onCancel={cancelStroke}
@@ -464,7 +470,7 @@
                 setAnnotationId(activeAnnotationId);
             }
 
-            if (isLocked(resolveSelectedAnnotation())) {
+            if (!canStartStroke()) {
                 releasePointerCapture(e);
                 return;
             }
