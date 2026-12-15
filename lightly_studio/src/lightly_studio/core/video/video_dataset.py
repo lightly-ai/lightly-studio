@@ -12,6 +12,7 @@ from labelformat.formats import (
 
 from lightly_studio.analytics import ingest_tracking
 from lightly_studio.analytics.ingest_tracking import IngestFormat
+from lightly_studio.core import path_utils
 from lightly_studio.core.dataset import BaseSampleDataset
 from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
 from lightly_studio.core.video import add_annotations, add_videos
@@ -125,7 +126,8 @@ class VideoDataset(BaseSampleDataset[VideoSample]):
         source = ingest_tracking.get_source(path=path)
         active_transport.get_transport().ingestion.add_videos_from_path(
             collection_id=self.collection_id,
-            path=str(path),
+            # The server can have another working directory than the client.
+            path=path_utils.normalize_path_root(path=path),
             allowed_extensions=None if allowed_extensions is None else list(allowed_extensions),
             num_decode_threads=num_decode_threads,
             use_hardware_decoder=use_hardware_decoder,

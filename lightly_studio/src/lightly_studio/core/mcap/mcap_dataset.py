@@ -12,7 +12,7 @@ from sqlmodel import Session
 
 from lightly_studio.analytics import ingest_tracking
 from lightly_studio.analytics.ingest_tracking import IngestFormat
-from lightly_studio.core import dataset
+from lightly_studio.core import dataset, path_utils
 from lightly_studio.core.dataset import DEFAULT_DATASET_NAME
 from lightly_studio.core.mcap import (
     add_labels,
@@ -242,9 +242,8 @@ class McapDataset:
 
         Args:
             path: A folder of `.mcap` files, a single file, or a glob. It can also be a
-                URI into object storage, e.g. `s3://my-bucket/bags/`. It is stored on
-                the recording as given, so a relative path stops working once the
-                working directory changes.
+                URI into object storage, e.g. `s3://my-bucket/bags/`. A local path is
+                stored on the recording as an absolute path.
             sync_component: The name of the component whose messages are the ticks.
             components: The specs the recordings are read through.
             sync_rule: Selects the message of each component that pairs with a tick.
@@ -262,15 +261,21 @@ class McapDataset:
                 first camera component.
 
         Raises:
-            ValueError: If `components` names other components than the dataset has, if
-                `sync_component` is not one of them, if `limit` is not None and not
-                greater than 0, or if a reference frame id is empty or repeated.
+            ValueError: If `path` is empty or only whitespace, if `components` names
+                other components than the dataset has, if `sync_component` is not one of
+                them, if `limit` is not None and not greater than 0, if a reference frame
+                id is empty or repeated, or if the client is remote and `sync_rule` is a
+                custom function.
             AllInputFilesFailedError: If every recording under the path failed.
         """
+        # An empty path resolves to the working directory.
+        if not str(path).strip():
+            raise ValueError("path must not be empty.")
         source = ingest_tracking.get_source(path=path)
         active_transport.get_transport().ingestion.add_mcaps_from_path(
             collection_id=self.collection_id,
-            path=str(path),
+            # The server can have another working directory than the client.
+            path=path_utils.normalize_path_root(path=path),
             sync_component=sync_component,
             components=components,
             sync_rule=sync_rule,
