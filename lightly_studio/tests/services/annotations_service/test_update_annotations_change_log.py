@@ -197,6 +197,7 @@ def test_update_annotations__track_change_then_relabel_names_the_annotations_of_
     )
 
     [block] = list_recorder.blocks
+    assert block.action_type == AnnotationAction.UPDATE
     assert block.annotation_ids == [moved_id, in_track_id]
 
 
