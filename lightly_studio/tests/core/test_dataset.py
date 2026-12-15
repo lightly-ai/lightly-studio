@@ -446,7 +446,6 @@ class TestDataset:
         assert result_samples[2].file_name == "alpha.jpg"
 
     @pytest.mark.usefixtures("both_transports")
-    @pytest.mark.remote_unsupported(reason="The transport cannot get the annotations of a sample.")
     def test_annotations(self, db_session: Session) -> None:
         collection = create_collection(session=db_session, collection_name="test_dataset")
         image = create_image(

@@ -31,6 +31,7 @@ class TestRecording:
         assert recording.uri == "/data/perception.mcap"
         assert recording.recording_format == RecordingFormat.MCAP
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_sensor_calibrations(self, persistent_session: Session) -> None:
         recording = _create_recording(session=persistent_session, uri="/data/perception.mcap")
         front = _create_component_collection_id(
@@ -53,12 +54,14 @@ class TestRecording:
         assert calibrations[0].height == 480
         assert calibrations[0].k == CAMERA_MATRIX
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_sensor_calibrations__empty(self, persistent_session: Session) -> None:
         recording = _create_recording(session=persistent_session, uri="/data/perception.mcap")
 
         with pytest.raises(ValueError, match="rows must be non-empty"):
             recording.add_sensor_calibrations(calibrations=[])
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_sensor_calibrations__point_cloud_component(
         self, persistent_session: Session
     ) -> None:
@@ -90,6 +93,7 @@ class TestRecording:
             recording.add_sensor_calibrations(calibrations=[calibration])
         persistent_session.rollback()
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_static_transforms(self, persistent_session: Session) -> None:
         recording = _create_recording(session=persistent_session, uri="/data/perception.mcap")
 

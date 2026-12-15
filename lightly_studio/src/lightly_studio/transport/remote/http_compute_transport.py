@@ -7,7 +7,7 @@ from typing import Any
 from uuid import UUID
 
 import httpx
-from pydantic import BaseModel, JsonValue, TypeAdapter
+from pydantic import TypeAdapter
 
 from lightly_studio.errors import EvaluationNotFoundError
 from lightly_studio.models.compute_job import (
@@ -21,11 +21,9 @@ from lightly_studio.models.evaluation_metrics import EvaluationMetrics
 from lightly_studio.models.evaluation_run import EvaluationRunView
 from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricView
 from lightly_studio.models.evaluation_task import EvaluationResult, EvaluationTask
-from lightly_studio.models.job import JobStartedView
 from lightly_studio.models.sample_query import SampleQueryRequest
 from lightly_studio.sampling.sampling_config import SamplingConfig
-from lightly_studio.transport.remote import http_requests
-from lightly_studio.transport.remote.http_job import Job
+from lightly_studio.transport.remote import http_job, http_requests
 
 
 class HttpComputeTransport:
@@ -48,7 +46,8 @@ class HttpComputeTransport:
             ValueError: If the embedding model does not exist.
             JobFailedError: If the job fails.
         """
-        self._run_job(
+        http_job.run_job(
+            client=self._client,
             path=f"/collections/{collection_id}/metadata:computeTypicality",
             body=ComputeTypicalityBody(
                 embedding_model_name=embedding_model_name, metadata_name=metadata_name
@@ -68,7 +67,8 @@ class HttpComputeTransport:
             ValueError: If the query tag or the embedding model does not exist.
             JobFailedError: If the job fails.
         """
-        metadata_key = self._run_job(
+        metadata_key = http_job.run_job(
+            client=self._client,
             path=f"/collections/{collection_id}/metadata:computeSimilarity",
             body=ComputeSimilarityBody(
                 query_tag_name=query_tag_name,
@@ -88,7 +88,8 @@ class HttpComputeTransport:
                 is not valid.
             JobFailedError: If the job fails for a different reason.
         """
-        self._run_job(
+        http_job.run_job(
+            client=self._client,
             path=f"/collections/{config.collection_id}/samples:runSampling",
             body=SamplingBody(config=config, request=request, limit=limit),
         )
@@ -111,7 +112,8 @@ class HttpComputeTransport:
                 is not valid.
             JobFailedError: If the job fails for a different reason.
         """
-        result = self._run_job(
+        result = http_job.run_job(
+            client=self._client,
             path=f"/collections/{collection_id}/evaluation_runs",
             body=EvaluateBody(request=request, limit=limit, task=task),
         )
@@ -169,19 +171,6 @@ class HttpComputeTransport:
             collection_id=collection_id, run_id=run_id, resource="sample_metrics"
         )
         return [EvaluationSampleMetricView.model_validate(metric) for metric in sample_metrics]
-
-    def _run_job(self, path: str, body: BaseModel) -> JsonValue:
-        """Start a job with a POST request to a v1 path, wait until it ends and return its result.
-
-        Raises:
-            JobFailedError: If the job fails.
-            ValueError: If the server rejects the request with status 400 or 422.
-        """
-        started = http_requests.post(
-            client=self._client, path=path, body=body.model_dump(mode="json")
-        )
-        job_id = JobStartedView.model_validate(started).job_id
-        return Job(client=self._client, job_id=job_id).wait()
 
     def _get_run_resource(self, collection_id: UUID, run_id: UUID, resource: str) -> Any:
         """Get a resource of an evaluation run.

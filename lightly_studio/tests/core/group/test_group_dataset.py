@@ -103,6 +103,7 @@ class TestGroupDataset:
         ):
             GroupDataset.load_or_create(components=[("img", SampleType.VIDEO)])
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_group_sample(
         self,
         patch_collection: None,  # noqa: ARG002
@@ -151,6 +152,7 @@ class TestGroupDataset:
         assert empty_sample["vid"] is None
         assert empty_sample["extra"] is None
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_group_sample__mcap(
         self,
         patch_collection: None,  # noqa: ARG002
