@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Video previews in the grid start to play sooner when you hover over them, and a grid of paused videos uses less CPU.
 - Python SDK: Indexing MCAP recordings skips a recording when a file with the same name is already in the dataset, even under another path.
 - The sampling menu now tells you when example tags or annotation sources are loading or could not load.
 - Semantic segmentation evaluation no longer fails on a sample with nothing to score. The sample gets no mIoU.
