@@ -32,6 +32,7 @@ from tests.helpers_resolvers import (
     ImageStub,
     create_collection,
     create_embedding_model,
+    create_groups,
     create_image,
     create_sample_embedding,
     create_samples_with_embeddings,
@@ -246,18 +247,46 @@ def test_v1_query_embeddings__videos(media_test_client: TestClient, db_session: 
     np.testing.assert_array_equal(embeddings, [[0.0, 1.0]])
 
 
+def test_v1_query_embeddings__groups(media_test_client: TestClient, db_session: Session) -> None:
+    collection_id, group_ids = create_groups(session=db_session, count=1)
+    embedding_model = create_embedding_model(
+        session=db_session,
+        collection_id=collection_id,
+        embedding_model_name="my_model",
+        embedding_dimension=2,
+    )
+    create_sample_embedding(
+        session=db_session,
+        sample_id=group_ids[0],
+        embedding_model_id=embedding_model.embedding_model_id,
+        embedding=[1.0, 0.0],
+    )
+
+    response = media_test_client.post(
+        f"/api/v1/collections/{collection_id}/embeddings:query",
+        json={"request": {}, "embedding_model_name": "my_model"},
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    sample_ids, embeddings = embedding_arrow.read_batches(source=io.BytesIO(response.content))
+    assert sample_ids == group_ids
+    np.testing.assert_array_equal(embeddings, [[1.0, 0.0]])
+
+
 def test_v1_query_embeddings__unsupported_sample_type(
     media_test_client: TestClient, db_session: Session
 ) -> None:
     collection_id = create_collection(
-        session=db_session, sample_type=SampleType.GROUP
+        session=db_session, sample_type=SampleType.ANNOTATION
     ).collection_id
     response = media_test_client.post(
         f"/api/v1/collections/{collection_id}/embeddings:query", json={"request": {}}
     )
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
-    assert response.json() == {"error": "The sample query does not support samples of type group."}
+    assert response.json() == {
+        "error": "The sample query does not support samples of type annotation."
+    }
 
 
 def test_v1_query_embeddings__unknown_collection(media_test_client: TestClient) -> None:
