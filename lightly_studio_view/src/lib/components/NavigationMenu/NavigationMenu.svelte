@@ -41,8 +41,11 @@
     const breadcrumbLevels: BreadcrumbLevel[] = $derived(
         buildBreadcrumbLevels(navigationPath, collection, currentCollectionId, datasetId)
     );
-    const rootLevel = $derived(breadcrumbLevels[0]);
-    const otherLevels = $derived(breadcrumbLevels.slice(1));
+    // A level without a view is dropped, so the root collection can have no level.
+    const rootLevel = $derived(
+        breadcrumbLevels.find((level) => level.collectionId === collection.collection_id)
+    );
+    const otherLevels = $derived(breadcrumbLevels.filter((level) => level !== rootLevel));
 
     const { user } = useAuth();
 </script>
@@ -63,11 +66,12 @@
     {#if rootLevel}
         <ExtensionSlot
             name="nav.collection"
-            props={{ collection, title: rootLevel.selected.title }}
+            props={{ collectionId: rootLevel.collectionId, title: rootLevel.selected.title }}
         >
-            {#snippet children(title)}
+            {#snippet children(title?: string)}
                 <MenuItem
-                    item={{ ...rootLevel.selected, title: title ?? rootLevel.selected.title }}
+                    item={rootLevel.selected}
+                    label={title}
                     siblings={rootLevel.siblings.length > 1 ? rootLevel.siblings : []}
                 />
             {/snippet}

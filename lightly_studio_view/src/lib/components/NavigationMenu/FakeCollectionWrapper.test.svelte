@@ -1,17 +1,8 @@
 <script lang="ts">
-    import type { Snippet } from 'svelte';
-    import type { CollectionView } from '$lib/api/lightly_studio_local';
+    import type { WrapSlotComponentProps } from '$lib/extensions';
 
-    interface Props {
-        collection: CollectionView;
-        title: string;
-        fallback: Snippet<[title?: string]>;
-    }
-
-    const { collection, title, fallback }: Props = $props();
+    const { collectionId, fallback }: WrapSlotComponentProps<'nav.collection'> = $props();
 </script>
 
-<span data-testid="fake-collection-wrapper" data-collection-id={collection.collection_id}>
-    {title}
-</span>
+<span data-testid="fake-collection-wrapper" data-collection-id={collectionId}></span>
 {@render fallback('Custom')}

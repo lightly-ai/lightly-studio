@@ -1,5 +1,4 @@
 import type { Component, Snippet } from 'svelte';
-import type { CollectionView } from '$lib/api/lightly_studio_local';
 
 export interface NavigationHrefs {
     previousHref: string | null;
@@ -27,10 +26,9 @@ export interface SlotProps {
     // Add. Top of the details side panel, above the tags. Each component is a block of the panel
     // width and scrolls with the panel.
     'sample.details.side-panel': { sampleId: string };
-    // Wrap. The first collection item in the header, after Datasets and before the other
-    // view links. One item, one line, no taller than the other nav items. The fallback
-    // renders that item. A title argument replaces its label.
-    'nav.collection': { collection: CollectionView; title: string };
+    // Wrap. The root collection item in the header, one line high. title is its default label.
+    // A title argument to the fallback replaces the label.
+    'nav.collection': { collectionId: string; title: string };
 }
 
 // Use an add slot to put content next to the OSS content. Use a wrap slot only when another build

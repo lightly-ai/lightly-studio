@@ -219,16 +219,30 @@ describe('NavigationMenu', () => {
             expect(screen.queryByTestId('fake-collection-wrapper')).not.toBeInTheDocument();
         });
 
-        it('passes the collection item to the registered wrapper and renders its fallback', () => {
+        it('passes the collection id to the registered wrapper and renders its fallback', () => {
             setup({ user: null });
             registry['nav.collection'] = FakeCollectionWrapper;
 
             render(NavigationMenu, { props: { collection: mockCollection } });
 
             const wrapper = screen.getByTestId('fake-collection-wrapper');
-            expect(wrapper).toHaveTextContent('Images');
             expect(wrapper).toHaveAttribute('data-collection-id', 'test-collection');
-            expect(screen.getByText('Custom')).toBeInTheDocument();
+            expect(screen.getByTestId('navigation-menu-images')).toHaveTextContent('Custom');
+        });
+
+        it('does not wrap a child item when the root collection has no view', () => {
+            setup({ user: null });
+            registry['nav.collection'] = FakeCollectionWrapper;
+            const rootWithoutView: CollectionView = {
+                ...mockCollection,
+                sample_type: SampleType.MCAP,
+                children: [{ ...mockCollection, collection_id: 'child-1' }]
+            };
+
+            render(NavigationMenu, { props: { collection: rootWithoutView } });
+
+            expect(screen.getByText('Images')).toBeInTheDocument();
+            expect(screen.queryByTestId('fake-collection-wrapper')).not.toBeInTheDocument();
         });
     });
 });
