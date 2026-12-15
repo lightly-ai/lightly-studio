@@ -8,11 +8,15 @@ from pathlib import Path
 
 import pytest
 
-from lightly_studio import ImageDataset
+from lightly_studio import ImageDataset, VideoDataset
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
 from lightly_studio.core.dataset_query.order_by import OrderByField
+from lightly_studio.core.dataset_query.video_sample_field import VideoSampleField
 from lightly_studio.database import db_manager
+from lightly_studio.export.video_dataset_export import VideoDatasetExport
+from lightly_studio.models.annotation.annotation_base import AnnotationType
 from tests.helpers_resolvers import create_annotation, create_annotation_label, create_image
+from tests.resolvers.video.helpers import VideoStub, create_video
 
 
 @pytest.mark.usefixtures("patch_collection")
@@ -53,3 +57,35 @@ def test_export(connect_transport: Callable[[], None], tmp_path: Path) -> None:
     yolo_labels = tmp_path / "yolo" / "labels"
     assert (yolo_labels / "c.txt").read_text() == "0 0.08333333333333333 0.4 0.1 0.4\n"
     assert (yolo_labels / "d.txt").read_text() == ""
+
+
+@pytest.mark.usefixtures("patch_collection")
+@pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+def test_export__video(connect_transport: Callable[[], None], tmp_path: Path) -> None:
+    session = db_manager.persistent_session()
+    dataset = VideoDataset.create(name="my_videos")
+    cat = create_annotation_label(session=session, root_collection_id=dataset.collection_id)
+    for path in ["/a.mp4", "/b.mp4"]:
+        video = create_video(
+            session=session, collection_id=dataset.collection_id, video=VideoStub(path=path)
+        )
+        create_annotation(
+            session=session,
+            collection_id=dataset.collection_id,
+            sample_id=video.sample_id,
+            annotation_label_id=cat.annotation_label_id,
+            annotation_type=AnnotationType.CLASSIFICATION,
+        )
+    query = dataset.match(VideoSampleField.file_path_abs == "/b.mp4")
+    VideoDatasetExport(session=session, samples=query).to_csv_classifications(
+        output_csv=tmp_path / "sql.csv"
+    )
+    connect_transport()
+
+    VideoDataset.load(name="my_videos").export(query).to_csv_classifications(
+        output_csv=tmp_path / "export.csv"
+    )
+
+    csv_rows = (tmp_path / "export.csv").read_text().splitlines()
+    assert csv_rows == (tmp_path / "sql.csv").read_text().splitlines()
+    assert [row.split(",")[0] for row in csv_rows] == ["file_path_abs", "/b.mp4"]

@@ -165,7 +165,7 @@ def test_build_export_request(mocker: MockerFixture) -> None:
     "unsupported",
     [
         {"filters_sample_ids": True},
-        {"sample_type": SampleType.VIDEO},
+        {"sample_type": SampleType.GROUP},
         {"match_expression": VideoFrameSampleField.parent_video.width > 1},
         {"order_by": [OrderByField(VideoFrameSampleField.frame_number)]},
     ],
