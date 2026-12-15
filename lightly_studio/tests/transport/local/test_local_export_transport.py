@@ -1,14 +1,18 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
 from pytest_mock import MockerFixture
 
+from lightly_studio.core.video.video_dataset import VideoDataset
 from lightly_studio.database import db_manager
 from lightly_studio.errors import NotFoundError, QueryExprError
+from lightly_studio.export.video_dataset_export import VideoDatasetExport
+from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.export_format import ExportFormat
 from lightly_studio.models.export_task import ExportTask
@@ -19,10 +23,17 @@ from lightly_studio.models.query_expr import (
     QueryExpr,
 )
 from lightly_studio.models.sample_query import SampleQueryRequest, SortKey
-from lightly_studio.services import image_export_service
+from lightly_studio.services import export_service
 from lightly_studio.transport.export_transport import ExportTransport
 from lightly_studio.transport.local.local_export_transport import LocalExportTransport
-from tests.helpers_resolvers import create_caption, create_collection, create_image
+from tests.helpers_resolvers import (
+    create_annotation,
+    create_annotation_label,
+    create_caption,
+    create_collection,
+    create_image,
+)
+from tests.resolvers.video.helpers import VideoStub, create_video
 
 
 @pytest.mark.usefixtures("patch_collection")
@@ -134,7 +145,7 @@ class TestLocalExportTransport:
         annotation_collection_id = uuid4()
         export_samples = mocker.MagicMock()
         mocker.patch.dict(
-            image_export_service._IMAGE_EXPORTS,
+            export_service._IMAGE_EXPORTS,
             {ExportFormat.OBJECT_DETECTION_COCO: export_samples},
         )
 
@@ -188,13 +199,57 @@ class TestLocalExportTransport:
                 ),
             )
 
-    def test_export__video_collection(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize(
+        ("export_format", "export_locally"),
+        [
+            (ExportFormat.CLASSIFICATION_CSV, VideoDatasetExport.to_csv_classifications),
+            (
+                ExportFormat.YOUTUBE_VIS_SEGMENTATION,
+                VideoDatasetExport.to_youtube_vis_segmentation_mask,
+            ),
+        ],
+    )
+    def test_export__videos(
+        self,
+        tmp_path: Path,
+        export_format: ExportFormat,
+        export_locally: Callable[[VideoDatasetExport, Path], None],
+    ) -> None:
+        session = db_manager.persistent_session()
+        dataset = VideoDataset.create(name="videos")
+        collection_id = dataset.collection_id
+        video = create_video(session=session, collection_id=collection_id, video=VideoStub())
+        cat = create_annotation_label(session=session, root_collection_id=collection_id)
+        create_annotation(
+            session=session,
+            collection_id=collection_id,
+            sample_id=video.sample_id,
+            annotation_label_id=cat.annotation_label_id,
+            annotation_type=AnnotationType.CLASSIFICATION,
+        )
+        expected_path = tmp_path / "expected"
+        export_locally(dataset.export(), expected_path)
+
+        LocalExportTransport().export(
+            collection_id=collection_id,
+            request=SampleQueryRequest(),
+            limit=None,
+            task=ExportTask(
+                export_format=export_format,
+                output_path=tmp_path / "export",
+                annotation_collection_id=None,
+            ),
+        )
+
+        assert (tmp_path / "export").read_text() == expected_path.read_text()
+
+    def test_export__sample_type_not_supported(self, tmp_path: Path) -> None:
         session = db_manager.persistent_session()
         collection_id = create_collection(
-            session=session, sample_type=SampleType.VIDEO
+            session=session, sample_type=SampleType.GROUP
         ).collection_id
 
-        with pytest.raises(ValueError, match=r"is not an image collection"):
+        with pytest.raises(ValueError, match=r"Export of group collections is not supported"):
             LocalExportTransport().export(
                 collection_id=collection_id,
                 request=SampleQueryRequest(),
