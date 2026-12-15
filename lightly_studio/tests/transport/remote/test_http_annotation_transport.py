@@ -156,25 +156,34 @@ class TestHttpAnnotationTransport:
         assert [annotation.sample_id for annotation in annotations] == [prediction.sample_id]
 
     def test_get_covered_sequence_ids(self, test_client: TestClient, db_session: Session) -> None:
-        sequence_id, group_ids = sequence_helpers.create_sequence_and_samples(
+        covered_sequence_id, covered_group_ids = sequence_helpers.create_sequence_and_samples(
             session=db_session, sample_count=1
         )
-        sequence_resolver.add_samples(
-            session=db_session,
-            sequence_sample_id=sequence_id,
-            links=[SampleSequenceLinkCreate(sample_id=group_ids[0], seq_number=0)],
+        other_sequence_id, other_group_ids = sequence_helpers.create_sequence_and_samples(
+            session=db_session, sample_count=1
         )
+        for sequence_id, group_ids in [
+            (covered_sequence_id, covered_group_ids),
+            (other_sequence_id, other_group_ids),
+        ]:
+            sequence_resolver.add_samples(
+                session=db_session,
+                sequence_sample_id=sequence_id,
+                links=[SampleSequenceLinkCreate(sample_id=group_ids[0], seq_number=0)],
+            )
         source_id = create_collection(
             session=db_session, sample_type=SampleType.ANNOTATION
         ).collection_id
         annotation_collection_coverage_resolver.add_many(
-            session=db_session, annotation_collection_id=source_id, parent_sample_ids=group_ids
+            session=db_session,
+            annotation_collection_id=source_id,
+            parent_sample_ids=covered_group_ids,
         )
         transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
 
         sequence_ids = transport.get_covered_sequence_ids(annotation_collection_id=source_id)
 
-        assert sequence_ids == [sequence_id]
+        assert sequence_ids == [covered_sequence_id]
 
     def test_create__in_batches(
         self, test_client: TestClient, db_session: Session, mocker: MockerFixture
