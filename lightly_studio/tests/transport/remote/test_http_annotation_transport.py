@@ -10,7 +10,14 @@ from sqlmodel import Session
 
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
 from lightly_studio.models.annotation.annotation_requests import AnnotationBatchGetRequest
-from lightly_studio.resolvers import annotation_resolver, collection_resolver
+from lightly_studio.models.collection import SampleType
+from lightly_studio.models.sequence import SampleSequenceLinkCreate
+from lightly_studio.resolvers import (
+    annotation_collection_coverage_resolver,
+    annotation_resolver,
+    collection_resolver,
+    sequence_resolver,
+)
 from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
 from lightly_studio.transport.annotation_transport import AnnotationTransport
 from lightly_studio.transport.remote import http_annotation_transport, http_requests
@@ -21,6 +28,7 @@ from tests.helpers_resolvers import (
     create_collection,
     create_image,
 )
+from tests.resolvers.sequence_resolver import helpers as sequence_helpers
 
 
 class TestHttpAnnotationTransport:
@@ -147,11 +155,35 @@ class TestHttpAnnotationTransport:
 
         assert [annotation.sample_id for annotation in annotations] == [prediction.sample_id]
 
-    def test_get_covered_sequence_ids(self) -> None:
-        transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
+    def test_get_covered_sequence_ids(self, test_client: TestClient, db_session: Session) -> None:
+        covered_sequence_id, covered_group_ids = sequence_helpers.create_sequence_and_samples(
+            session=db_session, sample_count=1
+        )
+        other_sequence_id, other_group_ids = sequence_helpers.create_sequence_and_samples(
+            session=db_session, sample_count=1
+        )
+        for sequence_id, group_ids in [
+            (covered_sequence_id, covered_group_ids),
+            (other_sequence_id, other_group_ids),
+        ]:
+            sequence_resolver.add_samples(
+                session=db_session,
+                sequence_sample_id=sequence_id,
+                links=[SampleSequenceLinkCreate(sample_id=group_ids[0], seq_number=0)],
+            )
+        source_id = create_collection(
+            session=db_session, sample_type=SampleType.ANNOTATION
+        ).collection_id
+        annotation_collection_coverage_resolver.add_many(
+            session=db_session,
+            annotation_collection_id=source_id,
+            parent_sample_ids=covered_group_ids,
+        )
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
 
-        with pytest.raises(NotImplementedError, match="Finding labeled sequences"):
-            transport.get_covered_sequence_ids(annotation_collection_id=uuid.uuid4())
+        sequence_ids = transport.get_covered_sequence_ids(annotation_collection_id=source_id)
+
+        assert sequence_ids == [covered_sequence_id]
 
     def test_create__in_batches(
         self, test_client: TestClient, db_session: Session, mocker: MockerFixture

@@ -81,8 +81,15 @@ class HttpAnnotationTransport:
         ]
 
     def get_covered_sequence_ids(self, annotation_collection_id: UUID) -> list[UUID]:
-        """Get the covered sequences. Not supported over HTTP yet."""
-        raise NotImplementedError("Finding labeled sequences over HTTP is not supported yet.")
+        """Get the IDs of the sequences that have groups covered by the annotation collection.
+
+        The order is not defined.
+        """
+        body = http_requests.get(
+            client=self._client,
+            path=f"/annotation_sources/{annotation_collection_id}/covered_sequence_ids",
+        )
+        return [UUID(sequence_id) for sequence_id in body]
 
     def create(
         self,

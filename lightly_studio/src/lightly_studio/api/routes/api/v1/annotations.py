@@ -1,4 +1,4 @@
-"""v1 routes to get, add, update and delete annotations and to delete annotation sources."""
+"""v1 routes for annotations and annotation sources."""
 
 from __future__ import annotations
 
@@ -30,6 +30,7 @@ from lightly_studio.models.annotation.annotation_requests import (
     AnnotationSourceDeleteResponse,
 )
 from lightly_studio.resolvers import (
+    annotation_collection_coverage_resolver,
     annotation_label_resolver,
     annotation_resolver,
     object_track_resolver,
@@ -166,6 +167,21 @@ def v1_delete_annotation_source(
         annotation_source_id=annotation_source_id,
     )
     return AnnotationSourceDeleteResponse(deleted_annotation_count=deleted_count)
+
+
+@annotations_router.get(
+    "/annotation_sources/{annotation_source_id}/covered_sequence_ids", response_model=list[UUID]
+)
+def v1_get_covered_sequence_ids(session: SessionDep, annotation_source_id: UUID) -> list[UUID]:
+    """Get the IDs of the sequences that have groups covered by the annotation source.
+
+    The order is not defined. An unknown annotation source gives an empty list.
+    """
+    return list(
+        annotation_collection_coverage_resolver.sequence_sample_ids(
+            session=session, annotation_collection_id=annotation_source_id
+        )
+    )
 
 
 def _get_annotations(
