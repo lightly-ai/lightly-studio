@@ -436,7 +436,8 @@ class DatasetQuery(Generic[T]):
 
         Raises:
             ValueError: If the dataset has no such embedding model.
-            UnsupportedQueryError: In remote mode, for a query with `filter_by_sample_ids`.
+            UnsupportedQueryError: In remote mode, for a query with `filter_by_sample_ids`, or with
+                a filter or an order that the request cannot express.
 
         Example:
             ```python
@@ -460,7 +461,8 @@ class DatasetQuery(Generic[T]):
             The metadata values for each sample ID.
 
         Raises:
-            UnsupportedQueryError: In remote mode, for a query with `filter_by_sample_ids`.
+            UnsupportedQueryError: In remote mode, for a query with `filter_by_sample_ids`, or with
+                a filter or an order that the request cannot express.
 
         Example:
             ```python
