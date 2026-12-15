@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onMount } from 'svelte';
     import Loader2 from '@lucide/svelte/icons/loader-2';
     import { Button } from '$lib/components/ui/button';
     import { Input } from '$lib/components/ui/input';
@@ -10,10 +11,27 @@
         onPromptChange: (prompt: string) => void;
         isDrawingBox: boolean;
         onDrawBoxChange: (isDrawingBox: boolean) => void;
+        autofocus?: boolean;
+        onAutofocus?: () => void;
         instances: ReturnType<typeof useFindInstances>;
     }
 
-    let { prompt, onPromptChange, isDrawingBox, onDrawBoxChange, instances }: Props = $props();
+    let {
+        prompt,
+        onPromptChange,
+        isDrawingBox,
+        onDrawBoxChange,
+        autofocus = false,
+        onAutofocus,
+        instances
+    }: Props = $props();
+
+    let input = $state<HTMLInputElement | null>(null);
+    onMount(() => {
+        if (!autofocus) return;
+        input?.focus();
+        onAutofocus?.();
+    });
 
     const findObjects = () => {
         if (isDrawingBox) onDrawBoxChange(false);
@@ -34,6 +52,7 @@
         class="h-8"
         wrapperClass="min-w-0 flex-1"
         aria-label="What do you want to find?"
+        bind:ref={input}
         placeholder="e.g. cow"
         value={prompt}
         oninput={(event) => onPromptChange(event.currentTarget.value)}
