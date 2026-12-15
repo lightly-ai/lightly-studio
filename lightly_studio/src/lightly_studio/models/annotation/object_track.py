@@ -127,3 +127,4 @@ class FreeObjectTrackNumbersResponse(BaseModel):
     """Response body with the lowest object track numbers that a dataset does not use."""
 
     object_track_numbers: list[int]
+    """The lowest positive numbers that the dataset does not use, in ascending order."""
