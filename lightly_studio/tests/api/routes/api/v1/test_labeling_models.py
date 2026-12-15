@@ -5,8 +5,6 @@ from uuid import UUID
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from lightly_studio_serve import server
-from lightly_studio_serve.labeling import LabelingModel
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
@@ -24,6 +22,7 @@ from lightly_studio.assisted_labeling.remote_runner_cache import RemoteRunnerCac
 from lightly_studio.embed.remote import connection
 from lightly_studio.resolvers import labeling_model_resolver
 from tests.api.dependencies import helpers
+from tests.assisted_labeling import helpers as assisted_labeling_helpers
 from tests.assisted_labeling.helpers import StubLabelingModel
 from tests.helpers_resolvers import create_collection
 
@@ -34,7 +33,9 @@ def test_v1_register_remote_labeling_model(
     test_client: TestClient, db_session: Session, mocker: MockerFixture
 ) -> None:
     collection = create_collection(session=db_session)
-    _serve(mocker=mocker, model=StubLabelingModel(model_id="car-detector"), api_key="secret")
+    assisted_labeling_helpers.serve_labeling_model(
+        mocker=mocker, model=StubLabelingModel(model_id="car-detector"), api_key="secret"
+    )
 
     response = test_client.post(
         _path(dataset_id=collection.dataset_id), json={"url": URL, "api_key": "secret"}
@@ -54,17 +55,24 @@ def test_v1_register_remote_labeling_model__gui_uses_new_server(
     mocker.patch.object(remote_runner_cache, "_cache", RemoteRunnerCache())
     collection = create_collection(session=db_session)
     params = {"collection_id": str(collection.collection_id)}
-    _serve(mocker=mocker, model=StubLabelingModel(model_id="m", class_names=["car"]), api_key=None)
-    media_test_client.post(_path(dataset_id=collection.dataset_id), json={"url": URL})
+    assisted_labeling_helpers.serve_labeling_model(
+        mocker=mocker, model=StubLabelingModel(model_id="m", class_names=["car"]), api_key=None
+    )
+    first_post = media_test_client.post(_path(dataset_id=collection.dataset_id), json={"url": URL})
+    assert first_post.status_code == HTTP_STATUS_NO_CONTENT
     # The GUI caches a runner of the first server.
-    media_test_client.get("/api/annotate/models", params=params)
-    _serve(mocker=mocker, model=StubLabelingModel(model_id="m", class_names=["bus"]), api_key=None)
+    first_get = media_test_client.get("/api/annotate/models", params=params)
+    assert first_get.json()["models"][0]["class_names"] == ["car"]
+    assisted_labeling_helpers.serve_labeling_model(
+        mocker=mocker, model=StubLabelingModel(model_id="m", class_names=["bus"]), api_key=None
+    )
 
-    media_test_client.post(
+    second_post = media_test_client.post(
         _path(dataset_id=collection.dataset_id), json={"url": "https://other.test"}
     )
     response = media_test_client.get("/api/annotate/models", params=params)
 
+    assert second_post.status_code == HTTP_STATUS_NO_CONTENT
     assert response.json()["models"] == [
         {"id": "m", "task": "object_detection", "class_names": ["bus"]}
     ]
@@ -98,7 +106,9 @@ def test_v1_register_remote_labeling_model__model_id_too_long(
     test_client: TestClient, db_session: Session, mocker: MockerFixture
 ) -> None:
     collection = create_collection(session=db_session)
-    _serve(mocker=mocker, model=StubLabelingModel(model_id="m" * 201), api_key=None)
+    assisted_labeling_helpers.serve_labeling_model(
+        mocker=mocker, model=StubLabelingModel(model_id="m" * 201), api_key=None
+    )
 
     response = test_client.post(_path(dataset_id=collection.dataset_id), json={"url": URL})
 
@@ -138,19 +148,6 @@ def test_v1_register_remote_labeling_model__forbidden(
 
 def _path(dataset_id: UUID) -> str:
     return f"/api/v1/datasets/{dataset_id}/labeling_models:registerRemote"
-
-
-def _serve(mocker: MockerFixture, model: LabelingModel, api_key: str | None) -> None:
-    """Serve ``model`` to every client that ``connection.build_client`` opens."""
-    mocker.patch.object(
-        connection,
-        "build_client",
-        side_effect=lambda url: TestClient(
-            server.create_app(labeling_model=model, api_key=api_key),
-            base_url=url,
-            follow_redirects=False,
-        ),
-    )
 
 
 def _refuse_connection(request: httpx.Request) -> httpx.Response:

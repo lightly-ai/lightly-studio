@@ -26,7 +26,9 @@ def v1_register_remote_labeling_model(
 ) -> None:
     """Connect to a labeling server and save it in the dataset under the ID of its model.
 
-    The server connects to the URL, because the GUI runs the model from the server.
+    LightlyStudio connects to the URL, because the GUI runs the model from here. A dataset that
+    does not exist gives status 404. A labeling server that cannot be reached or used gives
+    status 400. Nothing is saved then.
     """
     assisted_labeling_service.register_remote_labeling_model(
         session=session, dataset_id=dataset_id, url=request.url, api_key=request.api_key
