@@ -264,17 +264,19 @@ it('is not empty while an item is in flight', ...);
 ```ts
 /** Opaque; from `beginStroke`. */
 export type StrokeStart = number;
-export interface StrokeInput {
+interface StrokeInputBase {
     stroke: MaskStroke;
     /** What `beginStroke` returned at pointer down. */
     start: StrokeStart;
-    /** Null: no annotation is selected, so the stroke creates one or joins a create. */
-    targetId: string | null;
-    /** Required when targetId is null. */
-    newAnnotation?: { labelName: string; annotationSource: string | null };
     lockedIds: ReadonlySet<string>;
     trimsOthers: boolean;
 }
+export type StrokeInput = StrokeInputBase &
+    (
+        | { targetId: string }
+        /** No annotation is selected, so the stroke creates one or joins a create. */
+        | { targetId: null; newAnnotation: { labelName: string; annotationSource: string | null } }
+    );
 export type StrokeOutcome =
     | { kind: 'applied'; annotationId: string } // a placeholder ID for a create
     | { kind: 'deleted'; annotationId: string }

@@ -145,7 +145,8 @@ what it has queued.
 **Rules.** The rest of the design follows three rules. A change that needs an exception to one of
 them is a reason to rethink the change.
 
-1. **`masks` is what the server will hold once the request queue is empty.**
+1. **`masks` is what the server will hold once the request queue is empty,** if no request
+   failed. After a failure, the reload replaces it (section 6).
 2. **A request is fixed when it is queued.** Only its ID is looked up when it is sent: the real
    ID of a placeholder, or the new ID of an annotation an undo re-created.
 3. **One failure path.** Anything the server does that the store didn't predict goes through
@@ -242,7 +243,8 @@ server.
 
 Delete and move tell the store to forget the annotation: `masks` marks it deleted until the
 cache has caught up, so neither the screen nor the next stroke shows an annotation they removed
-or replaced. A queued request on that annotation then fails (section 6).
+or replaced. Forget also reloads the sample, which cancels any older reload, so data from before
+the delete can't drop the mark. A queued request on that annotation then fails (section 6).
 A class change keeps the ID and the pixels, so it leaves the store alone.
 
 ### 6. Errors
@@ -256,7 +258,7 @@ A failed request, one on a missing annotation included:
 
 The store never re-creates an annotation that someone deleted.
 
-**Undo stays usable.** The store sends one request at a time, so the strokes before the failed one
+**Undo entries stay valid.** The store sends one request at a time, so the strokes before the failed one
 are saved in full, and no stroke after it reached the server. The browser can't know how much of
 the failed stroke was saved: a request can commit on the server and still fail in the browser.
 Its undo entry holds whole masks, so undo brings back the masks from before it, whatever part was
@@ -278,7 +280,8 @@ block editing for good. The same holds for the first reload of a new store (sect
 
 **Limit:** a request can also commit after the browser saw it fail, for example when a proxy times
 out while the server still works. If it commits after the reload, it overwrites the edits made
-since. The store can't detect this; the server guard in Follow-ups can.
+since. Likewise, if an undo's create commits but its response is lost, a second undo of that
+entry can leave a second copy. The store can't detect either; the server guard in Follow-ups can.
 
 ### 7. Busy
 
