@@ -2,7 +2,6 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { workflowFile } from '$lib/components/Workflow/workflowFile.fixture';
 import { STALE_FILE_MESSAGE } from '$lib/hooks/useWorkflowFile/useWorkflowFile.svelte';
-import { uiActivityArea } from '$lib/utils';
 import type { createWorkflowFileContext } from './WorkflowFile.svelte';
 import WorkflowFileContextTestWrapper from './WorkflowFileContextTestWrapper.test.svelte';
 
@@ -76,26 +75,6 @@ describe('createWorkflowFileContext', () => {
         expect(screen.getByTestId('probe-state')).toHaveTextContent('in_review');
         expect(context.canEdit).toBe(false);
         expect(context.locked).toBe(true);
-    });
-
-    it('sends a heartbeat when the user works on the canvas on their turn', async () => {
-        const fetchMock = vi.fn((url: string) =>
-            url.endsWith('/heartbeats')
-                ? Promise.resolve(new Response(null, { status: 204 }))
-                : json(workflowFile)
-        );
-        vi.stubGlobal('fetch', fetchMock);
-        await renderLoadedContext();
-        const node = document.createElement('div');
-        const area = uiActivityArea(node, { view: 'sample-details.image' });
-
-        node.dispatchEvent(new Event('pointerdown'));
-        area.destroy?.();
-
-        expect(fetchMock).toHaveBeenCalledWith(
-            '/workflow/projects/p1/batches/b1/files/s1/heartbeats',
-            expect.objectContaining({ method: 'POST' })
-        );
     });
 
     describe('next sample', () => {

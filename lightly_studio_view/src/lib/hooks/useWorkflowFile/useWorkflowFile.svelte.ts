@@ -35,7 +35,6 @@ export interface WorkflowFile {
     instructions: string;
     instructions_updated_by: string | null;
     instructions_updated_at: string | null;
-    your_active_seconds: number;
 }
 
 type WorkflowFileState = WorkflowFile['state'];

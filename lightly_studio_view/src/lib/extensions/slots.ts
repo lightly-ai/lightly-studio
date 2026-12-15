@@ -1,4 +1,5 @@
 import type { Component, Snippet } from 'svelte';
+import type { WorkflowFile } from '$lib/hooks';
 
 export interface NavigationHrefs {
     previousHref: string | null;
@@ -26,6 +27,9 @@ export interface SlotProps {
     // Add. Top of the details side panel, above the tags. Each component is a block of the panel
     // width and scrolls with the panel.
     'sample.details.side-panel': { sampleId: string };
+    // Add. Header row, after the state, round and turn of a file opened from a batch. Small items
+    // in one row, each not taller than the turn text.
+    'sample.details.batch-file-status': { file: WorkflowFile };
 }
 
 // Use an add slot to put content next to the OSS content. Use a wrap slot only when another build

@@ -1,14 +1,13 @@
 <script lang="ts">
     import type { WorkflowFile } from '$lib/hooks';
-    import { Stopwatch, type ActiveTime } from '$lib/activeTime';
+    import { ExtensionSlot } from '$lib/extensions';
     import { TURN_COLORS, WORKFLOW_STATES, roundText, turnText } from '../workflowFileTexts';
 
     interface Props {
-        file: Pick<WorkflowFile, 'state' | 'round' | 'your_turn' | 'waiting_for'>;
-        activeTime?: ActiveTime;
+        file: WorkflowFile;
     }
 
-    const { file, activeTime }: Props = $props();
+    const { file }: Props = $props();
 
     const state = $derived(WORKFLOW_STATES[file.state]);
     const turn = $derived(turnText(file));
@@ -30,13 +29,5 @@
     >
         {turn.text}
     </span>
-    {#if activeTime?.seconds !== undefined}
-        <Stopwatch
-            seconds={activeTime.seconds}
-            counting={activeTime.counting}
-            paused={activeTime.paused}
-            onPause={activeTime.pause}
-            onResume={activeTime.resume}
-        />
-    {/if}
+    <ExtensionSlot name="sample.details.batch-file-status" props={{ file }} />
 </div>
