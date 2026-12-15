@@ -113,14 +113,18 @@ def _get_actions(annotation_update: AnnotationUpdate) -> set[AnnotationAction]:
 def _get_changed_annotation_ids(
     session: Session, annotation_updates: list[AnnotationUpdate]
 ) -> list[UUID]:
+    updated_ids = [annotation_update.annotation_id for annotation_update in annotation_updates]
     # A new label goes to all annotations of the track after the update, see
-    # `update_annotations`. The track before the update is included too, because the recorder
-    # gets the annotations that the block may change.
+    # `update_annotations`. Another update of the list can move the annotation to that track.
+    # The track before the update is included too, because the recorder gets the annotations
+    # that the block may change.
     relabels = [
         annotation_update
         for annotation_update in annotation_updates
         if annotation_update.label_name is not None
     ]
+    if not relabels:
+        return updated_ids
     old_track_ids = {
         annotation.object_track_id
         for annotation in annotation_resolver.get_by_ids(
@@ -131,11 +135,10 @@ def _get_changed_annotation_ids(
     }
     new_track_ids = {
         annotation_update.object_track_id
-        for annotation_update in relabels
+        for annotation_update in annotation_updates
         if annotation_update.update_object_track and annotation_update.object_track_id is not None
     }
     ids_in_tracks = annotation_resolver.get_ids_by_object_track_ids(
         session=session, object_track_ids=old_track_ids | new_track_ids
     )
-    updated_ids = [annotation_update.annotation_id for annotation_update in annotation_updates]
     return list(dict.fromkeys([*updated_ids, *ids_in_tracks]))

@@ -2,19 +2,24 @@
 
 from __future__ import annotations
 
+import contextlib
+from collections.abc import Collection, Iterator
 from uuid import UUID
 
 import pytest
 from pytest_mock import MockerFixture
 from sqlmodel import Session
+from typing_extensions import override
 
+from lightly_studio.change_log.action_context import ActionContext, ChangeSource
 from lightly_studio.change_log.action_type import AnnotationAction
+from lightly_studio.change_log.recorder import ChangeRecorder, CreatedAnnotations
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
     AnnotationType,
 )
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
-from lightly_studio.models.annotation.object_track import ObjectTrackCreate
+from lightly_studio.models.annotation.object_track import ObjectTrackCreate, ObjectTrackTable
 from lightly_studio.models.annotation_label import AnnotationLabelTable
 from lightly_studio.models.collection import CollectionCreate, CollectionTable, SampleType
 from lightly_studio.models.evaluation_run import EvaluationRunCreate, EvaluationTaskType
@@ -523,28 +528,29 @@ def test_create_annotation__cuboid_on_track_interpolates_track(db_session: Sessi
 
     create_annotation(
         session=db_session,
-        annotation=AnnotationCreateParams(
-            annotation_label_id=scene.label_id,
-            annotation_type=AnnotationType.CUBOID_3D,
-            annotation_collection_name="gt",
-            collection_id=scene.group_collection_id,
-            parent_sample_id=ticks[2],
-            object_track_id=track.object_track_id,
-            cuboid_3d=Cuboid3DCreate(
-                frame_id="odom",
-                px=10.0,
-                py=0.0,
-                pz=0.0,
-                qx=0.0,
-                qy=0.0,
-                qz=0.0,
-                qw=1.0,
-                sx=4.0,
-                sy=2.0,
-                sz=1.5,
-            ),
-        ),
+        annotation=_cuboid_on_track(scene=scene, tick_id=ticks[2], track=track, px=10.0),
     )
+
+    by_tick = track_helpers.cuboids_by_tick(session=db_session, track=track)
+    assert track_helpers.px_of(by_tick[ticks[1]][0]) == pytest.approx(5.0)
+
+
+def test_create_annotation__failed_recorder_keeps_the_track_interpolated(
+    db_session: Session,
+) -> None:
+    scene = track_helpers.create_scene(session=db_session)
+    ticks = track_helpers.add_sequence(session=db_session, scene=scene, timestamps=[0, 10, 20])
+    track = track_helpers.create_track(session=db_session, scene=scene, number=1)
+    track_helpers.add_cuboid(
+        session=db_session, scene=scene, tick_id=ticks[0], track=track, px=0.0, source="gt"
+    )
+    context = ActionContext(source=ChangeSource.UI, actor_user_id=None, recorder=_FailingRecorder())
+
+    with context.activate(), pytest.raises(RuntimeError, match="The recorder failed"):
+        create_annotation(
+            session=db_session,
+            annotation=_cuboid_on_track(scene=scene, tick_id=ticks[2], track=track, px=10.0),
+        )
 
     by_tick = track_helpers.cuboids_by_tick(session=db_session, track=track)
     assert track_helpers.px_of(by_tick[ticks[1]][0]) == pytest.approx(5.0)
@@ -575,3 +581,44 @@ def test_create_annotation__records_create(
     assert block.action_type == AnnotationAction.CREATE
     assert block.annotation_ids == []
     assert block.created_ids == {annotation.sample_id}
+
+
+class _FailingRecorder(ChangeRecorder):
+    """Fails after the block, when the write is already committed."""
+
+    @override
+    @contextlib.contextmanager
+    def track_annotations(
+        self,
+        session: Session,
+        action_type: AnnotationAction,
+        annotation_ids: Collection[UUID],
+    ) -> Iterator[CreatedAnnotations]:
+        yield CreatedAnnotations()
+        raise RuntimeError("The recorder failed.")
+
+
+def _cuboid_on_track(
+    scene: track_helpers.Scene, tick_id: UUID, track: ObjectTrackTable, px: float
+) -> AnnotationCreateParams:
+    return AnnotationCreateParams(
+        annotation_label_id=scene.label_id,
+        annotation_type=AnnotationType.CUBOID_3D,
+        annotation_collection_name="gt",
+        collection_id=scene.group_collection_id,
+        parent_sample_id=tick_id,
+        object_track_id=track.object_track_id,
+        cuboid_3d=Cuboid3DCreate(
+            frame_id="odom",
+            px=px,
+            py=0.0,
+            pz=0.0,
+            qx=0.0,
+            qy=0.0,
+            qz=0.0,
+            qw=1.0,
+            sx=4.0,
+            sy=2.0,
+            sz=1.5,
+        ),
+    )

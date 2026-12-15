@@ -309,6 +309,52 @@ def test_update_annotations__relabel_into_a_track_names_the_annotations_of_that_
     assert block.annotation_ids == [moved_id, in_track_id]
 
 
+def test_update_annotations__track_change_then_relabel_names_the_annotations_of_that_track(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    collection = create_collection(session=db_session)
+    label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    [track_id] = object_track_resolver.create_many(
+        session=db_session,
+        tracks=[ObjectTrackCreate(object_track_number=1, dataset_id=collection.dataset_id)],
+    )
+    moved, in_track = create_annotations(
+        session=db_session,
+        collection_id=collection.collection_id,
+        annotations=[
+            AnnotationDetails(
+                sample_id=image.sample_id,
+                annotation_label_id=label.annotation_label_id,
+                object_track_id=object_track_id,
+            )
+            for object_track_id in (None, track_id)
+        ],
+    )
+    # The update replaces the annotation objects, so keep their IDs.
+    moved_id, in_track_id = moved.sample_id, in_track.sample_id
+
+    annotations_service.update_annotations(
+        session=db_session,
+        annotation_updates=[
+            AnnotationUpdate(
+                annotation_id=moved_id,
+                collection_id=collection.collection_id,
+                object_track_id=track_id,
+                update_object_track=True,
+            ),
+            AnnotationUpdate(
+                annotation_id=moved_id,
+                collection_id=collection.collection_id,
+                label_name="dog",
+            ),
+        ],
+    )
+
+    [block] = list_recorder.blocks
+    assert block.annotation_ids == [moved_id, in_track_id]
+
+
 def test_update_annotations__track_change(db_session: Session, list_recorder: ListRecorder) -> None:
     collection = create_collection(session=db_session)
     label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
