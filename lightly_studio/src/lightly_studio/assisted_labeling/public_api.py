@@ -44,7 +44,8 @@ def register_remote_labeling_model(
 
     Call the function again to change the URL or the key of a model.
 
-    After ``ls.connect()``, the LightlyStudio server connects to ``url``, not this process.
+    When ``ls.connect()`` uses the HTTP client, the LightlyStudio server connects to ``url``,
+    not this process.
 
     Args:
         dataset: The dataset whose images the model labels.
