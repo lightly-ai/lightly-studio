@@ -79,6 +79,16 @@ JOB_DEFINITIONS: dict[str, JobDefinition] = {
             action=Action.SAMPLE_CREATE,
             function=ingestion_jobs.add_videos,
         ),
+        JobDefinition(
+            name=ingestion_jobs.EMBED_IMAGES,
+            action=Action.EMBEDDING_WRITE,
+            function=ingestion_jobs.embed_images,
+        ),
+        JobDefinition(
+            name=ingestion_jobs.EMBED_VIDEOS,
+            action=Action.EMBEDDING_WRITE,
+            function=ingestion_jobs.embed_videos,
+        ),
     )
 }
 

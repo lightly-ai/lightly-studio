@@ -21,8 +21,9 @@ from lightly_studio.resolvers import (
     tag_resolver,
     video_resolver,
 )
+from lightly_studio.transport.local.local_ingestion_transport import LocalIngestionTransport
 from tests.core.mcap import helpers as mcap_helpers
-from tests.helpers_resolvers import count_sample_embeddings, create_collection
+from tests.helpers_resolvers import count_sample_embeddings, create_collection, create_image
 from tests.resolvers.video.helpers import create_video_file
 
 MCAP_COMPONENTS = [
@@ -284,6 +285,39 @@ def test_add_videos__invalid_target_fps(job_session: Session) -> None:
             },
             _report_progress=_no_progress,
         )
+
+
+def test_embed_images(job_session: Session) -> None:
+    collection_id = create_collection(session=job_session).collection_id
+    image = create_image(session=job_session, collection_id=collection_id)
+
+    result = ingestion_jobs.embed_images(
+        job_input={"collection_id": str(collection_id), "sample_ids": [str(image.sample_id)]},
+        _report_progress=_no_progress,
+    )
+
+    assert result is None
+    assert count_sample_embeddings(session=job_session, sample_id=image.sample_id) == 1
+
+
+def test_embed_videos(job_session: Session, tmp_path: Path) -> None:
+    collection_id = create_collection(
+        session=job_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    video_path = tmp_path / "video1.mp4"
+    create_video_file(output_path=video_path, width=16, height=16, num_frames=2)
+    video_path_to_id = LocalIngestionTransport(session=job_session).add_videos(
+        collection_id=collection_id, paths=[str(video_path)], embed_frames=False, target_fps=None
+    )
+    sample_id = video_path_to_id[str(video_path)]
+
+    result = ingestion_jobs.embed_videos(
+        job_input={"collection_id": str(collection_id), "sample_ids": [str(sample_id)]},
+        _report_progress=_no_progress,
+    )
+
+    assert result is None
+    assert count_sample_embeddings(session=job_session, sample_id=sample_id) == 1
 
 
 def _create_images(image_paths: list[Path]) -> None:

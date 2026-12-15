@@ -119,7 +119,7 @@ class LocalIngestionTransport:
         so a rerun completes an embedding that failed before.
         """
         session = self._get_session()
-        ids_to_embed = list(sample_ids)
+        ids_to_embed = list(dict.fromkeys(sample_ids))
         default_model_id = collection_embedding_model_resolver.get_default_by_collection_id(
             session=session, collection_id=collection_id
         )
@@ -193,7 +193,7 @@ class LocalIngestionTransport:
         embed_samples.embed_video_samples(
             session=self._get_session(),
             collection_id=collection_id,
-            sample_ids=list(sample_ids),
+            sample_ids=list(dict.fromkeys(sample_ids)),
         )
 
     def add_group_samples(

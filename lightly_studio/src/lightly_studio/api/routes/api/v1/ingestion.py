@@ -9,6 +9,8 @@ from fastapi import APIRouter, Depends
 from lightly_studio.api.dependencies import jobs
 from lightly_studio.api.dependencies.jobs import JobRunnerDep
 from lightly_studio.api.routes.api.status import HTTP_STATUS_ACCEPTED
+from lightly_studio.api.routes.api.v1 import collections
+from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.jobs import ingestion_jobs
 from lightly_studio.models.ingestion_job import (
     AddImagesBody,
@@ -16,6 +18,7 @@ from lightly_studio.models.ingestion_job import (
     AddMcapsFromPathBody,
     AddVideosBody,
     AddVideosFromPathBody,
+    EmbedSamplesBody,
 )
 from lightly_studio.models.job import JobStartedView
 
@@ -107,4 +110,45 @@ def v1_add_videos(collection_id: UUID, body: AddVideosBody, runner: JobRunnerDep
     """
     return jobs.start_job(
         runner=runner, job_name=ingestion_jobs.ADD_VIDEOS, collection_id=collection_id, body=body
+    )
+
+
+@ingestion_router.post(
+    "/collections/{collection_id}/samples:embedImages",
+    status_code=HTTP_STATUS_ACCEPTED,
+    dependencies=[Depends(jobs.require_job_action(job_name=ingestion_jobs.EMBED_IMAGES))],
+)
+def v1_embed_images(
+    session: SessionDep, collection_id: UUID, body: EmbedSamplesBody, runner: JobRunnerDep
+) -> JobStartedView:
+    """Start a job that computes embeddings for images with the default model of the collection.
+
+    The images of the collection without an embedding of the default model get one too. The job
+    result is None. A sample of a different collection gives status 400.
+    """
+    collections.validate_samples_in_collection(
+        session=session, collection_id=collection_id, sample_ids=body.sample_ids
+    )
+    return jobs.start_job(
+        runner=runner, job_name=ingestion_jobs.EMBED_IMAGES, collection_id=collection_id, body=body
+    )
+
+
+@ingestion_router.post(
+    "/collections/{collection_id}/samples:embedVideos",
+    status_code=HTTP_STATUS_ACCEPTED,
+    dependencies=[Depends(jobs.require_job_action(job_name=ingestion_jobs.EMBED_VIDEOS))],
+)
+def v1_embed_videos(
+    session: SessionDep, collection_id: UUID, body: EmbedSamplesBody, runner: JobRunnerDep
+) -> JobStartedView:
+    """Start a job that computes embeddings for videos. The job result is None.
+
+    A sample of a different collection gives status 400.
+    """
+    collections.validate_samples_in_collection(
+        session=session, collection_id=collection_id, sample_ids=body.sample_ids
+    )
+    return jobs.start_job(
+        runner=runner, job_name=ingestion_jobs.EMBED_VIDEOS, collection_id=collection_id, body=body
     )

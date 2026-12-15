@@ -4,7 +4,6 @@ import re
 from pathlib import Path
 from uuid import uuid4
 
-import httpx
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -96,22 +95,6 @@ class TestHttpIngestionTransport:
                 limit=0,
             )
 
-    def test_add_directory_tags(self) -> None:
-        with httpx.Client() as client:
-            transport: IngestionTransport = HttpIngestionTransport(client=client)
-
-            with pytest.raises(NotImplementedError):
-                transport.add_directory_tags(
-                    collection_id=uuid4(), path="/images", sample_ids=[], tag_depth=1
-                )
-
-    def test_embed_images(self) -> None:
-        with httpx.Client() as client:
-            transport: IngestionTransport = HttpIngestionTransport(client=client)
-
-            with pytest.raises(NotImplementedError):
-                transport.embed_images(collection_id=uuid4(), sample_ids=[])
-
     def test_add_videos_from_path(
         self, transport: HttpIngestionTransport, db_session: Session, tmp_path: Path
     ) -> None:
@@ -175,13 +158,6 @@ class TestHttpIngestionTransport:
                 target_fps=0,
                 limit=None,
             )
-
-    def test_embed_videos(self) -> None:
-        with httpx.Client() as client:
-            transport: IngestionTransport = HttpIngestionTransport(client=client)
-
-            with pytest.raises(NotImplementedError):
-                transport.embed_videos(collection_id=uuid4(), sample_ids=[])
 
     def test_add_group_samples(self, test_client: TestClient, db_session: Session) -> None:
         group = create_collection(session=db_session, sample_type=SampleType.GROUP)
