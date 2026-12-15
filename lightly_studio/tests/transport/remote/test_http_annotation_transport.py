@@ -9,6 +9,7 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
+from lightly_studio.models.annotation.annotation_requests import AnnotationBatchGetRequest
 from lightly_studio.resolvers import annotation_resolver, collection_resolver
 from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
 from lightly_studio.transport.annotation_transport import AnnotationTransport
@@ -81,7 +82,44 @@ class TestHttpAnnotationTransport:
             for path in ["/a.png", "/b.png"]
         ]
         label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+        for image in images:
+            create_annotation(
+                session=db_session,
+                collection_id=collection_id,
+                sample_id=image.sample_id,
+                annotation_label_id=label.annotation_label_id,
+                annotation_collection_name="ground_truth",
+            )
         predictions = [
+            create_annotation(
+                session=db_session,
+                collection_id=collection_id,
+                sample_id=image.sample_id,
+                annotation_label_id=label.annotation_label_id,
+                annotation_collection_name="predictions",
+            )
+            for image in images
+        ]
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
+        post_spy = mocker.spy(http_requests, "post")
+
+        annotations = transport.get_by_sample_ids_and_collection(
+            sample_ids=[image.sample_id for image in images],
+            annotation_collection_id=predictions[0].annotation_collection_id,
+        )
+
+        assert {annotation.sample_id for annotation in annotations} == {
+            prediction.sample_id for prediction in predictions
+        }
+        assert post_spy.call_count == 2
+
+    def test_get_by_sample_ids_and_collection__server_ignores_filter(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        collection_id = create_collection(session=db_session).collection_id
+        image = create_image(session=db_session, collection_id=collection_id)
+        label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+        ground_truth, prediction = [
             create_annotation(
                 session=db_session,
                 collection_id=collection_id,
@@ -89,21 +127,25 @@ class TestHttpAnnotationTransport:
                 annotation_label_id=label.annotation_label_id,
                 annotation_collection_name=name,
             )
-            for image in images
             for name in ["ground_truth", "predictions"]
-        ][1::2]
+        ]
+        # The request drops the filter, as an older server does.
+        mocker.patch.object(
+            http_annotation_transport,
+            "AnnotationBatchGetRequest",
+            side_effect=lambda parent_sample_ids, **_: AnnotationBatchGetRequest(
+                parent_sample_ids=parent_sample_ids
+            ),
+        )
         transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
-        post_spy = mocker.spy(http_requests, "post")
+        assert ground_truth.annotation_collection_id != prediction.annotation_collection_id
 
         annotations = transport.get_by_sample_ids_and_collection(
-            sample_ids=[image.sample_id for image in images],
-            annotation_collection_id=predictions[0].sample.collection_id,
+            sample_ids=[image.sample_id],
+            annotation_collection_id=prediction.annotation_collection_id,
         )
 
-        assert [annotation.sample_id for annotation in annotations] == [
-            prediction.sample_id for prediction in predictions
-        ]
-        assert post_spy.call_count == 2
+        assert [annotation.sample_id for annotation in annotations] == [prediction.sample_id]
 
     def test_get_covered_sequence_ids(self) -> None:
         transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())

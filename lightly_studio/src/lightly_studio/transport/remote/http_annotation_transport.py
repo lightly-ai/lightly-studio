@@ -70,7 +70,15 @@ class HttpAnnotationTransport:
         self, sample_ids: Sequence[UUID], annotation_collection_id: UUID
     ) -> list[AnnotationView]:
         """Get the annotations of samples that are in one annotation collection."""
-        return self._batch_get(sample_ids=sample_ids, annotation_source_id=annotation_collection_id)
+        annotations = self._batch_get(
+            sample_ids=sample_ids, annotation_source_id=annotation_collection_id
+        )
+        # An older server ignores the filter and returns all annotation sources.
+        return [
+            annotation
+            for annotation in annotations
+            if annotation.annotation_collection_id == annotation_collection_id
+        ]
 
     def get_covered_sequence_ids(self, annotation_collection_id: UUID) -> list[UUID]:
         """Get the covered sequences. Not supported over HTTP yet."""

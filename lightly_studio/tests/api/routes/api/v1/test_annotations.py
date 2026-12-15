@@ -140,19 +140,19 @@ def test_v1_batch_get_annotations__annotation_source(
         )
         for name in ["ground_truth", "predictions"]
     ]
+    assert ground_truth.annotation_collection_id != prediction.annotation_collection_id
 
     response = test_client.post(
         "/api/v1/annotations:batchGet",
         json={
             "parent_sample_ids": [str(image.sample_id)],
-            "annotation_source_id": str(prediction.sample.collection_id),
+            "annotation_source_id": str(prediction.annotation_collection_id),
         },
     )
 
     assert response.status_code == HTTP_STATUS_OK
     annotations = response.json()["annotations"]
     assert [annotation["sample_id"] for annotation in annotations] == [str(prediction.sample_id)]
-    assert ground_truth.sample.collection_id != prediction.sample.collection_id
 
 
 def test_v1_batch_get_annotations__no_samples(test_client: TestClient) -> None:
