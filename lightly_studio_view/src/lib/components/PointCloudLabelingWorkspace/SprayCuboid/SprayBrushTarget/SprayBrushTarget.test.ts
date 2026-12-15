@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/svelte';
-import { OrthographicCamera } from 'three';
+import { OrthographicCamera, PerspectiveCamera } from 'three';
 import type { PointBatch } from '$lib/components/PointCloudViewer';
 import SprayBrushTarget from './SprayBrushTarget.svelte';
 import { createSpraySelection } from '../spraySelection.svelte';
@@ -233,6 +233,39 @@ describe('SprayBrushTarget', () => {
         expect(getSelectedIndices(spray)).toEqual(
             range(GROUND_POINT_COUNT, 3 * OBJECT_POINT_COUNT)
         );
+    });
+
+    it('selects clusters along a zigzag within one animation frame', () => {
+        vi.stubGlobal('requestAnimationFrame', () => 1);
+        const spray = createSpray(createPoints([0, 1, 2]));
+        render(SprayBrushTarget, { props: { spray } });
+
+        canvas.dispatchEvent(pointer('pointerdown', 200, 200));
+        viewport.dispatchEvent(pointer('pointermove', 300, 200));
+        viewport.dispatchEvent(pointer('pointermove', 200, 200));
+        viewport.dispatchEvent(pointer('pointerup', 200, 200, { buttons: 0 }));
+
+        expect(getSelectedIndices(spray)).toEqual(
+            range(GROUND_POINT_COUNT, 3 * OBJECT_POINT_COUNT)
+        );
+    });
+
+    it('a stroke selects the object points under the brush of a perspective camera', () => {
+        const perspective = new PerspectiveCamera(90, 1, 0.1, 100);
+        perspective.position.set(0, 0, 10);
+        perspective.lookAt(0, 0, 0);
+        perspective.updateMatrixWorld();
+        mocks.useThrelte.mockReturnValue({
+            camera: { current: perspective },
+            dom: viewport,
+            renderer: { domElement: canvas }
+        });
+        const spray = createSpray(createPoints());
+        render(SprayBrushTarget, { props: { spray } });
+
+        stroke();
+
+        expect(getSelectedIndices(spray)).toEqual(range(GROUND_POINT_COUNT, OBJECT_POINT_COUNT));
     });
 
     it('selects clusters up to the pointer release', () => {

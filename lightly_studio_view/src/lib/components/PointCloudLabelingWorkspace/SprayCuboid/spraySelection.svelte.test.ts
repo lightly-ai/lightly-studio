@@ -26,6 +26,21 @@ function createSelection(batch: PointBatch) {
 }
 
 describe('createSpraySelection', () => {
+    it('keeps the ground of the first stroke, also when no ground was found', () => {
+        const batch = createBoxSurfaceBatch();
+        const firstHalf = Array.from({ length: 15 }, (_, index) => index);
+        const secondHalf = Array.from({ length: 15 }, (_, index) => index + 15);
+        const expected = createSelection(batch);
+        expected.apply(firstHalf, 'add', VIEW, null);
+        expected.apply(secondHalf, 'add', VIEW, null);
+        const selection = createSelection(batch);
+
+        selection.apply(firstHalf, 'add', VIEW, null);
+        selection.apply(secondHalf, 'add', VIEW, -0.1);
+
+        expect(selection.previewBox).toEqual(expected.previewBox);
+    });
+
     it('adds and removes points', () => {
         const selection = createSelection(createBatch([0, 0, 0, 1, 0, 0, 2, 0, 0]));
 

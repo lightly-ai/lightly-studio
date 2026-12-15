@@ -36,6 +36,8 @@ export function createSpraySelection(): SpraySelection {
     let count = $state(0);
     let strokeView = $state<SelectionFitView | null>(null);
     let groundZ = $state<number | null>(null);
+    // The first stroke fixes the ground, and null (no ground found) is a valid result.
+    let hasGround = false;
 
     function getSelectedPositions(): Float32Array {
         const selected = new Float32Array(count * 3);
@@ -63,7 +65,14 @@ export function createSpraySelection(): SpraySelection {
         count = 0;
         strokeView = null;
         groundZ = null;
+        hasGround = false;
         version++;
+    }
+
+    function recordGround(strokeGroundZ: number | null) {
+        if (hasGround) return;
+        groundZ = strokeGroundZ;
+        hasGround = true;
     }
 
     function countPoints(batch: PointBatch | undefined): number {
@@ -105,11 +114,12 @@ export function createSpraySelection(): SpraySelection {
             }
             if (changed === 0) return;
             strokeView = view;
-            groundZ ??= strokeGroundZ;
+            recordGround(strokeGroundZ);
             count += changed;
             if (count === 0) {
                 strokeView = null;
                 groundZ = null;
+                hasGround = false;
             }
             version++;
         },

@@ -175,6 +175,16 @@ describe('useSprayCuboidShortcuts', () => {
             expect(spray.setErasing.mock.calls).toEqual([[true], [false], [true]]);
         });
 
+        it('does not erase on E with Ctrl, Meta, or Alt', () => {
+            const { spray } = setup();
+
+            pressKey('e', document.body, { ctrlKey: true });
+            pressKey('e', document.body, { metaKey: true });
+            pressKey('e', document.body, { altKey: true });
+
+            expect(spray.setErasing).not.toHaveBeenCalled();
+        });
+
         it('stops erasing on an E key up with a modifier or from a text input', () => {
             const { spray } = setup();
             const input = document.createElement('input');

@@ -48,7 +48,7 @@ describe('createScreenProjection', () => {
         ]);
     });
 
-    it('writes at the given offset and adds the viewport origin', () => {
+    it('writes at the given offset, relative to the viewport origin', () => {
         const out = new Float32Array(6);
         const offsetViewport = { left: 100, top: 20, width: 400, height: 400 };
 

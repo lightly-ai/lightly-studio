@@ -101,6 +101,22 @@ describe('estimateStrokeGround', () => {
         expect(estimateStrokeGround(batch(layer), projected, center, 20)).toBe(0);
     });
 
+    it('takes the ground around the first of several equally near points', () => {
+        const points = batch([
+            [0, 0, 5],
+            [10, 0, 5],
+            ...Array.from({ length: 10 }, (_, index) => [index * 0.1, 0, 1]),
+            ...Array.from({ length: 10 }, (_, index) => [10 + index * 0.1, 0, 2])
+        ]);
+        const projected = projectedPoints([
+            [100, 100, 10],
+            [100, 100, 10],
+            ...Array.from({ length: 20 }, () => [300, 300, 10])
+        ]);
+
+        expect(estimateStrokeGround(points, projected, center, 20)).toBe(1);
+    });
+
     it('returns null when no ground is found around the point', () => {
         const sparse = batch([[0, 0, 1]]);
         const projected = projectedPoints([[100, 100, 10]]);

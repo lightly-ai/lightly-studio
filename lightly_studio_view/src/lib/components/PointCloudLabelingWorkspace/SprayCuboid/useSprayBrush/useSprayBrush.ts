@@ -36,8 +36,8 @@ export function useSprayBrush({ getSpray }: UseSprayBrushParams): void {
     // on the canvas would be replaced, and the drag moves would miss the canvas.
     const pointerTarget = dom;
     const cache = createProjectionCache();
-    // Reused for every sample, so a sample allocates only the selected indices.
-    const pointerClient: ScreenPoint = { x: 0, y: 0 };
+    // Pointer positions since the last sample. A fast zigzag within one frame still paints its path.
+    let pendingPositions: ScreenPoint[] = [];
     const brush: BrushSample = { center: { x: 0, y: 0 }, radiusPx: 0, groundZ: null };
     let stroke: Stroke | null = null;
     let hasPendingSample = false;
@@ -53,14 +53,18 @@ export function useSprayBrush({ getSpray }: UseSprayBrushParams): void {
             active.groundZ = undefined;
         }
         const stepPx = Math.max(brushRadius, 1);
-        const stepped = active.lastPainted
-            ? positionsAlongSegment(active.lastPainted, pointerClient, stepPx)
-            : [];
-        // A move that stays put still paints, so erase and a new point batch take effect.
-        const positions =
-            stepped.length > 0 ? stepped : [{ x: pointerClient.x, y: pointerClient.y }];
-        for (const position of positions) paintAt(active, position);
-        active.lastPainted = { x: pointerClient.x, y: pointerClient.y };
+        const targets = pendingPositions;
+        pendingPositions = [];
+        for (const target of targets) {
+            const stepped = active.lastPainted
+                ? positionsAlongSegment(active.lastPainted, target, stepPx)
+                : [];
+            // A move that stays put still paints, so erase and a new point batch take effect.
+            for (const position of stepped.length > 0 ? stepped : [target]) {
+                paintAt(active, position);
+            }
+            active.lastPainted = target;
+        }
     }
 
     function paintAt(active: Stroke, client: ScreenPoint): void {
@@ -84,9 +88,8 @@ export function useSprayBrush({ getSpray }: UseSprayBrushParams): void {
         selection.apply(indices, mode, getSprayView(camera.current), active.groundZ);
     }
 
-    function setPointer(event: PointerEvent): void {
-        pointerClient.x = event.clientX;
-        pointerClient.y = event.clientY;
+    function queuePointer(event: PointerEvent): void {
+        pendingPositions.push({ x: event.clientX, y: event.clientY });
     }
 
     function samplePending(): void {
@@ -113,6 +116,7 @@ export function useSprayBrush({ getSpray }: UseSprayBrushParams): void {
 
     function startStroke(event: PointerEvent): void {
         if (stroke || !isBrushPress(event)) return;
+        pendingPositions = [];
         stroke = {
             pointerId: event.pointerId,
             groundZ: undefined,
@@ -120,7 +124,7 @@ export function useSprayBrush({ getSpray }: UseSprayBrushParams): void {
             lastPainted: null
         };
         pointerTarget.setPointerCapture(event.pointerId);
-        setPointer(event);
+        queuePointer(event);
         sample(stroke);
     }
 
@@ -131,7 +135,7 @@ export function useSprayBrush({ getSpray }: UseSprayBrushParams): void {
             endStroke(event);
             return;
         }
-        setPointer(event);
+        queuePointer(event);
         scheduleSample();
     }
 
@@ -143,7 +147,7 @@ export function useSprayBrush({ getSpray }: UseSprayBrushParams): void {
     function endStrokeAtRelease(event: PointerEvent): void {
         if (event.pointerId !== stroke?.pointerId) return;
         // A release can land past the last move that was painted.
-        setPointer(event);
+        queuePointer(event);
         hasPendingSample = true;
         finishStroke();
     }
@@ -157,6 +161,7 @@ export function useSprayBrush({ getSpray }: UseSprayBrushParams): void {
         if (!stroke) return;
         const { pointerId } = stroke;
         stroke = null;
+        pendingPositions = [];
         hasPendingSample = false;
         cancelAnimationFrame(frameId);
         if (pointerTarget.hasPointerCapture(pointerId))
