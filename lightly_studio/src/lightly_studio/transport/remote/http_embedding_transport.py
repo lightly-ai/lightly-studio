@@ -124,6 +124,7 @@ class HttpEmbeddingTransport:
         Raises:
             RemoteEmbedderError: If the Studio server rejects the embedding server, with the
                 reason that the Studio server gives.
+            NotImplementedError: If the Studio server has no route to store an embedding server.
             httpx.HTTPStatusError: If the server answers with another error, for example 404
                 for a dataset that does not exist.
         """

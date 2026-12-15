@@ -8,9 +8,6 @@ import httpx
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
-from lightly_studio_serve import server
-from lightly_studio_serve.embedder import TextEmbedder
-from lightly_studio_serve.types import EmbeddingResult, EmbeddingSpaceSpec
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
@@ -29,6 +26,8 @@ from lightly_studio.resolvers import (
     embedding_model_resolver,
     sample_embedding_resolver,
 )
+from tests.embed.remote import served_embedder
+from tests.embed.remote.served_embedder import ServerTextEmbedder
 from tests.helpers_resolvers import (
     ImageStub,
     create_collection,
@@ -41,20 +40,6 @@ from tests.resolvers.video.helpers import VideoStub, create_video
 
 _HEADERS = {"Content-Type": embedding_arrow.MEDIA_TYPE}
 _EMBEDDER_URL = "http://embedder.test"
-
-
-class _ServerTextEmbedder(TextEmbedder):
-    """Server-side text embedder that returns an all-ones vector for every text."""
-
-    def __init__(self, space_key: str, dimension: int) -> None:
-        self._spec = EmbeddingSpaceSpec(space_key=space_key, dimension=dimension)
-
-    def embedding_space_spec(self) -> EmbeddingSpaceSpec:
-        return self._spec
-
-    def embed_text(self, texts: list[str]) -> EmbeddingResult:
-        embeddings = np.ones((len(texts), self._spec.dimension), dtype=np.float32)
-        return EmbeddingResult(embeddings=embeddings, kept_indices=list(range(len(texts))))
 
 
 def test_v1_add_embeddings(test_client: TestClient, db_session: Session) -> None:
@@ -293,7 +278,9 @@ def test_v1_register_remote_embedder(
         embedding_model_name="space_a",
         embedding_dimension=3,
     )
-    _serve(embedder=_ServerTextEmbedder(space_key="space_a", dimension=3), mocker=mocker)
+    served_embedder.serve(
+        embedder=ServerTextEmbedder(space_key="space_a", dimension=3), mocker=mocker
+    )
 
     response = test_client.post(
         f"/api/v1/datasets/{collection.dataset_id}/embedding_models:registerRemote",
@@ -350,7 +337,9 @@ def test_v1_register_remote_embedder__unknown_space(
         embedding_model_name="space_a",
         embedding_dimension=3,
     )
-    _serve(embedder=_ServerTextEmbedder(space_key="space_b", dimension=3), mocker=mocker)
+    served_embedder.serve(
+        embedder=ServerTextEmbedder(space_key="space_b", dimension=3), mocker=mocker
+    )
 
     response = test_client.post(
         f"/api/v1/datasets/{collection.dataset_id}/embedding_models:registerRemote",
@@ -377,7 +366,9 @@ def test_v1_register_remote_embedder__dimension_mismatch(
         embedding_model_name="space_a",
         embedding_dimension=3,
     )
-    _serve(embedder=_ServerTextEmbedder(space_key="space_a", dimension=4), mocker=mocker)
+    served_embedder.serve(
+        embedder=ServerTextEmbedder(space_key="space_a", dimension=4), mocker=mocker
+    )
 
     response = test_client.post(
         f"/api/v1/datasets/{collection.dataset_id}/embedding_models:registerRemote",
@@ -398,17 +389,6 @@ def test_v1_register_remote_embedder__unknown_dataset(test_client: TestClient) -
     )
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
-
-
-def _serve(embedder: TextEmbedder, mocker: MockerFixture) -> None:
-    """Serve `embedder` to each client that `connection.build_client` opens."""
-    mocker.patch.object(
-        connection,
-        "build_client",
-        side_effect=lambda url: TestClient(
-            server.create_app(embedder=embedder), base_url=url, follow_redirects=False
-        ),
-    )
 
 
 def _assert_no_remote_embedder(session: Session, embedding_model_id: UUID) -> None:

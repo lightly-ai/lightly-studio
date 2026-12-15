@@ -6,14 +6,10 @@ import httpx
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
-from lightly_studio_serve import server
-from lightly_studio_serve.embedder import TextEmbedder
-from lightly_studio_serve.types import EmbeddingResult, EmbeddingSpaceSpec
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.embed import embedding_arrow
-from lightly_studio.embed.remote import connection
 from lightly_studio.embed.remote.errors import RemoteEmbedderError
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.sample_query import SampleQueryRequest
@@ -25,6 +21,8 @@ from lightly_studio.resolvers import (
 from lightly_studio.transport.embedding_transport import EmbeddingTransport
 from lightly_studio.transport.remote import http_embedding_transport, http_requests
 from lightly_studio.transport.remote.http_embedding_transport import HttpEmbeddingTransport
+from tests.embed.remote import served_embedder
+from tests.embed.remote.served_embedder import ServerTextEmbedder
 from tests.helpers_resolvers import (
     ImageStub,
     create_collection,
@@ -32,20 +30,6 @@ from tests.helpers_resolvers import (
     create_images,
     create_samples_with_embeddings,
 )
-
-
-class _ServerTextEmbedder(TextEmbedder):
-    """Server-side text embedder that returns an all-ones vector for every text."""
-
-    def __init__(self, space_key: str, dimension: int) -> None:
-        self._spec = EmbeddingSpaceSpec(space_key=space_key, dimension=dimension)
-
-    def embedding_space_spec(self) -> EmbeddingSpaceSpec:
-        return self._spec
-
-    def embed_text(self, texts: list[str]) -> EmbeddingResult:
-        embeddings = np.ones((len(texts), self._spec.dimension), dtype=np.float32)
-        return EmbeddingResult(embeddings=embeddings, kept_indices=list(range(len(texts))))
 
 
 class TestHttpEmbeddingTransport:
@@ -222,13 +206,10 @@ class TestHttpEmbeddingTransport:
             embedding_model_name="space_a",
             embedding_dimension=3,
         )
-        embedder = _ServerTextEmbedder(space_key="space_a", dimension=3)
-        mocker.patch.object(
-            connection,
-            "build_client",
-            side_effect=lambda url: TestClient(
-                server.create_app(embedder=embedder), base_url=url, follow_redirects=False
-            ),
+        served_embedder.serve(
+            embedder=ServerTextEmbedder(space_key="space_a", dimension=3),
+            mocker=mocker,
+            api_key="key",
         )
         transport: EmbeddingTransport = HttpEmbeddingTransport(client=test_client)
 
@@ -252,6 +233,14 @@ class TestHttpEmbeddingTransport:
         with pytest.raises(RemoteEmbedderError, match=r"not an http or https address"):
             transport.register_remote_embedder(
                 dataset_id=collection.dataset_id, url="embedder.test", api_key=None
+            )
+
+    def test_register_remote_embedder__unknown_dataset(self, test_client: TestClient) -> None:
+        transport: EmbeddingTransport = HttpEmbeddingTransport(client=test_client)
+
+        with pytest.raises(httpx.HTTPStatusError, match=r"404"):
+            transport.register_remote_embedder(
+                dataset_id=uuid4(), url="http://embedder.test", api_key=None
             )
 
 
