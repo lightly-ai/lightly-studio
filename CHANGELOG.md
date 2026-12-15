@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Combine strategies in the image sampling panel with **Advanced**. Adjust their strengths and preview the selection before saving it to a tag.
 - Open the image sampling panel from **Menu > Sampling** or the **Sample** tab. Choose **Filter to this tag and sample** from a tag’s menu to start with that tag.
 - Python SDK: Find object-detection boxes with a zero or negative width or height, or outside the image, with `dataset.validate_annotations()`.
+- Python SDK: After `ls.connect()`, connect a remote embedding server to a dataset with `register_remote_embedder`. The LightlyStudio server must be able to reach the embedding server.
 - Python SDK: After `ls.connect()`, load existing group datasets with `GroupDataset.load_or_create` and get the component samples of a group sample with `group_sample["key"]`.
 - Python SDK: After `ls.connect()`, read the data type, the channel, and the frame of an MCAP dataset component with `get_component`.
 - Python SDK: After `ls.connect()`, load existing MCAP datasets with `McapDataset.load` and `McapDataset.load_or_create`.
@@ -19,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: After `ls.connect()`, add ActivityNet annotations to existing videos with `add_annotations_from_activitynet`.
 - Python SDK: After `ls.connect()`, add annotations to existing images from labelformat, COCO, YOLO and Pascal VOC files. Pass `embed_annotations=False`, except for Pascal VOC.
 - Python SDK: After `ls.connect()`, add images, videos, and MCAP recordings to a dataset. The files must be in a cloud bucket or on a path that the server can read.
+- Python SDK: After `ls.connect()`, register a remote labeling model with `ls.register_remote_labeling_model`. The LightlyStudio server must reach the URL of the labeling server.
 
 - Press Delete or Backspace on the annotation details page to delete the annotation in Edit mode. A confirmation opens first.
 - Edit polygons on the annotation details page: move, add, and delete vertices, and move and delete parts, as in the sample view.
@@ -87,7 +89,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - Python SDK: Get the embeddings of the images, videos or video frames of a query as a NumPy array with `query.to_embeddings()`.
     - Python SDK: Get the metadata of the samples of a query as a dictionary with `query.to_metadata()`, for example to make a pandas DataFrame.
     - Python SDK: Get the sample IDs of a query without the sample data with `query.iter_sample_ids()`.
-    - Python SDK: After `ls.connect()`, compute typicality and similarity, run sampling and evaluations, read evaluation results, export image datasets, and add or delete annotations and captions. Requests are sent again when the server is busy or cannot be reached.
+    - Python SDK: After `ls.connect()`, compute typicality and similarity, run sampling and evaluations, read evaluation results, export image, video and video frame datasets, and add or delete annotations and captions. Requests are sent again when the server is busy or cannot be reached.
 
 - Other
     - Choose what grid thumbnails show with the "Show on thumbnails" menu in the grid header: tags, annotation classes, annotation sources, metadata values or the filename on images, and the class name on annotations.

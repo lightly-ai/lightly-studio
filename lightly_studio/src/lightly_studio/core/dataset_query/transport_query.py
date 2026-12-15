@@ -41,8 +41,9 @@ class _SupportedSampleTypes:
     names: str
 
 
-_IMAGE_SAMPLE_TYPES = _SupportedSampleTypes(
-    sample_types=frozenset({SampleType.IMAGE}), names="image"
+_EXPORT_SAMPLE_TYPES = _SupportedSampleTypes(
+    sample_types=frozenset({SampleType.IMAGE, SampleType.VIDEO, SampleType.VIDEO_FRAME}),
+    names="image, video and video frame",
 )
 _ITER_SAMPLE_TYPES = _SupportedSampleTypes(
     sample_types=frozenset({SampleType.IMAGE, SampleType.GROUP}), names="image and group"
@@ -106,7 +107,7 @@ def build_export_request(
     """
     try:
         query_expr, sort = _to_query_expr_and_sort(
-            supported=_IMAGE_SAMPLE_TYPES,
+            supported=_EXPORT_SAMPLE_TYPES,
             sample_type=sample_type,
             match_expression=match_expression,
             order_by=order_by,
@@ -201,7 +202,11 @@ def get_embeddings(
 def get_metadata(query: DatasetQuery[Any]) -> dict[UUID, dict[str, Any]]:
     """Get the metadata of the matching samples. See `DatasetQuery.to_metadata`."""
     transport = active_transport.get_transport()
-    request = query.build_export_request()
+    # The metadata query of the transport supports only images.
+    is_image_query = query.dataset.sample_type == SampleType.IMAGE
+    if not is_image_query and active_transport.is_remote():
+        raise UnsupportedQueryError("Only image queries without sample IDs are supported.")
+    request = query.build_export_request() if is_image_query else None
     if request is None:
         metadata = transport.metadata.get(sample_ids=list(query.iter_sample_ids()))
     else:

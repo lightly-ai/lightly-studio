@@ -21,7 +21,7 @@ from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.export_task import ExportSamplesBody, ExportTask
 from lightly_studio.resolvers import export_job_resolver
-from lightly_studio.services import image_export_service
+from lightly_studio.services import export_service
 
 _STREAM_CHUNK_SIZE_BYTES = 64 * 1024
 logger = logging.getLogger(__name__)
@@ -33,12 +33,12 @@ exports_router = APIRouter()
 def v1_create_export(
     session: SessionDep, collection_id: UUID, body: ExportSamplesBody
 ) -> ExportKeyResponse:
-    """Export the image samples of a collection on the server. Download it with the key."""
-    export_name = image_export_service.export_name(export_format=body.export_format)
+    """Export the samples of a collection on the server. Download it with the key."""
+    export_name = export_service.export_name(export_format=body.export_format)
     export_dir = Path(tempfile.mkdtemp())
     export_path = export_dir / export_name
     try:
-        image_export_service.export_images(
+        export_service.export_samples(
             session=session,
             collection_id=collection_id,
             request=body.request,
@@ -47,6 +47,7 @@ def v1_create_export(
                 export_format=body.export_format,
                 output_path=export_path,
                 annotation_collection_id=body.annotation_collection_id,
+                image_extension=body.image_extension,
             ),
         )
         export_job = export_job_resolver.create(
