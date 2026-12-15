@@ -53,7 +53,7 @@ The spec's rollout puts all removals in step 4. This plan removes each old path 
 
 1. **A stroke on an annotation the store just created, before the reload.** The create returned, the selection moved to the real ID, but the cache doesn't have it yet. Expected: brush and eraser start from the store's mask; the eraser doesn't show `No segmentation mask to erase`. Pinned in Tasks 7.2 and 8.1.
 2. **A navigation right after a stroke, and a quick return.** Expected: the next page shows once the request queue is empty, also for browser back and a `goto` with `invalidateAll`; a stroke during the wait is saved before the page changes. The panel then makes a new store, which reloads the sample before it accepts a stroke. The same holds for a switch between the image view and the annotation details page, whose queries differ. Pinned in Tasks 4.2, 6.1 and 6.2.
-3. **A brush stroke that covers all pixels of another annotation.** Expected: that annotation is saved with an empty mask and a `null` bounding box, as today; it is not deleted. Pinned in Task 2.1.
+3. **A brush stroke that covers all pixels of another annotation.** Expected: that annotation is saved with an empty mask; its stored bounding box stays, as today, since the server ignores a `null` box; it is not deleted. Pinned in Task 2.1.
 4. **Hidden annotations and non-mask annotations under a stroke.** Expected: a hidden mask is trimmed as today (trimming reads the cache, not the visible list); boxes, polygons and classifications are never touched. Pinned in Tasks 2.1 and 3.2.
 5. **Two quick strokes without a selection in different classes.** Expected: two creates; only a stroke in the same class and source joins a pending create. Pinned in Task 3.2.
 6. **A stroke that ends after a navigation.** The class list is loading or the class picker is open when the user navigates. Expected: the stroke goes to the store of pointer down, which is closed, so nothing is sent; the next sample's store never gets it. Pinned in Tasks 4.2 and 7.2.
@@ -785,9 +785,10 @@ it('lists an annotation the store created until the cache has it', ...);
 it('returns the same objects when there are no edits', ...); // keeps reuseUnchangedAnnotations working
 // PendingMasks.test.ts
 it('draws each pending mask in the color of its class', ...);
+it('hides the pending mask being drawn, and all of them when annotations are hidden', ...); // annotationLabelContext.isDrawing + annotationId; $isHidden
 ```
 
-- [ ] **Step 2–4:** fail, implement, pass. The container applies `applyMaskEdits` after `applyEditedPolygons`, so the tools' hidden-while-drawing rule and the card read the same list. Write the edited mask where `getBoundingBox` and `SampleDetailsAnnotation` read it. `PendingMasks` draws each pending mask with `SampleAnnotationSegmentationRLE` in its class color, as `SampleDetailsAnnotation` picks it; it can't be selected and isn't in the side panel.
+- [ ] **Step 2–4:** fail, implement, pass. The container applies `applyMaskEdits` after `applyEditedPolygons`, so the tools' hidden-while-drawing rule and the card read the same list. Write the edited mask where `getBoundingBox` and `SampleDetailsAnnotation` read it. `PendingMasks` draws each pending mask with `SampleAnnotationSegmentationRLE` in its class color, as `SampleDetailsAnnotation` picks it; it can't be selected and isn't in the side panel. It follows the rules of the cached masks: it hides the annotation being drawn (`annotationLabelContext.isDrawing` and `annotationId`, as the container's loop does), so a tool's preview isn't drawn on top of it, and it hides all masks while `$isHidden`.
 - [ ] **Step 5: Commit** — `fix: show mask strokes before their save`
 
 ---
