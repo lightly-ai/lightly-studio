@@ -7,15 +7,17 @@ import {
     createCuboidAnnotation,
     type CuboidAnnotation
 } from '$lib/components/PointCloudLabelingWorkspace/domain';
-import type { SlotRegistry } from '$lib/extensions';
+import type { SequenceWorkspaceProps, SlotRegistry } from '$lib/extensions';
 import { registry } from '$lib/extensions/registry';
 import FakeSlotItem from '$lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
+import FakeSequenceSlotItem from '$lib/extensions/ExtensionSlot/FakeSequenceSlotItem.test.svelte';
 import PointCloudRightSidePanel from './PointCloudRightSidePanel.svelte';
 
 vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
 
 beforeEach(() => {
     delete registry['sample.details.side-panel'];
+    delete registry['sequence.side-panel.section'];
 });
 
 vi.mock('$lib/hooks/useAuth/useAuth', () => ({
@@ -145,6 +147,47 @@ describe('PointCloudRightSidePanel', () => {
 
         expect(screen.getByTestId('segment-tag-name')).toHaveTextContent('lidar_dropout');
         expect(screen.getByTestId('point-cloud-tick-tags').inert).toBe(true);
+    });
+
+    describe('section slot', () => {
+        const sequenceWorkspace: SequenceWorkspaceProps = {
+            datasetId: 'dataset-1',
+            sequenceId: 'sequence-1',
+            ticks: [],
+            currentTick: 3,
+            isEditing: false,
+            onSelectTick: vi.fn()
+        };
+        const tick = {
+            sampleId: 'tick-1',
+            collectionId: 'group-collection',
+            tags: []
+        };
+
+        it('renders the section slot between the frame tags and the annotations', () => {
+            registry['sequence.side-panel.section'] = [FakeSequenceSlotItem];
+            render(PointCloudRightSidePanel, {
+                props: { ...defaultProps, tick, sequenceWorkspace }
+            });
+
+            const item = screen.getByTestId('fake-sequence-slot-item');
+            expect(item).toHaveTextContent('sequence-1');
+            expect(
+                screen.getByText('Frame tags').compareDocumentPosition(item) &
+                    Node.DOCUMENT_POSITION_FOLLOWING
+            ).toBeTruthy();
+            expect(
+                item.compareDocumentPosition(screen.getByText('Annotations')) &
+                    Node.DOCUMENT_POSITION_FOLLOWING
+            ).toBeTruthy();
+        });
+
+        it('renders no section slot without sequenceWorkspace', () => {
+            registry['sequence.side-panel.section'] = [FakeSequenceSlotItem];
+            render(PointCloudRightSidePanel, { props: { ...defaultProps, tick } });
+
+            expect(screen.queryByTestId('fake-sequence-slot-item')).not.toBeInTheDocument();
+        });
     });
 
     describe('annotation visibility', () => {

@@ -8,7 +8,7 @@
     import PointCloudAnnotationList from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationList';
     import { Segment, SegmentTags } from '$lib/components';
     import type { EgoRange } from '$lib/components/PointCloudLabelingWorkspace/EgoRange';
-    import { ExtensionSlot } from '$lib/extensions';
+    import { ExtensionSlot, type SequenceWorkspaceProps } from '$lib/extensions';
 
     interface Props {
         /** Cuboid annotations to display in the list. */
@@ -69,6 +69,8 @@
         onToggleSourceVisibility?: (sourceId: string) => void;
         /** Range around the ego; annotation rows show their distance while it is set. */
         egoRange?: EgoRange | null;
+        /** The sequence on screen; sections registered for the side panel render while it is set. */
+        sequenceWorkspace?: SequenceWorkspaceProps;
     }
 
     let {
@@ -93,7 +95,8 @@
         pendingSourceName,
         needsPick,
         onPickSource,
-        egoRange = null
+        egoRange = null,
+        sequenceWorkspace
     }: Props = $props();
 </script>
 
@@ -130,6 +133,9 @@
                     />
                 {/key}
             </div>
+        {/if}
+        {#if sequenceWorkspace}
+            <ExtensionSlot name="sequence.side-panel.section" props={sequenceWorkspace} />
         {/if}
         <Segment title="Annotations">
             <PointCloudAnnotationList
