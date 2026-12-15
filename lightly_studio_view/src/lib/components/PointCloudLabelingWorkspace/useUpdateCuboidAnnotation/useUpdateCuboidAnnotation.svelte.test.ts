@@ -324,4 +324,30 @@ describe('useUpdateCuboidAnnotation', () => {
 
         expect(isWaiting).toBe(false);
     });
+
+    it('waitForSaves resolves to true without a pending save', async () => {
+        const { waitForSaves } = useUpdateCuboidAnnotation(defaultParams);
+
+        expect(await waitForSaves('annotation-1')).toBe(true);
+    });
+
+    it('waitForSaves resolves to false when the pending save fails', async () => {
+        let failSave!: (error: Error) => void;
+        updateAnnotations.mockReturnValue(new Promise<void>((_, reject) => (failSave = reject)));
+        const { handleCuboidTransform, waitForSaves } = useUpdateCuboidAnnotation(defaultParams);
+        void handleCuboidTransform(transform);
+
+        const waiting = waitForSaves('annotation-1');
+        failSave(new Error('500'));
+
+        expect(await waiting).toBe(false);
+    });
+
+    it('waitForSaves resolves to true after an earlier save failed and settled', async () => {
+        updateAnnotations.mockRejectedValueOnce(new Error('500'));
+        const { handleCuboidTransform, waitForSaves } = useUpdateCuboidAnnotation(defaultParams);
+        await handleCuboidTransform(transform);
+
+        expect(await waitForSaves('annotation-1')).toBe(true);
+    });
 });
