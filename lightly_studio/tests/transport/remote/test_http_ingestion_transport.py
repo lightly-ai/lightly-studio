@@ -16,10 +16,12 @@ from sqlmodel import Session
 
 from lightly_studio.api.app import app
 from lightly_studio.core.mcap import matching
+from lightly_studio.core.mcap.component_spec import McapComponentSpec
 from lightly_studio.database import db_manager
 from lightly_studio.jobs import job_runner
 from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.ingestion_job import AddMcapsFromPathBody
 from lightly_studio.models.mcap_group_component_definition import McapDataType
 from lightly_studio.resolvers import (
     image_resolver,
@@ -27,9 +29,20 @@ from lightly_studio.resolvers import (
     video_resolver,
 )
 from lightly_studio.transport.ingestion_transport import IngestionTransport
+from lightly_studio.transport.remote import http_job
 from lightly_studio.transport.remote.http_ingestion_transport import HttpIngestionTransport
+from tests.core.mcap import helpers as mcap_helpers
 from tests.helpers_resolvers import create_collection
 from tests.resolvers.video.helpers import create_video_file
+
+MCAP_COMPONENTS = [
+    McapComponentSpec(
+        name="pcl_front",
+        mcap_data_type=McapDataType.POINT_CLOUD,
+        topic=mcap_helpers.LIDAR_POINTS_TOPIC,
+        frame_id=mcap_helpers.LIDAR_FRAME_ID,
+    ),
+]
 
 
 @pytest.fixture
@@ -261,21 +274,53 @@ class TestHttpIngestionTransport:
                     collection_id=uuid4(), channel_id=7, frame_id="cam_front"
                 )
 
-    def test_add_mcaps_from_path(self) -> None:
-        with httpx.Client() as client:
-            transport: IngestionTransport = HttpIngestionTransport(client=client)
+    def test_add_mcaps_from_path(self, mocker: MockerFixture) -> None:
+        # The parity tests of `McapDataset.add_mcaps_from_path` run the job end to end.
+        run_job = mocker.patch.object(http_job, "run_job")
+        client = mocker.MagicMock()
+        collection_id = uuid4()
 
-            with pytest.raises(NotImplementedError):
-                transport.add_mcaps_from_path(
-                    collection_id=uuid4(),
-                    path="/recordings",
-                    sync_component="lidar",
-                    components=[],
-                    sync_rule=matching.latest_at_or_before(max_diff_ns=1),
-                    limit=None,
-                    reference_frame_ids=None,
-                    embed=False,
-                )
+        HttpIngestionTransport(client=client).add_mcaps_from_path(
+            collection_id=collection_id,
+            path="/recordings",
+            sync_component="pcl_front",
+            components=MCAP_COMPONENTS,
+            sync_rule=matching.closest(max_diff_ns=10),
+            limit=2,
+            reference_frame_ids=["map"],
+            embed=False,
+        )
+
+        run_job.assert_called_once_with(
+            client=client,
+            path=f"/collections/{collection_id}/samples:addMcapsFromPath",
+            body=AddMcapsFromPathBody(
+                path="/recordings",
+                sync_component="pcl_front",
+                components=MCAP_COMPONENTS,
+                sync_rule=matching.BuiltInMatch(kind="closest", max_diff_ns=10),
+                limit=2,
+                reference_frame_ids=["map"],
+                embed=False,
+            ),
+        )
+
+    def test_add_mcaps_from_path__custom_sync_rule(self, mocker: MockerFixture) -> None:
+        run_job = mocker.patch.object(http_job, "run_job")
+        transport = HttpIngestionTransport(client=mocker.MagicMock())
+
+        with pytest.raises(ValueError, match=r"^A custom sync rule cannot run on the server\."):
+            transport.add_mcaps_from_path(
+                collection_id=uuid4(),
+                path="/recordings",
+                sync_component="pcl_front",
+                components=MCAP_COMPONENTS,
+                sync_rule=lambda query_ns, candidates_ns: None,  # noqa: ARG005
+                limit=None,
+                reference_frame_ids=None,
+                embed=False,
+            )
+        run_job.assert_not_called()
 
     def test_add_sequence_samples(self) -> None:
         with httpx.Client() as client:

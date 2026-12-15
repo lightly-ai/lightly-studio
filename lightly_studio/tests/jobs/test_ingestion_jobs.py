@@ -5,15 +5,51 @@ from pathlib import Path
 
 import pytest
 from PIL import Image
+from pydantic import JsonValue
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.core.mcap.component_spec import McapComponentSpec
+from lightly_studio.core.mcap.mcap_dataset import McapDataset
 from lightly_studio.database import db_manager
 from lightly_studio.jobs import ingestion_jobs
 from lightly_studio.models.collection import SampleType
-from lightly_studio.resolvers import image_resolver, tag_resolver, video_resolver
+from lightly_studio.models.mcap_group_component_definition import McapDataType
+from lightly_studio.resolvers import (
+    image_resolver,
+    recording_resolver,
+    tag_resolver,
+    video_resolver,
+)
+from tests.core.mcap import helpers as mcap_helpers
 from tests.helpers_resolvers import count_sample_embeddings, create_collection
 from tests.resolvers.video.helpers import create_video_file
+
+MCAP_COMPONENTS = [
+    McapComponentSpec(
+        name="pcl_front",
+        mcap_data_type=McapDataType.POINT_CLOUD,
+        topic=mcap_helpers.LIDAR_POINTS_TOPIC,
+        frame_id=mcap_helpers.LIDAR_FRAME_ID,
+    ),
+]
+MCAP_COMPONENTS_JSON: list[JsonValue] = [
+    {
+        "name": "pcl_front",
+        "mcap_data_type": "point_cloud",
+        "topic": mcap_helpers.LIDAR_POINTS_TOPIC,
+        "frame_id": mcap_helpers.LIDAR_FRAME_ID,
+    }
+]
+
+
+@pytest.fixture
+def mcap_job_session(persistent_session: Session, mocker: MockerFixture) -> Session:
+    """The session that the jobs open. `McapDataset.create` writes through the same session."""
+    mocker.patch.object(
+        db_manager, "session", return_value=contextlib.nullcontext(persistent_session)
+    )
+    return persistent_session
 
 
 @pytest.fixture
@@ -129,6 +165,48 @@ def test_add_videos_from_path__invalid_limit(job_session: Session, tmp_path: Pat
     with pytest.raises(ValueError, match=r"^limit must be greater than 0, got 0\.$"):
         ingestion_jobs.add_videos_from_path(
             job_input={"collection_id": str(collection_id), "path": str(tmp_path), "limit": 0},
+            _report_progress=_no_progress,
+        )
+
+
+def test_add_mcaps_from_path(mcap_job_session: Session, tmp_path: Path) -> None:
+    mcap_helpers.write_mcap(tmp_path / "recording.mcap")
+    dataset = McapDataset.create(components=MCAP_COMPONENTS, name="perception")
+
+    result = ingestion_jobs.add_mcaps_from_path(
+        job_input={
+            "collection_id": str(dataset.collection_id),
+            "path": str(tmp_path),
+            "sync_component": "pcl_front",
+            "components": MCAP_COMPONENTS_JSON,
+            "sync_rule": {"kind": "closest", "max_diff_ns": 50_000_000},
+            "embed": False,
+        },
+        _report_progress=_no_progress,
+    )
+
+    assert result is None
+    recordings = recording_resolver.get_all_by_dataset_id(
+        session=mcap_job_session, dataset_id=dataset.dataset_id
+    )
+    assert [Path(recording.uri).name for recording in recordings] == ["recording.mcap"]
+
+
+@pytest.mark.usefixtures("mcap_job_session")
+def test_add_mcaps_from_path__unknown_sync_component(tmp_path: Path) -> None:
+    mcap_helpers.write_mcap(tmp_path / "recording.mcap")
+    dataset = McapDataset.create(components=MCAP_COMPONENTS, name="perception")
+
+    with pytest.raises(ValueError, match=r"^sync_component 'missing' is not a component"):
+        ingestion_jobs.add_mcaps_from_path(
+            job_input={
+                "collection_id": str(dataset.collection_id),
+                "path": str(tmp_path),
+                "sync_component": "missing",
+                "components": MCAP_COMPONENTS_JSON,
+                "sync_rule": {"kind": "latest_at_or_before", "max_diff_ns": None},
+                "embed": False,
+            },
             _report_progress=_no_progress,
         )
 
