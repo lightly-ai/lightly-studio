@@ -249,7 +249,7 @@ class TestLocalExportTransport:
             annotation_data={"segmentation_mask": [0, 1, 5], "object_track_id": track_id},
         )
         expected_path = tmp_path / "expected"
-        export_locally(dataset.export(), expected_path)
+        export_locally(VideoDatasetExport(session=session, samples=dataset.query()), expected_path)
         assert exported_annotation_text in expected_path.read_text()
 
         LocalExportTransport().export(
