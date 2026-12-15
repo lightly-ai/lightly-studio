@@ -39,12 +39,14 @@ class ListRecorder(ChangeRecorder):
         annotation_ids: Collection[UUID],
     ) -> Iterator[CreatedAnnotations]:
         created = CreatedAnnotations()
+        # Copied before the block, because a real recorder reads the annotations before it too.
+        ids_before_block = list(annotation_ids)
         yield created
         self.blocks.append(
             TrackedBlock(
                 session=session,
                 action_type=action_type,
-                annotation_ids=list(annotation_ids),
+                annotation_ids=ids_before_block,
                 created_ids=set(created.annotation_ids),
             )
         )

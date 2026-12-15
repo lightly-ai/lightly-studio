@@ -77,7 +77,7 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
             session=session, annotation=annotation
         )
         with changes.record_annotation_changes(
-            session=session, action_type=AnnotationAction.CREATE
+            session=session, action_type=AnnotationAction.CREATE, annotation_ids=()
         ) as created:
             new_annotation_ids = annotations_service.create_annotations(
                 session=session,
