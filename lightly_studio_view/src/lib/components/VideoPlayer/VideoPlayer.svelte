@@ -237,6 +237,7 @@
         isMuted={playback.isMuted}
         isFullscreen={playback.isFullscreen}
         playbackRate={playback.playbackRate}
+        bufferedRanges={playback.bufferedRanges}
         onPlayPause={playback.togglePlay}
         onSeek={playback.seekTo}
         onToggleMute={playback.toggleMute}

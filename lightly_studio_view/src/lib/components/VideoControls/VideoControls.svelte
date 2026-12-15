@@ -13,8 +13,9 @@
     import Minimize from '@lucide/svelte/icons/minimize';
     import { cn } from '$lib/utils/shadcn.js';
     import { formatDuration } from '$lib/utils';
-    import { clampPercent, timeFromClientX } from './VideoControls.helpers';
+    import { clampPercent, timeFromClientX, type BufferedRange } from './VideoControls.helpers';
     import { PlaybackRateSelect } from './PlaybackRateSelect';
+    import { BufferedRanges } from './BufferedRanges';
 
     interface VideoControlsProps {
         currentTimeS: number;
@@ -23,6 +24,8 @@
         isMuted: boolean;
         isFullscreen: boolean;
         playbackRate: number;
+        /** Spans that the browser has downloaded, drawn as lighter bars on the track. */
+        bufferedRanges?: BufferedRange[];
         onPlayPause: () => void;
         onSeek: (timeS: number) => void;
         onToggleMute: () => void;
@@ -44,6 +47,7 @@
         isMuted,
         isFullscreen,
         playbackRate,
+        bufferedRanges = [],
         onPlayPause,
         onSeek,
         onToggleMute,
@@ -125,6 +129,7 @@
         onkeydown={handleKeyDown}
     >
         <div class="absolute top-1/2 h-1 w-full -translate-y-1/2 rounded-full bg-white/25"></div>
+        <BufferedRanges ranges={bufferedRanges} {durationS} />
         <div
             class="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-primary"
             style={`width: ${playedPercent}%;`}
