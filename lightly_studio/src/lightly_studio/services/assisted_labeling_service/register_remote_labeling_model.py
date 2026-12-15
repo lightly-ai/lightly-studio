@@ -10,9 +10,8 @@ from lightly_studio.assisted_labeling import remote_runner_cache
 from lightly_studio.assisted_labeling.remote_labeling_model_runner import RemoteLabelingModelError
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.assisted_labeling import MAX_MODEL_ID_LENGTH
-from lightly_studio.models.dataset import DatasetTable
 from lightly_studio.models.labeling_model import LabelingModelCreate, LabelingModelTable
-from lightly_studio.resolvers import labeling_model_resolver
+from lightly_studio.resolvers import dataset_resolver, labeling_model_resolver
 
 
 def register_remote_labeling_model(
@@ -37,7 +36,7 @@ def register_remote_labeling_model(
         RemoteLabelingModelError: If the server cannot be reached or used, or its model ID
             is longer than `MAX_MODEL_ID_LENGTH`. Nothing is saved then.
     """
-    if session.get(DatasetTable, dataset_id) is None:
+    if dataset_resolver.get_by_id(session=session, dataset_id=dataset_id) is None:
         raise NotFoundError(f"Dataset with ID {dataset_id} not found.")
     runner = remote_runner_cache.connect(url=url, api_key=api_key)
     model_id = runner.model_id
