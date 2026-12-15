@@ -18,6 +18,7 @@ from lightly_studio.core.mcap.type_definitions import (
     StaticTransform,
 )
 from lightly_studio.errors import ExportError
+from lightly_studio.export.frame_marker import FrameMarker, FrameMarks
 from lightly_studio.models.annotation.annotation_base import AnnotationType, AnnotationView
 from lightly_studio.models.mcap import McapTable
 from lightly_studio.models.recording import RecordingTable
@@ -70,12 +71,13 @@ class _RecordingTransforms:
     dynamic_transforms: DynamicTransformsByTime | None
 
 
-def build_sequence_messages(
+def build_sequence_messages(  # noqa: PLR0913
     session: Session,
     recording: RecordingTable,
     sequence_id: UUID,
     annotation_collection_id: UUID,
     target_frame_id: str,
+    frame_marker: FrameMarker | None = None,
 ) -> list[tuple[int, SceneUpdateLabels]]:
     """Builds the SceneUpdate messages of one MCAP sequence, straight from the database.
 
@@ -89,6 +91,8 @@ def build_sequence_messages(
         annotation_collection_id: The annotation source to export cuboids from. Cuboids in
             other annotation sources of the same ticks are ignored.
         target_frame_id: The coordinate frame every cuboid is mapped into.
+        frame_marker: Adds extra frame tags and decides per tick whether its cuboids are
+            written. `None` adds no tags and writes the cuboids of every tick.
 
     Returns:
         One `(log_time_ns, labels)` entry per tick, in `seq_number` order. The track ids
@@ -99,19 +103,25 @@ def build_sequence_messages(
 
     Raises:
         ExportError: If a tick has no timestamp, a cuboid has no frame or track, or no
-            chain of transforms connects a cuboid's frame to `target_frame_id`.
+            chain of transforms connects a cuboid's frame to `target_frame_id`. A tick
+            whose cuboids are not written is not checked.
+        ValueError: If `frame_marker` returns a different number of marks than ticks.
     """
     ticks = _load_ticks(session=session, sequence_id=sequence_id)
     if not ticks:
         return []
     sample_ids = [tick.sample_id for tick in ticks]
+    marks = _frame_marks(
+        session=session, sequence_id=sequence_id, ticks=ticks, frame_marker=frame_marker
+    )
+    cuboid_ticks = [tick for tick, mark in zip(ticks, marks) if mark.writes_cuboids]
     views_by_sample_id = _map_to_target_frame(
         session=session,
         recording=recording,
-        ticks=ticks,
+        ticks=cuboid_ticks,
         views_by_sample_id=_load_cuboid_views(
             session=session,
-            sample_ids=sample_ids,
+            sample_ids=[tick.sample_id for tick in cuboid_ticks],
             annotation_collection_id=annotation_collection_id,
         ),
         target_frame_id=target_frame_id,
@@ -123,10 +133,36 @@ def build_sequence_messages(
         _tick_message(
             tick=tick,
             views=views_by_sample_id.get(tick.sample_id, []),
-            tag_names=tag_names_by_sample_id.get(tick.sample_id, []),
+            tag_names=[*tag_names_by_sample_id.get(tick.sample_id, []), *mark.extra_tags],
         )
-        for tick in ticks
+        for tick, mark in zip(ticks, marks)
     ]
+
+
+def _frame_marks(
+    session: Session,
+    sequence_id: UUID,
+    ticks: Sequence[_Tick],
+    frame_marker: FrameMarker | None,
+) -> list[FrameMarks]:
+    """Returns the marks of the ticks, or default marks if there is no marker.
+
+    Raises:
+        ValueError: If the marker returns a different number of marks than ticks.
+    """
+    if frame_marker is None:
+        return [FrameMarks() for _ in ticks]
+    marks = frame_marker.mark_frames(
+        session=session,
+        sequence_id=sequence_id,
+        tick_timestamps_ns=[tick.timestamp_ns for tick in ticks],
+    )
+    if len(marks) != len(ticks):
+        raise ValueError(
+            f"The frame marker returned {len(marks)} marks for {len(ticks)} ticks "
+            f"of sequence {sequence_id}."
+        )
+    return marks
 
 
 def _load_ticks(session: Session, sequence_id: UUID) -> list[_Tick]:

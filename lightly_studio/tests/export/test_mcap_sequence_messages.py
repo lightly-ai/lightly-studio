@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
@@ -11,6 +12,7 @@ from lightly_studio.core.mcap.type_definitions import FrameTags, SceneUpdateLabe
 from lightly_studio.database import db_manager
 from lightly_studio.errors import ExportError
 from lightly_studio.export import mcap_sequence_messages
+from lightly_studio.export.frame_marker import FrameMarks
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.resolvers import (
     object_track_resolver,
@@ -18,6 +20,7 @@ from lightly_studio.resolvers import (
 from tests.core.mcap import helpers
 from tests.core.mcap.test_add_mcaps import COMPONENTS, MAX_PAIRING_DIFF_NS
 from tests.export import mcap_helpers
+from tests.export.helpers import FakeFrameMarker, WrongLengthFrameMarker
 
 
 def test_build_sequence_messages__round_trip(
@@ -426,3 +429,203 @@ def test_build_sequence_messages__log_time_falls_back_to_sweep_timestamp(
     log_time_ns, labels = messages[0]
     assert labels.cuboids[0].timestamp_ns == sweep_timestamp_ns
     assert log_time_ns == sweep_timestamp_ns
+
+
+def test_build_sequence_messages__frame_marker_adds_tags(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    dataset, sequence, _ = mcap_helpers.index_recording(tmp_path=tmp_path)
+    first_ns, second_ns = helpers.LIDAR_LOG_TIMES_NS
+    add_labels.write_sequence_labels(
+        dataset=dataset,
+        sequence=sequence,
+        annotation_mcap_uri="memory://marker_tags_labeled.mcap",
+        messages=[
+            (
+                first_ns,
+                SceneUpdateLabels(
+                    cuboids=(mcap_helpers.cuboid(timestamp_ns=first_ns, track_id=7),),
+                    frame_tags=FrameTags(timestamp_ns=first_ns, tags=("seen",), note=None),
+                ),
+            ),
+            (
+                second_ns,
+                SceneUpdateLabels(
+                    cuboids=(mcap_helpers.cuboid(timestamp_ns=second_ns, track_id=7),)
+                ),
+            ),
+        ],
+    )
+    session = db_manager.persistent_session()
+    ground_truth = mcap_helpers.annotation_collection(
+        session=session, dataset=dataset, name=add_labels.DEFAULT_ANNOTATION_SOURCE
+    )
+    marker = FakeFrameMarker(marks_by_index={1: FrameMarks(extra_tags=("m",))}, records=[])
+
+    messages = mcap_sequence_messages.build_sequence_messages(
+        session=session,
+        recording=mcap_helpers.recording(session=session, sequence=sequence),
+        sequence_id=sequence.sample_id,
+        annotation_collection_id=ground_truth.collection_id,
+        target_frame_id="odom",
+        frame_marker=marker,
+    )
+
+    assert marker.tick_timestamps_ns == [first_ns, second_ns]
+    assert [len(labels.cuboids) for _, labels in messages] == [1, 1]
+    tags = [None if labels.frame_tags is None else labels.frame_tags.tags for _, labels in messages]
+    assert tags == [("seen",), ("m",)]
+
+
+def test_build_sequence_messages__frame_marker_drops_cuboids(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    dataset, sequence, _ = mcap_helpers.index_recording(tmp_path=tmp_path)
+    first_ns, second_ns = helpers.LIDAR_LOG_TIMES_NS
+    add_labels.write_sequence_labels(
+        dataset=dataset,
+        sequence=sequence,
+        annotation_mcap_uri="memory://marker_drop_labeled.mcap",
+        messages=[
+            (
+                first_ns,
+                SceneUpdateLabels(
+                    cuboids=(mcap_helpers.cuboid(timestamp_ns=first_ns, track_id=7),),
+                    frame_tags=FrameTags(timestamp_ns=first_ns, tags=("seen",), note=None),
+                ),
+            ),
+            (
+                second_ns,
+                SceneUpdateLabels(
+                    cuboids=(mcap_helpers.cuboid(timestamp_ns=second_ns, track_id=7),)
+                ),
+            ),
+        ],
+    )
+    session = db_manager.persistent_session()
+    ground_truth = mcap_helpers.annotation_collection(
+        session=session, dataset=dataset, name=add_labels.DEFAULT_ANNOTATION_SOURCE
+    )
+    marker = FakeFrameMarker(
+        marks_by_index={0: FrameMarks(extra_tags=("m",), writes_cuboids=False)}, records=[]
+    )
+
+    messages = mcap_sequence_messages.build_sequence_messages(
+        session=session,
+        recording=mcap_helpers.recording(session=session, sequence=sequence),
+        sequence_id=sequence.sample_id,
+        annotation_collection_id=ground_truth.collection_id,
+        target_frame_id="odom",
+        frame_marker=marker,
+    )
+
+    assert len(messages) == 2
+    _, labels_0 = messages[0]
+    assert labels_0.cuboids == ()
+    assert labels_0.frame_tags is not None
+    assert labels_0.frame_tags.tags == ("seen", "m")
+    assert len(messages[1][1].cuboids) == 1
+
+
+def test_build_sequence_messages__dropped_tick_needs_no_transform(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    # The recording has no /tf topic, so "odom" is not connected to any known frame.
+    dataset, sequence, _ = mcap_helpers.index_recording(tmp_path=tmp_path)
+    first_ns = helpers.LIDAR_LOG_TIMES_NS[0]
+    add_labels.write_sequence_labels(
+        dataset=dataset,
+        sequence=sequence,
+        annotation_mcap_uri="memory://marker_no_transform_labeled.mcap",
+        messages=[
+            (
+                first_ns,
+                SceneUpdateLabels(
+                    cuboids=(mcap_helpers.cuboid(timestamp_ns=first_ns, track_id=7),)
+                ),
+            )
+        ],
+    )
+    session = db_manager.persistent_session()
+    ground_truth = mcap_helpers.annotation_collection(
+        session=session, dataset=dataset, name=add_labels.DEFAULT_ANNOTATION_SOURCE
+    )
+    marker = FakeFrameMarker(marks_by_index={0: FrameMarks(writes_cuboids=False)}, records=[])
+
+    messages = mcap_sequence_messages.build_sequence_messages(
+        session=session,
+        recording=mcap_helpers.recording(session=session, sequence=sequence),
+        sequence_id=sequence.sample_id,
+        annotation_collection_id=ground_truth.collection_id,
+        target_frame_id=helpers.WORLD_FRAME_ID,
+        frame_marker=marker,
+    )
+
+    assert messages[0][1].cuboids == ()
+
+
+def test_build_sequence_messages__frame_marker_none_unchanged(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    dataset, sequence, _ = mcap_helpers.index_recording(tmp_path=tmp_path)
+    first_ns = helpers.LIDAR_LOG_TIMES_NS[0]
+    add_labels.write_sequence_labels(
+        dataset=dataset,
+        sequence=sequence,
+        annotation_mcap_uri="memory://marker_none_labeled.mcap",
+        messages=[
+            (
+                first_ns,
+                SceneUpdateLabels(
+                    cuboids=(mcap_helpers.cuboid(timestamp_ns=first_ns, track_id=7),),
+                    frame_tags=FrameTags(timestamp_ns=first_ns, tags=("seen",), note=None),
+                ),
+            )
+        ],
+    )
+    session = db_manager.persistent_session()
+    ground_truth = mcap_helpers.annotation_collection(
+        session=session, dataset=dataset, name=add_labels.DEFAULT_ANNOTATION_SOURCE
+    )
+    recording = mcap_helpers.recording(session=session, sequence=sequence)
+
+    without_argument = mcap_sequence_messages.build_sequence_messages(
+        session=session,
+        recording=recording,
+        sequence_id=sequence.sample_id,
+        annotation_collection_id=ground_truth.collection_id,
+        target_frame_id="odom",
+    )
+    with_none = mcap_sequence_messages.build_sequence_messages(
+        session=session,
+        recording=recording,
+        sequence_id=sequence.sample_id,
+        annotation_collection_id=ground_truth.collection_id,
+        target_frame_id="odom",
+        frame_marker=None,
+    )
+
+    assert with_none == without_argument
+
+
+def test_build_sequence_messages__frame_marker_wrong_length_fails(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    _, sequence, _ = mcap_helpers.index_recording(tmp_path=tmp_path)
+    session = db_manager.persistent_session()
+    marker = WrongLengthFrameMarker(marks_by_index={}, records=[])
+
+    with pytest.raises(ValueError, match="2 ticks"):
+        mcap_sequence_messages.build_sequence_messages(
+            session=session,
+            recording=mcap_helpers.recording(session=session, sequence=sequence),
+            sequence_id=sequence.sample_id,
+            annotation_collection_id=uuid4(),
+            target_frame_id="odom",
+            frame_marker=marker,
+        )
