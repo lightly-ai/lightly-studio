@@ -249,6 +249,7 @@ class HttpAnnotationTransport:
 
         Raises:
             ValueError: If a parent track does not exist or is in a different dataset.
+            httpx.HTTPStatusError: If a dataset does not exist.
         """
         object_track_ids: list[UUID] = []
         for batch in batching.batched(items=tracks, batch_size=MAX_OBJECT_TRACKS_PER_REQUEST):
