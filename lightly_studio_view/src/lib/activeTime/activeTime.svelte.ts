@@ -25,10 +25,10 @@ export interface ActiveTime {
 type SendHeartbeat = (params: WorkflowFileParams, at: number, startsSpan: boolean) => Promise<void>;
 
 // The pause belongs to the person, not the file: it outlives a file switch and the page.
-const pause = $state({ paused: false });
+const pauseState = $state({ paused: false });
 
 export function resumeActiveTime() {
-    pause.paused = false;
+    pauseState.paused = false;
 }
 
 const tracksTime = (file: WorkflowFile | undefined): file is WorkflowFile =>
@@ -71,7 +71,7 @@ export function trackActiveTime(
     $effect(() =>
         subscribeUiActivity(
             ({ at }) => {
-                if (pause.paused || document.hidden || !tracksTime(getTarget()?.file)) return;
+                if (pauseState.paused || document.hidden || !tracksTime(getTarget()?.file)) return;
                 if (lastSentAt === null || at - lastSentAt >= HEARTBEAT_INTERVAL_MS) {
                     beat(at);
                 } else {
@@ -104,7 +104,7 @@ export function trackActiveTime(
             return tracksTime(file) && trailing !== null;
         },
         get paused() {
-            return pause.paused;
+            return pauseState.paused;
         },
         pause() {
             if (trailing !== null) {
@@ -112,7 +112,7 @@ export function trackActiveTime(
                 sendTrailing();
             }
             lastSentAt = null;
-            pause.paused = true;
+            pauseState.paused = true;
         },
         resume: resumeActiveTime
     };

@@ -1,7 +1,8 @@
 <script lang="ts">
     import * as Popover from '$lib/components/ui/popover/index.js';
     import { Tooltip } from '$lib/components/ui/tooltip';
-    import { formatDuration } from '$lib/utils';
+    import { Button } from '$lib/components/ui/button';
+    import { cn, formatDuration } from '$lib/utils';
     import Pause from '@lucide/svelte/icons/pause';
     import Play from '@lucide/svelte/icons/play';
     import Timer from '@lucide/svelte/icons/timer';
@@ -27,10 +28,10 @@
             data-counting={counting}
             data-paused={paused}
             aria-label={LABEL}
-            class="relative inline-flex size-6 items-center justify-center rounded-md hover:bg-accent {counting &&
-            !paused
-                ? 'text-[#3bd99f]'
-                : 'text-muted-foreground'}"
+            class={cn(
+                'relative inline-flex size-6 items-center justify-center rounded-md hover:bg-accent',
+                counting ? 'text-[#3bd99f]' : 'text-muted-foreground'
+            )}
         >
             <Timer class="size-4" aria-hidden="true" />
             {#if paused}
@@ -48,22 +49,19 @@
         <p class="text-xs text-muted-foreground">{LABEL}</p>
         <div class="flex items-center gap-4">
             <p
-                class="text-2xl font-semibold tabular-nums {paused ? 'text-muted-foreground' : ''}"
+                class={cn('text-2xl font-semibold tabular-nums', paused && 'text-muted-foreground')}
                 data-testid="active-time-value"
+                data-paused={paused}
             >
                 {time}
             </p>
-            <button
-                type="button"
-                class="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm font-medium hover:bg-accent"
-                onclick={paused ? onResume : onPause}
-            >
+            <Button variant="outline" size="sm" onclick={paused ? onResume : onPause}>
                 {#if paused}
                     <Play class="size-3.5" aria-hidden="true" />Resume
                 {:else}
                     <Pause class="size-3.5" aria-hidden="true" />Pause
                 {/if}
-            </button>
+            </Button>
         </div>
     </Popover.Content>
 </Popover.Root>
