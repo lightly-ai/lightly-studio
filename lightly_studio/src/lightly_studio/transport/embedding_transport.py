@@ -52,10 +52,10 @@ class EmbeddingTransport(Protocol):
     ) -> tuple[list[UUID], NDArray[np.float32]]:
         """Get the embeddings of the matching samples, in the order of the request.
 
-        The samples are images, videos or video frames. N is the number of matching samples with
-        an embedding of the model and D is the dimension of the model. A sample without an
-        embedding of the model is left out. Both modes raise `ValueError` for an unknown
-        embedding model.
+        The samples are images, videos, video frames or groups. N is the number of matching
+        samples with an embedding of the model and D is the dimension of the model. A sample
+        without an embedding of the model is left out. Both modes raise `ValueError` for an
+        unknown embedding model.
 
         Args:
             collection_id: The ID of the collection.

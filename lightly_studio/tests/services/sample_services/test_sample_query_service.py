@@ -662,8 +662,8 @@ def test_get_sample_ids__groups__default_order(db_session: Session) -> None:
     collection_id = create_collection(
         session=db_session, sample_type=SampleType.GROUP
     ).collection_id
-    # The sample ID order is not the order of creation time.
-    for sample_id, day in ((2, 2), (1, 3), (3, 1), (4, 4)):
+    # Groups 4, 3 and 2 have the same creation time, so the sample ID decides their order.
+    for sample_id, day in ((4, 2), (3, 2), (2, 2), (1, 3), (5, 1)):
         db_session.add(
             SampleTable(
                 sample_id=UUID(int=sample_id),
@@ -679,10 +679,10 @@ def test_get_sample_ids__groups__default_order(db_session: Session) -> None:
         collection_id=collection_id,
         sample_type=SampleType.GROUP,
         request=SampleQueryRequest(offset=1),
-        limit=2,
+        limit=3,
     )
 
-    assert sample_ids == [UUID(int=2), UUID(int=1)]
+    assert sample_ids == [UUID(int=2), UUID(int=3), UUID(int=4)]
 
 
 def test_get_sample_ids__groups__tag_filter(db_session: Session) -> None:

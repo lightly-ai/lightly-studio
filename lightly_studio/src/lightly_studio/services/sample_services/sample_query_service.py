@@ -363,9 +363,7 @@ def _default_order(
         return query.join(VideoFrameTable.video).order_by(
             col(VideoTable.file_path_abs), col(VideoFrameTable.frame_number)
         )
-    if sample_type == SampleType.GROUP:
-        return query.order_by(col(SampleTable.created_at))
-    return query
+    return query.order_by(col(SampleTable.created_at))
 
 
 def _check_filter_fields(value: object, table: str) -> None:
