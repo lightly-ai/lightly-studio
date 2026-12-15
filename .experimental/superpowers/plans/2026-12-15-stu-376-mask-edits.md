@@ -4,7 +4,7 @@
 
 **Goal:** Brush, eraser and SLIC strokes go through one mask edit store per sample, so no stroke, reload or failed save can lose pixels.
 
-**Architecture:** Pure functions apply a stroke to the current masks and order the resulting changes. A plain-TypeScript store (svelte/store `writable`s, no runes) owns the edited masks, sends one request at a time, adds the undo entry, handles failures and drops its masks once the query cache has caught up. The sample details panel makes one store per sample and shares it by context; a navigation waits until the store's request queue is empty, so the next sample's store never overlaps with it. Tools hand the store only the stroke; the image view draws the current masks.
+**Architecture:** Pure functions apply a stroke to the current masks and order the resulting changes. A plain-TypeScript store (svelte/store `writable`s, no runes) owns the edited masks, sends one request at a time, adds the undo entry, handles failures and drops its masks once the query cache has caught up. The sample details panel makes one store per sample and shares it by context; a navigation waits in `onNavigate` until the store's request queue is empty, so the next sample's store never overlaps with it. Tools hand the store only the stroke; the image view draws the current masks.
 
 **Tech Stack:** SvelteKit, Svelte 5, TypeScript, svelte/store, TanStack Query, vitest.
 
@@ -52,7 +52,7 @@ The spec's rollout puts all removals in step 4. This plan removes each old path 
 ## Review Focus
 
 1. **A stroke on an annotation the store just created, before the reload.** The create returned, the selection moved to the real ID, but the cache doesn't have it yet. Expected: brush and eraser start from the store's mask; the eraser doesn't show `No segmentation mask to erase`. Pinned in Tasks 7.2 and 8.1.
-2. **A navigation right after a stroke, and a quick return.** Expected: the navigation goes on once the request queue is empty; the panel then makes a new store, which waits for the earlier stores of the sample, then reloads the sample before it accepts a stroke. That wait also covers a stroke during a slow route load, after the navigation passed its guard. The same holds for a switch between the image view and the annotation details page, whose queries differ. Pinned in Tasks 4.2, 6.1 and 6.2.
+2. **A navigation right after a stroke, and a quick return.** Expected: the next page shows once the request queue is empty, also for browser back and a `goto` with `invalidateAll`; a stroke during the wait is saved before the page changes. The panel then makes a new store, which reloads the sample before it accepts a stroke. The same holds for a switch between the image view and the annotation details page, whose queries differ. Pinned in Tasks 4.2, 6.1 and 6.2.
 3. **A brush stroke that covers all pixels of another annotation.** Expected: that annotation is saved with an empty mask and a `null` bounding box, as today; it is not deleted. Pinned in Task 2.1.
 4. **Hidden annotations and non-mask annotations under a stroke.** Expected: a hidden mask is trimmed as today (trimming reads the cache, not the visible list); boxes, polygons and classifications are never touched. Pinned in Tasks 2.1 and 3.2.
 5. **Two quick strokes without a selection in different classes.** Expected: two creates; only a stroke in the same class and source joins a pending create. Pinned in Task 3.2.
@@ -273,7 +273,7 @@ export type StrokeOutcome =
 export interface MaskEditStore {
     edits: Readable<MaskEdits>;
     isBusy: Readable<boolean>;
-    /** Resolves once the request queue is empty; at once when it is. */
+    /** Resolves once the request queue is empty, also of requests queued while it waits; at once when it is. */
     whenIdle(): Promise<void>;
     /** The panel calls it with the sample's annotations from the query cache whenever they change. */
     setCachedAnnotations(annotations: AnnotationView[]): void;
@@ -434,15 +434,11 @@ it('also drops them after a load that another caller started', ...);    // same 
 it('keeps edits when no load succeeds', ...);
 it('keeps edits when a stroke is queued before the load, and reloads again', ...);
 it('ignores loads while requests are queued', ...);
-it('waits for the last store of its sample to send its requests before its first reload', ...); // old store with an open call, destroyed; new store → no reload until respond()
-it('waits for all earlier stores of its sample after two quick navigations', ...); // A has an open call; B, then C are created and B destroyed → C reloads only after A's respond()
-it('ignores a load that succeeds before its own reload starts', ...); // emitLoaded while A's call is open → strokes still refused
-it('does not wait for a store of another sample', ...);
 it('refuses strokes after destroy and still sends what is queued', ...);
 ```
 
 - [ ] **Step 2: Run them to see them fail.**
-- [ ] **Step 3: Implement** — On creation: set `loaded = false`; take the last store of `parentSampleId` from a module-level map and put this one in. Each store keeps `settled`: a promise that resolves once it and every earlier store of its sample have sent their requests. The new store's wait is `last.settled` (none if there is no last store); its own `settled` is that wait, then its own `whenIdle()` once it is destroyed. After the wait, call `cache.reload()`, synchronously when there is no wait. Ignore `onLoaded` until that call: only `reload` cancels the loads that started earlier. `destroy` sets `destroyed`, which refuses strokes and undo, and removes the map entry once `settled` resolves, if the entry is still this store. `createTestStore` takes a `parentSampleId`, a fresh one by default, so the map doesn't link tests. Until the first `onLoaded`, `stroke` returns `refused` and undo rejects (spec §1). `onEmpty`: set `awaitingLoad`, call `cache.reload()`. A new stroke or undo clears `awaitingLoad`. In the `onLoaded` listener: set `loaded`; if `awaitingLoad` and the queue is empty, clear `edits`. Correctness relies on `reload` cancelling earlier fetches (Task 5.2), so the first load reported after creation started after it.
+- [ ] **Step 3: Implement** — On creation: set `loaded = false` and call `cache.reload()`; it cancels the loads that started earlier, so the first `onLoaded` after it has data from after the last store's saves. No wait for an earlier store: the navigation waited until it was idle (Task 6.2). `destroy` sets `destroyed`, which refuses strokes and undo. Until the first `onLoaded`, `stroke` returns `refused` and undo rejects (spec §1). `onEmpty`: set `awaitingLoad`, call `cache.reload()`. A new stroke or undo clears `awaitingLoad`. In the `onLoaded` listener: set `loaded`; if `awaitingLoad` and the queue is empty, clear `edits`. Correctness relies on `reload` cancelling earlier fetches (Task 5.2), so the first load reported after creation started after it.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: load first and drop mask edits once the cache has caught up`
 
@@ -575,7 +571,7 @@ it('selects the created annotation when its create returns', ...); // annotation
 ```
 
 - [ ] **Step 2: Run them to see them fail** — `npx vitest run src/lib/components/SampleDetails/SampleDetailsPanel.test.ts`.
-- [ ] **Step 3: Implement** — the panel calls `useMaskEditApi` at init and keeps the store in a `writable`. An `$effect` on `sampleId` destroys the old store and creates one for `{ size: sample, parentSampleId: sample.sample_id, api: forScope({ collectionId, datasetId }), cache: annotationsCache }`, the IDs and the cache read once at creation. The old store has usually sent its requests by then, since navigation waited for it (Task 6.2); a stroke during a slow route load is covered by the new store's wait (Task 4.2). `onDestroy` destroys the last store. Another `$effect` calls `setCachedAnnotations(sample.annotations ?? [])` on the store. `onCreated` does what `createNewMask` does today, including `refetchRootCollection` when the sample had no annotations. Caller queries: `readImageOptions({ path: { sample_id } })`, `getFrameByIdOptions({ path: { sample_id } })`, and in `AnnotationDetails` `getAnnotationWithPayloadOptions({ path: { sample_id: annotation.sample_id } })`. In the image container: `$effect(() => handlePendingChange({ operation: 'mask-edits', isPending: $isBusy }))` with the store's `isBusy`, so the Finish and SLIC buttons wait.
+- [ ] **Step 3: Implement** — the panel calls `useMaskEditApi` at init and keeps the store in a `writable`. An `$effect` on `sampleId` destroys the old store and creates one for `{ size: sample, parentSampleId: sample.sample_id, api: forScope({ collectionId, datasetId }), cache: annotationsCache }`, the IDs and the cache read once at creation. The old store is idle by then: the navigation waited for it (Task 6.2). `onDestroy` destroys the last store. Another `$effect` calls `setCachedAnnotations(sample.annotations ?? [])` on the store. `onCreated` does what `createNewMask` does today, including `refetchRootCollection` when the sample had no annotations. Caller queries: `readImageOptions({ path: { sample_id } })`, `getFrameByIdOptions({ path: { sample_id } })`, and in `AnnotationDetails` `getAnnotationWithPayloadOptions({ path: { sample_id: annotation.sample_id } })`. In the image container: `$effect(() => handlePendingChange({ operation: 'mask-edits', isPending: $isBusy }))` with the store's `isBusy`, so the Finish and SLIC buttons wait.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: share the mask edit store from the sample details panel`
 
@@ -587,25 +583,22 @@ it('selects the created annotation when its create returns', ...); // annotation
 - Test: `.../useWaitForMaskEdits/useWaitForMaskEdits.test.ts` (mock `$app/navigation`)
 
 **Interfaces:**
-- Consumes: `beforeNavigate`, `goto` from `$app/navigation`; the store's `isBusy` and `whenIdle`.
+- Consumes: `onNavigate` from `$app/navigation`; the store's `isBusy` and `whenIdle`.
 - Produces: `useWaitForMaskEdits(getStore: () => MaskEditStore | undefined): void`. The panel calls it at init.
 
 - [ ] **Step 1: Write the failing tests**
 
 ```ts
-it('lets a navigation through when the store is not busy', ...);         // cancel not called
-it('holds a navigation while the store is busy and resumes it once idle', ...); // cancel, then goto(to.url) after whenIdle
-it('goes back for a browser back that it held', ...);                    // type 'popstate' → history.go(delta), not goto
-it('resumes only the newest of two held navigations', ...);
-it('lets the navigation it resumes through', ...);                       // no second cancel
-it('never holds a navigation that leaves the app', ...);                 // willUnload → no cancel
-it('resumes after a failed request', ...);                               // whenIdle resolves on failure (Task 4.3)
-it('shows the busy cursor only while a navigation is held longer than 150 ms', ...); // fake timers; removed on resume
+it('returns nothing to wait for when the store is not busy', ...);
+it('returns a promise that resolves once the store is idle', ...);
+it('waits also for a stroke made during the wait', ...);                 // whenIdle covers requests queued while it waits
+it('resolves after a failed request', ...);                              // whenIdle resolves on failure (Task 4.3)
+it('shows the busy cursor only while a navigation waits longer than 150 ms', ...); // fake timers; removed when it resolves
 ```
 
 - [ ] **Step 2: Run them to see them fail** — `npx vitest run src/lib/components/SampleDetails/useWaitForMaskEdits/useWaitForMaskEdits.test.ts`.
-- [ ] **Step 3: Implement** — in `beforeNavigate`: skip when `willUnload`, when the store isn't busy, or for the navigation it resumes itself. Otherwise `cancel()`, remember the navigation as the newest held one, and after `whenIdle()` resume it if it is still the newest: `history.go(delta)` for `popstate`, else `goto(to.url)`. While a navigation is held, a 150 ms timer sets `cursor: progress` on `document.body`; resuming clears the timer and the cursor, also on unmount. This covers the stepping arrows and keys, Escape, links, breadcrumbs and the switch to the annotation details page, since all of them navigate.
-- [ ] **Step 4: Run the tests to see them pass.**
+- [ ] **Step 3: Implement** — register `onNavigate`: when the store is busy, return `store.whenIdle()`. SvelteKit awaits `onNavigate` callbacks after the route loaded and before it swaps the page, so nothing is cancelled or replayed: browser back and `goto` options such as `invalidateAll` work unchanged. SvelteKit doesn't call it for full-page navigations, so closing the tab never waits. The address bar shows the new URL during the wait. While it waits, a 150 ms timer sets `cursor: progress` on `document.body`; the timer and the cursor are cleared when it resolves, also on unmount. This covers the stepping arrows and keys, Escape, links, breadcrumbs and the switch to the annotation details page, since all of them navigate.
+- [ ] **Step 4: Run the tests to see them pass.** Then check by hand, with a slow save (throttle the network): browser back, the stepping arrows with `invalidateAll`, and two quick steps during one save, which must end on the second sample.
 - [ ] **Step 5: Commit** — `fix: wait for mask saves before leaving a sample`
 
 ### Task 6.3: Forget on delete and move

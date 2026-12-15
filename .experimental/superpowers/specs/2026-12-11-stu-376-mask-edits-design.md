@@ -136,11 +136,11 @@ if `masks` doesn't have it. Tools, trimming, locks and the image view all read t
 never the cache directly. So a stroke shows at once, and a stale reload can't bring an old mask
 back.
 
-A closed store still sends the requests it has queued. A new store waits until the earlier stores
-of its sample have sent them, then reloads the sample, and refuses strokes until that reload
-succeeds. A load that started before this reload doesn't count. So it never builds on a cache older than the last store's saves, whatever the timing of
-the navigation. Navigation also waits for the request queue (section 8), so the user rarely
-notices this wait.
+A navigation waits until the request queue is empty before it shows the next page (section 8),
+so only one store exists at a time. A new store reloads the sample and refuses strokes until that
+reload succeeds. A load that started before this reload doesn't count. So it never builds on a
+cache older than the last store's saves. A closed store refuses strokes and undo, and still sends
+what it has queued.
 
 ### 2. A stroke
 
@@ -278,9 +278,12 @@ Today navigation doesn't wait for saves: they finish after the user has left the
 user comes back before they finish, the next stroke starts from a mask without them and
 overwrites them.
 
-Now a navigation inside the app waits until the request queue is empty. If the user navigates
-again meanwhile, only the newest navigation happens. Closing the tab or going to another site
-doesn't wait. The user waits only for the requests not yet finished: on a local server, about
+Now a navigation inside the app waits until the request queue is empty before it shows the next
+page. The panel waits in SvelteKit's `onNavigate`, which SvelteKit awaits before it swaps the page,
+so no navigation is cancelled and sent again: browser back and navigation options work as usual.
+The old sample stays on screen while it waits; a stroke made then is saved before the page
+changes. If the user navigates again meanwhile, the newest navigation decides the page they end
+on. Closing the tab or going to another site doesn't wait. The user waits only for the requests not yet finished: on a local server, about
 60 ms after a stroke and 0.4 s after a burst of five. A wait longer than 150 ms shows a busy
 cursor; a shorter one shows nothing, so the cursor doesn't flicker after each stroke.
 
@@ -313,10 +316,8 @@ the store, and exact PR boundaries.
   - A reload that started before a save lands after it: the current mask stays.
   - `masks` is dropped after the first successful reload once the request queue is empty, also one
     another caller started. A failed reload, or a stroke queued meanwhile, keeps it.
-  - A new store refuses strokes until its first reload succeeds.
-  - A new store waits for the earlier stores of its sample to send their requests before it
-    reloads, also after two quick navigations; a load that started before its reload doesn't
-    unblock it.
+  - A new store refuses strokes until its first reload succeeds; a load that started before
+    that reload doesn't count.
   - A stroke that ends after its store closed sends nothing.
 - Strokes:
   - Save order: the target before the trimmed annotations; for its undo, the trimmed annotations
@@ -345,7 +346,8 @@ the store, and exact PR boundaries.
   - A stroke between a failure and its reload is refused.
   - A card delete makes the store forget the annotation: a queued update on it then fails, and a
     stroke before the reload doesn't trim it.
-- Navigation waits for the queue, also browser back; a newer one replaces it.
+- Navigation waits for the queue, also browser back and a navigation with options; a stroke made
+  during the wait is saved before the page changes.
 
 **Tools:** brush, eraser and SLIC hand only the stroke; an unmount mid-stroke sends nothing.
 
