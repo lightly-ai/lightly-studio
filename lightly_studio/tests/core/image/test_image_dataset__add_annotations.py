@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +11,7 @@ import pytest
 import yaml
 from numpy.typing import NDArray
 from PIL import Image
+from sqlmodel import Session
 
 from lightly_studio import ImageDataset
 from lightly_studio.core.annotation.polygon import PolygonAnnotation
@@ -21,6 +23,7 @@ from lightly_studio.resolvers import (
     annotation_resolver,
     collection_resolver,
 )
+from tests.helpers_resolvers import create_image
 
 
 def _coco_dict_with(file_names: list[str]) -> dict[str, Any]:
@@ -464,3 +467,110 @@ class TestDataset:
             parent_collection_id=dataset.collection_id,
         )
         assert len(result.annotations) == 1
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_add_annotations_from_coco__without_embeddings(
+    persistent_session: Session, tmp_path: Path
+) -> None:
+    images_path = tmp_path / "images"
+    dataset = _create_dataset_with_image_rows(
+        session=persistent_session, image_paths=[images_path / "image1.jpg"]
+    )
+    annotations_path = tmp_path / "annotations.json"
+    annotations_path.write_text(json.dumps(_coco_dict_with(["image1.jpg", "missing.jpg"])))
+
+    dataset.add_annotations_from_coco(
+        annotations_json=annotations_path,
+        images_root=images_path,
+        annotation_source="gt",
+        embed_annotations=False,
+    )
+
+    result = annotation_resolver.get_all_by_collection_name(
+        session=persistent_session, collection_name="gt", parent_collection_id=dataset.collection_id
+    )
+    assert len(result.annotations) == 1
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_add_annotations_from_yolo__without_embeddings(
+    persistent_session: Session, tmp_path: Path
+) -> None:
+    yaml_path = tmp_path / "data.yaml"
+    yaml_path.write_text(yaml.dump({"train": "../train/images", "nc": 1, "names": ["class_0"]}))
+    images_path = tmp_path / "train" / "images"
+    labels_path = tmp_path / "train" / "labels"
+    labels_path.mkdir(parents=True)
+    (labels_path / "image1.txt").write_text("0 0.5 0.5 0.4 0.4\n")
+    dataset = _create_dataset_with_image_rows(
+        session=persistent_session, image_paths=[images_path / "image1.jpg"]
+    )
+
+    dataset.add_annotations_from_yolo(
+        data_yaml=yaml_path, annotation_source="gt", input_split="train", embed_annotations=False
+    )
+
+    result = annotation_resolver.get_all_by_collection_name(
+        session=persistent_session, collection_name="gt", parent_collection_id=dataset.collection_id
+    )
+    assert len(result.annotations) == 1
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_add_annotations_from_pascal_voc_segmentations__both_transports(
+    persistent_session: Session, tmp_path: Path
+) -> None:
+    images_path = tmp_path / "images"
+    dataset = _create_dataset_with_image_rows(
+        session=persistent_session, image_paths=[images_path / "image1.jpg"]
+    )
+    masks_path = tmp_path / "masks"
+    _create_mask(masks_path / "image1.png", np.zeros((10, 10), dtype=np.uint8))
+
+    dataset.add_annotations_from_pascal_voc_segmentations(
+        masks_path=masks_path,
+        images_root=images_path,
+        class_id_to_name={0: "bg"},
+        annotation_source="gt",
+    )
+
+    result = annotation_resolver.get_all_by_collection_name(
+        session=persistent_session, collection_name="gt", parent_collection_id=dataset.collection_id
+    )
+    assert len(result.annotations) == 1
+
+
+@pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+def test_add_annotations_from_coco__remote_embeddings(
+    persistent_session: Session, connect_transport: Callable[[], None], tmp_path: Path
+) -> None:
+    dataset, images_path = _setup_dataset_with_images(tmp_path, ["image1.jpg"])
+    annotations_path = tmp_path / "annotations.json"
+    annotations_path.write_text(json.dumps(_coco_dict_with(["image1.jpg"])))
+    connect_transport()
+
+    with pytest.raises(NotImplementedError, match="Pass embed_annotations=False"):
+        dataset.add_annotations_from_coco(
+            annotations_json=annotations_path, images_root=images_path, annotation_source="gt"
+        )
+
+    source = collection_resolver.get_by_name(
+        session=persistent_session, name="gt", parent_collection_id=dataset.collection_id
+    )
+    assert source is None
+
+
+def _create_dataset_with_image_rows(session: Session, image_paths: list[Path]) -> ImageDataset:
+    # Adding images from a path does not work over HTTP, so the test writes the image rows.
+    _create_sample_images(image_paths)
+    dataset = ImageDataset.create(name="test_dataset")
+    for image_path in image_paths:
+        create_image(
+            session=session,
+            collection_id=dataset.collection_id,
+            file_path_abs=str(image_path),
+            width=10,
+            height=10,
+        )
+    return dataset
