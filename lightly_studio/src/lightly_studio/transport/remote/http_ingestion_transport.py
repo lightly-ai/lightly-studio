@@ -8,6 +8,7 @@ from uuid import UUID
 import httpx
 from pydantic import TypeAdapter
 
+from lightly_studio.core import path_utils
 from lightly_studio.core.create_sample import CreateSample
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
 from lightly_studio.core.mcap.matching import BuiltInMatch, MatchFunction
@@ -24,6 +25,7 @@ from lightly_studio.models.ingestion_job import (
     AddMcapsFromPathBody,
     AddVideosBody,
     AddVideosFromPathBody,
+    EmbedSamplesBody,
 )
 from lightly_studio.models.mcap_group_component_definition import (
     McapComponentsCreateRequest,
@@ -41,7 +43,7 @@ from lightly_studio.models.static_transform import (
     StaticTransformAddResponse,
     StaticTransformCreate,
 )
-from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
+from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST, DirectoryTagsAddRequest
 from lightly_studio.transport.remote import component_samples, http_job, http_requests
 from lightly_studio.utils import batching
 
@@ -51,7 +53,11 @@ _VIDEO_PATH_TO_ID_ADAPTER = TypeAdapter(dict[str, UUID])
 
 
 class HttpIngestionTransport:
-    """Implements `IngestionTransport` over HTTP. Only some methods are supported."""
+    """Implements `IngestionTransport` over HTTP.
+
+    The files are not uploaded, so the paths must be on the server or in a cloud bucket. The slow
+    writes run through a job on the server, so that they do not hit the request timeout.
+    """
 
     def __init__(self, client: httpx.Client) -> None:
         """Create the transport with an HTTP client for the Studio backend."""
@@ -67,9 +73,6 @@ class HttpIngestionTransport:
         limit: int | None,
     ) -> None:
         """Add the raw images from a path that the server can read to a collection.
-
-        The images run through a job on the server, so that a large folder does not hit the request
-        timeout.
 
         Raises:
             ValueError: If the options are not valid or the path does not exist on the server.
@@ -90,10 +93,6 @@ class HttpIngestionTransport:
     def add_images(self, collection_id: UUID, images: Sequence[ImageCreate]) -> AddImagesResult:
         """Add images with known dimensions to a collection.
 
-        The images run through a job on the server, so that a long list does not hit the request
-        timeout. The files are not uploaded, so the paths must be on the server or in a cloud
-        bucket.
-
         Raises:
             ValueError: If the input is not valid.
             JobFailedError: If the job fails for a different reason.
@@ -108,12 +107,45 @@ class HttpIngestionTransport:
     def add_directory_tags(
         self, collection_id: UUID, path: str, sample_ids: Sequence[UUID], tag_depth: int
     ) -> None:
-        """Tag images with the names of their folders. Not supported over HTTP yet."""
-        raise NotImplementedError("Adding directory tags over HTTP is not supported yet.")
+        """Tag images with the names of the folders between `path` and the image file.
+
+        Sends one request for each batch of samples. If a batch fails, the earlier batches stay
+        tagged.
+
+        Raises:
+            ValueError: If `tag_depth` is negative, a sample is not in the collection, or an image
+                is not below `path`.
+        """
+        if tag_depth < 0:
+            raise ValueError(f"tag_depth must be non-negative, got {tag_depth}.")
+        if tag_depth == 0:
+            return
+        # The server can have another working directory than the client.
+        absolute_path = path_utils.normalize_path_root(path=path)
+        for batch in batching.batched(items=sample_ids, batch_size=MAX_SAMPLE_IDS_PER_REQUEST):
+            request = DirectoryTagsAddRequest(
+                path=absolute_path, sample_ids=batch, tag_depth=tag_depth
+            )
+            http_requests.post(
+                client=self._client,
+                path=f"/collections/{collection_id}/tags:addFromDirectories",
+                body=request.model_dump(mode="json"),
+            )
 
     def embed_images(self, collection_id: UUID, sample_ids: Sequence[UUID]) -> None:
-        """Compute embeddings for images. Not supported over HTTP yet."""
-        raise NotImplementedError("Embedding images over HTTP is not supported yet.")
+        """Compute embeddings for images with the default embedding model of the collection.
+
+        The images of the collection without an embedding of the default model get one too.
+
+        Raises:
+            ValueError: If a sample is not in the collection.
+            JobFailedError: If the job fails.
+        """
+        http_job.run_job(
+            client=self._client,
+            path=f"/collections/{collection_id}/samples:embedImages",
+            body=EmbedSamplesBody(sample_ids=sample_ids),
+        )
 
     def add_videos_from_path(  # noqa: PLR0913
         self,
@@ -128,9 +160,6 @@ class HttpIngestionTransport:
         use_hardware_decoder: bool = True,
     ) -> None:
         """Add the raw videos from a path that the server can read to a collection.
-
-        The videos run through a job on the server, so that a large folder does not hit the request
-        timeout.
 
         Raises:
             ValueError: If the options are not valid or the path does not exist on the server.
@@ -160,10 +189,6 @@ class HttpIngestionTransport:
     ) -> dict[str, UUID]:
         """Add videos from a list of file paths to a collection.
 
-        The videos run through a job on the server, so that a long list does not hit the request
-        timeout. The files are not uploaded, so the paths must be on the server or in a cloud
-        bucket.
-
         Raises:
             ValueError: If `target_fps` is not valid.
             JobFailedError: If the job fails for a different reason.
@@ -176,16 +201,22 @@ class HttpIngestionTransport:
         return _VIDEO_PATH_TO_ID_ADAPTER.validate_python(result)
 
     def embed_videos(self, collection_id: UUID, sample_ids: Sequence[UUID]) -> None:
-        """Compute embeddings for videos. Not supported over HTTP yet."""
-        raise NotImplementedError("Embedding videos over HTTP is not supported yet.")
+        """Compute embeddings for videos with the default video embedding model.
+
+        Raises:
+            ValueError: If a sample is not in the collection.
+            JobFailedError: If the job fails.
+        """
+        http_job.run_job(
+            client=self._client,
+            path=f"/collections/{collection_id}/samples:embedVideos",
+            body=EmbedSamplesBody(sample_ids=sample_ids),
+        )
 
     def add_group_samples(
         self, collection_id: UUID, groups: Sequence[Mapping[str, CreateSample]]
     ) -> list[UUID]:
         """Add group samples and their component samples to a group collection.
-
-        The files are not uploaded, so the paths of images and videos must be on the server or in
-        a cloud bucket.
 
         Raises:
             ValueError: If a sample is not a `CreateImage`, `CreateVideo` or `CreateMcap`, if a
@@ -306,9 +337,6 @@ class HttpIngestionTransport:
         embed: bool,
     ) -> None:
         """Index every `.mcap` recording under a path that the server can read.
-
-        The recordings run through a job on the server, so that a large folder does not hit the
-        request timeout.
 
         Raises:
             ValueError: If `sync_rule` is a custom function, if the options are not valid, or if

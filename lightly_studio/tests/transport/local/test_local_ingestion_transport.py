@@ -163,6 +163,20 @@ class TestLocalIngestionTransport:
         assert len(video.frames) == 2
         assert len(path_to_id) == 1
 
+    def test_embed_images__duplicate_sample_ids(self, mocker: MockerFixture) -> None:
+        embed_image_samples = mocker.patch.object(embed_samples, "embed_image_samples")
+        collection_id = create_collection(session=db_manager.persistent_session()).collection_id
+        sample_id = uuid4()
+        transport: IngestionTransport = LocalIngestionTransport()
+
+        transport.embed_images(collection_id=collection_id, sample_ids=[sample_id, sample_id])
+
+        embed_image_samples.assert_called_once_with(
+            session=db_manager.persistent_session(),
+            collection_id=collection_id,
+            sample_ids=[sample_id],
+        )
+
     def test_embed_videos(self, mocker: MockerFixture) -> None:
         embed_video_samples = mocker.patch.object(embed_samples, "embed_video_samples")
         collection_id = uuid4()
@@ -175,6 +189,20 @@ class TestLocalIngestionTransport:
             session=db_manager.persistent_session(),
             collection_id=collection_id,
             sample_ids=sample_ids,
+        )
+
+    def test_embed_videos__duplicate_sample_ids(self, mocker: MockerFixture) -> None:
+        embed_video_samples = mocker.patch.object(embed_samples, "embed_video_samples")
+        collection_id = uuid4()
+        sample_id = uuid4()
+        transport: IngestionTransport = LocalIngestionTransport()
+
+        transport.embed_videos(collection_id=collection_id, sample_ids=[sample_id, sample_id])
+
+        embed_video_samples.assert_called_once_with(
+            session=db_manager.persistent_session(),
+            collection_id=collection_id,
+            sample_ids=[sample_id],
         )
 
     def test_embed_videos__empty_sample_ids(self, mocker: MockerFixture) -> None:

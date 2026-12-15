@@ -5,15 +5,20 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
+from sqlmodel import Session
 
 from lightly_studio.api.app import app
 from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_ACCEPTED,
+    HTTP_STATUS_BAD_REQUEST,
     HTTP_STATUS_FORBIDDEN,
 )
 from lightly_studio.jobs import job_runner
+from lightly_studio.models.collection import SampleType
 from tests.api.dependencies import helpers
+from tests.helpers_resolvers import create_collection, create_image
+from tests.resolvers.video.helpers import VideoStub, create_video
 
 
 def test_v1_add_images_from_path(
@@ -225,3 +230,109 @@ def test_v1_add_videos__forbidden(test_client: TestClient) -> None:
 
     assert response.status_code == HTTP_STATUS_FORBIDDEN
     assert response.json() == {"error": "The action 'sample.create' is not allowed."}
+
+
+def test_v1_embed_images(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    sample_id = create_image(session=db_session, collection_id=collection_id).sample_id
+    job_id = uuid.uuid4()
+    runner = mocker.MagicMock()
+    runner.submit.return_value = job_id
+    app.dependency_overrides[job_runner.get_job_runner] = lambda: runner
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/samples:embedImages",
+        json={"sample_ids": [str(sample_id)]},
+    )
+
+    assert response.status_code == HTTP_STATUS_ACCEPTED
+    assert response.json() == {"job_id": str(job_id)}
+    runner.submit.assert_called_once_with(
+        job_name="embed_images",
+        job_input={"sample_ids": [str(sample_id)], "collection_id": str(collection_id)},
+    )
+
+
+def test_v1_embed_images__sample_of_other_collection(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    other_collection_id = create_collection(session=db_session).collection_id
+    sample_id = create_image(session=db_session, collection_id=other_collection_id).sample_id
+    runner = mocker.MagicMock()
+    app.dependency_overrides[job_runner.get_job_runner] = lambda: runner
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/samples:embedImages",
+        json={"sample_ids": [str(sample_id)]},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {
+        "error": f"A sample does not exist or is not in collection {collection_id}."
+    }
+    runner.submit.assert_not_called()
+
+
+def test_v1_embed_images__forbidden(test_client: TestClient) -> None:
+    app.dependency_overrides[authorization.get_policy] = helpers.get_deny_all_policy
+
+    response = test_client.post(
+        f"/api/v1/collections/{uuid.uuid4()}/samples:embedImages", json={"sample_ids": []}
+    )
+
+    assert response.status_code == HTTP_STATUS_FORBIDDEN
+    assert response.json() == {"error": "The action 'embedding.write' is not allowed."}
+
+
+def test_v1_embed_videos(
+    test_client: TestClient, db_session: Session, mocker: MockerFixture
+) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    sample_id = create_video(
+        session=db_session, collection_id=collection_id, video=VideoStub()
+    ).sample_id
+    job_id = uuid.uuid4()
+    runner = mocker.MagicMock()
+    runner.submit.return_value = job_id
+    app.dependency_overrides[job_runner.get_job_runner] = lambda: runner
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/samples:embedVideos",
+        json={"sample_ids": [str(sample_id)]},
+    )
+
+    assert response.status_code == HTTP_STATUS_ACCEPTED
+    assert response.json() == {"job_id": str(job_id)}
+    runner.submit.assert_called_once_with(
+        job_name="embed_videos",
+        job_input={"sample_ids": [str(sample_id)], "collection_id": str(collection_id)},
+    )
+
+
+def test_v1_embed_videos__unknown_sample(test_client: TestClient, db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/samples:embedVideos",
+        json={"sample_ids": [str(uuid.uuid4())]},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+
+
+def test_v1_embed_videos__forbidden(test_client: TestClient) -> None:
+    app.dependency_overrides[authorization.get_policy] = helpers.get_deny_all_policy
+
+    response = test_client.post(
+        f"/api/v1/collections/{uuid.uuid4()}/samples:embedVideos", json={"sample_ids": []}
+    )
+
+    assert response.status_code == HTTP_STATUS_FORBIDDEN
+    assert response.json() == {"error": "The action 'embedding.write' is not allowed."}

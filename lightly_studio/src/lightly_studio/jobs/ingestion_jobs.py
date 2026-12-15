@@ -19,6 +19,7 @@ from lightly_studio.models.ingestion_job import (
     AddMcapsFromPathBody,
     AddVideosBody,
     AddVideosFromPathBody,
+    EmbedSamplesBody,
 )
 from lightly_studio.transport.local.local_ingestion_transport import LocalIngestionTransport
 
@@ -27,6 +28,8 @@ ADD_VIDEOS_FROM_PATH = "add_videos_from_path"
 ADD_MCAPS_FROM_PATH = "add_mcaps_from_path"
 ADD_IMAGES = "add_images"
 ADD_VIDEOS = "add_videos"
+EMBED_IMAGES = "embed_images"
+EMBED_VIDEOS = "embed_videos"
 
 
 def add_images_from_path(job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
@@ -126,3 +129,28 @@ def add_videos(job_input: JobInput, _report_progress: ProgressCallback) -> JsonV
             target_fps=body.target_fps,
         )
     return {path: str(sample_id) for path, sample_id in video_path_to_id.items()}
+
+
+def embed_images(job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
+    """Compute embeddings for images and for the images of the collection without one.
+
+    Return None.
+    """
+    body = EmbedSamplesBody.model_validate(job_input)
+    with db_manager.session() as session:
+        LocalIngestionTransport(session=session).embed_images(
+            collection_id=job_function.get_collection_id(job_input=job_input),
+            sample_ids=body.sample_ids,
+        )
+    return None
+
+
+def embed_videos(job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
+    """Compute embeddings for videos. Return None."""
+    body = EmbedSamplesBody.model_validate(job_input)
+    with db_manager.session() as session:
+        LocalIngestionTransport(session=session).embed_videos(
+            collection_id=job_function.get_collection_id(job_input=job_input),
+            sample_ids=body.sample_ids,
+        )
+    return None

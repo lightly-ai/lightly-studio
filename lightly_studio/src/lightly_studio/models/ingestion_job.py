@@ -6,6 +6,7 @@ The input of an ingestion job is the JSON body of its route, with the key `colle
 from __future__ import annotations
 
 from collections.abc import Sequence
+from uuid import UUID
 
 from pydantic import BaseModel
 
@@ -106,3 +107,13 @@ class AddMcapsFromPathBody(BaseModel):
     limit: int | None = None
     reference_frame_ids: Sequence[str] | None = None
     embed: bool = True
+
+
+class EmbedSamplesBody(BaseModel):
+    """The body of a request to compute embeddings for samples of a collection.
+
+    Attributes:
+        sample_ids: The samples to embed.
+    """
+
+    sample_ids: Sequence[UUID]
