@@ -18,7 +18,11 @@ export {
     TimelineLane,
     TimelineTickGrid
 } from '$lib/components/PointCloudLabelingWorkspace/FrameTimeline/TimelineViewport';
-export { Segment, Typography, SelectClassDialog } from '$lib/components';
+export { Segment, Typography, SelectClassDialog, FormField, Select } from '$lib/components';
+export {
+    TrackExtendHandles,
+    useTrackExtendDrag
+} from '$lib/components/PointCloudLabelingWorkspace/FrameTimeline/TrackTimelineRows/TrackTimelineRow';
 export { useSelectClassDialog, useDeleteAnnotation } from '$lib/hooks';
 export { useReversibleActions } from '$lib/hooks/useReversibleActions';
 export { assignActionLanes, getActionColors, cn, type TimelineAction } from '$lib/utils';

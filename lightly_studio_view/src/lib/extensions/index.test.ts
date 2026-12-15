@@ -14,7 +14,11 @@ const VALUE_EXPORTS = [
     'WorkspaceLayoutToggles',
     'getActionColors',
     'assignActionLanes',
-    'cn'
+    'cn',
+    'TrackExtendHandles',
+    'useTrackExtendDrag',
+    'FormField',
+    'Select'
 ] as const;
 
 describe('extensions', () => {
