@@ -11,8 +11,14 @@ from lightly_studio.core.dataset_query.order_by import OrderByAnnotationEvaluati
 from lightly_studio.models.annotation import annotation_base as annotation_base_module
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.embedding_region import EmbeddingRegion, Point2D
 from lightly_studio.models.evaluation_annotation_metric import EvaluationAnnotationSide
-from lightly_studio.resolvers import annotation_resolver, collection_resolver, tag_resolver
+from lightly_studio.resolvers import (
+    annotation_resolver,
+    collection_resolver,
+    embedding_region_resolver,
+    tag_resolver,
+)
 from lightly_studio.resolvers.annotation_resolver import (
     get_adjacent_annotations_keyset,
     get_adjacent_annotations_window,
@@ -380,6 +386,79 @@ def test_get_adjacent_annotations__respects_sample_tags(db_session: Session) -> 
     assert result.next_sample_id == annotation_c.sample_id
     assert result.current_sample_position == 2
     assert result.total_count == 3
+
+
+def test_get_adjacent_annotations__respects_embedding_region(
+    db_session: Session, mocker: MockerFixture
+) -> None:
+    collection = helpers_resolvers.create_collection(
+        session=db_session, sample_type=SampleType.IMAGE
+    )
+    collection_id = collection.collection_id
+
+    label = helpers_resolvers.create_annotation_label(
+        session=db_session,
+        root_collection_id=collection_id,
+        label_name="label",
+    )
+    image_a = helpers_resolvers.create_image(
+        session=db_session,
+        collection_id=collection_id,
+        file_path_abs="/images/a.png",
+    )
+    image_b = helpers_resolvers.create_image(
+        session=db_session,
+        collection_id=collection_id,
+        file_path_abs="/images/b.png",
+    )
+    image_c = helpers_resolvers.create_image(
+        session=db_session,
+        collection_id=collection_id,
+        file_path_abs="/images/c.png",
+    )
+    annotation_a, _, annotation_c = helpers_resolvers.create_annotations(
+        session=db_session,
+        collection_id=collection_id,
+        annotations=[
+            helpers_resolvers.AnnotationDetails(
+                sample_id=image_a.sample_id,
+                annotation_label_id=label.annotation_label_id,
+            ),
+            helpers_resolvers.AnnotationDetails(
+                sample_id=image_b.sample_id,
+                annotation_label_id=label.annotation_label_id,
+            ),
+            helpers_resolvers.AnnotationDetails(
+                sample_id=image_c.sample_id,
+                annotation_label_id=label.annotation_label_id,
+            ),
+        ],
+    )
+    annotation_collection_id = annotation_a.sample.collection_id
+    get_sample_ids_in_region = mocker.patch.object(
+        embedding_region_resolver,
+        "get_sample_ids_in_region",
+        return_value=[annotation_a.sample_id, annotation_c.sample_id],
+    )
+    region = EmbeddingRegion(polygon=[Point2D(x=0, y=0), Point2D(x=1, y=0), Point2D(x=1, y=1)])
+
+    result = annotation_resolver.get_adjacent_annotations(
+        session=db_session,
+        sample_id=annotation_c.sample_id,
+        filters=AnnotationsFilter(
+            collection_ids=[annotation_collection_id], embedding_region=region
+        ),
+    )
+
+    get_sample_ids_in_region.assert_called_once_with(
+        session=db_session, collection_id=annotation_collection_id, region=region
+    )
+    assert result is not None
+    assert result.previous_sample_id == annotation_a.sample_id
+    assert result.sample_id == annotation_c.sample_id
+    assert result.next_sample_id is None
+    assert result.current_sample_position == 2
+    assert result.total_count == 2
 
 
 def test_get_adjacent_annotations__returns_none_when_sample_not_in_filter(

@@ -30,6 +30,10 @@ vi.mock('$lib/hooks', () => ({
     useAnnotationSortBy: () => ({ getSortBy: getSortByMock })
 }));
 
+import {
+    clearAnnotationPlotSelection,
+    useAnnotationPlotSelection
+} from '../useEmbeddingFilter/useEmbeddingFilterForAnnotations';
 import { useAdjacentAnnotations } from './useAdjacentAnnotations';
 
 describe('useAdjacentAnnotations', () => {
@@ -39,6 +43,7 @@ describe('useAdjacentAnnotations', () => {
         selectedAnnotationFilterIds.set(new Set());
         tagsSelected.set(new Set());
         textEmbedding.set(undefined);
+        clearAnnotationPlotSelection('col-9');
         getSortByMock.mockReturnValue(null);
         useAdjacentSamplesMock.mockReturnValue({ query: 'query-result', refetch: vi.fn() });
     });
@@ -91,6 +96,35 @@ describe('useAdjacentAnnotations', () => {
                 }
             }
         });
+    });
+
+    it('passes the embedding plot region and picked samples to useAdjacentSamples', () => {
+        const embeddingRegion = {
+            polygon: [
+                { x: 0, y: 0 },
+                { x: 1, y: 0 },
+                { x: 1, y: 1 }
+            ]
+        };
+        useAnnotationPlotSelection().savePlotSelection({
+            embeddingRegion,
+            sampleIds: ['ann-1', 'ann-2']
+        });
+
+        useAdjacentAnnotations({ sampleId: 'ann-123', collectionId: 'col-9' });
+
+        expect(useAdjacentSamplesMock).toHaveBeenCalledWith(
+            expect.objectContaining({
+                params: expect.objectContaining({
+                    body: expect.objectContaining({
+                        filters: expect.objectContaining({
+                            embedding_region: embeddingRegion,
+                            sample_ids: ['ann-1', 'ann-2']
+                        })
+                    })
+                })
+            })
+        );
     });
 
     it('passes annotation_sort_by to useAdjacentSamples when a sort is active', () => {
