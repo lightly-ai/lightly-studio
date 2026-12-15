@@ -28,3 +28,29 @@ class AddImagesFromPathBody(BaseModel):
     embed: bool = True
     tag_depth: int = 0
     limit: int | None = None
+
+
+class AddVideosFromPathBody(BaseModel):
+    """The body of a request to add the raw videos from a path to a collection.
+
+    The job checks the options as local mode does, so that the client gets the same errors.
+
+    Attributes:
+        path: A file, a folder, a glob pattern or a cloud URI that the server can read.
+        allowed_extensions: The file extensions to add. None uses the default video extensions.
+        num_decode_threads: The number of CPU decode threads. None uses the server default.
+        embed: If True, compute embeddings for the videos.
+        embed_frames: If True, compute embeddings for the video frames.
+        target_fps: The frame rate to keep frames at. None keeps all frames.
+        limit: The maximum number of videos to add. None adds all.
+        use_hardware_decoder: If True, try hardware decoding on the server.
+    """
+
+    path: str
+    allowed_extensions: Sequence[str] | None = None
+    num_decode_threads: int | None = None
+    embed: bool = True
+    embed_frames: bool = True
+    target_fps: float | None = None
+    limit: int | None = None
+    use_hardware_decoder: bool = True

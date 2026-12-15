@@ -10,8 +10,10 @@ from sqlmodel import Session
 
 from lightly_studio.database import db_manager
 from lightly_studio.jobs import ingestion_jobs
-from lightly_studio.resolvers import image_resolver, tag_resolver
+from lightly_studio.models.collection import SampleType
+from lightly_studio.resolvers import image_resolver, tag_resolver, video_resolver
 from tests.helpers_resolvers import count_sample_embeddings, create_collection
+from tests.resolvers.video.helpers import create_video_file
 
 
 @pytest.fixture
@@ -79,6 +81,54 @@ def test_add_images_from_path__negative_tag_depth(job_session: Session, tmp_path
     with pytest.raises(ValueError, match=r"^tag_depth must be non-negative, got -1\.$"):
         ingestion_jobs.add_images_from_path(
             job_input={"collection_id": str(collection_id), "path": str(tmp_path), "tag_depth": -1},
+            _report_progress=_no_progress,
+        )
+
+
+def test_add_videos_from_path(job_session: Session, tmp_path: Path) -> None:
+    collection_id = create_collection(
+        session=job_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    create_video_file(output_path=tmp_path / "video1.mp4", width=16, height=16, num_frames=2)
+
+    result = ingestion_jobs.add_videos_from_path(
+        job_input={
+            "collection_id": str(collection_id),
+            "path": str(tmp_path),
+            "embed_frames": False,
+            "use_hardware_decoder": False,
+        },
+        _report_progress=_no_progress,
+    )
+
+    assert result is None
+    videos = video_resolver.get_all_by_collection_id(
+        session=job_session, collection_id=collection_id
+    ).samples
+    assert [video.file_name for video in videos] == ["video1.mp4"]
+    assert count_sample_embeddings(session=job_session, sample_id=videos[0].sample_id) == 1
+
+
+def test_add_videos_from_path__missing_path(job_session: Session, tmp_path: Path) -> None:
+    collection_id = create_collection(
+        session=job_session, sample_type=SampleType.VIDEO
+    ).collection_id
+
+    with pytest.raises(ValueError, match=r"^Path does not exist: .*missing$"):
+        ingestion_jobs.add_videos_from_path(
+            job_input={"collection_id": str(collection_id), "path": str(tmp_path / "missing")},
+            _report_progress=_no_progress,
+        )
+
+
+def test_add_videos_from_path__invalid_limit(job_session: Session, tmp_path: Path) -> None:
+    collection_id = create_collection(
+        session=job_session, sample_type=SampleType.VIDEO
+    ).collection_id
+
+    with pytest.raises(ValueError, match=r"^limit must be greater than 0, got 0\.$"):
+        ingestion_jobs.add_videos_from_path(
+            job_input={"collection_id": str(collection_id), "path": str(tmp_path), "limit": 0},
             _report_progress=_no_progress,
         )
 

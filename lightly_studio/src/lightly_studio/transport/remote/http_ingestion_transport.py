@@ -12,7 +12,7 @@ from lightly_studio.core.mcap.component_spec import McapComponentSpec
 from lightly_studio.core.mcap.matching import MatchFunction
 from lightly_studio.models.dynamic_transform import DynamicTransformCreate
 from lightly_studio.models.image import AddImagesResult, ImageCreate
-from lightly_studio.models.ingestion_job import AddImagesFromPathBody
+from lightly_studio.models.ingestion_job import AddImagesFromPathBody, AddVideosFromPathBody
 from lightly_studio.models.mcap_group_component_definition import (
     McapComponentsCreateRequest,
     McapDataType,
@@ -86,8 +86,29 @@ class HttpIngestionTransport:
         limit: int | None,
         use_hardware_decoder: bool = True,
     ) -> None:
-        """Add the raw videos from a path to a collection. Not supported over HTTP yet."""
-        raise NotImplementedError("Adding videos over HTTP is not supported yet.")
+        """Add the raw videos from a path that the server can read to a collection.
+
+        The videos run through a job on the server, so that a large folder does not hit the request
+        timeout.
+
+        Raises:
+            ValueError: If the options are not valid or the path does not exist on the server.
+            JobFailedError: If the job fails for a different reason.
+        """
+        http_job.run_job(
+            client=self._client,
+            path=f"/collections/{collection_id}/samples:addVideosFromPath",
+            body=AddVideosFromPathBody(
+                path=path,
+                allowed_extensions=allowed_extensions,
+                num_decode_threads=num_decode_threads,
+                embed=embed,
+                embed_frames=embed_frames,
+                target_fps=target_fps,
+                limit=limit,
+                use_hardware_decoder=use_hardware_decoder,
+            ),
+        )
 
     def add_videos(
         self,
