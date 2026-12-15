@@ -124,6 +124,37 @@ def test_v1_batch_get_annotations__object_track(
     assert annotations["truck"]["parent_object_track_class_name"] is None
 
 
+def test_v1_batch_get_annotations__annotation_source(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    ground_truth, prediction = [
+        create_annotation(
+            session=db_session,
+            collection_id=collection_id,
+            sample_id=image.sample_id,
+            annotation_label_id=label.annotation_label_id,
+            annotation_collection_name=name,
+        )
+        for name in ["ground_truth", "predictions"]
+    ]
+
+    response = test_client.post(
+        "/api/v1/annotations:batchGet",
+        json={
+            "parent_sample_ids": [str(image.sample_id)],
+            "annotation_source_id": str(prediction.sample.collection_id),
+        },
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    annotations = response.json()["annotations"]
+    assert [annotation["sample_id"] for annotation in annotations] == [str(prediction.sample_id)]
+    assert ground_truth.sample.collection_id != prediction.sample.collection_id
+
+
 def test_v1_batch_get_annotations__no_samples(test_client: TestClient) -> None:
     response = test_client.post("/api/v1/annotations:batchGet", json={"parent_sample_ids": []})
 
