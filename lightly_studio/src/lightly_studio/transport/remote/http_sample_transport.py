@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 import httpx
+import numpy as np
 
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sample_query import (
@@ -14,6 +15,8 @@ from lightly_studio.models.sample_query import (
     ImageSampleRecord,
     McapSampleRecord,
     SampleBatchGetRequest,
+    SampleFieldsUpdate,
+    SampleFieldsUpdateRequest,
     SampleInclude,
     SamplePage,
     SampleQueryRequest,
@@ -23,11 +26,12 @@ from lightly_studio.models.sample_query import (
 )
 from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 from lightly_studio.transport.remote import http_requests
+from lightly_studio.utils import batching
 
 if TYPE_CHECKING:
     from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
 
-# The request has the sample type, so the response has records of one known class.
+# The sample type of a request or a response gives the class of its records.
 _RECORD_CLASSES: dict[SampleType, type[SampleRecord]] = {
     SampleType.IMAGE: ImageSampleRecord,
     SampleType.VIDEO: VideoSampleRecord,
@@ -67,17 +71,41 @@ class HttpSampleTransport:
         return records
 
     def get_group_component(self, group_sample_id: UUID, key: str) -> SampleRecord | None:
-        """Get the record of a group component. Not supported over HTTP yet."""
-        raise NotImplementedError("Getting group components over HTTP is not supported yet.")
+        """Get the record of a component of a group sample, without included data."""
+        body = http_requests.get(
+            client=self._client,
+            path=f"/samples/{group_sample_id}/component",
+            params={"key": key},
+        )
+        if body is None:
+            raise KeyError(
+                f"Component with key '{key}' does not exist for group sample with id "
+                f"'{group_sample_id}'."
+            )
+        if body["sample"] is None:
+            return None
+        record_class = _RECORD_CLASSES[SampleType(body["sample_type"])]
+        return record_class.model_validate(body["sample"])
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
-        """Get one page of the image samples of a collection that match a request."""
+        """Get one page of the image or group samples of a collection that match a request.
+
+        Raises:
+            ValueError: If the server rejects the request with status 400 or 422.
+            httpx.HTTPStatusError: If the server fails, or the collection does not exist.
+        """
         body = http_requests.post(
             client=self._client,
             path=f"/collections/{collection_id}/samples:query",
             body=request.model_dump(mode="json"),
         )
-        return SamplePage.model_validate(body)
+        # A server of version 1.6.0 or older sends no sample type and only image pages.
+        sample_type = SampleType(body.get("sample_type", SampleType.IMAGE))
+        record_class = _RECORD_CLASSES[sample_type]
+        samples = [record_class.model_validate(sample) for sample in body["samples"]]
+        return SamplePage.model_validate(
+            {"sample_type": sample_type, "samples": samples, "next_cursor": body.get("next_cursor")}
+        )
 
     def iter_sql_records(
         self,
@@ -108,5 +136,33 @@ class HttpSampleTransport:
     def update_fields(
         self, sample_type: SampleType, sample_fields: Sequence[tuple[UUID, Mapping[str, Any]]]
     ) -> None:
-        """Set fields of samples. Not supported over HTTP yet."""
-        raise NotImplementedError("Setting sample fields over HTTP is not supported yet.")
+        """Set fields of samples of one sample type.
+
+        Each request sets up to `MAX_SAMPLE_IDS_PER_REQUEST` samples, and the server commits it on
+        its own. If a request fails, the samples of the earlier requests keep their new fields.
+
+        Raises:
+            ValueError: If samples of the type have no fields to set, a field cannot be set, or
+                a value does not have the type of its field.
+        """
+        for batch in batching.batched(items=sample_fields, batch_size=MAX_SAMPLE_IDS_PER_REQUEST):
+            request = SampleFieldsUpdateRequest(
+                sample_type=sample_type,
+                samples=[
+                    SampleFieldsUpdate(sample_id=sample_id, fields=_json_fields(fields=fields))
+                    for sample_id, fields in batch
+                ],
+            )
+            http_requests.post(
+                client=self._client,
+                path="/samples:updateFields",
+                body=request.model_dump(mode="json"),
+            )
+
+
+def _json_fields(fields: Mapping[str, Any]) -> dict[str, Any]:
+    # JSON cannot keep a numpy scalar. The local transport accepts it.
+    return {
+        name: value.item() if isinstance(value, np.generic) else value
+        for name, value in fields.items()
+    }

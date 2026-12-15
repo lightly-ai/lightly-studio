@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { writable } from 'svelte/store';
+import { useGlobalStorage } from '$lib/hooks';
+import { useSamplingDialog } from '$lib/hooks/useSamplingDialog/useSamplingDialog';
+import { get, writable } from 'svelte/store';
 import type { CollectionView } from '$lib/api/lightly_studio_local';
 import { useDatasetSplitDialog } from '$lib/components/DatasetSplit/useDatasetSplitDialog';
 import Menu from './Menu.svelte';
@@ -98,5 +100,44 @@ describe('Export menu', () => {
         render(Menu, { collection: { ...collection, sample_type: 'sequence' } });
         await openMenu();
         expect(screen.getByTestId('menu-export')).toBeInTheDocument();
+    });
+});
+
+const { trackEvent } = vi.hoisted(() => ({ trackEvent: vi.fn() }));
+vi.mock('$lib/hooks/usePostHog', () => ({ usePostHog: () => ({ trackEvent }) }));
+
+describe('Sampling menu', () => {
+    const { activePanel, setActivePanel } = useGlobalStorage();
+    const { isSamplingDialogOpen, closeSamplingDialog } = useSamplingDialog();
+    afterEach(() => {
+        setActivePanel('none');
+        closeSamplingDialog();
+    });
+
+    it('opens the image panel and keeps it open on repeated selection', async () => {
+        render(Menu, { collection, isImages: true });
+        await openMenu();
+        await fireEvent.pointerUp(screen.getByTestId('menu-sampling'));
+        expect(get(activePanel)).toBe('sampling');
+        expect(trackEvent).toHaveBeenCalledWith('tool_panel_opened', {
+            collection_id: collection.collection_id,
+            panel_type: 'sampling',
+            trigger: 'menu'
+        });
+        await openMenu();
+        await fireEvent.pointerUp(screen.getByTestId('menu-sampling'));
+        expect(get(activePanel)).toBe('sampling');
+        expect(trackEvent.mock.calls.filter(([name]) => name === 'tool_panel_opened')).toHaveLength(
+            1
+        );
+        expect(get(isSamplingDialogOpen)).toBe(false);
+    });
+
+    it('opens the dialog for videos', async () => {
+        render(Menu, { collection: { ...collection, sample_type: 'video' }, isVideos: true });
+        await openMenu();
+        await fireEvent.pointerUp(screen.getByTestId('menu-sampling'));
+        expect(get(isSamplingDialogOpen)).toBe(true);
+        expect(get(activePanel)).toBe('none');
     });
 });

@@ -1,0 +1,38 @@
+<script lang="ts">
+    import type { ComponentProps } from 'svelte';
+    import { usePostHog } from '$lib/hooks';
+    import { Button } from '$lib/components/ui/button';
+    import WizardAdvanced from './WizardAdvanced.svelte';
+
+    interface Props extends Omit<ComponentProps<typeof WizardAdvanced>, 'onclose'> {
+        disabled: boolean;
+        available?: number;
+    }
+
+    const { collectionId, initial, draftProblem, tagList, disabled, available, onapply }: Props =
+        $props();
+    const { trackEvent } = usePostHog();
+    const { tags } = $derived(tagList);
+    let editing = $state(false);
+    function openAdvanced() {
+        editing = true;
+        if (!$tags.length) void tagList.loadTags();
+        trackEvent('sampling_dialog_opened', {
+            collection_id: collectionId,
+            filtered_sample_count: available,
+            trigger: 'sampling_panel'
+        });
+    }
+</script>
+
+<Button variant="outline" {disabled} onclick={openAdvanced}>Advanced</Button>
+{#if editing}
+    <WizardAdvanced
+        {collectionId}
+        {initial}
+        {tagList}
+        {draftProblem}
+        {onapply}
+        onclose={() => (editing = false)}
+    />
+{/if}

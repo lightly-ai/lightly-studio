@@ -13,6 +13,7 @@ from lightly_studio.models.group import GroupTable
 from lightly_studio.models.image import ImageTable
 from lightly_studio.models.mcap import McapTable
 from lightly_studio.models.sample_query import (
+    GroupComponentResponse,
     GroupSampleRecord,
     ImageSampleRecord,
     McapSampleRecord,
@@ -22,7 +23,7 @@ from lightly_studio.models.sample_query import (
     VideoSampleRecord,
 )
 from lightly_studio.models.video import VideoFrameTable, VideoTable
-from lightly_studio.resolvers import sample_resolver, video_resolver
+from lightly_studio.resolvers import group_resolver, sample_resolver, video_resolver
 from lightly_studio.resolvers.sample_resolver.get_rows_by_ids import SampleRow
 from lightly_studio.services.sample_services import sample_query_service
 
@@ -53,6 +54,34 @@ def get_records(
         session=session, sample_type=sample_type, sample_ids=sample_ids
     )
     return to_records(session=session, rows=rows, include=include)
+
+
+def get_group_component(
+    session: Session, group_sample_id: UUID, key: str
+) -> GroupComponentResponse:
+    """Get the component of a group sample for a key, without included data.
+
+    Raises:
+        KeyError: If the key is not in the group schema.
+        ValueError: If the component sample has no record of the component type.
+    """
+    component_id, component_type = group_resolver.get_group_component_with_type(
+        session=session, sample_id=group_sample_id, key=key
+    )
+    if component_id is None:
+        return GroupComponentResponse.model_validate(
+            {"sample_type": component_type, "sample": None}
+        )
+    records = get_records(
+        session=session, sample_type=component_type, sample_ids=[component_id], include=[]
+    )
+    if not records:
+        raise ValueError(
+            f"Sample with id '{component_id}' of type '{component_type.value}' does not exist."
+        )
+    return GroupComponentResponse.model_validate(
+        {"sample_type": component_type, "sample": records[0]}
+    )
 
 
 def to_records(

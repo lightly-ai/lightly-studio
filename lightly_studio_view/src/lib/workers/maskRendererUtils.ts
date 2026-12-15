@@ -1,9 +1,5 @@
 import { rgbaFromBytes } from '$lib/utils/colorConvert';
-import {
-    MIN_POLYGON_PART_VERTICES,
-    normalizePolygonWinding,
-    type PolygonPart
-} from '$lib/utils/normalizePolygonWinding';
+import { MIN_POLYGON_PART_VERTICES, type PolygonPart } from '$lib/utils/polygonGeometry';
 
 export interface MaskInput {
     rle: ReadonlyArray<number>;
@@ -275,15 +271,14 @@ export const drawPolygonsOnContext = (
     ctx.clip();
     ctx.lineWidth = stroke;
     for (const polygon of polygons) {
-        // One path per polygon: with the nonzero rule, parts of equal winding merge.
-        ctx.beginPath();
-        for (const part of normalizePolygonWinding(polygon.parts)) {
-            addPolygonPartToPath(ctx, part);
-        }
         ctx.fillStyle = rgbaFromBytes(polygon.fillColor);
-        ctx.fill('nonzero');
         ctx.strokeStyle = rgbaFromBytes(polygon.strokeColor);
-        ctx.stroke();
+        for (const part of polygon.parts) {
+            ctx.beginPath();
+            addPolygonPartToPath(ctx, part);
+            ctx.fill('evenodd');
+            ctx.stroke();
+        }
     }
     ctx.restore();
 };

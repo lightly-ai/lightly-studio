@@ -397,7 +397,9 @@ describe('SampleDetailsImageContainer', () => {
             await waitForSaves(1);
 
             select(null);
-            expect(screen.getByTestId('annotation_polygon').getAttribute('d')).toContain('40 15');
+            expect(screen.getAllByTestId('annotation_polygon_part')[0].getAttribute('d')).toContain(
+                '40 15'
+            );
 
             select('polygon-1');
             expect(getHandlePoint(1)).toEqual([40, 15]);
@@ -677,7 +679,11 @@ describe('SampleDetailsImageContainer', () => {
                 startSpacePan(toolbarContext);
 
                 expect(screen.getByTestId('polygon-edit-layer')).toBeInTheDocument();
-                expect(screen.getAllByTestId('polygon-part-fill')).toHaveLength(2);
+                const partFills = screen.getAllByTestId('polygon-part-fill');
+                expect(partFills).toHaveLength(2);
+                for (const partFill of partFills) {
+                    expect(partFill).toHaveAttribute('fill-rule', 'evenodd');
+                }
             });
 
             it('Shift held before the draw layer mounts disables the edit layer on the first pointer move', () => {

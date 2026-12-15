@@ -48,7 +48,7 @@ async function persistedTagIds(page: Page, collectionUrl: string) {
     }
 }
 
-async function preview(page: Page, count: number) {
+async function preview(page: Page, count: number, goal?: string) {
     const samplingRequests: string[] = [];
     page.on('request', (request) => {
         if (request.method() === 'POST' && /\/sampling(?:\/preview)?$/.test(request.url())) {
@@ -57,6 +57,10 @@ async function preview(page: Page, count: number) {
     });
     await page.getByTestId('side-panel-tabs-sampling').click();
     const panel = page.getByRole('region', { name: 'Sampling wizard' });
+    if (goal) {
+        await panel.getByRole('button', { name: /Change goal/ }).click();
+        await panel.getByRole('button', { name: goal }).click();
+    }
     await panel.getByRole('spinbutton', { name: 'Number of images' }).fill(String(count));
     const completed = page.waitForResponse('**/sampling/preview');
     await panel.getByRole('button', { name: 'Preview', exact: true }).click();
@@ -227,7 +231,7 @@ async function verifyRetainedOnlySave(panel: Locator, collectionUrl: string, kep
     }
 }
 
-for (const goal of ['diverse', 'deduplicate']) {
+for (const goal of ['diverse', 'deduplicate', 'similarity']) {
     test(`extends a tag and saves the exact ${goal} preview`, async ({
         samplesPage,
         page,
@@ -254,6 +258,12 @@ for (const goal of ['diverse', 'deduplicate']) {
             await panel.getByRole('spinbutton', { name: 'Maximum images to keep' }).fill('2');
             await panel.getByRole('spinbutton', { name: /minimum distance/i }).fill('0');
         } else {
+            if (goal === 'similarity') {
+                await panel.getByRole('button', { name: /Change goal/ }).click();
+                await panel.getByRole('button', { name: /^Find more like my examples/ }).click();
+                await panel.getByRole('button', { name: 'Example tag' }).click();
+                await page.getByRole('option', { name: source }).click();
+            }
             await panel.getByRole('spinbutton', { name: 'Additional images' }).fill('1');
         }
         const completed = page.waitForResponse('**/sampling/preview');
@@ -273,3 +283,85 @@ for (const goal of ['diverse', 'deduplicate']) {
         expect(await members(original.tag_id)).toEqual([kept]);
     });
 }
+
+test('balances images across all annotation sources', async ({ samplesPage, page }) => {
+    await expect(samplesPage.getSamples().first()).toBeVisible();
+    const response = page.waitForResponse('**/sampling/preview');
+    const previewSize = 4;
+    await preview(page, previewSize, 'Balance my subset');
+    expect((await response).request().postDataJSON().strategies).toEqual([
+        expect.objectContaining({
+            strategy_name: 'balance',
+            annotation_source_id: null,
+            target_distribution: 'uniform'
+        })
+    ]);
+});
+
+test('applies an advanced combination to a preview and saves its exact images', async ({
+    page,
+    samplesPage,
+    createdTags
+}) => {
+    await samplesPage.clickLabel(cocoDataset.labels.person.name);
+    await page.getByTestId('side-panel-tabs-sampling').click();
+    const panel = page.getByRole('region', { name: 'Sampling wizard' });
+    await panel.getByRole('spinbutton', { name: 'Number of images' }).fill('3');
+    await panel.getByRole('button', { name: 'Advanced' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Advanced sampling' });
+    await dialog.getByTestId('add-strategy-button').click();
+    await page.getByTestId('add-strategy-typicality').click();
+    await dialog.getByRole('spinbutton', { name: 'Strength' }).last().fill('0.5');
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+    const completed = page.waitForResponse('**/sampling/preview');
+    await panel.getByRole('button', { name: 'Preview', exact: true }).click();
+    const response = await completed;
+    expect(response.ok()).toBe(true);
+    const ids: string[] = await response.json();
+    expect(ids).toHaveLength(3);
+    const body = response.request().postDataJSON();
+    expect(body.strategies).toMatchObject([
+        { strategy_name: 'diversity', strength: 1 },
+        { strategy_name: 'weights', strength: 0.5 }
+    ]);
+    expect(body.metadata_computations).toEqual([
+        { kind: 'typicality', metadata_name: body.strategies[1].metadata_key }
+    ]);
+    await expect(panel.getByText('Save all 3 previewed images.')).toBeVisible();
+    const name = 'combined-' + randomUUID();
+    await panel.getByLabel('Result tag').fill(name);
+    await panel.getByRole('button', { name: 'Save tag' }).click();
+    await expect(panel.getByText(`Saved 3 images to ${name}.`)).toBeVisible();
+    const tag: TagView = await createdTags[0].json();
+    const url = createdTags[0].url().replace(/\/tags$/, '');
+    expect(
+        (await imageIds(page, url, { sample_filter: { tag_ids: [tag.tag_id] } })).sort()
+    ).toEqual(ids.sort());
+});
+
+test('samples a tag within the current annotation filter using the keyboard', async ({
+    samplesPage,
+    page,
+    createdTags
+}) => {
+    await samplesPage.clickLabel(cocoDataset.labels.person.name);
+    await samplesPage.getSamples().first().click();
+    await samplesPage.createTag('source-' + randomUUID());
+    const tag: TagView = await createdTags[0].json();
+    await page.getByTestId('tag-actions-trigger-' + tag.tag_id).press('Enter');
+    await page.getByRole('button', { name: 'Filter to this tag and sample' }).press('Enter');
+
+    const panel = page.getByRole('region', { name: 'Sampling wizard' });
+    await expect(panel.getByText('1 image in the current view.')).toBeVisible();
+    await expect(
+        panel.getByRole('checkbox', { name: 'Extend an existing selection' })
+    ).not.toBeChecked();
+    const completed = page.waitForResponse('**/sampling/preview');
+    await panel.getByRole('button', { name: 'Preview', exact: true }).click();
+    const response = await completed;
+    expect(response.ok()).toBe(true);
+    const body = response.request().postDataJSON();
+    expect(body.filter.sample_filter.tag_ids).toEqual([tag.tag_id]);
+    expect(body.filter.sample_filter.annotations_filter.annotation_label_ids).toHaveLength(1);
+    expect(body.preselected_tag_id).toBeUndefined();
+});

@@ -57,6 +57,7 @@ vi.spyOn(hooks, 'useTags').mockImplementation(() => ({
     clearTagSelected: vi.fn(),
     setTagSelected: vi.fn(),
     setTagsSelected: vi.fn(),
+    filterToTag: vi.fn(),
     tagSelectionToggle: vi.fn(),
     isLoading: writable(false),
     error: writable(null)

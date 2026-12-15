@@ -4,13 +4,11 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlmodel import Session
-
 from lightly_studio.models.mcap_group_component_definition import (
+    McapComponentView,
     McapDataType,
-    McapGroupComponentDefinitionTable,
 )
-from lightly_studio.resolvers import mcap_group_component_definition_resolver
+from lightly_studio.transport import active_transport
 
 
 class McapComponent:
@@ -28,16 +26,16 @@ class McapComponent:
     ```
     """
 
-    def __init__(self, session: Session, collection_id: UUID, name: str) -> None:
+    def __init__(self, group_collection_id: UUID, collection_id: UUID, name: str) -> None:
         """Initialize the component.
 
         Args:
-            session: Database session for resolver operations.
+            group_collection_id: The ID of the GROUP collection holding the component.
             collection_id: The ID of the component collection, which is also the ID of
                 its MCAP component definition.
             name: The name of the component in the group schema, e.g. `"front"`.
         """
-        self._session = session
+        self._group_collection_id = group_collection_id
         self._collection_id = collection_id
         self._name = name
 
@@ -90,17 +88,15 @@ class McapComponent:
             frame_id: The coordinate frame of the data, e.g. `intrinsics.frame_id` for a
                 camera.
         """
-        mcap_group_component_definition_resolver.update(
-            session=self._session,
-            collection_id=self._collection_id,
-            channel_id=channel_id,
-            frame_id=frame_id,
+        active_transport.get_transport().ingestion.update_mcap_component_definition(
+            collection_id=self._collection_id, channel_id=channel_id, frame_id=frame_id
         )
 
-    def _definition(self) -> McapGroupComponentDefinitionTable:
-        definition = mcap_group_component_definition_resolver.get_by_collection_id(
-            session=self._session, collection_id=self._collection_id
+    def _definition(self) -> McapComponentView:
+        components = active_transport.get_transport().collections.get_mcap_components(
+            group_collection_id=self._group_collection_id
         )
-        if definition is None:
-            raise RuntimeError(f"Component '{self._name}' has no MCAP component definition.")
-        return definition
+        for component in components:
+            if component.collection_id == self._collection_id:
+                return component
+        raise RuntimeError(f"Component '{self._name}' has no MCAP component definition.")

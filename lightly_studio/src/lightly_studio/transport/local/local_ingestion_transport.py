@@ -237,6 +237,17 @@ class LocalIngestionTransport:
             components=components,
         )
 
+    def update_mcap_component_definition(
+        self, collection_id: UUID, channel_id: int | None, frame_id: str | None
+    ) -> None:
+        """Fill the channel and the frame of an MCAP component, first write wins."""
+        mcap_group_component_definition_resolver.update(
+            session=db_manager.persistent_session(),
+            collection_id=collection_id,
+            channel_id=channel_id,
+            frame_id=frame_id,
+        )
+
     def add_mcaps_from_path(  # noqa: PLR0913
         self,
         collection_id: UUID,

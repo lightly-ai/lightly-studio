@@ -1,0 +1,1 @@
+export { useExampleImages } from './useExampleImages';

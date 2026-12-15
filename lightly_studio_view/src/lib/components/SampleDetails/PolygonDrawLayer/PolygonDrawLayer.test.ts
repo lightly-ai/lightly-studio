@@ -116,7 +116,7 @@ describe('PolygonDrawLayer', () => {
                 expect.objectContaining({ polygons: [[P1, P2, P3]] })
             )
         );
-        expect(screen.getByTestId('pending-polygon')).toBeInTheDocument();
+        expect(screen.getByTestId('pending-polygon')).toHaveAttribute('fill-rule', 'evenodd');
     });
 
     it('a click on the first vertex closes the polygon', async () => {

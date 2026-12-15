@@ -138,6 +138,26 @@ class MetadataRecord(BaseModel):
         }
 
 
+class MetadataBatchGetRequest(BaseModel):
+    """The samples to get the metadata of.
+
+    Attributes:
+        sample_ids: The IDs of the samples.
+    """
+
+    sample_ids: list[UUID] = pydantic.Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
+
+
+class MetadataBatchGetResponse(BaseModel):
+    """The metadata of samples.
+
+    Attributes:
+        metadata: The metadata of each sample. A sample without a metadata row is not in it.
+    """
+
+    metadata: dict[UUID, MetadataRecord]
+
+
 class SampleMetadataUpdate(BaseModel):
     """The new metadata of a sample.
 
@@ -158,6 +178,30 @@ class MetadataUpdateRequest(BaseModel):
     """
 
     samples: list[SampleMetadataUpdate] = pydantic.Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
+
+
+class SampleFieldsUpdate(BaseModel):
+    """The new field values of a sample.
+
+    Attributes:
+        sample_id: The ID of the sample.
+        fields: The new value of each field, for example `{"width": 640}`.
+    """
+
+    sample_id: UUID
+    fields: dict[str, Any] = pydantic.Field(min_length=1)
+
+
+class SampleFieldsUpdateRequest(BaseModel):
+    """The new field values of samples of one sample type.
+
+    Attributes:
+        sample_type: The type of the samples.
+        samples: The new field values of each sample.
+    """
+
+    sample_type: SampleType
+    samples: list[SampleFieldsUpdate] = pydantic.Field(max_length=MAX_SAMPLE_IDS_PER_REQUEST)
 
 
 class SampleRecord(BaseModel):
@@ -259,18 +303,6 @@ class McapSampleRecord(SampleRecord):
     keyframe_log_time_ns: int | None = None
 
 
-class SamplePage(BaseModel):
-    """One page of a sample query.
-
-    Attributes:
-        samples: The samples of the page.
-        next_cursor: The cursor of the next page. None on the last page.
-    """
-
-    samples: list[ImageSampleRecord]
-    next_cursor: str | None = None
-
-
 AnySampleRecord: TypeAlias = (
     ImageSampleRecord
     | VideoSampleRecord
@@ -284,6 +316,20 @@ RecordSampleType: TypeAlias = Literal[
     SampleType.IMAGE, SampleType.VIDEO, SampleType.VIDEO_FRAME, SampleType.GROUP, SampleType.MCAP
 ]
 """A sample type that has records."""
+
+
+class SamplePage(BaseModel):
+    """One page of a sample query.
+
+    Attributes:
+        sample_type: The sample type of the collection. It gives the record class of `samples`.
+        samples: The samples of the page.
+        next_cursor: The cursor of the next page. None on the last page.
+    """
+
+    sample_type: RecordSampleType
+    samples: list[AnySampleRecord]
+    next_cursor: str | None = None
 
 
 class SampleBatchGetRequest(BaseModel):
@@ -310,3 +356,17 @@ class SampleBatchGetResponse(BaseModel):
     """
 
     samples: list[AnySampleRecord]
+
+
+class GroupComponentResponse(BaseModel):
+    """The component of a group sample for one key.
+
+    Attributes:
+        sample_type: The sample type of the component. It gives the record class of `sample`.
+            It can be a type without records if `sample` is None.
+        sample: The component sample, without included data. None if the group has no sample
+            for the key.
+    """
+
+    sample_type: SampleType
+    sample: AnySampleRecord | None
