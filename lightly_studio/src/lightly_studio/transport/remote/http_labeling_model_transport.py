@@ -24,8 +24,12 @@ class HttpLabelingModelTransport:
         The Studio backend connects to the server, not this process.
 
         Raises:
-            RemoteLabelingModelError: If the backend cannot reach or use the server, or its
-                model ID is too long. Nothing is saved then.
+            RemoteLabelingModelError: If the backend rejects the request with status 400 or
+                422, for example for a server that it cannot reach or use, or a model ID that
+                is too long. Nothing is saved then.
+            httpx.HTTPStatusError: For another error status, for example 404 for a dataset
+                that does not exist.
+            NotImplementedError: If the backend does not have the route.
         """
         request = LabelingModelRegisterRemoteRequest(url=url, api_key=api_key)
         try:
@@ -35,5 +39,5 @@ class HttpLabelingModelTransport:
                 body=request.model_dump(mode="json"),
             )
         except ValueError as error:
-            # The backend rejects an unusable server with status 400.
+            # The backend gives status 400 or 422 for each rejected request.
             raise RemoteLabelingModelError(str(error)) from error

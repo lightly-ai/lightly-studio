@@ -3,9 +3,6 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import pytest
-from fastapi.testclient import TestClient
-from lightly_studio_serve import server
-from lightly_studio_serve.labeling import LabelingModel
 from pytest_mock import MockerFixture
 
 import lightly_studio as ls
@@ -15,8 +12,8 @@ from lightly_studio.assisted_labeling.labeling_model_registry import LabelingMod
 from lightly_studio.assisted_labeling.remote_labeling_model_runner import RemoteLabelingModelError
 from lightly_studio.core.image.image_dataset import ImageDataset
 from lightly_studio.database import db_manager
-from lightly_studio.embed.remote import connection
 from lightly_studio.resolvers import labeling_model_resolver
+from tests.assisted_labeling import helpers
 from tests.assisted_labeling.helpers import StubLabelingModel
 
 URL = "https://labeling.test"
@@ -39,7 +36,9 @@ def test_register_remote_labeling_model(
 ) -> None:
     session = db_manager.persistent_session()
     dataset = ImageDataset.create(name="test_dataset")
-    _serve(mocker=mocker, model=StubLabelingModel(model_id="car-detector"), api_key="secret")
+    helpers.serve_labeling_model(
+        mocker=mocker, model=StubLabelingModel(model_id="car-detector"), api_key="secret"
+    )
     track = mocker.patch.object(tracking, "track")
     connect_transport()
 
@@ -57,7 +56,9 @@ def test_register_remote_labeling_model(
 @pytest.mark.usefixtures("patch_collection")
 def test_register_remote_labeling_model__again_updates(mocker: MockerFixture) -> None:
     dataset = ImageDataset.create(name="test_dataset")
-    _serve(mocker=mocker, model=StubLabelingModel(model_id="car-detector"), api_key=None)
+    helpers.serve_labeling_model(
+        mocker=mocker, model=StubLabelingModel(model_id="car-detector"), api_key=None
+    )
 
     ls.register_remote_labeling_model(dataset=dataset, url=URL)
     ls.register_remote_labeling_model(dataset=dataset, url="https://other.test")
@@ -77,7 +78,9 @@ def test_register_remote_labeling_model__wrong_api_key(
 ) -> None:
     session = db_manager.persistent_session()
     dataset = ImageDataset.create(name="test_dataset")
-    _serve(mocker=mocker, model=StubLabelingModel(model_id="car-detector"), api_key="secret")
+    helpers.serve_labeling_model(
+        mocker=mocker, model=StubLabelingModel(model_id="car-detector"), api_key="secret"
+    )
     track = mocker.patch.object(tracking, "track")
     connect_transport()
 
@@ -96,7 +99,9 @@ def test_register_remote_labeling_model__wrong_api_key(
 @pytest.mark.usefixtures("patch_collection")
 def test_register_remote_labeling_model__model_id_at_limit(mocker: MockerFixture) -> None:
     dataset = ImageDataset.create(name="test_dataset")
-    _serve(mocker=mocker, model=StubLabelingModel(model_id="m" * 200), api_key=None)
+    helpers.serve_labeling_model(
+        mocker=mocker, model=StubLabelingModel(model_id="m" * 200), api_key=None
+    )
 
     ls.register_remote_labeling_model(dataset=dataset, url=URL)
 
@@ -109,7 +114,9 @@ def test_register_remote_labeling_model__model_id_at_limit(mocker: MockerFixture
 @pytest.mark.usefixtures("patch_collection")
 def test_register_remote_labeling_model__model_id_too_long(mocker: MockerFixture) -> None:
     dataset = ImageDataset.create(name="test_dataset")
-    _serve(mocker=mocker, model=StubLabelingModel(model_id="m" * 201), api_key=None)
+    helpers.serve_labeling_model(
+        mocker=mocker, model=StubLabelingModel(model_id="m" * 201), api_key=None
+    )
     track = mocker.patch.object(tracking, "track")
 
     with pytest.raises(RemoteLabelingModelError, match="201 characters"):
@@ -122,16 +129,3 @@ def test_register_remote_labeling_model__model_id_too_long(mocker: MockerFixture
         == []
     )
     track.assert_not_called()
-
-
-def _serve(mocker: MockerFixture, model: LabelingModel, api_key: str | None) -> None:
-    """Serve ``model`` to every client that ``connection.build_client`` opens."""
-    mocker.patch.object(
-        connection,
-        "build_client",
-        side_effect=lambda url: TestClient(
-            server.create_app(labeling_model=model, api_key=api_key),
-            base_url=url,
-            follow_redirects=False,
-        ),
-    )
