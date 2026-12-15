@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import { usePixelCanvases } from '../mockPixelCanvas';
 import SampleEraserRect from './SampleEraserRect.svelte';
-import { clickPolygonPoint, drawPolygon } from '../MaskPolygonDrawer/mockPolygonClicks';
 
 const {
     mockAnnotationContext,
@@ -86,7 +85,7 @@ const createMaskAnnotation = (): AnnotationView => ({
 });
 
 // Renders a mask with the original pixel and both stroke pixels set.
-const renderWithMask = (brushShape: 'freehand' | 'polygon' = 'freehand') => {
+const renderWithMask = () => {
     mockAnnotationContext.annotationId = 'annotation-1';
     decodeRLEToBinaryMaskMock.mockImplementation(() => {
         const mask = new Uint8Array(MASK_SIZE * MASK_SIZE);
@@ -100,10 +99,6 @@ const renderWithMask = (brushShape: 'freehand' | 'polygon' = 'freehand') => {
         mousePosition: null,
         collectionId: 'collection-1',
         brushSize: 1,
-        brushShape,
-        scale: 1,
-        isPanning: false,
-        sampleId: 'sample-1',
         drawerStrokeColor: 'rgb(0, 0, 255)',
         previewOpacity: 0.3,
         refetch: vi.fn()
@@ -133,10 +128,6 @@ describe('SampleEraserRect', () => {
                 mousePosition: null,
                 collectionId: 'collection-1',
                 brushSize: 10,
-                brushShape: 'freehand' as const,
-                scale: 1,
-                isPanning: false,
-                sampleId: 'sample-1',
                 drawerStrokeColor: 'rgb(0, 0, 255)',
                 previewOpacity: 0.3,
                 refetch: vi.fn()
@@ -155,10 +146,6 @@ describe('SampleEraserRect', () => {
                 mousePosition: { x: 3.7, y: 5.2 },
                 collectionId: 'collection-1',
                 brushSize: 2,
-                brushShape: 'freehand' as const,
-                scale: 1,
-                isPanning: false,
-                sampleId: 'sample-1',
                 drawerStrokeColor: 'rgb(0, 0, 255)',
                 previewOpacity: 0.3,
                 refetch: vi.fn()
@@ -177,10 +164,6 @@ describe('SampleEraserRect', () => {
                 mousePosition: { x: 10.4, y: 19.6 },
                 collectionId: 'collection-1',
                 brushSize: 4,
-                brushShape: 'freehand' as const,
-                scale: 1,
-                isPanning: false,
-                sampleId: 'sample-1',
                 drawerStrokeColor: 'rgb(0, 0, 255)',
                 previewOpacity: 0.3,
                 refetch: vi.fn()
@@ -228,57 +211,15 @@ describe('SampleEraserRect', () => {
         ]).toEqual([1, 0, 0]);
     });
 
-    it('cuts a closed polygon out of the mask', () => {
+    it('does not erase a mask that gets locked during the stroke', async () => {
         usePixelCanvases();
-        const { eraserRect } = renderWithMask('polygon');
+        const { eraserRect } = renderWithMask();
 
-        drawPolygon(eraserRect, [
-            [9, 11],
-            [12, 11],
-            [12, 14],
-            [9, 14]
-        ]);
-
-        expect(finishEraseMock).toHaveBeenCalledTimes(1);
-        const savedMask = finishEraseMock.mock.calls[0][0];
-        expect([
-            savedMask[ORIGINAL_PIXEL],
-            savedMask[pixelIndex(PRESSED_POINT)],
-            savedMask[pixelIndex(MOVED_POINT)]
-        ]).toEqual([1, 0, 1]);
-    });
-
-    it('does not erase a locked mask with a polygon', () => {
-        usePixelCanvases();
-        const { eraserRect } = renderWithMask('polygon');
+        await fireEvent.pointerDown(eraserRect, { pointerId: 1 });
         isAnnotationLockedMock.mockReturnValue(true);
-
-        drawPolygon(eraserRect, [
-            [9, 11],
-            [12, 11],
-            [12, 14],
-            [9, 14]
-        ]);
+        await fireEvent.pointerUp(eraserRect, { pointerId: 1 });
 
         expect(finishEraseMock).not.toHaveBeenCalled();
         expect(isAnnotationLockedMock).toHaveBeenCalledWith('annotation-1');
-    });
-
-    it('does not erase a mask that gets locked during the polygon draft', () => {
-        usePixelCanvases();
-        const { eraserRect } = renderWithMask('polygon');
-        (
-            [
-                [9, 11],
-                [12, 11],
-                [12, 14]
-            ] as const
-        ).forEach((point) => clickPolygonPoint(eraserRect, [...point]));
-        isAnnotationLockedMock.mockReturnValue(true);
-
-        fireEvent.keyDown(window, { key: 'Enter' });
-
-        expect(finishEraseMock).not.toHaveBeenCalled();
-        expect(mockAnnotationContext.isDrawing).toBe(false);
     });
 });

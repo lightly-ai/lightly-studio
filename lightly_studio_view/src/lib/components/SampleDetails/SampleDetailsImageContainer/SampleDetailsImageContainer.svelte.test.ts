@@ -272,7 +272,8 @@ describe('SampleDetailsImageContainer', () => {
             const annotationLabelContext = $state<Record<string, unknown>>({});
             const toolbarContext = $state<SampleDetailsToolbarContext>({
                 status: 'cursor',
-                brush: { mode: 'brush', shape: 'freehand', size: 20 },
+                brush: { mode: 'brush', size: 20 },
+                polygon: { output: 'polygon' },
                 slic: { level: 'medium', status: 'idle' }
             });
             const view = render(SampleDetailsImageContainer, {

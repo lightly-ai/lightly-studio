@@ -7,11 +7,9 @@
     import { isInputElement } from '$lib/utils/isInputElement';
     import Brush from '@lucide/svelte/icons/brush';
     import Eraser from '@lucide/svelte/icons/eraser';
-    import PenLine from '@lucide/svelte/icons/pen-line';
-    import Pentagon from '@lucide/svelte/icons/pentagon';
     import { onDestroy, onMount } from 'svelte';
     import FinishAnnotationButton from '../FinishAnnotationButton/FinishAnnotationButton.svelte';
-    import BrushOptionButton from './BrushOptionButton/BrushOptionButton.svelte';
+    import ToolOptionButton from '../ToolOptionButton/ToolOptionButton.svelte';
     import BrushSizeInput from './BrushSizeInput/BrushSizeInput.svelte';
     import { getWheelStep } from './brushSize';
 
@@ -24,20 +22,14 @@
     const {
         context: sampleDetailsToolbarContext,
         setBrushMode,
-        setBrushShape,
         setBrushSize
     } = useSampleDetailsToolbarContext();
-    const isFreehand = $derived(sampleDetailsToolbarContext.brush.shape === 'freehand');
     const { settingsStore } = useSettings();
     const { updateLastAnnotationBrushDiameter } = useGlobalStorage();
 
     const applyBrushSize = (size: number) => {
         setBrushSize(size);
         updateLastAnnotationBrushDiameter(collectionId, size);
-    };
-
-    const activateBrushMode = (mode: 'brush' | 'eraser') => {
-        setBrushMode(mode);
     };
 
     const { setIsChangingBrushSize } = useAnnotationLabelContext();
@@ -54,10 +46,10 @@
 
         if (key === brushShortcut) {
             event.preventDefault();
-            activateBrushMode('brush');
+            setBrushMode('brush');
         } else if (key === eraserShortcut) {
             event.preventDefault();
-            activateBrushMode('eraser');
+            setBrushMode('eraser');
         }
     };
 
@@ -69,7 +61,6 @@
         if (target?.isContentEditable || isInputElement(target)) return;
         if (!event.altKey) return;
         if (event.deltaY === 0) return;
-        if (!isFreehand) return;
 
         clearTimeout(onWheelTimeout);
         setIsChangingBrushSize(true);
@@ -124,56 +115,31 @@
                 <span class="w-16 text-sm text-muted-foreground"> Mode: </span>
 
                 <div class="flex overflow-hidden rounded-lg border border-border">
-                    <BrushOptionButton
+                    <ToolOptionButton
                         label="Brush mode"
                         title={`Shortcut: ${($settingsStore.key_toolbar_brush || 'r').toUpperCase()}`}
                         isActive={sampleDetailsToolbarContext.brush.mode === 'brush'}
-                        onclick={() => activateBrushMode('brush')}
+                        onclick={() => setBrushMode('brush')}
                     >
                         <Brush class="h-4 w-4" />
-                    </BrushOptionButton>
-                    <BrushOptionButton
+                    </ToolOptionButton>
+                    <ToolOptionButton
                         label="Eraser mode"
                         title={`Shortcut: ${($settingsStore.key_toolbar_eraser || 'x').toUpperCase()}`}
                         isActive={sampleDetailsToolbarContext.brush.mode === 'eraser'}
-                        onclick={() => activateBrushMode('eraser')}
+                        onclick={() => setBrushMode('eraser')}
                     >
                         <Eraser class="h-4 w-4" />
-                    </BrushOptionButton>
+                    </ToolOptionButton>
                 </div>
             </div>
 
-            <div class="flex items-center pb-2 pt-2">
-                <span class="w-16 text-sm text-muted-foreground"> Shape: </span>
-
-                <div class="flex overflow-hidden rounded-lg border border-border">
-                    <BrushOptionButton
-                        label="Freehand shape"
-                        title="Paint with the brush"
-                        isActive={isFreehand}
-                        onclick={() => setBrushShape('freehand')}
-                    >
-                        <PenLine class="h-4 w-4" />
-                    </BrushOptionButton>
-                    <BrushOptionButton
-                        label="Polygon shape"
-                        title="Click to add points or drag to trace. Click the first point or press Enter to close."
-                        isActive={!isFreehand}
-                        onclick={() => setBrushShape('polygon')}
-                    >
-                        <Pentagon class="h-4 w-4" />
-                    </BrushOptionButton>
-                </div>
+            <div class="pb-2 pt-2">
+                <BrushSizeInput
+                    size={sampleDetailsToolbarContext.brush.size}
+                    onChange={applyBrushSize}
+                />
             </div>
-
-            {#if isFreehand}
-                <div class="pb-2">
-                    <BrushSizeInput
-                        size={sampleDetailsToolbarContext.brush.size}
-                        onChange={applyBrushSize}
-                    />
-                </div>
-            {/if}
         </div>
         <div class="px-2 pb-2">
             <FinishAnnotationButton />

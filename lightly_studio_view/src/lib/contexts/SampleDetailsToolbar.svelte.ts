@@ -2,7 +2,10 @@ import { DEFAULT_BRUSH_SIZE } from './brushSize';
 import { getContext, setContext } from 'svelte';
 
 export type BrushMode = 'brush' | 'eraser';
-export type BrushShape = 'freehand' | 'polygon';
+/** How a mask layer takes input: brush strokes, or the polygons of the Polygon tool. */
+export type MaskShape = 'freehand' | 'polygon';
+/** The annotation type that the Polygon tool saves. */
+export type PolygonOutput = 'polygon' | 'mask';
 export type SlicLevel = 'coarse' | 'medium' | 'fine';
 export type SlicStatus = 'idle' | 'computing' | 'ready' | 'error';
 export type AssistedLabelingStatus = 'smart-select' | 'find-instances' | 'label-with-model';
@@ -22,10 +25,11 @@ export type SampleDetailsToolbarContext = {
     panFrom?: ToolbarStatus;
     brush: {
         mode: BrushMode;
-        // Freehand strokes or filled polygons.
-        shape: BrushShape;
         // Diameter in image pixels.
         size: number;
+    };
+    polygon: {
+        output: PolygonOutput;
     };
     slic: {
         level: SlicLevel;
@@ -38,7 +42,8 @@ const CONTEXT_KEY = 'sample-details-toolbar-type';
 export function createSampleDetailsToolbarContext(
     initiaValue: SampleDetailsToolbarContext = {
         status: 'cursor',
-        brush: { mode: 'brush', shape: 'freehand', size: DEFAULT_BRUSH_SIZE },
+        brush: { mode: 'brush', size: DEFAULT_BRUSH_SIZE },
+        polygon: { output: 'polygon' },
         slic: { level: 'medium', status: 'idle' }
     }
 ): SampleDetailsToolbarContext {
@@ -55,8 +60,8 @@ export function createSampleDetailsToolbarContext(
 export function useSampleDetailsToolbarContext(): {
     context: SampleDetailsToolbarContext;
     setBrushMode: (mode: BrushMode) => void;
-    setBrushShape: (shape: BrushShape) => void;
     setBrushSize: (size: number) => void;
+    setPolygonOutput: (output: PolygonOutput) => void;
     setSlicLevel: (level: SlicLevel) => void;
     setSlicStatus: (status: SlicStatus) => void;
     setStatus: (status: ToolbarStatus) => void;
@@ -71,12 +76,12 @@ export function useSampleDetailsToolbarContext(): {
         context.brush.mode = mode;
     }
 
-    function setBrushShape(shape: BrushShape) {
-        context.brush.shape = shape;
-    }
-
     function setBrushSize(size: number) {
         context.brush.size = size;
+    }
+
+    function setPolygonOutput(output: PolygonOutput) {
+        context.polygon.output = output;
     }
 
     function setSlicLevel(level: SlicLevel) {
@@ -94,8 +99,8 @@ export function useSampleDetailsToolbarContext(): {
     return {
         context,
         setBrushMode,
-        setBrushShape,
         setBrushSize,
+        setPolygonOutput,
         setSlicLevel,
         setSlicStatus,
         setStatus
@@ -106,5 +111,6 @@ export const isAssistedLabelingStatus = (status: ToolbarStatus): status is Assis
     status === 'smart-select' || status === 'find-instances' || status === 'label-with-model';
 
 /** The tool in use: a Space pan keeps the tool it interrupts. */
-export const getActiveTool = (context: SampleDetailsToolbarContext): ToolbarStatus | undefined =>
-    context.status === 'drag' ? context.panFrom : context.status;
+export const getActiveTool = (
+    context: Pick<SampleDetailsToolbarContext, 'status' | 'panFrom'>
+): ToolbarStatus | undefined => (context.status === 'drag' ? context.panFrom : context.status);

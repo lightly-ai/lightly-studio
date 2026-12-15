@@ -11,7 +11,7 @@ const toRows = (mask: Uint8Array): string[] =>
     );
 
 const fill = (vertices: PolygonPoint[], mask = new Uint8Array(WIDTH * HEIGHT)) =>
-    toRows(applyPolygonToMask({ mask, vertices, width: WIDTH, height: HEIGHT, value: 1 }));
+    toRows(applyPolygonToMask({ mask, vertices, width: WIDTH, height: HEIGHT }));
 
 describe('applyPolygonToMask', () => {
     it('fills the pixels of a rectangle on pixel borders', () => {
@@ -59,8 +59,9 @@ describe('applyPolygonToMask', () => {
         ).toEqual(['111000', '111000', '000000', '000000']);
     });
 
-    it('cuts the polygon out with value 0 and keeps the input mask', () => {
-        const mask = new Uint8Array(WIDTH * HEIGHT).fill(1);
+    it('adds the polygon to the set pixels and keeps the input mask', () => {
+        const mask = new Uint8Array(WIDTH * HEIGHT);
+        mask[0] = 1;
 
         const result = applyPolygonToMask({
             mask,
@@ -71,11 +72,10 @@ describe('applyPolygonToMask', () => {
                 [2, 4]
             ],
             width: WIDTH,
-            height: HEIGHT,
-            value: 0
+            height: HEIGHT
         });
 
-        expect(toRows(result)).toEqual(['110011', '110011', '110011', '110011']);
-        expect(mask.every((pixel) => pixel === 1)).toBe(true);
+        expect(toRows(result)).toEqual(['101100', '001100', '001100', '001100']);
+        expect(mask.reduce((sum, pixel) => sum + pixel, 0)).toBe(1);
     });
 });

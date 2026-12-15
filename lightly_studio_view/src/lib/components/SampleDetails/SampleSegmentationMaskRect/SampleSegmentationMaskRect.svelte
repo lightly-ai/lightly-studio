@@ -1,7 +1,11 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
     import { toast } from 'svelte-sonner';
-    import type { AnnotationUpdateInput, AnnotationView } from '$lib/api/lightly_studio_local';
+    import {
+        AnnotationType,
+        type AnnotationUpdateInput,
+        type AnnotationView
+    } from '$lib/api/lightly_studio_local';
     import {
         decodeRLEToBinaryMask,
         getImageCoordsFromMouse
@@ -23,7 +27,7 @@
     import { page } from '$app/state';
     import { usePostHog } from '$lib/hooks';
     import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
-    import type { BrushShape } from '$lib/contexts/SampleDetailsToolbar.svelte';
+    import type { MaskShape } from '$lib/contexts/SampleDetailsToolbar.svelte';
     import type { PolygonPoint } from '$lib/utils';
     import { applyPolygonToMask, MaskPolygonDrawer } from '../MaskPolygonDrawer';
     import type { PendingChange } from '../pendingChange';
@@ -41,7 +45,7 @@
         sampleId: string;
         collectionId: string;
         brushSize: number;
-        brushShape: BrushShape;
+        shape: MaskShape;
         /** The zoom, for the screen distances of the polygon drawer. */
         scale: number;
         isPanning: boolean;
@@ -59,7 +63,7 @@
         sampleId,
         collectionId,
         brushSize,
-        brushShape,
+        shape,
         scale,
         isPanning,
         drawerStrokeColor,
@@ -260,8 +264,8 @@
         if (drawStartFired) return;
         trackEvent('annotation_draw_started', {
             collection_id: collectionId,
-            tool: 'brush',
-            shape: brushShape,
+            tool: shape === 'polygon' ? 'polygon' : 'brush',
+            annotation_type: AnnotationType.SEGMENTATION_MASK,
             parent_sample_type: page.params.collection_type
         });
         drawStartFired = true;
@@ -361,14 +365,13 @@
                 mask,
                 vertices,
                 width: sample.width,
-                height: sample.height,
-                value: 1
+                height: sample.height
             })
         );
     };
 </script>
 
-{#if brushShape === 'polygon'}
+{#if shape === 'polygon'}
     <MaskPolygonDrawer
         bind:interactionRect
         {sample}
@@ -420,7 +423,7 @@
         style="width: 100%; height: 100%;"
     ></canvas>
 </foreignObject>
-{#if brushShape === 'freehand'}
+{#if shape === 'freehand'}
     <SampleAnnotationRect
         bind:interactionRect
         {sample}

@@ -7,15 +7,13 @@ interface ApplyPolygonToMaskParams {
     vertices: PolygonPoint[];
     width: number;
     height: number;
-    /** 1 adds the polygon to the mask, 0 cuts it out. */
-    value: 0 | 1;
 }
 
 // Pixels are sampled at their centers, as the brush footprint does.
 const PIXEL_CENTER_OFFSET = 0.5;
 
 /**
- * Returns a copy of the mask with each pixel whose center is inside the polygon set to `value`.
+ * Returns a copy of the mask with each pixel whose center is inside the polygon set to 1.
  * Uses the even-odd rule, so a self-intersecting polygon leaves holes where it crosses itself.
  * The fill has no antialiasing, so the mask edge is the same as the polygon edge.
  */
@@ -23,8 +21,7 @@ export const applyPolygonToMask = ({
     mask,
     vertices,
     width,
-    height,
-    value
+    height
 }: ApplyPolygonToMaskParams): Uint8Array => {
     const result = new Uint8Array(mask);
     const ys = vertices.map(([, y]) => y);
@@ -36,7 +33,7 @@ export const applyPolygonToMask = ({
         for (let i = 0; i + 1 < crossings.length; i += 2) {
             const start = Math.max(0, Math.ceil(crossings[i] - PIXEL_CENTER_OFFSET));
             const end = Math.min(width, Math.ceil(crossings[i + 1] - PIXEL_CENTER_OFFSET));
-            result.fill(value, row * width + start, row * width + Math.max(start, end));
+            result.fill(1, row * width + start, row * width + Math.max(start, end));
         }
     }
     return result;

@@ -8,8 +8,8 @@ test('the mask preview lets subsequent polygon clicks and drags reach the image'
     await samplesPage.doubleClickFirstSample();
     await sampleDetailsPage.pageIsReady();
     await sampleDetailsPage.clickEditButton();
-    await page.getByRole('button', { name: 'Mask brush' }).click();
-    await page.getByRole('button', { name: 'Polygon shape' }).click();
+    await page.getByRole('button', { name: 'Polygon tool' }).click();
+    await page.getByRole('button', { name: 'Save as mask' }).click();
 
     const area = page.locator('rect[role="button"][style*="cursor: crosshair"]').first();
     const vertices = page.getByTestId('polygon-draft-vertex');

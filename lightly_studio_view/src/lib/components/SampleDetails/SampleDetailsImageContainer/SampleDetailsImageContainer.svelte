@@ -33,11 +33,12 @@
         PolygonDrawLayer,
         usePolygonDraft
     } from '$lib/components/SampleDetails/PolygonDrawLayer';
-    import { isPolygonAnnotation } from '$lib/services/types';
     import { throttle } from 'lodash-es';
     import BrushToolPopUp from '../BrushToolPopUp/BrushToolPopUp.svelte';
     import SlicToolPopUp from '../SlicToolPopUp/SlicToolPopUp.svelte';
     import SampleDetailsToolbar from '../SampleDetailsToolbar/SampleDetailsToolbar.svelte';
+    import { getAllowedPolygonOutputs } from '../SampleDetailsToolbar/polygonOutput';
+    import PolygonToolPopUp from '../PolygonToolPopUp/PolygonToolPopUp.svelte';
     import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
     import {
         getActiveTool,
@@ -55,7 +56,7 @@
         getAnnotationHighlight,
         getDrawerLabel,
         getEditablePolygon,
-        getMaskBrushLayer,
+        getMaskLayer,
         isPanEnabled,
         reuseUnchangedAnnotations
     } from './SampleDetailsImageContainer.helpers';
@@ -257,12 +258,10 @@
             editablePolygonId: editablePolygon?.sample_id
         })
     );
-    const isPolygonSelected = $derived(
-        sample.annotations.some(
-            (annotation) =>
-                annotation.sample_id === annotationLabelContext.annotationId &&
-                isPolygonAnnotation(annotation)
-        )
+    const selectedAnnotationType = $derived(
+        sample.annotations.find(
+            (annotation) => annotation.sample_id === annotationLabelContext.annotationId
+        )?.annotation_type
     );
     const isPolygonEditInteractive = $derived(
         !$polygonDraft && !addPartTargetId && sampleDetailsToolbarContext.status !== 'drag'
@@ -282,6 +281,7 @@
     );
     const isPolygonToolActive = $derived(
         getActiveTool(sampleDetailsToolbarContext) === 'polygon' &&
+            sampleDetailsToolbarContext.polygon.output === 'polygon' &&
             !annotationLabelContext.isOnAnnotationDetailsView
     );
     // 'auto', because the edit layer sets the fill opacity of each part.
@@ -361,8 +361,8 @@
             sampleDetailsToolbarContext.status === 'brush'
         );
     });
-    const maskBrushLayer = $derived(
-        getMaskBrushLayer({
+    const maskLayer = $derived(
+        getMaskLayer({
             toolbar: sampleDetailsToolbarContext,
             isSegmentation: isSegmentationType(annotationTypeInCurrentView),
             isEraser
@@ -385,6 +385,12 @@
 
         return true;
     });
+    const allowedPolygonOutputs = $derived(
+        getAllowedPolygonOutputs({
+            isOnAnnotationDetailsView: annotationLabelContext.isOnAnnotationDetailsView ?? false,
+            canSegment: shouldShowSegmentationToolInToolbar
+        })
+    );
 </script>
 
 <svelte:window onkeydowncapture={handlePolygonKeyDown} />
@@ -411,13 +417,16 @@
                 {collectionId}
                 showSegmentationTool={shouldShowSegmentationToolInToolbar}
                 isPending={$isPending}
-                {isPolygonSelected}
+                {selectedAnnotationType}
             />
         {/if}
     {/snippet}
     {#snippet zoomPanelContent()}
         {#if shouldShowBrushToolPopup}
             <BrushToolPopUp {collectionId} />
+        {/if}
+        {#if $isEditingMode && sampleDetailsToolbarContext.status === 'polygon'}
+            <PolygonToolPopUp allowedOutputs={allowedPolygonOutputs} />
         {/if}
         {#if shouldShowSlicToolPopup}
             <SlicToolPopUp isPending={$isPending} />
@@ -516,15 +525,11 @@
             {/if}
         </g>
         {#if $isEditingMode}
-            {#if maskBrushLayer === 'eraser'}
+            {#if maskLayer?.mode === 'eraser'}
                 <SampleEraserRect
                     bind:interactionRect
-                    {sampleId}
                     {collectionId}
                     {brushSize}
-                    brushShape={sampleDetailsToolbarContext.brush.shape}
-                    {scale}
-                    isPanning={sampleDetailsToolbarContext.status === 'drag'}
                     {refetch}
                     {sample}
                     {mousePosition}
@@ -532,14 +537,14 @@
                     previewOpacity={previewMaskOpacity}
                     onFinishErasePendingChange={handlePendingChange}
                 />
-            {:else if maskBrushLayer === 'brush'}
+            {:else if maskLayer?.mode === 'brush'}
                 <SampleSegmentationMaskRect
                     bind:interactionRect
                     {mousePosition}
                     {sampleId}
                     {collectionId}
                     {brushSize}
-                    brushShape={sampleDetailsToolbarContext.brush.shape}
+                    shape={maskLayer.shape}
                     {scale}
                     isPanning={sampleDetailsToolbarContext.status === 'drag'}
                     {refetch}

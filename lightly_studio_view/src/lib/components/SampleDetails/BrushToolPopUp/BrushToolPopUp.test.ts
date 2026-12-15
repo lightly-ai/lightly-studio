@@ -2,12 +2,11 @@ import { render, fireEvent, getByLabelText, queryByLabelText } from '@testing-li
 import { writable } from 'svelte/store';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import BrushTool from './BrushToolPopUp.svelte';
-import type { BrushMode, BrushShape } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import type { BrushMode } from '$lib/contexts/SampleDetailsToolbar.svelte';
 
 let mockContext: {
     brush: {
         mode: BrushMode;
-        shape: BrushShape;
         size: number;
     };
 };
@@ -50,9 +49,6 @@ vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', async (importOriginal) => {
             setBrushMode: (value: BrushMode) => {
                 mockContext.brush.mode = value;
             },
-            setBrushShape: (value: BrushShape) => {
-                mockContext.brush.shape = value;
-            },
             setBrushSize: (value: number) => {
                 mockContext.brush.size = value;
             }
@@ -82,7 +78,6 @@ describe('BrushTool component', () => {
         mockContext = {
             brush: {
                 mode: 'brush',
-                shape: 'freehand',
                 size: 10
             }
         };
@@ -112,25 +107,6 @@ describe('BrushTool component', () => {
         await fireEvent.click(brushButton);
 
         expect(mockContext.brush.mode).toBe('brush');
-    });
-
-    it('switches to the polygon shape when the polygon button is clicked', async () => {
-        const { getByLabelText } = render(BrushTool, { props: defaultProps });
-
-        await fireEvent.click(getByLabelText('Polygon shape'));
-
-        expect(mockContext.brush.shape).toBe('polygon');
-    });
-
-    it('hides the brush size and ignores Alt scrolling in the polygon shape', async () => {
-        mockContext.brush.shape = 'polygon';
-        const { queryByRole, getByLabelText } = render(BrushTool, { props: defaultProps });
-
-        await fireEvent.wheel(window, { deltaY: -100, altKey: true });
-
-        expect(queryByRole('slider')).not.toBeInTheDocument();
-        expect(getByLabelText('Polygon shape')).toHaveAttribute('aria-pressed', 'true');
-        expect(mockContext.brush.size).toBe(10);
     });
 
     it('updates and saves brush size when slider changes', async () => {

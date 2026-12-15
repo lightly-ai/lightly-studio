@@ -6,6 +6,7 @@ import type { useSegmentationMaskBrush } from '$lib/hooks/useSegmentationMaskBru
 import SampleSegmentationMaskRect from './SampleSegmentationMaskRect/SampleSegmentationMaskRect.svelte';
 import { usePixelCanvases } from './mockPixelCanvas';
 import { clickPolygonPoint, drawPolygon } from './MaskPolygonDrawer/mockPolygonClicks';
+import type { MaskShape } from '$lib/contexts/SampleDetailsToolbar.svelte';
 
 type FinishBrush = ReturnType<typeof useSegmentationMaskBrush>['finishBrush'];
 
@@ -140,7 +141,7 @@ vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
 const baseProps = {
     collectionId: 'collection-1',
     brushSize: 10,
-    brushShape: 'freehand' as const,
+    shape: 'freehand' as const,
     scale: 1,
     isPanning: false,
     drawerStrokeColor: 'rgb(0, 0, 255)',
@@ -240,7 +241,7 @@ const createMaskAnnotation = (): AnnotationView => ({
     }
 });
 
-const renderWithMask = (brushShape: 'freehand' | 'polygon' = 'freehand') => {
+const renderWithMask = (shape: MaskShape = 'freehand') => {
     mockAnnotationContext.annotationId = 'annotation-1';
     decodeRLEToBinaryMaskMock.mockImplementation(() => {
         const mask = new Uint8Array(MASK_SIZE * MASK_SIZE);
@@ -250,7 +251,7 @@ const renderWithMask = (brushShape: 'freehand' | 'polygon' = 'freehand') => {
     const props = {
         ...baseProps,
         brushSize: 1,
-        brushShape,
+        shape,
         sampleId: 'sample-1',
         sample: { width: MASK_SIZE, height: MASK_SIZE, annotations: [createMaskAnnotation()] }
     };
@@ -679,7 +680,7 @@ describe('SampleSegmentationMaskRect', () => {
         expect([mask[ORIGINAL_PIXEL], mask[insidePixel], mask[outsidePixel]]).toEqual([1, 1, 0]);
         expect(trackEventMock).toHaveBeenCalledWith(
             'annotation_draw_started',
-            expect.objectContaining({ tool: 'brush', shape: 'polygon' })
+            expect.objectContaining({ tool: 'polygon', annotation_type: 'segmentation_mask' })
         );
     });
 
@@ -752,7 +753,7 @@ describe('SampleSegmentationMaskRect', () => {
         const { container } = render(SampleSegmentationMaskRect, {
             props: {
                 ...baseProps,
-                brushShape: 'polygon',
+                shape: 'polygon',
                 sampleId: 'sample-1',
                 sample: { width: MASK_SIZE, height: MASK_SIZE, annotations: [] }
             }
