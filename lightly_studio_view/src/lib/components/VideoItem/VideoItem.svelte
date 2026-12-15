@@ -44,25 +44,31 @@
     // Start it with the initial frame
     let frames = $state<FrameView[]>(untrack(() => (video.frame == null ? [] : [video.frame])));
 
+    const videoSrc = $derived(`${PUBLIC_VIDEOS_MEDIA_URL}/${video.sample_id}`);
+
     async function handleMouseEnter() {
         isHovering = true;
         hoverTimer = setTimeout(async () => {
-            if (showAnnotations) await loadFrames();
-
-            if (videoEl) {
-                if (!videoEl.getAttribute('src')) {
-                    videoEl.src = `${PUBLIC_VIDEOS_MEDIA_URL}/${video.sample_id}`;
-                }
-
-                if (videoEl.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-                    videoEl.load();
-                    await new Promise((res) =>
-                        videoEl?.addEventListener('loadeddata', res, { once: true })
-                    );
-                }
-                if (isHovering) videoEl.play();
-            }
+            // Start both requests together: the video does not wait for the frames round trip.
+            const framesLoaded = showAnnotations ? loadFrames() : Promise.resolve();
+            await Promise.all([framesLoaded, playVideoWhenLoaded()]);
         }, HOVER_DELAY);
+    }
+
+    async function playVideoWhenLoaded() {
+        if (!videoEl) return;
+        // `handleMouseLeave` removes the source to free the connection.
+        if (!videoEl.getAttribute('src')) {
+            videoEl.src = videoSrc;
+        }
+
+        if (videoEl.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+            videoEl.load();
+            await new Promise((res) =>
+                videoEl?.addEventListener('loadeddata', res, { once: true })
+            );
+        }
+        if (isHovering) videoEl?.play();
     }
 
     function handleMouseLeave() {
@@ -151,6 +157,7 @@
     <Video
         bind:videoEl
         {video}
+        src={videoSrc}
         {frames}
         update={onUpdate}
         muted={true}

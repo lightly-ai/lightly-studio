@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: After `ls.connect()`, load existing MCAP datasets with `McapDataset.load` and `McapDataset.load_or_create`.
 - Python SDK: After `ls.connect()`, iterate over the group samples of a group or MCAP dataset, and filter them by tag.
 - Python SDK: After `ls.connect()`, read the metadata of each sample with `sample.metadata`.
+- Python SDK: After `ls.connect()`, add ActivityNet annotations to existing videos with `add_annotations_from_activitynet`.
+- Python SDK: After `ls.connect()`, add annotations to existing images from labelformat, COCO, YOLO and Pascal VOC files. Pass `embed_annotations=False`, except for Pascal VOC.
 - Python SDK: After `ls.connect()`, add images, videos, and MCAP recordings to a dataset. The files must be in a cloud bucket or on a path that the server can read.
 
 - Press Delete or Backspace on the annotation details page to delete the annotation in Edit mode. A confirmation opens first.
@@ -42,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Video previews in the grid start to play sooner when you hover over them, and a grid of paused videos uses less CPU.
 - Python SDK: Indexing MCAP recordings skips a recording when a file with the same name is already in the dataset, even under another path.
 - Videos in cloud storage start to play sooner, and the GUI stays responsive while they play.
 - The sampling menu now tells you when example tags or annotation sources are loading or could not load.

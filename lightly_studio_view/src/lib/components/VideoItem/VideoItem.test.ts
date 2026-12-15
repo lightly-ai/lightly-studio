@@ -16,6 +16,7 @@ vi.mock('../VideoFrameAnnotationItem/VideoFrameAnnotationItem.svelte', async () 
 vi.mock('$lib/components/SampleClassificationPills/SampleClassificationPills.svelte', async () => ({
     default: (await import('./Empty.mock.svelte')).default
 }));
+vi.mock('$env/static/public', () => ({ PUBLIC_VIDEOS_MEDIA_URL: '/videos/media' }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/state', () => ({ page: { params: {} } }));
 
@@ -60,6 +61,7 @@ describe('VideoItem', () => {
         beforeEach(() => {
             vi.useFakeTimers();
             vi.mocked(getAllFrames).mockReset();
+            vi.mocked(HTMLMediaElement.prototype.load).mockClear();
         });
 
         afterEach(() => {
@@ -105,6 +107,17 @@ describe('VideoItem', () => {
             await hoverVideo();
 
             expect(getAllFrames).toHaveBeenCalledTimes(1);
+        });
+
+        it('starts the video load before the frame request finishes', async () => {
+            vi.mocked(getAllFrames).mockReturnValueOnce(new Promise<never>(() => {}));
+            render(VideoItem, { props: { video: videoWithFrame, size: 100 } });
+
+            await hoverVideo();
+
+            expect(getAllFrames).toHaveBeenCalledTimes(1);
+            expect(HTMLMediaElement.prototype.load).toHaveBeenCalledTimes(1);
+            expect(screen.getByTestId('video')).toHaveAttribute('src', '/videos/media/video-1');
         });
 
         it('does not load frames for a video without a first frame', async () => {
