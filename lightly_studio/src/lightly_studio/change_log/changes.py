@@ -20,20 +20,21 @@ _is_block_active: ContextVar[bool] = ContextVar("record_annotation_changes_activ
 def record_annotation_changes(
     session: Session,
     action_type: AnnotationAction,
-    annotation_ids: Collection[UUID] = (),
+    annotation_ids: Collection[UUID],
 ) -> Iterator[CreatedAnnotations]:
     """Reports the changes that the block makes to annotations as one action of a user.
 
     The block adds the IDs of the annotations that it creates to the yielded
     `CreatedAnnotations`. The recorder adds the change to the session after the block, so commit
     right after the block. If the block commits itself, the change is in the next commit. If the
-    block raises, nothing is reported. Blocks cannot be nested, because the outer block would
-    report the changes of the inner block again.
+    block raises, nothing is reported. One action of a user is one block, so blocks cannot be
+    nested.
 
     Args:
         session: The session of the write.
         action_type: The kind of action.
-        annotation_ids: The annotations that the block may update or delete, in no order.
+        annotation_ids: The annotations that the block may update or delete, in no order. Empty
+            if the block only creates annotations. The recorder reads them before the block.
 
     Raises:
         RuntimeError: If no entry point set the action context, or if another block is active.

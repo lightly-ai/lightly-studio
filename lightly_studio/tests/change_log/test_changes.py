@@ -39,13 +39,20 @@ def test_record_annotation_changes__block_raises(
 
     def fail_in_block() -> None:
         with changes.record_annotation_changes(
-            session=session, action_type=AnnotationAction.DELETE
+            session=session, action_type=AnnotationAction.DELETE, annotation_ids=[_UPDATED_ID]
         ):
             raise ValueError("write failed")
 
     with pytest.raises(ValueError, match="write failed"):
         fail_in_block()
     assert list_recorder.blocks == []
+
+    # The failed block is closed, so the next one works.
+    with changes.record_annotation_changes(
+        session=session, action_type=AnnotationAction.DELETE, annotation_ids=[_UPDATED_ID]
+    ):
+        pass
+    assert len(list_recorder.blocks) == 1
 
 
 @pytest.mark.usefixtures("list_recorder")
@@ -54,8 +61,12 @@ def test_record_annotation_changes__nested_blocks_raise(mocker: MockerFixture) -
 
     def nest_blocks() -> None:
         with (
-            changes.record_annotation_changes(session=session, action_type=AnnotationAction.CREATE),
-            changes.record_annotation_changes(session=session, action_type=AnnotationAction.CREATE),
+            changes.record_annotation_changes(
+                session=session, action_type=AnnotationAction.CREATE, annotation_ids=[]
+            ),
+            changes.record_annotation_changes(
+                session=session, action_type=AnnotationAction.CREATE, annotation_ids=[]
+            ),
         ):
             pass
 
@@ -70,7 +81,7 @@ def test_record_annotation_changes__blocks_one_after_another(
 
     for _ in range(2):
         with changes.record_annotation_changes(
-            session=session, action_type=AnnotationAction.CREATE
+            session=session, action_type=AnnotationAction.CREATE, annotation_ids=[]
         ):
             pass
 
@@ -82,7 +93,7 @@ def test_record_annotation_changes__raises_without_context(mocker: MockerFixture
 
     def enter_block() -> None:
         with changes.record_annotation_changes(
-            session=session, action_type=AnnotationAction.CREATE
+            session=session, action_type=AnnotationAction.CREATE, annotation_ids=[]
         ):
             pass
 
