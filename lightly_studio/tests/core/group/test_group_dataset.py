@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from pathlib import Path
 from uuid import UUID
 
@@ -5,6 +6,7 @@ import pytest
 from PIL import Image as PILImage
 from sqlmodel import Session
 
+from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
 from lightly_studio.core.group.group_dataset import GroupDataset
 from lightly_studio.core.group.group_sample import GroupSample
 from lightly_studio.core.image.create_image import CreateImage
@@ -243,3 +245,49 @@ class TestGroupDataset:
         assert len(samples) == 1
         assert samples[0].tags == {"reviewed"}
         assert samples[0].metadata["weather"] == "rain"
+
+    @pytest.mark.usefixtures("patch_collection")
+    @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+    def test_iter__transport(
+        self,
+        connect_transport: Callable[[], None],
+        tmp_path: Path,
+    ) -> None:
+        group_ds = GroupDataset.create(components=[("img", SampleType.IMAGE)], name="groups")
+        for file_name in ["image1.jpg", "image2.jpg", "image3.jpg"]:
+            PILImage.new(mode="RGB", size=(10, 10)).save(str(tmp_path / file_name))
+            group_sample = group_ds.add_group_sample(
+                components={"img": CreateImage(path=str(tmp_path / file_name))}
+            )
+        group_sample.add_tag(name="reviewed")
+        connect_transport()
+        group_ds = GroupDataset.load(name="groups")
+
+        file_names = []
+        for sample in group_ds:
+            image = sample["img"]
+            assert isinstance(image, ImageSample)
+            file_names.append(image.file_name)
+        reviewed = list(group_ds.match(ImageSampleField.tags.contains("reviewed")))
+
+        # The groups are in order of creation.
+        assert file_names == ["image1.jpg", "image2.jpg", "image3.jpg"]
+        assert len(list(group_ds[1:3])) == 2
+        assert [sample.sample_id for sample in reviewed] == [group_sample.sample_id]
+        assert reviewed[0].tags == {"reviewed"}
+
+    @pytest.mark.usefixtures("patch_collection")
+    @pytest.mark.parametrize("connect_transport", ["local"], indirect=True)
+    def test_query_sampling__transport(self, connect_transport: Callable[[], None]) -> None:
+        group_ds = GroupDataset.create(components=[("img", SampleType.IMAGE)], name="groups")
+        for weight in [0.0, 1.0]:
+            group_sample = group_ds.add_group_sample(components={})
+            group_sample.metadata["weight"] = weight
+        connect_transport()
+
+        group_ds.query().sampling().metadata_weighting(
+            n_samples_to_select=1, sampling_result_tag_name="selected", metadata_key="weight"
+        )
+
+        selected = [sample.sample_id for sample in group_ds if "selected" in sample.tags]
+        assert selected == [group_sample.sample_id]
