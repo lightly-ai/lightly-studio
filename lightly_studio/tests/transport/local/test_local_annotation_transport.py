@@ -219,6 +219,29 @@ class TestLocalAnnotationTransport:
         transport.delete(annotation_ids=[annotation.sample_id])
         assert transport.get_by_sample_ids(sample_ids=[image.sample_id]) == []
 
+    def test_delete_annotation_source(self) -> None:
+        session = db_manager.persistent_session()
+        collection_id = create_collection(session=session).collection_id
+        image = create_image(session=session, collection_id=collection_id)
+        label = create_annotation_label(session=session, root_collection_id=collection_id)
+        annotation = create_annotation(
+            session=session,
+            collection_id=collection_id,
+            sample_id=image.sample_id,
+            annotation_label_id=label.annotation_label_id,
+            annotation_collection_name="predictions",
+        )
+        source_id = annotation.annotation_collection_id
+        transport: AnnotationTransport = LocalAnnotationTransport()
+
+        deleted_count = transport.delete_annotation_source(
+            dataset_collection_id=collection_id, annotation_source_id=source_id
+        )
+
+        assert deleted_count == 1
+        assert transport.get_by_sample_ids(sample_ids=[image.sample_id]) == []
+        assert collection_resolver.get_by_id(session=session, collection_id=source_id) is None
+
     def test_delete_empty_object_tracks(self) -> None:
         session = db_manager.persistent_session()
         dataset_id = create_collection(session=session).dataset_id

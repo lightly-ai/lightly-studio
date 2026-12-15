@@ -4,6 +4,7 @@
     import SampleAnnotationRect from '$lib/components/SampleDetails/SampleAnnotationRect/SampleAnnotationRect.svelte';
     import AnnotationPreview from '$lib/components/SampleDetails/AnnotationPreview/AnnotationPreview.svelte';
     import NormalizedBoxRect from '$lib/components/SampleDetails/NormalizedBoxRect/NormalizedBoxRect.svelte';
+    import ExampleBoxTag from './ExampleBoxTag/ExampleBoxTag.svelte';
     import { useDragBox } from '$lib/components/SampleDetails/useDragBox/useDragBox.svelte';
     import { PreviewDeleteButton } from '$lib/components/SampleDetails/PreviewDeleteButton';
     import type { useFindInstances } from './useFindInstances.svelte';
@@ -36,13 +37,17 @@
 
     const drag = useDragBox(() => ({ interactionRect }));
 
+    // Drawing can end during a drag, e.g. by Find, and the draft box must not stay.
+    $effect(() => {
+        if (!isDrawingBox) drag.cancel();
+    });
+
     // Captured before the panel's handler, so Escape ends the drawing, then clears the boxes
     // and results, and only then closes the tool.
     const onKeyDown = (event: KeyboardEvent) => {
         if (isTextInputTarget(event.target) || isOverlayTarget(event.target)) return;
         if (event.key !== 'Escape') return;
         if (isDrawingBox) {
-            drag.cancel();
             onDrawEnd();
         } else if (instances.boxes.length > 0 || instances.predictions.length > 0) {
             instances.clear();
@@ -75,7 +80,11 @@
     <NormalizedBoxRect box={drag.box} image={sample} dashed />
 {/if}
 {#each instances.boxes as box (box)}
-    <NormalizedBoxRect {box} image={sample} />
+    <NormalizedBoxRect {box} image={sample} dashed />
+{/each}
+<!-- After all boxes, so an overlapping box does not cover a tag. -->
+{#each instances.boxes as box, index (box)}
+    <ExampleBoxTag {box} image={sample} number={index + 1} {scale} />
 {/each}
 {#if isDrawingBox}
     <SampleAnnotationRect

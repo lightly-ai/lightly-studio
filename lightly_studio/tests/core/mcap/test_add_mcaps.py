@@ -6,6 +6,7 @@ from uuid import UUID
 
 import pytest
 from pytest_mock import MockerFixture
+from sqlmodel import Session
 
 from lightly_studio.analytics import tracking
 from lightly_studio.core.file_outcome_report import AllInputFilesFailedError
@@ -21,11 +22,13 @@ from lightly_studio.models.mcap_group_component_definition import McapDataType
 from lightly_studio.models.sequence import SampleSequenceLinkTable
 from lightly_studio.resolvers import (
     dynamic_transform_resolver,
+    mcap_group_sequence_resolver,
     recording_resolver,
     sensor_calibration_resolver,
     sequence_resolver,
     static_transform_resolver,
 )
+from lightly_studio.transport import active_transport
 from lightly_studio.transport.local import local_ingestion_transport
 from tests.core.mcap import helpers
 
@@ -847,9 +850,10 @@ def test_index_recordings__skips_duplicate_paths_in_the_same_call(
 
 
 class TestMcapDatasetAddMcapsFromPath:
+    @pytest.mark.usefixtures("both_transports")
     def test_add_mcaps_from_path(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
     ) -> None:
         helpers.write_mcap(tmp_path / "first.mcap")
@@ -864,16 +868,53 @@ class TestMcapDatasetAddMcapsFromPath:
         )
 
         recordings = recording_resolver.get_all_by_dataset_id(
-            session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
+            session=db_session, dataset_id=dataset.dataset_id
         )
         assert sorted(Path(recording.uri).name for recording in recordings) == [
             "first.mcap",
             "second.mcap",
         ]
 
-    def test_add_mcaps_from_path__tracks_ingest(
+    def test_add_mcaps_from_path__relative_path(
         self,
         patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        mocker: MockerFixture,
+    ) -> None:
+        dataset = McapDataset.create(components=COMPONENTS, name="perception")
+        transport = mocker.Mock()
+        mocker.patch.object(active_transport._active, "transport", transport)
+        monkeypatch.chdir(tmp_path)
+
+        dataset.add_mcaps_from_path(
+            path="bags", sync_component=POINT_CLOUD_COMPONENT, components=COMPONENTS
+        )
+
+        transport.ingestion.add_mcaps_from_path.assert_called_once_with(
+            collection_id=dataset.collection_id,
+            path=(tmp_path / "bags").as_posix(),
+            sync_component=POINT_CLOUD_COMPONENT,
+            components=COMPONENTS,
+            sync_rule=add_mcaps.DEFAULT_SYNC_RULE,
+            limit=None,
+            reference_frame_ids=None,
+            embed=True,
+        )
+
+    @pytest.mark.usefixtures("patch_collection")
+    @pytest.mark.parametrize("path", ["", "  "])
+    def test_add_mcaps_from_path__empty_path(self, path: str) -> None:
+        dataset = McapDataset.create(components=COMPONENTS, name="perception")
+
+        with pytest.raises(ValueError, match=r"^path must not be empty\.$"):
+            dataset.add_mcaps_from_path(
+                path=path, sync_component=POINT_CLOUD_COMPONENT, components=COMPONENTS
+            )
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_add_mcaps_from_path__tracks_ingest(
+        self,
         mocker: MockerFixture,
         tmp_path: Path,
     ) -> None:
@@ -893,9 +934,10 @@ class TestMcapDatasetAddMcapsFromPath:
             properties={"source": "local", "sample_type": "mcap", "format": "mcap"},
         )
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_mcaps_from_path__skips_annotation_mcaps(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
     ) -> None:
         helpers.write_mcap(tmp_path / "recording.mcap")
@@ -910,13 +952,14 @@ class TestMcapDatasetAddMcapsFromPath:
         )
 
         recordings = recording_resolver.get_all_by_dataset_id(
-            session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
+            session=db_session, dataset_id=dataset.dataset_id
         )
         assert [Path(recording.uri).name for recording in recordings] == ["recording.mcap"]
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_mcaps_from_path__skips_already_present(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
     ) -> None:
         helpers.write_mcap(tmp_path / "first.mcap")
@@ -937,17 +980,21 @@ class TestMcapDatasetAddMcapsFromPath:
         )
 
         recordings = recording_resolver.get_all_by_dataset_id(
-            session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
+            session=db_session, dataset_id=dataset.dataset_id
         )
         assert sorted(Path(recording.uri).name for recording in recordings) == [
             "first.mcap",
             "second.mcap",
         ]
-        assert len(dataset.get_sequences()) == 2
+        sequences = mcap_group_sequence_resolver.get_all_by_collection_id(
+            session=db_session, collection_id=dataset.collection_id, pagination=None
+        )
+        assert len(sequences.samples) == 2
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_mcaps_from_path__limit(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
     ) -> None:
         helpers.write_mcap(tmp_path / "first.mcap")
@@ -963,13 +1010,14 @@ class TestMcapDatasetAddMcapsFromPath:
         )
 
         recordings = recording_resolver.get_all_by_dataset_id(
-            session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
+            session=db_session, dataset_id=dataset.dataset_id
         )
         assert len(recordings) == 1
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_mcaps_from_path__filters_annotation_mcaps_before_limit(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
     ) -> None:
         helpers.write_mcap(tmp_path / "a_labeled.mcap")
@@ -986,7 +1034,7 @@ class TestMcapDatasetAddMcapsFromPath:
         )
 
         recordings = recording_resolver.get_all_by_dataset_id(
-            session=db_manager.persistent_session(),
+            session=db_session,
             dataset_id=dataset.dataset_id,
         )
         assert sorted(Path(recording.uri).name for recording in recordings) == [
@@ -1005,9 +1053,9 @@ class TestMcapDatasetAddMcapsFromPath:
             limit=1,
         ) == ["b.mcap"]
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_mcaps_from_path__invalid_limit(
         self,
-        patch_collection: None,  # noqa: ARG002
         tmp_path: Path,
     ) -> None:
         dataset = McapDataset.create(components=COMPONENTS, name="perception")
@@ -1020,9 +1068,10 @@ class TestMcapDatasetAddMcapsFromPath:
                 limit=0,
             )
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_mcaps_from_path__after_load(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
     ) -> None:
         helpers.write_mcap(tmp_path / "first.mcap")
@@ -1037,13 +1086,13 @@ class TestMcapDatasetAddMcapsFromPath:
         )
 
         recordings = recording_resolver.get_all_by_dataset_id(
-            session=db_manager.persistent_session(), dataset_id=loaded.dataset_id
+            session=db_session, dataset_id=loaded.dataset_id
         )
         assert [Path(recording.uri).name for recording in recordings] == ["first.mcap"]
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_mcaps_from_path__components_do_not_match(
         self,
-        patch_collection: None,  # noqa: ARG002
         tmp_path: Path,
     ) -> None:
         McapDataset.create(components=COMPONENTS, name="perception")
