@@ -17,6 +17,14 @@ export function clampPercent(value: number): number {
     return Math.min(100, Math.max(0, value));
 }
 
+const PERCENT_SCALE = 100;
+
+/** Position of a time on the scrubber track, as a percentage in `[0, 100]`. */
+export function toTrackPercent(timeS: number, durationS: number): number {
+    if (durationS <= 0) return 0;
+    return clampPercent((timeS / durationS) * PERCENT_SCALE);
+}
+
 /** Map a pointer's x position over the track to a time in `[0, durationS]`. */
 export function timeFromClientX(clientX: number, rect: DOMRect, durationS: number): number {
     if (durationS <= 0) return 0;

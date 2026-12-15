@@ -13,7 +13,7 @@
     import Minimize from '@lucide/svelte/icons/minimize';
     import { cn } from '$lib/utils/shadcn.js';
     import { formatDuration } from '$lib/utils';
-    import { clampPercent, timeFromClientX, type BufferedRange } from './VideoControls.helpers';
+    import { timeFromClientX, toTrackPercent, type BufferedRange } from './VideoControls.helpers';
     import { PlaybackRateSelect } from './PlaybackRateSelect';
     import { BufferedRanges } from './BufferedRanges';
 
@@ -67,9 +67,7 @@
     let trackEl: HTMLDivElement | null = $state(null);
     let isDragging = false;
 
-    const playedPercent = $derived(
-        durationS > 0 ? clampPercent((currentTimeS / durationS) * 100) : 0
-    );
+    const playedPercent = $derived(toTrackPercent(currentTimeS, durationS));
 
     function seekToPointer(event: PointerEvent) {
         if (!trackEl) return;

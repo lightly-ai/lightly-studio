@@ -143,6 +143,23 @@ describe('useVideoPlayback', () => {
         ]);
     });
 
+    it('clears the buffered ranges when the source is emptied', () => {
+        const playback = renderHook();
+        Object.defineProperty(videoEl, 'buffered', {
+            value: fakeTimeRanges([[0, 4]]),
+            configurable: true
+        });
+        flushSync(() => videoEl.dispatchEvent(new Event('progress')));
+        expect(playback.bufferedRanges).toHaveLength(1);
+
+        Object.defineProperty(videoEl, 'buffered', {
+            value: fakeTimeRanges([]),
+            configurable: true
+        });
+        flushSync(() => videoEl.dispatchEvent(new Event('emptied')));
+        expect(playback.bufferedRanges).toEqual([]);
+    });
+
     it('setPlaybackRate sets the current and the default rate', () => {
         const playback = renderHook();
         flushSync(() => playback.setPlaybackRate(1.5));
