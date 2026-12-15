@@ -5,8 +5,11 @@ from __future__ import annotations
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict
+from pydantic import Field as PydanticField
 from sqlalchemy.orm import Mapped, relationship
 from sqlmodel import Field, Relationship, SQLModel
+
+MAX_OBJECT_TRACKS_PER_REQUEST = 1000
 
 
 class ObjectTrackTable(SQLModel, table=True):
@@ -92,3 +95,27 @@ class TrackWithClassNameView(BaseModel):
     object_track_number: int
     annotation_class_name: str | None = None
     parent_object_track_id: UUID | None = None
+
+
+class ObjectTrackCreateRequest(BaseModel):
+    """Request body to add object tracks."""
+
+    tracks: list[ObjectTrackCreate] = PydanticField(max_length=MAX_OBJECT_TRACKS_PER_REQUEST)
+
+
+class ObjectTrackCreateResponse(BaseModel):
+    """Response body with the IDs of the new object tracks, in the order of the request."""
+
+    object_track_ids: list[UUID]
+
+
+class ObjectTrackDeleteEmptyRequest(BaseModel):
+    """Request body to delete the object tracks that have no annotations and no child tracks."""
+
+    object_track_ids: list[UUID] = PydanticField(max_length=MAX_OBJECT_TRACKS_PER_REQUEST)
+
+
+class ObjectTrackDeleteEmptyResponse(BaseModel):
+    """Response body with the number of deleted object tracks."""
+
+    deleted_count: int

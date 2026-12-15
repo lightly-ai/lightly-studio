@@ -18,6 +18,7 @@ from lightly_studio.api.routes.api.v1 import (
     mcap_components,
     mcap_recordings,
     metadata,
+    object_tracks,
     samples,
     tags,
 )
@@ -38,5 +39,6 @@ v1_router.include_router(labeling_models.labeling_models_router)
 v1_router.include_router(mcap_components.mcap_components_router)
 v1_router.include_router(mcap_recordings.mcap_recordings_router)
 v1_router.include_router(metadata.metadata_router)
+v1_router.include_router(object_tracks.object_tracks_router)
 v1_router.include_router(samples.samples_router)
 v1_router.include_router(tags.tags_router)
