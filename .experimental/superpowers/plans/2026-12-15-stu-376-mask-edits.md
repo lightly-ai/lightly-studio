@@ -80,7 +80,7 @@ export type MaskEdits = ReadonlyMap<string, MaskEdit>;
 export interface MaskEditApi {
     /** Waits for the class list and creates a missing class. Rejects with AnnotationClassNotAvailableError when it can't. */
     create(origin: AnnotationOrigin, mask: EncodedMask, options: EditRequestOptions): Promise<CreateAnnotationResponse>;
-    /** Rejects with the server's 404 when the annotation is gone; the store decides what follows. */
+    /** Rejects when the annotation is gone (the server answers 400); the store takes the failure path. */
     update(annotationId: string, mask: EncodedMask, options: EditRequestOptions): Promise<void>;
     remove(annotationId: string, annotationType: string, options: EditRequestOptions): Promise<void>;
 }
@@ -384,11 +384,10 @@ it('follows an ID that another undo entry replaced', ...); // annotationIds.repl
 
 **Files:**
 - Modify: `.../maskEditStore/createMaskEditStore.ts`; create `.../maskEditStore/strokeHistoryEntry.ts` if the store file passes ~150 lines.
-- Move: `isAnnotationNotFoundError` out of `services/restoreOverriddenSegmentationAnnotationsForUndo.ts` into `lightly_studio_view/src/lib/utils/isAnnotationNotFoundError.ts`, exported from `$lib/utils`; the old file imports it until Task 7.4 deletes it.
 - Test: `.../maskEditStore/createMaskEditStore.undo.test.ts`
 
 **Interfaces:**
-- Consumes: `useReversibleActions()` (`addReversibleAction`, `invalidateRedo`), `isAnnotationNotFoundError`.
+- Consumes: `useReversibleActions()` (`addReversibleAction`, `invalidateRedo`).
 - Produces: one `ReversibleAction` per stroke that changed something, added in `stroke`, `groupId: 'mask-edit'`, description `Edit annotation` / `Create annotation` (target is new) / `Delete annotation` (the eraser deleted it). Only the delete entry has `redo`.
 
 - [ ] **Step 1: Write the failing tests**
@@ -408,13 +407,12 @@ it('keeps the kind of a queued undo request when a later stroke deletes the anno
 it('re-creates an annotation the eraser deleted, and redo deletes it again', ...); // ids follow the new ID
 it('orders an undo by the cached masks once the edits were dropped', ...); // emitLoaded after the save, then undo
 it('creates instead of updating when the cache no longer has the annotation', ...);
-it('re-creates a trimmed annotation whose undo update gets a 404, and follows its new ID', ...);
 it('ignores locks on undo', ...);
 it('resolves the undo callback when its requests finish', ...);
 ```
 
 - [ ] **Step 2: Run them to see them fail** — `npx vitest run src/lib/services/maskEditStore/createMaskEditStore.undo.test.ts`.
-- [ ] **Step 3: Implement** — `stroke` calls `invalidateRedo()` and adds the entry. The entry holds, for each changed annotation, its encoded mask before the stroke (`null` if created) and its `AnnotationOrigin` (`existing` with the cached `AnnotationView`, or the `new` origin). Undo and redo go through one internal `restore(changes)`. It compares each target mask with `currentMask(id)` (the edits, else the cached annotations from `setCachedAnnotations`), updates `edits` at once, and queues requests in `orderMaskChanges` order. The kind of each request is fixed when it is queued, from `currentMask(id)` at that moment: target `null` → delete; no current mask (deleted, or not in the cache) → `api.create(origin, ...)`; else `api.update`. A later stroke never changes a queued request. Only the ID is resolved when the request is sent: requests go out in order, so a create still queued or in flight has returned by then and a delete behind it takes its real ID. If that create fails, the failure drops the delete with the other pending requests (Task 4.3). When an undo or redo `update` rejects with `isAnnotationNotFoundError`, the store calls `api.create(origin, ...)` and records the new ID in its map and in `annotationIds`. A 404 on a stroke's update is a failure (Task 4.3). Requests remember whether an undo or redo sent them. The callback returns a promise of its requests.
+- [ ] **Step 3: Implement** — `stroke` calls `invalidateRedo()` and adds the entry. The entry holds, for each changed annotation, its encoded mask before the stroke (`null` if created) and its `AnnotationOrigin` (`existing` with the cached `AnnotationView`, or the `new` origin). Undo and redo go through one internal `restore(changes)`. It compares each target mask with `currentMask(id)` (the edits, else the cached annotations from `setCachedAnnotations`), updates `edits` at once, and queues requests in `orderMaskChanges` order. The kind of each request is fixed when it is queued, from `currentMask(id)` at that moment: target `null` → delete; no current mask (deleted, or not in the cache) → `api.create(origin, ...)`; else `api.update`. A later stroke never changes a queued request. Only the ID is resolved when the request is sent: requests go out in order, so a create still queued or in flight has returned by then and a delete behind it takes its real ID. If that create fails, the failure drops the delete with the other pending requests (Task 4.3). A rejected request takes the failure path (Task 4.3), whatever the error: no re-create. Requests remember whether an undo or redo sent them. The callback returns a promise of its requests.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: undo mask strokes through the mask edit store`
 
@@ -467,9 +465,9 @@ it('undo removes the pixels of a request that the server committed but the brows
 it('undo of a create that failed restores only the trimmed annotations', ...); // placeholder has no real ID → no delete
 it('keeps the entry of an undo whose request fails, and shows no store toast', ...); // execute rejects
 it('refuses strokes and undo between a failure and its reload', ...); // stroke → { kind: 'refused' }, execute rejects, nothing sent
-it('takes the failure path on a 404 of a stroke update, without a re-create', ...);
+it('takes the failure path when an update finds no annotation, from a stroke or an undo, without a re-create', ...); // the server answers 400
 it('shows the message of AnnotationClassNotAvailableError and never sends the trims', ...);
-it('fails a queued update on an annotation that a card delete made it forget', ...); // forget('b'); api 404 on b → failure path
+it('fails a queued update on an annotation that a card delete made it forget', ...); // forget('b'); api rejects on b → failure path
 it('neither trims nor updates a forgotten annotation in a stroke before the reload', ...); // forget('b'); brush over b → no request for b; currentMask('b') null
 it('reloads after forget, so a load from before the delete keeps the entry', ...); // queue empty; forget('b') → cache.reloads + 1
 it('resolves whenIdle after a failure', ...); // navigation never waits on a failure
