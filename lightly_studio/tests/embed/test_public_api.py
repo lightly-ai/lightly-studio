@@ -21,6 +21,7 @@ from pytest_mock import MockerFixture
 
 import lightly_studio
 from lightly_studio import ImageDataset
+from lightly_studio.analytics import tracking
 from lightly_studio.database import db_manager
 from lightly_studio.embed import embed_samples, embedder_registry, public_api
 from lightly_studio.embed.embedder_registry import EmbedderRegistry
@@ -133,11 +134,15 @@ def test_register_default_embedder__embeds_added_images(tmp_path: Path) -> None:
 def test_register_remote_embedder(tmp_path: Path, mocker: MockerFixture) -> None:
     dataset = _create_dataset(tmp_path=tmp_path)
     _serve(embedder=_ServerEmbedder(), mocker=mocker)
+    track = mocker.patch.object(tracking, "track")
 
     lightly_studio.register_remote_embedder(
         dataset=dataset, url="http://embedder.test", api_key="k"
     )
 
+    track.assert_called_once_with(
+        event=tracking.REMOTE_EMBEDDER_REGISTERED, properties={"source": "sdk"}
+    )
     text_embedding = embed_samples.embed_text_for_collection(
         session=db_manager.persistent_session(), collection_id=dataset.collection_id, text="a cat"
     )

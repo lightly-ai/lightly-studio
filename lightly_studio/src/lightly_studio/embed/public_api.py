@@ -7,6 +7,7 @@ from typing import Any
 
 from lightly_studio_serve.embedder import Capability, Embedder
 
+from lightly_studio.analytics import tracking
 from lightly_studio.core.dataset import Dataset
 from lightly_studio.embed import embedder_registry
 from lightly_studio.transport import active_transport
@@ -87,3 +88,4 @@ def register_remote_embedder(dataset: Dataset[Any], url: str, api_key: str | Non
     active_transport.get_transport().embeddings.register_remote_embedder(
         dataset_id=dataset.dataset_id, url=url, api_key=api_key
     )
+    tracking.track(event=tracking.REMOTE_EMBEDDER_REGISTERED, properties={"source": "sdk"})
