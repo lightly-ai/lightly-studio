@@ -1,10 +1,9 @@
 import { SampleType } from '$lib/api/lightly_studio_local';
 import { get } from 'svelte/store';
 import { useAdjacentSamples } from '../useAdjacentSamples/useAdjacentSamples';
-import { useAnnotationSortBy } from '$lib/hooks';
+import { useAnnotationPlotSelection, useAnnotationSortBy } from '$lib/hooks';
 import { useGlobalStorage } from '../useGlobalStorage';
 import { useTags } from '../useTags/useTags';
-import { useAnnotationPlotSelection } from '../useEmbeddingFilter/useEmbeddingFilterForAnnotations';
 
 export const useAdjacentAnnotations = ({
     sampleId,

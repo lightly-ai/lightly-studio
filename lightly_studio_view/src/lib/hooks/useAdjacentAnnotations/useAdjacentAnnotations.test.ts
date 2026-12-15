@@ -1,12 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { writable } from 'svelte/store';
-import { SampleType, type AnnotationEvaluationMetricSortExpr } from '$lib/api/lightly_studio_local';
+import {
+    SampleType,
+    type AnnotationEvaluationMetricSortExpr,
+    type EmbeddingRegion
+} from '$lib/api/lightly_studio_local';
 import type { TextEmbedding } from '$lib/hooks/useGlobalStorage';
 
 const useAdjacentSamplesMock = vi.fn();
 const selectedAnnotationFilterIds = writable<Set<string>>(new Set());
 const tagsSelected = writable<Set<string>>(new Set());
 const textEmbedding = writable<TextEmbedding | undefined>(undefined);
+const annotationPlotRegion = writable<EmbeddingRegion | null>(null);
+const annotationPlotPickedSampleIds = writable<string[]>([]);
 const getSortByMock = vi.fn<(collectionId: string) => AnnotationEvaluationMetricSortExpr | null>();
 
 vi.mock('../useAdjacentSamples/useAdjacentSamples', () => ({
@@ -27,13 +33,10 @@ vi.mock('../useTags/useTags', () => ({
 }));
 
 vi.mock('$lib/hooks', () => ({
-    useAnnotationSortBy: () => ({ getSortBy: getSortByMock })
+    useAnnotationSortBy: () => ({ getSortBy: getSortByMock }),
+    useAnnotationPlotSelection: () => ({ annotationPlotRegion, annotationPlotPickedSampleIds })
 }));
 
-import {
-    clearAnnotationPlotSelection,
-    useAnnotationPlotSelection
-} from '../useEmbeddingFilter/useEmbeddingFilterForAnnotations';
 import { useAdjacentAnnotations } from './useAdjacentAnnotations';
 
 describe('useAdjacentAnnotations', () => {
@@ -43,7 +46,8 @@ describe('useAdjacentAnnotations', () => {
         selectedAnnotationFilterIds.set(new Set());
         tagsSelected.set(new Set());
         textEmbedding.set(undefined);
-        clearAnnotationPlotSelection('col-9');
+        annotationPlotRegion.set(null);
+        annotationPlotPickedSampleIds.set([]);
         getSortByMock.mockReturnValue(null);
         useAdjacentSamplesMock.mockReturnValue({ query: 'query-result', refetch: vi.fn() });
     });
@@ -106,10 +110,8 @@ describe('useAdjacentAnnotations', () => {
                 { x: 1, y: 1 }
             ]
         };
-        useAnnotationPlotSelection().savePlotSelection({
-            embeddingRegion,
-            sampleIds: ['ann-1', 'ann-2']
-        });
+        annotationPlotRegion.set(embeddingRegion);
+        annotationPlotPickedSampleIds.set(['ann-1', 'ann-2']);
 
         useAdjacentAnnotations({ sampleId: 'ann-123', collectionId: 'col-9' });
 
