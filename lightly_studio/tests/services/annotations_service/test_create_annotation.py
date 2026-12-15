@@ -40,6 +40,21 @@ from tests.services.object_track_service import helpers as track_helpers
 pytestmark = pytest.mark.usefixtures("list_recorder")
 
 
+class _FailingRecorder(ChangeRecorder):
+    """Fails after the block, when the write is already committed."""
+
+    @override
+    @contextlib.contextmanager
+    def track_annotations(
+        self,
+        session: Session,
+        action_type: AnnotationAction,
+        annotation_ids: Collection[UUID],
+    ) -> Iterator[CreatedAnnotations]:
+        yield CreatedAnnotations()
+        raise RuntimeError("The recorder failed.")
+
+
 def test_create_annotation_object_detection(
     db_session: Session,
     collection: CollectionTable,
@@ -581,21 +596,6 @@ def test_create_annotation__records_create(
     assert block.action_type == AnnotationAction.CREATE
     assert block.annotation_ids == []
     assert block.created_ids == {annotation.sample_id}
-
-
-class _FailingRecorder(ChangeRecorder):
-    """Fails after the block, when the write is already committed."""
-
-    @override
-    @contextlib.contextmanager
-    def track_annotations(
-        self,
-        session: Session,
-        action_type: AnnotationAction,
-        annotation_ids: Collection[UUID],
-    ) -> Iterator[CreatedAnnotations]:
-        yield CreatedAnnotations()
-        raise RuntimeError("The recorder failed.")
 
 
 def _cuboid_on_track(
