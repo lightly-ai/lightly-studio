@@ -69,7 +69,7 @@ from lightly_studio.dataset.env import (
 from lightly_studio.plugins.operator_registry import operator_registry
 
 SessionDep = Annotated[Session, Depends(db_manager.session)]
-# Each route under `/api` gets these, also the extra routers of `create_app`.
+# Each built-in route under `/api` gets these.
 _API_DEPENDENCIES = [Depends(action_context.set_action_context)]
 
 
@@ -113,7 +113,9 @@ def create_app(
 
     Args:
         routers: Extra routers. They are served under `/api`, before the webapp catch-all.
-            They contain only HTTP routes, because each route under `/api` reads the request.
+            They get no change log action context, because it needs a user and another service
+            can call them without one. A route that changes annotations must add
+            `Depends(set_action_context)` from `api.dependencies.action_context`.
         replace: The replaceable dependencies. Each field that is not its default replaces
             the default in every route of this app. `None` keeps all defaults.
         actions: Extra action enums, for example of another deployment. `GET /api/capabilities`
@@ -168,7 +170,7 @@ def create_app(
     # The extra routers keep their own operation IDs.
     use_route_names_as_operation_ids(app)
     for router in routers:
-        app.include_router(router, prefix="/api", tags=["api"], dependencies=_API_DEPENDENCIES)
+        app.include_router(router, prefix="/api", tags=["api"])
 
     # webapp routes, the catch-all router stays last
     app.include_router(webapp.app_router)
