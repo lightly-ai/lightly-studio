@@ -7,13 +7,10 @@ from typing import Any
 from lightly_studio_serve.labeling import LabelingModel
 
 from lightly_studio.analytics import tracking
-from lightly_studio.assisted_labeling import labeling_model_registry, remote_runner_cache
-from lightly_studio.assisted_labeling.remote_labeling_model_runner import RemoteLabelingModelError
+from lightly_studio.assisted_labeling import labeling_model_registry
 from lightly_studio.core.dataset import Dataset
 from lightly_studio.database import db_manager
-from lightly_studio.models.assisted_labeling import MAX_MODEL_ID_LENGTH
-from lightly_studio.models.labeling_model import LabelingModelCreate
-from lightly_studio.resolvers import labeling_model_resolver
+from lightly_studio.services import assisted_labeling_service
 
 
 def register_labeling_model(model: LabelingModel) -> None:
@@ -58,20 +55,11 @@ def register_remote_labeling_model(
         RemoteLabelingModelError: If the server cannot be reached or used, or its model ID
             is longer than 200 characters. Nothing is stored then.
     """
-    runner = remote_runner_cache.connect(url=url, api_key=api_key)
-    model_id = runner.model_id
-    runner.close()
-    # The GUI sends the ID back in a preview request, which allows only this length
-    if len(model_id) > MAX_MODEL_ID_LENGTH:
-        raise RemoteLabelingModelError(
-            f"The labeling server serves a model ID with {len(model_id)} characters. "
-            f"The maximum is {MAX_MODEL_ID_LENGTH}."
-        )
-    labeling_model_resolver.set_remote(
+    assisted_labeling_service.register_remote_labeling_model(
         session=db_manager.persistent_session(),
-        labeling_model=LabelingModelCreate(
-            dataset_id=dataset.dataset_id, model_id=model_id, url=url, api_key=api_key
-        ),
+        dataset_id=dataset.dataset_id,
+        url=url,
+        api_key=api_key,
     )
     tracking.track(
         event=tracking.LABELING_MODEL_REGISTERED, properties={"source": "sdk", "remote": True}
