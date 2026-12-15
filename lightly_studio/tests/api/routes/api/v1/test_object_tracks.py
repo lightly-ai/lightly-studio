@@ -36,8 +36,15 @@ def test_v1_create_object_tracks(test_client: TestClient, db_session: Session) -
     assert response.status_code == HTTP_STATUS_CREATED
     track_ids = [UUID(track_id) for track_id in response.json()["object_track_ids"]]
     created = object_track_resolver.get_by_ids(session=db_session, object_track_ids=track_ids)
-    number_by_id = {track.object_track_id: track.object_track_number for track in created}
-    assert [number_by_id[track_id] for track_id in track_ids] == [2, 5]
+    track_by_id = {track.object_track_id: track for track in created}
+    assert [
+        (
+            track_by_id[track_id].object_track_number,
+            track_by_id[track_id].source_track_id,
+            track_by_id[track_id].dataset_id,
+        )
+        for track_id in track_ids
+    ] == [(2, 7, dataset_id), (5, None, dataset_id)]
 
 
 @pytest.mark.parametrize("is_missing_parent", [True, False], ids=["missing", "other dataset"])
