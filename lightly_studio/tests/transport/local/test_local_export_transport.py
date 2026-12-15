@@ -12,6 +12,7 @@ from lightly_studio.core.video.video_dataset import VideoDataset
 from lightly_studio.database import db_manager
 from lightly_studio.errors import NotFoundError, QueryExprError
 from lightly_studio.export.video_dataset_export import VideoDatasetExport
+from lightly_studio.export.video_frame_dataset_export import VideoFrameDatasetExport
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.collection import SampleType
@@ -265,6 +266,80 @@ class TestLocalExportTransport:
 
         assert (tmp_path / "export").read_text() == expected_path.read_text()
 
+    @pytest.mark.parametrize(
+        ("export_format", "export_locally"),
+        [
+            (
+                ExportFormat.OBJECT_DETECTION_COCO,
+                VideoFrameDatasetExport.to_coco_object_detections,
+            ),
+            (
+                ExportFormat.OBJECT_DETECTION_YOLO,
+                VideoFrameDatasetExport.to_yolo_object_detections,
+            ),
+        ],
+    )
+    def test_export__video_frames(
+        self,
+        tmp_path: Path,
+        export_format: ExportFormat,
+        export_locally: Callable[[VideoFrameDatasetExport, Path], None],
+    ) -> None:
+        session = db_manager.persistent_session()
+        dataset = VideoDataset.create(name="videos")
+        # The frames of video "a" come first, because frames sort by the video path.
+        video_b = create_video_with_frames(
+            session=session,
+            collection_id=dataset.collection_id,
+            video=VideoStub(path="/videos/b.mp4", duration_s=2.0, fps=1.0),
+        )
+        video_a = create_video_with_frames(
+            session=session,
+            collection_id=dataset.collection_id,
+            video=VideoStub(path="/videos/a.mp4", duration_s=2.0, fps=1.0),
+        )
+        cat = create_annotation_label(session=session, root_collection_id=dataset.collection_id)
+        for frame_id in [video_b.frame_sample_ids[1], video_a.frame_sample_ids[0]]:
+            create_annotation(
+                session=session,
+                collection_id=video_a.video_frames_collection_id,
+                sample_id=frame_id,
+                annotation_label_id=cat.annotation_label_id,
+            )
+        frames = dataset.frames()
+        export_locally(frames.export(), tmp_path / "expected")
+
+        LocalExportTransport().export(
+            collection_id=frames.collection_id,
+            request=SampleQueryRequest(),
+            limit=None,
+            task=ExportTask(
+                export_format=export_format,
+                output_path=tmp_path / "export",
+                annotation_collection_id=None,
+            ),
+        )
+
+        expected_files = _read_files(path=tmp_path / "expected")
+        assert expected_files
+        assert _read_files(path=tmp_path / "export") == expected_files
+
+    def test_export__video_frames_format_not_supported(self, tmp_path: Path) -> None:
+        dataset = VideoDataset.create(name="videos")
+        frames = dataset.frames()
+
+        with pytest.raises(ValueError, match=r"is not supported for video frames"):
+            LocalExportTransport().export(
+                collection_id=frames.collection_id,
+                request=SampleQueryRequest(),
+                limit=None,
+                task=ExportTask(
+                    export_format=ExportFormat.CLASSIFICATION_CSV,
+                    output_path=tmp_path / "export.csv",
+                    annotation_collection_id=None,
+                ),
+            )
+
     def test_export__sample_type_not_supported(self, tmp_path: Path) -> None:
         session = db_manager.persistent_session()
         collection_id = create_collection(
@@ -295,3 +370,11 @@ def _coco_export_task(output_path: Path) -> ExportTask:
         output_path=output_path,
         annotation_collection_id=None,
     )
+
+
+def _read_files(path: Path) -> dict[str, bytes]:
+    if path.is_file():
+        return {"": path.read_bytes()}
+    return {
+        str(file.relative_to(path)): file.read_bytes() for file in path.rglob("*") if file.is_file()
+    }
