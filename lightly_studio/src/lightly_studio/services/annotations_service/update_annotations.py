@@ -95,7 +95,7 @@ def _get_action_type(annotation_updates: list[AnnotationUpdate]) -> AnnotationAc
 def _get_actions(annotation_update: AnnotationUpdate) -> set[AnnotationAction]:
     actions: set[AnnotationAction] = set()
     if annotation_update.label_name is not None:
-        actions.add(AnnotationAction.UPDATE_LABEL)
+        actions.add(AnnotationAction.UPDATE_CLASS)
     geometry = (
         annotation_update.bounding_box,
         annotation_update.segmentation_mask,

@@ -121,7 +121,7 @@ def test_update_annotations__updates_label_for_all_track_annotations(
     assert outside_after.annotation_label_id == label_before.annotation_label_id
 
     [block] = list_recorder.blocks
-    assert block.action_type == AnnotationAction.UPDATE_LABEL
+    assert block.action_type == AnnotationAction.UPDATE_CLASS
     assert block.annotation_ids == [annotation_id, sibling_id]
 
 
