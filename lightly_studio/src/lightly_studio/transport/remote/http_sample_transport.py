@@ -138,7 +138,7 @@ class HttpSampleTransport:
             body = http_requests.post(
                 client=self._client,
                 path=f"/collections/{collection_id}/samples:lookup",
-                body=SampleLookupRequest(file_paths=list(batch)).model_dump(mode="json"),
+                body=SampleLookupRequest(file_paths=batch).model_dump(mode="json"),
             )
             ids_by_path.update(SampleLookupResponse.model_validate(body).sample_ids)
         return ids_by_path

@@ -327,10 +327,12 @@ class TestHttpSampleTransport:
         collection_id = create_collection(
             session=db_session, sample_type=SampleType.VIDEO
         ).collection_id
-        for path in ["/a/clip.mp4", "/b/clip.avi"]:
-            create_video(
-                session=db_session, collection_id=collection_id, video=VideoStub(path=path)
-            )
+        create_video(
+            session=db_session, collection_id=collection_id, video=VideoStub(path="/a/clip.mp4")
+        )
+        create_video(
+            session=db_session, collection_id=collection_id, video=VideoStub(path="/b/clip.avi")
+        )
         transport: SampleTransport = HttpSampleTransport(client=test_client)
 
         with pytest.raises(ValueError, match="Duplicate video stem 'clip'"):
