@@ -52,6 +52,7 @@ _VIDEO_EXPORTS: dict[ExportFormat, Callable[[VideoDatasetExport, Path, UUID | No
 _VIDEO_FRAME_EXPORTS: dict[
     ExportFormat, Callable[[VideoFrameDatasetExport, Path, UUID | None], None]
 ] = {
+    # Captions are not annotations, so the annotation collection does not apply.
     ExportFormat.CAPTION_COCO: lambda exporter, output_json, _: exporter.to_coco_captions(
         output_json=output_json
     ),
@@ -169,8 +170,8 @@ def _export_video_frames(
     limit: int | None,
     task: ExportTask,
 ) -> None:
-    export_samples = _VIDEO_FRAME_EXPORTS.get(task.export_format)
-    if export_samples is None:
+    write_export = _VIDEO_FRAME_EXPORTS.get(task.export_format)
+    if write_export is None:
         raise ValueError(
             f"Export format '{task.export_format.value}' is not supported for video frames."
         )
@@ -191,7 +192,7 @@ def _export_video_frames(
             VideoFrameSample(record=cast(VideoFrameSampleRecord, record)) for record in records
         ],
     )
-    export_samples(exporter, task.output_path, task.annotation_collection_id)
+    write_export(exporter, task.output_path, task.annotation_collection_id)
 
 
 _SAMPLE_TYPE_EXPORTS = {

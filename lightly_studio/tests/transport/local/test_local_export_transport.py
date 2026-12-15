@@ -320,7 +320,9 @@ class TestLocalExportTransport:
             ),
         )
 
-        assert _read_files(tmp_path / "export") == _read_files(tmp_path / "expected")
+        expected_files = _read_files(path=tmp_path / "expected")
+        assert expected_files
+        assert _read_files(path=tmp_path / "export") == expected_files
 
     def test_export__video_frames_format_not_supported(self, tmp_path: Path) -> None:
         dataset = VideoDataset.create(name="videos")
