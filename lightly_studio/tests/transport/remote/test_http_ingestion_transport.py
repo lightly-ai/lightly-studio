@@ -15,8 +15,11 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.api.app import app
+from lightly_studio.core.image.create_image import CreateImage
 from lightly_studio.core.mcap import matching
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
+from lightly_studio.core.mcap.create_mcap import CreateMcap
+from lightly_studio.core.video.create_video import CreateVideo
 from lightly_studio.database import db_manager
 from lightly_studio.jobs import job_runner
 from lightly_studio.jobs.in_process_job_runner import InProcessJobRunner
@@ -24,12 +27,15 @@ from lightly_studio.models.collection import SampleType
 from lightly_studio.models.ingestion_job import AddMcapsFromPathBody
 from lightly_studio.models.mcap_group_component_definition import McapDataType
 from lightly_studio.resolvers import (
+    collection_resolver,
+    group_resolver,
     image_resolver,
     mcap_group_component_definition_resolver,
+    mcap_resolver,
     video_resolver,
 )
 from lightly_studio.transport.ingestion_transport import IngestionTransport
-from lightly_studio.transport.remote import http_job
+from lightly_studio.transport.remote import http_job, http_requests
 from lightly_studio.transport.remote.http_ingestion_transport import HttpIngestionTransport
 from tests.core.mcap import helpers as mcap_helpers
 from tests.helpers_resolvers import create_collection
@@ -215,12 +221,100 @@ class TestHttpIngestionTransport:
             with pytest.raises(NotImplementedError):
                 transport.embed_videos(collection_id=uuid4(), sample_ids=[])
 
-    def test_add_group_samples(self) -> None:
-        with httpx.Client() as client:
-            transport: IngestionTransport = HttpIngestionTransport(client=client)
+    def test_add_group_samples(self, test_client: TestClient, db_session: Session) -> None:
+        group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+        collection_resolver.create_group_components(
+            session=db_session,
+            parent_collection_id=group.collection_id,
+            components=[("camera", SampleType.MCAP)],
+        )
+        transport: IngestionTransport = HttpIngestionTransport(client=test_client)
 
-            with pytest.raises(NotImplementedError):
-                transport.add_group_samples(collection_id=uuid4(), groups=[])
+        group_sample_ids = transport.add_group_samples(
+            collection_id=group.collection_id,
+            groups=[{"camera": CreateMcap(channel_id=3, log_time_ns=100, capture_timestamp_ns=90)}],
+        )
+
+        assert len(group_sample_ids) == 1
+        components = group_resolver.get_group_components_as_dict(
+            session=db_session, sample_id=group_sample_ids[0]
+        )
+        camera = components["camera"]
+        assert camera is not None
+        mcap = mcap_resolver.get_by_id(session=db_session, sample_id=camera.sample_id)
+        assert mcap is not None
+        assert (mcap.channel_id, mcap.log_time_ns, mcap.capture_timestamp_ns) == (3, 100, 90)
+
+    def test_add_group_samples__local_paths(
+        self, mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+        post = mocker.patch.object(
+            http_requests, "post", return_value={"group_sample_ids": [str(uuid4())]}
+        )
+        collection_id = uuid4()
+
+        HttpIngestionTransport(client=mocker.MagicMock()).add_group_samples(
+            collection_id=collection_id,
+            groups=[
+                {
+                    "img": CreateImage(path="image.jpg"),
+                    "vid": CreateVideo(path="video.mp4"),
+                    "remote_vid": CreateVideo(path="s3://bucket/video.mp4"),
+                }
+            ],
+        )
+
+        body = post.call_args.kwargs["body"]
+        assert post.call_args.kwargs["path"] == f"/collections/{collection_id}/group_samples:add"
+        assert body["groups"][0]["img"] == {
+            "kind": "image",
+            "sample": {"path": (tmp_path / "image.jpg").as_posix()},
+        }
+        assert body["groups"][0]["vid"]["sample"]["path"] == (tmp_path / "video.mp4").as_posix()
+        assert body["groups"][0]["remote_vid"]["sample"]["path"] == "s3://bucket/video.mp4"
+
+    def test_add_group_samples__custom_sample(self, mocker: MockerFixture) -> None:
+        post = mocker.patch.object(http_requests, "post")
+        transport = HttpIngestionTransport(client=mocker.MagicMock())
+
+        custom_type = type("_Custom", (CreateImage,), {})
+        with pytest.raises(ValueError, match=r"^A sample of type '_Custom' cannot be sent"):
+            transport.add_group_samples(
+                collection_id=uuid4(), groups=[{"camera": custom_type("a.jpg")}]
+            )
+        post.assert_not_called()
+
+    def test_add_group_samples__unknown_component(
+        self, test_client: TestClient, db_session: Session
+    ) -> None:
+        group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+        transport: IngestionTransport = HttpIngestionTransport(client=test_client)
+
+        with pytest.raises(ValueError, match=r"^Component name 'camera' not found"):
+            transport.add_group_samples(
+                collection_id=group.collection_id,
+                groups=[
+                    {"camera": CreateMcap(channel_id=3, log_time_ns=1, capture_timestamp_ns=1)}
+                ],
+            )
+
+    def test_add_group_samples__missing_image(
+        self, test_client: TestClient, db_session: Session, tmp_path: Path
+    ) -> None:
+        group = create_collection(session=db_session, sample_type=SampleType.GROUP)
+        collection_resolver.create_group_components(
+            session=db_session,
+            parent_collection_id=group.collection_id,
+            components=[("front", SampleType.IMAGE)],
+        )
+        transport: IngestionTransport = HttpIngestionTransport(client=test_client)
+
+        with pytest.raises(ValueError, match=r"^All 1 attempted input files failed"):
+            transport.add_group_samples(
+                collection_id=group.collection_id,
+                groups=[{"front": CreateImage(path=str(tmp_path / "missing.jpg"))}],
+            )
 
     def test_create_mcap_components(self, test_client: TestClient, db_session: Session) -> None:
         group = create_collection(

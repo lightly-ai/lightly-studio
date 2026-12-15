@@ -2,18 +2,31 @@
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Mapping, Sequence
 from uuid import UUID
 
 import httpx
 
+from lightly_studio.core import path_utils
 from lightly_studio.core.create_sample import CreateSample
+from lightly_studio.core.image.create_image import CreateImage
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
+from lightly_studio.core.mcap.create_mcap import CreateMcap
 from lightly_studio.core.mcap.matching import BuiltInMatch, MatchFunction
+from lightly_studio.core.video.create_video import CreateVideo
 from lightly_studio.models.dynamic_transform import (
     DynamicTransformAddRequest,
     DynamicTransformAddResponse,
     DynamicTransformCreate,
+)
+from lightly_studio.models.group_requests import (
+    ComponentSample,
+    GroupSamplesAddRequest,
+    GroupSamplesAddResponse,
+    ImageComponentSample,
+    McapComponentSample,
+    VideoComponentSample,
 )
 from lightly_studio.models.image import AddImagesResult, ImageCreate
 from lightly_studio.models.ingestion_job import (
@@ -149,8 +162,29 @@ class HttpIngestionTransport:
     def add_group_samples(
         self, collection_id: UUID, groups: Sequence[Mapping[str, CreateSample]]
     ) -> list[UUID]:
-        """Add group samples to a group collection. Not supported over HTTP yet."""
-        raise NotImplementedError("Adding group samples over HTTP is not supported yet.")
+        """Add group samples and their component samples to a group collection.
+
+        The files are not uploaded, so the paths of images and videos must be on the server or in
+        a cloud bucket.
+
+        Raises:
+            ValueError: If a sample is not a `CreateImage`, `CreateVideo` or `CreateMcap`, if a
+                component name is unknown, if a sample type is not the sample type of its
+                component, or if all image and video files are missing or broken.
+        """
+        request = GroupSamplesAddRequest(
+            groups=[
+                {name: _component_sample(create_sample=sample) for name, sample in group.items()}
+                for group in groups
+            ]
+        )
+        response = http_requests.post(
+            client=self._client,
+            path=f"/collections/{collection_id}/group_samples:add",
+            body=request.model_dump(mode="json"),
+            timeout=_WRITE_TIMEOUT,
+        )
+        return GroupSamplesAddResponse.model_validate(obj=response).group_sample_ids
 
     def add_sensor_calibrations(self, rows: Sequence[SensorCalibrationCreate]) -> list[UUID]:
         """Add camera calibrations to MCAP recordings. A failed batch keeps the earlier batches.
@@ -299,3 +333,20 @@ def _check_rows_not_empty(rows: Sequence[object]) -> None:
     # Local mode raises the same error. An empty list sends no request.
     if not rows:
         raise ValueError("rows must be non-empty.")
+
+
+def _component_sample(create_sample: CreateSample) -> ComponentSample:
+    # The server can have another working directory, so a local path is sent as an absolute path.
+    # An exact type check rejects a subclass, because the server cannot run its overrides.
+    if type(create_sample) is CreateImage:
+        path = path_utils.normalize_path_root(path=create_sample.path)
+        return ImageComponentSample(sample=dataclasses.replace(create_sample, path=path))
+    if type(create_sample) is CreateVideo:
+        path = path_utils.normalize_path_root(path=create_sample.path)
+        return VideoComponentSample(sample=dataclasses.replace(create_sample, path=path))
+    if type(create_sample) is CreateMcap:
+        return McapComponentSample(sample=create_sample)
+    raise ValueError(
+        f"A sample of type '{type(create_sample).__name__}' cannot be sent to the server. "
+        "Use CreateImage, CreateVideo or CreateMcap."
+    )
