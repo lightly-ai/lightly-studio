@@ -9,8 +9,7 @@ from lightly_studio_serve.labeling import LabelingModel
 from lightly_studio.analytics import tracking
 from lightly_studio.assisted_labeling import labeling_model_registry
 from lightly_studio.core.dataset import Dataset
-from lightly_studio.database import db_manager
-from lightly_studio.services import assisted_labeling_service
+from lightly_studio.transport import active_transport
 
 
 def register_labeling_model(model: LabelingModel) -> None:
@@ -45,6 +44,8 @@ def register_remote_labeling_model(
 
     Call the function again to change the URL or the key of a model.
 
+    After ``ls.connect()``, the LightlyStudio server connects to ``url``, not this process.
+
     Args:
         dataset: The dataset whose images the model labels.
         url: The base URL of a server that ``lightly_studio_serve.serve`` runs with a
@@ -55,11 +56,8 @@ def register_remote_labeling_model(
         RemoteLabelingModelError: If the server cannot be reached or used, or its model ID
             is longer than 200 characters. Nothing is stored then.
     """
-    assisted_labeling_service.register_remote_labeling_model(
-        session=db_manager.persistent_session(),
-        dataset_id=dataset.dataset_id,
-        url=url,
-        api_key=api_key,
+    active_transport.get_transport().labeling_models.register_remote(
+        dataset_id=dataset.dataset_id, url=url, api_key=api_key
     )
     tracking.track(
         event=tracking.LABELING_MODEL_REGISTERED, properties={"source": "sdk", "remote": True}

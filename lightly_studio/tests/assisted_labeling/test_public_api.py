@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import pytest
 from fastapi.testclient import TestClient
 from lightly_studio_serve import server
@@ -31,15 +33,20 @@ def test_register_labeling_model(mocker: MockerFixture) -> None:
 
 
 @pytest.mark.usefixtures("patch_collection")
-def test_register_remote_labeling_model(mocker: MockerFixture) -> None:
+@pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+def test_register_remote_labeling_model(
+    mocker: MockerFixture, connect_transport: Callable[[], None]
+) -> None:
+    session = db_manager.persistent_session()
     dataset = ImageDataset.create(name="test_dataset")
     _serve(mocker=mocker, model=StubLabelingModel(model_id="car-detector"), api_key="secret")
     track = mocker.patch.object(tracking, "track")
+    connect_transport()
 
     ls.register_remote_labeling_model(dataset=dataset, url=URL, api_key="secret")
 
     (saved,) = labeling_model_resolver.get_all_by_dataset_id(
-        session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
+        session=session, dataset_id=dataset.dataset_id
     )
     assert (saved.model_id, saved.url, saved.api_key) == ("car-detector", URL, "secret")
     track.assert_called_once_with(
@@ -64,17 +71,22 @@ def test_register_remote_labeling_model__again_updates(mocker: MockerFixture) ->
 
 
 @pytest.mark.usefixtures("patch_collection")
-def test_register_remote_labeling_model__wrong_api_key(mocker: MockerFixture) -> None:
+@pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+def test_register_remote_labeling_model__wrong_api_key(
+    mocker: MockerFixture, connect_transport: Callable[[], None]
+) -> None:
+    session = db_manager.persistent_session()
     dataset = ImageDataset.create(name="test_dataset")
     _serve(mocker=mocker, model=StubLabelingModel(model_id="car-detector"), api_key="secret")
     track = mocker.patch.object(tracking, "track")
+    connect_transport()
 
     with pytest.raises(RemoteLabelingModelError, match="rejects the API key"):
         ls.register_remote_labeling_model(dataset=dataset, url=URL, api_key="wrong")
 
     assert (
         labeling_model_resolver.get_all_by_dataset_id(
-            session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
+            session=session, dataset_id=dataset.dataset_id
         )
         == []
     )
