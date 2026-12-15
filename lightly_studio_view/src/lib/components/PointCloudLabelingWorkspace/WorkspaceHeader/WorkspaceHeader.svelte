@@ -6,6 +6,7 @@
     import { WorkspaceLayoutToggles, type LayoutToggle } from '../WorkspaceLayoutToggles';
     import type { WorkspaceCrumb } from '../types';
     import { ExtensionSlot } from '$lib/extensions';
+    import { registry } from '$lib/extensions/registry';
 
     /** Inputs and callbacks for workspace header. */
     interface Props {
@@ -31,6 +32,10 @@
         layoutToggles = [],
         onToggleLayout = () => {}
     }: Props = $props();
+
+    const hasToggles = $derived(
+        layoutToggles.length > 0 || (registry['sequence.header.toggle']?.length ?? 0) > 0
+    );
 </script>
 
 <header
@@ -43,6 +48,9 @@
     <div class="flex shrink-0 items-center gap-1">
         {#if layoutToggles.length > 0}
             <WorkspaceLayoutToggles toggles={layoutToggles} onToggle={onToggleLayout} />
+        {/if}
+        <ExtensionSlot name="sequence.header.toggle" props={{ sequenceId }} />
+        {#if hasToggles}
             <div class="mx-1 h-5 w-px bg-border"></div>
         {/if}
         <Button
