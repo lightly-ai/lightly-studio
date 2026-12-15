@@ -142,6 +142,15 @@ reload succeeds. A load that started before this reload doesn't count. So it nev
 cache older than the last store's saves. A closed store refuses strokes and undo, and still sends
 what it has queued.
 
+**Rules.** The rest of the design follows three rules. A change that needs an exception to one of
+them is a reason to rethink the change.
+
+1. **`masks` is what the server will hold once the request queue is empty.**
+2. **A request is fixed when it is queued.** Only the ID of an annotation the store created is
+   looked up when the request is sent.
+3. **One failure path.** Anything the server does that the store didn't predict goes through
+   section 6: no retry, no re-create, no repair.
+
 ### 2. A stroke
 
 Tools hand the store only the stroke: the pixels it covers and whether it adds or removes. The
