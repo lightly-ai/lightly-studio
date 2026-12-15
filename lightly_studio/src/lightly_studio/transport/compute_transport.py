@@ -136,6 +136,7 @@ class ComputeTransport(Protocol):
         Raises:
             ValueError: If the collection is not an image collection, or the annotation source
                 does not exist or has annotations other than object-detection boxes.
+            QueryExprError: In local mode, if the filter or the sort uses an unknown field.
         """
 
     def list_evaluation_runs(self, collection_id: UUID) -> list[EvaluationRunView]:

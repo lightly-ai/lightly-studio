@@ -17,8 +17,10 @@ from lightly_studio.services import validation_service
 from tests.api.routes.api.evaluation import helpers as evaluation_helpers
 from tests.helpers_resolvers import create_collection
 
-# Each annotation box spans x from 50 to 70, so it is out of bounds in an image of width 60.
+# Each box spans x from 50 to 70, so it is out of bounds only in the image of width 60. It spans
+# y from 0 to 10, inside the image height of 1080 that the helper sets.
 IMAGE_WIDTHS = (60, 100)
+ANNOTATION_BOX = {"x": 50, "y": 0, "width": 20, "height": 10}
 
 
 @pytest.mark.parametrize(
@@ -49,7 +51,9 @@ def test_validate_matching_images(
     out_of_bounds_count: int,
 ) -> None:
     collection = evaluation_helpers.create_dataset_with_annotations(
-        db_session=db_session, image_widths=IMAGE_WIDTHS
+        db_session=db_session,
+        image_widths=IMAGE_WIDTHS,
+        annotation_data=ANNOTATION_BOX,
     )
 
     report = validation_service.validate_matching_images(

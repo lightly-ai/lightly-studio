@@ -19,8 +19,10 @@ from lightly_studio.transport.local.local_compute_transport import LocalComputeT
 from lightly_studio.validation import run_validation
 from tests.api.routes.api.evaluation import helpers as evaluation_helpers
 
-# Each annotation box spans x from 50 to 70, so it is out of bounds in an image of width 60.
+# Each box spans x from 50 to 70, so it is out of bounds only in the image of width 60. It spans
+# y from 0 to 10, inside the image height of 1080 that the helper sets.
 IMAGE_WIDTHS = (60, 100)
+ANNOTATION_BOX = {"x": 50, "y": 0, "width": 20, "height": 10}
 
 
 class TestImageDataset:
@@ -28,7 +30,9 @@ class TestImageDataset:
     @pytest.mark.remote_unsupported(reason="Validating annotations over HTTP is not supported yet.")
     def test_validate_annotations__both_transports(self, db_session: Session) -> None:
         collection = evaluation_helpers.create_dataset_with_annotations(
-            db_session=db_session, image_widths=IMAGE_WIDTHS
+            db_session=db_session,
+            image_widths=IMAGE_WIDTHS,
+            annotation_data=ANNOTATION_BOX,
         )
         dataset = ImageDataset.load(name=collection.name)
 
@@ -79,6 +83,11 @@ class TestImageDataset:
             query=dataset.query().filter_by_sample_ids(select(SampleTable.sample_id)),
         )
 
-        validate_locally.assert_called_once()
+        validate_locally.assert_called_once_with(
+            session=mocker.ANY,
+            collection_id=dataset.collection_id,
+            annotation_source="pred",
+            sample_ids=[],
+        )
         assert report == validate_locally.return_value
         transport_validate.assert_not_called()
