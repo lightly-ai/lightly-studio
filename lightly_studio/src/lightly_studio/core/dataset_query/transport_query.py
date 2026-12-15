@@ -203,6 +203,8 @@ def get_metadata(query: DatasetQuery[Any]) -> dict[UUID, dict[str, Any]]:
     transport = active_transport.get_transport()
     # The metadata query of the transport supports only images.
     is_image_query = query.dataset.sample_type == SampleType.IMAGE
+    if not is_image_query and active_transport.is_remote():
+        raise UnsupportedQueryError("Only image queries without sample IDs are supported.")
     request = query.build_export_request() if is_image_query else None
     if request is None:
         metadata = transport.metadata.get(sample_ids=list(query.iter_sample_ids()))

@@ -82,7 +82,7 @@ def test_export__video(connect_transport: Callable[[], None], tmp_path: Path) ->
     )
     connect_transport()
 
-    VideoDataset.load(name="my_videos").export(query).to_csv_classifications(
+    VideoDataset.load(name="my_videos").export(query=query).to_csv_classifications(
         output_csv=tmp_path / "export.csv"
     )
 

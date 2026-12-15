@@ -238,6 +238,16 @@ def test_build_embedding_request__not_supported(
         build()
 
 
+@pytest.mark.usefixtures("patch_collection")
+def test_get_metadata__remote_group_query(mocker: MockerFixture) -> None:
+    session = db_manager.persistent_session()
+    collection = create_collection(session=session, sample_type=SampleType.GROUP)
+    mocker.patch.object(active_transport, "is_remote", return_value=True)
+
+    with pytest.raises(UnsupportedQueryError, match=r"^Only image queries"):
+        transport_query.get_metadata(query=DatasetQuery(dataset=collection))
+
+
 @pytest.mark.usefixtures("patch_collection", "_transport_queries")
 def test_dataset_query__through_transport(mocker: MockerFixture) -> None:
     mocker.patch.object(transport_query, "DEFAULT_PAGE_SIZE", 1)
