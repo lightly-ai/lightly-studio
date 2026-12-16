@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import Request
 
 from lightly_studio.api.dependencies.identity import IdentityDep
+from lightly_studio.api.dependencies.recorder import RecorderDep
 from lightly_studio.change_log import action_context
 from lightly_studio.change_log.action_context import ActionContext, ChangeSource
 
@@ -12,8 +13,10 @@ _SOURCE_HEADER = "X-Action-Source"
 _PUBLIC_API_PREFIX = "/api/v1/"
 
 
-async def set_action_context(request: Request, identity: IdentityDep) -> None:
-    """Sets who sends the request, so the change log can save it with each change.
+async def set_action_context(
+    request: Request, identity: IdentityDep, recorder: RecorderDep
+) -> None:
+    """Sets who sends the request and the recorder that keeps its changes.
 
     The function is async on purpose. FastAPI runs a sync dependency in a copy of the request
     context, so a context variable that it sets is lost before the endpoint runs.
@@ -26,6 +29,7 @@ async def set_action_context(request: Request, identity: IdentityDep) -> None:
         context=ActionContext(
             source=_get_source(request=request),
             actor_user_id=identity.user_id,
+            recorder=recorder,
         )
     )
 

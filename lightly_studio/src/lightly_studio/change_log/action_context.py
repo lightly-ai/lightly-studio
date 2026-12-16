@@ -1,9 +1,10 @@
 """Who makes the current change, and through which entry point.
 
-Each entry point sets the context once: the API per request, an operator per run. The change log
-recorder reads it when it keeps a change, so the write functions need no actor parameter. The SDK
-in process sets no context, so its writes do not reach the change log. Its writes through the
-public API get the context of the request.
+Each entry point sets the context once: the API per request, an operator per run. The context
+holds the change log recorder too. A write gets the recorder from it, and the recorder reads the
+actor and the source from it, so the write functions need no parameter for them. The SDK in
+process sets no context, so its writes do not reach the change log. Its writes through the public
+API get the context of the request.
 """
 
 from __future__ import annotations
@@ -14,6 +15,8 @@ from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from enum import Enum
 from uuid import UUID
+
+from lightly_studio.change_log.recorder import ChangeRecorder
 
 
 class ChangeSource(str, Enum):
@@ -35,19 +38,21 @@ class ChangeSource(str, Enum):
 
 @dataclass(frozen=True)
 class ActionContext:
-    """Who makes the current change.
+    """Who makes the current change, and who keeps it.
 
     Attributes:
         source: The entry point through which the change comes.
         actor_user_id: The id of the user. None for the local user, and for a request without the
             user id header.
+        recorder: Keeps the changes of the action.
     """
 
     source: ChangeSource
     actor_user_id: UUID | None
+    recorder: ChangeRecorder
 
     def with_source(self, source: ChangeSource) -> ActionContext:
-        """Returns a copy of this context with another source. Keeps the actor."""
+        """Returns a copy of this context with another source. Keeps the actor and the recorder."""
         return replace(self, source=source)
 
     @contextlib.contextmanager

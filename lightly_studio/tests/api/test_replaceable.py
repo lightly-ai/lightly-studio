@@ -10,7 +10,7 @@ from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute, APIWebSocketRoute
 
 from lightly_studio.api import app as app_module
-from lightly_studio.api.dependencies import authorization, identity
+from lightly_studio.api.dependencies import authorization, identity, recorder
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.dependencies.identity import Identity, IdentityDep, Role
 from lightly_studio.api.replaceable import NOT_REPLACEABLE, Replaceable
@@ -40,6 +40,7 @@ class TestReplaceable:
             "get_identity": identity.get_identity,
             "get_policy": authorization.get_policy,
             "get_job_runner": job_runner.get_job_runner,
+            "get_recorder": recorder.get_recorder,
         }
 
 

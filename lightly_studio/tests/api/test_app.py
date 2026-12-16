@@ -8,9 +8,11 @@ from fastapi.testclient import TestClient
 
 from lightly_studio.api import app as app_module
 from lightly_studio.api.dependencies import action_context, identity
+from lightly_studio.api.dependencies import recorder as recorder_dependency
 from lightly_studio.api.dependencies.identity import Identity, IdentityDep, Role
 from lightly_studio.api.replaceable import Replaceable
 from lightly_studio.api.routes.api.status import HTTP_STATUS_OK
+from lightly_studio.change_log.recorder import ChangeRecorder, NoRecorder
 from lightly_studio.errors import UnauthenticatedError
 
 _ADA = Identity(email="ada@example.com", role=Role.VIEWER, user_id=None)
@@ -92,6 +94,12 @@ def test_create_app__replace_with_default() -> None:
     assert app.dependency_overrides == {}
 
 
+def test_create_app__replace_recorder() -> None:
+    app = app_module.create_app(replace=Replaceable(get_recorder=_get_deployment_recorder))
+
+    assert app.dependency_overrides == {recorder_dependency.get_recorder: _get_deployment_recorder}
+
+
 def test_create_app__replace_per_app() -> None:
     replaced = app_module.create_app(
         routers=[_identity_router()], replace=Replaceable(get_identity=_get_ada)
@@ -132,3 +140,7 @@ def _identity_router() -> APIRouter:
 
 def _get_ada() -> Identity:
     return _ADA
+
+
+def _get_deployment_recorder() -> ChangeRecorder:
+    return NoRecorder()
