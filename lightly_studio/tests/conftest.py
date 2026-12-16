@@ -91,7 +91,7 @@ class _ForbiddenHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         self._send_empty_response(status=403, content_length=0)
 
-    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+    def log_message(self, fmt: str, *args: Any) -> None:
         """Keep the test output free of request logs."""
 
     def _send_empty_response(self, status: int, content_length: int) -> None:

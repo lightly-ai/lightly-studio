@@ -15,6 +15,7 @@ import fsspec
 from fastapi import APIRouter, Header
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fsspec.implementations.local import LocalFileSystem
+from starlette.types import Receive, Scope, Send
 
 from lightly_studio.database import db_manager
 from lightly_studio.dataset import http_errors
@@ -42,6 +43,7 @@ CACHE_CONTROL = "public, max-age=3600"
 @dataclass(frozen=True)
 class _LocalFile:
     fs_path: str
+    stat_result: os.stat_result
 
 
 @dataclass(frozen=True)
@@ -51,6 +53,27 @@ class _CloudFile:
     reader: BinaryIO
     supports_ranges: bool
     """If `False`, `reader` can only read the file once from start to end."""
+
+
+class _LocalFileResponse(FileResponse):
+    """A `FileResponse` that keeps the file path out of its errors.
+
+    It opens the file after the route returns, so the route cannot handle an error, for example
+    because the file was deleted.
+    """
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Send the file.
+
+        Raises:
+            OSError: If the file cannot be read. The log has the reason. The error does not,
+                because error tracking reports it and the reason contains the file path.
+        """
+        try:
+            await super().__call__(scope, receive, send)
+        except OSError as exc:
+            logger.warning("Error reading file %s: %s", self.path, exc)
+            raise OSError("A read of the local video file failed.") from None
 
 
 @app_router.get("/{sample_id}")
@@ -82,8 +105,9 @@ async def serve_video_by_sample_id(
     media_type = _get_content_type(file_path=file_path)
 
     if isinstance(video_file, _LocalFile):
-        return FileResponse(
+        return _LocalFileResponse(
             path=video_file.fs_path,
+            stat_result=video_file.stat_result,
             media_type=media_type,
             headers={"Cache-Control": CACHE_CONTROL},
         )
@@ -121,10 +145,9 @@ async def _resolve_video_file(file_path: str) -> _LocalFile | _CloudFile:
 def _open_video_file(file_path: str) -> _LocalFile | _CloudFile:
     fs, fs_path = fsspec.core.url_to_fs(file_path)
     if isinstance(fs, LocalFileSystem):
-        # `FileResponse` opens the file after the route returns. Its errors contain the path, and
-        # error tracking reports them.
-        with open(fs_path, mode="rb"):
-            return _LocalFile(fs_path=fs_path)
+        # An unreadable file must fail here, because the response opens it too late for a 404.
+        with open(fs_path, mode="rb") as file:
+            return _LocalFile(fs_path=fs_path, stat_result=os.fstat(file.fileno()))
     if "http" in fs.protocol:
         return _open_http_file(fs=fs, fs_path=fs_path)
     return _open_cloud_file(fs=fs, fs_path=fs_path)

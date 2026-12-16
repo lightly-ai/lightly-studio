@@ -15,6 +15,7 @@ from sqlmodel import Session
 
 import lightly_studio.utils.executor as executor_module
 from lightly_studio.analytics import tracking
+from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND
 from lightly_studio.models.collection import SampleType
 from tests.helpers_resolvers import create_collection, create_image
 
@@ -207,7 +208,7 @@ def test_stream_image_http_server_denies_access(
 
     response = media_test_client.get(f"/images/sample/{image.sample_id}")
 
-    assert response.status_code == 404
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
     mock_track_exception.assert_not_called()
 
 
