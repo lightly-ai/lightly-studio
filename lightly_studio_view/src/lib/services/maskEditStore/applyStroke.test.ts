@@ -1,17 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { applyStroke, type ApplyStrokeParams, type StrokeResult } from './applyStroke';
-import type { MaskStroke, PixelMask, StrokeTool } from './types';
+import type { MaskStroke, PixelMask } from './types';
 
 const maskFromBits = (bits: string): PixelMask => Uint8Array.from(bits, Number);
 const asString = (mask: PixelMask | null) => (mask === null ? null : Array.from(mask).join(''));
 
-const stroke = (tool: StrokeTool, mode: 'add' | 'remove', bits: string): MaskStroke => ({
-    tool,
+const brush = (bits: string): MaskStroke => ({
+    tool: 'brush',
+    mode: 'add',
+    pixels: maskFromBits(bits)
+});
+const eraser = (bits: string): MaskStroke => ({
+    tool: 'eraser',
+    mode: 'remove',
+    pixels: maskFromBits(bits)
+});
+const slic = (mode: 'add' | 'remove', bits: string): MaskStroke => ({
+    tool: 'slic',
     mode,
     pixels: maskFromBits(bits)
 });
-const brush = (bits: string) => stroke('brush', 'add', bits);
-const eraser = (bits: string) => stroke('eraser', 'remove', bits);
 
 interface ParamsInput {
     stroke: MaskStroke;
@@ -89,10 +97,10 @@ describe('applyStroke', () => {
     });
 
     it('changes nothing for a brush or SLIC add on a locked target', () => {
-        for (const tool of ['brush', 'slic'] as const) {
+        for (const stroke of [brush('0100'), slic('add', '0100')]) {
             const result = applyStroke(
                 params({
-                    stroke: stroke(tool, 'add', '0100'),
+                    stroke,
                     target: 'a',
                     masks: { a: '1000' },
                     locked: ['a']
@@ -119,7 +127,7 @@ describe('applyStroke', () => {
     it('changes nothing for a SLIC remove on a locked target', () => {
         const result = applyStroke(
             params({
-                stroke: stroke('slic', 'remove', '0100'),
+                stroke: slic('remove', '0100'),
                 target: 'a',
                 masks: { a: '0110' },
                 locked: ['a']
@@ -145,7 +153,7 @@ describe('applyStroke', () => {
     it('reports a SLIC remove that empties the target as invalid', () => {
         const result = applyStroke(
             params({
-                stroke: stroke('slic', 'remove', '0110'),
+                stroke: slic('remove', '0110'),
                 target: 'a',
                 masks: { a: '0110' }
             })

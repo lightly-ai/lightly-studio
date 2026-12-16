@@ -10,13 +10,10 @@ export interface EncodedMask {
     boundingBox: BoundingBox | null;
 }
 
-export type StrokeTool = 'brush' | 'eraser' | 'slic';
-
-export interface MaskStroke {
-    tool: StrokeTool;
-    mode: 'add' | 'remove';
-    pixels: PixelMask;
-}
+export type MaskStroke =
+    | { tool: 'brush'; mode: 'add'; pixels: PixelMask }
+    | { tool: 'eraser'; mode: 'remove'; pixels: PixelMask }
+    | { tool: 'slic'; mode: 'add' | 'remove'; pixels: PixelMask };
 
 export type AnnotationOrigin =
     | { kind: 'new'; parentSampleId: string; labelName: string; annotationSource: string | null }
