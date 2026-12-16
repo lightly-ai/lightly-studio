@@ -119,3 +119,37 @@ test('extends a filtered selection into a separate video tag', async ({
     expect(ids).toContain(kept[0]);
     expect(await members(page, collection, source.tag_id)).toEqual(kept);
 });
+
+test('previews whole videos similar to a tagged example and saves the result', async ({
+    page,
+    videosPage,
+    savedTags
+}) => {
+    const collection = collectionUrl(page);
+    const created = page.waitForResponse(
+        (response) => response.url().endsWith('/tags') && response.status() === 201
+    );
+    await videosPage.getVideoByIndex(0).click();
+    await videosPage.createTag('example-' + randomUUID());
+    const example: TagView = await (await created).json();
+    savedTags.push(collection + '/tags/' + example.tag_id);
+    await page.getByTestId('side-panel-tabs-sampling').click();
+    const panel = page.getByRole('region', { name: 'Sampling wizard' });
+    await panel.getByRole('button', { name: /Change goal/ }).click();
+    await panel.getByRole('button', { name: /^Find more like my examples/ }).click();
+    await panel.getByRole('button', { name: 'Example tag' }).click();
+    await page.getByRole('option', { name: example.name }).click();
+    await panel.getByLabel('Number of videos').fill('3');
+    const pending = page.waitForResponse('**/sampling/preview');
+    await panel.getByRole('button', { name: 'Preview', exact: true }).click();
+    const response = await pending;
+    expect(response.ok()).toBe(true);
+    expect(response.request().postDataJSON().metadata_computations).toMatchObject([
+        { kind: 'similarity', query_tag_id: example.tag_id }
+    ]);
+    const ids: string[] = await response.json();
+    expect(new Set(ids).size).toBe(3);
+    const result = await save(panel, collection, 3);
+    savedTags.push(collection + '/tags/' + result.tag_id);
+    expect((await members(page, collection, result.tag_id)).sort()).toEqual(ids.sort());
+});

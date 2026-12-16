@@ -20,7 +20,7 @@ Follow a strategy link for an explanation and a Python example.
 | Select a diverse subset | [Diversity](#diverse) | Images and videos | Whole-image or whole-video embeddings |
 | Select a diverse subset → Annotated objects | [Subpart diversity](#subpart-diversity) | Images | [Object crop embeddings](embeddings.md#object-level-embeddings) |
 | Remove near-duplicates | [Deduplication](#deduplication) | Images and videos | Embeddings and a minimum distance |
-| Find more like my examples | [Similarity](#similarity) | Images | An example tag with at least one embedded image, even outside the current view |
+| Find more like my examples | [Similarity](#similarity) | Images and videos | A tag in the same collection with at least one embedded example, even outside the current view |
 | Balance my subset | [Class balancing](#class-balancing) or [metadata balancing](#metadata-balancing) | Images and videos | Annotation classes or an indexed categorical field |
 | Select by a numeric value | [Metadata weighting](#metadata-weighting) | Images and videos | An indexed numeric field with a value for every candidate |
 | Select typical examples | [Typicality](#typicality-and-outlier) | Images and videos | Embeddings |

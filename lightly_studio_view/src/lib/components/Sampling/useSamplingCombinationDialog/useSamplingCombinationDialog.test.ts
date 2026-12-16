@@ -408,7 +408,6 @@ describe('useSamplingCombinationDialog', () => {
             expect(submitFn).toHaveBeenCalledWith(
                 expect.objectContaining({
                     collectionId: 'col-1',
-                    isVideoCollection: false,
                     nSamplesToSelect: 10,
                     selectionResultTagName: 'my-tag',
                     preselectedTagId: 'preselected-tag',
