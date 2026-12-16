@@ -12,14 +12,11 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_OK,
 )
-from tests.services.recording_service.test_extend_sequence_track import (
-    _create_track,
-    _track_annotations,
-)
+from tests.services.recording_service import test_extend_sequence_track as extend_track_tests
 
 
 def test_extend_sequence_track(test_client: TestClient, db_session: Session) -> None:
-    setup = _create_track(session=db_session, tick_count=4, covered=[1])
+    setup = extend_track_tests._create_track(session=db_session, tick_count=4, covered=[1])
 
     response = test_client.post(
         f"/datasets/{setup.fixture.sequence_collection.dataset_id}/mcap-sequences/"
@@ -33,12 +30,12 @@ def test_extend_sequence_track(test_client: TestClient, db_session: Session) -> 
 
     assert response.status_code == HTTP_STATUS_OK
     assert response.json() == {"created_seq_numbers": [0, 2, 3]}
-    annotations = _track_annotations(session=db_session, setup=setup)
+    annotations = extend_track_tests._track_annotations(session=db_session, setup=setup)
     assert [a.seq_number for a in annotations] == [0, 1, 2, 3]
 
 
 def test_extend_sequence_track__invalid_range(test_client: TestClient, db_session: Session) -> None:
-    setup = _create_track(session=db_session, tick_count=3, covered=[1])
+    setup = extend_track_tests._create_track(session=db_session, tick_count=3, covered=[1])
 
     response = test_client.post(
         f"/datasets/{setup.fixture.sequence_collection.dataset_id}/mcap-sequences/"
@@ -51,11 +48,12 @@ def test_extend_sequence_track__invalid_range(test_client: TestClient, db_sessio
     )
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
-    assert [a.seq_number for a in _track_annotations(session=db_session, setup=setup)] == [1]
+    annotations = extend_track_tests._track_annotations(session=db_session, setup=setup)
+    assert [a.seq_number for a in annotations] == [1]
 
 
 def test_extend_sequence_track__wrong_dataset(test_client: TestClient, db_session: Session) -> None:
-    setup = _create_track(session=db_session, tick_count=3, covered=[1])
+    setup = extend_track_tests._create_track(session=db_session, tick_count=3, covered=[1])
 
     response = test_client.post(
         f"/datasets/{uuid.uuid4()}/mcap-sequences/"
@@ -68,4 +66,5 @@ def test_extend_sequence_track__wrong_dataset(test_client: TestClient, db_sessio
     )
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
-    assert [a.seq_number for a in _track_annotations(session=db_session, setup=setup)] == [1]
+    annotations = extend_track_tests._track_annotations(session=db_session, setup=setup)
+    assert [a.seq_number for a in annotations] == [1]

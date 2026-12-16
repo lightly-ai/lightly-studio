@@ -110,7 +110,10 @@ def test_get_sequence_tracks__hides_ticks_without_transform_to_target_frame(
     # "odom" is fixed in "map". The pose of "base_link" in "map" is known only near tick 0.
     mcap_path = mcap_helpers.write_mcap(path=tmp_path / "recording.mcap")
     fixture = _create_tracked_sequence(
-        session=db_session, timestamps_ns=[1_000_000_000, 5_000_000_000], uri=str(mcap_path)
+        session=db_session,
+        timestamps_ns=[1_000_000_000, 5_000_000_000],
+        frame_id="odom",
+        uri=str(mcap_path),
     )
     static_transform_resolver.create_many(
         session=db_session,

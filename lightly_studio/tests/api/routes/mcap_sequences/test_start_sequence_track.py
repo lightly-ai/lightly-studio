@@ -9,13 +9,11 @@ from sqlmodel import Session
 
 from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND, HTTP_STATUS_OK
 from lightly_studio.resolvers import annotation_resolver
-from tests.services.recording_service.test_start_sequence_track import (
-    _create_sequence_with_cuboids,
-)
+from tests.services.recording_service import test_start_sequence_track as start_track_tests
 
 
 def test_start_sequence_track(test_client: TestClient, db_session: Session) -> None:
-    fixture, annotation_ids = _create_sequence_with_cuboids(session=db_session)
+    fixture, annotation_ids = start_track_tests._create_sequence_with_cuboids(session=db_session)
     dataset_id = fixture.sequence_collection.dataset_id
 
     response = test_client.post(
@@ -33,7 +31,7 @@ def test_start_sequence_track(test_client: TestClient, db_session: Session) -> N
 
 
 def test_start_sequence_track__wrong_dataset(test_client: TestClient, db_session: Session) -> None:
-    fixture, annotation_ids = _create_sequence_with_cuboids(session=db_session)
+    fixture, annotation_ids = start_track_tests._create_sequence_with_cuboids(session=db_session)
 
     response = test_client.post(
         f"/datasets/{uuid.uuid4()}/mcap-sequences/{fixture.sample_id}/tracks",
