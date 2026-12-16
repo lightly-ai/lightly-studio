@@ -31,6 +31,16 @@ vi.mock('../useExportDownload', async (importOriginal) => {
     return { ...actual, triggerDownload: mocks.triggerDownload };
 });
 
+vi.mock('$app/state', () => ({
+    page: {
+        params: { dataset_id: 'dataset-id' },
+        data: {
+            collection: { collection_id: 'c1', name: 'cameras' },
+            collectionHierarchy: [{ collection_id: 'dataset-id', name: 'fleet' }]
+        }
+    }
+}));
+
 const auth = vi.hoisted(() => ({ role: undefined as string | undefined }));
 vi.mock('$lib/hooks/useAuth/useAuth', () => ({
     default: () => ({
@@ -176,6 +186,12 @@ describe('SceneUpdateTab', () => {
         expect(screen.getByTestId('scene-update-write-button')).toBeVisible();
     });
 
+    it('shows the dataset name of the page in the label path', async () => {
+        render(SceneUpdateTab, { props: defaultProps });
+        await fireEvent.click(screen.getByTestId('scene-update-cloud-tab'));
+        expect(screen.getByText(/s3:\/\/bucket\/labels\/fleet\/run\/rec\.mcap/)).toBeVisible();
+    });
+
     it('write sends the shared export fields to the recording path', async () => {
         mocks.exportCollectionSceneUpdateWrite.mockResolvedValue({
             data: { uris: ['s3://b/labels/run/x_labeled.mcap'] }
@@ -192,7 +208,8 @@ describe('SceneUpdateTab', () => {
                     target_frame_id: 'odom',
                     topic: '/perception/detections_3d',
                     suffix: '_labeled',
-                    output_uri: null
+                    output_uri: null,
+                    add_dataset_folder: true
                 }
             });
         });

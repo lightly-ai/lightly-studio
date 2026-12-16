@@ -5,34 +5,34 @@ import { writable } from 'svelte/store';
 import type { VideoFilter, VideoSortFieldExpr, VideoView } from '$lib/api/lightly_studio_local';
 import { GRID_PAGE_SIZE } from '$lib/constants';
 
-export const useVideos = (
-    getParams: () => {
-        collection_id: string;
-        filter: VideoFilter;
-        text_embedding?: Array<number>;
-        sort_by?: VideoSortFieldExpr[] | null;
-    }
-) => {
-    const query = createInfiniteQuery(() => {
-        const { collection_id, filter, text_embedding, sort_by } = getParams();
-        return {
-            ...getAllVideosInfiniteOptions({
-                path: { collection_id },
-                query: { limit: GRID_PAGE_SIZE },
-                body: { filter, text_embedding, sort_by }
-            }),
-            getNextPageParam: (lastPage) => lastPage.nextCursor || undefined
-        };
+export interface VideoGridParams {
+    collection_id: string;
+    filter: VideoFilter;
+    text_embedding?: number[];
+    sort_by?: VideoSortFieldExpr[] | null;
+}
+
+export function videoGridOptions({
+    collection_id,
+    filter,
+    text_embedding,
+    sort_by
+}: VideoGridParams) {
+    return getAllVideosInfiniteOptions({
+        path: { collection_id },
+        query: { limit: GRID_PAGE_SIZE },
+        body: { filter, text_embedding, sort_by }
     });
+}
+
+export const useVideos = (getParams: () => VideoGridParams) => {
+    const query = createInfiniteQuery(() => ({
+        ...videoGridOptions(getParams()),
+        getNextPageParam: (lastPage) => lastPage.nextCursor || undefined
+    }));
     const client = useQueryClient();
     const refresh = () => {
-        const { collection_id, filter, text_embedding, sort_by } = getParams();
-        const options = getAllVideosInfiniteOptions({
-            path: { collection_id },
-            query: { limit: GRID_PAGE_SIZE },
-            body: { filter, text_embedding, sort_by }
-        });
-        client.invalidateQueries({ queryKey: options.queryKey });
+        client.invalidateQueries({ queryKey: videoGridOptions(getParams()).queryKey });
     };
 
     const data = writable<VideoView[]>([]);

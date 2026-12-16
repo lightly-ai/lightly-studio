@@ -100,6 +100,9 @@ class SettingBase(SQLModel):
     key_point_cloud_create_cuboid: str = Field(
         description="Key to activate the create cuboid tool in the point cloud workspace",
     )
+    key_point_cloud_spray_cuboid: str = Field(
+        description="Key to activate the spray cuboid tool in the point cloud workspace",
+    )
 
 
 class SettingDefaults(SettingBase):
@@ -162,6 +165,9 @@ class SettingDefaults(SettingBase):
     )
     key_point_cloud_create_cuboid: str = Field(
         default="c",
+    )
+    key_point_cloud_spray_cuboid: str = Field(
+        default="b",
     )
 
 

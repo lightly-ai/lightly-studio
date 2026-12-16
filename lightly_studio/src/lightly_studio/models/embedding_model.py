@@ -31,3 +31,10 @@ class EmbeddingModelTable(EmbeddingModelBase, table=True):
     __table_args__ = (UniqueConstraint("dataset_id", "name", name="unique_embedding_model_name"),)
     embedding_model_id: UUID = Field(default_factory=uuid4, primary_key=True)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), index=True)
+
+
+class RemoteEmbedderRegisterRequest(SQLModel):
+    """Request body to store a remote embedding server for a dataset."""
+
+    url: str
+    api_key: str | None = Field(default=None, repr=False)

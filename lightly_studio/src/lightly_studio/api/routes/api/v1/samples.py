@@ -1,4 +1,4 @@
-"""v1 routes to query samples, to get samples by ID, to get and set metadata and to sample."""
+"""v1 routes to query, get and look up samples, to get and set metadata and fields, to sample."""
 
 from __future__ import annotations
 
@@ -13,20 +13,33 @@ from lightly_studio.api.dependencies.jobs import JobRunnerDep
 from lightly_studio.api.routes.api.status import HTTP_STATUS_ACCEPTED, HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.database.db_manager import SessionDep
+from lightly_studio.errors import NotFoundError
 from lightly_studio.jobs import compute_jobs
 from lightly_studio.metadata import metadata_arrow
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.compute_job import SamplingBody
 from lightly_studio.models.job import JobStartedView
 from lightly_studio.models.sample_query import (
+    GroupComponentResponse,
+    MetadataBatchGetRequest,
+    MetadataBatchGetResponse,
     MetadataQueryBody,
+    MetadataRecord,
     MetadataUpdateRequest,
     SampleBatchGetRequest,
     SampleBatchGetResponse,
+    SampleFieldsUpdateRequest,
+    SampleLookupRequest,
+    SampleLookupResponse,
     SamplePage,
     SampleQueryRequest,
 )
-from lightly_studio.resolvers import metadata_resolver
+from lightly_studio.resolvers import (
+    image_resolver,
+    metadata_resolver,
+    sample_resolver,
+    video_resolver,
+)
 from lightly_studio.services import metadata_query_service
 from lightly_studio.services.sample_services import sample_query_service, sample_records
 
@@ -37,10 +50,12 @@ samples_router = APIRouter()
 def v1_query_samples(
     session: SessionDep, collection_id: UUID, request: SampleQueryRequest
 ) -> SamplePage:
-    """Get one page of the samples of an image collection."""
-    collection = collections.get_collection(session=session, collection_id=collection_id)
-    if collection.sample_type != SampleType.IMAGE:
-        raise ValueError("The sample query supports only image collections.")
+    """Get one page of the samples of an image, video frame or group collection.
+
+    A collection that does not exist gives status 404. A collection of another sample type gives
+    status 400.
+    """
+    collections.get_collection(session=session, collection_id=collection_id)
     return sample_query_service.query_samples(
         session=session, collection_id=collection_id, request=request
     )
@@ -66,6 +81,74 @@ def v1_batch_get_samples(
 
 
 @samples_router.post(
+    "/collections/{collection_id}/samples:lookup", response_model=SampleLookupResponse
+)
+def v1_lookup_samples(
+    session: SessionDep, collection_id: UUID, request: SampleLookupRequest
+) -> SampleLookupResponse:
+    """Get the sample IDs of the images of a collection by file path.
+
+    Paths without an image in the collection are not in the result. A collection that does not
+    exist gives status 404. A collection that is not an image collection gives status 400.
+    """
+    collection = collections.get_collection(session=session, collection_id=collection_id)
+    if collection.sample_type != SampleType.IMAGE:
+        raise ValueError(f"Collection {collection_id} is not an image collection.")
+    sample_ids = image_resolver.get_sample_ids_by_paths(
+        session=session, collection_id=collection_id, file_paths_abs=request.file_paths
+    )
+    return SampleLookupResponse(sample_ids=sample_ids)
+
+
+@samples_router.get("/collections/{collection_id}/video_stems", response_model=SampleLookupResponse)
+def v1_get_video_stems(session: SessionDep, collection_id: UUID) -> SampleLookupResponse:
+    """Get the sample IDs of all videos of a collection by file name stem.
+
+    Two videos with the same stem give status 400. A collection that does not exist gives
+    status 404. A collection that is not a video collection gives status 400.
+    """
+    collection = collections.get_collection(session=session, collection_id=collection_id)
+    if collection.sample_type != SampleType.VIDEO:
+        raise ValueError(f"Collection {collection_id} is not a video collection.")
+    sample_ids = video_resolver.get_sample_ids_by_stems(
+        session=session, collection_id=collection_id
+    )
+    return SampleLookupResponse(sample_ids=sample_ids)
+
+
+# The key is a query parameter, because a component name can contain a slash.
+@samples_router.get("/samples/{sample_id}/component", response_model=GroupComponentResponse)
+def v1_read_group_component(
+    session: SessionDep, sample_id: UUID, key: str
+) -> GroupComponentResponse:
+    """Get the component of a group sample for a key, without included data.
+
+    A key that is not in the group schema, or a group sample that does not exist, gives status
+    404. A group without a sample for the key gives a component with the sample None.
+    """
+    try:
+        return sample_records.get_group_component(
+            session=session, group_sample_id=sample_id, key=key
+        )
+    except KeyError as error:
+        raise NotFoundError(error.args[0]) from error
+
+
+@samples_router.post("/samples:batchGetMetadata", response_model=MetadataBatchGetResponse)
+def v1_batch_get_metadata(
+    session: SessionDep, request: MetadataBatchGetRequest
+) -> MetadataBatchGetResponse:
+    """Get the metadata of samples. A sample without a metadata row is not in the result."""
+    rows = metadata_resolver.get_by_sample_ids(session=session, sample_ids=request.sample_ids)
+    return MetadataBatchGetResponse(
+        metadata={
+            row.sample_id: MetadataRecord(data=row.data, metadata_schema=row.metadata_schema)
+            for row in rows
+        }
+    )
+
+
+@samples_router.post(
     "/samples:updateMetadata",
     status_code=HTTP_STATUS_NO_CONTENT,
     dependencies=[Depends(authorization.require(action=Action.METADATA_WRITE))],
@@ -84,14 +167,33 @@ def v1_update_metadata(session: SessionDep, request: MetadataUpdateRequest) -> N
 
 
 @samples_router.post(
+    "/samples:updateFields",
+    status_code=HTTP_STATUS_NO_CONTENT,
+    dependencies=[Depends(authorization.require(action=Action.SAMPLE_UPDATE))],
+)
+def v1_update_sample_fields(session: SessionDep, request: SampleFieldsUpdateRequest) -> None:
+    """Set fields of samples of one sample type.
+
+    A field that the sample type cannot set, or a value that cannot be converted to the type of
+    its field, gives status 400. A sample ID that does not exist or that has a different sample
+    type changes nothing.
+    """
+    sample_resolver.update_fields(
+        session=session,
+        sample_type=request.sample_type,
+        sample_fields=[(sample.sample_id, sample.fields) for sample in request.samples],
+    )
+
+
+@samples_router.post(
     "/collections/{collection_id}/metadata:query", response_class=StreamingResponse
 )
 def v1_query_metadata(collection_id: UUID, body: MetadataQueryBody) -> StreamingResponse:
-    """Stream the metadata of the matching image samples, in the order of the request.
+    """Stream the metadata of the matching samples, in the order of the request.
 
-    The response is an Arrow stream with the columns `sample_id` and `metadata`. A collection
-    that does not exist gives status 404. A collection that is not an image collection gives
-    status 400.
+    The collection has images, videos, video frames or groups. The response is an Arrow stream
+    with the columns `sample_id` and `metadata`. A collection that does not exist gives status
+    404. A collection with samples of another type gives status 400.
     """
     # Avoid SessionDep: it keeps a connection open until the download ends.
     return StreamingResponse(

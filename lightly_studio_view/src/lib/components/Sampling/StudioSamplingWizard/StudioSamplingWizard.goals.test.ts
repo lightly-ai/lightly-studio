@@ -11,7 +11,7 @@ import {
     setAllSelectedSampleIds,
     selectedSampleIdsByCollection,
     previewTwo,
-    createTag
+    createTagWithSamples
 } from './tests/setupTests';
 
 const picker = () => screen.getByRole('button', { name: /Change goal/ });
@@ -83,7 +83,7 @@ it('discards a completed preview on a goal change and keeps the draft name', asy
     });
     await fireEvent.click(saveButton());
     await screen.findByText('Saved 1 image to Outliers.');
-    expect(createTag).not.toHaveBeenCalled();
+    expect(createTagWithSamples).not.toHaveBeenCalled();
     expect(createSampling.mock.calls[0][0].body.strategies[0].strength).toBe(-1);
 });
 

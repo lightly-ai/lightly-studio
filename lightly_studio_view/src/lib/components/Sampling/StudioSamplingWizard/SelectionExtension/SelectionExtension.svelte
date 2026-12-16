@@ -4,34 +4,32 @@
     import type { SelectionExtensionState } from '../useSelectionExtension/useSelectionExtension';
 
     interface Props {
+        sampleType: 'image' | 'video';
         extension: SelectionExtensionState;
         disabled: boolean;
         onchange: (id: string | null | undefined) => void;
     }
-    let { extension, disabled, onchange }: Props = $props();
-    const { value, supported, availability, tagList, available, retry } = $derived(extension);
+    let { sampleType, extension, disabled, onchange }: Props = $props();
+    const { value, availability, tagList, retry } = $derived(extension);
     const { tags, loadTags, isLoading, error } = $derived(tagList);
+    const kept = $derived('retained' in availability ? availability.retained : undefined);
     const active = $derived(value !== undefined);
 </script>
 
-{#if supported || active}
-    <label class="flex items-center gap-2 text-sm font-medium">
-        <input
-            type="checkbox"
-            checked={active}
-            {disabled}
-            onchange={(event) => {
-                const checked = event.currentTarget.checked;
-                onchange(checked ? null : undefined);
-                if (checked) void loadTags();
-            }}
-        />Extend an existing selection
-    </label>
-{/if}
+<label class="flex items-center gap-2 text-sm font-medium">
+    <input
+        type="checkbox"
+        checked={active}
+        {disabled}
+        onchange={(event) => {
+            const checked = event.currentTarget.checked;
+            onchange(checked ? null : undefined);
+            if (checked) void loadTags();
+        }}
+    />Extend an existing selection
+</label>
 {#if active}
-    {#if !supported}
-        <p class="text-sm">Extension is unavailable for near-duplicate removal.</p>
-    {:else if $isLoading}
+    {#if $isLoading}
         <p role="status">Loading selection tags…</p>
     {:else if $error}
         <p role="alert">Could not load the selection tags.</p>
@@ -46,9 +44,18 @@
             status={availability.status}
             available={availability.count}
         />
-        {#if availability.status === 'eligible' && available !== undefined}
-            {@const kept = available - availability.count}
-            <p class="text-sm">{kept} {kept === 1 ? 'image' : 'images'} kept.</p>
+        {#if kept !== undefined}
+            <div class="flex items-center justify-between">
+                <p class="text-sm">{kept} {kept === 1 ? sampleType : sampleType + 's'} kept.</p>
+                <Button
+                    variant="link"
+                    size="xs"
+                    onclick={retry}
+                    disabled={disabled || availability.status === 'loading'}
+                >
+                    Refresh count
+                </Button>
+            </div>
         {/if}
         {#if availability.status === 'error'}
             <Button variant="outline" onclick={retry} {disabled}>Retry</Button>

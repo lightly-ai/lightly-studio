@@ -16,11 +16,11 @@ from lightly_studio.services.sample_services import sample_query_service
 def stream_embeddings(collection_id: UUID, query: EmbeddingQueryBody) -> Iterator[bytes]:
     """Get the embeddings of the matching samples as an Arrow stream.
 
-    The collection has images, videos or video frames. The function checks the query and reads
-    the sample IDs in one short session before it returns, so a failure raises before the stream
-    starts. The stream has the columns `sample_id` and `vector`, in the order of the query, and
-    one record batch for each database read. Each read uses its own short session. A sample
-    without an embedding of the model is left out.
+    The collection has images, videos, video frames or groups. The function checks the query and
+    reads the sample IDs in one short session before it returns, so a failure raises before the
+    stream starts. The stream has the columns `sample_id` and `vector`, in the order of the
+    query, and one record batch for each database read. Each read uses its own short session. A
+    sample without an embedding of the model is left out.
 
     Raises:
         NotFoundError: If the collection does not exist.

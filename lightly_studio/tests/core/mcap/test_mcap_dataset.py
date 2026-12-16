@@ -1,15 +1,18 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from uuid import UUID
 
 import pytest
 from pytest_mock import MockerFixture
+from sqlmodel import Session
 
 from lightly_studio.core.mcap import add_labels
 from lightly_studio.core.mcap.annotation_mcap import DEFAULT_SCENE_UPDATE_TOPIC
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
 from lightly_studio.core.mcap.mcap_dataset import McapDataset
+from lightly_studio.core.mcap.mcap_sample import McapSample
 from lightly_studio.core.mcap.recording import Recording
 from lightly_studio.core.mcap.type_definitions import SceneUpdateLabels
 from lightly_studio.database import db_manager
@@ -44,10 +47,8 @@ COMPONENTS = [
 
 
 class TestMcapDataset:
-    def test_create(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports")
+    def test_create(self, db_session: Session) -> None:
         mcap_ds = McapDataset.create(components=COMPONENTS, name="perception")
 
         assert mcap_ds.name == "perception"
@@ -55,12 +56,18 @@ class TestMcapDataset:
         group_dataset = mcap_ds.group_dataset
         assert group_dataset.name == "perception_groups"
         components = collection_resolver.get_group_components(
-            session=db_manager.persistent_session(),
-            parent_collection_id=group_dataset.collection_id,
+            session=db_session, parent_collection_id=group_dataset.collection_id
         )
         assert sorted(components) == ["front", "pcl_front"]
         assert components["front"].sample_type == SampleType.MCAP
         assert components["pcl_front"].sample_type == SampleType.MCAP
+        created = mcap_group_component_definition_resolver.get_components_by_group_collection_id(
+            session=db_session, group_collection_id=group_dataset.collection_id
+        )
+        assert [(c.name, c.mcap_data_type) for c in created] == [
+            ("front", McapDataType.VIDEO_FRAME),
+            ("pcl_front", McapDataType.POINT_CLOUD),
+        ]
 
     def test_create__mcap_definitions(
         self,
@@ -132,6 +139,28 @@ class TestMcapDataset:
         assert loaded.dataset_id == created.dataset_id
         assert loaded.group_dataset.collection_id == created.group_dataset.collection_id
 
+    @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection")
+    def test_load__transport(
+        self,
+        connect_transport: Callable[[], None],
+        tmp_path: Path,
+    ) -> None:
+        created, _, group_ids = mcap_helpers.index_recording(
+            tmp_path=tmp_path, dataset_name="perception"
+        )
+        connect_transport()
+
+        loaded = McapDataset.load(name="perception")
+
+        assert loaded.collection_id == created.collection_id
+        assert loaded.group_dataset.collection_id == created.group_dataset.collection_id
+        front = loaded.group_dataset.get_component(name="front")
+        assert front.mcap_data_type == McapDataType.VIDEO_FRAME
+        pcl_front = loaded.group_dataset.get_sample(sample_id=group_ids[0])["pcl_front"]
+        assert isinstance(pcl_front, McapSample)
+        assert pcl_front.log_time_ns == helpers.LIDAR_LOG_TIMES_NS[0]
+
     def test_load__missing(
         self,
         patch_collection: None,  # noqa: ARG002
@@ -161,6 +190,22 @@ class TestMcapDataset:
         loaded = McapDataset.load_or_create(components=COMPONENTS, name="perception")
 
         assert loaded.collection_id == created.collection_id
+
+    @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection")
+    def test_load_or_create__transport(
+        self,
+        connect_transport: Callable[[], None],
+    ) -> None:
+        created = McapDataset.create(components=COMPONENTS, name="perception")
+        connect_transport()
+
+        loaded = McapDataset.load_or_create(components=COMPONENTS, name="perception")
+
+        assert loaded.collection_id == created.collection_id
+        assert loaded.group_dataset.get_component(name="pcl_front").mcap_data_type == (
+            McapDataType.POINT_CLOUD
+        )
 
     def test_load_or_create__other_components(
         self,
@@ -244,6 +289,21 @@ class TestMcapDataset:
         mcap_ds = McapDataset.create(components=COMPONENTS, name="perception")
 
         assert mcap_ds.get_sequences() == []
+
+    @pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection")
+    def test_get_sequences__remote(
+        self,
+        connect_transport: Callable[[], None],
+    ) -> None:
+        McapDataset.create(components=COMPONENTS, name="perception")
+        connect_transport()
+        mcap_ds = McapDataset.load(name="perception")
+
+        with pytest.raises(
+            NotImplementedError, match="Getting MCAP sequences over HTTP is not supported yet"
+        ):
+            mcap_ds.get_sequences()
 
     def test_get_recording(
         self,

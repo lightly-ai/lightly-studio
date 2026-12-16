@@ -20,7 +20,7 @@ export function isPanelVisible(
 ): boolean {
     return {
         none: false,
-        sampling: isImages && supportsSampling,
+        sampling: supportsSampling,
         evaluationRuns: isImages,
         embeddingPlot: hasMediaWithEmbeddings,
         queryEditor: supportsQuery,

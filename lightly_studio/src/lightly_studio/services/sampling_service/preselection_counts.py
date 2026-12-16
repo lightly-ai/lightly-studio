@@ -10,10 +10,11 @@ from lightly_studio.resolvers import tag_resolver
 
 
 class PreselectionCounts(BaseModel):
-    """Available candidates and retained samples outside the filter."""
+    """Counts of additional candidates, out-of-filter tagged samples, and all tagged samples."""
 
     available: int
     outside_filter: int
+    retained: int
 
 
 def count(
@@ -24,7 +25,7 @@ def count(
     if tag is None or tag.collection_id != collection_id:
         raise ValueError("Invalid preselected sample tag.")
 
-    available, outside_filter = tag_resolver.count_preselection(
+    available, outside_filter, retained = tag_resolver.count_preselection(
         session=session, tag_id=tag_id, candidates=candidates
     )
-    return PreselectionCounts(available=available, outside_filter=outside_filter)
+    return PreselectionCounts(available=available, outside_filter=outside_filter, retained=retained)

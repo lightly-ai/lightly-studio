@@ -73,7 +73,7 @@ def test_v1_create_export__folder(
     assert not Path(mkdtemp.spy_return).exists()
 
 
-def test_v1_create_export__video_collection(
+def test_v1_create_export__format_not_for_videos(
     media_test_client: TestClient, db_session: Session
 ) -> None:
     collection_id = create_collection(
@@ -88,7 +88,7 @@ def test_v1_create_export__video_collection(
     )
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
-    assert "is not an image collection" in response.json()["error"]
+    assert "is not supported for videos" in response.json()["error"]
 
 
 def test_v1_download_export__other_collection(
