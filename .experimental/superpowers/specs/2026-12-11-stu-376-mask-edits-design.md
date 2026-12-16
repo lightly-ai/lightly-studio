@@ -219,8 +219,13 @@ Outcomes stay as today, with one small change:
   the unchanged mask *(my call: the change can't be seen)*.
 - An eraser stroke that empties the mask deletes the annotation: the store marks it deleted,
   deselects it and queues the delete. On the annotation details page it then goes to the next
-  annotation.
+  annotation. Like every outcome, its toast "Annotation deleted successfully" comes at once, not
+  after the save; if the delete fails, the error toast follows and the reload brings the
+  annotation back.
 - A SLIC remove that empties the mask shows "Invalid segmentation mask" and queues nothing.
+- A stroke on a selected annotation with no current mask does nothing. This happens when a card
+  delete hid it and the selection hasn't cleared yet, or a move's copy is selected before the
+  reload. Its update would fail behind the delete and drop the strokes after it.
 
 ### 3. Creates
 
@@ -236,8 +241,8 @@ A stroke without a selected annotation creates one:
 4. When the create returns, the selection moves to the real ID, as today, unless the store has
    closed or the create was undone.
 
-While a create is queued or sent, a stroke without a selected annotation in the same class joins
-it instead of creating a second one *(my call: the user can't have meant a new annotation that
+While a create is queued or sent and its annotation isn't deleted, a stroke without a selected
+annotation in the same class joins it instead of creating a second one *(my call: the user can't have meant a new annotation that
 quickly)*. Its update is queued after the create and sent with the real ID.
 
 ### 4. Undo
@@ -386,9 +391,13 @@ Left out on purpose:
 - **A request that commits after the browser saw it fail** (section 6).
 - **The undo or redo of a move** queues its create, waits for it, then queues its delete, as the
   undo helpers do today. If the user leaves the sample in between, the closed store refuses the
-  delete: both annotations stay, an overlap.
-- **A move's copy** is new to the store until the reload. A stroke in that time doesn't trim it,
-  so the copy and the stroke can overlap.
+  delete: both annotations stay, an overlap. A stroke on the annotation that the undo or redo
+  removes, made while it waits, is lost with it.
+- **The undo entry of a card delete or move** appears when its requests succeed, as today. A
+  Ctrl+Z before that undoes the action before it.
+- **An annotation a card action creates** is new to the store until the reload: a move's copy,
+  or the annotation that the undo of a card delete or move re-creates. A stroke in that time
+  doesn't trim it, so they can overlap, as today.
 
 ## Follow-ups
 

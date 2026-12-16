@@ -33,6 +33,8 @@ PR 1 is the current branch. It holds only the spec and this plan.
 
 The spec's rollout puts all removals in step 4. This plan removes each old path in the PR that stops using it (10 and 11), so no PR leaves dead code; PR 12 only changes the view.
 
+Release PRs 10–12 together. Between them, the eraser and moves behave as today: the eraser saves outside the store until PR 11, and a move copies the cached mask until PR 12.
+
 ## Global Constraints
 
 - Frontend only. No backend or API client change.
@@ -355,10 +357,11 @@ it('resolves whenIdle once the queue is empty', ...);
 it('is busy while a stroke is open, and whenIdle waits for it and its requests', ...); // open = openStroke(); stroke({ ..., open }) → respond → idle
 it('is idle once an open stroke closes without a hand-over', ...); // open.close() → whenIdle resolves
 it('sends nothing for a stroke whose open stroke is closed', ...); // close(); stroke({ ..., open }) → { kind: 'none' }, no request
+it('does nothing for a stroke on a target without a current mask', ...); // target marked deleted by queueRequests, or not in the cache → { kind: 'none' }, no request, no undo entry
 ```
 
 - [ ] **Step 2: Run them to see them fail** — `npx vitest run src/lib/services/maskEditStore/createMaskEditStore.test.ts`.
-- [ ] **Step 3: Implement `createMaskEditStore`** for strokes with a target. `stroke` is synchronous: build `masks` for `applyStroke` from `currentMask` of every annotation in `cache.annotations()` of type `segmentation_mask` plus every `edits` entry not in the cache, minus deleted ones; write the results into `edits`; encode each changed mask once; push one request per change in `orderMaskChanges` order. Memoize decoded cached masks in a `WeakMap` keyed by the RLE array. Never keep a copy of `cache.annotations()`: read it on each use, so the store can't see a load's event before its data. `openStroke` returns a handle and counts it as open; `close` and `stroke({ open })` drop it from the count once. `isBusy` and `whenIdle` are true or wait while the count is above zero or the queue isn't empty. `stroke` with a closed `open` returns `none` before it reads anything. On `invalid`, `toast.error('Invalid segmentation mask')`. Every request passes `{ fromHistory: true }` (see Global Constraints). The store keeps its own `createAnnotationIdMap()` for placeholders and resolves every ID, when a request is sent and in undo, as `annotationIds.resolve(ownIds.resolve(id))`, so it also follows IDs that other undo entries changed, such as the undo of a card delete.
+- [ ] **Step 3: Implement `createMaskEditStore`** for strokes with a target. `stroke` is synchronous: build `masks` for `applyStroke` from `currentMask` of every annotation in `cache.annotations()` of type `segmentation_mask` plus every `edits` entry not in the cache, minus deleted ones; write the results into `edits`; encode each changed mask once; push one request per change in `orderMaskChanges` order. Memoize decoded cached masks in a `WeakMap` keyed by the RLE array. Never keep a copy of `cache.annotations()`: read it on each use, so the store can't see a load's event before its data. `openStroke` returns a handle and counts it as open; `close` and `stroke({ open })` drop it from the count once. `isBusy` and `whenIdle` are true or wait while the count is above zero or the queue isn't empty. `stroke` with a closed `open` returns `none` before it reads anything; so does a stroke whose target has no current mask (spec §2). On `invalid`, `toast.error('Invalid segmentation mask')`. Every request passes `{ fromHistory: true }` (see Global Constraints). The store keeps its own `createAnnotationIdMap()` for placeholders and resolves every ID, when a request is sent and in undo, as `annotationIds.resolve(ownIds.resolve(id))`, so it also follows IDs that other undo entries changed, such as the undo of a card delete.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: apply mask strokes in the mask edit store`
 
@@ -400,13 +403,14 @@ it('joins a stroke that started before the create returned and ended after it', 
 it('creates a second annotation for a stroke that started after the create returned', ...);
 it('creates a second annotation for a stroke in another class or source', ...);
 it('creates a new annotation after an erase deleted the selected one', ...);
+it('does not join a create whose annotation was deleted', ...); // stroke starts; create returns; queueRequests deletes 'real'; stroke ends → a second create
 it('keys the edit by the real ID once the create returns', ...); // edits has 'real', currentMask('real') is the mask
 it('does not call onCreated for a create that returns after destroy or after its undo', ...); // the ID is still replaced, so the queued delete takes the real ID
 it('follows an ID that another undo entry replaced', ...); // annotationIds.replace('b', 'b2'); stroke trims b → update of 'b2'
 ```
 
 - [ ] **Step 2: Run them to see them fail.**
-- [ ] **Step 3: Implement** — keep the newest create per `labelName` + `annotationSource`, with `returnedAt`: the counter value when its response arrived, unset while it is queued or sent. `beginStroke` returns the counter; each create response advances it. A stroke without a target joins that create when `returnedAt` is unset or greater than the stroke's `start`. A create leaves the map when it fails or is undone. On success: replace the ID in the store's map, rekey `edits` and `annotationIds.replace(placeholder, real)`, always; then call `onCreated` only when the store isn't destroyed and the edit isn't `deleted` (an undo before the create returned), so a late create never moves the selection.
+- [ ] **Step 3: Implement** — keep the newest create per `labelName` + `annotationSource`, with `returnedAt`: the counter value when its response arrived, unset while it is queued or sent. `beginStroke` returns the counter; each create response advances it. A stroke without a target joins that create when `returnedAt` is unset or greater than the stroke's `start`. A create leaves the map when it fails or when the store marks its annotation deleted: an undo, an erase or a card delete. On success: replace the ID in the store's map, rekey `edits` and `annotationIds.replace(placeholder, real)`, always; then call `onCreated` only when the store isn't destroyed and the edit isn't `deleted` (an undo before the create returned), so a late create never moves the selection.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: create and join new annotations in the mask edit store`
 
@@ -736,6 +740,7 @@ it('sends directly and in order without a store, and rejects the rest after a fa
 it('sends a card delete through the mask edit store', ...); // one request with deletes: id; undo entry and toast as today
 it('sends the create of its undo and the delete of its redo through the store', ...);
 it('deletes directly without a mask edit store', ...); // point cloud workspace
+it('sends the delete with the ID that an undo queued before it re-created', ...); // annotationIds.replace before send → delete of the new ID
 it('shows only its own toast when the delete fails', ...);
 
 // useMoveAnnotationByCopy.test.ts
@@ -750,9 +755,10 @@ it('sends the delete through the mask edit store', ...);
 
 - [ ] **Step 2: Run them to see them fail.**
 - [ ] **Step 3: Implement** — `sendCardRequests` calls `store.queueRequests(requests)` when there is a store. Without one, it chains the `send` calls and lets a rejection reject every later promise. Each hook reads `useMaskEditStore()` at init and takes `get(store)` once when an action starts, so all requests of that action and of its undo entry go to that store. A later navigation closes it, so the store refuses an undo step that comes after it (spec Known limits).
-  - Card delete: `sendCardRequests(store, [{ send: () => deleteAnnotation(...), deletes: id }])`.
+  - Each `send` looks up its ID with `annotationIds.resolve(id)` when it runs, not when it is queued (spec rule 2): an undo queued before it can re-create the annotation under a new ID.
+  - Card delete: `sendCardRequests(store, [{ send: () => deleteAnnotation(annotationIds.resolve(id), ...), deletes: id }])`.
   - Move: one call with `[{ send: () => createAnnotation(copyInput) }, { send: () => deleteAnnotation(...), deletes: id }]`, so a navigation can't come between them and nothing reads the store after an `await`. Await the copy; on a failure, show `Could not move the annotation. Please try again.` and catch the delete's promise, which rejects too. Then await the delete, with today's toast when it fails.
-  - Undo and redo: pass `createAnnotation: (input, options) => one(store, () => createAnnotation(input, options))` and `deleteAnnotation: (id, type, options) => one(store, () => deleteAnnotation(id, type, undefined, options), id)` to the undo helpers, where `one` sends a single request through `sendCardRequests` and returns its promise.
+  - Undo and redo: pass `createAnnotation: (input, options) => one(store, () => createAnnotation(input, options))` and `deleteAnnotation: (id, type, options) => one(store, () => deleteAnnotation(annotationIds.resolve(id), type, undefined, options), id)` to the undo helpers, where `one` sends a single request through `sendCardRequests` and returns its promise.
 
   The rest of each flow (undo entry, toasts, refetch, `isMoving`, navigation after a delete on the annotation details page) stays as it is. The copy is built from the card's annotation, which shows the current mask after PR 12. Class changes stay untouched.
 - [ ] **Step 4: Run the tests to see them pass.**
