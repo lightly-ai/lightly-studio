@@ -1,3 +1,4 @@
+import type { UiViewName } from '$lib/utils';
 import type { CuboidTarget } from './useCuboidTargetSource';
 import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
 import { getContext, setContext } from 'svelte';
@@ -24,6 +25,10 @@ export interface PointCloudWorkspaceLayoutState {
     workspace: PointCloudWorkspaceContext;
     /** Dataset containing the displayed sequence. */
     datasetId: string;
+    /** The view the scene, cameras and timeline report UI activity as. */
+    activityView?: UiViewName;
+    /** Playback is on and frames advance, not waiting for data. */
+    isPlaybackAdvancing?: boolean;
     /** Sequence displayed by the labeling workspace. */
     sequenceId: string;
     /** Last complete point-cloud frame retained during tick transitions. */

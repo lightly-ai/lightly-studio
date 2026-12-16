@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { toast } from 'svelte-sonner';
 import type { Writable } from 'svelte/store';
 import PointCloudLabelingWorkspace from './PointCloudLabelingWorkspace.svelte';
+import { subscribeUiActivity, type UiActivityEvent, type UiActivityFilter } from '$lib/utils';
 
 const {
     cloudQuery,
@@ -544,6 +545,46 @@ describe('PointCloudLabelingWorkspace', () => {
         await fireEvent.click(screen.getByRole('button', { name: 'Pause frames' }));
 
         expect(screen.queryByText('Buffering…')).not.toBeInTheDocument();
+    });
+
+    describe('UI activity', () => {
+        const unsubscribes: (() => void)[] = [];
+        const listen = (filter?: UiActivityFilter) => {
+            const events: UiActivityEvent[] = [];
+            unsubscribes.push(subscribeUiActivity((event) => events.push(event), filter));
+            return events;
+        };
+        const activityProps = { ...defaultProps, activityView: 'sample-details.mcap' as const };
+
+        afterEach(() => unsubscribes.splice(0).forEach((unsubscribe) => unsubscribe()));
+
+        it('reports activity from the timeline as its view, not from the rest of the page', async () => {
+            const events = listen({ kinds: ['click'] });
+            render(PointCloudLabelingWorkspace, { props: activityProps });
+
+            await fireEvent.pointerDown(screen.getByTestId('point-cloud-labeling-workspace'));
+            expect(events).toEqual([]);
+            await fireEvent.pointerDown(screen.getByRole('button', { name: 'Next frame' }));
+            expect(events.map(({ view }) => view)).toEqual(['sample-details.mcap']);
+        });
+
+        it('reports playback while frames advance', async () => {
+            const events = listen({ kinds: ['playback'] });
+            render(PointCloudLabelingWorkspace, { props: activityProps });
+
+            await fireEvent.click(screen.getByRole('button', { name: 'Play frames' }));
+            expect(events).toHaveLength(1);
+        });
+
+        it('reports no playback while it waits for an unbuffered frame', async () => {
+            prefetchState.bufferedRanges = [];
+            const events = listen({ kinds: ['playback'] });
+            render(PointCloudLabelingWorkspace, { props: activityProps });
+
+            await fireEvent.click(screen.getByRole('button', { name: 'Play frames' }));
+            expect(screen.getByText('Buffering…')).toBeInTheDocument();
+            expect(events).toEqual([]);
+        });
     });
 
     it('offers to retry frames that failed during background buffering', async () => {

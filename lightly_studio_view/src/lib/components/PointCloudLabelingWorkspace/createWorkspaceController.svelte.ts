@@ -98,6 +98,8 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
     const getLayout = (): PointCloudWorkspaceLayoutState => ({
         workspace,
         datasetId: getOptions().datasetId,
+        activityView: getOptions().activityView,
+        isPlaybackAdvancing: workspace.isPlaying && !playback.bufferStatus.isWaiting,
         sequenceId: getOptions().sequenceId,
         sceneFrame: data.snapshot?.frame,
         cameraBatch: data.currentSnapshot?.frame.batch,

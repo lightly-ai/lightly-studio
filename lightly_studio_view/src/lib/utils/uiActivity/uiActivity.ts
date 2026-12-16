@@ -1,7 +1,8 @@
 import type { QueryClient } from '@tanstack/svelte-query';
 import type { ActionReturn } from 'svelte/action';
 
-// Activity in the views that take part. 'edit' is any change saved while a view is on screen;
+// Activity in the views that take part. 'edit' is any change saved while a view is on screen,
+// except a mutation with NOT_AN_EDIT as its meta, such as a state change of the sample;
 // 'tab-hidden' and 'tab-visible' come once per view on screen. Subscribers filter what they need.
 export type UiActivityKind =
     | 'click'
@@ -34,6 +35,7 @@ export interface UiActivityAreaOptions {
 }
 
 export const PLAYBACK_REPORT_INTERVAL_MS = 5_000;
+export const NOT_AN_EDIT = { uiEdit: false } as const;
 
 interface Subscription {
     listener: (event: UiActivityEvent) => void;
@@ -126,6 +128,7 @@ export function uiActivityArea(
 export function reportUiEdits(queryClient: QueryClient): () => void {
     return queryClient.getMutationCache().subscribe((event) => {
         if (event.type !== 'updated' || event.action.type !== 'success') return;
+        if (event.mutation.meta?.uiEdit === false) return;
         for (const getView of viewOfArea.values()) emit('edit', getView());
     });
 }

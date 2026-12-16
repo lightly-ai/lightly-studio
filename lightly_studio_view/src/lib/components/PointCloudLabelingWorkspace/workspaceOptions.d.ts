@@ -1,3 +1,4 @@
+import type { UiViewName } from '$lib/utils';
 import type { WorkspaceCrumb } from './types';
 
 /** `push` adds a browser history entry, `replace` updates the current one. */
@@ -20,6 +21,8 @@ export interface WorkspaceOptions {
     tickNumber?: number;
     /** Reports the active tick as a 1-based number for route synchronization. */
     onTickChange?: (tickNumber: number) => void;
+    /** Takes part in the UI activity events as this view, through the scene, cameras and timeline. */
+    activityView?: UiViewName;
     /** Reports when frame playback starts or stops. */
     onPlayingChange?: (isPlaying: boolean) => void;
     /** Camera shown in the enlarged camera dialog, or undefined when it is closed. */

@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/svelte-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+    NOT_AN_EDIT,
     PLAYBACK_REPORT_INTERVAL_MS,
     reportUiEdits,
     subscribeUiActivity,
@@ -141,6 +142,20 @@ describe('ui activity events', () => {
         expect(events).toEqual([
             { kind: 'edit', at: expect.any(Number), view: 'sample-details.mcap' }
         ]);
+    });
+
+    it('reports no edit for a saved change marked as not an edit', async () => {
+        const client = new QueryClient();
+        cleanups.push(reportUiEdits(client));
+        mountArea('sample-details.image');
+        const events = listen();
+
+        await client
+            .getMutationCache()
+            .build(client, { mutationFn: async () => 'ok', meta: NOT_AN_EDIT })
+            .execute(undefined);
+
+        expect(events).toEqual([]);
     });
 
     it('reports no edit when no view takes part', async () => {

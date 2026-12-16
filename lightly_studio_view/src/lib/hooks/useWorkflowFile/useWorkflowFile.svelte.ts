@@ -1,4 +1,5 @@
 import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
+import { NOT_AN_EDIT } from '$lib/utils';
 
 export interface WorkflowFileParams {
     projectId: string;
@@ -111,6 +112,7 @@ export async function transitionWorkflowFile(
 export const useWorkflowFileTransition = (getParams: () => WorkflowFileParams | null) => {
     const client = useQueryClient();
     const mutation = createMutation(() => ({
+        meta: NOT_AN_EDIT,
         mutationFn: async (state: WorkflowFileState) => {
             const params = getParams();
             if (!params) throw new Error('The file was not opened from a batch');
