@@ -34,10 +34,12 @@ def add_images_from_path(job_input: JobInput, _report_progress: ProgressCallback
     """Add the raw images from a path to a collection. Return None.
 
     Raises:
-        ValueError: If the options are not valid or the path does not exist.
+        ValueError: If the options are not valid, or the path does not exist or is not on the
+            server or in a cloud bucket.
         AllInputFilesFailedError: If every image in the path is missing or broken.
     """
     body = AddImagesFromPathBody.model_validate(job_input)
+    _check_path(path=body.path)
     with db_manager.session() as session:
         LocalIngestionTransport(session=session).add_images_from_path(
             collection_id=job_function.get_collection_id(job_input=job_input),
@@ -54,9 +56,15 @@ def add_videos_from_path(job_input: JobInput, _report_progress: ProgressCallback
     """Add the raw videos from a path to a collection. Return None.
 
     Raises:
-        ValueError: If the options are not valid or the path does not exist.
+        ValueError: If the options are not valid, or the path does not exist or is not on the
+            server or in a cloud bucket.
     """
     body = AddVideosFromPathBody.model_validate(job_input)
+    _check_path(path=body.path)
+    # FFmpeg also decodes some text files, so this check keeps other files out of the media routes.
+    for extension in body.allowed_extensions or ():
+        if extension.lower() not in media_path.VIDEO_EXTENSIONS:
+            raise ValueError(f"Not a video file extension: '{extension}'")
     with db_manager.session() as session:
         LocalIngestionTransport(session=session).add_videos_from_path(
             collection_id=job_function.get_collection_id(job_input=job_input),
@@ -77,10 +85,11 @@ def add_mcaps_from_path(job_input: JobInput, _report_progress: ProgressCallback)
 
     Raises:
         ValueError: If the options are not valid, do not match the dataset, or the path does not
-            exist.
+            exist or is not on the server or in a cloud bucket.
         AllInputFilesFailedError: If every recording under the path failed.
     """
     body = AddMcapsFromPathBody.model_validate(job_input)
+    _check_path(path=body.path)
     with db_manager.session() as session:
         LocalIngestionTransport(session=session).add_mcaps_from_path(
             collection_id=job_function.get_collection_id(job_input=job_input),
@@ -122,8 +131,19 @@ def add_videos(job_input: JobInput, _report_progress: ProgressCallback) -> JsonV
     """Add videos from a list of file paths to a collection.
 
     Return the sample ID of each new video as a string, by its file path.
+
+    Raises:
+        ValueError: If the options are not valid, or a path is not a video file on the server or
+            in a cloud bucket.
     """
     body = AddVideosBody.model_validate(job_input)
+    # FFmpeg also decodes some text files, so this check keeps other files out of the media routes.
+    for index, path in enumerate(body.paths):
+        if not media_path.is_media_file(path=path, extensions=media_path.VIDEO_EXTENSIONS):
+            # The logs and the job status get the error. A path can contain credentials.
+            raise ValueError(
+                f"The file at index {index} is not a video on the server or in a cloud bucket."
+            )
     with db_manager.session() as session:
         video_path_to_id = LocalIngestionTransport(session=session).add_videos(
             collection_id=job_function.get_collection_id(job_input=job_input),
@@ -157,3 +177,11 @@ def embed_videos(job_input: JobInput, _report_progress: ProgressCallback) -> Jso
             sample_ids=body.sample_ids,
         )
     return None
+
+
+def _check_path(path: str) -> None:
+    # The server opens the path again for each view. An HTTP server can then redirect to an
+    # internal address.
+    if not media_path.is_on_server_or_in_cloud(path=path):
+        # The logs and the job status get the error. A path can contain credentials.
+        raise ValueError("The path is not on the server or in a cloud bucket.")
