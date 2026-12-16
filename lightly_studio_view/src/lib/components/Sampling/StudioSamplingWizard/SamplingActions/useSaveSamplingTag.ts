@@ -1,5 +1,5 @@
 import { createMutation } from '@tanstack/svelte-query';
-import { createTag } from '$lib/api/lightly_studio_local';
+import { createTagWithSamples } from '$lib/api/lightly_studio_local';
 import { useInvalidateAnnotationGridQueries, usePostHog, useTags } from '$lib/hooks';
 import { useSaveCurrentView, type CurrentViewRequest } from './useSaveCurrentView';
 
@@ -24,7 +24,10 @@ export function useSaveSamplingTag(
     return createMutation(() => ({
         mutationFn: async ({ name, direct }: SaveTagParams) => {
             if (direct) return saveCurrentView(name, direct);
-            const { data, response } = await createTag({ path, body: { name, sample_ids: ids } });
+            const { data, response } = await createTagWithSamples({
+                path,
+                body: { name, sample_ids: ids }
+            });
             if (response?.status === HTTP_CONFLICT) {
                 throw new Error('A tag with this name already exists. Choose another name.');
             }

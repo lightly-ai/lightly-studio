@@ -27,6 +27,7 @@ from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.tag import (
     TagCreate,
     TagCreateBody,
+    TagCreateWithSamplesBody,
     TagRenameBody,
     TagTable,
     TagView,
@@ -56,22 +57,22 @@ def create_tag(
     body: TagCreateBody,
 ) -> TagTable:
     """Create a new tag in the database."""
-    collection_id = collection.collection_id
-    try:
-        return tag_resolver.create(
-            session=session,
-            tag=TagCreate(name=body.name, collection_id=collection_id),
-            sample_ids=body.sample_ids,
-        )
-    except IntegrityError as exc:
-        existing_tag = tag_resolver.get_by_name(
-            session=session, tag_name=body.name, collection_id=collection_id
-        )
-        if existing_tag is None:
-            raise
-        raise TagNameConflictError(
-            f"Tag with name {body.name} already exists in the collection {collection_id}."
-        ) from exc
+    return _create_tag(session=session, collection_id=collection.collection_id, body=body)
+
+
+@tag_router.post(
+    "/collections/{collection_id}/tags/with_samples",
+    response_model=TagView,
+    status_code=HTTP_STATUS_CREATED,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
+)
+def create_tag_with_samples(
+    session: SessionDep,
+    collection: Annotated[CollectionTable, Depends(get_and_validate_collection_id)],
+    body: TagCreateWithSamplesBody,
+) -> TagTable:
+    """Create a tag and assign its initial samples in a single transaction."""
+    return _create_tag(session=session, collection_id=collection.collection_id, body=body)
 
 
 @tag_router.get("/collections/{collection_id}/tags", response_model=list[TagView])
@@ -373,3 +374,23 @@ def remove_thing_ids_to_tag_id(
         session=session, tag_id=tag_id, sample_ids=sample_ids
     )
     return True
+
+
+def _create_tag(
+    session: SessionDep, collection_id: UUID, body: TagCreateBody | TagCreateWithSamplesBody
+) -> TagTable:
+    try:
+        return tag_resolver.create(
+            session=session,
+            tag=TagCreate(name=body.name, collection_id=collection_id),
+            sample_ids=body.sample_ids,
+        )
+    except IntegrityError as exc:
+        existing_tag = tag_resolver.get_by_name(
+            session=session, tag_name=body.name, collection_id=collection_id
+        )
+        if existing_tag is None:
+            raise
+        raise TagNameConflictError(
+            f"Tag with name {body.name} already exists in the collection {collection_id}."
+        ) from exc

@@ -35,14 +35,17 @@ from tests.helpers_resolvers import (
 )
 
 
-def test_create_tag_with_samples(db_session: Session, test_client: TestClient) -> None:
+@pytest.mark.parametrize("endpoint", ["tags", "tags/with_samples"])
+def test_create_tag_with_samples(
+    db_session: Session, test_client: TestClient, endpoint: str
+) -> None:
     collection_id = create_collection(session=db_session).collection_id
     images = create_images(
         db_session=db_session,
         collection_id=collection_id,
         images=[ImageStub(path="a.png"), ImageStub(path="b.png")],
     )
-    url = f"/api/collections/{collection_id}/tags"
+    url = f"/api/collections/{collection_id}/{endpoint}"
     response = test_client.post(
         url, json={"name": "preview", "sample_ids": [str(images[0].sample_id)]}
     )
@@ -57,6 +60,15 @@ def test_create_tag_with_samples(db_session: Session, test_client: TestClient) -
     assert _tagged_sample_ids(session=db_session, tag_id=UUID(response.json()["tag_id"])) == {
         images[0].sample_id
     }
+
+
+def test_create_tag_with_samples__rejects_empty_selection(
+    db_session: Session, test_client: TestClient
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    url = f"/api/collections/{collection_id}/tags/with_samples"
+    response = test_client.post(url, json={"name": "preview", "sample_ids": []})
+    assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
 
 
 def test_create_tag__unrelated_constraint_is_not_a_name_conflict(
@@ -76,7 +88,9 @@ def test_create_tag__invalid_sample_rolls_back(
 ) -> None:
     collection_id = create_collection(session=db_session).collection_id
     url = f"/api/collections/{collection_id}/tags"
-    response = test_client.post(url, json={"name": "preview", "sample_ids": [str(uuid.uuid4())]})
+    response = test_client.post(
+        f"{url}/with_samples", json={"name": "preview", "sample_ids": [str(uuid.uuid4())]}
+    )
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
     assert test_client.post(url, json={"name": "preview"}).status_code == HTTP_STATUS_CREATED
 

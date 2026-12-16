@@ -6,7 +6,7 @@ import {
     nameTag,
     saveButton,
     createSampling,
-    createTag,
+    createTagWithSamples,
     previewSampling,
     previewTwo,
     trackEvent,
@@ -76,7 +76,7 @@ it('previews whole images across sources and saves directly with the chosen sour
     });
     await fireEvent.click(saveButton());
     await screen.findByText('Saved 2 images to Objects.');
-    expect(createTag).not.toHaveBeenCalled();
+    expect(createTagWithSamples).not.toHaveBeenCalled();
     const { sampling_result_tag_name, ...direct } = createSampling.mock.lastCall![0].body;
     expect(sampling_result_tag_name).toBe('Objects');
     expect(direct).toEqual({
@@ -124,11 +124,11 @@ it('saves the captured whole-image IDs after the preview source disappears', asy
     setSources([]);
     await waitFor(() => expect(sourcePicker()).toHaveTextContent('Annotation source unavailable'));
     expect(preview()).toBeDisabled();
-    createTag.mockResolvedValue({ data: { tag_id: 'captured' } });
+    createTagWithSamples.mockResolvedValue({ data: { tag_id: 'captured' } });
     await nameTag('Captured images');
     await fireEvent.click(saveButton());
     await screen.findByText('Saved 2 images to Captured images.');
-    expect(createTag.mock.lastCall![0].body).toEqual({
+    expect(createTagWithSamples.mock.lastCall![0].body).toEqual({
         name: 'Captured images',
         sample_ids: ['image-1', 'image-2']
     });

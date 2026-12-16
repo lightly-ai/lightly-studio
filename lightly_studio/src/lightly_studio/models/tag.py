@@ -34,6 +34,16 @@ class TagCreateBody(TagBase):
     sample_ids: list[UUID] = Field(default_factory=list)
 
 
+class TagCreateWithSamplesBody(TagBase):
+    """Create a tag with its initial selection.
+
+    Attributes:
+        sample_ids: A nonempty list of IDs from the tag's collection.
+    """
+
+    sample_ids: list[UUID] = Field(min_length=1)
+
+
 class TagRenameBody(SQLModel):
     """Request body for renaming a tag."""
 
