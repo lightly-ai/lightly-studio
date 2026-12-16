@@ -235,8 +235,8 @@ export interface RequestQueue<T> {
 }
 export function createRequestQueue<T>(params: {
     send: (item: T) => Promise<void>;
-    onFailure: (item: T, error: unknown) => void;
-    onEmpty: () => void;
+    onFailure: (item: T, error: unknown) => void; // must not throw
+    onEmpty: () => void; // must not throw
 }): RequestQueue<T>;
 ```
 
