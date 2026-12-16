@@ -19,6 +19,18 @@ function createBoxSurfaceBatch(): PointBatch {
     return createBatch(positions);
 }
 
+/** Like the box surface, but each point is raised by its distance along the slope, so that no ten points form a ground layer. */
+function createSlopedBoxSurfaceBatch(): PointBatch {
+    const positions: number[] = [];
+    for (let x = 0; x <= 4; x += 1) {
+        for (let y = 0; y <= 2; y += 1) {
+            const slope = (x + y) * 0.2;
+            positions.push(x, y, slope, x, y, 1.5 + slope);
+        }
+    }
+    return createBatch(positions);
+}
+
 function createSelection(batch: PointBatch) {
     const selection = createSpraySelection();
     selection.setPoints(batch);
@@ -31,16 +43,29 @@ describe('createSpraySelection', () => {
         { name: 'the first stroke is lower', first: -0.1, second: 0.3 },
         { name: 'the first stroke finds no ground', first: null, second: -0.1 },
         { name: 'a later stroke finds no ground', first: -0.1, second: null }
-    ])('puts the box on the lowest ground when $name', ({ first, second }) => {
-        // The lowest selected point is at z = 0.
-        const selection = createSelection(createBoxSurfaceBatch());
-        const indices = [...selection.mask.keys()];
+    ])(
+        'puts the box on the lowest stroke ground without ground under it when $name',
+        ({ first, second }) => {
+            // The lowest selected point is at z = 0.
+            const selection = createSelection(createSlopedBoxSurfaceBatch());
+            const indices = [...selection.mask.keys()];
 
-        selection.apply(indices.slice(0, 15), 'add', VIEW, first);
-        selection.apply(indices.slice(15), 'add', VIEW, second);
+            selection.apply(indices.slice(0, 15), 'add', VIEW, first);
+            selection.apply(indices.slice(15), 'add', VIEW, second);
+
+            const box = selection.previewBox!;
+            expect(box.center[2] - box.size[2] / 2).toBeCloseTo(-0.1);
+        }
+    );
+
+    it('puts the box on the ground under it, not on the lower ground of a stroke', () => {
+        // The points at z = 0 are the ground under the box.
+        const selection = createSelection(createBoxSurfaceBatch());
+
+        selection.apply([...selection.mask.keys()], 'add', VIEW, -0.3);
 
         const box = selection.previewBox!;
-        expect(box.center[2] - box.size[2] / 2).toBeCloseTo(-0.1);
+        expect(box.center[2] - box.size[2] / 2).toBeCloseTo(0);
     });
 
     it('does not use the ground of an erase stroke', () => {

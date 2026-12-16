@@ -1,10 +1,14 @@
 import type { PointBatch } from '$lib/components/PointCloudViewer';
 import {
     fitCuboidToSelection,
+    estimateGroundHeight,
     forEachPoint,
     type CuboidBox,
     type SelectionFitView
 } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+
+/** Ground search distance in metres beyond the footprint of the box. */
+const GROUND_SEARCH_MARGIN = 1;
 
 export type SprayMode = 'add' | 'remove';
 
@@ -60,7 +64,17 @@ export function createSpraySelection(): SpraySelection {
 
     const previewBox = $derived.by(() => {
         if (!strokeView) return null;
-        return fitCuboidToSelection(selectedPositions, groundZ, strokeView);
+        const box = fitCuboidToSelection(selectedPositions, groundZ, strokeView);
+        if (!box) return null;
+        // The stroke ground reaches far and can be lower than the ground under the box.
+        const groundUnderBox = estimateGroundHeight(
+            points,
+            box.center[0],
+            box.center[1],
+            Math.hypot(box.size[0], box.size[1]) / 2 + GROUND_SEARCH_MARGIN
+        );
+        if (groundUnderBox === null) return box;
+        return fitCuboidToSelection(selectedPositions, groundUnderBox, strokeView);
     });
 
     function resetSelection() {
