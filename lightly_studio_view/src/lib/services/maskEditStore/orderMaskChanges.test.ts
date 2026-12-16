@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { orderMaskChanges } from './orderMaskChanges';
+import { orderMaskChanges, type MaskChange } from './orderMaskChanges';
 import type { PixelMask } from './types';
 
 const maskFromBits = (bits: string): PixelMask => Uint8Array.from(bits, Number);
 
-const change = (id: string, before: string | null, after: string | null) => ({
+const change = (id: string, before: string | null, after: string | null): MaskChange => ({
     id,
     before: before === null ? null : maskFromBits(before),
     after: after === null ? null : maskFromBits(after)
 });
-const orderedIds = (changes: ReturnType<typeof change>[]) =>
-    orderMaskChanges(changes).map((c) => c.id);
+const orderedIds = (changes: MaskChange[]) => orderMaskChanges(changes).map((c) => c.id);
 
 describe('orderMaskChanges', () => {
     it('puts annotations that gain pixels first, then those that only lose, then deletes', () => {

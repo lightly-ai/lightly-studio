@@ -7,13 +7,6 @@ export interface MaskChange {
     after: PixelMask | null;
 }
 
-function gainsPixels(change: MaskChange): boolean {
-    if (change.after === null) return false;
-    const { before, after } = change;
-    if (before === null) return true;
-    return after.some((isSet, index) => isSet === 1 && before[index] === 0);
-}
-
 /**
  * Orders changes so that a failure part-way leaves an overlap, never a lost pixel: annotations
  * that gain pixels first, then those that only lose pixels, then deletes. Keeps the input order
@@ -22,8 +15,13 @@ function gainsPixels(change: MaskChange): boolean {
 export function orderMaskChanges(changes: MaskChange[]): MaskChange[] {
     const gainers = changes.filter(gainsPixels);
     const deletes = changes.filter((change) => change.after === null);
-    const losers = changes.filter(
-        (change) => !gainers.includes(change) && !deletes.includes(change)
-    );
+    const losers = changes.filter((change) => change.after !== null && !gainsPixels(change));
     return [...gainers, ...losers, ...deletes];
+}
+
+function gainsPixels(change: MaskChange): boolean {
+    if (change.after === null) return false;
+    const { before, after } = change;
+    if (before === null) return true;
+    return after.some((isSet, index) => isSet === 1 && before[index] === 0);
 }
