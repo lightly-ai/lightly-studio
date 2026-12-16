@@ -355,7 +355,9 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
 
         Raises:
             ValueError: If limit is not None and not greater than 0.
+            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
+        _check_annotation_embedding(embed=embed_annotations)
         source = ingest_tracking.get_source(path=images_path)
         fsspec_lister.validate_limit(limit)
         images_path = Path(images_path).absolute()
@@ -419,7 +421,9 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         Raises:
             ValueError: If tag_depth is negative, or if limit is not None and not greater
                 than 0.
+            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
+        _check_annotation_embedding(embed=embed_annotations)
         task = annotation_file_task.resolve_annotation_task(
             annotation_task=annotation_task, annotation_type=None
         )
@@ -530,7 +534,9 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         Raises:
             ValueError: If tag_depth is negative, or if limit is not None and not greater
                 than 0, or if both `annotation_task` and `annotation_type` are set.
+            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
+        _check_annotation_embedding(embed=embed_annotations)
         task = annotation_file_task.resolve_annotation_task(
             annotation_task=annotation_task, annotation_type=annotation_type
         )
@@ -673,7 +679,9 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
 
         Raises:
             ValueError: If limit is not None and not greater than 0.
+            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
+        _check_annotation_embedding(embed=embed_annotations)
         source = ingest_tracking.get_source(path=input_folder)
         fsspec_lister.validate_limit(limit)
         input_folder = Path(input_folder).absolute()
