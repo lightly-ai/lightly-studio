@@ -15,15 +15,15 @@ export type MaskStroke =
     | { tool: 'eraser'; mode: 'remove'; pixels: PixelMask }
     | { tool: 'slic'; mode: 'add' | 'remove'; pixels: PixelMask };
 
-/** The class and annotation source of an annotation that a stroke creates. */
-export interface NewAnnotation {
-    labelName: string;
-    annotationSource: string | null;
-}
-
 export type AnnotationOrigin =
     | { kind: 'new'; parentSampleId: string; labelName: string; annotationSource: string | null }
     | { kind: 'existing'; annotation: AnnotationView };
+
+/** The class and annotation source of an annotation that a stroke creates. */
+export type NewAnnotation = Pick<
+    Extract<AnnotationOrigin, { kind: 'new' }>,
+    'labelName' | 'annotationSource'
+>;
 
 export type MaskEdit =
     | { kind: 'mask'; pixels: PixelMask; encoded: EncodedMask; origin: AnnotationOrigin }
