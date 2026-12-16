@@ -14,8 +14,6 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 import lightly_studio.utils.executor as executor_module
-from lightly_studio.analytics import tracking
-from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND
 from lightly_studio.models.collection import SampleType
 from tests.helpers_resolvers import create_collection, create_image
 
@@ -189,27 +187,6 @@ def test_stream_image_access_error_without_strerror(
     assert response.status_code == 404
     assert response.json()["detail"] == "Error accessing file s3://bucket/image.png: OSError"
     assert "https://minio:9000" in caplog.text
-
-
-def test_stream_image_http_server_denies_access(
-    media_test_client: TestClient,
-    db_session: Session,
-    mocker: MockerFixture,
-    forbidden_media_url: str,
-) -> None:
-    """Test that an HTTP error returns 404 and does not send the URL to error tracking."""
-    mock_track_exception = mocker.patch.object(tracking, "track_exception")
-    collection = create_collection(session=db_session, sample_type=SampleType.IMAGE)
-    image = create_image(
-        session=db_session,
-        collection_id=collection.collection_id,
-        file_path_abs=forbidden_media_url,
-    )
-
-    response = media_test_client.get(f"/images/sample/{image.sample_id}")
-
-    assert response.status_code == HTTP_STATUS_NOT_FOUND
-    mock_track_exception.assert_not_called()
 
 
 def test_get_media_executor_has_workers() -> None:

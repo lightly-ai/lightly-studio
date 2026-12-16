@@ -69,23 +69,6 @@ def test_load_provider_image__unreadable_file(db_session: Session, tmp_path: Pat
         provider_image.read_bytes()
 
 
-def test_load_provider_image__http_server_denies_access(
-    db_session: Session, forbidden_media_url: str
-) -> None:
-    collection = create_collection(session=db_session)
-    image = create_image(
-        session=db_session,
-        collection_id=collection.collection_id,
-        file_path_abs=forbidden_media_url,
-    )
-    provider_image = assisted_labeling_service.load_provider_image(
-        session=db_session, collection_id=collection.collection_id, sample_id=image.sample_id
-    )
-
-    with pytest.raises(MediaFileAccessError, match="could not be read"):
-        provider_image.read_bytes()
-
-
 def test_load_provider_image__unknown_size(db_session: Session) -> None:
     collection = create_collection(session=db_session)
     image = create_image(session=db_session, collection_id=collection.collection_id, width=0)
@@ -171,20 +154,6 @@ def test_load_provider_image__missing_video_file(db_session: Session, tmp_path: 
         provider_image.read_bytes()
 
 
-def test_load_provider_image__http_server_denies_video_access(
-    db_session: Session, forbidden_media_url: str
-) -> None:
-    collection_id, frame_id = _create_video_frame(
-        session=db_session, video_path=forbidden_media_url, width=64, height=32, rotation_deg=0
-    )
-    provider_image = assisted_labeling_service.load_provider_image(
-        session=db_session, collection_id=collection_id, sample_id=frame_id
-    )
-
-    with pytest.raises(MediaFileAccessError, match="could not be read"):
-        provider_image.read_bytes()
-
-
 def test_load_provider_image__unknown_video_size(db_session: Session, tmp_path: Path) -> None:
     collection_id, frame_id = _create_video_frame(
         session=db_session, video_path=tmp_path / "clip.mp4", width=0, height=32, rotation_deg=0
@@ -225,7 +194,7 @@ def test_load_provider_image__video(db_session: Session, tmp_path: Path) -> None
 
 
 def _create_video_frame(
-    session: Session, video_path: Path | str, width: int, height: int, rotation_deg: int
+    session: Session, video_path: Path, width: int, height: int, rotation_deg: int
 ) -> tuple[UUID, UUID]:
     """Creates a video with its first frame and returns the frame collection ID and frame ID."""
     collection = create_collection(session=session, sample_type=SampleType.VIDEO)

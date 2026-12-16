@@ -14,8 +14,6 @@ from av.container import InputContainer
 from av.video.frame import VideoFrame
 from PIL import Image
 
-from lightly_studio.dataset import http_errors
-
 # Containers are thread-local because seeking and decoding mutate their state.
 _thread_local = threading.local()
 _CONTAINER_CACHE_SIZE = 4
@@ -38,7 +36,6 @@ def get_display_size(width: int, height: int, rotation_deg: int) -> tuple[int, i
     return width, height
 
 
-@http_errors.http_errors_as_os_errors()
 def decode_frame(
     video_path: str,
     frame_number: int,
@@ -77,7 +74,6 @@ def decode_frame(
     return _to_display_image(frame=frame, rotation_deg=rotation_deg)
 
 
-@http_errors.http_errors_as_os_errors()
 def decode_frame_uncached(
     video_path: str,
     frame_number: int,

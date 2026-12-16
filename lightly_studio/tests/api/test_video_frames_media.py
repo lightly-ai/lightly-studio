@@ -169,26 +169,6 @@ def test_stream_frame__missing_video_file(
     mock_track_exception.assert_not_called()
 
 
-def test_stream_frame__http_server_denies_access(
-    media_test_client: TestClient,
-    db_session: Session,
-    mocker: MockerFixture,
-    forbidden_media_url: str,
-) -> None:
-    mock_track_exception = mocker.patch.object(tracking, "track_exception")
-    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
-    video_with_frames = create_video_with_frames(
-        session=db_session,
-        collection_id=collection.collection_id,
-        video=VideoStub(path=forbidden_media_url, duration_s=1.0, fps=1.0),
-    )
-
-    response = media_test_client.get(f"/frames/media/{video_with_frames.frame_sample_ids[0]}")
-
-    assert response.status_code == HTTP_STATUS_NOT_FOUND
-    mock_track_exception.assert_not_called()
-
-
 def test_stream_frame__broken_video_file(
     media_test_client: TestClient,
     db_session: Session,
