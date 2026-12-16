@@ -50,7 +50,7 @@ samples_router = APIRouter()
 def v1_query_samples(
     session: SessionDep, collection_id: UUID, request: SampleQueryRequest
 ) -> SamplePage:
-    """Get one page of the samples of an image or group collection.
+    """Get one page of the samples of an image, video frame or group collection.
 
     A collection that does not exist gives status 404. A collection of another sample type gives
     status 400.

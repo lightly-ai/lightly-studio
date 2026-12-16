@@ -90,7 +90,7 @@ class HttpSampleTransport:
         return record_class.model_validate(body["sample"])
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
-        """Get one page of the image or group samples of a collection that match a request.
+        """Get one page of the image, video frame or group samples that match a request.
 
         Raises:
             ValueError: If the server rejects the request with status 400 or 422.
