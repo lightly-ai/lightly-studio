@@ -1,3 +1,4 @@
+import { v4 as uuidv4 } from 'uuid';
 import type { NewAnnotation } from './types';
 
 interface PendingCreate {
@@ -60,11 +61,6 @@ function keyOf({ labelName, annotationSource }: NewAnnotation): string {
 }
 
 /** Placeholder IDs are unique across stores, since every store replaces them in `annotationIds`. */
-export function createPlaceholderIds(): () => string {
-    const storeKey = Math.random().toString(36).slice(2);
-    let count = 0;
-    return () => {
-        count += 1;
-        return `placeholder-${storeKey}-${count}`;
-    };
+export function newPlaceholderId(): string {
+    return `placeholder-${uuidv4()}`;
 }

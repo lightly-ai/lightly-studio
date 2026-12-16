@@ -15,7 +15,7 @@ import { annotationIds, createAnnotationIdMap } from '$lib/services/annotationId
 import { applyStroke } from './applyStroke';
 import { createRequestQueue } from './createRequestQueue';
 import { orderMaskChanges } from './orderMaskChanges';
-import { createPendingCreates, createPlaceholderIds } from './pendingCreates';
+import { createPendingCreates, newPlaceholderId } from './pendingCreates';
 import type {
     AnnotationOrigin,
     AnnotationsCache,
@@ -132,7 +132,6 @@ export function createMaskEditStore({
     /** The real ID of each placeholder whose create returned. */
     const ownIds = createAnnotationIdMap();
     const pendingCreates = createPendingCreates();
-    const nextPlaceholderId = createPlaceholderIds();
     let idleWaiters: (() => void)[] = [];
     let openStrokeCount = 0;
     let isDestroyed = false;
@@ -279,7 +278,7 @@ export function createMaskEditStore({
         const joinedId = pendingCreates.joinableId(input.newAnnotation, input.start);
         if (joinedId !== null) return { id: joinedId, newOrigin: null };
         return {
-            id: nextPlaceholderId(),
+            id: newPlaceholderId(),
             newOrigin: { kind: 'new', parentSampleId, ...input.newAnnotation }
         };
     }
