@@ -8,9 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- On the video grid, open **Sample** or **Menu > Sampling** to preview and save whole videos or extend an existing selection in a new tag. Use an example tag from the same collection to find similar videos within your current filters.
-- Combine strategies in the image sampling panel with **Advanced**. Adjust their strengths and preview the selection before saving it to a tag.
-- Open the image sampling panel from **Menu > Sampling** or the **Sample** tab. Choose **Filter to this tag and sample** from a tag’s menu to start with that tag.
+- On the image or video grid, open **Sample** or **Menu > Sampling**, or choose **Filter to this tag and sample** from a tag’s menu. Choose a goal to sample from all images or videos matching your filters, including those on pages you haven't loaded.
+- Preview a selection and save exactly those samples to a new tag, or save directly. Extend an existing selection while keeping the original tag unchanged.
+- Find samples similar to tagged examples, remove near-duplicates or balance your subset. Combine strategies and adjust their strengths in **Advanced**.
 - Python SDK: Find object-detection boxes with a zero or negative width or height, or outside the image, with `dataset.validate_annotations()`.
 - Python SDK: After `ls.connect()`, connect a remote embedding server to a dataset with `register_remote_embedder`. The LightlyStudio server must be able to reach the embedding server.
 - Python SDK: After `ls.connect()`, load existing group datasets with `GroupDataset.load_or_create` and get the component samples of a group sample with `group_sample["key"]`.
