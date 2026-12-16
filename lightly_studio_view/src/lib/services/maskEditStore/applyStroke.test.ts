@@ -172,14 +172,31 @@ describe('applyStroke', () => {
         expect(bits(result)).toEqual({ a: '1110' });
     });
 
-    it('never changes annotations that are not in masks and never mutates the inputs', () => {
+    it('changes nothing when an existing target has no current mask', () => {
+        const result = applyStroke(
+            params({ stroke: brush('0110'), target: 'x', masks: { b: '0100' } })
+        );
+        expect(result).toEqual({ kind: 'none' });
+    });
+
+    it('never changes annotations that are not in masks', () => {
+        const input = params({
+            stroke: brush('0110'),
+            target: 'a',
+            masks: { a: '1000', b: '0100' },
+            locked: ['ghost']
+        });
+        const result = applyStroke({ ...input, lockedIds: new Set(['ghost', 'other']) });
+        expect(Object.keys(bits(result))).toEqual(['a', 'b']);
+    });
+
+    it('never mutates the inputs', () => {
         const input = params({
             stroke: brush('0110'),
             target: 'a',
             masks: { a: '1000', b: '0100' }
         });
-        const result = applyStroke(input);
-        expect(Object.keys(bits(result))).toEqual(['a', 'b']);
+        applyStroke(input);
         expect(asString(input.masks.get('a')!)).toBe('1000');
         expect(asString(input.masks.get('b')!)).toBe('0100');
         expect(asString(input.stroke.pixels)).toBe('0110');

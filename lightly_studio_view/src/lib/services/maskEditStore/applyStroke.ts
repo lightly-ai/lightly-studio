@@ -22,8 +22,15 @@ export function applyStroke(params: ApplyStrokeParams): StrokeResult {
     return params.stroke.mode === 'add' ? applyAdd(params) : applyRemove(params);
 }
 
-function applyAdd({ stroke, target, masks, lockedIds, trimsOthers }: ApplyStrokeParams) {
+function applyAdd({
+    stroke,
+    target,
+    masks,
+    lockedIds,
+    trimsOthers
+}: ApplyStrokeParams): StrokeResult {
     if (lockedIds.has(target.id)) return NONE;
+    if (!target.isNew && !masks.has(target.id)) return NONE;
 
     const pixels = withoutLockedPixels(stroke.pixels, masks, lockedIds);
     if (!hasSetPixel(pixels)) return target.isNew ? INVALID : NONE;
@@ -31,7 +38,8 @@ function applyAdd({ stroke, target, masks, lockedIds, trimsOthers }: ApplyStroke
     const after = new Map<string, PixelMask | null>();
     const targetMask = masks.get(target.id) ?? new Uint8Array(stroke.pixels.length);
     const newTargetMask = union(targetMask, pixels);
-    if (target.isNew || !areEqual(targetMask, newTargetMask)) {
+    const targetChanged = target.isNew || !areEqual(targetMask, newTargetMask);
+    if (targetChanged) {
         after.set(target.id, newTargetMask);
     }
     if (trimsOthers) {
@@ -39,7 +47,7 @@ function applyAdd({ stroke, target, masks, lockedIds, trimsOthers }: ApplyStroke
         for (const [id, trimmed] of trimmedMasks(unlockedOthers, pixels)) after.set(id, trimmed);
     }
 
-    return after.size > 0 ? { kind: 'changed' as const, after } : NONE;
+    return after.size > 0 ? { kind: 'changed', after } : NONE;
 }
 
 function trimmedMasks(masks: [string, PixelMask][], pixels: PixelMask): [string, PixelMask][] {
@@ -51,7 +59,7 @@ function trimmedMasks(masks: [string, PixelMask][], pixels: PixelMask): [string,
     return result;
 }
 
-function applyRemove({ stroke, target, masks, lockedIds }: ApplyStrokeParams) {
+function applyRemove({ stroke, target, masks, lockedIds }: ApplyStrokeParams): StrokeResult {
     const isEraser = stroke.tool === 'eraser';
     if (!isEraser && lockedIds.has(target.id)) return NONE;
 
