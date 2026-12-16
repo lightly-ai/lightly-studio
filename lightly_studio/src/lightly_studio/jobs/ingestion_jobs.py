@@ -138,9 +138,12 @@ def add_videos(job_input: JobInput, _report_progress: ProgressCallback) -> JsonV
     """
     body = AddVideosBody.model_validate(job_input)
     # FFmpeg also decodes some text files, so this check keeps other files out of the media routes.
-    for path in body.paths:
+    for index, path in enumerate(body.paths):
         if not media_path.is_media_file(path=path, extensions=media_path.VIDEO_EXTENSIONS):
-            raise ValueError(f"File is not a video on the server or in a cloud bucket: {path}")
+            # The logs and the analytics get the error. A path can contain credentials.
+            raise ValueError(
+                f"The file at index {index} is not a video on the server or in a cloud bucket."
+            )
     with db_manager.session() as session:
         video_path_to_id = LocalIngestionTransport(session=session).add_videos(
             collection_id=job_function.get_collection_id(job_input=job_input),
@@ -180,4 +183,5 @@ def _check_path(path: str) -> None:
     # The server opens the path again for each view. An HTTP server can then redirect to an
     # internal address.
     if not media_path.is_on_server_or_in_cloud(path=path):
-        raise ValueError(f"Path is not on the server or in a cloud bucket: {path}")
+        # The logs and the analytics get the error. A path can contain credentials.
+        raise ValueError("The path is not on the server or in a cloud bucket.")

@@ -99,13 +99,13 @@ def test_v1_add_group_samples__missing_image(
         (
             "image",
             "http://host/a.png",
-            "Path is not on the server or in a cloud bucket: http://host/a.png",
+            "The file of component 'front' is not on the server or in a cloud bucket.",
         ),
         # FFmpeg decodes a `.txt` file as a video.
         (
             "video",
             "/secret.txt",
-            "File is not a video on the server or in a cloud bucket: /secret.txt",
+            "The file of component 'front' is not a video on the server or in a cloud bucket.",
         ),
     ],
 )

@@ -39,8 +39,8 @@ def v1_add_group_samples(
     type of its component, or image or video files that are all missing or broken give status 400.
     """
     for group in request.groups:
-        for component in group.values():
-            _check_path(component=component)
+        for name, component in group.items():
+            _check_path(name=name, component=component)
     groups = [
         {name: component.sample for name, component in group.items()} for group in request.groups
     ]
@@ -50,13 +50,18 @@ def v1_add_group_samples(
     return GroupSamplesAddResponse(group_sample_ids=group_sample_ids)
 
 
-def _check_path(component: ComponentSample) -> None:
-    if isinstance(component, ImageComponentSample):
-        path = component.sample.path
-        if not media_path.is_on_server_or_in_cloud(path=path):
-            raise ValueError(f"Path is not on the server or in a cloud bucket: {path}")
-    elif isinstance(component, VideoComponentSample):
-        path = component.sample.path
-        # FFmpeg also decodes some text files, so the extension must be one of a video.
-        if not media_path.is_media_file(path=path, extensions=media_path.VIDEO_EXTENSIONS):
-            raise ValueError(f"File is not a video on the server or in a cloud bucket: {path}")
+def _check_path(name: str, component: ComponentSample) -> None:
+    # The logs and the analytics get the errors. A path can contain credentials.
+    if isinstance(component, ImageComponentSample) and not media_path.is_on_server_or_in_cloud(
+        path=component.sample.path
+    ):
+        raise ValueError(
+            f"The file of component '{name}' is not on the server or in a cloud bucket."
+        )
+    # FFmpeg also decodes some text files, so the extension must be one of a video.
+    if isinstance(component, VideoComponentSample) and not media_path.is_media_file(
+        path=component.sample.path, extensions=media_path.VIDEO_EXTENSIONS
+    ):
+        raise ValueError(
+            f"The file of component '{name}' is not a video on the server or in a cloud bucket."
+        )
