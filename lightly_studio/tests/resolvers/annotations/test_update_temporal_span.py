@@ -13,7 +13,13 @@ from lightly_studio.models.annotation.annotation_base import (
 )
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import annotation_resolver
-from tests.helpers_resolvers import create_annotation_label, create_collection, create_image
+from tests.helpers_resolvers import (
+    create_annotation,
+    create_annotation_label,
+    create_collection,
+    create_image,
+)
+from tests.resolvers.video.helpers import VideoStub, create_video
 
 
 def test_update_temporal_span(db_session: Session, video_event: AnnotationBaseTable) -> None:
@@ -108,9 +114,21 @@ def test_update_temporal_span__annotation_without_span(db_session: Session) -> N
 
 
 def test_update_temporal_span__commit_failure_keeps_old(
-    db_session: Session, video_event: AnnotationBaseTable, mocker: MockerFixture
+    db_session: Session, mocker: MockerFixture
 ) -> None:
-    annotation_id = video_event.sample_id
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    video = create_video(session=db_session, collection_id=collection_id, video=VideoStub())
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    annotation_id = create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=video.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.CLASSIFICATION,
+        annotation_data={"start_time_s": 1.5, "end_time_s": 4.0},
+    ).sample_id
     commit_mock = mocker.patch.object(
         db_session, "commit", side_effect=RuntimeError("Commit failed.")
     )
@@ -127,6 +145,5 @@ def test_update_temporal_span__commit_failure_keeps_old(
     stored = annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_id)
     assert stored is not None
     assert stored.temporal_span_details is not None
-    # The video_event fixture creates the span (1.5, 4.0).
     assert stored.temporal_span_details.start_time_s == 1.5
     assert stored.temporal_span_details.end_time_s == 4.0
