@@ -1,7 +1,4 @@
-export interface NewAnnotation {
-    labelName: string;
-    annotationSource: string | null;
-}
+import type { NewAnnotation } from './types';
 
 interface PendingCreate {
     /** The placeholder ID, then the real ID once the create returns. */

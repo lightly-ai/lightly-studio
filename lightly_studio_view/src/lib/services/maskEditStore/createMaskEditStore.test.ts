@@ -331,6 +331,7 @@ describe('createMaskEditStore', () => {
 
             await api.respond(segmentation('real', '1000'));
             expect(api.calls[1]).toMatchObject({ kind: 'update', id: 'real', bits: '1100' });
+            expect(onCreated).toHaveBeenCalledTimes(1);
             expect(onCreated).toHaveBeenCalledWith(
                 appliedId(first),
                 expect.objectContaining({ sample_id: 'real' })
@@ -378,6 +379,8 @@ describe('createMaskEditStore', () => {
                 appliedId(store.stroke(newStroke('0100', 'dog'))),
                 appliedId(store.stroke(fromModel))
             ];
+            // The queue sends one request at a time, so each create waits for the one before.
+            expect(api.calls).toHaveLength(1);
             await api.respond(segmentation('real-cat', '1000'));
             await api.respond(segmentation('real-dog', '0100', 'dog'));
 

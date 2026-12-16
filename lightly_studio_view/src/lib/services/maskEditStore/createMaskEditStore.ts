@@ -15,7 +15,7 @@ import { annotationIds, createAnnotationIdMap } from '$lib/services/annotationId
 import { applyStroke } from './applyStroke';
 import { createRequestQueue } from './createRequestQueue';
 import { orderMaskChanges } from './orderMaskChanges';
-import { createPendingCreates, createPlaceholderIds, type NewAnnotation } from './pendingCreates';
+import { createPendingCreates, createPlaceholderIds } from './pendingCreates';
 import type {
     AnnotationOrigin,
     AnnotationsCache,
@@ -24,6 +24,7 @@ import type {
     MaskEditApi,
     MaskEdits,
     MaskStroke,
+    NewAnnotation,
     PixelMask
 } from './types';
 
@@ -86,7 +87,10 @@ interface CreateMaskEditStoreParams {
     parentSampleId: string;
     api: MaskEditApi;
     cache: AnnotationsCache;
-    /** Called when a create returns, unless the store is destroyed or the annotation deleted. */
+    /**
+     * Called when a create returns, unless the store is destroyed or the annotation deleted. Must
+     * not throw: it runs inside the request, so a throw turns a saved create into a failed request.
+     */
     onCreated: (placeholderId: string, annotation: CreateAnnotationResponse) => void;
 }
 
