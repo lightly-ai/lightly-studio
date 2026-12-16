@@ -5,12 +5,10 @@ The input of each job is the body of its v1 route with the key `collection_id` a
 
 from __future__ import annotations
 
-from pathlib import PurePosixPath
-
 from pydantic import JsonValue
 
 from lightly_studio.database import db_manager
-from lightly_studio.dataset import fsspec_lister
+from lightly_studio.dataset import fsspec_lister, media_path
 from lightly_studio.jobs import job_function
 from lightly_studio.jobs.job_function import JobInput, ProgressCallback
 from lightly_studio.models.ingestion_job import (
@@ -106,7 +104,9 @@ def add_images(job_input: JobInput, _report_progress: ProgressCallback) -> JsonV
     body = AddImagesBody.model_validate(job_input)
     # The files are not opened, so the extension keeps other server files out of the media routes.
     for image in body.images:
-        if PurePosixPath(image.file_path_abs).suffix.lower() not in fsspec_lister.IMAGE_EXTENSIONS:
+        if not media_path.has_extension(
+            path=image.file_path_abs, extensions=fsspec_lister.IMAGE_EXTENSIONS
+        ):
             raise ValueError(f"File is not an image: {image.file_path_abs}")
     with db_manager.session() as session:
         result = LocalIngestionTransport(session=session).add_images(
