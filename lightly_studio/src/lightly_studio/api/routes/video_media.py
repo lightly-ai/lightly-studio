@@ -18,22 +18,6 @@ logger = logging.getLogger(__name__)
 
 app_router = APIRouter(prefix="/videos/media")
 
-# The video files that the route serves, by file extension.
-CONTENT_TYPES = {
-    ".mp4": "video/mp4",
-    ".mov": "video/quicktime",
-    ".avi": "video/x-msvideo",
-    ".mkv": "video/x-matroska",
-    ".webm": "video/webm",
-    ".flv": "video/x-flv",
-    ".wmv": "video/x-ms-wmv",
-    ".mpeg": "video/mpeg",
-    ".mpg": "video/mpeg",
-    ".3gp": "video/3gpp",
-    ".ts": "video/mp2t",
-    ".m4v": "video/x-m4v",
-}
-
 
 def _parse_range_header(range_header: str | None, file_size: int) -> tuple[int, int] | None:
     """Parse the Range header and return (start, end) byte positions.
@@ -225,4 +209,18 @@ async def serve_video_by_sample_id(
 def _get_content_type(file_path: str) -> str:
     """Get the appropriate content type for a video file based on its extension."""
     ext = os.path.splitext(file_path)[1].lower()
-    return CONTENT_TYPES.get(ext, "application/octet-stream")
+    content_types = {
+        ".mp4": "video/mp4",
+        ".mov": "video/quicktime",
+        ".avi": "video/x-msvideo",
+        ".mkv": "video/x-matroska",
+        ".webm": "video/webm",
+        ".flv": "video/x-flv",
+        ".wmv": "video/x-ms-wmv",
+        ".mpeg": "video/mpeg",
+        ".mpg": "video/mpeg",
+        ".3gp": "video/3gpp",
+        ".ts": "video/mp2t",
+        ".m4v": "video/x-m4v",
+    }
+    return content_types.get(ext, "application/octet-stream")
