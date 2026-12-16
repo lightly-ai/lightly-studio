@@ -60,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - Database errors from the server no longer show the SQL statement. The server log still has it.
+- Usage data no longer contains the path of an image or a video that LightlyStudio cannot read.
 
 ## \[1.6.0\] - 2026-12-09
 

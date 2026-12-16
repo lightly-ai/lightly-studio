@@ -191,5 +191,5 @@ def _open_container(video_path: str, resources: ExitStack) -> InputContainer:
         file = resources.enter_context(fs.open(path=fs_path, mode="rb"))
     container = cast(InputContainer, resources.enter_context(av.open(file=file, mode="r")))
     if not container.streams.video:
-        raise ValueError(f"No video stream in {video_path}")
+        raise ValueError("The file has no video stream.")
     return container
