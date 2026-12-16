@@ -8,13 +8,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- On the video grid, open **Sample** or **Menu > Sampling** to preview and save whole videos. Extend an existing selection in a new tag while keeping the original tag unchanged.
+- Combine strategies in the image sampling panel with **Advanced**. Adjust their strengths and preview the selection before saving it to a tag.
+- Open the image sampling panel from **Menu > Sampling** or the **Sample** tab. Choose **Filter to this tag and sample** from a tag’s menu to start with that tag.
 - Python SDK: Find object-detection boxes with a zero or negative width or height, or outside the image, with `dataset.validate_annotations()`.
+- Python SDK: After `ls.connect()`, connect a remote embedding server to a dataset with `register_remote_embedder`. The LightlyStudio server must be able to reach the embedding server.
+- Python SDK: After `ls.connect()`, load existing group datasets with `GroupDataset.load_or_create` and get the component samples of a group sample with `group_sample["key"]`.
+- Python SDK: After `ls.connect()`, read the data type, the channel, and the frame of an MCAP dataset component with `get_component`.
+- Python SDK: After `ls.connect()`, load existing MCAP datasets with `McapDataset.load` and `McapDataset.load_or_create`.
+- Python SDK: After `ls.connect()`, iterate over the group samples of a group or MCAP dataset, and filter them by tag.
+- Python SDK: After `ls.connect()`, download the embeddings of a group query with `query.to_embeddings()`, and the metadata of a video, video frame or group query with `query.to_metadata()`.
+- Python SDK: After `ls.connect()`, read the metadata of each sample with `sample.metadata`.
+- Python SDK: After `ls.connect()`, add ActivityNet annotations to existing videos with `add_annotations_from_activitynet`.
+- Python SDK: After `ls.connect()`, add videos with YouTube-VIS annotations with `add_videos_from_youtube_vis`. The videos must be on a path that your computer and the server can read.
+- Python SDK: After `ls.connect()`, add annotations to existing images from labelformat, COCO, YOLO and Pascal VOC files. Pass `embed_annotations=False`, except for Pascal VOC.
+- Python SDK: After `ls.connect()`, add images together with their annotations from labelformat, COCO, YOLO, Lightly and Pascal VOC files. Pass `embed_annotations=False`, except for Pascal VOC.
+- Python SDK: After `ls.connect()`, add images together with their COCO captions with `add_samples_from_coco_caption`.
+- Python SDK: After `ls.connect()`, add images, videos, and MCAP recordings to a dataset. The files must be in a cloud bucket or on a path that the server can read.
+- Python SDK: After `ls.connect()`, add annotations from a folder of annotation MCAPs to an MCAP dataset with `add_labels_from_folder`.
+- Python SDK: After `ls.connect()`, register a remote labeling model with `ls.register_remote_labeling_model`. The LightlyStudio server must reach the URL of the labeling server.
 
 - Press Delete or Backspace on the annotation details page to delete the annotation in Edit mode. A confirmation opens first.
 - Edit polygons on the annotation details page: move, add, and delete vertices, and move and delete parts, as in the sample view.
 - Click a point in the embedding plot to open its details page.
+- The video player shows how much of the video has loaded, as a lighter bar on the seek bar.
+- Instance and semantic segmentation evaluation accept polygon annotations, alone or mixed with masks, including COCO polygon sources. If your sources have polygons, run segmentation evaluation again: earlier runs left them out.
+
+- Label 3D point clouds with the new Spray cuboid tool (`B`). Paint over an object's points to fit a cuboid, then press Enter to save it.
 
 ### Changed
+
+- You can set a sampling strategy’s strength to zero. An empty strength field now prevents sampling.
+
+- Rename the **Smart select** tool to **Select object** and **Find all instances** to **Find objects**. Their pop-ups show clearer instructions and save buttons.
+
+- In **Find objects**, add example boxes around objects that the description misses, and remove each box on its own.
 
 - Python SDK: `VideoDataset.add_videos_from_path` and `CreateVideo` use hardware decoding when available. Pass `use_hardware_decoder=False` to either to use the CPU.
 
@@ -22,13 +50,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- Remove the **Maximum instances** setting from **Find objects**. It now shows up to 32 objects.
+
 ### Fixed
 
+- The image and annotation details pages now step only through the points selected in the embedding plot, and count only those.
+- Python SDK: Indexing MCAP recordings skips a recording when a file with the same name is already in the dataset, even under another path.
+- Videos in cloud storage start to play sooner, and the GUI stays responsive while they play.
+- The sampling menu now tells you when example tags or annotation sources are loading or could not load.
+- Semantic segmentation evaluation no longer fails on a sample with nothing to score. The sample gets no mIoU.
+- Evaluation with an IoU threshold of 0 no longer counts a prediction and a ground truth that do not overlap as a match.
+- Polygons with a self-crossing part are filled as evaluation scores them.
 - Holding Escape on a polygon vertex or part now steps up one level only, instead of also deselecting the annotation.
 - A mask brush or eraser stroke no longer deletes the rest of the mask after a stray mouse release, for example after pressing Space during a stroke.
 - A mask brush or eraser stroke is now saved when the annotations reload during the stroke, for example on large images.
+- Undo and Redo now include annotations saved with "Smart select", "Find all instances", and "Auto-label". One Undo removes all the annotations of one save.
 
 ### Security
+
+- Database errors from the server no longer show the SQL statement. The server log still has it.
+- The server log and the error reports no longer show the body and the input values of a request that is not valid, for example an API key. The error response also does not repeat the input values.
 
 ## \[1.6.0\] - 2026-12-09
 
@@ -58,7 +99,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - Python SDK: Get the embeddings of the images, videos or video frames of a query as a NumPy array with `query.to_embeddings()`.
     - Python SDK: Get the metadata of the samples of a query as a dictionary with `query.to_metadata()`, for example to make a pandas DataFrame.
     - Python SDK: Get the sample IDs of a query without the sample data with `query.iter_sample_ids()`.
-    - Python SDK: After `ls.connect()`, compute typicality and similarity, run sampling and evaluations, read evaluation results, export image datasets, and add or delete annotations and captions. Requests are sent again when the server is busy or cannot be reached.
+    - Python SDK: After `ls.connect()`, compute typicality and similarity, run sampling and evaluations, read evaluation results, export image, video and video frame datasets, and add or delete annotations and captions. Requests are sent again when the server is busy or cannot be reached.
 
 - Other
     - Choose what grid thumbnails show with the "Show on thumbnails" menu in the grid header: tags, annotation classes, annotation sources, metadata values or the filename on images, and the class name on annotations.

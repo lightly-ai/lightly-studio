@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
@@ -19,11 +21,14 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_INTERNAL_SERVER_ERROR,
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_NOT_IMPLEMENTED,
+    HTTP_STATUS_RANGE_NOT_SATISFIABLE,
     HTTP_STATUS_SERVICE_UNAVAILABLE,
     HTTP_STATUS_UNAUTHORIZED,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
 from lightly_studio.assisted_labeling.provider import ProviderError, ProviderUnavailableError
+from lightly_studio.assisted_labeling.remote_labeling_model_runner import RemoteLabelingModelError
+from lightly_studio.core.file_outcome_report import AllInputFilesFailedError
 from lightly_studio.core.mcap.errors import McapAccessError
 from lightly_studio.embed.errors import QueryEmbedderError, RemoteEmbedderUnavailableError
 from lightly_studio.embed.remote.errors import RemoteEmbedderError
@@ -32,8 +37,11 @@ from lightly_studio.errors import (
     EvaluationTaskTypeNotSupportedError,
     ExportError,
     ForbiddenError,
+    MediaFileAccessError,
     NotFoundError,
     QueryExprError,
+    RangeNotSatisfiableError,
+    TagNameConflictError,
     UnauthenticatedError,
     UnknownImageSizeError,
 )
@@ -55,6 +63,16 @@ def _report_error(
 def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
     """Register exception handlers for the FastAPI app."""
 
+    @app.exception_handler(TagNameConflictError)
+    async def _tag_name_conflict_handler(
+        _request: Request, _exc: TagNameConflictError
+    ) -> JSONResponse:
+        """Keep the original detail field for clients of the tag creation endpoint."""
+        return JSONResponse(
+            status_code=HTTP_STATUS_CONFLICT,
+            content={"error": str(_exc), "detail": str(_exc)},
+        )
+
     @app.exception_handler(IntegrityError)
     async def _integrity_error_handler(_request: Request, _exc: IntegrityError) -> JSONResponse:
         """Handle database integrity errors."""
@@ -65,7 +83,7 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
 
         return JSONResponse(
             status_code=HTTP_STATUS_CONFLICT,
-            content={"error": _exc.statement or "Database constraint violated."},
+            content={"error": "Database constraint violated."},
         )
 
     @app.exception_handler(OperationalError)
@@ -77,7 +95,7 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
         )
         return JSONResponse(
             status_code=HTTP_STATUS_INTERNAL_SERVER_ERROR,
-            content={"error": _exc.statement or "Database operation failed."},
+            content={"error": "Database operation failed."},
         )
 
     @app.exception_handler(DataError)
@@ -89,7 +107,7 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
         )
         return JSONResponse(
             status_code=HTTP_STATUS_BAD_REQUEST,
-            content={"error": _exc.statement or "Invalid response."},
+            content={"error": "Invalid response."},
         )
 
     @app.exception_handler(ResponseValidationError)
@@ -130,21 +148,25 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
     async def _request_validation_error_handler(
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
+        """Handle a request that does not match the route parameters.
+
+        The request values can hold secrets, for example an API key. The log, the error report,
+        and the response do not contain the request body or the `input` of each error.
+        """
+        errors = _without_request_values(errors=exc.errors())
         _report_error(
-            exc=exc,
+            exc=RequestValidationError(errors=errors, endpoint_ctx=exc.endpoint_ctx),
             status_code=HTTP_STATUS_UNPROCESSABLE_ENTITY,
         )
-        body = (await request.body()).decode("utf-8", errors="replace")
         logger.warning(
-            "Request validation error on %s?%s | errors=%s | body=%s",
+            "Request validation error on %s?%s | errors=%s",
             request.url.path,
             request.url.query,
-            exc.errors(),
-            body[:500],  # don't log huge bodies
+            errors,
         )
         return JSONResponse(
             status_code=HTTP_STATUS_UNPROCESSABLE_ENTITY,
-            content={"detail": jsonable_encoder(exc.errors())},
+            content={"detail": jsonable_encoder(errors)},
         )
 
     @app.exception_handler(NotFoundError)
@@ -183,6 +205,27 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
         return JSONResponse(
             status_code=HTTP_STATUS_UNAUTHORIZED,
             content={"error": "The request has no valid user identity."},
+        )
+
+    # The message and the cause can contain file paths and storage URLs, so it is not reported.
+    @app.exception_handler(MediaFileAccessError)
+    async def _media_file_access_error_handler(
+        _request: Request, _exc: MediaFileAccessError
+    ) -> JSONResponse:
+        """Handle a media file that is missing or cannot be read."""
+        logger.warning(str(_exc))
+        return JSONResponse(status_code=HTTP_STATUS_NOT_FOUND, content={"error": str(_exc)})
+
+    # A browser can ask for a range of a file that changed, so it is not reported.
+    @app.exception_handler(RangeNotSatisfiableError)
+    async def _range_not_satisfiable_error_handler(
+        _request: Request, _exc: RangeNotSatisfiableError
+    ) -> JSONResponse:
+        """Handle a Range header that starts at or after the end of the file."""
+        return JSONResponse(
+            status_code=HTTP_STATUS_RANGE_NOT_SATISFIABLE,
+            content={"error": str(_exc)},
+            headers={"Content-Range": f"bytes */{_exc.file_size}"},
         )
 
     @app.exception_handler(ForbiddenError)
@@ -227,6 +270,14 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
         _report_error(exc=_exc, status_code=HTTP_STATUS_BAD_REQUEST)
         return JSONResponse(status_code=HTTP_STATUS_BAD_REQUEST, content={"error": str(_exc)})
 
+    @app.exception_handler(AllInputFilesFailedError)
+    async def _all_input_files_failed_error_handler(
+        _request: Request, _exc: AllInputFilesFailedError
+    ) -> JSONResponse:
+        """Handle a request in which each input file is missing or broken."""
+        _report_error(exc=_exc, status_code=HTTP_STATUS_BAD_REQUEST)
+        return JSONResponse(status_code=HTTP_STATUS_BAD_REQUEST, content={"error": str(_exc)})
+
     @app.exception_handler(QueryEmbedderError)
     async def _query_embedder_error_handler(
         _request: Request, _exc: QueryEmbedderError
@@ -267,6 +318,14 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
             status_code=HTTP_STATUS_SERVICE_UNAVAILABLE, content={"error": str(_exc)}
         )
 
+    @app.exception_handler(RemoteLabelingModelError)
+    async def _remote_labeling_model_error_handler(
+        _request: Request, _exc: RemoteLabelingModelError
+    ) -> JSONResponse:
+        """Handle a labeling server that cannot be registered."""
+        _report_error(exc=_exc, status_code=HTTP_STATUS_BAD_REQUEST)
+        return JSONResponse(status_code=HTTP_STATUS_BAD_REQUEST, content={"error": str(_exc)})
+
     @app.exception_handler(Exception)
     async def _unhandled_exception_handler(_request: Request, _exc: Exception) -> JSONResponse:
         """Handle all unhandled exceptions."""
@@ -278,3 +337,8 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
             status_code=HTTP_STATUS_INTERNAL_SERVER_ERROR,
             content={"error": "Internal server error."},
         )
+
+
+def _without_request_values(errors: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Return the validation errors without the `input` entry, which has the request value."""
+    return [{key: value for key, value in error.items() if key != "input"} for error in errors]

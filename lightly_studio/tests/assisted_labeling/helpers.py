@@ -6,9 +6,12 @@ import io
 from collections.abc import Sequence
 from uuid import UUID
 
+from fastapi.testclient import TestClient
+from lightly_studio_serve import server
 from lightly_studio_serve.labeling import LabelingModel, ModelTask, PredictedAnnotation
 from PIL import Image as PILImage
 from PIL.Image import Image
+from pytest_mock import MockerFixture
 
 from lightly_studio.assisted_labeling.provider import (
     BoxPrompt,
@@ -16,6 +19,7 @@ from lightly_studio.assisted_labeling.provider import (
     ProviderImage,
     SegmentationPrompt,
 )
+from lightly_studio.embed.remote import connection
 
 DEFAULT_SAMPLE_ID = UUID(int=1)
 
@@ -116,3 +120,16 @@ def png_bytes(width: int, height: int) -> bytes:
     buffer = io.BytesIO()
     PILImage.new(mode="RGB", size=(width, height)).save(buffer, format="PNG")
     return buffer.getvalue()
+
+
+def serve_labeling_model(mocker: MockerFixture, model: LabelingModel, api_key: str | None) -> None:
+    """Serve ``model`` to every client that ``connection.build_client`` opens."""
+    mocker.patch.object(
+        connection,
+        "build_client",
+        side_effect=lambda url: TestClient(
+            server.create_app(labeling_model=model, api_key=api_key),
+            base_url=url,
+            follow_redirects=False,
+        ),
+    )

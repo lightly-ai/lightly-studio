@@ -11,17 +11,11 @@
         collectionId: string;
         value?: string | null;
         onChange: (value: string) => void;
-        label?: string;
         className?: string;
     }
 
-    let {
-        collectionId,
-        value = null,
-        onChange,
-        label = 'Choose an annotation class',
-        className = ''
-    }: Props = $props();
+    let { collectionId, value = null, onChange, className = '' }: Props = $props();
+    const labelId = $props.id();
     const annotationLabels = useAnnotationLabels(() => ({ collectionId }));
     const canCreateClass = useCanCreateAnnotationClass();
     const items = $derived(getSelectionItems(annotationLabels.data ?? []));
@@ -31,15 +25,20 @@
     });
 </script>
 
+<span id={labelId} class="text-xs font-medium text-muted-foreground">Annotation class</span>
 <SelectList
     onCreate={trackClassCreatedInPicker}
     allowCreate={canCreateClass}
     {items}
     {selectedItem}
     name="annotation-class"
-    {label}
+    labelledBy={labelId}
+    label="Choose a class"
     placeholder="Select an annotation class"
-    className={cn('w-full', className)}
+    className={cn(
+        'w-full border border-muted-foreground/60 hover:border-foreground focus-visible:ring-2 focus-visible:ring-primary',
+        className
+    )}
     contentClassName="w-full"
     isLoading={annotationLabels.isLoading}
     onSelect={(item) => onChange(item.value)}

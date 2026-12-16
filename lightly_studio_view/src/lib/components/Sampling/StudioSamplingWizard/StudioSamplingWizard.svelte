@@ -1,9 +1,15 @@
 <script lang="ts">
+    import { untrack } from 'svelte';
+    import { STRATEGY_LABELS } from '$lib/hooks/useStrategyBuilder';
+    import AdvancedButton from './WizardAdvanced/AdvancedButton.svelte';
     import X from '@lucide/svelte/icons/x';
     import { getErrorMessage } from '$lib/api/ApiError';
     import { Button } from '$lib/components/ui/button';
-    import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
+    import type { SamplingView } from './samplingScope';
     import SelectionExtension from './SelectionExtension/SelectionExtension.svelte';
+    import ExampleTagField from './ExampleTagField/ExampleTagField.svelte';
+    import { isMetadataGoal } from './MetadataGoalSettings/metadataGoals';
+    import MetadataGoalSettings from './MetadataGoalSettings/MetadataGoalSettings.svelte';
     import GoalSettings from './GoalSettings/GoalSettings.svelte';
     import SamplingActions from './SamplingActions/SamplingActions.svelte';
     import SamplingCountField from './SamplingCountField/SamplingCountField.svelte';
@@ -13,17 +19,14 @@
 
     interface Props {
         collectionId: string;
-        viewParams: ImagesInfiniteParams;
+        viewParams: SamplingView;
         onClose: () => void;
     }
     let { collectionId, viewParams, onClose }: Props = $props();
+    const sampleType = $derived(viewParams.mode === 'video' ? 'video' : 'image');
     let tagDraft = $state({ collectionId: '', name: '' });
     const settings = $state({ ...defaultPresetSettings });
     let snapshot = $state.raw<SamplingResult>();
-    const preview = useSamplingPreview(
-        () => settings.goal,
-        (ids) => (snapshot = { ids, view: viewParams })
-    );
     const result = $derived(snapshot?.view.collection_id === collectionId ? snapshot : undefined);
     const readInputs = useSamplingRequest(
         () => collectionId,
@@ -32,8 +35,30 @@
     );
     const inputs = $derived(readInputs());
     const request = $derived(inputs.request);
+    let pendingPreview = $state.raw<{ signal: AbortSignal; publish: () => string[] }>();
+    function publishPreview(publish: () => string[]) {
+        snapshot = { ids: publish(), view: viewParams };
+    }
+    const preview = useSamplingPreview(
+        () => inputs.goal,
+        (signal, publish) => {
+            if (signal !== request.signal) return;
+            if (request.body) publishPreview(publish);
+            else pendingPreview = { signal, publish };
+        }
+    );
     const current = $derived(preview.variables?.signal === request.signal);
     const busy = $derived(current && preview.isPending);
+
+    $effect(() => {
+        const pending = pendingPreview;
+        if (!pending) return;
+        if (pending.signal === request.signal) {
+            if (!request.body) return;
+            untrack(() => publishPreview(pending.publish));
+        }
+        pendingPreview = undefined;
+    });
 
     let actions = $state<SamplingActions>();
     const saveLocked = $derived(actions?.isSaveLocked() ?? false);
@@ -57,14 +82,68 @@
         </Button>
     </header>
     <GoalSettings
+        {sampleType}
+        custom={!!inputs.custom}
         bind:goal={() => settings.goal, inputs.changeGoal}
         bind:minimumDistance={settings.minimumDistance}
         bind:objectSource={settings.objectSource}
+        unavailable={inputs.metadata.unavailable}
         sources={inputs.sources}
         disabled={saveLocked}
         onchange={clearResult}
     />
+    {#if inputs.custom}
+        <ul class="text-sm">
+            {#each inputs.custom as strategy (strategy.id)}
+                <li class="flex justify-between">
+                    <span>{STRATEGY_LABELS[strategy.type]}</span><span>
+                        Strength {strategy.params.strength}
+                    </span>
+                </li>
+            {/each}
+        </ul>
+        {#if inputs.problem}
+            <p role="alert">{inputs.problem}</p>
+            {#if inputs.retry}<Button variant="outline" onclick={inputs.retry}>Retry</Button>{/if}
+        {/if}
+    {:else if settings.goal === 'similar'}
+        <ExampleTagField
+            examples={inputs.examples}
+            disabled={saveLocked}
+            onchange={(value) => {
+                settings.exampleTagId = value;
+                clearResult();
+            }}
+        />
+    {:else if isMetadataGoal(settings.goal)}
+        <MetadataGoalSettings
+            goal={settings.goal}
+            {settings}
+            items={inputs.metadata.choices[settings.goal]}
+            reason={inputs.numericCoverage.reason ?? inputs.metadata.unavailable[settings.goal]}
+            onretry={inputs.numericCoverage.retry}
+            disabled={saveLocked}
+            onchange={(patch) => {
+                Object.assign(settings, patch);
+                clearResult();
+            }}
+        />
+    {/if}
+    <AdvancedButton
+        {sampleType}
+        {collectionId}
+        disabled={saveLocked}
+        initial={inputs.instances}
+        tagList={inputs.extension.tagList}
+        available={inputs.extension.available}
+        draftProblem={inputs.draftProblem}
+        onapply={(strategies) => {
+            inputs.applyCombination(strategies);
+            clearResult();
+        }}
+    />
     <SelectionExtension
+        {sampleType}
         extension={inputs.extension}
         disabled={saveLocked}
         onchange={(tag) => {
@@ -73,10 +152,11 @@
         }}
     />
     <SamplingCountField
-        additional={inputs.extension.value !== undefined && inputs.extension.supported
+        {sampleType}
+        additional={inputs.extension.value !== undefined && !inputs.isMaximum
             ? (inputs.extension.remaining ?? null)
             : undefined}
-        isMaximum={settings.goal === 'deduplicate'}
+        isMaximum={inputs.isMaximum}
         {...inputs.field}
         disabled={saveLocked}
         onchange={(value) => {
@@ -87,7 +167,7 @@
     {#if current && preview.isError}
         <p role="alert">{getErrorMessage(preview.error, 'Could not preview the selection.')}</p>
     {:else if current && preview.isSuccess && !preview.data.length}
-        <p role="alert">No images were selected. Check embedding coverage and try again.</p>
+        <p role="alert">No {sampleType}s were selected. Check embedding coverage and try again.</p>
     {/if}
     {#key result ?? viewParams.collection_id}
         <SamplingActions

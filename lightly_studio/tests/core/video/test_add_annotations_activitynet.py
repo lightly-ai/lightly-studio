@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
@@ -16,6 +17,7 @@ from tests.helpers_resolvers import create_collection
 from tests.resolvers.video.helpers import VideoStub, create_video
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_add_annotations_from_activitynet__adds_events(
     persistent_session: Session, tmp_path: Path
 ) -> None:

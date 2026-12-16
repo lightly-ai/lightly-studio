@@ -5,11 +5,10 @@ The input of each job is the body of its v1 route with the key `collection_id` a
 
 from __future__ import annotations
 
-from uuid import UUID
-
 from pydantic import JsonValue
 
 from lightly_studio.database import db_manager
+from lightly_studio.jobs import job_function
 from lightly_studio.jobs.job_function import JobInput, ProgressCallback
 from lightly_studio.models.compute_job import (
     ComputeSimilarityBody,
@@ -35,7 +34,7 @@ def compute_typicality(job_input: JobInput, _report_progress: ProgressCallback) 
     with db_manager.session() as session:
         compute_metadata_service.compute_typicality_metadata(
             session=session,
-            collection_id=_collection_id(job_input=job_input),
+            collection_id=job_function.get_collection_id(job_input=job_input),
             embedding_model_name=body.embedding_model_name,
             metadata_name=body.metadata_name,
         )
@@ -52,7 +51,7 @@ def compute_similarity(job_input: JobInput, _report_progress: ProgressCallback) 
         ValueError: If the query tag or the embedding model does not exist.
     """
     body = ComputeSimilarityBody.model_validate(job_input)
-    collection_id = _collection_id(job_input=job_input)
+    collection_id = job_function.get_collection_id(job_input=job_input)
     with db_manager.session() as session:
         return compute_metadata_service.compute_similarity_metadata(
             session=session,
@@ -74,7 +73,7 @@ def sampling(job_input: JobInput, _report_progress: ProgressCallback) -> JsonVal
         QueryExprError: If the filter or the sort uses an unknown field.
     """
     body = SamplingBody.model_validate(job_input)
-    body.check_collection(collection_id=_collection_id(job_input=job_input))
+    body.check_collection(collection_id=job_function.get_collection_id(job_input=job_input))
     with db_manager.session() as session:
         sampling_service.sample_matching_images(
             session=session, config=body.config, request=body.request, limit=body.limit
@@ -97,13 +96,9 @@ def evaluate(job_input: JobInput, _report_progress: ProgressCallback) -> JsonVal
     with db_manager.session() as session:
         result = evaluation_service.evaluate_matching_images(
             session=session,
-            collection_id=_collection_id(job_input=job_input),
+            collection_id=job_function.get_collection_id(job_input=job_input),
             request=body.request,
             limit=body.limit,
             task=body.task,
         )
     return result.model_dump(mode="json")
-
-
-def _collection_id(job_input: JobInput) -> UUID:
-    return UUID(str(job_input["collection_id"]))
