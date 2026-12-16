@@ -48,7 +48,7 @@ class ExportError(Exception):
     """An export cannot be written. The message says why and is shown to the user."""
 
 
-class MediaFileAccessError(Exception):
+class MediaFileAccessError(NotFoundError):
     """A stored media file cannot be read.
 
     The message can contain the file path, so this error is not sent to error tracking.

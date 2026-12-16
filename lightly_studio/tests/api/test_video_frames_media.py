@@ -7,11 +7,14 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import pytest
 from fastapi.testclient import TestClient
+from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 import lightly_studio.utils.executor as executor_module
-from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND
+from lightly_studio.analytics import tracking
+from lightly_studio.api.routes.api.status import HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_NOT_FOUND
 from lightly_studio.models.collection import SampleType
 from tests.helpers_resolvers import create_collection
 from tests.resolvers.video.helpers import VideoStub, create_video_file, create_video_with_frames
@@ -150,7 +153,9 @@ def test_stream_frame__missing_video_file(
     media_test_client: TestClient,
     db_session: Session,
     tmp_path: Path,
+    mocker: MockerFixture,
 ) -> None:
+    mock_track_exception = mocker.patch.object(tracking, "track_exception")
     collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
     video_with_frames = create_video_with_frames(
         session=db_session,
@@ -161,6 +166,38 @@ def test_stream_frame__missing_video_file(
     response = media_test_client.get(f"/frames/media/{video_with_frames.frame_sample_ids[0]}")
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
+    mock_track_exception.assert_not_called()
+
+
+def test_stream_frame__broken_video_file(
+    media_test_client: TestClient,
+    db_session: Session,
+    tmp_path: Path,
+    mocker: MockerFixture,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    mock_track_exception = mocker.patch.object(tracking, "track_exception")
+    video_path = tmp_path / "broken.mp4"
+    video_path.write_bytes(b"This is not a video.")
+    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    video_with_frames = create_video_with_frames(
+        session=db_session,
+        collection_id=collection.collection_id,
+        video=VideoStub(path=str(video_path), duration_s=1.0, fps=1.0),
+    )
+
+    response = media_test_client.get(f"/frames/media/{video_with_frames.frame_sample_ids[0]}")
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json()["error"] == (
+        "The video frame could not be decoded: Invalid data found when processing input"
+    )
+    assert str(video_path) in caplog.text
+    # Error tracking follows the chain, and the FFmpeg error contains the file path.
+    tracked_error = mock_track_exception.call_args.args[0]
+    assert str(video_path) not in str(tracked_error)
+    assert tracked_error.__cause__ is None
+    assert tracked_error.__suppress_context__
 
 
 def test_get_media_executor_creates_singleton() -> None:

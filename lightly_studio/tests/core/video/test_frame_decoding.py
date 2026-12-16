@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import wave
 from collections.abc import Iterator
 from fractions import Fraction
 from pathlib import Path
@@ -95,6 +96,21 @@ def test_decode_frame_uncached(
     expected = np.full((16, 32, 3), expected_gray, dtype=np.uint8)
     expected[:8, :16] = (255, 0, 0)
     np.testing.assert_array_equal(np.asarray(image), np.rot90(expected))
+
+
+def test_decode_frame_uncached__no_video_stream(tmp_path: Path) -> None:
+    audio_path = tmp_path / "audio.wav"
+    with wave.open(str(audio_path), mode="wb") as audio_file:
+        audio_file.setnchannels(1)
+        audio_file.setsampwidth(2)
+        audio_file.setframerate(8000)
+        audio_file.writeframes(bytes(16000))
+
+    # The message has no file path, because error tracking can report it.
+    with pytest.raises(ValueError, match=r"^The file has no video stream\.$"):
+        frame_decoding.decode_frame_uncached(
+            video_path=str(audio_path), frame_number=0, frame_timestamp_pts=-1, rotation_deg=0
+        )
 
 
 @pytest.mark.parametrize("pts", [140, 221])

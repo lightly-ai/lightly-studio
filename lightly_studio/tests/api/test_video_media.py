@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import errno
 import threading
 from collections.abc import Generator, Mapping
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -21,6 +22,7 @@ from sqlmodel import Session
 
 from lightly_studio.analytics import tracking
 from lightly_studio.api.routes import video_media
+from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND
 from lightly_studio.errors import RangeNotSatisfiableError
 from lightly_studio.models.collection import SampleType
 from tests.helpers_resolvers import create_collection
@@ -481,6 +483,75 @@ def test_serve_video_by_sample_id__missing_file(
     assert response.status_code == 404
     assert response.json()["error"] == f"File not found: {missing_path}"
     mock_track_exception.assert_not_called()
+
+
+def test_serve_video_by_sample_id__directory(
+    media_test_client: TestClient, db_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    mock_track_exception = mocker.patch.object(tracking, "track_exception")
+    sample_id = _create_video(session=db_session, path=str(tmp_path))
+
+    response = media_test_client.get(f"/videos/media/{sample_id}")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert response.json()["error"] == f"Error accessing file {tmp_path}: Is a directory"
+    mock_track_exception.assert_not_called()
+
+
+def test_serve_video_by_sample_id__unreadable_file(
+    media_test_client: TestClient,
+    db_session: Session,
+    local_video_path: Path,
+    mocker: MockerFixture,
+) -> None:
+    mock_track_exception = mocker.patch.object(tracking, "track_exception")
+    # File permissions do not stop the root user, so a real unreadable file is not reliable here.
+    mocker.patch.object(
+        video_media,
+        "open",
+        create=True,
+        side_effect=PermissionError(errno.EACCES, "Permission denied", str(local_video_path)),
+    )
+    sample_id = _create_video(session=db_session, path=str(local_video_path))
+
+    response = media_test_client.get(f"/videos/media/{sample_id}")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert response.json()["error"] == (
+        f"Error accessing file {local_video_path}: Permission denied"
+    )
+    mock_track_exception.assert_not_called()
+
+
+@pytest.mark.parametrize("headers", [{}, {"Range": "bytes=0-9"}], ids=["full_file", "range"])
+def test_serve_video_by_sample_id__file_deleted_after_open(
+    media_test_client: TestClient,
+    db_session: Session,
+    local_video_path: Path,
+    mocker: MockerFixture,
+    headers: dict[str, str],
+) -> None:
+    mock_track_exception = mocker.patch.object(tracking, "track_exception")
+    spy_warning = mocker.spy(video_media.logger, "warning")
+    open_video_file = video_media._open_video_file
+
+    def open_then_delete(file_path: str) -> video_media._LocalFile | video_media._CloudFile:
+        video_file = open_video_file(file_path=file_path)
+        local_video_path.unlink()
+        return video_file
+
+    mocker.patch.object(video_media, "_open_video_file", side_effect=open_then_delete)
+    sample_id = _create_video(session=db_session, path=str(local_video_path))
+
+    with pytest.raises(OSError, match=r"^A read of the local video file failed\.$"):
+        media_test_client.get(f"/videos/media/{sample_id}", headers=headers)
+
+    assert str(local_video_path) in spy_warning.call_args.args
+    # Error tracking follows the chain, and the original error contains the file path.
+    tracked_error = mock_track_exception.call_args.args[0]
+    assert str(local_video_path) not in str(tracked_error)
+    assert tracked_error.__cause__ is None
+    assert tracked_error.__suppress_context__
 
 
 def test_serve_video_by_sample_id__access_error_without_strerror(

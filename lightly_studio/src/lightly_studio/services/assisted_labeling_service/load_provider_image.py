@@ -13,7 +13,7 @@ from sqlmodel import Session
 
 from lightly_studio.assisted_labeling.provider import ProviderImage
 from lightly_studio.core.video import frame_decoding
-from lightly_studio.errors import NotFoundError, UnknownImageSizeError
+from lightly_studio.errors import MediaFileAccessError, NotFoundError, UnknownImageSizeError
 from lightly_studio.models.image import ImageTable
 from lightly_studio.models.video import VideoFrameTable
 from lightly_studio.resolvers import image_resolver, video_frame_resolver
@@ -78,13 +78,13 @@ def _read_file(file_path: str) -> bytes:
     """Reads a local or cloud file.
 
     Raises:
-        NotFoundError: If the file cannot be read.
+        MediaFileAccessError: If the file cannot be read.
     """
     filesystem, path = fsspec.core.url_to_fs(url=file_path)
     try:
         return bytes(filesystem.cat_file(path=path))
     except OSError as exc:
-        raise NotFoundError(f"The image file '{file_path}' could not be read.") from exc
+        raise MediaFileAccessError(f"The image file '{file_path}' could not be read.") from exc
 
 
 def _read_video_frame(
@@ -93,7 +93,7 @@ def _read_video_frame(
     """Decodes a video frame and returns it as a JPEG file.
 
     Raises:
-        NotFoundError: If the frame cannot be read from the video.
+        MediaFileAccessError: If the frame cannot be read from the video.
     """
     try:
         image = frame_decoding.decode_frame_uncached(
@@ -103,7 +103,7 @@ def _read_video_frame(
             rotation_deg=rotation_deg,
         )
     except (OSError, ValueError, av.FFmpegError) as exc:
-        raise NotFoundError(
+        raise MediaFileAccessError(
             f"Frame {frame_number} of the video '{video_path}' could not be read."
         ) from exc
     buffer = io.BytesIO()

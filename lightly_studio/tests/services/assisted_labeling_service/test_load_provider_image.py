@@ -9,7 +9,7 @@ import pytest
 from PIL import Image
 from sqlmodel import Session
 
-from lightly_studio.errors import NotFoundError, UnknownImageSizeError
+from lightly_studio.errors import MediaFileAccessError, NotFoundError, UnknownImageSizeError
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.video import VideoFrameCreate
 from lightly_studio.resolvers import collection_resolver, video_frame_resolver
@@ -52,7 +52,7 @@ def test_load_provider_image__missing_file(db_session: Session, tmp_path: Path) 
         session=db_session, collection_id=collection.collection_id, sample_id=image.sample_id
     )
 
-    with pytest.raises(NotFoundError, match="could not be read"):
+    with pytest.raises(MediaFileAccessError, match="could not be read"):
         provider_image.read_bytes()
 
 
@@ -65,7 +65,7 @@ def test_load_provider_image__unreadable_file(db_session: Session, tmp_path: Pat
         session=db_session, collection_id=collection.collection_id, sample_id=image.sample_id
     )
 
-    with pytest.raises(NotFoundError, match="could not be read"):
+    with pytest.raises(MediaFileAccessError, match="could not be read"):
         provider_image.read_bytes()
 
 
@@ -150,7 +150,7 @@ def test_load_provider_image__missing_video_file(db_session: Session, tmp_path: 
         session=db_session, collection_id=collection_id, sample_id=frame_id
     )
 
-    with pytest.raises(NotFoundError, match="could not be read"):
+    with pytest.raises(MediaFileAccessError, match="could not be read"):
         provider_image.read_bytes()
 
 

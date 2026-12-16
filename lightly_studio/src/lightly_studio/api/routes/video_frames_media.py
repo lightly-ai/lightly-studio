@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import logging
 from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
@@ -16,10 +17,12 @@ from pydantic import BaseModel
 
 from lightly_studio.core.video import frame_decoding
 from lightly_studio.database import db_manager
-from lightly_studio.errors import NotFoundError
+from lightly_studio.errors import MediaFileAccessError, NotFoundError
 from lightly_studio.models.settings import GridViewThumbnailQualityType
 from lightly_studio.resolvers import video_frame_resolver
 from lightly_studio.utils import executor
+
+logger = logging.getLogger(__name__)
 
 frames_router = APIRouter(prefix="/frames/media", tags=["frames streaming"])
 
@@ -99,7 +102,8 @@ async def stream_frame(
         transform_query: Transport-level query parameters for frame encoding.
 
     Raises:
-        NotFoundError: If no video frame has the sample ID, or the video file cannot be read.
+        NotFoundError: If no video frame has the sample ID.
+        MediaFileAccessError: If the video file cannot be read.
         ValueError: If `quality=high` has no size bounds, or the frame cannot be decoded.
     """
     # Avoid SessionDep here: FastAPI runs its sync-generator dependency on
@@ -137,9 +141,11 @@ async def stream_frame(
             transform,
         )
     except av.FFmpegError as exc:
-        raise ValueError(str(exc)) from exc
+        logger.warning("Error decoding a frame of %s: %s", video_path, exc)
+        # Error tracking reports a `ValueError`, and the FFmpeg message contains the file path.
+        raise ValueError(f"The video frame could not be decoded: {exc.strerror}") from None
     except OSError as exc:
-        raise NotFoundError(f"The video file '{video_path}' could not be read.") from exc
+        raise MediaFileAccessError(f"The video file '{video_path}' could not be read.") from exc
 
     return Response(
         content=buffer,
