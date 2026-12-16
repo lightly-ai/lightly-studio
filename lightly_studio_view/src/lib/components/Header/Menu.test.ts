@@ -112,6 +112,7 @@ describe('Sampling menu', () => {
     afterEach(() => {
         setActivePanel('none');
         closeSamplingDialog();
+        trackEvent.mockClear();
     });
 
     it.each(['image', 'video'] as const)(

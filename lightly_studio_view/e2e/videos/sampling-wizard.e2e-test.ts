@@ -19,15 +19,15 @@ function collectionUrl(page: Page) {
     return '/api/collections/' + collectionId;
 }
 
-async function members(page: Page, collection: string, tag: TagView): Promise<string[]> {
+async function members(page: Page, collection: string, tagId: string): Promise<string[]> {
     const response = await page.request.post(collection + '/video/sample_ids', {
-        data: { filter: { sample_filter: { tag_ids: [tag.tag_id] } } }
+        data: { filter: { sample_filter: { tag_ids: [tagId] } } }
     });
     await expect(response).toBeOK();
     return response.json();
 }
 
-async function save(panel: Locator, collection: string, savedTags: string[], count: number) {
+async function save(panel: Locator, collection: string, count: number) {
     const name = 'videos-' + randomUUID();
     await panel.getByLabel('Result tag').fill(name);
     await panel.getByRole('button', { name: 'Save tag' }).click();
@@ -37,7 +37,6 @@ async function save(panel: Locator, collection: string, savedTags: string[], cou
         .request.get(collection.replace('/api/', '/api/v1/') + '/tags', { params: { name } });
     await expect(response).toBeOK();
     const tag: TagView = await response.json();
-    savedTags.push(collection + '/tags/' + tag.tag_id);
     return tag;
 }
 
@@ -54,8 +53,9 @@ test('samples across video pages and saves the exact preview after a filter chan
         panel.getByText(`${youtubeVisVideosDataset.totalSamples} videos in the current view.`)
     ).toBeVisible();
     await panel.getByLabel('Number of videos').fill(String(count + 1));
-    const source = await save(panel, collection, savedTags, count + 1);
-    const eligible = await members(page, collection, source);
+    const source = await save(panel, collection, count + 1);
+    savedTags.push(collection + '/tags/' + source.tag_id);
+    const eligible = await members(page, collection, source.tag_id);
     expect(eligible).toHaveLength(count + 1);
     await panel.getByLabel('Close sampling wizard').click();
     await page.getByTestId('tag-actions-trigger-' + source.tag_id).press('Enter');
@@ -74,8 +74,9 @@ test('samples across video pages and saves the exact preview after a filter chan
     await expect(
         panel.getByText(`${count} of ${count} previewed videos match the current view.`)
     ).toBeVisible();
-    const snapshot = await save(panel, collection, savedTags, count);
-    expect((await members(page, collection, snapshot)).sort()).toEqual(ids.sort());
+    const snapshot = await save(panel, collection, count);
+    savedTags.push(collection + '/tags/' + snapshot.tag_id);
+    expect((await members(page, collection, snapshot.tag_id)).sort()).toEqual(ids.sort());
 });
 
 test('extends a filtered selection into a separate video tag', async ({
@@ -101,7 +102,7 @@ test('extends a filtered selection into a separate video tag', async ({
     await videosPage.createTag('kept-' + randomUUID());
     const source: TagView = await (await created).json();
     savedTags.push(collection + '/tags/' + source.tag_id);
-    const kept = await members(page, collection, source);
+    const kept = await members(page, collection, source.tag_id);
     expect(kept).toHaveLength(1);
     await page.getByTestId('side-panel-tabs-sampling').click();
     const panel = page.getByRole('region', { name: 'Sampling wizard' });
@@ -111,9 +112,10 @@ test('extends a filtered selection into a separate video tag', async ({
     await page.getByRole('option', { name: source.name }).click();
     await expect(panel.getByText('1 video kept.')).toBeVisible();
     await panel.getByLabel('Additional videos').fill('1');
-    const result = await save(panel, collection, savedTags, 2);
-    const ids = await members(page, collection, result);
+    const result = await save(panel, collection, 2);
+    savedTags.push(collection + '/tags/' + result.tag_id);
+    const ids = await members(page, collection, result.tag_id);
     expect(ids.sort()).toEqual(eligible.sort());
     expect(ids).toContain(kept[0]);
-    expect(await members(page, collection, source)).toEqual(kept);
+    expect(await members(page, collection, source.tag_id)).toEqual(kept);
 });
