@@ -7,7 +7,7 @@ import errno
 import logging
 import os
 from collections.abc import AsyncGenerator
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import BinaryIO
 
@@ -16,6 +16,7 @@ from fastapi import APIRouter, Header
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fsspec.implementations.local import LocalFileSystem
 
+from lightly_studio.api.routes import video_bucket_response
 from lightly_studio.database import db_manager
 from lightly_studio.errors import (
     MediaFileAccessError,
@@ -77,8 +78,17 @@ async def serve_video_by_sample_id(
         RangeNotSatisfiableError: If the range of a cloud file starts at or after its end.
     """
     file_path = _get_video_file_path(sample_id=sample_id)
-    video_file = await _resolve_video_file(file_path=file_path)
     media_type = _get_content_type(file_path=file_path)
+    bucket_response = await video_bucket_response.create_response(
+        file_path=file_path,
+        media_type=media_type,
+        range_header=range_header,
+        max_open_range_bytes=MAX_OPEN_RANGE_BYTES,
+        cache_control=CACHE_CONTROL,
+    )
+    if bucket_response is not None:
+        return bucket_response
+    video_file = await _resolve_video_file(file_path=file_path)
 
     if isinstance(video_file, _LocalFile):
         return FileResponse(
@@ -316,19 +326,28 @@ async def _read_byte_range(
         OSError: If a read fails, for example because the S3 object changed after
             `cloud_file` was opened.
     """
-    loop = asyncio.get_running_loop()
+    read: Future[bytes] | None = None
     try:
         cloud_file.reader.seek(start)
         position = start
         while position <= end:
             max_length = min(STREAM_CHUNK_BYTES, end + 1 - position)
-            chunk = await loop.run_in_executor(
-                _get_stream_executor(), _read_chunk, cloud_file, position, max_length
-            )
+            read = _get_stream_executor().submit(_read_chunk, cloud_file, position, max_length)
+            chunk = await asyncio.wrap_future(read)
             yield chunk
             position += len(chunk)
     finally:
-        cloud_file.reader.close()
+        _close_after_read(reader=cloud_file.reader, read=read)
+
+
+def _close_after_read(reader: BinaryIO, read: Future[bytes] | None) -> None:
+    """Cancel `read` if it did not start. Close the reader when no read uses it."""
+    if read is None:
+        reader.close()
+        return
+    read.cancel()
+    # A thread cannot be stopped, and the reader must stay open while the thread uses it.
+    read.add_done_callback(lambda _: reader.close())
 
 
 def _read_chunk(cloud_file: _CloudFile, position: int, max_length: int) -> bytes:

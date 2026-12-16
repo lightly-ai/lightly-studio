@@ -1,0 +1,77 @@
+"""A local server that answers the download requests of gcsfs."""
+
+from __future__ import annotations
+
+import re
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
+
+
+class FakeGcsServer(ThreadingHTTPServer):
+    """Serves one object at every path and records the requests."""
+
+    def __init__(self, content: bytes) -> None:
+        super().__init__(("localhost", 0), _DownloadHandler)
+        self.content = content
+        self.generation = "1"
+        self.byte_ranges: list[str] = []
+        """The `Range` header of each request, in order."""
+        self.dropped_after: int | None = None
+        """The next download sends this number of bytes, and then waits for `drop_connection`."""
+        self.drop_connection = threading.Event()
+        """Set it to close the connection of the download that waits."""
+        self.client_left = threading.Event()
+        """Set when a client closes the connection before the end of a download."""
+
+    @property
+    def endpoint_url(self) -> str:
+        return f"http://localhost:{self.server_port}"
+
+
+class _DownloadHandler(BaseHTTPRequestHandler):
+    server: FakeGcsServer
+
+    def do_GET(self) -> None:
+        if "Range" not in self.headers:
+            # Not a download of a range, for example a request for the metadata of the file.
+            self._send(status=404, headers={}, body=b"")
+            return
+        self.server.byte_ranges.append(self.headers["Range"])
+        generations = parse_qs(urlsplit(self.path).query).get("generation", [])
+        if generations not in ([], [self.server.generation]):
+            self._send(status=404, headers={}, body=b"")
+            return
+        file_size = len(self.server.content)
+        match = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers["Range"])
+        assert match is not None
+        first, last = match.groups()
+        start = int(first) if first else max(0, file_size - int(last))
+        end = min(int(last), file_size - 1) if first and last else file_size - 1
+        if start >= file_size:
+            self._send(status=416, headers={}, body=b"")
+            return
+        headers = {
+            "Content-Range": f"bytes {start}-{end}/{file_size}",
+            "X-Goog-Generation": self.server.generation,
+        }
+        self._send(status=206, headers=headers, body=self.server.content[start : end + 1])
+
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+        """Keep the test output free of request logs."""
+
+    def _send(self, status: int, headers: dict[str, str], body: bytes) -> None:
+        self.send_response(status)
+        for name, value in headers.items():
+            self.send_header(name, value)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            self.wfile.write(body[: self.server.dropped_after])
+            if self.server.dropped_after is not None:
+                assert self.server.drop_connection.wait(timeout=10)
+        except ConnectionError:
+            self.server.client_left.set()
+        self.server.dropped_after = None
+        self.close_connection = True
