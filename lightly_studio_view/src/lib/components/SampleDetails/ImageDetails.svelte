@@ -79,7 +79,10 @@
             </ExtensionSlot>
         {/snippet}
         {#snippet notice()}
-            <ExtensionSlot name="sample.details.notice" props={{ sampleId }} />
+            <!-- Keyed, so the lock of the previous sample never applies to the next one. -->
+            {#key sampleId}
+                <ExtensionSlot name="sample.details.notice" props={{ sampleId }} />
+            {/key}
         {/snippet}
         {#snippet sidePanelHeader()}
             <ExtensionSlot name="sample.details.side-panel" props={{ sampleId }} />

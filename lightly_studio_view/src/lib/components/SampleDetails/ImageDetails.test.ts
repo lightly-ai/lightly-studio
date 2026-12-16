@@ -90,6 +90,18 @@ describe('ImageDetails extension slots', () => {
         expect(screen.getByTestId('fake-slot-item')).toHaveTextContent('sample-1');
     });
 
+    it('mounts the notice again for another sample', async () => {
+        registry['sample.details.notice'] = [FakeSlotItem];
+        const { rerender } = render(ImageDetails, { props: defaultProps });
+        const firstNotice = screen.getByTestId('fake-slot-item');
+
+        await rerender({ ...defaultProps, sampleId: 'sample-2' });
+
+        const secondNotice = screen.getByTestId('fake-slot-item');
+        expect(secondNotice).toHaveTextContent('sample-2');
+        expect(secondNotice).not.toBe(firstNotice);
+    });
+
     it('sends previous and next to the hrefs of a registered navigation component', async () => {
         registry['sample.details.navigation'] = FakeSlotWrapper;
         setFakeSlotWrapper({ hrefs: { previousHref: null, nextHref: '/other-next' } });

@@ -272,13 +272,17 @@ export function useCreateCuboidAnnotation({
         const frame = getSceneFrame();
         if (!collectionId || !sampleId || isBlocked()) return;
         const editingEnd = watchEditingEnd();
-        const selection = await selectLabelAndTrack(
-            collectionId,
-            sampleId,
-            selectClass,
-            editingEnd.hasEnded
-        );
-        editingEnd.stop();
+        let selection: Awaited<ReturnType<typeof selectLabelAndTrack>>;
+        try {
+            selection = await selectLabelAndTrack(
+                collectionId,
+                sampleId,
+                selectClass,
+                editingEnd.hasEnded
+            );
+        } finally {
+            editingEnd.stop();
+        }
         if (!selection) return;
         // The user can change the source while the class dialog is open.
         const sourceName = getTargetSourceOrExplain();

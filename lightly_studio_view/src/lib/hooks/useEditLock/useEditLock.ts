@@ -11,14 +11,13 @@ interface UseEditLockReturn {
     editLock: Readable<EditLock>;
     /** True while `pending` or `locked`. */
     isEditLocked: Readable<boolean>;
-    /** Sets the lock of `holder`. Without a holder, sets the lock that no component holds. */
-    setEditLock: (lock: EditLock, holder?: symbol) => void;
+    /** Sets the lock of `holder`. The holder releases it with `releaseEditLock`. */
+    setEditLock: (lock: EditLock, holder: symbol) => void;
     /** Removes the lock of `holder`, so it no longer restricts editing. */
     releaseEditLock: (holder: symbol) => void;
 }
 
 const RESTRICTION: Record<EditLock, number> = { open: 0, pending: 1, locked: 2 };
-const UNHELD = Symbol('unheld edit lock');
 
 // Global, not a context: the app header has an edit button and is outside the sample views.
 // Each holder keeps its own lock, so a holder that unmounts cannot open the lock of another.
@@ -34,7 +33,7 @@ const updateEditLock = () => {
     editLock.set(strictest);
 };
 
-const setEditLock = (lock: EditLock, holder: symbol = UNHELD) => {
+const setEditLock = (lock: EditLock, holder: symbol) => {
     locksByHolder.set(holder, lock);
     updateEditLock();
 };

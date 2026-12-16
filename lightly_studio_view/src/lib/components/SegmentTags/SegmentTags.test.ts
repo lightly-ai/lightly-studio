@@ -6,6 +6,7 @@ import * as hooks from '$lib/hooks';
 import type { TagView } from '$lib/services/types';
 import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
 import useAuth from '$lib/hooks/useAuth/useAuth';
+import { TEST_EDIT_LOCK_HOLDER } from '$lib/hooks/useEditLock/testEditLockHolder';
 
 vi.mock('$lib/hooks/useAuth/useAuth', () => ({
     default: vi.fn()
@@ -76,7 +77,7 @@ describe('SegmentTags', () => {
         addExistingMock.mockReset();
         createAndAddMock.mockReset();
         loadTagsMock.mockReset();
-        useEditLock().setEditLock('open');
+        useEditLock().setEditLock('open', TEST_EDIT_LOCK_HOLDER);
         vi.mocked(useAuth).mockReturnValue({
             user: undefined,
             token: undefined,
@@ -320,7 +321,7 @@ describe('SegmentTags', () => {
     it.each(['pending', 'locked'] as const)(
         'keeps tags visible but hides tag mutations while the edit lock is %s',
         (lock) => {
-            useEditLock().setEditLock(lock);
+            useEditLock().setEditLock(lock, TEST_EDIT_LOCK_HOLDER);
             render(SegmentTags, {
                 props: {
                     tags: [{ tag_id: '1', name: 'Tag 1' }],

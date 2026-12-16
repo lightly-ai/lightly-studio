@@ -24,9 +24,10 @@ export interface SlotProps {
     // workspace again and loses unsaved work.
     'sample.details.navigation': { sampleId: string; toSampleHref: (sampleId: string) => string };
     // Add. Full width, between the header row and the sample. Each component is a block of one or
-    // two lines, or renders nothing. It is mounted while the details of the sample show. It can
-    // unmount while the next sample loads, which removes its lock. It can hold the edit lock
-    // (holdEditLock): when several components hold it, the most restrictive lock applies.
+    // two lines, or renders nothing. It mounts again for each sample, so it never sees a second
+    // sampleId, and unmounting removes its lock. It can hold the edit lock (holdEditLock): until
+    // it knows the answer for its sample it holds `pending`, never `open`. When several
+    // components hold it, the most restrictive lock applies.
     'sample.details.notice': { sampleId: string };
     // Add. Top of the details side panel, above the tags. Each component is a block of the panel
     // width and scrolls with the panel.

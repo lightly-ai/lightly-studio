@@ -5,6 +5,7 @@ import '@testing-library/jest-dom';
 import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
 import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
 import BreadcrumbHeaderActions from './BreadcrumbHeaderActions.svelte';
+import { TEST_EDIT_LOCK_HOLDER } from '$lib/hooks/useEditLock/testEditLockHolder';
 
 const mocks = vi.hoisted(() => ({
     setIsEditingMode: vi.fn(),
@@ -58,7 +59,7 @@ const createAction = (id: string, description: string): ReversibleAction => ({
 describe('BreadcrumbHeaderActions', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        useEditLock().setEditLock('open');
+        useEditLock().setEditLock('open', TEST_EDIT_LOCK_HOLDER);
         mocks.userRole = 'labeler';
         isEditingMode.set(false);
         reversibleActions.set([]);
@@ -347,7 +348,7 @@ describe('BreadcrumbHeaderActions', () => {
     });
 
     it('disables Edit and its shortcut while the edit lock is not open', async () => {
-        useEditLock().setEditLock('locked');
+        useEditLock().setEditLock('locked', TEST_EDIT_LOCK_HOLDER);
         render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
 
         expect(screen.getByTestId('breadcrumb-edit-button')).toBeDisabled();

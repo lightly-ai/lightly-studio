@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
 import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
 import EditModeControls from './EditModeControls.svelte';
+import { TEST_EDIT_LOCK_HOLDER } from '$lib/hooks/useEditLock/testEditLockHolder';
 
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
 
@@ -43,7 +44,7 @@ describe('EditModeControls', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         isEditingMode.set(true);
-        useEditLock().setEditLock('open');
+        useEditLock().setEditLock('open', TEST_EDIT_LOCK_HOLDER);
         mocks.undo.mockResolvedValue(undefined);
         mocks.redo.mockResolvedValue(undefined);
         reversibleActions.set([]);
@@ -142,7 +143,7 @@ describe('EditModeControls', () => {
 
     it('disables Edit annotations and shows the reason on focus while locked', async () => {
         isEditingMode.set(false);
-        useEditLock().setEditLock('locked');
+        useEditLock().setEditLock('locked', TEST_EDIT_LOCK_HOLDER);
         const user = userEvent.setup();
         render(EditModeControls, { props: { collectionId: 'c', testIdPrefix: 'test' } });
 

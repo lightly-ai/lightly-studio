@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isOverlayTarget } from './isOverlayTarget';
+import { isIgnoreShortcutsTarget, isOverlayTarget } from './isOverlayTarget';
 
 describe('isOverlayTarget', () => {
     it.each([
@@ -18,5 +18,17 @@ describe('isOverlayTarget', () => {
     it('ignores non-element targets', () => {
         expect(isOverlayTarget(null)).toBe(false);
         expect(isOverlayTarget(window)).toBe(false);
+    });
+});
+
+describe('isIgnoreShortcutsTarget', () => {
+    it('recognizes only a region that ignores shortcuts', () => {
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML =
+            '<div data-ignore-shortcuts><button></button></div><div role="dialog"><button></button></div>';
+        const [inRegion, inDialog] = wrapper.querySelectorAll('button');
+        expect(isIgnoreShortcutsTarget(inRegion)).toBe(true);
+        expect(isIgnoreShortcutsTarget(inDialog)).toBe(false);
+        expect(isIgnoreShortcutsTarget(null)).toBe(false);
     });
 });

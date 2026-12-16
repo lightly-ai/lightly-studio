@@ -100,4 +100,17 @@ describe('WorkspaceHeader slots', () => {
             Node.DOCUMENT_POSITION_FOLLOWING
         );
     });
+
+    it('mounts the notice again for another sequence', async () => {
+        registry['sample.details.notice'] = [FakeSlotItem];
+        const props = { sequenceId: 'seq', isFullscreen: false, onToggleFullscreen: vi.fn() };
+        const { rerender } = render(WorkspaceHeader, props);
+        const firstNotice = screen.getByTestId('fake-slot-item');
+
+        await rerender({ ...props, sequenceId: 'seq-2' });
+
+        const secondNotice = screen.getByTestId('fake-slot-item');
+        expect(secondNotice).toHaveTextContent('seq-2');
+        expect(secondNotice).not.toBe(firstNotice);
+    });
 });
