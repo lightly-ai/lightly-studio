@@ -189,24 +189,26 @@ export function createMaskEditStore({
         return { kind: 'mask', pixels: mask, encoded, origin };
     }
 
-    /** Writes the changes into `edits` and queues their requests in the safe order. */
-    function queueChanges(
+    /** The edit of each changed annotation, in the safe order. */
+    function toOrderedEdits(
         after: Map<string, PixelMask | null>,
         editable: Map<string, EditableAnnotation>
-    ): void {
+    ): [string, MaskEdit][] {
         const changes = [...after].map(([id, mask]) => ({
             id,
             before: editable.get(id)?.mask ?? null,
             after: mask
         }));
-        const nextEdits = new Map(get(edits));
-        const requests = orderMaskChanges(changes).map((change) => {
-            const edit = toEdit(change.after, originOf(editable, change.id));
-            nextEdits.set(change.id, edit);
-            return toRequest(change.id, edit);
-        });
-        edits.set(nextEdits);
-        queue.push(requests);
+        return orderMaskChanges(changes).map((change) => [
+            change.id,
+            toEdit(change.after, originOf(editable, change.id))
+        ]);
+    }
+
+    /** Writes the edits into `edits` and queues one request for each, in the given order. */
+    function queueEdits(orderedEdits: [string, MaskEdit][]): void {
+        edits.set(new Map([...get(edits), ...orderedEdits]));
+        queue.push(orderedEdits.map(([id, edit]) => toRequest(id, edit)));
         refreshBusy();
     }
 
@@ -225,7 +227,7 @@ export function createMaskEditStore({
             return result;
         }
 
-        queueChanges(result.after, editable);
+        queueEdits(toOrderedEdits(result.after, editable));
         const isTargetDeleted = result.after.get(input.targetId) === null;
         return { kind: isTargetDeleted ? 'deleted' : 'applied', annotationId: input.targetId };
     }
