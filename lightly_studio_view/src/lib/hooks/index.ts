@@ -74,6 +74,7 @@ export { useCreateAnnotation } from '$lib/hooks/useCreateAnnotation/useCreateAnn
 export { useUpdateAnnotationsMutation } from '$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
 export {
     HISTORY_REQUEST,
+    useReversibleActions,
     type EditRequestOptions,
     type ReversibleAction
 } from '$lib/hooks/useReversibleActions';
