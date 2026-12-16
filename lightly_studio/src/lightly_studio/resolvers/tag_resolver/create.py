@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from uuid import UUID
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -11,7 +12,7 @@ from lightly_studio.models.tag import TagCreate, TagTable
 from lightly_studio.resolvers import tag_resolver
 
 
-def create(session: Session, tag: TagCreate, sample_ids: list[UUID] | None = None) -> TagTable:
+def create(session: Session, tag: TagCreate, sample_ids: Sequence[UUID] | None = None) -> TagTable:
     """Create a new tag in the database."""
     db_tag = TagTable.model_validate(tag)
     session.add(db_tag)

@@ -38,6 +38,7 @@ from lightly_studio.errors import (
     ForbiddenError,
     NotFoundError,
     QueryExprError,
+    TagNameConflictError,
     UnauthenticatedError,
     UnknownImageSizeError,
 )
@@ -58,6 +59,16 @@ def _report_error(
 
 def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
     """Register exception handlers for the FastAPI app."""
+
+    @app.exception_handler(TagNameConflictError)
+    async def _tag_name_conflict_handler(
+        _request: Request, _exc: TagNameConflictError
+    ) -> JSONResponse:
+        """Keep the original detail field for clients of the tag creation endpoint."""
+        return JSONResponse(
+            status_code=HTTP_STATUS_CONFLICT,
+            content={"error": str(_exc), "detail": str(_exc)},
+        )
 
     @app.exception_handler(IntegrityError)
     async def _integrity_error_handler(_request: Request, _exc: IntegrityError) -> JSONResponse:

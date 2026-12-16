@@ -6,6 +6,8 @@ from uuid import UUID
 import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
+from pytest_mock import MockerFixture
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from lightly_studio.api.routes.api.status import (
@@ -49,9 +51,24 @@ def test_create_tag_with_samples(db_session: Session, test_client: TestClient) -
         url, json={"name": "preview", "sample_ids": [str(images[1].sample_id)]}
     )
     assert duplicate.status_code == HTTP_STATUS_CONFLICT
+    message = f"Tag with name preview already exists in the collection {collection_id}."
+    assert duplicate.json()["detail"] == message
+    assert duplicate.json()["error"] == message
     assert _tagged_sample_ids(session=db_session, tag_id=UUID(response.json()["tag_id"])) == {
         images[0].sample_id
     }
+
+
+def test_create_tag__unrelated_constraint_is_not_a_name_conflict(
+    db_session: Session, test_client: TestClient, mocker: MockerFixture
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    mocker.patch.object(
+        tag_resolver, "create", side_effect=IntegrityError(None, None, ValueError())
+    )
+    response = test_client.post(f"/api/collections/{collection_id}/tags", json={"name": "preview"})
+    assert response.status_code == HTTP_STATUS_CONFLICT
+    assert response.json() == {"error": "Database constraint violated."}
 
 
 def test_create_tag__invalid_sample_rolls_back(

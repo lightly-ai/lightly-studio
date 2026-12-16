@@ -21,6 +21,7 @@ from lightly_studio.api.routes.api.status import (
 )
 from lightly_studio.api.routes.api.validators import Paginated
 from lightly_studio.database.db_manager import SessionDep
+from lightly_studio.errors import TagNameConflictError
 from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.tag import (
@@ -55,11 +56,22 @@ def create_tag(
     body: TagCreateBody,
 ) -> TagTable:
     """Create a new tag in the database."""
-    return tag_resolver.create(
-        session=session,
-        tag=TagCreate(name=body.name, collection_id=collection.collection_id),
-        sample_ids=body.sample_ids,
-    )
+    collection_id = collection.collection_id
+    try:
+        return tag_resolver.create(
+            session=session,
+            tag=TagCreate(name=body.name, collection_id=collection_id),
+            sample_ids=body.sample_ids,
+        )
+    except IntegrityError as exc:
+        existing_tag = tag_resolver.get_by_name(
+            session=session, tag_name=body.name, collection_id=collection_id
+        )
+        if existing_tag is None:
+            raise
+        raise TagNameConflictError(
+            f"Tag with name {body.name} already exists in the collection {collection_id}."
+        ) from exc
 
 
 @tag_router.get("/collections/{collection_id}/tags", response_model=list[TagView])

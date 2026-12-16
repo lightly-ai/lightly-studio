@@ -5,6 +5,10 @@ class NotFoundError(Exception):
     """Exception signaling that a requested resource has not been found."""
 
 
+class TagNameConflictError(Exception):
+    """A tag with this name already exists in the collection."""
+
+
 class TagNotFoundError(ValueError):
     """Exception signaling that a tag has not been found. It is a ValueError."""
 
