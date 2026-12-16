@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Sample whole videos from the filtered video grid. Preview the selection, save it to a new tag, or extend an existing selection.
 - Combine strategies in the image sampling panel with **Advanced**. Adjust their strengths and preview the selection before saving it to a tag.
 - Open the image sampling panel from **Menu > Sampling** or the **Sample** tab. Choose **Filter to this tag and sample** from a tag’s menu to start with that tag.
 - Python SDK: Find object-detection boxes with a zero or negative width or height, or outside the image, with `dataset.validate_annotations()`.

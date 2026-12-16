@@ -1,0 +1,119 @@
+import { randomUUID } from 'node:crypto';
+import type { Locator, Page } from '@playwright/test';
+import type { TagView, VideoView } from '$lib/api/lightly_studio_local';
+import { expect, test as base } from '../utils';
+import { youtubeVisVideosDataset } from './fixtures/youtubeVisVideosDataset';
+
+const test = base.extend<{ savedTags: string[] }>({
+    savedTags: async ({ page }, use) => {
+        const urls: string[] = [];
+        await use(urls);
+        for (const url of urls) await expect(await page.request.delete(url)).toBeOK();
+    }
+});
+
+test.use({ viewport: { width: 1280, height: 720 } });
+
+function collectionUrl(page: Page) {
+    const collectionId = new URL(page.url()).pathname.split('/').at(-2);
+    return '/api/collections/' + collectionId;
+}
+
+async function members(page: Page, collection: string, tag: TagView): Promise<string[]> {
+    const response = await page.request.post(collection + '/video/sample_ids', {
+        data: { filter: { sample_filter: { tag_ids: [tag.tag_id] } } }
+    });
+    await expect(response).toBeOK();
+    return response.json();
+}
+
+async function save(panel: Locator, collection: string, savedTags: string[], count: number) {
+    const name = 'videos-' + randomUUID();
+    await panel.getByLabel('Result tag').fill(name);
+    await panel.getByRole('button', { name: 'Save tag' }).click();
+    await expect(panel.getByText(`Saved ${count} videos to ${name}.`)).toBeVisible();
+    const response = await panel
+        .page()
+        .request.get(collection.replace('/api/', '/api/v1/') + '/tags', { params: { name } });
+    await expect(response).toBeOK();
+    const tag: TagView = await response.json();
+    savedTags.push(collection + '/tags/' + tag.tag_id);
+    return tag;
+}
+
+test('samples across video pages and saves the exact preview after a filter change', async ({
+    page,
+    videosPage,
+    savedTags
+}) => {
+    const collection = collectionUrl(page);
+    const panel = page.getByRole('region', { name: 'Sampling wizard' });
+    const count = youtubeVisVideosDataset.defaultPageSize + 1;
+    await page.getByTestId('side-panel-tabs-sampling').click();
+    await expect(
+        panel.getByText(`${youtubeVisVideosDataset.totalSamples} videos in the current view.`)
+    ).toBeVisible();
+    await panel.getByLabel('Number of videos').fill(String(count + 1));
+    const source = await save(panel, collection, savedTags, count + 1);
+    const eligible = await members(page, collection, source);
+    expect(eligible).toHaveLength(count + 1);
+    await panel.getByLabel('Close sampling wizard').click();
+    await page.getByTestId('tag-actions-trigger-' + source.tag_id).press('Enter');
+    await page.getByRole('button', { name: 'Filter to this tag and sample' }).press('Enter');
+    await expect(panel.getByText(`${count + 1} videos in the current view.`)).toBeVisible();
+    await expect(videosPage.getVideos()).toHaveCount(youtubeVisVideosDataset.defaultPageSize);
+    await panel.getByLabel('Number of videos').fill(String(count));
+    const pending = page.waitForResponse('**/sampling/preview');
+    await panel.getByRole('button', { name: 'Preview', exact: true }).click();
+    const response = await pending;
+    expect(response.ok()).toBe(true);
+    const ids: string[] = await response.json();
+    expect(new Set(ids).size).toBe(count);
+    expect(ids.every((id) => eligible.includes(id))).toBe(true);
+    await videosPage.pressTag(source.name);
+    await expect(
+        panel.getByText(`${count} of ${count} previewed videos match the current view.`)
+    ).toBeVisible();
+    const snapshot = await save(panel, collection, savedTags, count);
+    expect((await members(page, collection, snapshot)).sort()).toEqual(ids.sort());
+});
+
+test('extends a filtered selection into a separate video tag', async ({
+    page,
+    videosPage,
+    savedTags
+}) => {
+    const collection = collectionUrl(page);
+    const filtered = page.waitForResponse(
+        (response) =>
+            new URL(response.url()).pathname.endsWith('/video/') &&
+            response.request().postDataJSON().filter.frame_annotation_filter?.annotation_label_ids
+                ?.length > 0
+    );
+    await videosPage.clickLabel(youtubeVisVideosDataset.labels.airplane.name);
+    const { data }: { data: VideoView[] } = await (await filtered).json();
+    const eligible = data.map((video) => video.sample_id);
+    expect(eligible).toHaveLength(2);
+    const created = page.waitForResponse(
+        (response) => response.url().endsWith('/tags') && response.status() === 201
+    );
+    await videosPage.getVideoByIndex(0).click();
+    await videosPage.createTag('kept-' + randomUUID());
+    const source: TagView = await (await created).json();
+    savedTags.push(collection + '/tags/' + source.tag_id);
+    const kept = await members(page, collection, source);
+    expect(kept).toHaveLength(1);
+    await page.getByTestId('side-panel-tabs-sampling').click();
+    const panel = page.getByRole('region', { name: 'Sampling wizard' });
+    await expect(panel.getByText('2 videos in the current view.')).toBeVisible();
+    await panel.getByLabel('Extend an existing selection').check();
+    await panel.getByRole('button', { name: 'Selection to extend' }).click();
+    await page.getByRole('option', { name: source.name }).click();
+    await expect(panel.getByText('1 video kept.')).toBeVisible();
+    await panel.getByLabel('Additional videos').fill('1');
+    const result = await save(panel, collection, savedTags, 2);
+    const ids = await members(page, collection, result);
+    expect(ids.sort()).toEqual(eligible.sort());
+    expect(ids).toContain(kept[0]);
+    expect(await members(page, collection, source)).toEqual(kept);
+});

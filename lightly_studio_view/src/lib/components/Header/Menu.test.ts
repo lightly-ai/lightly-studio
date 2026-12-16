@@ -114,27 +114,37 @@ describe('Sampling menu', () => {
         closeSamplingDialog();
     });
 
-    it('opens the image panel and keeps it open on repeated selection', async () => {
-        render(Menu, { collection, isImages: true });
-        await openMenu();
-        await fireEvent.pointerUp(screen.getByTestId('menu-sampling'));
-        expect(get(activePanel)).toBe('sampling');
-        expect(trackEvent).toHaveBeenCalledWith('tool_panel_opened', {
-            collection_id: collection.collection_id,
-            panel_type: 'sampling',
-            trigger: 'menu'
-        });
-        await openMenu();
-        await fireEvent.pointerUp(screen.getByTestId('menu-sampling'));
-        expect(get(activePanel)).toBe('sampling');
-        expect(trackEvent.mock.calls.filter(([name]) => name === 'tool_panel_opened')).toHaveLength(
-            1
-        );
-        expect(get(isSamplingDialogOpen)).toBe(false);
-    });
+    it.each(['image', 'video'] as const)(
+        'opens the %s panel and keeps it open on repeated selection',
+        async (sample_type) => {
+            render(Menu, {
+                collection: { ...collection, sample_type },
+                isImages: sample_type === 'image',
+                isVideos: sample_type === 'video'
+            });
+            await openMenu();
+            await fireEvent.pointerUp(screen.getByTestId('menu-sampling'));
+            expect(get(activePanel)).toBe('sampling');
+            expect(trackEvent).toHaveBeenCalledWith('tool_panel_opened', {
+                collection_id: collection.collection_id,
+                panel_type: 'sampling',
+                trigger: 'menu'
+            });
+            await openMenu();
+            await fireEvent.pointerUp(screen.getByTestId('menu-sampling'));
+            expect(get(activePanel)).toBe('sampling');
+            expect(
+                trackEvent.mock.calls.filter(([name]) => name === 'tool_panel_opened')
+            ).toHaveLength(1);
+            expect(get(isSamplingDialogOpen)).toBe(false);
+        }
+    );
 
-    it('opens the dialog for videos', async () => {
-        render(Menu, { collection: { ...collection, sample_type: 'video' }, isVideos: true });
+    it('opens the dialog for point clouds', async () => {
+        render(Menu, {
+            collection: { ...collection, sample_type: 'sequence' },
+            isPointClouds: true
+        });
         await openMenu();
         await fireEvent.pointerUp(screen.getByTestId('menu-sampling'));
         expect(get(isSamplingDialogOpen)).toBe(true);
