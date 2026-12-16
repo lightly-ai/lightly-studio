@@ -1,4 +1,4 @@
-import { derived, writable, type Readable } from 'svelte/store';
+import { derived, readonly, writable, type Readable } from 'svelte/store';
 
 /**
  * Whether the open sample can be edited. `pending` suspends edit mode until the answer is known.
@@ -22,28 +22,29 @@ const UNHELD = Symbol('unheld edit lock');
 
 // Global, not a context: the app header has an edit button and is outside the sample views.
 // Each holder keeps its own lock, so a holder that unmounts cannot open the lock of another.
-const locksByHolder = writable<ReadonlyMap<symbol, EditLock>>(new Map());
-const editLock = derived(locksByHolder, (locks) =>
-    [...locks.values()].reduce<EditLock>(
-        (strictest, lock) => (RESTRICTION[lock] > RESTRICTION[strictest] ? lock : strictest),
-        'open'
-    )
-);
+const locksByHolder = new Map<symbol, EditLock>();
+const editLock = writable<EditLock>('open');
 const isEditLocked = derived(editLock, (lock) => lock !== 'open');
 
+const updateEditLock = () => {
+    const strictest = [...locksByHolder.values()].reduce<EditLock>(
+        (current, lock) => (RESTRICTION[lock] > RESTRICTION[current] ? lock : current),
+        'open'
+    );
+    editLock.set(strictest);
+};
+
 const setEditLock = (lock: EditLock, holder: symbol = UNHELD) => {
-    locksByHolder.update((locks) => new Map(locks).set(holder, lock));
+    locksByHolder.set(holder, lock);
+    updateEditLock();
 };
 
 const releaseEditLock = (holder: symbol) => {
-    locksByHolder.update((locks) => {
-        const remaining = new Map(locks);
-        remaining.delete(holder);
-        return remaining;
-    });
+    locksByHolder.delete(holder);
+    updateEditLock();
 };
 
 /** Reads and sets the edit lock. A component that sets it uses `holdEditLock`. */
 export function useEditLock(): UseEditLockReturn {
-    return { editLock, isEditLocked, setEditLock, releaseEditLock };
+    return { editLock: readonly(editLock), isEditLocked, setEditLock, releaseEditLock };
 }
