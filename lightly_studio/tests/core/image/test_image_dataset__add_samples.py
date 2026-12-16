@@ -15,6 +15,8 @@ from lightly_studio import ImageDataset
 from lightly_studio.resolvers import collection_resolver
 from tests.helpers_resolvers import count_sample_embeddings
 
+IMAGE_SIZE = 10
+
 
 def _add_samples_from_labelformat(dataset: ImageDataset, tmp_path: Path, **options: Any) -> None:
     dataset.add_samples_from_labelformat(
@@ -99,6 +101,9 @@ def test_add_samples__without_annotation_embeddings(
     (annotation,) = sample.annotations
     assert annotation.class_name == "cat"
     assert annotation.annotation_source == "gt"
+    assert (
+        count_sample_embeddings(session=persistent_session, sample_id=annotation.annotation_id) == 0
+    )
 
 
 @pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
@@ -126,7 +131,7 @@ def test_add_samples__remote_annotation_embeddings(
 def _create_image(tmp_path: Path) -> None:
     images_path = tmp_path / "images"
     images_path.mkdir()
-    Image.new("RGB", (10, 10)).save(images_path / "image1.jpg")
+    Image.new("RGB", (IMAGE_SIZE, IMAGE_SIZE)).save(images_path / "image1.jpg")
 
 
 def _write_coco_annotations(tmp_path: Path) -> Path:
@@ -134,7 +139,14 @@ def _write_coco_annotations(tmp_path: Path) -> Path:
     annotations_path.write_text(
         json.dumps(
             {
-                "images": [{"id": 1, "file_name": "image1.jpg", "width": 10, "height": 10}],
+                "images": [
+                    {
+                        "id": 1,
+                        "file_name": "image1.jpg",
+                        "width": IMAGE_SIZE,
+                        "height": IMAGE_SIZE,
+                    }
+                ],
                 "annotations": [{"id": 1, "image_id": 1, "category_id": 1, "bbox": [3, 3, 4, 4]}],
                 "categories": [{"id": 1, "name": "cat"}],
             }
