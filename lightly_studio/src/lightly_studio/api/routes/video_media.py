@@ -14,7 +14,7 @@ from uuid import UUID
 
 import fsspec
 from fastapi import APIRouter, Header
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, RedirectResponse, Response, StreamingResponse
 from fsspec.implementations.local import LocalFileSystem
 
 from lightly_studio.core.video import preview_cache
@@ -38,8 +38,8 @@ MAX_OPEN_RANGE_BYTES = 8 * STREAM_CHUNK_BYTES
 # The workers wait for storage, not for the CPU, so the pool is larger than the CPU count.
 STREAM_WORKER_COUNT = 32
 CACHE_CONTROL = "public, max-age=3600"
-# The original video replaces a preview clip only until the clip can be made.
-PREVIEW_FALLBACK_CACHE_CONTROL = f"public, max-age={preview_cache.RETRY_DELAY_SECONDS}"
+# A client must ask again after this time, because the clip can then be available.
+PREVIEW_REDIRECT_CACHE_CONTROL = f"public, max-age={preview_cache.RETRY_DELAY_SECONDS}"
 
 
 @dataclass(frozen=True)
@@ -81,52 +81,6 @@ async def serve_video_by_sample_id(
         RangeNotSatisfiableError: If the range of a cloud file starts at or after its end.
     """
     file_path = _get_video_file_path(sample_id=sample_id)
-    return await _serve_video_file(
-        file_path=file_path, range_header=range_header, cache_control=CACHE_CONTROL
-    )
-
-
-@app_router.get("/{sample_id}/preview")
-async def serve_video_preview_by_sample_id(
-    sample_id: UUID,
-    range_header: str | None = Header(None, alias="range"),
-) -> Response:
-    """Serve a low-resolution preview clip of a video, for hover playback in the grid.
-
-    The first request for a video makes the clip and keeps it in the preview cache
-    directory. Later requests read the clip from there. If there is no clip, for example
-    because the codec is not supported or too many clips are pending, the original video
-    is served.
-
-    Args:
-        sample_id: The ID of the video sample.
-        range_header: The HTTP Range header value. Used only for the original video.
-
-    Raises:
-        NotFoundError: If the sample does not exist.
-        MediaFileAccessError: If there is no clip and the original video cannot be read.
-        ValueError: If the Range header for an original cloud video is malformed.
-        RangeNotSatisfiableError: If the range of an original cloud video starts at or after
-            its end.
-    """
-    file_path = _get_video_file_path(sample_id=str(sample_id))
-    preview_path = await preview_cache.get_or_create_preview(
-        sample_id=sample_id, video_path=file_path
-    )
-    if preview_path is None:
-        return await _serve_video_file(
-            file_path=file_path,
-            range_header=range_header,
-            cache_control=PREVIEW_FALLBACK_CACHE_CONTROL,
-        )
-    return FileResponse(
-        path=preview_path, media_type="video/mp4", headers={"Cache-Control": CACHE_CONTROL}
-    )
-
-
-async def _serve_video_file(
-    file_path: str, range_header: str | None, cache_control: str
-) -> Response:
     video_file = await _resolve_video_file(file_path=file_path)
     media_type = _get_content_type(file_path=file_path)
 
@@ -134,13 +88,41 @@ async def _serve_video_file(
         return FileResponse(
             path=video_file.fs_path,
             media_type=media_type,
-            headers={"Cache-Control": cache_control},
+            headers={"Cache-Control": CACHE_CONTROL},
         )
     return _stream_cloud_file(
-        cloud_file=video_file,
-        media_type=media_type,
-        range_header=range_header,
-        cache_control=cache_control,
+        cloud_file=video_file, media_type=media_type, range_header=range_header
+    )
+
+
+@app_router.get("/{sample_id}/preview")
+async def serve_video_preview_by_sample_id(sample_id: UUID) -> Response:
+    """Serve a low-resolution preview clip of a video, for hover playback in the grid.
+
+    The first request for a video makes the clip and keeps it in the preview cache
+    directory. Later requests read the clip from there. If there is no clip, for example
+    because the codec is not supported or too many clips are pending, the response
+    redirects to the original video.
+
+    Args:
+        sample_id: The ID of the video sample.
+
+    Returns:
+        A `FileResponse` for the clip, or a `RedirectResponse` to the original video.
+
+    Raises:
+        NotFoundError: If the sample does not exist.
+    """
+    preview_path = await preview_cache.get_or_create_preview(
+        sample_id=sample_id, video_path=_get_video_file_path(sample_id=str(sample_id))
+    )
+    if preview_path is None:
+        # A browser loads one URL with many range requests, which must all read the same file.
+        return RedirectResponse(
+            url=f"../{sample_id}", headers={"Cache-Control": PREVIEW_REDIRECT_CACHE_CONTROL}
+        )
+    return FileResponse(
+        path=preview_path, media_type="video/mp4", headers={"Cache-Control": CACHE_CONTROL}
     )
 
 
@@ -250,7 +232,7 @@ def _supports_ranges(reader: BinaryIO) -> bool:
 
 
 def _stream_cloud_file(
-    cloud_file: _CloudFile, media_type: str, range_header: str | None, cache_control: str
+    cloud_file: _CloudFile, media_type: str, range_header: str | None
 ) -> StreamingResponse:
     # RFC 9110 lets a server ignore the Range header. Browsers do not ask for many ranges.
     is_multi_range = range_header is not None and "," in range_header
@@ -261,7 +243,7 @@ def _stream_cloud_file(
             headers={
                 "Accept-Ranges": "bytes" if cloud_file.supports_ranges else "none",
                 "Content-Length": str(cloud_file.size),
-                "Cache-Control": cache_control,
+                "Cache-Control": CACHE_CONTROL,
             },
         )
 
@@ -285,7 +267,7 @@ def _stream_cloud_file(
             "Accept-Ranges": "bytes",
             "Content-Range": f"bytes {start}-{end}/{cloud_file.size}",
             "Content-Length": str(end - start + 1),
-            "Cache-Control": cache_control,
+            "Cache-Control": CACHE_CONTROL,
         },
     )
 
