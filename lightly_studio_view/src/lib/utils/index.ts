@@ -37,6 +37,7 @@ export {
     type VideoEvent,
     type LaneAssignedEvent
 } from './videoEvents/videoEvents';
+export { getLoadedPageItems } from './getLoadedPageItems';
 export { getURL } from './getURL/getURL';
 export { isWholeVideoClassificationAnnotation } from './isWholeVideoClassificationAnnotation/isWholeVideoClassificationAnnotation';
 export { fetchCollection } from './fetchCollection';
