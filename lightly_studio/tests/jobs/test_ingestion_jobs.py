@@ -336,8 +336,10 @@ def test_add_images__not_an_image(job_session: Session, tmp_path: Path, suffix: 
     secret_path = tmp_path / "secret.txt"
     secret_path.write_text("secret")
 
+    # The error has no path, because a path can contain credentials.
     with pytest.raises(
-        ValueError, match=rf"^File is not an image on the server .*secret\.txt{suffix}$"
+        ValueError,
+        match=r"^The file at index 0 is not an image on the server or in a cloud bucket\.$",
     ):
         ingestion_jobs.add_images(
             job_input={

@@ -103,12 +103,13 @@ def add_images(job_input: JobInput, _report_progress: ProgressCallback) -> JsonV
     """
     body = AddImagesBody.model_validate(job_input)
     # The files are not opened, so this check keeps other files out of the media routes.
-    for image in body.images:
+    for index, image in enumerate(body.images):
         if not media_path.is_media_file(
             path=image.file_path_abs, extensions=fsspec_lister.IMAGE_EXTENSIONS
         ):
+            # The logs and the analytics get the error. A path can contain credentials.
             raise ValueError(
-                f"File is not an image on the server or in a cloud bucket: {image.file_path_abs}"
+                f"The file at index {index} is not an image on the server or in a cloud bucket."
             )
     with db_manager.session() as session:
         result = LocalIngestionTransport(session=session).add_images(

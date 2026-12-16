@@ -498,8 +498,10 @@ def test_v1_update_sample_fields__not_an_image(
     response = test_client.post("/api/v1/samples:updateFields", json=body)
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    # The error has no path, because a path can contain credentials.
     assert response.json() == {
-        "error": f"File is not an image on the server or in a cloud bucket: {path}"
+        "error": f"The file of sample {image.sample_id} is not an image on the server or in a "
+        "cloud bucket."
     }
     db_session.expire_all()
     image_in_db = image_resolver.get_by_id(session=db_session, sample_id=image.sample_id)
@@ -516,7 +518,8 @@ def test_v1_update_sample_fields__not_a_video(test_client: TestClient, path: str
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
     assert response.json() == {
-        "error": f"File is not a video on the server or in a cloud bucket: {path}"
+        "error": f"The file of sample {UUID(int=1)} is not a video on the server or in a cloud "
+        "bucket."
     }
 
 
