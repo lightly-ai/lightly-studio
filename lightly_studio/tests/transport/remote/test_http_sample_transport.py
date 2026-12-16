@@ -17,6 +17,7 @@ from lightly_studio.models.sample_query import (
     McapSampleRecord,
     SampleInclude,
     SampleQueryRequest,
+    VideoFrameSampleRecord,
     VideoSampleRecord,
 )
 from lightly_studio.resolvers import collection_resolver, group_resolver
@@ -25,7 +26,7 @@ from lightly_studio.transport.remote import http_requests, http_sample_transport
 from lightly_studio.transport.remote.http_sample_transport import HttpSampleTransport
 from lightly_studio.transport.sample_transport import SampleTransport
 from tests.helpers_resolvers import create_collection, create_image, create_mcap
-from tests.resolvers.video.helpers import VideoStub, create_video
+from tests.resolvers.video.helpers import VideoStub, create_video, create_video_with_frames
 
 
 class TestHttpSampleTransport:
@@ -233,6 +234,28 @@ class TestHttpSampleTransport:
         assert page.sample_type == SampleType.GROUP
         assert isinstance(record, GroupSampleRecord)
         assert (record.sample_id, record.collection_id) == (group_id, group.collection_id)
+
+    def test_query__video_frame_collection(
+        self, test_client: TestClient, db_session: Session
+    ) -> None:
+        collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+        # The video has 1 frame.
+        video = create_video_with_frames(
+            session=db_session,
+            collection_id=collection.collection_id,
+            video=VideoStub(path="/a.mp4", duration_s=0.1, fps=10.0),
+        )
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        page = transport.query(
+            collection_id=video.video_frames_collection_id, request=SampleQueryRequest()
+        )
+
+        [record] = page.samples
+        assert page.sample_type == SampleType.VIDEO_FRAME
+        assert isinstance(record, VideoFrameSampleRecord)
+        assert record.sample_id == video.frame_sample_ids[0]
+        assert record.video.file_path_abs == "/a.mp4"
 
     def test_query__no_sample_type(self) -> None:
         # A server of version 1.6.0 sends image pages without the sample type.

@@ -66,7 +66,8 @@ class SampleQueryRequest(BaseModel):
 
     Attributes:
         query_expr: The filter. None matches all samples of the collection.
-        sort: The sort keys. Empty sorts by creation time. The sample ID always breaks ties.
+        sort: The sort keys. Empty sorts video frames by video path and frame number, and other
+            samples by creation time. The sample ID always breaks ties.
         cursor: The `next_cursor` of the previous page. None gets the first page.
         limit: The maximum number of samples in the page.
         offset: The number of samples to skip on the first page.
