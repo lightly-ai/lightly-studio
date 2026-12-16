@@ -520,11 +520,11 @@ def test_v1_query_metadata(media_test_client: TestClient, db_session: Session) -
     assert gps.as_dict() == {"lat": 1.0, "lon": 2.0}
 
 
-def test_v1_query_metadata__not_image_collection(
+def test_v1_query_metadata__unsupported_sample_type(
     media_test_client: TestClient, db_session: Session
 ) -> None:
     collection_id = create_collection(
-        session=db_session, sample_type=SampleType.VIDEO
+        session=db_session, sample_type=SampleType.ANNOTATION
     ).collection_id
 
     response = media_test_client.post(
@@ -532,7 +532,9 @@ def test_v1_query_metadata__not_image_collection(
     )
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
-    assert response.json() == {"error": "The metadata query supports only image collections."}
+    assert response.json() == {
+        "error": "The sample query does not support samples of type annotation."
+    }
 
 
 def test_v1_query_metadata__unknown_collection(media_test_client: TestClient) -> None:
