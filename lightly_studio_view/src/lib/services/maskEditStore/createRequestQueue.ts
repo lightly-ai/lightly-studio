@@ -8,8 +8,9 @@ export interface RequestQueue<T> {
 
 interface RequestQueueParams<T> {
     send: (item: T) => Promise<void>;
+    /** Must not throw: a throw leaves the queue busy for good. */
     onFailure: (item: T, error: unknown) => void;
-    /** Runs each time the queue goes from busy to empty. */
+    /** Runs each time the queue goes from busy to empty. Must not throw. */
     onEmpty: () => void;
 }
 
