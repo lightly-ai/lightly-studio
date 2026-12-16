@@ -12,6 +12,7 @@
     import { toast } from 'svelte-sonner';
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
+    import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
 
     type SampleDetailsCaptionSegmentProps = {
         captions: CaptionView[] | undefined;
@@ -23,7 +24,8 @@
 
     const { isEditingMode, addReversibleAction } = useGlobalStorage();
     const { user } = useAuth();
-    const canEdit = $derived(hasMinimumRole(user?.role, 'labeler'));
+    const { isEditLocked } = useEditLock();
+    const canEdit = $derived(hasMinimumRole(user?.role, 'labeler') && !$isEditLocked);
 
     const { deleteCaption } = useDeleteCaption();
     const { createCaption } = useCreateCaption();

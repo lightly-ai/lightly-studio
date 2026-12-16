@@ -5,6 +5,7 @@ import Camera from '@lucide/svelte/icons/camera';
 import Grid2x2 from '@lucide/svelte/icons/grid-2x2';
 import type { SlotRegistry } from '$lib/extensions';
 import { registry } from '$lib/extensions/registry';
+import FakeSlotItem from '$lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
 import FakeSlotWrapper, {
     resetFakeSlotWrapper,
     setFakeSlotWrapper
@@ -64,9 +65,10 @@ describe('WorkspaceHeader layout toggles', () => {
     });
 });
 
-describe('WorkspaceHeader breadcrumb slot', () => {
+describe('WorkspaceHeader slots', () => {
     beforeEach(() => {
         delete registry['sample.details.breadcrumb'];
+        delete registry['sample.details.notice'];
         resetFakeSlotWrapper();
     });
 
@@ -82,5 +84,16 @@ describe('WorkspaceHeader breadcrumb slot', () => {
 
         expect(screen.getByTestId('fake-slot-wrapper')).toHaveTextContent('seq');
         expect(screen.queryByTestId('workspace-breadcrumb')).not.toBeInTheDocument();
+    });
+
+    it('renders the components registered in the notice slot', () => {
+        registry['sample.details.notice'] = [FakeSlotItem];
+        render(WorkspaceHeader, {
+            sequenceId: 'seq',
+            isFullscreen: false,
+            onToggleFullscreen: vi.fn()
+        });
+
+        expect(screen.getByTestId('fake-slot-item')).toHaveTextContent('seq');
     });
 });

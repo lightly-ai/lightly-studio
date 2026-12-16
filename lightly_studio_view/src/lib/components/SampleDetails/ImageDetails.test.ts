@@ -54,6 +54,7 @@ describe('ImageDetails extension slots', () => {
         delete registry['sample.details.breadcrumb'];
         delete registry['sample.details.navigation'];
         delete registry['sample.details.side-panel'];
+        delete registry['sample.details.notice'];
         resetFakeSlotWrapper();
         gotoMock.mockReset();
     });
@@ -77,6 +78,13 @@ describe('ImageDetails extension slots', () => {
 
     it('renders the components registered in the side panel slot', () => {
         registry['sample.details.side-panel'] = [FakeSlotItem];
+        render(ImageDetails, { props: defaultProps });
+
+        expect(screen.getByTestId('fake-slot-item')).toHaveTextContent('sample-1');
+    });
+
+    it('renders the components registered in the notice slot', () => {
+        registry['sample.details.notice'] = [FakeSlotItem];
         render(ImageDetails, { props: defaultProps });
 
         expect(screen.getByTestId('fake-slot-item')).toHaveTextContent('sample-1');

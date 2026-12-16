@@ -12,6 +12,7 @@
     import { NewAnnotationSourceInput } from '$lib/components/AnnotationSource';
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
+    import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
     import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
     import {
         countVisibleSources,
@@ -48,7 +49,8 @@
 
     const { isEditingMode } = useGlobalStorage();
     const { user } = useAuth();
-    const canEdit = $derived(hasMinimumRole(user?.role, 'labeler'));
+    const { isEditLocked } = useEditLock();
+    const canEdit = $derived(hasMinimumRole(user?.role, 'labeler') && !$isEditLocked);
     // The target source is picked in edit mode only, like the rest of the editing controls.
     const canPickTarget = $derived(canEdit && $isEditingMode);
 

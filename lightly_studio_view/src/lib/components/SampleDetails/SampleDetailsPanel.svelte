@@ -47,6 +47,7 @@
         handleEscape,
         sample,
         metadataValue,
+        notice,
         sidePanelHeader,
         breadcrumb,
         sidePanelItem,
@@ -69,6 +70,8 @@
         handleEscape: () => void;
         children?: Snippet;
         metadataValue?: Snippet;
+        /** Between the header and the sample. */
+        notice?: Snippet;
         sidePanelHeader?: Snippet;
         sidePanelItem?: Snippet;
         breadcrumb: Snippet<[{ collection: CollectionViewWithCount }]>;
@@ -332,6 +335,7 @@
             </div>
         </div>
         <Separator class="bg-border-hard" />
+        {@render notice?.()}
 
         <div class="flex min-h-0 flex-1 gap-4">
             <div class="flex-1">

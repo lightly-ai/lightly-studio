@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import '@testing-library/jest-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
 import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
 import EditModeControls from './EditModeControls.svelte';
 
@@ -9,12 +10,14 @@ vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
 
 const mocks = vi.hoisted(() => ({ undo: vi.fn(), redo: vi.fn() }));
 
+const isEditingMode = writable(true);
+
 const reversibleActions = writable<ReversibleAction[]>([]);
 const redoableActions = writable<ReversibleAction[]>([]);
 
 vi.mock('$lib/hooks/useGlobalStorage', () => ({
     useGlobalStorage: () => ({
-        isEditingMode: writable(true),
+        isEditingMode,
         setIsEditingMode: vi.fn(),
         reversibleActions,
         redoableActions,
@@ -38,6 +41,8 @@ const createAction = (description: string): ReversibleAction => ({
 describe('EditModeControls', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        isEditingMode.set(true);
+        useEditLock().setEditLock('open');
         mocks.undo.mockResolvedValue(undefined);
         mocks.redo.mockResolvedValue(undefined);
         reversibleActions.set([]);
@@ -132,5 +137,15 @@ describe('EditModeControls', () => {
                 'false'
             )
         );
+    });
+
+    it('disables Edit annotations while the edit lock is not open', () => {
+        isEditingMode.set(false);
+        useEditLock().setEditLock('locked');
+        render(EditModeControls, { props: { collectionId: 'c', testIdPrefix: 'test' } });
+
+        const editButton = screen.getByTestId('test-editing-mode-button');
+        expect(editButton).toBeDisabled();
+        expect(editButton).toHaveAttribute('title', 'Editing is locked for this sample');
     });
 });

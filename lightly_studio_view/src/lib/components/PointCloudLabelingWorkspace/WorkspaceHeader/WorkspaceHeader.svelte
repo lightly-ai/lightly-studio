@@ -53,3 +53,7 @@
         />
     </div>
 </header>
+<!-- The margin is on the notice, so an empty slot takes no space. -->
+<div class="shrink-0 [&>*]:my-2">
+    <ExtensionSlot name="sample.details.notice" props={{ sampleId: sequenceId }} />
+</div>

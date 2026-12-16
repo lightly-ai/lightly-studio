@@ -78,6 +78,9 @@
                 <SampleDetailsBreadcrumb {rootCollection} />
             </ExtensionSlot>
         {/snippet}
+        {#snippet notice()}
+            <ExtensionSlot name="sample.details.notice" props={{ sampleId }} />
+        {/snippet}
         {#snippet sidePanelHeader()}
             <ExtensionSlot name="sample.details.side-panel" props={{ sampleId }} />
         {/snippet}

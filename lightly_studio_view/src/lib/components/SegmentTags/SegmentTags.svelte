@@ -6,6 +6,7 @@
     import { useRemoveTagFromSample } from '$lib/hooks';
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
+    import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
     import { toast } from 'svelte-sonner';
     import AddTagPopover from './AddTagPopover.svelte';
 
@@ -25,7 +26,8 @@
     let { tags, collectionId, sampleId, onRefetch = () => {}, title = 'Tags' }: Props = $props();
 
     const { user } = useAuth();
-    const canManageTags = $derived(hasMinimumRole(user?.role, 'labeler'));
+    const { isEditLocked } = useEditLock();
+    const canManageTags = $derived(hasMinimumRole(user?.role, 'labeler') && !$isEditLocked);
 
     const { removeTagFromSample } = useRemoveTagFromSample({ getCollectionId: () => collectionId });
 

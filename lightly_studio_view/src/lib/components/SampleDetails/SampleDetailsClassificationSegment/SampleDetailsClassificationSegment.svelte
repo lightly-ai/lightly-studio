@@ -41,6 +41,7 @@
     import { useUpdateAnnotationsMutation } from '$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
+    import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
     import { useCollectionWithChildren } from '$lib/hooks/useCollection/useCollection';
     import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
     import { useSettings } from '$lib/hooks';
@@ -61,7 +62,8 @@
     const { isEditingMode, addReversibleAction } = useGlobalStorage();
     const { enforceColoringByClassStore } = useSettings();
     const { user } = useAuth();
-    const canEdit = $derived(hasMinimumRole(user?.role, 'labeler'));
+    const { isEditLocked } = useEditLock();
+    const canEdit = $derived(hasMinimumRole(user?.role, 'labeler') && !$isEditLocked);
 
     const annotationLabels = useAnnotationLabels(() => ({ collectionId }));
     const canCreateClass = useCanCreateAnnotationClass();

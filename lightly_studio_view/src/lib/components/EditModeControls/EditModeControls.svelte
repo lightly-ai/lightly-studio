@@ -5,7 +5,7 @@
     import Redo2 from '@lucide/svelte/icons/redo-2';
     import Undo2 from '@lucide/svelte/icons/undo-2';
     import { Button } from '$lib/components';
-    import { useEditModeControls } from './useEditModeControls';
+    import { EDIT_LOCKED_REASON, useEditModeControls } from './useEditModeControls';
 
     /** Inputs for the undo and edit-mode buttons. */
     interface Props {
@@ -22,6 +22,7 @@
         reversibleActions,
         redoableActions,
         isBusy,
+        isEditLocked,
         runningStep,
         setEditMode,
         undo,
@@ -81,7 +82,8 @@
         icon={Pencil}
         buttonProps={{
             onclick: () => setEditMode(true, 'click'),
-            title: 'Edit annotations',
+            disabled: $isEditLocked,
+            title: $isEditLocked ? EDIT_LOCKED_REASON : 'Edit annotations',
             'data-testid': `${testIdPrefix}-editing-mode-button`,
             class: 'nav-button'
         }}

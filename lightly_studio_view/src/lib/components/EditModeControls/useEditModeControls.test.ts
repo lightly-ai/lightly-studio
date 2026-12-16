@@ -1,6 +1,7 @@
 import { get, writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
 import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
 import { useEditModeControls } from './useEditModeControls';
 
@@ -41,6 +42,7 @@ const createAction = (id: string): ReversibleAction => ({
 describe('useEditModeControls', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        useEditLock().setEditLock('open');
         mocks.undo.mockResolvedValue(undefined);
         mocks.redo.mockResolvedValue(undefined);
         reversibleActions.set([createAction('undoable')]);
@@ -163,5 +165,18 @@ describe('useEditModeControls', () => {
 
         finishUndo();
         await firstUndo;
+    });
+
+    it('ignores undo, redo and the start of edit mode while the edit lock is not open', async () => {
+        useEditLock().setEditLock('locked');
+        const { undo, redo, setEditMode } = useEditModeControls(() => 'collection-1');
+
+        await undo('keyboard_shortcut');
+        await redo('keyboard_shortcut');
+        setEditMode(true, 'keyboard_shortcut');
+
+        expect(mocks.undo).not.toHaveBeenCalled();
+        expect(mocks.redo).not.toHaveBeenCalled();
+        expect(mocks.trackEvent).not.toHaveBeenCalled();
     });
 });
