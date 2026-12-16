@@ -150,16 +150,15 @@ class TestVideoFrameDatasetExport:
         assert len(exported_files) == 1
         assert exported_files[0].name == "test_video-0-mp4.png"
 
-    def test_to_image_files__unsupported_extension(
-        self,
-        tmp_path: Path,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
-        dataset = _create_dataset_with_local_video(tmp_path, num_frames=1)
+    @pytest.mark.usefixtures("patch_collection")
+    def test_to_image_files__unsupported_extension(self, tmp_path: Path) -> None:
+        dataset = _create_dataset_with_local_video(tmp_path=tmp_path, num_frames=1)
         frames = dataset.frames()
 
         with pytest.raises(ValueError, match=r"Unsupported image extension '\.gif'"):
-            frames.export(frames.query()).to_image_files(output_dir=tmp_path, extension=".gif")
+            frames.export(query=frames.query()).to_image_files(
+                output_dir=tmp_path, extension=".gif"
+            )
 
 
 def test_video_frame_to_image__coco_uses_absolute_video_path(
@@ -250,23 +249,29 @@ def test_export_frames_from_video__no_frames(tmp_path: Path) -> None:
 def test_export_frames_from_video__exports_only_requested_frames(
     tmp_path: Path, mocker: MockerFixture
 ) -> None:
-    video_path = create_video_file(tmp_path / "test_video.mp4", num_frames=3)
+    video_path = create_video_file(output_path=tmp_path / "test_video.mp4", num_frames=12)
     # Without a duration, the padding comes from the largest requested frame number.
-    frame = _frame_stub(mocker=mocker, frame_number=1, duration_s=None)
+    frames = [
+        _frame_stub(mocker=mocker, frame_number=1, duration_s=None),
+        _frame_stub(mocker=mocker, frame_number=10, duration_s=None),
+    ]
 
     exported_paths = video_frame_dataset_export._export_frames_from_video(
         video_path=str(video_path),
-        frames=[frame],
+        frames=frames,
         fs=LocalFileSystem(),
         output_dir=str(tmp_path),
         extension=".png",
     )
 
-    assert exported_paths == [f"{tmp_path}/test_video-1-mp4.png"]
+    assert exported_paths == [
+        f"{tmp_path}/test_video-01-mp4.png",
+        f"{tmp_path}/test_video-10-mp4.png",
+    ]
 
 
 def test_export_frames_from_video__missing_frame(tmp_path: Path, mocker: MockerFixture) -> None:
-    video_path = create_video_file(tmp_path / "test_video.mp4", num_frames=3)
+    video_path = create_video_file(output_path=tmp_path / "test_video.mp4", num_frames=3)
     frame = _frame_stub(mocker=mocker, frame_number=5, duration_s=None)
 
     with pytest.raises(ValueError, match=r"Frames \[5\] not found in video"):
@@ -295,7 +300,7 @@ def test_export_frames_from_video__invalid_video(tmp_path: Path, mocker: MockerF
 
 
 def test_export_frames_from_video__decode_error(tmp_path: Path, mocker: MockerFixture) -> None:
-    video_path = create_video_file(tmp_path / "test_video.mp4", num_frames=3)
+    video_path = create_video_file(output_path=tmp_path / "test_video.mp4", num_frames=3)
     video_container = mocker.MagicMock()
     video_container.decode.side_effect = OSError("corrupt packet")
     mocker.patch.object(container, "open", return_value=video_container)
@@ -324,16 +329,6 @@ def test_video_frame_filename() -> None:
     )
 
 
-def test_frame_to_pil_image__applies_rotation(mocker: MockerFixture) -> None:
-    pil_image = PILImage.new("RGB", (20, 10), color=(255, 0, 0))
-    frame = mocker.MagicMock()
-    frame.to_image.return_value = pil_image
-
-    rotated = video_frame_dataset_export._frame_to_pil_image(frame=frame, rotation_deg=90)
-
-    assert rotated.size == (10, 20)
-
-
 def test_video_frame_filename__dash_in_format() -> None:
     with pytest.raises(ValueError, match=r"Video format cannot contain '-' but found mp-4"):
         video_frame_dataset_export._video_frame_filename(
@@ -342,6 +337,16 @@ def test_video_frame_filename__dash_in_format() -> None:
             zero_padding=1,
             file_extension=".png",
         )
+
+
+def test_frame_to_pil_image__applies_rotation(mocker: MockerFixture) -> None:
+    pil_image = PILImage.new("RGB", (20, 10), color=(255, 0, 0))
+    frame = mocker.MagicMock()
+    frame.to_image.return_value = pil_image
+
+    rotated = video_frame_dataset_export._frame_to_pil_image(frame=frame, rotation_deg=90)
+
+    assert rotated.size == (10, 20)
 
 
 def test_frame_to_pil_image__unsupported_rotation(mocker: MockerFixture) -> None:
