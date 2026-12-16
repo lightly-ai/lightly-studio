@@ -11,7 +11,8 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_OK,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
-from lightly_studio.change_log.action_type import AnnotationAction
+from lightly_studio.change_log.action_type import ActionType
+from lightly_studio.change_log.entity_type import EntityType
 from lightly_studio.resolvers import annotation_resolver
 from tests.change_log.helpers import ListRecorder
 from tests.helpers_resolvers import (
@@ -70,9 +71,9 @@ def test_bulk_relabel_annotations__is_one_action(
     )
 
     assert response.status_code == HTTP_STATUS_OK
-    [block] = list_recorder.blocks
-    assert block.action_type == AnnotationAction.UPDATE_CLASS
-    assert block.annotation_ids == [annotation_ids[0], annotation_ids[2]]
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE_CLASS
+    assert action.changed_ids == {EntityType.ANNOTATION: {annotation_ids[0], annotation_ids[2]}}
 
 
 def test_bulk_relabel_annotations__ignores_missing_id(

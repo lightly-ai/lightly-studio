@@ -8,7 +8,8 @@ from pydantic import BaseModel
 from sqlmodel import Session
 
 from lightly_studio.change_log import changes
-from lightly_studio.change_log.action_type import AnnotationAction
+from lightly_studio.change_log.action_type import ActionType
+from lightly_studio.change_log.entity_type import EntityType
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
     AnnotationCreate,
@@ -77,9 +78,9 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
         annotation_data["object_track_id"] = _resolve_object_track_id(
             session=session, annotation=annotation
         )
-        with changes.record_annotation_changes(
-            session=session, action_type=AnnotationAction.CREATE, annotation_ids=()
-        ) as created:
+        with changes.record_action(
+            session=session, action_type=ActionType.ANNOTATION_CREATE
+        ) as action:
             new_annotation_ids = annotations_service.create_annotations(
                 session=session,
                 parent_collection_id=annotation.collection_id,
@@ -89,13 +90,12 @@ def create_annotation(session: Session, annotation: AnnotationCreateParams) -> A
             )
             if not new_annotation_ids:
                 raise ValueError("Failed to create annotation.")
-            created.add(annotation_ids=new_annotation_ids)
+            action.did_create(entity_type=EntityType.ANNOTATION, entity_ids=new_annotation_ids)
             # In the block, so a failed recorder does not stop the interpolation.
             if annotation.object_track_id is not None:
                 object_track_service.interpolate_around_cuboid(
                     session=session, annotation_id=new_annotation_ids[0]
                 )
-        session.commit()
     except Exception:
         session.rollback()
         raise

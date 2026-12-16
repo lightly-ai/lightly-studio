@@ -7,7 +7,8 @@ from fastapi.testclient import TestClient
 
 from lightly_studio.api.dependencies import recorder as recorder_dependency
 from lightly_studio.api.routes.api.status import HTTP_STATUS_OK
-from lightly_studio.change_log.action_type import AnnotationAction
+from lightly_studio.change_log.action_type import ActionType
+from lightly_studio.change_log.entity_type import EntityType
 from tests.change_log.helpers import ListRecorder
 from tests.conftest import AnnotationsTestData
 
@@ -62,6 +63,6 @@ def test_update_annotations_labels__reports_to_the_replaced_recorder(
     )
 
     assert response.status_code == HTTP_STATUS_OK
-    [block] = list_recorder.blocks
-    assert block.action_type == AnnotationAction.UPDATE_CLASS
-    assert annotation_id in block.annotation_ids
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE_CLASS
+    assert annotation_id in action.changed_ids[EntityType.ANNOTATION]

@@ -5,7 +5,8 @@ from __future__ import annotations
 import pytest
 from sqlmodel import Session
 
-from lightly_studio.change_log.action_type import AnnotationAction
+from lightly_studio.change_log.action_type import ActionType
+from lightly_studio.change_log.entity_type import EntityType
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.collection import CollectionCreate, SampleType
 from lightly_studio.models.evaluation_run import EvaluationRunCreate, EvaluationTaskType
@@ -117,9 +118,9 @@ def test_update_annotations__updates_label_for_all_track_annotations(
     assert outside_after is not None
     assert outside_after.annotation_label_id == label_before.annotation_label_id
 
-    [block] = list_recorder.blocks
-    assert block.action_type == AnnotationAction.UPDATE_CLASS
-    assert block.annotation_ids == [annotation_id, sibling_id]
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE_CLASS
+    assert action.changed_ids == {EntityType.ANNOTATION: {annotation_id, sibling_id}}
 
 
 def test_update_annotations__marks_evaluation_run_stale(db_session: Session) -> None:

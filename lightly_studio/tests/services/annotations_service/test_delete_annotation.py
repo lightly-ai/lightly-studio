@@ -7,7 +7,8 @@ from uuid import UUID
 import pytest
 from sqlmodel import Session
 
-from lightly_studio.change_log.action_type import AnnotationAction
+from lightly_studio.change_log.action_type import ActionType
+from lightly_studio.change_log.entity_type import EntityType
 from lightly_studio.models.collection import CollectionCreate, SampleType
 from lightly_studio.models.evaluation_run import EvaluationRunCreate, EvaluationTaskType
 from lightly_studio.resolvers import (
@@ -126,10 +127,10 @@ def test_delete_annotation__records_delete(
 
     delete_annotation(session=db_session, annotation_id=annotation_id)
 
-    [block] = list_recorder.blocks
-    assert block.action_type == AnnotationAction.DELETE
-    assert block.annotation_ids == [annotation_id]
-    assert block.created_ids == set()
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_DELETE
+    assert action.changed_ids == {EntityType.ANNOTATION: {annotation_id}}
+    assert action.created_ids == {}
 
 
 def test_delete_annotation__missing_annotation_records_nothing(
@@ -140,4 +141,4 @@ def test_delete_annotation__missing_annotation_records_nothing(
             session=db_session, annotation_id=UUID("00000000-0000-0000-0000-000000000001")
         )
 
-    assert list_recorder.blocks == []
+    assert list_recorder.actions == []

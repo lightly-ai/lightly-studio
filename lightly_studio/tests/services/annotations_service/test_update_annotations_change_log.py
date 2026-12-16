@@ -5,7 +5,8 @@ from __future__ import annotations
 import pytest
 from sqlmodel import Session
 
-from lightly_studio.change_log.action_type import AnnotationAction
+from lightly_studio.change_log.action_type import ActionType
+from lightly_studio.change_log.entity_type import EntityType
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable, AnnotationType
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.collection import SampleType
@@ -42,9 +43,9 @@ def test_update_annotations__box_and_mask_are_one_action(
         ],
     )
 
-    [block] = list_recorder.blocks
-    assert block.action_type == AnnotationAction.UPDATE_GEOMETRY
-    assert block.annotation_ids == [annotation.sample_id]
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE_GEOMETRY
+    assert action.changed_ids == {EntityType.ANNOTATION: {annotation.sample_id}}
 
 
 def test_update_annotations__several_updates_are_one_action(
@@ -65,9 +66,9 @@ def test_update_annotations__several_updates_are_one_action(
         ],
     )
 
-    [block] = list_recorder.blocks
-    assert block.action_type == AnnotationAction.UPDATE_GEOMETRY
-    assert block.annotation_ids == [first.sample_id, second.sample_id]
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE_GEOMETRY
+    assert action.changed_ids == {EntityType.ANNOTATION: {first.sample_id, second.sample_id}}
 
 
 def test_update_annotations__label_and_geometry_is_a_general_update(
@@ -87,8 +88,8 @@ def test_update_annotations__label_and_geometry_is_a_general_update(
         ],
     )
 
-    [block] = list_recorder.blocks
-    assert block.action_type == AnnotationAction.UPDATE
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE
 
 
 def test_update_annotations__failed_update_records_nothing(
@@ -108,7 +109,7 @@ def test_update_annotations__failed_update_records_nothing(
             ],
         )
 
-    assert list_recorder.blocks == []
+    assert list_recorder.actions == []
 
 
 def test_update_annotations__relabel_into_a_track_names_the_annotations_of_that_track(
@@ -149,9 +150,9 @@ def test_update_annotations__relabel_into_a_track_names_the_annotations_of_that_
         ],
     )
 
-    [block] = list_recorder.blocks
-    assert block.action_type == AnnotationAction.UPDATE
-    assert block.annotation_ids == [moved_id, in_track_id]
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE
+    assert action.changed_ids == {EntityType.ANNOTATION: {moved_id, in_track_id}}
 
 
 def test_update_annotations__track_change_then_relabel_names_the_annotations_of_that_track(
@@ -196,9 +197,9 @@ def test_update_annotations__track_change_then_relabel_names_the_annotations_of_
         ],
     )
 
-    [block] = list_recorder.blocks
-    assert block.action_type == AnnotationAction.UPDATE
-    assert block.annotation_ids == [moved_id, in_track_id]
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE
+    assert action.changed_ids == {EntityType.ANNOTATION: {moved_id, in_track_id}}
 
 
 def test_update_annotations__track_change(db_session: Session, list_recorder: ListRecorder) -> None:
@@ -229,9 +230,9 @@ def test_update_annotations__track_change(db_session: Session, list_recorder: Li
         ],
     )
 
-    [block] = list_recorder.blocks
-    assert block.action_type == AnnotationAction.UPDATE_TRACK
-    assert block.annotation_ids == [annotation_id]
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE_TRACK
+    assert action.changed_ids == {EntityType.ANNOTATION: {annotation_id}}
 
 
 def test_update_annotations__temporal_span(
@@ -263,8 +264,8 @@ def test_update_annotations__temporal_span(
         ],
     )
 
-    [block] = list_recorder.blocks
-    assert block.action_type == AnnotationAction.UPDATE_TEMPORAL_SPAN
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE_TEMPORAL_SPAN
 
 
 def test_update_annotations__names_an_annotation_once(
@@ -285,15 +286,15 @@ def test_update_annotations__names_an_annotation_once(
         ],
     )
 
-    [block] = list_recorder.blocks
-    assert block.annotation_ids == [annotation_id]
+    [action] = list_recorder.actions
+    assert action.changed_ids == {EntityType.ANNOTATION: {annotation_id}}
 
 
 def test_update_annotations__no_updates_records_nothing(
     db_session: Session, list_recorder: ListRecorder
 ) -> None:
     assert annotations_service.update_annotations(session=db_session, annotation_updates=[]) == []
-    assert list_recorder.blocks == []
+    assert list_recorder.actions == []
 
 
 def _create_mask(session: Session) -> AnnotationBaseTable:

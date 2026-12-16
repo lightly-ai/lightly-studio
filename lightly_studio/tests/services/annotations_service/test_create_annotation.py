@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Collection, Iterator
+from collections.abc import Iterator
 from uuid import UUID
 
 import pytest
@@ -12,8 +12,9 @@ from sqlmodel import Session
 from typing_extensions import override
 
 from lightly_studio.change_log.action_context import ActionContext, ChangeSource
-from lightly_studio.change_log.action_type import AnnotationAction
-from lightly_studio.change_log.recorder import ChangeRecorder, CreatedAnnotations
+from lightly_studio.change_log.action_type import ActionType
+from lightly_studio.change_log.entity_type import EntityType
+from lightly_studio.change_log.recorder import ChangeRecorder, RecordedAction
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
     AnnotationType,
@@ -45,13 +46,9 @@ class _FailingRecorder(ChangeRecorder):
 
     @override
     @contextlib.contextmanager
-    def track_annotations(
-        self,
-        session: Session,
-        action_type: AnnotationAction,
-        annotation_ids: Collection[UUID],
-    ) -> Iterator[CreatedAnnotations]:
-        yield CreatedAnnotations()
+    def record_action(self, session: Session, action_type: ActionType) -> Iterator[RecordedAction]:
+        with ListRecorder().record_action(session=session, action_type=action_type) as action:
+            yield action
         raise RuntimeError("The recorder failed.")
 
 
@@ -296,7 +293,7 @@ def test_create_annotation__rejects_temporal_span_on_image(
     with pytest.raises(ValueError, match="require a video parent"):
         create_annotation(session=db_session, annotation=annotation)
 
-    assert list_recorder.blocks == []
+    assert list_recorder.actions == []
 
 
 def test_create_annotation__marks_evaluation_run_stale(db_session: Session) -> None:
@@ -592,10 +589,10 @@ def test_create_annotation__records_create(
         ),
     )
 
-    [block] = list_recorder.blocks
-    assert block.action_type == AnnotationAction.CREATE
-    assert block.annotation_ids == []
-    assert block.created_ids == {annotation.sample_id}
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_CREATE
+    assert action.changed_ids == {}
+    assert action.created_ids == {EntityType.ANNOTATION: {annotation.sample_id}}
 
 
 def _cuboid_on_track(
