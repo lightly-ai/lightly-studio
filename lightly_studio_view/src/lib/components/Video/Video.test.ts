@@ -14,6 +14,8 @@ const frames = [
     { sample_id: 'frame-1', frame_timestamp_s: 1 }
 ] as unknown as FrameView[];
 
+const TIME_IN_SECOND_FRAME_S = 1.5;
+
 const defaultProps = {
     video: { sample_id: 'video-1' } as VideoView,
     frames,
@@ -26,9 +28,13 @@ const renderVideo = (props: Partial<ComponentProps<typeof Video>> = {}) => {
     return container.querySelector('video')!;
 };
 
-const seekTo = async (videoEl: HTMLVideoElement, currentTime: number) => {
+const setCurrentTime = (videoEl: HTMLVideoElement, currentTime: number) => {
     Object.defineProperty(videoEl, 'currentTime', { value: currentTime, configurable: true });
-    await fireEvent.seeked(videoEl);
+};
+
+const runAnimationFrame = () => {
+    const [onAnimationFrame] = vi.mocked(window.requestAnimationFrame).mock.lastCall!;
+    onAnimationFrame(0);
 };
 
 describe('Video', () => {
@@ -74,11 +80,38 @@ describe('Video', () => {
         expect(window.cancelAnimationFrame).toHaveBeenCalledTimes(2);
     });
 
+    it('shows the frame at the current time on each animation frame', async () => {
+        const videoEl = renderVideo();
+        await fireEvent.play(videoEl);
+        setCurrentTime(videoEl, TIME_IN_SECOND_FRAME_S);
+
+        runAnimationFrame();
+
+        expect(defaultProps.update).toHaveBeenLastCalledWith(frames[1], 1);
+        expect(window.requestAnimationFrame).toHaveBeenCalledTimes(2);
+    });
+
+    // A browser fires only `emptied` when the source is removed right after a pause.
+    it.each(['pause', 'ended', 'emptied'] as const)(
+        'shows the last frame and stops the frame loop on %s',
+        async (eventName) => {
+            const videoEl = renderVideo();
+            await fireEvent.play(videoEl);
+            setCurrentTime(videoEl, TIME_IN_SECOND_FRAME_S);
+
+            await fireEvent[eventName](videoEl);
+
+            expect(defaultProps.update).toHaveBeenLastCalledWith(frames[1], 1);
+            expect(window.cancelAnimationFrame).toHaveBeenCalledExactlyOnceWith(1);
+        }
+    );
+
     it('shows the frame at the new time after a seek while paused', async () => {
         const onseeked = vi.fn();
         const videoEl = renderVideo({ onseeked });
 
-        await seekTo(videoEl, 1.5);
+        setCurrentTime(videoEl, TIME_IN_SECOND_FRAME_S);
+        await fireEvent.seeked(videoEl);
 
         expect(defaultProps.update).toHaveBeenLastCalledWith(frames[1], 1);
         expect(onseeked).toHaveBeenCalledTimes(1);
