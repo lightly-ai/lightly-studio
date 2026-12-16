@@ -141,8 +141,7 @@ export function createMaskEditStore({
             );
     }
 
-    function decodedCachedMask(annotation: AnnotationView): PixelMask | null {
-        const rle = annotation.segmentation_details?.segmentation_mask;
+    function decodedCachedMask(rle: number[] | null | undefined): PixelMask | null {
         if (!rle) return null;
         let mask = decodedCachedMasks.get(rle);
         if (mask === undefined) {
@@ -158,14 +157,14 @@ export function createMaskEditStore({
         const annotation = segmentationAnnotations().find(
             (candidate) => candidate.sample_id === annotationId
         );
-        return annotation === undefined ? null : decodedCachedMask(annotation);
+        return decodedCachedMask(annotation?.segmentation_details?.segmentation_mask);
     }
 
     /** Each segmentation annotation that has a current mask, with its mask and origin. */
     function editableAnnotations(): Map<string, EditableAnnotation> {
         const editable = new Map<string, EditableAnnotation>();
         for (const annotation of segmentationAnnotations()) {
-            const mask = decodedCachedMask(annotation);
+            const mask = decodedCachedMask(annotation.segmentation_details?.segmentation_mask);
             if (mask !== null) {
                 editable.set(annotation.sample_id, {
                     mask,
