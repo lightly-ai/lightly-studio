@@ -330,6 +330,19 @@ describe('useCreateCuboidAnnotation', () => {
         expect(createAnnotation).not.toHaveBeenCalled();
     });
 
+    it('cancels creation when editing ends and starts again while the class dialog is open', async () => {
+        requestLabel.mockImplementation(async () => {
+            isEditingMode.set(false);
+            isEditingMode.set(true);
+            return { label: 'car' };
+        });
+
+        await useCreateCuboidAnnotation(params).handleCreateCuboid(box, vi.fn());
+
+        expect(createLabel).not.toHaveBeenCalled();
+        expect(createAnnotation).not.toHaveBeenCalled();
+    });
+
     it('cancels creation when editing ends during label lookup', async () => {
         createLabel.mockImplementation(async () => {
             isEditingMode.set(false);
