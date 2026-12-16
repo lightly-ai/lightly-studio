@@ -730,7 +730,7 @@ it('hands a stroke to the store of pointer down, also after the sample changed',
 ### Task 10.3: Brush
 
 **Files:**
-- Modify: `lightly_studio_view/src/lib/components/SampleDetails/SampleSegmentationMaskRect/SampleSegmentationMaskRect.svelte`
+- Modify: `lightly_studio_view/src/lib/components/SampleDetails/SampleSegmentationMaskRect/SampleSegmentationMaskRect.svelte`, `SampleSlicRect/SampleSlicRect.svelte` and `SampleDetailsImageContainer/SampleDetailsImageContainer.svelte` (drop the brush's pending prop)
 - Test: `lightly_studio_view/src/lib/components/SampleDetails/SampleSegmentationMaskRect.test.ts`
 
 - [ ] **Step 1: Write the failing tests** (mock `useCommitMaskStroke`; keep the STU-257 scenarios)
@@ -743,7 +743,7 @@ it('keeps a stroke without a selection when a create selects its annotation mid-
 it('sends nothing when it unmounts mid-stroke', ...);
 ```
 
-- [ ] **Step 2–4:** fail, implement, pass. Remove the `baseMask` decode, `updateAnnotation`, `brushApi`, `useAnnotation` and `useDeleteAnnotation` from the component; keep the selection sync with its #3899 check that a reload doesn't cancel a stroke on the selected annotation, the locks check at pointer down, the cursor and analytics. The selection sync doesn't cancel a stroke that started without a selection when the selection moves to `lastCreatedAnnotationId`; that stroke still hands `targetId: null`. Pending: start at pointer up, end when `commit` settles.
+- [ ] **Step 2–4:** fail, implement, pass. Remove the `baseMask` decode, `updateAnnotation`, `brushApi`, `useAnnotation` and `useDeleteAnnotation` from the component; keep the selection sync with its #3899 check that a reload doesn't cancel a stroke on the selected annotation, the locks check at pointer down, the cursor and analytics. The selection sync doesn't cancel a stroke that started without a selection when the selection moves to `lastCreatedAnnotationId`; that stroke still hands `targetId: null`. Remove the brush's own pending state (`usePendingOperations`, the `onFinishBrushPendingChange` prop, also in `SampleSlicRect` and the image container): the store's `mask-edits` busy state covers pointer up to hand-over and the saves (spec §7).
 - [ ] **Step 5: Commit** — `fix: save brush strokes through the mask edit store`
 
 ### Task 10.4: SLIC, and removal of the old brush path
@@ -793,7 +793,7 @@ it('goes to the next annotation on the annotation details page', ...);
 it('sends nothing when it unmounts mid-stroke', ...);
 ```
 
-- [ ] **Step 2–4:** fail, implement, pass. The undo entry and the delete now come from the store; remove `deleteAnn`, `addAnnotationDeleteToUndoStack`, `useCreateAnnotation`, `useAnnotation` from the component.
+- [ ] **Step 2–4:** fail, implement, pass. The undo entry and the delete now come from the store; remove `deleteAnn`, `addAnnotationDeleteToUndoStack`, `useCreateAnnotation`, `useAnnotation` from the component, and its own pending state with the `onFinishErasePendingChange` prop, as for the brush (Task 10.3).
 - [ ] **Step 5: Changelog** — load `changelog`; one `Fixed` line: segmentation mask edits no longer lose pixels when drawing quickly or switching between brush, eraser and SLIC.
 - [ ] **Step 6: Commit** — `fix: save eraser strokes through the mask edit store`
 

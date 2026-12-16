@@ -72,7 +72,8 @@ Failures part-way, whatever the timing:
 - A failed save leaves an overlap, never a lost pixel.
 - Undo puts back exactly what the stroke changed.
 
-**Scope:** strokes from brush, eraser and SLIC, and their undo. Frontend only.
+**Scope:** strokes from brush, eraser and SLIC, their undo, and the order of card deletes.
+Frontend only.
 
 ## Non-goals
 
@@ -173,8 +174,9 @@ superpixels it touched.
 A stroke goes to the store that was current when it started. From pointer up until the tool hands
 it over, the stroke is open, so the store is busy and a navigation waits for it (section 8). This
 covers a stroke that waits for the class list, and a browser back while the class picker is open:
-the old page stays until the user picks a class or cancels. A stroke that ends after its store
-closed in another way sends nothing, as when a tool unmounts mid-stroke.
+the old page stays until the user picks a class or cancels. A navigation by key during a drag
+doesn't wait, since the stroke isn't open yet: the stroke ends on a closed store and sends
+nothing, as when a tool unmounts mid-stroke, and as today.
 
 When a stroke ends, the store, in one synchronous step:
 
@@ -255,7 +257,8 @@ The store drops `masks` once the cache has caught up with this tab's edits:
 If no reload succeeds, `masks` stays. That only keeps showing this tab's edits, which match the
 server.
 
-A card delete, also the delete that ends a move, goes through the store's request queue:
+Every card delete, also the delete that ends a move, goes through the store's request queue,
+whatever the annotation type:
 
 - The store marks the annotation deleted in `masks` at once, so neither the screen nor the next
   stroke shows it, and no later request trims it.
@@ -308,9 +311,10 @@ catches the late update; the duplicate needs the create key in Follow-ups.
 ### 7. Busy
 
 The store is busy while it isn't idle: a stroke is open or its request queue isn't empty. It
-reports this through the same pending changes as the brush today. The tools stay pending from the end of a stroke until they hand it to
-the store, as today. So the Finish button and the SLIC button wait for both. A stroke in progress
-needs no busy state: the tool captures the pointer, so neither button can be clicked.
+reports this through the same pending changes as the brush today, and the Finish button and the
+SLIC button wait for it. The tools no longer report pending changes of their own: an open stroke
+already covers the time from pointer up to the hand-over. A stroke in progress needs no busy
+state: the tool captures the pointer, so neither button can be clicked.
 
 ### 8. Navigation
 
@@ -330,7 +334,8 @@ nothing, so the cursor doesn't flicker after each stroke.
 ## Rollout
 
 1. The store as a module with unit tests, not used yet.
-2. Brush and SLIC go through the store: strokes, creates, save order, undo, navigation. Closes
+2. Brush and SLIC go through the store: strokes, creates, save order, undo, navigation, card
+   deletes. Closes
    STU-261 and most of STU-370.
 3. The eraser goes through the store. Closes STU-370.
 4. The image view and the annotation cards show the current mask. Remove the old save and undo
