@@ -4,7 +4,7 @@
 
 **Goal:** Brush, eraser and SLIC strokes go through one mask edit store per sample, so no stroke, reload or failed save can lose pixels.
 
-**Architecture:** Pure functions apply a stroke to the current masks and order the resulting changes. A plain-TypeScript store (svelte/store `writable`s, no runes) owns the edited masks, sends one request at a time, adds the undo entry, handles failures and drops its masks once the query cache has caught up. The sample details panel makes one store per sample and shares it by context; a navigation waits in `onNavigate` until the store's request queue is empty, so the next sample's store never overlaps with it. Tools hand the store only the stroke; the image view and the annotation cards show the current masks.
+**Architecture:** Pure functions apply a stroke to the current masks and order the resulting changes. A plain-TypeScript store (svelte/store `writable`s, no runes) owns the edited masks, sends one request at a time, adds the undo entry, handles failures and drops its masks once the query cache has caught up. The sample details panel makes one store per sample query and shares it by context; the store reads that query's cache directly, as its only input from the server. A navigation waits in `onNavigate` until the store is idle (no open stroke, empty request queue), so the next sample's store never overlaps with it. Card deletes go through the store's request queue. Tools hand the store only the stroke; the image view and the annotation cards show the current masks.
 
 **Tech Stack:** SvelteKit, Svelte 5, TypeScript, svelte/store, TanStack Query, vitest.
 
@@ -22,9 +22,9 @@ Twelve stacked PRs. Each branch is based on the one above it. The sizes count ad
 | 4 | `michal-stu-376-4-mask-edit-store` | 4.1 | Store: strokes on existing annotations | ~200 |
 | 5 | `michal-stu-376-5-mask-edit-creates` | 5.1 | Store: creates and joins | ~110 |
 | 6 | `michal-stu-376-6-mask-edit-undo` | 6.1 | Undo and redo | ~150 |
-| 7 | `michal-stu-376-7-mask-edit-recovery` | 7.1–7.2 | First load, back to the cache, errors, forget | ~140 |
+| 7 | `michal-stu-376-7-mask-edit-recovery` | 7.1–7.2 | First load, back to the cache, errors, card deletes | ~140 |
 | 8 | `michal-stu-376-8-mask-edit-adapters` | 8.1–8.2 | Server API hook, query cache adapter | ~160 |
-| 9 | `michal-stu-376-9-mask-edit-store-panel` | 9.1–9.3 | Context, panel wiring, navigation guard, forget on delete and move, busy | ~190 |
+| 9 | `michal-stu-376-9-mask-edit-store-panel` | 9.1–9.3 | Context, panel wiring, navigation guard, card deletes through the store, busy | ~190 |
 | 10 | `michal-stu-376-10-brush-slic-store` | 10.1–10.4 | Brush and SLIC go through the store; old brush paths removed | ~220 |
 | 11 | `michal-stu-376-11-eraser-store` | 11.1 | Eraser goes through the store; old eraser path removed; changelog | ~80 |
 | 12 | `michal-stu-376-12-mask-edits-view` | 12.1 | The image view and the cards show the current masks | ~120 |
@@ -55,11 +55,12 @@ The spec's rollout puts all removals in step 4. This plan removes each old path 
 ## Review Focus
 
 1. **A stroke on an annotation the store just created, before the reload.** The create returned, the selection moved to the real ID, but the cache doesn't have it yet. Expected: brush and eraser start from the store's mask; the eraser doesn't show `No segmentation mask to erase`. Pinned in Tasks 10.2 and 11.1.
-2. **A navigation right after a stroke, and a quick return.** Expected: the next page shows once the request queue is empty, also for browser back and a `goto` with `invalidateAll`; a stroke during the wait is saved before the page changes. The panel then makes a new store, which reloads the sample before it accepts a stroke. The same holds for a switch between the image view and the annotation details page, whose queries differ. Pinned in Tasks 7.1, 9.1 and 9.2.
+2. **A navigation right after a stroke, and a quick return.** Expected: the next page shows once the store is idle, also for browser back and a `goto` with `invalidateAll`; a stroke during the wait is saved before the page changes. The panel then makes a new store, which reloads the sample before it accepts a stroke. The same holds for a switch between the image view and the annotation details page, and between two annotations of one image on that page: each has its own query, so each gets its own store. Pinned in Tasks 7.1, 9.1 and 9.2.
 3. **A brush stroke that covers all pixels of another annotation.** Expected: that annotation is saved with an empty mask; its stored bounding box stays, as today, since the server ignores a `null` box; it is not deleted. Pinned in Task 2.1.
 4. **Hidden annotations and non-mask annotations under a stroke.** Expected: a hidden mask is trimmed as today (trimming reads the cache, not the visible list); boxes, polygons and classifications are never touched. Pinned in Tasks 2.1 and 5.1.
 5. **Two quick strokes without a selection in different classes.** Expected: two creates; only a stroke in the same class and source joins a pending create. Pinned in Task 5.1.
-6. **A stroke that ends after a navigation.** The class list is loading or the class picker is open when the user navigates. Expected: the stroke goes to the store of pointer down, which is closed, so nothing is sent; the next sample's store never gets it. Pinned in Tasks 7.1 and 10.2.
+6. **A navigation while a stroke waits for its class.** The class list is loading or the class picker is open when the user navigates. Expected: the stroke is open, so the navigation waits; the stroke reaches the store of pointer down and is saved before the page changes, or the user cancels the picker. The next sample's store never gets it. Pinned in Tasks 4.1, 9.2 and 10.2.
+7. **A card delete while strokes save.** Expected: the annotation hides at once, later strokes don't trim it, and the delete goes out after the requests queued before it, so no request fails and no stroke is dropped. Pinned in Tasks 7.2 and 9.3.
 
 ---
 
@@ -87,13 +88,16 @@ export interface MaskEditApi {
     update(annotationId: string, mask: EncodedMask, options: EditRequestOptions): Promise<void>;
     remove(annotationId: string, annotationType: string, options: EditRequestOptions): Promise<void>;
 }
+/** The store's only input from the server: one query of the sample's annotations. */
 export interface AnnotationsCache {
+    /** The query's annotations in the cache now; empty while it has no data. Read on each use, never kept. */
+    annotations(): AnnotationView[];
     /** Reloads the sample's annotations. Cancels a load in flight, also a first one without data,
      *  and works when no component observes the query. */
     reload(): void;
     /** True while a load of the sample's query is in flight. */
     isLoading(): boolean;
-    /** Calls `listener` after each successful load. Returns the unsubscribe function. */
+    /** Calls `listener` after each successful load; `annotations()` returns its data by then. Returns the unsubscribe function. */
     onLoaded(listener: () => void): () => void;
 }
 ```
@@ -283,17 +287,18 @@ export type StrokeOutcome =
     | { kind: 'none' } | { kind: 'invalid' } | { kind: 'refused' };
 export interface MaskEditStore {
     edits: Readable<MaskEdits>;
+    /** True while a stroke is open or a request is queued or in flight. */
     isBusy: Readable<boolean>;
-    /** Resolves once the request queue is empty, also of requests queued while it waits; at once when it is. */
+    /** Resolves once the store is idle: no open stroke and an empty request queue, also counting
+     *  strokes and requests added while it waits; at once when it is idle. */
     whenIdle(): Promise<void>;
-    /** The panel calls it with the sample's annotations from the query cache whenever they change. */
-    setCachedAnnotations(annotations: AnnotationView[]): void;
-    /** The pixel mask in `edits`, else the cached mask decoded; null when deleted or absent. */
+    /** The pixel mask in `edits`, else the cached mask from `cache.annotations()` decoded; null when deleted or absent. */
     currentMask(annotationId: string): PixelMask | null;
     /** Called by a tool at pointer down. */
     beginStroke(): StrokeStart;
+    /** Keeps the store busy until `handOver` settles: the time from pointer up until the tool calls `stroke`. Returns `handOver`. */
+    holdOpenStroke<T>(handOver: Promise<T>): Promise<T>;
     stroke(input: StrokeInput): StrokeOutcome;
-    forget(annotationId: string): void;
     /** Stops listening to the cache and refuses strokes and undo. Queued requests still go out. */
     destroy(): void;
 }
@@ -306,7 +311,7 @@ export function createMaskEditStore(params: {
 }): MaskEditStore;
 ```
 
-Test helpers (`maskEditStore/tests/helpers.ts`; a `tests/` folder, as in `StudioSamplingWizard/tests/setupTests.ts`, so the size guardrail skips them): `SIZE = { width: 4, height: 1 }`; `m(bits)`; `segmentation(id, bits, labelName = 'cat')` builds an `AnnotationView` with the RLE; `createFakeApi()` records each call as `{ kind, id, bits, options, resolve, reject }` (bits decoded from the RLE) and has `respond()` / `fail(error)` for the oldest open call; `createFakeCache()` counts `reloads`, has `emitLoaded()` and a settable `loading` for `isLoading()`; `createTestStore(cached = [])` wires them, calls `setCachedAnnotations(cached)` and emits the first load, so the store accepts strokes (Task 7.1); `brush(targetId, bits)`, `eraser(...)`, `slic(...)` build a `StrokeInput` with a fresh `beginStroke()` (no locks, `trimsOthers: true`); `flush()` awaits pending promises.
+Test helpers (`maskEditStore/tests/helpers.ts`; a `tests/` folder, as in `StudioSamplingWizard/tests/setupTests.ts`, so the size guardrail skips them): `SIZE = { width: 4, height: 1 }`; `m(bits)`; `segmentation(id, bits, labelName = 'cat')` builds an `AnnotationView` with the RLE; `createFakeApi()` records each call as `{ kind, id, bits, options, resolve, reject }` (bits decoded from the RLE) and has `respond()` / `fail(error)` for the oldest open call; `createFakeCache()` counts `reloads`, has `emitLoaded()`, a settable `annotations` list for `annotations()` and a settable `loading` for `isLoading()`; `createTestStore(cached = [])` wires them, sets `cache.annotations = cached` and emits the first load, so the store accepts strokes (Task 7.1); `brush(targetId, bits)`, `eraser(...)`, `slic(...)` build a `StrokeInput` with a fresh `beginStroke()` (no locks, `trimsOthers: true`); `flush()` awaits pending promises.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -325,7 +330,7 @@ it('sends the target before the trimmed annotations', async () => {
     expect(api.calls[1]).toMatchObject({ kind: 'update', id: 'b', bits: '0001' });
 });
 it('builds the second of two quick strokes on the first, despite a late reload', async () => {
-    // stroke '0100' on a '1000'; setCachedAnnotations with the old list and cache.emitLoaded();
+    // stroke '0100' on a '1000'; cache.annotations stays the old list, cache.emitLoaded();
     // stroke '0010' → the second update sends '1110'
 });
 it('keeps the current mask when a reload that started before a save lands after it', ...);
@@ -336,10 +341,12 @@ it('never trims a box or polygon annotation', ...); // cached box with segmentat
 it('trims a mask that is hidden in the view', ...); // hiding is a view concern: any cached mask is trimmed
 it('is busy while a request is queued or in flight', ...);
 it('resolves whenIdle once the queue is empty', ...);
+it('is busy while a stroke is held open, and whenIdle waits for it and its requests', ...); // holdOpenStroke(deferred); resolve → stroke → respond → idle
+it('ends the hold also when the hand-over rejects', ...);
 ```
 
 - [ ] **Step 2: Run them to see them fail** — `npx vitest run src/lib/services/maskEditStore/createMaskEditStore.test.ts`.
-- [ ] **Step 3: Implement `createMaskEditStore`** for strokes with a target. `stroke` is synchronous: build `masks` for `applyStroke` from `currentMask` of every cached annotation of type `segmentation_mask` plus every `edits` entry not in the cache, minus deleted ones; write the results into `edits`; encode each changed mask once; push one request per change in `orderMaskChanges` order. Memoize decoded cached masks in a `WeakMap` keyed by the RLE array. On `invalid`, `toast.error('Invalid segmentation mask')`. Every request passes `{ fromHistory: true }` (see Global Constraints). The store keeps its own `createAnnotationIdMap()` for placeholders and resolves every ID, when a request is sent and in undo, as `annotationIds.resolve(ownIds.resolve(id))`, so it also follows IDs that other undo entries changed, such as the undo of a card delete.
+- [ ] **Step 3: Implement `createMaskEditStore`** for strokes with a target. `stroke` is synchronous: build `masks` for `applyStroke` from `currentMask` of every annotation in `cache.annotations()` of type `segmentation_mask` plus every `edits` entry not in the cache, minus deleted ones; write the results into `edits`; encode each changed mask once; push one request per change in `orderMaskChanges` order. Memoize decoded cached masks in a `WeakMap` keyed by the RLE array. Never keep a copy of `cache.annotations()`: read it on each use, so the store can't see a load's event before its data. `holdOpenStroke` counts open hand-overs; `isBusy` and `whenIdle` are true or wait while the count is above zero or the queue isn't empty, and the count drops when the promise settles either way. On `invalid`, `toast.error('Invalid segmentation mask')`. Every request passes `{ fromHistory: true }` (see Global Constraints). The store keeps its own `createAnnotationIdMap()` for placeholders and resolves every ID, when a request is sent and in undo, as `annotationIds.resolve(ownIds.resolve(id))`, so it also follows IDs that other undo entries changed, such as the undo of a card delete.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: apply mask strokes in the mask edit store`
 
@@ -428,7 +435,7 @@ it('resolves the undo callback when its requests finish', ...);
 ```
 
 - [ ] **Step 2: Run them to see them fail** — `npx vitest run src/lib/services/maskEditStore/createMaskEditStore.undo.test.ts`.
-- [ ] **Step 3: Implement** — `stroke` calls `invalidateRedo()` and adds the entry. The entry holds, for each changed annotation, its encoded mask before the stroke (`null` if created) and its `AnnotationOrigin` (`existing` with the cached `AnnotationView`, or the `new` origin). Undo and redo go through one internal `restore(changes)`. It compares each target mask with `currentMask(id)` (the edits, else the cached annotations from `setCachedAnnotations`), updates `edits` at once, and queues requests in `orderMaskChanges` order. The kind of each request is fixed when it is queued, from `currentMask(id)` at that moment: target `null` → delete; no current mask and this entry's stroke deleted the annotation (an erase) → `api.create(origin, ...)`; else `api.update`, which fails when the annotation is gone. A later stroke never changes a queued request. Only the ID is resolved when the request is sent: requests go out in order, so a create still queued or in flight has returned by then and a delete behind it takes its real ID. If that create fails, the failure drops the delete with the other pending requests (Task 7.2). A rejected request takes the failure path (Task 7.2), whatever the error: no re-create. Requests remember whether an undo or redo sent them. The callback returns a promise of its requests.
+- [ ] **Step 3: Implement** — `stroke` calls `invalidateRedo()` and adds the entry. The entry holds, for each changed annotation, its encoded mask before the stroke (`null` if created) and its `AnnotationOrigin` (`existing` with the cached `AnnotationView`, or the `new` origin). Undo and redo go through one internal `restore(changes)`. It compares each target mask with `currentMask(id)` (the edits, else `cache.annotations()`), updates `edits` at once, and queues requests in `orderMaskChanges` order. The kind of each request is fixed when it is queued, from `currentMask(id)` at that moment: target `null` → delete; no current mask and this entry's stroke deleted the annotation (an erase) → `api.create(origin, ...)`; else `api.update`, which fails when the annotation is gone. A later stroke never changes a queued request. Only the ID is resolved when the request is sent: requests go out in order, so a create still queued or in flight has returned by then and a delete behind it takes its real ID. If that create fails, the failure drops the delete with the other pending requests (Task 7.2). A rejected request takes the failure path (Task 7.2), whatever the error: no re-create. Requests remember whether an undo or redo sent them. The callback returns a promise of its requests.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: undo mask strokes through the mask edit store`
 
@@ -449,6 +456,7 @@ it('reloads when it is created and refuses strokes until that load succeeds', ..
 it('keeps refusing strokes when the first load fails, and reloads on a refused stroke', ...); // no reload while one is in flight
 it('reloads once when the request queue becomes empty', ...);          // cache.reloads === 1 after the first load
 it('drops edits after the first successful load once the queue is empty', ...); // emitLoaded → edits empty
+it('shows the loaded masks in the step that drops edits', ...); // cache.annotations = saved list; emitLoaded → currentMask is the saved mask, never the old one
 it('also drops them after a load that another caller started', ...);    // same event, the fake cannot tell callers apart
 it('keeps edits when no load succeeds', ...);
 it('keeps edits when a stroke is queued before the load, and reloads again', ...);
@@ -457,18 +465,25 @@ it('refuses strokes after destroy and still sends what is queued', ...);
 ```
 
 - [ ] **Step 2: Run them to see them fail.**
-- [ ] **Step 3: Implement** — On creation: set `loaded = false` and call `cache.reload()`; it cancels the loads that started earlier, so the first `onLoaded` after it has data from after the last store's saves. No wait for an earlier store: the navigation waited until it was idle (Task 9.2). `destroy` sets `destroyed`, which refuses strokes and undo. Until the first `onLoaded`, `stroke` returns `refused` and undo rejects (spec §1). A refused stroke calls `cache.reload()` unless `cache.isLoading()`, so a failed load doesn't block strokes for good; Task 7.2 reuses this after a failure. `onEmpty`: set `awaitingLoad`, call `cache.reload()`. A new stroke or undo clears `awaitingLoad`. In the `onLoaded` listener: set `loaded`; if `awaitingLoad` and the queue is empty, clear `edits`. Correctness relies on `reload` cancelling earlier fetches (Task 8.2), so the first load reported after creation started after it.
+- [ ] **Step 3: Implement** — On creation: set `loaded = false` and call `cache.reload()`; it cancels the loads that started earlier, so the first `onLoaded` after it has data from after the last store's saves. No wait for an earlier store: the navigation waited until it was idle (Task 9.2). `destroy` sets `destroyed`, which refuses strokes and undo. Until the first `onLoaded`, `stroke` returns `refused` and undo rejects (spec §1). A refused stroke calls `cache.reload()` unless `cache.isLoading()`, so a failed load doesn't block strokes for good; Task 7.2 reuses this after a failure. `onEmpty`: set `awaitingLoad`, call `cache.reload()`. A new stroke or undo clears `awaitingLoad`. In the `onLoaded` listener: set `loaded`; if `awaitingLoad` and the queue is empty, clear `edits`. `cache.annotations()` already returns the load's data then, so `currentMask` moves from the edits to the loaded masks in one step. Correctness relies on `reload` cancelling earlier fetches (Task 8.2), so the first load reported after creation started after it.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: load first and drop mask edits once the cache has caught up`
 
-### Task 7.2: Errors and forget
+### Task 7.2: Errors and card deletes
 
 **Files:**
 - Modify: `.../maskEditStore/createMaskEditStore.ts`, `lightly_studio_view/src/lib/hooks/useReversibleActions.ts`
 - Test: `.../maskEditStore/createMaskEditStore.errors.test.ts`, `lightly_studio_view/src/lib/hooks/useReversibleActions.test.ts`
 
 **Interfaces:**
-- Produces: `removeReversibleActions(ids: string[]): void` in `useReversibleActions` (removes from the undo and the redo stack).
+- Produces: `removeReversibleActions(ids: string[]): void` in `useReversibleActions` (removes from the undo and the redo stack), and on the store:
+
+```ts
+/** A card delete: marks the annotation deleted at once and queues `send` behind the requests
+ *  already queued. Resolves or rejects with `send`; a rejection takes the failure path without
+ *  the store's toast. Rejects at once when the store is destroyed. */
+queueDelete(annotationId: string, send: () => Promise<void>): Promise<void>;
+```
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -488,14 +503,15 @@ it('refuses strokes and undo between a failure and its reload', ...); // stroke 
 it('reloads on a refused stroke after the recovery reload failed', ...);
 it('takes the failure path when an update finds no annotation, from a stroke or an undo, without a re-create', ...); // the server answers 400
 it('shows the message of AnnotationClassNotAvailableError and never sends the trims', ...);
-it('fails a queued update on an annotation that a card delete made it forget', ...); // forget('b'); api rejects on b → failure path
-it('neither trims nor updates a forgotten annotation in a stroke before the reload', ...); // forget('b'); brush over b → no request for b; currentMask('b') null
-it('reloads after forget, so a load from before the delete keeps the entry', ...); // queue empty; forget('b') → cache.reloads + 1
+it('sends a card delete after the requests queued before it', ...); // stroke trims b; queueDelete('b') → update b, then send
+it('neither trims nor updates an annotation with a queued card delete', ...); // queueDelete('b'); brush over b → no request for b; currentMask('b') null
+it('takes the failure path without its toast when a card delete fails', ...); // the queueDelete promise rejects; later requests dropped; reload
+it('keeps the deleted mark until the cache has caught up', ...); // a load that lands while the delete is queued keeps it
 it('resolves whenIdle after a failure', ...); // navigation never waits on a failure
 ```
 
 - [ ] **Step 2: Run them to see them fail.**
-- [ ] **Step 3: Implement** — `onFailure`: `dropPending()`; reject the promises of dropped and failed undo requests; `removeReversibleActions` for the entries of strokes with a dropped request, except the failed request's stroke; clear pending creates; set `failed`; `cache.reload()`; toast unless an undo or redo sent the failed request. `failed` blocks `stroke` (`refused`) and undo (reject) until the next load, which then drops `edits` (same path as Task 7.1). `forget(id)` sets the edit to `{ kind: 'deleted', origin }` and queues nothing, so neither the view nor trimming falls back to the cached mask before the delete's refetch. When the queue is empty it takes the `onEmpty` path: set `awaitingLoad` and call `cache.reload()`, which cancels a load that started before the delete, so no stale response drops the entry.
+- [ ] **Step 3: Implement** — `onFailure`: `dropPending()`; reject the promises of dropped and failed undo requests; `removeReversibleActions` for the entries of strokes with a dropped request, except the failed request's stroke; clear pending creates; set `failed`; `cache.reload()`; toast unless an undo or redo sent the failed request. `failed` blocks `stroke` (`refused`) and undo (reject) until the next load, which then drops `edits` (same path as Task 7.1). `queueDelete(id, send)` sets the edit to `{ kind: 'deleted', origin }`, clears `awaitingLoad` like a stroke, and pushes a request that calls `send` and is marked as a card delete (no store toast on failure, like undo requests). It adds no undo entry: the card adds its own. The usual `onEmpty` reload then drops the mark once the cache has caught up, as for strokes.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: keep undo usable after a failed mask save`
 
@@ -549,11 +565,13 @@ it('sends every request to the collection of its scope, also when the route chan
 - Test: `.../maskEditStore/createQueryAnnotationsCache.test.ts` (real `QueryClient`)
 
 **Interfaces:**
-- Produces: `createQueryAnnotationsCache<TQueryFnData, TError, TQueryKey extends QueryKey>(queryClient: QueryClient, query: Pick<FetchQueryOptions<TQueryFnData, TError, TQueryFnData, TQueryKey>, 'queryKey' | 'queryFn'>): AnnotationsCache`, with the generated options of the sample's query, such as `readImageOptions(...)`. Keep the generics: a plain `FetchQueryOptions` rejects the typed key of the generated options (TS2322).
+- Produces: `createQueryAnnotationsCache<TQueryFnData, TError, TQueryKey extends QueryKey>(queryClient: QueryClient, query: Pick<FetchQueryOptions<TQueryFnData, TError, TQueryFnData, TQueryKey>, 'queryKey' | 'queryFn'>, selectAnnotations: (data: TQueryFnData) => AnnotationView[]): AnnotationsCache`, with the generated options of the sample's query, such as `readImageOptions(...)`, and how to read the annotations from its data. Keep the generics: a plain `FetchQueryOptions` rejects the typed key of the generated options (TS2322).
 
 - [ ] **Step 1: Write the failing tests**
 
 ```ts
+it('reads the annotations of its query from the cache', ...); // setQueryData → annotations() returns them; [] without data
+it('has the loaded data when it reports a load', ...); // listener reads annotations() → the new list
 it('reloads a query that no component observes', ...);  // reload → queryFn called again
 it('cancels a load in flight, so only the newer one reports', ...); // slow fetch with data, reload, resolve both → listener called once, data from the reload
 it('cancels also a first load without data', ...);
@@ -563,7 +581,7 @@ it('accepts the options of the three sample queries', ...); // readImageOptions,
 ```
 
 - [ ] **Step 2: Run them to see them fail.**
-- [ ] **Step 3: Implement** — `reload`: `await queryClient.cancelQueries({ queryKey, exact: true })`, then `queryClient.fetchQuery({ ...query, staleTime: 0 })`, ignoring its rejection. `cancelQueries` cancels whether or not the query has data (`refetchQueries` only does when it has data). `isLoading`: `queryClient.isFetching({ queryKey, exact: true }) > 0`. `onLoaded`: `queryClient.getQueryCache().subscribe` for `updated` events with `action.type === 'success'` and not `manual`, on `hashKey(queryKey)`.
+- [ ] **Step 3: Implement** — `reload`: `await queryClient.cancelQueries({ queryKey, exact: true })`, then `queryClient.fetchQuery({ ...query, staleTime: 0 })`, ignoring its rejection. `cancelQueries` cancels whether or not the query has data (`refetchQueries` only does when it has data). `annotations`: `selectAnnotations` of `queryClient.getQueryData(queryKey)`, else `[]`. `isLoading`: `queryClient.isFetching({ queryKey, exact: true }) > 0`. `onLoaded`: `queryClient.getQueryCache().subscribe` for `updated` events with `action.type === 'success'` and not `manual`, on `hashKey(queryKey)`.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: connect the mask edit store to the query cache`
 
@@ -579,21 +597,21 @@ it('accepts the options of the three sample queries', ...); // readImageOptions,
 - Test: `lightly_studio_view/src/lib/components/SampleDetails/SampleDetailsPanel.test.ts`
 
 **Interfaces:**
-- Produces: `setMaskEditStoreContext(current: Readable<MaskEditStore>): void`; `useMaskEditStore(): Readable<MaskEditStore> | undefined` (undefined outside a panel). New panel prop `annotationsCache: AnnotationsCache`; each caller builds it in a `$derived` with `createQueryAnnotationsCache(queryClient, <its query options>)`, so the panel needs no query type.
+- Produces: `setMaskEditStoreContext(current: Readable<MaskEditStore>): void`; `useMaskEditStore(): Readable<MaskEditStore> | undefined` (undefined outside a panel). New panel prop `annotationsCache: AnnotationsCache`; each caller builds it in a `$derived` with `createQueryAnnotationsCache(queryClient, <its query options>, <select>)` that depends only on the query's ID, so the panel needs no query type and gets a new cache exactly when the query changes.
 
 - [ ] **Step 1: Write the failing tests**
 
 ```ts
 it('shares the store of the shown sample by context', ...);
-it('makes a new store when the sample changes and destroys the old one', ...);
-it('keeps the store when the sample\'s annotations reload', ...); // new sample object, same sample_id → same store
-it('hands the shown sample\'s annotations to its store whenever they change', ...);
+it('makes a new store when the cache changes and destroys the old one', ...);
+it('makes a new store for another annotation of the same image on the annotation details page', ...); // new annotationsCache, same parent sample
+it('keeps the store when the sample\'s annotations reload', ...); // new sample object, same cache → same store
 it('binds each store to the collection and dataset of its sample', ...);
 it('selects the created annotation when its create returns', ...); // annotationId, lastCreatedAnnotationId, annotationType 'segmentation_mask', annotationLabel
 ```
 
 - [ ] **Step 2: Run them to see them fail** — `npx vitest run src/lib/components/SampleDetails/SampleDetailsPanel.test.ts`.
-- [ ] **Step 3: Implement** — the panel calls `useMaskEditApi` at init and keeps the store in a `writable`. An `$effect` that tracks only `sampleId` destroys the old store and creates one for `{ size: sample, parentSampleId: sample.sample_id, api: forScope({ collectionId, datasetId }), cache: annotationsCache }`. Read these inputs inside `untrack`: the effect must not re-run when a reload gives a new `sample` object, or it would replace a store whose requests are still in flight. The old store is idle by then: the navigation waited for it (Task 9.2). `onDestroy` destroys the last store. Another `$effect` calls `setCachedAnnotations(sample.annotations ?? [])` on the store. `onCreated` does what `createNewMask` does today, including `refetchRootCollection` when the sample had no annotations. Caller queries: `readImageOptions({ path: { sample_id } })`, `getFrameByIdOptions({ path: { sample_id } })`, and in `AnnotationDetails` `getAnnotationWithPayloadOptions({ path: { sample_id: annotation.sample_id } })`. In the image container: `$effect(() => handlePendingChange({ operation: 'mask-edits', isPending: $isBusy }))` with the store's `isBusy`, so the Finish and SLIC buttons wait.
+- [ ] **Step 3: Implement** — the panel calls `useMaskEditApi` at init and keeps the store in a `writable`. An `$effect` that tracks only `annotationsCache` destroys the old store and creates one for `{ size: sample, parentSampleId: sample.sample_id, api: forScope({ collectionId, datasetId }), cache: annotationsCache }`. Read the other inputs inside `untrack`: the effect must not re-run when a reload gives a new `sample` object, or it would replace a store whose requests are still in flight. The store reads the annotations from the cache itself; the panel never hands them over. The old store is idle by then: the navigation waited for it (Task 9.2). `onDestroy` destroys the last store. `onCreated` does what `createNewMask` does today, including `refetchRootCollection` when the sample had no annotations. Caller queries, each with the select that gives the annotations the caller passes in `sample` today: `readImageOptions({ path: { sample_id } })`, `getFrameByIdOptions({ path: { sample_id } })`, and in `AnnotationDetails` `getAnnotationWithPayloadOptions({ path: { sample_id: annotation.sample_id } })`, whose select returns `[annotation]`. In the image container: `$effect(() => handlePendingChange({ operation: 'mask-edits', isPending: $isBusy }))` with the store's `isBusy`, so the Finish and SLIC buttons wait.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: share the mask edit store from the sample details panel`
 
@@ -614,6 +632,7 @@ it('selects the created annotation when its create returns', ...); // annotation
 it('returns nothing to wait for when the store is not busy', ...);
 it('returns a promise that resolves once the store is idle', ...);
 it('waits also for a stroke made during the wait', ...);                 // whenIdle covers requests queued while it waits
+it('waits for a stroke that waits for its class', ...);                  // isBusy from holdOpenStroke alone
 it('resolves after a failed request', ...);                              // whenIdle resolves on failure (Task 7.2)
 it('shows the busy cursor only while a navigation waits longer than 150 ms', ...); // fake timers; removed when it resolves
 ```
@@ -623,7 +642,7 @@ it('shows the busy cursor only while a navigation waits longer than 150 ms', ...
 - [ ] **Step 4: Run the tests to see them pass.** Then check by hand, with a slow save (throttle the network): browser back, the stepping arrows with `invalidateAll`, and two quick steps during one save, which must end on the second sample.
 - [ ] **Step 5: Commit** — `fix: wait for mask saves before leaving a sample`
 
-### Task 9.3: Forget on delete and move
+### Task 9.3: Card deletes through the store
 
 **Files:**
 - Modify: `lightly_studio_view/src/lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte.ts`, `components/SampleDetails/AnnotationCard/useMoveAnnotationByCopy.svelte.ts`, `components/AnnotationDetails/AnnotationDetailsPanel/AnnotationDetailsPanel.svelte`
@@ -632,16 +651,16 @@ it('shows the busy cursor only while a navigation waits longer than 150 ms', ...
 - [ ] **Step 1: Write the failing tests**
 
 ```ts
-it('makes the mask edit store forget a deleted annotation', ...);
-it('makes the mask edit store forget the original of a move', ...); // only when the original was deleted
-it('works without a mask edit store', ...); // point cloud workspace
-it('makes the store of the sample it deleted from forget, also after a navigation during the request', ...);
+it('sends a card delete through the mask edit store', ...); // queueDelete with the hook's own deleteAnnotation call; undo entry and toast as today
+it('sends the delete of a move through the store, after the copy is created', ...);
+it('deletes directly without a mask edit store', ...); // point cloud workspace
+it('shows only its own toast when the delete fails', ...);
 ```
 
 - [ ] **Step 2: Run them to see them fail.**
-- [ ] **Step 3: Implement** — read `useMaskEditStore()` at init; take `get(store)` from the context before the request is sent, and call `forget(id)` on that store after the delete succeeds. Class changes stay untouched.
+- [ ] **Step 3: Implement** — read `useMaskEditStore()` at init. When there is a store, wrap the existing `deleteAnnotation(...)` call in `get(store).queueDelete(id, () => deleteAnnotation(...))`; else call it directly. The rest of each flow (undo entry, toasts, refetch, navigation after a delete on the annotation details page) stays as it is. A move creates its copy outside the store, from the card's annotation, which shows the current mask after PR 12. Class changes stay untouched.
 - [ ] **Step 4: Run the tests to see them pass.**
-- [ ] **Step 5: Commit** — `feat: forget deleted and moved annotations in the mask edit store`
+- [ ] **Step 5: Commit** — `fix: send card deletes through the mask edit store`
 
 ---
 
@@ -701,10 +720,11 @@ it('asks for a class when there is no sticky class, and stops on cancel', ...);
 it('stops before the store when the annotation source guard blocks', ...);
 it('shows "Could not load annotation classes. Please try again." when the list fails to load', ...);
 it('reads the current mask of a created annotation that is not in the cache yet', ...); // Review Focus 1
-it('hands a stroke whose class resolves after a sample change to the store of pointer down', ...); // Review Focus 6: destroyed → refused, the new store gets nothing
+it('holds the store open while the class list loads or the picker is open', ...); // Review Focus 6: holdOpenStroke around the hand-over
+it('hands a stroke to the store of pointer down, also after the sample changed', ...); // a destroyed store refuses it; the new store gets nothing
 ```
 
-- [ ] **Step 2–4:** fail, implement (class steps as `resolveLabels` today, without the class-exists check, which moved into the create request), pass.
+- [ ] **Step 2–4:** fail, implement (class steps as `resolveLabels` today, without the class-exists check, which moved into the create request), pass. `commit` runs its async part inside `handle.store.holdOpenStroke(...)`, so a navigation waits until the stroke reaches the store or the user cancels.
 - [ ] **Step 5: Commit** — `feat: hand mask strokes to the mask edit store`
 
 ### Task 10.3: Brush
@@ -723,7 +743,7 @@ it('keeps a stroke without a selection when a create selects its annotation mid-
 it('sends nothing when it unmounts mid-stroke', ...);
 ```
 
-- [ ] **Step 2–4:** fail, implement, pass. Remove the `baseMask` decode, `updateAnnotation`, `brushApi`, `useAnnotation` and `useDeleteAnnotation` from the component; keep the selection sync, locks check at pointer down, cursor and analytics. The selection sync doesn't cancel a stroke that started without a selection when the selection moves to `lastCreatedAnnotationId`; that stroke still hands `targetId: null`. Pending: start at pointer up, end when `commit` settles.
+- [ ] **Step 2–4:** fail, implement, pass. Remove the `baseMask` decode, `updateAnnotation`, `brushApi`, `useAnnotation` and `useDeleteAnnotation` from the component; keep the selection sync with its #3899 check that a reload doesn't cancel a stroke on the selected annotation, the locks check at pointer down, the cursor and analytics. The selection sync doesn't cancel a stroke that started without a selection when the selection moves to `lastCreatedAnnotationId`; that stroke still hands `targetId: null`. Pending: start at pointer up, end when `commit` settles.
 - [ ] **Step 5: Commit** — `fix: save brush strokes through the mask edit store`
 
 ### Task 10.4: SLIC, and removal of the old brush path
@@ -786,7 +806,7 @@ it('sends nothing when it unmounts mid-stroke', ...);
 **Files:**
 - Create: `lightly_studio_view/src/lib/components/SampleDetails/applyMaskEdits/applyMaskEdits.ts`, `SampleDetails/PendingMasks/PendingMasks.svelte`
 - Modify: `SampleDetailsPanel.svelte`, `SampleDetailsImageContainer.svelte`
-- Test: `.../applyMaskEdits/applyMaskEdits.test.ts`, `SampleDetails/PendingMasks/PendingMasks.test.ts`, `SampleDetails/SampleDetailsPanel.test.ts`
+- Test: `.../applyMaskEdits/applyMaskEdits.test.ts`, `SampleDetails/PendingMasks/PendingMasks.test.ts`, `SampleDetails/SampleDetailsPanel.test.ts`, `SampleDetailsImageContainer/SampleDetailsImageContainer.helpers.test.ts`
 
 **Interfaces:**
 - Produces:
@@ -806,6 +826,8 @@ it('shows the edited mask and its bounding box instead of the cached one', ...);
 it('hides an annotation the store deleted', ...);
 it('lists an annotation the store created until the cache has it', ...);
 it('returns the same objects when there are no edits', ...); // keeps reuseUnchangedAnnotations working
+// SampleDetailsImageContainer.helpers.test.ts
+it('reuses an edited annotation when the reload returns the same mask', ...); // applyMaskEdits output, then the server's equal annotation → same object, no redraw
 // SampleDetailsPanel.test.ts
 it('hands the edited annotations to the image view and the cards', ...);
 it('moves an annotation with its current mask', ...); // a stroke still queued is in the copy
@@ -814,7 +836,7 @@ it('draws each pending mask in the color of its class', ...);
 it('hides the pending mask being drawn, and all of them when annotations are hidden', ...); // annotationLabelContext.isDrawing + annotationId; $isHidden
 ```
 
-- [ ] **Step 2–4:** fail, implement, pass. The panel applies `applyMaskEdits` to `sample.annotations` once and hands the result to the image container and the side panel, so the image view, the cards and a move read the current masks. The store still gets the cached list in `setCachedAnnotations` (Task 9.1). The container applies `applyEditedPolygons` on top, as today, and lists the pending masks from its list and the store's `edits`. Write the edited mask where `getBoundingBox` and `SampleDetailsAnnotation` read it. `PendingMasks` draws each pending mask with `SampleAnnotationSegmentationRLE` in its class color, as `SampleDetailsAnnotation` picks it; it can't be selected and isn't in the side panel. It follows the rules of the cached masks: it hides the annotation being drawn (`annotationLabelContext.isDrawing` and `annotationId`, as the container's loop does), so a tool's preview isn't drawn on top of it, and it hides all masks while `$isHidden`.
+- [ ] **Step 2–4:** fail, implement, pass. The panel applies `applyMaskEdits` to `sample.annotations` once and hands the result to the image container and the side panel, so the image view, the cards and a move read the current masks. The container applies `applyEditedPolygons` on top, as today, and lists the pending masks from its list and the store's `edits`. Write the edited mask where `getBoundingBox` and `SampleDetailsAnnotation` read it. `PendingMasks` draws each pending mask with `SampleAnnotationSegmentationRLE` in its class color, as `SampleDetailsAnnotation` picks it; it can't be selected and isn't in the side panel. It follows the rules of the cached masks: it hides the annotation being drawn (`annotationLabelContext.isDrawing` and `annotationId`, as the container's loop does), so a tool's preview isn't drawn on top of it, and it hides all masks while `$isHidden`.
 - [ ] **Step 5: Commit** — `fix: show mask strokes before their save`
 
 ---
@@ -827,7 +849,7 @@ it('hides the pending mask being drawn, and all of them when annotations are hid
 | §2 stroke rules, safe order, outcomes | 2.1, 3.1, 4.1, 11.1 |
 | §3 creates and joins | 5.1, 8.1, 9.1 |
 | §4 undo and redo | 6.1 |
-| §5 back to the cache, forget | 7.1, 8.2, 9.3 |
+| §5 back to the cache, card deletes | 7.1, 7.2, 8.2, 9.3 |
 | §6 errors, reload on a refused stroke | 7.1, 7.2, 8.2 |
 | §7 busy | 4.1, 9.1 |
 | §8 navigation | 4.1, 7.1, 7.2, 9.2, 10.2 |

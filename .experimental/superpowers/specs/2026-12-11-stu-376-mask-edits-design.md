@@ -81,8 +81,9 @@ Failures part-way, whatever the timing:
   DuckDB can't do better. The save order below keeps a partial save safe instead.
 - **The shared `isDrawing` flag** (STU-371). #3899 fixed its known triggers; a stroke controller
   can replace it later.
-- **Card actions** (delete, class change, move to another source) keep bypassing the store and
-  don't wait for it. Delete and move only tell the store to forget the annotation (section 5).
+- **Card actions other than delete** (class change, the copy of a move to another source) keep
+  bypassing the store and don't wait for it. Deletes, also the one that ends a move, go through
+  its request queue (section 5).
 - **New redo.** Today only an erase that deletes the annotation can be redone. That stays.
 - **Boxes, polygons and cuboids.**
 - **A change in what the user sees,** apart from the fixed bugs.
@@ -117,8 +118,14 @@ the Follow-ups list a much smaller backend guard for that case.
 
 ### 1. The mask edit store
 
-One mask edit store per sample, created by the sample details panel and shared by context, so
-mounting and unmounting tools doesn't touch it. The rest of this doc calls it the store.
+One mask edit store per sample query, created by the sample details panel and shared by context,
+so mounting and unmounting tools doesn't touch it. The rest of this doc calls it the store. The
+panel makes a new store when the query changes: another sample, or another annotation on the
+annotation details page, whose query is per annotation.
+
+The query is the store's only input from the server. The store reads the _cached masks_ straight
+from the query cache whenever it needs them, and learns about loads from the same query. So when
+a load arrives, the store already sees its data.
 
 The store keeps:
 
@@ -128,16 +135,20 @@ The store keeps:
   request is one server call on one annotation: a create, an update or a delete. A create or an
   update carries the annotation's whole mask as RLE, because the server only overwrites whole masks.
   The store sends one request at a time and removes it when its response arrives.
+- **Open strokes:** strokes that have ended but that the tool hasn't handed over yet, because
+  they wait for the class list or the class picker (section 3).
 
 `masks` outlives the requests: it stays until the cache has caught up (section 5).
+
+The store is **idle** when it has no open stroke and its request queue is empty.
 
 The **current mask** of an annotation is its pixel mask in `masks`, or its _cached mask_ decoded
 if `masks` doesn't have it. Tools, trimming, locks, the image view and the annotation cards all
 read the current mask, never the cache directly; a move copies it. So a stroke shows at once, and
 a stale reload can't bring an old mask back.
 
-A navigation waits until the request queue is empty before it shows the next page (section 8),
-so only one store exists at a time. A new store reloads the sample and refuses strokes until that
+A navigation waits until the store is idle before it shows the next page (section 8), so only one
+store exists at a time, and no ended stroke is left behind. A new store reloads the sample and refuses strokes until that
 reload succeeds. A load that started before this reload doesn't count. So it never builds on a
 cache older than the last store's saves. A closed store refuses strokes and undo, and still sends
 what it has queued.
@@ -159,9 +170,11 @@ stroke itself is never sent: the store turns it into whole masks. The brush and 
 the stroke on an empty canvas instead of on top of the mask. SLIC hands the pixels of the
 superpixels it touched.
 
-A stroke goes to the store that was current when it started. If that store has closed when the
-stroke ends, for example after a browser back while the class picker was open, the stroke sends
-nothing, as when a tool unmounts mid-stroke.
+A stroke goes to the store that was current when it started. From pointer up until the tool hands
+it over, the stroke is open, so the store is busy and a navigation waits for it (section 8). This
+covers a stroke that waits for the class list, and a browser back while the class picker is open:
+the old page stays until the user picks a class or cancels. A stroke that ends after its store
+closed in another way sends nothing, as when a tool unmounts mid-stroke.
 
 When a stroke ends, the store, in one synchronous step:
 
@@ -235,17 +248,25 @@ The store drops `masks` once the cache has caught up with this tab's edits:
 1. When the request queue becomes empty, the store reloads the sample's annotations. This reload
    cancels any reload still in flight, so older data can't land after it.
 2. The first reload that succeeds after that moment drops `masks`, whoever started it: it must
-   have started after the request queue became empty.
+   have started after the request queue became empty. The store reads the cache directly, so the
+   loaded _cached masks_ take over in the same step; no stroke can see the old ones in between.
 3. If a stroke is queued meanwhile, nothing is dropped; start again at 1.
 
 If no reload succeeds, `masks` stays. That only keeps showing this tab's edits, which match the
 server.
 
-Delete and move tell the store to forget the annotation: `masks` marks it deleted until the
-cache has caught up, so neither the screen nor the next stroke shows an annotation they removed
-or replaced. Forget also reloads the sample, which cancels any older reload, so data from before
-the delete can't drop the mark. A queued request on that annotation then fails (section 6).
-A class change keeps the ID and the pixels, so it leaves the store alone.
+A card delete, also the delete that ends a move, goes through the store's request queue:
+
+- The store marks the annotation deleted in `masks` at once, so neither the screen nor the next
+  stroke shows it, and no later request trims it.
+- The delete goes out after the requests queued before it, so none of them finds the
+  annotation gone.
+- The card keeps its undo entry and its toasts. A failed card delete takes section 6's path, but
+  only the card shows a toast.
+
+So this tab never sends a request on an annotation it deleted. A class change keeps the ID and
+the pixels, so it leaves the store alone. The copy of a move is created outside the store, from
+the current mask.
 
 ### 6. Errors
 
@@ -281,12 +302,13 @@ block editing for good. The same holds for the first reload of a new store (sect
 **Limit:** a request can also commit after the browser saw it fail, for example when a proxy times
 out while the server still works. If it commits after the reload, it overwrites the edits made
 since. Likewise, if an undo's create commits but its response is lost, a second undo of that
-entry can leave a second copy. The store can't detect either; the server guard in Follow-ups can.
+entry can leave a second copy. The store can't detect either. The stale-save guard in Follow-ups
+catches the late update; the duplicate needs the create key in Follow-ups.
 
 ### 7. Busy
 
-The store is busy while its request queue isn't empty. It reports this through the same pending
-changes as the brush today. The tools stay pending from the end of a stroke until they hand it to
+The store is busy while it isn't idle: a stroke is open or its request queue isn't empty. It
+reports this through the same pending changes as the brush today. The tools stay pending from the end of a stroke until they hand it to
 the store, as today. So the Finish button and the SLIC button wait for both. A stroke in progress
 needs no busy state: the tool captures the pointer, so neither button can be clicked.
 
@@ -296,14 +318,14 @@ Today navigation doesn't wait for saves: they finish after the user has left the
 user comes back before they finish, the next stroke starts from a mask without them and
 overwrites them.
 
-Now a navigation inside the app waits until the request queue is empty before it shows the next
-page. The panel waits in SvelteKit's `onNavigate`, which SvelteKit awaits before it swaps the page,
+Now a navigation inside the app waits until the store is idle before it shows the next page. The panel waits in SvelteKit's `onNavigate`, which SvelteKit awaits before it swaps the page,
 so no navigation is cancelled and sent again: browser back and navigation options work as usual.
 The old sample stays on screen while it waits; a stroke made then is saved before the page
 changes. If the user navigates again meanwhile, the newest navigation decides the page they end
-on. Closing the tab or going to another site doesn't wait. The user waits only for the requests
-not yet finished: on a local server, about 60 ms after a stroke and 0.4 s after a burst of five. A wait longer than 150 ms shows a busy
-cursor; a shorter one shows nothing, so the cursor doesn't flicker after each stroke.
+on. Closing the tab or going to another site doesn't wait. The user waits only for the open
+strokes and the requests not yet finished: on a local server, about 60 ms after a stroke and
+0.4 s after a burst of five. A wait longer than 150 ms shows a busy cursor; a shorter one shows
+nothing, so the cursor doesn't flicker after each stroke.
 
 ## Rollout
 
@@ -323,8 +345,14 @@ the store, and exact PR boundaries.
   to replace; the server rejects the save if the _stored mask_ differs. A stale save from another
   tab, or from a bug we haven't found, then fails loudly instead of losing pixels. A small backend
   change, with no pixel logic on the server.
+- **A key for creates.** The browser sends a key with each create, and the server returns the
+  existing annotation for a key it has seen. A create whose response was lost then can't leave a
+  second copy.
+- **Fewer requests.** Send all updates of one stroke in one `PUT /annotations`, which applies them
+  in list order, and merge a queued update with the next update of the same annotation. Both
+  shorten the wait on a slow network; merging needs care in the failure path and undo.
 - **A stroke controller** that replaces the shared `isDrawing` flag (STU-371).
-- **Card actions** that wait for the store.
+- **The other card actions** through the store: class change and the copy of a move.
 
 ## Testing
 
@@ -335,6 +363,9 @@ the store, and exact PR boundaries.
   - A reload that started before a save lands after it: the current mask stays.
   - `masks` is dropped after the first successful reload once the request queue is empty, also one
     another caller started. A failed reload, or a stroke queued meanwhile, keeps it.
+  - When `masks` is dropped, the current masks are the loaded ones in the same step.
+  - The panel makes a new store when the query changes, also for another annotation of the same
+    image on the annotation details page, and keeps it when the query only reloads.
   - A new store refuses strokes until its first reload succeeds; a load that started before
     that reload doesn't count.
   - A stroke that ends after its store closed sends nothing.
@@ -366,11 +397,14 @@ the store, and exact PR boundaries.
   - An update on a missing annotation, from a stroke or an undo: the failure path, no re-create.
   - A stroke between a failure and its reload is refused, and starts a reload when the last one
     failed.
-  - A card delete makes the store forget the annotation: a queued update on it then fails, and a
-    stroke before the reload doesn't trim it.
-  - A move right after a stroke copies the mask with that stroke.
-- Navigation waits for the queue, also browser back and a navigation with options; a stroke made
-  during the wait is saved before the page changes.
+  - A failed card delete takes the failure path, with the card's toast only.
+- Card deletes:
+  - The annotation is hidden at once, a later stroke doesn't trim it, and the delete goes out
+    after the requests queued before it, so none of them fails.
+  - A move right after a stroke copies the mask with that stroke, and its delete is queued.
+- Navigation waits until the store is idle, also browser back and a navigation with options; a
+  stroke made during the wait is saved before the page changes, and so is a stroke that waits for
+  its class.
 
 **Tools:** brush, eraser and SLIC hand only the stroke; an unmount mid-stroke sends nothing.
 
