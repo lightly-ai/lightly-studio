@@ -31,7 +31,8 @@ const DEFAULT_SETTINGS: SettingView = {
     key_previous_camera: '[',
     key_next_camera: ']',
     key_point_cloud_select: 'q',
-    key_point_cloud_create_cuboid: 'c'
+    key_point_cloud_create_cuboid: 'c',
+    key_point_cloud_spray_cuboid: 'b'
 };
 
 // Create stores for settings state

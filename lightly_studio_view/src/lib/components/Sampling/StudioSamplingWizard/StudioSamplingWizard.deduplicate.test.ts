@@ -6,7 +6,7 @@ import {
     nameTag,
     saveButton,
     createSampling,
-    createTag,
+    createTagWithSamples,
     previewSampling,
     publishCount,
     trackEvent
@@ -63,7 +63,7 @@ it('uses the entire filtered view for a blank maximum and reports the number act
     const body = createSampling.mock.lastCall![0].body;
     expect(body.n_samples_to_select).toBe(3);
     expect(body.strategies[0].stopping_condition_minimum_distance).toBe(0.0001);
-    expect(createTag).not.toHaveBeenCalled();
+    expect(createTagWithSamples).not.toHaveBeenCalled();
 });
 
 it('validates distance and optional maximum before preview and save', async () => {

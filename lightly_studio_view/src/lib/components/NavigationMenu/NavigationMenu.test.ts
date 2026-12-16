@@ -7,9 +7,13 @@ import * as useAuthModule from '$lib/hooks/useAuth/useAuth';
 import * as useGlobalStorageModule from '$lib/hooks/useGlobalStorage';
 import * as appState from '$app/state';
 import type { Page } from '@sveltejs/kit';
+import type { SlotRegistry } from '$lib/extensions';
+import { registry } from '$lib/extensions/registry';
+import FakeCollectionWrapper from './FakeCollectionWrapper.test.svelte';
 
 vi.mock('$lib/hooks/useAuth/useAuth');
 vi.mock('$lib/hooks/useGlobalStorage');
+vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
 
 describe('NavigationMenu', () => {
     const mockSetCollection = vi.fn();
@@ -50,6 +54,9 @@ describe('NavigationMenu', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
+        for (const name of Object.keys(registry) as (keyof SlotRegistry)[]) {
+            delete registry[name];
+        }
     });
 
     describe('Menu items based on user authentication', () => {
@@ -199,6 +206,43 @@ describe('NavigationMenu', () => {
             expect(screen.getByText('Datasets')).toBeInTheDocument();
             expect(screen.getByText('Images')).toBeInTheDocument();
             expect(screen.getByText('Videos')).toBeInTheDocument();
+        });
+    });
+
+    describe('Collection item extension slot', () => {
+        it('renders the collection item when nothing is registered', () => {
+            setup({ user: null });
+
+            render(NavigationMenu, { props: { collection: mockCollection } });
+
+            expect(screen.getByText('Images')).toBeInTheDocument();
+            expect(screen.queryByTestId('fake-collection-wrapper')).not.toBeInTheDocument();
+        });
+
+        it('passes the collection id to the registered wrapper and renders its fallback', () => {
+            setup({ user: null });
+            registry['nav.collection'] = FakeCollectionWrapper;
+
+            render(NavigationMenu, { props: { collection: mockCollection } });
+
+            const wrapper = screen.getByTestId('fake-collection-wrapper');
+            expect(wrapper).toHaveAttribute('data-collection-id', 'test-collection');
+            expect(screen.getByTestId('navigation-menu-images')).toHaveTextContent('Custom');
+        });
+
+        it('does not wrap a child item when the root collection has no view', () => {
+            setup({ user: null });
+            registry['nav.collection'] = FakeCollectionWrapper;
+            const rootWithoutView: CollectionView = {
+                ...mockCollection,
+                sample_type: SampleType.MCAP,
+                children: [{ ...mockCollection, collection_id: 'child-1' }]
+            };
+
+            render(NavigationMenu, { props: { collection: rootWithoutView } });
+
+            expect(screen.getByText('Images')).toBeInTheDocument();
+            expect(screen.queryByTestId('fake-collection-wrapper')).not.toBeInTheDocument();
         });
     });
 });

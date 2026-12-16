@@ -50,7 +50,7 @@ samples_router = APIRouter()
 def v1_query_samples(
     session: SessionDep, collection_id: UUID, request: SampleQueryRequest
 ) -> SamplePage:
-    """Get one page of the samples of an image or group collection.
+    """Get one page of the samples of an image, video frame or group collection.
 
     A collection that does not exist gives status 404. A collection of another sample type gives
     status 400.
@@ -189,11 +189,11 @@ def v1_update_sample_fields(session: SessionDep, request: SampleFieldsUpdateRequ
     "/collections/{collection_id}/metadata:query", response_class=StreamingResponse
 )
 def v1_query_metadata(collection_id: UUID, body: MetadataQueryBody) -> StreamingResponse:
-    """Stream the metadata of the matching image samples, in the order of the request.
+    """Stream the metadata of the matching samples, in the order of the request.
 
-    The response is an Arrow stream with the columns `sample_id` and `metadata`. A collection
-    that does not exist gives status 404. A collection that is not an image collection gives
-    status 400.
+    The collection has images, videos, video frames or groups. The response is an Arrow stream
+    with the columns `sample_id` and `metadata`. A collection that does not exist gives status
+    404. A collection with samples of another type gives status 400.
     """
     # Avoid SessionDep: it keeps a connection open until the download ends.
     return StreamingResponse(

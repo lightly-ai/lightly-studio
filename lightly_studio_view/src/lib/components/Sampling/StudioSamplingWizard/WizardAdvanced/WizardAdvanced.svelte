@@ -9,6 +9,7 @@
     import type { SamplingTagList } from '../useSamplingRequest.svelte';
 
     interface Props {
+        sampleType: 'image' | 'video';
         collectionId: string;
         initial: StrategyInstance[];
         tagList: SamplingTagList;
@@ -16,7 +17,8 @@
         onapply: (instances: StrategyInstance[]) => void;
         onclose: () => void;
     }
-    const { collectionId, initial, tagList, draftProblem, onapply, onclose }: Props = $props();
+    const { sampleType, collectionId, initial, tagList, draftProblem, onapply, onclose }: Props =
+        $props();
     const { error, loadTags } = $derived(tagList);
     const { trackEvent } = usePostHog();
     const builder = useStrategyBuilder();
@@ -63,7 +65,7 @@
                 {collectionId}
                 {builder}
                 {tagList}
-                isVideoCollection={false}
+                isVideoCollection={sampleType === 'video'}
                 isSequenceCollection={false}
             />
         </div>

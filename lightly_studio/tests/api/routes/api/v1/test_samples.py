@@ -49,7 +49,7 @@ from tests.helpers_resolvers import (
     create_image,
     create_tag,
 )
-from tests.resolvers.video.helpers import VideoStub, create_video
+from tests.resolvers.video.helpers import VideoStub, create_video, create_video_with_frames
 
 UNKNOWN_FIELD = {"table": "image", "name": "unknown"}
 UNKNOWN_FIELD_FILTER = {"type": "integer_expr", "field": UNKNOWN_FIELD, "operator": ">", "value": 1}
@@ -186,6 +186,42 @@ def test_v1_query_samples__group_collection(test_client: TestClient, db_session:
     assert [(s["sample_id"], s["tags"]) for s in page["samples"]] == [
         (str(group_ids[1]), ["reviewed"])
     ]
+
+
+def test_v1_query_samples__video_frame_collection(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    # The videos have 1 and 2 frames.
+    create_video_with_frames(
+        session=db_session,
+        collection_id=collection.collection_id,
+        video=VideoStub(path="/a.mp4", duration_s=0.1, fps=10.0),
+    )
+    video = create_video_with_frames(
+        session=db_session,
+        collection_id=collection.collection_id,
+        video=VideoStub(path="/b.mp4", duration_s=0.2, fps=10.0),
+    )
+    path_filter = {
+        "type": "string_expr",
+        "field": {"table": "parent_video", "name": "file_path_abs"},
+        "operator": "==",
+        "value": "/b.mp4",
+    }
+    url = f"/api/v1/collections/{video.video_frames_collection_id}/samples:query"
+    body = {"query_expr": {"match_expr": path_filter}, "limit": 1}
+
+    first = test_client.post(url, json=body).json()
+    second = test_client.post(url, json={**body, "cursor": first["next_cursor"]}).json()
+
+    assert first["sample_type"] == "video_frame"
+    samples = first["samples"] + second["samples"]
+    assert [(s["sample_id"], s["frame_number"], s["video"]["file_path_abs"]) for s in samples] == [
+        (str(video.frame_sample_ids[0]), 0, "/b.mp4"),
+        (str(video.frame_sample_ids[1]), 1, "/b.mp4"),
+    ]
+    assert second["next_cursor"] is None
 
 
 def test_v1_query_samples__video_collection(test_client: TestClient, db_session: Session) -> None:
@@ -520,11 +556,11 @@ def test_v1_query_metadata(media_test_client: TestClient, db_session: Session) -
     assert gps.as_dict() == {"lat": 1.0, "lon": 2.0}
 
 
-def test_v1_query_metadata__not_image_collection(
+def test_v1_query_metadata__unsupported_sample_type(
     media_test_client: TestClient, db_session: Session
 ) -> None:
     collection_id = create_collection(
-        session=db_session, sample_type=SampleType.VIDEO
+        session=db_session, sample_type=SampleType.ANNOTATION
     ).collection_id
 
     response = media_test_client.post(
@@ -532,7 +568,9 @@ def test_v1_query_metadata__not_image_collection(
     )
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
-    assert response.json() == {"error": "The metadata query supports only image collections."}
+    assert response.json() == {
+        "error": "The sample query does not support samples of type annotation."
+    }
 
 
 def test_v1_query_metadata__unknown_collection(media_test_client: TestClient) -> None:

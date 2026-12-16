@@ -28,4 +28,14 @@ describe('accumulation selection', () => {
         const next = { pointClouds: [{ ...frame(2), timestampNs: '200' }], cameraFrames: {} };
         expect(select([tick, next], [2]).batch.count).toBe(2);
     });
+    it('returns a new frame when only the current tick index changes', () => {
+        const select = createAccumulatedFrameSelector();
+        const ticks = [
+            { pointClouds: [frame(1)], cameraFrames: {} },
+            { pointClouds: [{ ...frame(1), timestampNs: '200' }], cameraFrames: {} }
+        ];
+        const first = select(ticks, undefined, 0);
+        expect(select(ticks, undefined, 0)).toBe(first);
+        expect(select(ticks, undefined, 1)).not.toBe(first);
+    });
 });

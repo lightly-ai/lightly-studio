@@ -1,4 +1,4 @@
-"""v1 routes to add the calibrations, transforms, and sequence samples of MCAP recordings."""
+"""v1 routes for the calibrations, transforms, and sequences of MCAP recordings."""
 
 from __future__ import annotations
 
@@ -9,22 +9,30 @@ from fastapi import APIRouter, Depends
 from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED, HTTP_STATUS_NO_CONTENT
+from lightly_studio.api.routes.api.v1 import datasets
 from lightly_studio.database.db_manager import SessionDep
+from lightly_studio.errors import NotFoundError
 from lightly_studio.models.dynamic_transform import (
     DynamicTransformAddRequest,
     DynamicTransformAddResponse,
 )
+from lightly_studio.models.mcap_group_sequence import McapSequenceRecordingView
 from lightly_studio.models.sensor_calibration import (
     SensorCalibrationAddRequest,
     SensorCalibrationAddResponse,
 )
-from lightly_studio.models.sequence import SampleSequenceLinkAddRequest
+from lightly_studio.models.sequence import (
+    SampleSequenceLinkAddRequest,
+    SampleSequenceLinkView,
+    SequenceTable,
+)
 from lightly_studio.models.static_transform import (
     StaticTransformAddRequest,
     StaticTransformAddResponse,
 )
 from lightly_studio.resolvers import (
     dynamic_transform_resolver,
+    mcap_group_sequence_resolver,
     sensor_calibration_resolver,
     sequence_resolver,
     static_transform_resolver,
@@ -110,3 +118,38 @@ def v1_add_sequence_samples(
     sequence_resolver.add_samples(
         session=session, sequence_sample_id=sequence_sample_id, links=request.links
     )
+
+
+@mcap_recordings_router.get(
+    "/datasets/{dataset_id}/mcap_sequences", response_model=list[McapSequenceRecordingView]
+)
+def v1_read_mcap_sequences(
+    session: SessionDep, dataset_id: UUID
+) -> list[McapSequenceRecordingView]:
+    """Get the MCAP sequences of a dataset with their recordings. The order is not defined.
+
+    An unknown dataset gives status 404.
+    """
+    datasets.validate_dataset_exists(session=session, dataset_id=dataset_id)
+    sequences = mcap_group_sequence_resolver.get_all_by_dataset_id(
+        session=session, dataset_id=dataset_id
+    )
+    return [McapSequenceRecordingView.model_validate(sequence) for sequence in sequences]
+
+
+@mcap_recordings_router.get(
+    "/sequences/{sequence_sample_id}/samples", response_model=list[SampleSequenceLinkView]
+)
+def v1_read_sequence_samples(
+    session: SessionDep, sequence_sample_id: UUID
+) -> list[SampleSequenceLinkView]:
+    """Get the samples in the slots of a sequence, ordered by `seq_number`.
+
+    An unknown sequence gives status 404.
+    """
+    if session.get(SequenceTable, sequence_sample_id) is None:
+        raise NotFoundError(f"Sequence with ID {sequence_sample_id} not found.")
+    links = sequence_resolver.get_sample_links(
+        session=session, sequence_sample_id=sequence_sample_id
+    )
+    return [SampleSequenceLinkView.model_validate(link) for link in links]

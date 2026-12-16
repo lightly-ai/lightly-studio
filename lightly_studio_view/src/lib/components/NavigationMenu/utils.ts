@@ -173,6 +173,7 @@ export function buildBreadcrumbLevels(
                 index === 0 ? [rootCollection] : (ancestorPath[index - 1].children ?? []);
 
             return {
+                collectionId: node.collection_id,
                 selected,
                 siblings: siblings
                     .map((sibling) => toMenuItem(sibling))

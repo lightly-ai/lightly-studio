@@ -8,13 +8,14 @@ const test = base.extend<{ createdTags: Response[] }>({
     createdTags: async ({ page }, use) => {
         const created: Response[] = [];
         page.on('response', (response) => {
-            if (response.url().endsWith('/tags') && response.status() === 201)
+            if (/\/tags(?:\/with_samples)?$/.test(response.url()) && response.status() === 201)
                 created.push(response);
         });
         await use(created);
         for (const response of created) {
             const tag: TagView = await response.json();
-            await expect(await page.request.delete(`${response.url()}/${tag.tag_id}`)).toBeOK();
+            const tagsUrl = response.url().replace(/\/with_samples$/, '');
+            await expect(await page.request.delete(`${tagsUrl}/${tag.tag_id}`)).toBeOK();
         }
     }
 });
@@ -130,7 +131,24 @@ test('saves the filtered preview across grid pages after changing the filter', a
     expect(samplingRequests).toHaveLength(1);
 });
 
-test('preserves a conflicting tag and retries a failed assignment on the newly created tag', async ({
+test('keeps the preview when the server does not support saving it', async ({
+    samplesPage,
+    page,
+    createdTags
+}) => {
+    await expect(samplesPage.getSamples().first()).toBeVisible();
+    const { panel } = await preview(page, 2);
+    await page.route('**/tags/with_samples', (route) => route.fulfill({ status: 404 }));
+    const name = `unsupported-${randomUUID()}`;
+    await panel.getByLabel('Result tag').fill(name);
+    await panel.getByRole('button', { name: 'Save tag' }).click();
+    await expect(panel.getByRole('alert')).toContainText('Could not create the tag');
+    await expect(panel.getByLabel('Result tag')).toHaveValue(name);
+    await expect(panel.getByText('Save all 2 previewed images.')).toBeVisible();
+    expect(createdTags).toHaveLength(0);
+});
+
+test('preserves a conflicting tag and retries saving the preview atomically', async ({
     samplesPage,
     page,
     createdTags
@@ -147,37 +165,34 @@ test('preserves a conflicting tag and retries a failed assignment on the newly c
     const { panel, ids, samplingRequests } = await preview(page, previewSize);
     const name = panel.getByLabel('Result tag');
     const save = panel.getByRole('button', { name: 'Save tag' });
-    const assignments: Response[] = [];
-    page.on('response', (response) => {
-        if (response.url().endsWith('/add/samples')) assignments.push(response);
-    });
     await name.fill(existing);
     await save.click();
     await expect(panel.getByRole('alert')).toContainText('already exists');
 
     const result = `retry-${randomUUID()}`;
     await name.fill(result);
-    await page.route('**/tags/*/add/samples', (route) => route.fulfill({ status: 503 }), {
-        times: 1
-    });
+    const saveUrl = collectionUrl + '/tags/with_samples';
+    await page.route(
+        saveUrl,
+        (route) =>
+            route.continue({
+                postData: { name: result, sample_ids: [...ids, randomUUID()] }
+            }),
+        { times: 1 }
+    );
+    const failedSave = page.waitForResponse(saveUrl);
     await save.click();
-    await expect(panel.getByRole('alert')).toContainText('tag was created');
+    expect((await failedSave).status()).toBe(400);
+    await expect(panel.getByRole('alert')).toContainText('Could not create the tag');
     await expect(panel.getByText(/^Saved /)).toHaveCount(0);
+    expect(createdTags).toHaveLength(1);
+    await save.click();
+    await expect(panel.getByText(`Saved ${previewSize} images to ${result}.`)).toBeVisible();
     expect(createdTags).toHaveLength(2);
     const tag: TagView = await createdTags[1].json();
     const resultFilter = { sample_filter: { tag_ids: [tag.tag_id] } };
-    expect(await imageIds(page, collectionUrl, resultFilter)).toEqual([]);
-
-    await save.click();
-    await expect(panel.getByText(`Saved ${previewSize} images to ${result}.`)).toBeVisible();
     expect((await imageIds(page, collectionUrl, resultFilter)).sort()).toEqual([...ids].sort());
     expect(await imageIds(page, collectionUrl, originalFilter)).toEqual(originalIds);
-    const assignmentUrl = `${collectionUrl}/tags/${tag.tag_id}/add/samples`;
-    expect(assignments.map((response) => [response.url(), response.status()])).toEqual([
-        [assignmentUrl, 503],
-        [assignmentUrl, 201]
-    ]);
-    expect(createdTags).toHaveLength(2);
     expect(samplingRequests).toHaveLength(1);
 });
 
@@ -333,7 +348,7 @@ test('applies an advanced combination to a preview and saves its exact images', 
     await panel.getByRole('button', { name: 'Save tag' }).click();
     await expect(panel.getByText(`Saved 3 images to ${name}.`)).toBeVisible();
     const tag: TagView = await createdTags[0].json();
-    const url = createdTags[0].url().replace(/\/tags$/, '');
+    const url = createdTags[0].url().replace(/\/tags\/with_samples$/, '');
     expect(
         (await imageIds(page, url, { sample_filter: { tag_ids: [tag.tag_id] } })).sort()
     ).toEqual(ids.sort());
