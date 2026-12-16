@@ -441,7 +441,8 @@ A refactor with no behaviour change, so PR 6b holds only undo and redo. The stor
 ### Task 6.1: Undo and redo
 
 **Files:**
-- Modify: `.../maskEditStore/createMaskEditStore.ts`; create `.../maskEditStore/strokeHistoryEntry.ts` if the store file passes ~150 lines.
+- Modify: `.../maskEditStore/createMaskEditStore.ts`, `.../maskEditStore/maskRequests.ts` (requests of an undo or a redo) and `.../maskEditStore/createCachedMasks.ts` (stored encodings; hides the IDs an undo re-created).
+- Create: `.../maskEditStore/strokeHistoryEntry.ts` (entry and restore order) and `.../maskEditStore/createStrokeHistory.ts` (undo entries and their requests), so the store stays under 400 lines.
 - Test: `.../maskEditStore/createMaskEditStore.undo.test.ts`
 
 **Interfaces:**
@@ -463,10 +464,9 @@ it('deletes a created annotation on undo before its create is sent', ...); // th
 it('deletes a created annotation on undo while its create is in flight', ...);
 it('keeps the kind of a queued undo request when a later stroke deletes the annotation', ...); // stroke on a; undo; eraser empties a → update, update, delete; no create
 it('re-creates an annotation the eraser deleted, and redo deletes it again', ...); // ids follow the new ID
-it('orders an undo by what its stroke did, also once the edits were dropped', ...); // emitLoaded after the save, then undo → trimmed first
+it('hides the cached mask of an annotation that an undo re-created', ...); // the cache keeps the old ID until a load → a later stroke must not trim it
 it('orders an undo safely when the target has no known mask', ...); // the target's ID now maps to a re-created annotation the store and cache don't have → trimmed first
 it('updates a trimmed annotation that the cache no longer has, and fails when it is gone', ...); // no create
-it('updates instead of re-creating after an erase whose delete failed', ...); // reload has the annotation → update
 it('ignores locks on undo', ...);
 it('resolves the undo callback when its requests finish', ...);
 ```
@@ -499,6 +499,7 @@ it('keeps edits when no load succeeds', ...);
 it('keeps edits when a stroke is queued before the load, and reloads again', ...);
 it('ignores loads while requests are queued', ...);
 it('refuses strokes after destroy and still sends what is queued', ...);
+it('orders an undo by what its stroke did, also once the edits were dropped', ...); // emitLoaded after the save, then undo → trimmed first
 ```
 
 - [ ] **Step 2: Run them to see them fail.**
@@ -558,6 +559,7 @@ it('drops edits on the load that ends a failure', ...); // unconditionally: noth
 it('keeps the deleted mark until the cache has caught up', ...); // a load that lands while the delete is queued keeps it
 it('rejects card requests at once after destroy', ...);
 it('resolves whenIdle after a failure', ...); // navigation never waits on a failure
+it('updates instead of re-creating after an erase whose delete failed', ...); // reload has the annotation → update
 ```
 
 - [ ] **Step 2: Run them to see them fail.**
