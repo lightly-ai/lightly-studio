@@ -29,8 +29,7 @@ function applyAdd({
     lockedIds,
     trimsOthers
 }: ApplyStrokeParams): StrokeResult {
-    if (lockedIds.has(target.id)) return NONE;
-    if (!target.isNew && !masks.has(target.id)) return NONE;
+    if (cannotAddTo(target, masks, lockedIds)) return NONE;
 
     const pixels = withoutLockedPixels(stroke.pixels, masks, lockedIds);
     if (!hasSetPixel(pixels)) return target.isNew ? INVALID : NONE;
@@ -48,6 +47,15 @@ function applyAdd({
     }
 
     return after.size > 0 ? { kind: 'changed', after } : NONE;
+}
+
+function cannotAddTo(
+    target: ApplyStrokeParams['target'],
+    masks: ReadonlyMap<string, PixelMask>,
+    lockedIds: ReadonlySet<string>
+): boolean {
+    const hasNoCurrentMask = !target.isNew && !masks.has(target.id);
+    return lockedIds.has(target.id) || hasNoCurrentMask;
 }
 
 function trimmedMasks(masks: [string, PixelMask][], pixels: PixelMask): [string, PixelMask][] {
