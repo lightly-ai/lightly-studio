@@ -43,10 +43,10 @@ vi.mock('$lib/api/lightly_studio_local/sdk.gen', async (importOriginal) => ({
     readCollection: vi.fn().mockResolvedValue({ data: { updated_at: new Date() } })
 }));
 vi.mock('$lib/components/GridContainer', async () => ({
-    GridContainer: (await import('../GridContainer/GridContainer.mock.svelte')).default
+    GridContainer: (await import('$lib/components/GridContainer/GridContainer.mock.svelte')).default
 }));
 vi.mock('$lib/components/Grid', async () => ({
-    Grid: (await import('../Grid/Grid.mock.svelte')).default
+    Grid: (await import('$lib/components/Grid/Grid.mock.svelte')).default
 }));
 vi.mock('$lib/components/SampleImageGridItem/SampleImageGridItem.svelte', async () => ({
     default: (await import('./SampleImageGridItemStub.test.svelte')).default
@@ -54,7 +54,7 @@ vi.mock('$lib/components/SampleImageGridItem/SampleImageGridItem.svelte', async 
 vi.mock(
     '$lib/components/BulkClassificationPanel/BulkClassificationPanelContainer.svelte',
     async () => ({
-        default: (await import('../SampleImageGridItem/Empty.mock.svelte')).default
+        default: (await import('$lib/components/SampleImageGridItem/Empty.mock.svelte')).default
     })
 );
 

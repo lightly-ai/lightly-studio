@@ -151,7 +151,9 @@ describe('McapSequencesGrid', () => {
                 sampleId: `sequence-${index}`
             }));
         const firstPage = createSequences(GRID_PAGE_SIZE);
-        const firstPageIds = firstPage.map((sequence) => sequence.sampleId).join(',');
+        const twoPages = createSequences(GRID_PAGE_SIZE * 2);
+        const joinIds = (page: typeof sequences) =>
+            page.map((sequence) => sequence.sampleId).join(',');
 
         beforeEach(() => {
             registry['sample.grid.item'] = [FakeGridItem];
@@ -169,23 +171,27 @@ describe('McapSequencesGrid', () => {
             const items = screen.getAllByTestId('fake-grid-item');
             expect(items).toHaveLength(screen.getAllByTestId('mcap-sequence-grid-item').length);
             items.forEach((item, index) => {
-                expect(item).toHaveTextContent(firstPage[index].sampleId);
-                expect(item).toHaveAttribute('data-page-sample-ids', firstPageIds);
+                expect(item.textContent?.trim()).toBe(firstPage[index].sampleId);
+                expect(item).toHaveAttribute('data-page-sample-ids', joinIds(firstPage));
             });
             const card = screen.getAllByTestId('mcap-sequence-grid-item')[0];
             expect(card).toHaveStyle({ width: `${items[0].dataset.width}px` });
         });
 
         it('keeps the page sample ids of the first page when a second page loads', async () => {
+            // Tall enough to mount cards of the second page.
+            vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(3000);
             const { rerender } = render(McapSequencesGridTestWrapper, {
                 props: { ...defaultProps, sequences: firstPage }
             });
 
-            await rerender({ ...defaultProps, sequences: createSequences(GRID_PAGE_SIZE * 2) });
+            await rerender({ ...defaultProps, sequences: twoPages });
 
-            expect(screen.getAllByTestId('fake-grid-item')[0]).toHaveAttribute(
+            const items = screen.getAllByTestId('fake-grid-item');
+            expect(items[0]).toHaveAttribute('data-page-sample-ids', joinIds(firstPage));
+            expect(items[GRID_PAGE_SIZE]).toHaveAttribute(
                 'data-page-sample-ids',
-                firstPageIds
+                joinIds(twoPages.slice(GRID_PAGE_SIZE))
             );
         });
 
