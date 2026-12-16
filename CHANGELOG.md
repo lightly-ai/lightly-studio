@@ -8,9 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- On the video grid, open **Sample** or **Menu > Sampling** to preview and save whole videos. Extend an existing selection in a new tag while keeping the original tag unchanged.
-- Combine strategies in the image sampling panel with **Advanced**. Adjust their strengths and preview the selection before saving it to a tag.
-- Open the image sampling panel from **Menu > Sampling** or the **Sample** tab. Choose **Filter to this tag and sample** from a tag’s menu to start with that tag.
+- On the image or video grid, open **Sample** or **Menu > Sampling**, or choose **Filter to this tag and sample** from a tag’s menu. Choose a goal to sample from all images or videos matching your filters, including those on pages you haven't loaded.
+- Preview a selection and save exactly those samples to a new tag, or save directly. Extend an existing selection while keeping the original tag unchanged.
+- Find samples similar to tagged examples, remove near-duplicates or balance your subset. Combine strategies and adjust their strengths in **Advanced**.
 - Python SDK: Find object-detection boxes with a zero or negative width or height, or outside the image, with `dataset.validate_annotations()`.
 - Python SDK: After `ls.connect()`, connect a remote embedding server to a dataset with `register_remote_embedder`. The LightlyStudio server must be able to reach the embedding server.
 - Python SDK: After `ls.connect()`, load existing group datasets with `GroupDataset.load_or_create` and get the component samples of a group sample with `group_sample["key"]`.
@@ -55,6 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Video previews in the grid start to play sooner when you hover over them, and a grid of paused videos uses less CPU.
+- The video grid loads faster on PostgreSQL for datasets with many videos.
 - The image and annotation details pages now step only through the points selected in the embedding plot, and count only those.
 - Python SDK: Indexing MCAP recordings skips a recording when a file with the same name is already in the dataset, even under another path.
 - Videos in cloud storage start to play sooner, and the GUI stays responsive while they play.

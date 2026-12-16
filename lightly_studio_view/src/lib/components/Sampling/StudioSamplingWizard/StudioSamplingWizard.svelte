@@ -117,6 +117,7 @@
         {/if}
     {:else if settings.goal === 'similar'}
         <ExampleTagField
+            {sampleType}
             examples={inputs.examples}
             disabled={saveLocked}
             onchange={(value) => {

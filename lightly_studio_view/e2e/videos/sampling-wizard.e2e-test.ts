@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Locator, Page } from '@playwright/test';
 import type { TagView, VideoView } from '$lib/api/lightly_studio_local';
+import type { VideosPage } from '../pages/videos-page';
 import { expect, test as base } from '../utils';
 import { youtubeVisVideosDataset } from './fixtures/youtubeVisVideosDataset';
 
@@ -31,7 +32,9 @@ async function save(panel: Locator, collection: string, count: number) {
     const name = 'videos-' + randomUUID();
     await panel.getByLabel('Result tag').fill(name);
     await panel.getByRole('button', { name: 'Save tag' }).click();
-    await expect(panel.getByText(`Saved ${count} videos to ${name}.`)).toBeVisible();
+    await expect(
+        panel.getByText(`Saved ${count} ${count === 1 ? 'video' : 'videos'} to ${name}.`)
+    ).toBeVisible();
     const response = await panel
         .page()
         .request.get(collection.replace('/api/', '/api/v1/') + '/tags', { params: { name } });
@@ -79,12 +82,7 @@ test('samples across video pages and saves the exact preview after a filter chan
     expect((await members(page, collection, snapshot.tag_id)).sort()).toEqual(ids.sort());
 });
 
-test('extends a filtered selection into a separate video tag', async ({
-    page,
-    videosPage,
-    savedTags
-}) => {
-    const collection = collectionUrl(page);
+async function filterAirplanes(page: Page, videosPage: VideosPage) {
     const filtered = page.waitForResponse(
         (response) =>
             new URL(response.url()).pathname.endsWith('/video/') &&
@@ -93,8 +91,18 @@ test('extends a filtered selection into a separate video tag', async ({
     );
     await videosPage.clickLabel(youtubeVisVideosDataset.labels.airplane.name);
     const { data }: { data: VideoView[] } = await (await filtered).json();
+    expect(data).toHaveLength(2);
+    return data;
+}
+
+test('extends a filtered selection into a separate video tag', async ({
+    page,
+    videosPage,
+    savedTags
+}) => {
+    const collection = collectionUrl(page);
+    const data = await filterAirplanes(page, videosPage);
     const eligible = data.map((video) => video.sample_id);
-    expect(eligible).toHaveLength(2);
     const created = page.waitForResponse(
         (response) => response.url().endsWith('/tags') && response.status() === 201
     );
@@ -118,4 +126,48 @@ test('extends a filtered selection into a separate video tag', async ({
     expect(ids.sort()).toEqual(eligible.sort());
     expect(ids).toContain(kept[0]);
     expect(await members(page, collection, source.tag_id)).toEqual(kept);
+});
+
+test('saves the closest eligible video when the example is outside the filter', async ({
+    page,
+    videosPage,
+    savedTags
+}) => {
+    const collection = collectionUrl(page);
+    const created = page.waitForResponse(
+        (response) => response.url().endsWith('/tags') && response.status() === 201
+    );
+    const bird = youtubeVisVideosDataset.labels.bird.name;
+    await videosPage.clickLabel(bird);
+    await expect(videosPage.getVideos()).toHaveCount(1);
+    await videosPage.getVideoByIndex(0).click();
+    await videosPage.createTag('example-' + randomUUID());
+    const example: TagView = await (await created).json();
+    savedTags.push(collection + '/tags/' + example.tag_id);
+    await videosPage.clickLabel(bird);
+    const candidates = await filterAirplanes(page, videosPage);
+    const exampleIds = await members(page, collection, example.tag_id);
+    expect(exampleIds).toHaveLength(1);
+    expect(candidates.map((video) => video.sample_id)).not.toContain(exampleIds[0]);
+    const closest = candidates.find((video) => video.file_name === '0ea68d418b.mp4');
+    expect(closest).toBeDefined();
+    await page.getByTestId('side-panel-tabs-sampling').click();
+    const panel = page.getByRole('region', { name: 'Sampling wizard' });
+    await panel.getByRole('button', { name: /Change goal/ }).click();
+    await panel.getByRole('button', { name: /^Find more like my examples/ }).click();
+    await panel.getByRole('button', { name: 'Example tag' }).click();
+    await page.getByRole('option', { name: example.name }).click();
+    await panel.getByLabel('Number of videos').fill('1');
+    const pending = page.waitForResponse('**/sampling/preview');
+    await panel.getByRole('button', { name: 'Preview', exact: true }).click();
+    const response = await pending;
+    expect(response.ok()).toBe(true);
+    expect(response.request().postDataJSON().metadata_computations).toMatchObject([
+        { kind: 'similarity', query_tag_id: example.tag_id }
+    ]);
+    const ids: string[] = await response.json();
+    expect(ids).toEqual([closest?.sample_id]);
+    const result = await save(panel, collection, 1);
+    savedTags.push(collection + '/tags/' + result.tag_id);
+    expect(await members(page, collection, result.tag_id)).toEqual(ids);
 });
