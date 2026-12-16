@@ -88,8 +88,14 @@ class SampleFilter(RegionSampleIdsFilter):
     def _apply_confusion_cell_filter(self, query: QueryType) -> QueryType:
         if self.confusion_cell is None:
             return query
-        sample_ids_subquery = self._build_confusion_cell_subquery(self.confusion_cell)
-        return query.where(col(SampleTable.sample_id).in_(sample_ids_subquery))
+        # Materialize the sample IDs. Otherwise, Postgres can read the evaluation again for
+        # every sample, which takes minutes on large datasets.
+        cell_samples = (
+            self._build_confusion_cell_subquery(self.confusion_cell)
+            .cte()
+            .prefix_with("MATERIALIZED")
+        )
+        return query.where(col(SampleTable.sample_id).in_(select(cell_samples.c.sample_id)))
 
     def _build_confusion_cell_subquery(self, confusion_cell: ConfusionCell) -> SelectOfScalar[UUID]:
         # Resolve the cell to its samples with a subquery against the persisted

@@ -41,6 +41,7 @@ from tests.helpers_resolvers import (
     create_collection,
     create_images,
     create_tag,
+    explain_query,
 )
 from tests.resolvers.evaluation_sample_metric_resolver import (
     helpers as evaluation_sample_metric_helpers,
@@ -793,6 +794,25 @@ class TestSampleFilterConfusionCell:
 
         assert len(result) == 1
         assert result[0].sample_id == samples[0].sample_id
+
+    @pytest.mark.postgres_only
+    @pytest.mark.parametrize(
+        ("gt_label", "pred_label"), [("car", "truck"), (None, "truck"), ("car", None)]
+    )
+    def test_apply__confusion_cell__reads_evaluation_once(
+        self, db_session: Session, gt_label: str | None, pred_label: str | None
+    ) -> None:
+        # Postgres can plan a plain IN subquery as a nested loop that reads the evaluation
+        # again for every sample.
+        sample_filter = SampleFilter(
+            confusion_cell=ConfusionCell(
+                evaluation_run_id=uuid4(), gt_label=gt_label, pred_label=pred_label
+            )
+        )
+
+        plan = explain_query(session=db_session, query=sample_filter.apply(select(SampleTable)))
+
+        assert "CTE Scan" in plan
 
     def test_confusion_cell__rejects_both_labels_null(self) -> None:
         with pytest.raises(ValidationError):
