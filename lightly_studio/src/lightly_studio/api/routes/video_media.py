@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-import functools
+import errno
 import logging
 import os
 from collections.abc import AsyncGenerator
@@ -14,6 +14,7 @@ import fsspec
 from fastapi import APIRouter, Header
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fsspec.implementations.local import LocalFileSystem
+from fsspec.spec import AbstractBufferedFile
 
 from lightly_studio.database import db_manager
 from lightly_studio.errors import NotFoundError, RangeNotSatisfiableError
@@ -35,9 +36,10 @@ CACHE_CONTROL = "public, max-age=3600"
 
 @dataclass(frozen=True)
 class _VideoFile:
-    fs: fsspec.AbstractFileSystem
     fs_path: str
     size: int
+    reader: AbstractBufferedFile | None
+    """The open file in cloud storage. `None` for a local file."""
 
 
 @app_router.get("/{sample_id}")
@@ -67,14 +69,17 @@ async def serve_video_by_sample_id(
     video_file = await _resolve_video_file(file_path=file_path)
     media_type = _get_content_type(file_path=file_path)
 
-    if isinstance(video_file.fs, LocalFileSystem):
+    if video_file.reader is None:
         return FileResponse(
             path=video_file.fs_path,
             media_type=media_type,
             headers={"Cache-Control": CACHE_CONTROL},
         )
     return _stream_cloud_file(
-        video_file=video_file, media_type=media_type, range_header=range_header
+        reader=video_file.reader,
+        file_size=video_file.size,
+        media_type=media_type,
+        range_header=range_header,
     )
 
 
@@ -106,38 +111,65 @@ async def _resolve_video_file(file_path: str) -> _VideoFile:
 
 def _open_video_file(file_path: str) -> _VideoFile:
     fs, fs_path = fsspec.core.url_to_fs(file_path)
-    return _VideoFile(fs=fs, fs_path=fs_path, size=fs.size(fs_path))
+    if isinstance(fs, LocalFileSystem):
+        return _VideoFile(fs_path=fs_path, size=fs.size(fs_path), reader=None)
+    reader = _open_cloud_reader(fs=fs, fs_path=fs_path)
+    return _VideoFile(fs_path=fs_path, size=reader.size, reader=reader)
+
+
+def _open_cloud_reader(fs: fsspec.AbstractFileSystem, fs_path: str) -> AbstractBufferedFile:
+    """Open a cloud file for ranged reads without read-ahead.
+
+    For S3, all reads of the returned file are from the same version of the object. A read
+    fails if the object changed after this call.
+
+    Raises:
+        OSError: If the file cannot be opened, or the server does not support ranged reads.
+    """
+    # A listing from before the object changed has an old ETag, and each read then fails.
+    fs.invalidate_cache(fs_path)
+    # Do not pass `size`: s3fs then does not check that the object stays the same.
+    reader = fs.open(fs_path, mode="rb", cache_type="none")
+    if reader.size is None:
+        # fsspec then returns an HTTP stream that cannot seek.
+        reader.close()
+        raise OSError(
+            errno.EOPNOTSUPP,
+            "The server does not support range requests or does not report the file size",
+        )
+    return reader
 
 
 def _stream_cloud_file(
-    video_file: _VideoFile,
+    reader: AbstractBufferedFile,
+    file_size: int,
     media_type: str,
     range_header: str | None,
 ) -> StreamingResponse:
     if range_header is None:
         return StreamingResponse(
-            _read_byte_range(video_file=video_file, start=0, end=video_file.size - 1),
+            _read_byte_range(reader=reader, start=0, end=file_size - 1),
             media_type=media_type,
             headers={
                 "Accept-Ranges": "bytes",
-                "Content-Length": str(video_file.size),
+                "Content-Length": str(file_size),
                 "Cache-Control": CACHE_CONTROL,
             },
         )
 
-    start, requested_end = _parse_range_header(range_header=range_header, file_size=video_file.size)
+    start, requested_end = _parse_range_header(range_header=range_header, file_size=file_size)
     end = (
         requested_end
         if requested_end is not None
-        else _open_range_end(start=start, file_size=video_file.size)
+        else _open_range_end(start=start, file_size=file_size)
     )
     return StreamingResponse(
-        _read_byte_range(video_file=video_file, start=start, end=end),
+        _read_byte_range(reader=reader, start=start, end=end),
         status_code=206,
         media_type=media_type,
         headers={
             "Accept-Ranges": "bytes",
-            "Content-Range": f"bytes {start}-{end}/{video_file.size}",
+            "Content-Range": f"bytes {start}-{end}/{file_size}",
             "Content-Length": str(end - start + 1),
             "Cache-Control": CACHE_CONTROL,
         },
@@ -165,8 +197,9 @@ def _parse_range_header(range_header: str, file_size: int) -> tuple[int, int | N
             its first byte.
         RangeNotSatisfiableError: If the range starts at or after the end of the file.
     """
-    start_str, separator, end_str = range_header.removeprefix("bytes=").partition("-")
-    if not range_header.startswith("bytes=") or not separator:
+    unit, _, byte_range = range_header.partition("=")
+    start_str, separator, end_str = byte_range.partition("-")
+    if unit.strip().lower() != "bytes" or not separator:
         raise ValueError(f"The Range header '{range_header}' is not a byte range.")
 
     try:
@@ -206,33 +239,39 @@ def _open_range_end(start: int, file_size: int) -> int:
 
 
 async def _read_byte_range(
-    video_file: _VideoFile, start: int, end: int
+    reader: AbstractBufferedFile, start: int, end: int
 ) -> AsyncGenerator[bytes, None]:
     """Yield the bytes from `start` to `end`, both inclusive, one chunk at a time.
 
     Each chunk is one ranged read, so the file system does not read ahead of the
     response. Starlette stops the generator when the client disconnects.
 
+    Args:
+        reader: The open file. The generator closes it.
+        start: The first byte to read.
+        end: The last byte to read.
+
     Raises:
-        OSError: If a read returns a different number of bytes than requested. For
-            example, an HTTP server that ignores the Range header sends the full file.
+        OSError: If the S3 object changed after `reader` was opened, or a read returns a
+            different number of bytes than requested.
+        ValueError: If an HTTP server ignores the Range header of a read after byte 0.
     """
     loop = asyncio.get_running_loop()
-    position = start
-    while position <= end:
-        chunk_end = min(position + STREAM_CHUNK_BYTES, end + 1)
-        read_chunk = functools.partial(
-            video_file.fs.cat_file, video_file.fs_path, start=position, end=chunk_end
-        )
-        chunk = await loop.run_in_executor(_get_stream_executor(), read_chunk)
-        expected_length = chunk_end - position
-        if len(chunk) != expected_length:
-            raise OSError(
-                f"Read {len(chunk)} bytes of '{video_file.fs_path}' at byte {position}, "
-                f"expected {expected_length}."
-            )
-        yield chunk
-        position = chunk_end
+    try:
+        reader.seek(start)
+        position = start
+        while position <= end:
+            expected_length = min(STREAM_CHUNK_BYTES, end + 1 - position)
+            chunk = await loop.run_in_executor(_get_stream_executor(), reader.read, expected_length)
+            if len(chunk) != expected_length:
+                raise OSError(
+                    f"Read {len(chunk)} bytes of '{reader.path}' at byte {position}, "
+                    f"expected {expected_length}."
+                )
+            yield chunk
+            position += expected_length
+    finally:
+        reader.close()
 
 
 def _get_stream_executor() -> ThreadPoolExecutor:

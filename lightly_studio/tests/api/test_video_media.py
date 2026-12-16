@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
+import asyncio
+import threading
 from collections.abc import Generator
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
+import boto3
 import fsspec
 import pytest
 from fastapi.testclient import TestClient
-from fsspec.implementations.memory import MemoryFileSystem
+from fsspec.implementations.memory import MemoryFile
+from moto.server import ThreadedMotoServer
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
@@ -20,6 +26,54 @@ from tests.helpers_resolvers import create_collection
 from tests.resolvers.video.helpers import VideoStub, create_video
 
 VIDEO_BYTES = bytes(range(32))
+
+S3_BUCKET = "test-videos"
+S3_KEY = "videos/video.mp4"
+S3_URI = f"s3://{S3_BUCKET}/{S3_KEY}"
+S3_ACCESS_KEY = "testing"
+S3_SECRET_KEY = "testing"
+S3_REGION = "us-east-1"
+
+# Larger than the socket buffers, so a client that stops early does not get the full file.
+HTTP_VIDEO_BYTES = VIDEO_BYTES * (1024 * 1024)
+HTTP_WRITE_BYTES = 64 * 1024
+
+
+class _HttpServerWithoutRanges(ThreadingHTTPServer):
+    """An HTTP server that ignores the Range header and always sends the full video."""
+
+    def __init__(self, accept_ranges: str | None) -> None:
+        super().__init__(("localhost", 0), _FullVideoHandler)
+        self.accept_ranges = accept_ranges
+        self.sent_byte_count = 0
+
+    @property
+    def video_url(self) -> str:
+        return f"http://localhost:{self.server_port}/video.mp4"
+
+
+class _FullVideoHandler(BaseHTTPRequestHandler):
+    server: _HttpServerWithoutRanges
+
+    def do_HEAD(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(HTTP_VIDEO_BYTES)))
+        if self.server.accept_ranges is not None:
+            self.send_header("Accept-Ranges", self.server.accept_ranges)
+        self.end_headers()
+
+    def do_GET(self) -> None:
+        self.do_HEAD()
+        try:
+            for offset in range(0, len(HTTP_VIDEO_BYTES), HTTP_WRITE_BYTES):
+                self.wfile.write(HTTP_VIDEO_BYTES[offset : offset + HTTP_WRITE_BYTES])
+                self.server.sent_byte_count += HTTP_WRITE_BYTES
+        except ConnectionError:
+            # The client has enough bytes and closed the connection.
+            self.close_connection = True
+
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+        """Keep the test output free of request logs."""
 
 
 @pytest.fixture
@@ -37,6 +91,49 @@ def cloud_video_path() -> Generator[str, None, None]:
     memory_fs.pipe_file(fs_path, VIDEO_BYTES)
     yield f"memory://{fs_path}"
     memory_fs.rm(fs_path)
+
+
+@pytest.fixture
+def s3_client(monkeypatch: pytest.MonkeyPatch) -> Generator[Any, None, None]:
+    """A client of a mock S3 server with an empty bucket. fsspec uses the same server.
+
+    The client does not share the caches of s3fs, so it acts as a different program that
+    writes to the bucket.
+    """
+    server = ThreadedMotoServer(ip_address="localhost", port=0)
+    server.start()
+    host, port = server.get_host_and_port()
+    endpoint_url = f"http://{host}:{port}"
+    monkeypatch.setitem(
+        fsspec.config.conf,
+        "s3",
+        {
+            "key": S3_ACCESS_KEY,
+            "secret": S3_SECRET_KEY,
+            "client_kwargs": {"endpoint_url": endpoint_url, "region_name": S3_REGION},
+        },
+    )
+    client = boto3.client(
+        "s3",
+        endpoint_url=endpoint_url,
+        aws_access_key_id=S3_ACCESS_KEY,
+        aws_secret_access_key=S3_SECRET_KEY,
+        region_name=S3_REGION,
+    )
+    client.create_bucket(Bucket=S3_BUCKET)
+    yield client
+    server.stop()
+
+
+@pytest.fixture
+def http_server(request: pytest.FixtureRequest) -> Generator[_HttpServerWithoutRanges, None, None]:
+    """A running server. The indirect parameter is the value of its Accept-Ranges header."""
+    with _HttpServerWithoutRanges(accept_ranges=request.param) as server:
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        yield server
+        server.shutdown()
+        thread.join()
 
 
 def test_serve_video_by_sample_id__local_range(
@@ -110,17 +207,75 @@ def test_serve_video_by_sample_id__cloud_open_range_is_limited(
     assert response.content == VIDEO_BYTES[4:12]
 
 
-def test_serve_video_by_sample_id__cloud_server_ignores_range(
+def test_serve_video_by_sample_id__cloud_short_read(
     media_test_client: TestClient,
     db_session: Session,
     cloud_video_path: str,
     mocker: MockerFixture,
 ) -> None:
-    mocker.patch.object(MemoryFileSystem, "cat_file", return_value=VIDEO_BYTES)
+    mocker.patch.object(MemoryFile, "read", return_value=b"abc")
     sample_id = _create_video(session=db_session, path=cloud_video_path)
 
-    with pytest.raises(OSError, match=r"Read 32 bytes of '.*' at byte 4, expected 6\."):
+    with pytest.raises(OSError, match=r"Read 3 bytes of '.*' at byte 4, expected 6\."):
         media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=4-9"})
+
+
+def test_serve_video_by_sample_id__s3_object_replaced_after_listing(
+    media_test_client: TestClient, db_session: Session, s3_client: Any
+) -> None:
+    sample_id = _create_video(session=db_session, path=S3_URI)
+    s3_client.put_object(Bucket=S3_BUCKET, Key=S3_KEY, Body=b"old")
+    # The listing puts the metadata of the old object in the cache of the file system.
+    assert fsspec.filesystem("s3").glob(f"{S3_BUCKET}/videos/*.mp4") == [f"{S3_BUCKET}/{S3_KEY}"]
+    s3_client.put_object(Bucket=S3_BUCKET, Key=S3_KEY, Body=b"replacement")
+
+    response = media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=0-"})
+
+    assert response.status_code == 206
+    assert response.headers["content-range"] == "bytes 0-10/11"
+    assert response.content == b"replacement"
+
+
+@pytest.mark.parametrize("http_server", [None], indirect=True)
+def test_serve_video_by_sample_id__http_server_ignores_range(
+    media_test_client: TestClient, db_session: Session, http_server: _HttpServerWithoutRanges
+) -> None:
+    sample_id = _create_video(session=db_session, path=http_server.video_url)
+
+    response = media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=0-9"})
+
+    assert response.status_code == 206
+    assert response.content == HTTP_VIDEO_BYTES[:10]
+    assert http_server.sent_byte_count < len(HTTP_VIDEO_BYTES)
+
+
+@pytest.mark.parametrize("http_server", [None], indirect=True)
+def test_serve_video_by_sample_id__http_server_ignores_range_after_start(
+    media_test_client: TestClient, db_session: Session, http_server: _HttpServerWithoutRanges
+) -> None:
+    sample_id = _create_video(session=db_session, path=http_server.video_url)
+
+    with pytest.raises(RuntimeError) as exc_info:
+        media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=4-9"})
+
+    assert "doesn't appear to support range requests" in str(exc_info.value.__cause__)
+    assert http_server.sent_byte_count < len(HTTP_VIDEO_BYTES)
+
+
+@pytest.mark.parametrize("http_server", ["none"], indirect=True)
+def test_serve_video_by_sample_id__http_server_without_range_support(
+    media_test_client: TestClient, db_session: Session, http_server: _HttpServerWithoutRanges
+) -> None:
+    sample_id = _create_video(session=db_session, path=http_server.video_url)
+
+    response = media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=0-9"})
+
+    assert response.status_code == 404
+    assert response.json()["error"] == (
+        f"Error accessing file {http_server.video_url}: The server does not support range "
+        "requests or does not report the file size"
+    )
+    assert http_server.sent_byte_count < len(HTTP_VIDEO_BYTES)
 
 
 def test_serve_video_by_sample_id__cloud_full_file(
@@ -208,6 +363,7 @@ def test_serve_video_by_sample_id__access_error_without_strerror(
     ("range_header", "expected"),
     [
         ("bytes=0-9", (0, 9)),
+        ("Bytes=0-9", (0, 9)),
         ("bytes=5-", (5, None)),
         ("bytes=31-31", (31, 31)),
         ("bytes=0-100", (0, 31)),
@@ -257,6 +413,22 @@ def test_open_range_end(mocker: MockerFixture, start: int, expected_end: int) ->
     file_size = 32
 
     assert video_media._open_range_end(start=start, file_size=file_size) == expected_end
+
+
+def test_read_byte_range__s3_object_replaced(mocker: MockerFixture, s3_client: Any) -> None:
+    mocker.patch.object(video_media, "STREAM_CHUNK_BYTES", 4)
+    s3_client.put_object(Bucket=S3_BUCKET, Key=S3_KEY, Body=b"AAAAAAAA")
+    reader = video_media._open_video_file(file_path=S3_URI).reader
+    assert reader is not None
+
+    async def replace_object_after_first_chunk() -> None:
+        chunks = video_media._read_byte_range(reader=reader, start=0, end=7)
+        assert await chunks.__anext__() == b"AAAA"
+        s3_client.put_object(Bucket=S3_BUCKET, Key=S3_KEY, Body=b"BBBBBBBB")
+        await chunks.__anext__()
+
+    with pytest.raises(OSError, match=r"no longer exists"):
+        asyncio.run(replace_object_after_first_chunk())
 
 
 def _create_video(session: Session, path: str) -> str:
