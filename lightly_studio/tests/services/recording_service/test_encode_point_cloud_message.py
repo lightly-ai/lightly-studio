@@ -27,37 +27,17 @@ BASE_TO_LIDAR = StaticTransform(
 
 
 def test_encode_point_cloud_message(db_session: Session, tmp_path: Path) -> None:
-    mcap_path = mcap_helpers.write_mcap(path=tmp_path / "recording.mcap")
+    table = _encode_lidar_message(session=db_session, tmp_path=tmp_path, target_frame_id=None)
 
-    with McapFileReader(mcap_path) as reader:
-        data = encode_point_cloud_message.encode_point_cloud_message(
-            session=db_session,
-            reader=reader,
-            recording_id=uuid.uuid4(),
-            message=_lidar_message(reader=reader),
-            target_frame_id=None,
-            static_transforms=[BASE_TO_LIDAR],
-        )
-
-    table = _read_table(data=data)
     assert _point(table=table) == (1.0, 2.0, 3.0)
     assert table.schema.metadata[b"frame_id"] == mcap_helpers.LIDAR_FRAME_ID.encode()
 
 
 def test_encode_point_cloud_message__target_frame(db_session: Session, tmp_path: Path) -> None:
-    mcap_path = mcap_helpers.write_mcap(path=tmp_path / "recording.mcap")
+    table = _encode_lidar_message(
+        session=db_session, tmp_path=tmp_path, target_frame_id=mcap_helpers.BASE_FRAME_ID
+    )
 
-    with McapFileReader(mcap_path) as reader:
-        data = encode_point_cloud_message.encode_point_cloud_message(
-            session=db_session,
-            reader=reader,
-            recording_id=uuid.uuid4(),
-            message=_lidar_message(reader=reader),
-            target_frame_id=mcap_helpers.BASE_FRAME_ID,
-            static_transforms=[BASE_TO_LIDAR],
-        )
-
-    table = _read_table(data=data)
     # The point at (1, 2, 3) m from the lidar is at (1, 3, 5) m in the base frame.
     assert _point(table=table) == (1.0, 3.0, 5.0)
     assert table.schema.metadata[b"frame_id"] == mcap_helpers.BASE_FRAME_ID.encode()
@@ -66,21 +46,30 @@ def test_encode_point_cloud_message__target_frame(db_session: Session, tmp_path:
 def test_encode_point_cloud_message__no_transform_keeps_sensor_frame(
     db_session: Session, tmp_path: Path
 ) -> None:
-    mcap_path = mcap_helpers.write_mcap(path=tmp_path / "recording.mcap")
+    table = _encode_lidar_message(
+        session=db_session, tmp_path=tmp_path, target_frame_id="unknown_frame"
+    )
 
+    assert _point(table=table) == (1.0, 2.0, 3.0)
+    assert table.schema.metadata[b"frame_id"] == mcap_helpers.LIDAR_FRAME_ID.encode()
+
+
+def _encode_lidar_message(
+    session: Session, tmp_path: Path, target_frame_id: str | None
+) -> pa.Table:
+    """Encode the lidar message of a test recording and decode the Arrow stream."""
+    mcap_path = mcap_helpers.write_mcap(path=tmp_path / "recording.mcap")
     with McapFileReader(mcap_path) as reader:
-        data = encode_point_cloud_message.encode_point_cloud_message(
-            session=db_session,
+        arrow_stream = encode_point_cloud_message.encode_point_cloud_message(
+            session=session,
             reader=reader,
             recording_id=uuid.uuid4(),
             message=_lidar_message(reader=reader),
-            target_frame_id="unknown_frame",
+            target_frame_id=target_frame_id,
             static_transforms=[BASE_TO_LIDAR],
         )
-
-    table = _read_table(data=data)
-    assert _point(table=table) == (1.0, 2.0, 3.0)
-    assert table.schema.metadata[b"frame_id"] == mcap_helpers.LIDAR_FRAME_ID.encode()
+    with ipc.open_stream(io.BytesIO(arrow_stream)) as stream:
+        return stream.read_all()
 
 
 def _lidar_message(reader: McapFileReader) -> DecodedMessage:
@@ -92,11 +81,6 @@ def _lidar_message(reader: McapFileReader) -> DecodedMessage:
         end_time_ns=LIDAR_LOG_TIME_NS,
     )
     return messages[lidar_channel_id][0]
-
-
-def _read_table(data: bytes) -> pa.Table:
-    with ipc.open_stream(io.BytesIO(data)) as stream:
-        return stream.read_all()
 
 
 def _point(table: pa.Table) -> tuple[float, float, float]:

@@ -31,6 +31,11 @@ from tests.resolvers.mcap_group_sequence_resolver import helpers
 from tests.resolvers.mcap_group_sequence_resolver.helpers import McapSequenceFixture
 
 CAMERA_FRAME_ID = "main"
+# The tick, the camera log time and the camera capture time differ, so a test sees which
+# timestamp the projection uses.
+TICK_TIMESTAMP_NS = 1_000
+CAMERA_LOG_TIME_NS = 2_000
+CAMERA_CAPTURE_TIMESTAMP_NS = 3_000
 
 
 def test_get_tick_details(db_session: Session) -> None:
@@ -230,7 +235,7 @@ def test_get_tick_details__camera_projection_uses_camera_timestamp(
     db_session: Session, mocker: MockerFixture
 ) -> None:
     fixture = helpers.create_mcap_sequence(session=db_session, camera_frame_id=CAMERA_FRAME_ID)
-    _add_camera_tick(session=db_session, fixture=fixture, capture_timestamp_ns=3_000)
+    _add_camera_tick(session=db_session, fixture=fixture)
     _add_camera_calibration(session=db_session, fixture=fixture)
 
     transform = mocker.patch.object(
@@ -259,7 +264,7 @@ def test_get_tick_details__camera_projection_uses_camera_timestamp(
         reader=mocker.ANY,
         source_frame_id="odom",
         target_frame_id=CAMERA_FRAME_ID,
-        timestamp_ns=3_000,
+        timestamp_ns=CAMERA_CAPTURE_TIMESTAMP_NS,
         static_transforms=[],
         dynamic_transforms=None,
     )
@@ -269,7 +274,7 @@ def test_get_tick_details__camera_in_target_frame(
     db_session: Session, mocker: MockerFixture
 ) -> None:
     fixture = helpers.create_mcap_sequence(session=db_session, camera_frame_id=CAMERA_FRAME_ID)
-    _add_camera_tick(session=db_session, fixture=fixture, capture_timestamp_ns=3_000)
+    _add_camera_tick(session=db_session, fixture=fixture)
     _add_camera_calibration(session=db_session, fixture=fixture)
     transform = mocker.spy(recording_service.transform_to_target_frame, "transform_to_target_frame")
     mocker.patch.object(recording_service.reader_cache, "borrow_reader")
@@ -293,7 +298,7 @@ def test_get_tick_details__camera_projection_without_transform(
     db_session: Session, mocker: MockerFixture
 ) -> None:
     fixture = helpers.create_mcap_sequence(session=db_session, camera_frame_id=CAMERA_FRAME_ID)
-    _add_camera_tick(session=db_session, fixture=fixture, capture_timestamp_ns=3_000)
+    _add_camera_tick(session=db_session, fixture=fixture)
     _add_camera_calibration(session=db_session, fixture=fixture)
     mocker.patch.object(
         recording_service.transform_to_target_frame,
@@ -318,7 +323,7 @@ def test_get_tick_details__camera_projection_without_calibration(
     db_session: Session, mocker: MockerFixture
 ) -> None:
     fixture = helpers.create_mcap_sequence(session=db_session, camera_frame_id=CAMERA_FRAME_ID)
-    _add_camera_tick(session=db_session, fixture=fixture, capture_timestamp_ns=3_000)
+    _add_camera_tick(session=db_session, fixture=fixture)
     borrow_reader = mocker.patch.object(recording_service.reader_cache, "borrow_reader")
 
     result = recording_service.get_tick_details(
@@ -516,16 +521,14 @@ def _add_tick_with_cuboid(
     session.commit()
 
 
-def _add_camera_tick(
-    session: Session, fixture: McapSequenceFixture, capture_timestamp_ns: int
-) -> None:
+def _add_camera_tick(session: Session, fixture: McapSequenceFixture) -> None:
     """Index tick 0 with one frame of the front camera."""
     camera = create_mcap(
         session=session,
         collection_id=fixture.slots["front"].collection_id,
         channel_id=3,
-        log_time_ns=2_000,
-        capture_timestamp_ns=capture_timestamp_ns,
+        log_time_ns=CAMERA_LOG_TIME_NS,
+        capture_timestamp_ns=CAMERA_CAPTURE_TIMESTAMP_NS,
         keyframe_log_time_ns=1_500,
     )
     group_id = group_resolver.create_many(
@@ -538,7 +541,7 @@ def _add_camera_tick(
             sample_id=group_id,
             sequence_sample_id=fixture.sample_id,
             seq_number=0,
-            timestamp_ns=1_000,
+            timestamp_ns=TICK_TIMESTAMP_NS,
         )
     )
     session.commit()
