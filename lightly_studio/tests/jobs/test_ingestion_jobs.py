@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 from PIL import Image
@@ -122,6 +123,19 @@ def test_add_images_from_path__negative_tag_depth(job_session: Session, tmp_path
         )
 
 
+def test_add_images_from_path__http_url() -> None:
+    with pytest.raises(
+        ValueError, match=r"^Path is not on the server or in a cloud bucket: http://host/a\.png$"
+    ):
+        ingestion_jobs.add_images_from_path(
+            job_input={
+                "collection_id": str(UUID(int=1)),
+                "path": "http://host/a.png",
+            },
+            _report_progress=_no_progress,
+        )
+
+
 def test_add_videos_from_path(job_session: Session, tmp_path: Path) -> None:
     collection_id = create_collection(
         session=job_session, sample_type=SampleType.VIDEO
@@ -170,6 +184,19 @@ def test_add_videos_from_path__invalid_limit(job_session: Session, tmp_path: Pat
         )
 
 
+def test_add_videos_from_path__http_url() -> None:
+    with pytest.raises(
+        ValueError, match=r"^Path is not on the server or in a cloud bucket: http://host/a\.mp4$"
+    ):
+        ingestion_jobs.add_videos_from_path(
+            job_input={
+                "collection_id": str(UUID(int=1)),
+                "path": "http://host/a.mp4",
+            },
+            _report_progress=_no_progress,
+        )
+
+
 def test_add_mcaps_from_path(mcap_job_session: Session, tmp_path: Path) -> None:
     mcap_helpers.write_mcap(tmp_path / "recording.mcap")
     dataset = McapDataset.create(components=MCAP_COMPONENTS, name="perception")
@@ -207,6 +234,22 @@ def test_add_mcaps_from_path__unknown_sync_component(tmp_path: Path) -> None:
                 "components": MCAP_COMPONENTS_JSON,
                 "sync_rule": {"kind": "latest_at_or_before", "max_diff_ns": None},
                 "embed": False,
+            },
+            _report_progress=_no_progress,
+        )
+
+
+def test_add_mcaps_from_path__http_url() -> None:
+    with pytest.raises(
+        ValueError, match=r"^Path is not on the server or in a cloud bucket: http://host/a\.mcap$"
+    ):
+        ingestion_jobs.add_mcaps_from_path(
+            job_input={
+                "collection_id": str(UUID(int=1)),
+                "path": "http://host/a.mcap",
+                "sync_component": "pcl_front",
+                "components": MCAP_COMPONENTS_JSON,
+                "sync_rule": {"kind": "latest_at_or_before", "max_diff_ns": None},
             },
             _report_progress=_no_progress,
         )
@@ -282,6 +325,20 @@ def test_add_videos__invalid_target_fps(job_session: Session) -> None:
                 "paths": [],
                 "embed_frames": False,
                 "target_fps": -1,
+            },
+            _report_progress=_no_progress,
+        )
+
+
+def test_add_videos__http_url() -> None:
+    with pytest.raises(
+        ValueError, match=r"^Path is not on the server or in a cloud bucket: http://host/b\.mp4$"
+    ):
+        ingestion_jobs.add_videos(
+            job_input={
+                "collection_id": str(UUID(int=1)),
+                "paths": ["/a.mp4", "http://host/b.mp4"],
+                "embed_frames": False,
             },
             _report_progress=_no_progress,
         )

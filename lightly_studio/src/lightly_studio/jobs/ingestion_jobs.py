@@ -34,10 +34,12 @@ def add_images_from_path(job_input: JobInput, _report_progress: ProgressCallback
     """Add the raw images from a path to a collection. Return None.
 
     Raises:
-        ValueError: If the options are not valid or the path does not exist.
+        ValueError: If the options are not valid, or the path does not exist or is not on the
+            server or in a cloud bucket.
         AllInputFilesFailedError: If every image in the path is missing or broken.
     """
     body = AddImagesFromPathBody.model_validate(job_input)
+    _check_path(path=body.path)
     with db_manager.session() as session:
         LocalIngestionTransport(session=session).add_images_from_path(
             collection_id=job_function.get_collection_id(job_input=job_input),
@@ -54,9 +56,11 @@ def add_videos_from_path(job_input: JobInput, _report_progress: ProgressCallback
     """Add the raw videos from a path to a collection. Return None.
 
     Raises:
-        ValueError: If the options are not valid or the path does not exist.
+        ValueError: If the options are not valid, or the path does not exist or is not on the
+            server or in a cloud bucket.
     """
     body = AddVideosFromPathBody.model_validate(job_input)
+    _check_path(path=body.path)
     with db_manager.session() as session:
         LocalIngestionTransport(session=session).add_videos_from_path(
             collection_id=job_function.get_collection_id(job_input=job_input),
@@ -77,10 +81,11 @@ def add_mcaps_from_path(job_input: JobInput, _report_progress: ProgressCallback)
 
     Raises:
         ValueError: If the options are not valid, do not match the dataset, or the path does not
-            exist.
+            exist or is not on the server or in a cloud bucket.
         AllInputFilesFailedError: If every recording under the path failed.
     """
     body = AddMcapsFromPathBody.model_validate(job_input)
+    _check_path(path=body.path)
     with db_manager.session() as session:
         LocalIngestionTransport(session=session).add_mcaps_from_path(
             collection_id=job_function.get_collection_id(job_input=job_input),
@@ -121,8 +126,14 @@ def add_videos(job_input: JobInput, _report_progress: ProgressCallback) -> JsonV
     """Add videos from a list of file paths to a collection.
 
     Return the sample ID of each new video as a string, by its file path.
+
+    Raises:
+        ValueError: If the options are not valid, or a path is not on the server or in a cloud
+            bucket.
     """
     body = AddVideosBody.model_validate(job_input)
+    for path in body.paths:
+        _check_path(path=path)
     with db_manager.session() as session:
         video_path_to_id = LocalIngestionTransport(session=session).add_videos(
             collection_id=job_function.get_collection_id(job_input=job_input),
@@ -156,3 +167,10 @@ def embed_videos(job_input: JobInput, _report_progress: ProgressCallback) -> Jso
             sample_ids=body.sample_ids,
         )
     return None
+
+
+def _check_path(path: str) -> None:
+    # The server opens the path again for each view. An HTTP server can then redirect to an
+    # internal address.
+    if not media_path.is_on_server_or_in_cloud(path=path):
+        raise ValueError(f"Path is not on the server or in a cloud bucket: {path}")
