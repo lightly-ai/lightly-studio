@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- In the point cloud labeling workspace, the details of the selected cuboid show its point count, the number of points inside the cuboid.
 - On the video grid, open **Sample** or **Menu > Sampling** to preview and save whole videos. Extend an existing selection in a new tag while keeping the original tag unchanged.
 - Combine strategies in the image sampling panel with **Advanced**. Adjust their strengths and preview the selection before saving it to a tag.
 - Open the image sampling panel from **Menu > Sampling** or the **Sample** tab. Choose **Filter to this tag and sample** from a tag’s menu to start with that tag.

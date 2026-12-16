@@ -64,6 +64,20 @@ describe('PointCloudAnnotationListItem', () => {
         expect(onToggle).toHaveBeenCalledWith(cuboid.id);
     });
 
+    it('shows the points inside the selected cuboid', () => {
+        // The fixture cuboid spans x 8..12, y -3..-1, z 0..2.
+        const pointBatch = {
+            positions: new Float32Array([10, -2, 1, 11.9, -2, 1, 13, -2, 1]),
+            intensities: new Float32Array([0, 0, 0]),
+            count: 3
+        };
+        render(PointCloudAnnotationListItem, {
+            props: { ...defaultProps, isSelected: true, pointBatch }
+        });
+
+        expect(screen.getByTestId('point-cloud-annotation-point-count')).toHaveTextContent('2');
+    });
+
     it('does not show annotation details when not selected', () => {
         render(PointCloudAnnotationListItem, { props: defaultProps });
 
