@@ -1,8 +1,12 @@
 import { createQuery, hashKey, queryOptions, type InfiniteData } from '@tanstack/svelte-query';
 import { getSamplingViewCountKey } from '$lib/hooks/useInvalidateAnnotationGridQueries';
 import { getAllVideos, readImages, type SampleFilter } from '$lib/api/lightly_studio_local';
-import { buildRequestBody, createImagesInfiniteOptions } from '$lib/hooks/useImagesInfinite';
-import { videoGridOptions } from '$lib/hooks/useVideos';
+import {
+    buildRequestBody,
+    createImagesInfiniteOptions,
+    type ImagesInfiniteParams
+} from '$lib/hooks/useImagesInfinite';
+import { videoGridOptions, type VideoGridParams } from '$lib/hooks/useVideos';
 import type { SamplingView } from './samplingScope';
 
 function gridKey(view: SamplingView) {
@@ -41,29 +45,38 @@ function constrain(sample: SampleFilter | null | undefined, constraint: Constrai
 }
 
 export function countOptions(view: SamplingView, constraint: Constraint) {
+    return view.mode === 'video'
+        ? videoCountOptions(view, constraint)
+        : imageCountOptions(view, constraint);
+}
+
+function videoCountOptions(view: VideoGridParams, constraint: Constraint) {
     const path = { collection_id: view.collection_id };
     const prefix = getSamplingViewCountKey(view.collection_id);
-    if (view.mode === 'video') {
-        const sample_filter = constrain(view.filter.sample_filter, constraint);
-        const body = {
-            filter: { ...view.filter, sample_filter },
-            text_embedding: view.text_embedding
-        };
-        return queryOptions<number>({
-            queryKey: [...prefix, body],
-            queryFn: async ({ signal }) => {
-                if (sample_filter.sample_ids?.length === 0) return 0;
-                const { data } = await getAllVideos({
-                    path,
-                    body,
-                    query: { limit: 1 },
-                    signal,
-                    throwOnError: true
-                });
-                return data.total_count;
-            }
-        });
-    }
+    const sample_filter = constrain(view.filter.sample_filter, constraint);
+    const body = {
+        filter: { ...view.filter, sample_filter },
+        text_embedding: view.text_embedding
+    };
+    return queryOptions<number>({
+        queryKey: [...prefix, body],
+        queryFn: async ({ signal }) => {
+            if (sample_filter.sample_ids?.length === 0) return 0;
+            const { data } = await getAllVideos({
+                path,
+                body,
+                query: { limit: 1 },
+                signal,
+                throwOnError: true
+            });
+            return data.total_count;
+        }
+    });
+}
+
+function imageCountOptions(view: ImagesInfiniteParams, constraint: Constraint) {
+    const path = { collection_id: view.collection_id };
+    const prefix = getSamplingViewCountKey(view.collection_id);
     const request = buildRequestBody(view, 0);
     const body = {
         ...request,
