@@ -492,8 +492,12 @@ To inspect the selection first, click **Preview**. The preview replaces your gri
 
 To keep the preview, enter a new **Result tag** and click **Save tag**. The tag contains every image from that preview, even if you change the grid filters or clear the grid selection before saving.
 To sample the updated view, click **Preview** again. Changing the goal, count, or selection
-settings clears the preview. If Studio creates the tag but cannot add the images, click **Save tag**
-again to retry with the same tag.
+settings clears the preview.
+
+When you save an image or video preview, Studio creates the tag only if it can add every
+sample in the preview. If the save fails, click **Save tag** again to retry without running
+**Preview** again. If the name is already in use, enter a different name in **Result tag**
+and click **Save tag**. The existing tag stays unchanged.
 
 ![Four previewed images ready to save to a new tag](../_static/diverse_sampling_preview.png)
 
