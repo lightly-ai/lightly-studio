@@ -1,6 +1,9 @@
 """Tests for updating segmentation mask of annotation segmentation mask."""
 
+import uuid
+
 import pytest
+from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.models.annotation.annotation_base import (
@@ -9,7 +12,12 @@ from lightly_studio.models.annotation.annotation_base import (
 )
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import annotation_resolver
-from tests.helpers_resolvers import create_annotation_label, create_collection, create_image
+from tests.helpers_resolvers import (
+    create_annotation,
+    create_annotation_label,
+    create_collection,
+    create_image,
+)
 
 
 def test_update_segmentation_mask(db_session: Session) -> None:
@@ -90,3 +98,42 @@ def test_update_segmentation_mask__unsupported_annotation_type(db_session: Sessi
         annotation_resolver.update_segmentation_mask(
             session=db_session, annotation_id=annotation_id, segmentation_mask=[1, 2, 3, 4]
         )
+
+
+def test_update_segmentation_mask__annotation_not_found(db_session: Session) -> None:
+    annotation_id = uuid.uuid4()
+
+    with pytest.raises(ValueError, match=f"Annotation with ID {annotation_id} not found."):
+        annotation_resolver.update_segmentation_mask(
+            session=db_session, annotation_id=annotation_id, segmentation_mask=[1, 2, 3, 4]
+        )
+
+
+def test_update_segmentation_mask__commit_failure_keeps_old(
+    db_session: Session, mocker: MockerFixture
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    image = create_image(session=db_session, collection_id=collection_id)
+    annotation_id = create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.SEGMENTATION_MASK,
+        annotation_data={"segmentation_mask": [0, 2, 4, 6, 8]},
+    ).sample_id
+    commit_mock = mocker.patch.object(
+        db_session, "commit", side_effect=RuntimeError("Commit failed.")
+    )
+
+    with pytest.raises(RuntimeError, match="Commit failed"):
+        annotation_resolver.update_segmentation_mask(
+            session=db_session, annotation_id=annotation_id, segmentation_mask=[1, 2, 3, 4]
+        )
+    mocker.stop(commit_mock)
+
+    stored = annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_id)
+    assert stored is not None
+    assert stored.segmentation_details is not None
+    assert stored.segmentation_details.segmentation_mask == [0, 2, 4, 6, 8]
