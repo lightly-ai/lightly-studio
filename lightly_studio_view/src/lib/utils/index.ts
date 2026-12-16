@@ -37,6 +37,11 @@ export {
     type VideoEvent,
     type LaneAssignedEvent
 } from './videoEvents/videoEvents';
+export {
+    assignActionLanes,
+    getActionColors,
+    type TimelineAction
+} from './timelineActions/timelineActions';
 export { getURL } from './getURL/getURL';
 export { isWholeVideoClassificationAnnotation } from './isWholeVideoClassificationAnnotation/isWholeVideoClassificationAnnotation';
 export { fetchCollection } from './fetchCollection';

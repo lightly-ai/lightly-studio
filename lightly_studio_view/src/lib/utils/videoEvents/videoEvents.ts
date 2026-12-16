@@ -1,5 +1,8 @@
 import { AnnotationType, type AnnotationView } from '$lib/api/lightly_studio_local';
-import { getColorByLabel } from '$lib/utils/getColorByLabel';
+import {
+    assignContinuousActionLanes,
+    getActionColors
+} from '$lib/utils/timelineActions/timelineActions';
 
 /**
  * A time-bounded "event" on a video timeline.
@@ -31,8 +34,6 @@ export interface LaneAssignedEvent extends VideoEvent {
     lane: number;
 }
 
-const EVENT_FILL_ALPHA = 0.7;
-
 /**
  * Extracts events from a sample's annotations.
  *
@@ -55,7 +56,7 @@ export function toVideoEvents(annotations: AnnotationView[] = []): VideoEvent[] 
                     label,
                     startTimeS,
                     endTimeS,
-                    ...getColorByLabel(label, EVENT_FILL_ALPHA)
+                    ...getActionColors(label)
                 } satisfies VideoEvent
             ];
         })
@@ -63,8 +64,7 @@ export function toVideoEvents(annotations: AnnotationView[] = []): VideoEvent[] 
 }
 
 /**
- * Greedily assigns each event to the first lane whose previous event has
- * already ended, so overlapping events stack into separate rows instead of
+ * Assigns each event to a lane, so overlapping events stack into separate rows instead of
  * hiding one another.
  *
  * @returns The events annotated with a `lane` index and the total lane count.
@@ -73,17 +73,8 @@ export function assignEventLanes(events: VideoEvent[]): {
     events: LaneAssignedEvent[];
     laneCount: number;
 } {
-    const sorted = [...events].sort((a, b) => a.startTimeS - b.startTimeS);
-    const laneEndTimes: number[] = [];
-
-    const placed = sorted.map((event) => {
-        let lane = laneEndTimes.findIndex((endTime) => endTime <= event.startTimeS);
-        if (lane === -1) {
-            lane = laneEndTimes.length;
-        }
-        laneEndTimes[lane] = event.endTimeS;
-        return { ...event, lane } satisfies LaneAssignedEvent;
-    });
-
-    return { events: placed, laneCount: laneEndTimes.length };
+    const { actions, laneCount } = assignContinuousActionLanes(
+        events.map((event) => ({ ...event, start: event.startTimeS, end: event.endTimeS }))
+    );
+    return { events: actions, laneCount };
 }
