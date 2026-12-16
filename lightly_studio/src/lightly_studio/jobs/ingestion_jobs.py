@@ -99,15 +99,17 @@ def add_images(job_input: JobInput, _report_progress: ProgressCallback) -> JsonV
     """Add images with known dimensions to a collection. Return the JSON of `AddImagesResult`.
 
     Raises:
-        ValueError: If a file does not have an image file extension.
+        ValueError: If a path is not an image file on the server or in a cloud bucket.
     """
     body = AddImagesBody.model_validate(job_input)
-    # The files are not opened, so the extension keeps other server files out of the media routes.
+    # The files are not opened, so this check keeps other files out of the media routes.
     for image in body.images:
-        if not media_path.has_extension(
+        if not media_path.is_media_file(
             path=image.file_path_abs, extensions=fsspec_lister.IMAGE_EXTENSIONS
         ):
-            raise ValueError(f"File is not an image: {image.file_path_abs}")
+            raise ValueError(
+                f"File is not an image on the server or in a cloud bucket: {image.file_path_abs}"
+            )
     with db_manager.session() as session:
         result = LocalIngestionTransport(session=session).add_images(
             collection_id=job_function.get_collection_id(job_input=job_input), images=body.images

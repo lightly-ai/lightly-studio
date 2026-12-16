@@ -486,7 +486,7 @@ def test_v1_update_sample_fields__field_that_cannot_be_set(test_client: TestClie
     assert response.json() == {"error": "Samples of type 'image' cannot set ['sample_id']."}
 
 
-@pytest.mark.parametrize("path", ["/secret", "/secret::a.png"])
+@pytest.mark.parametrize("path", ["/secret", "/secret::a.png", "http://host/secret#a.png"])
 def test_v1_update_sample_fields__not_an_image(
     test_client: TestClient, db_session: Session, path: str
 ) -> None:
@@ -498,7 +498,9 @@ def test_v1_update_sample_fields__not_an_image(
     response = test_client.post("/api/v1/samples:updateFields", json=body)
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
-    assert response.json() == {"error": f"File is not an image: {path}"}
+    assert response.json() == {
+        "error": f"File is not an image on the server or in a cloud bucket: {path}"
+    }
     db_session.expire_all()
     image_in_db = image_resolver.get_by_id(session=db_session, sample_id=image.sample_id)
     assert image_in_db is not None
@@ -512,15 +514,20 @@ def test_v1_update_sample_fields__not_a_video(test_client: TestClient) -> None:
     response = test_client.post("/api/v1/samples:updateFields", json=body)
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
-    assert response.json() == {"error": "File is not a video: /a.png"}
+    assert response.json() == {
+        "error": "File is not a video on the server or in a cloud bucket: /a.png"
+    }
 
 
-def test_v1_update_sample_fields__video_path(test_client: TestClient, db_session: Session) -> None:
+@pytest.mark.parametrize("path", ["/b.mp4", "/b.m4v"])
+def test_v1_update_sample_fields__video_path(
+    test_client: TestClient, db_session: Session, path: str
+) -> None:
     collection_id = create_collection(
         session=db_session, sample_type=SampleType.VIDEO
     ).collection_id
     video = create_video(session=db_session, collection_id=collection_id, video=VideoStub())
-    sample = {"sample_id": str(video.sample_id), "fields": {"file_path_abs": "/b.mp4"}}
+    sample = {"sample_id": str(video.sample_id), "fields": {"file_path_abs": path}}
     body = {"sample_type": "video", "samples": [sample]}
 
     response = test_client.post("/api/v1/samples:updateFields", json=body)
@@ -529,7 +536,7 @@ def test_v1_update_sample_fields__video_path(test_client: TestClient, db_session
     db_session.expire_all()
     video_in_db = video_resolver.get_by_id(session=db_session, sample_id=video.sample_id)
     assert video_in_db is not None
-    assert video_in_db.file_path_abs == "/b.mp4"
+    assert video_in_db.file_path_abs == path
 
 
 def test_v1_update_sample_fields__no_fields(test_client: TestClient) -> None:

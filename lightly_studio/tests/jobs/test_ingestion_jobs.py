@@ -336,7 +336,9 @@ def test_add_images__not_an_image(job_session: Session, tmp_path: Path, suffix: 
     secret_path = tmp_path / "secret.txt"
     secret_path.write_text("secret")
 
-    with pytest.raises(ValueError, match=rf"^File is not an image: .*secret\.txt{suffix}$"):
+    with pytest.raises(
+        ValueError, match=rf"^File is not an image on the server .*secret\.txt{suffix}$"
+    ):
         ingestion_jobs.add_images(
             job_input={
                 "collection_id": str(collection_id),

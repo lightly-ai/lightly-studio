@@ -10,9 +10,9 @@ from fastapi.responses import StreamingResponse
 from lightly_studio.api.dependencies import authorization, jobs
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.dependencies.jobs import JobRunnerDep
+from lightly_studio.api.routes import video_media
 from lightly_studio.api.routes.api.status import HTTP_STATUS_ACCEPTED, HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
-from lightly_studio.core.video import add_videos
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.dataset import fsspec_lister, media_path
 from lightly_studio.errors import NotFoundError, SampleFieldError
@@ -177,9 +177,9 @@ def v1_update_sample_fields(session: SessionDep, request: SampleFieldsUpdateRequ
     """Set fields of samples of one sample type.
 
     A field that the sample type cannot set, or a value that cannot be converted to the type of
-    its field, gives status 400. A `file_path_abs` without an image or video file extension also
-    gives status 400. A sample ID that does not exist or that has a different sample type changes
-    nothing.
+    its field, gives status 400. A `file_path_abs` that is not an image or a video on the server or
+    in a cloud bucket also gives status 400. A sample ID that does not exist or that has a
+    different sample type changes nothing.
     """
     _check_file_paths(request=request)
     sample_resolver.update_fields(
@@ -227,16 +227,17 @@ def v1_run_sampling(
 
 
 def _check_file_paths(request: SampleFieldsUpdateRequest) -> None:
-    # The media routes send the file at this path to the client. The extension keeps other server
-    # files out of them.
+    # The media routes send the file at this path to the client. This check keeps other files out.
     if request.sample_type == SampleType.IMAGE:
         media_name, extensions = "an image", fsspec_lister.IMAGE_EXTENSIONS
     elif request.sample_type == SampleType.VIDEO:
-        media_name, extensions = "a video", add_videos.VIDEO_EXTENSIONS
+        media_name, extensions = "a video", video_media.CONTENT_TYPES.keys()
     else:
         return
     for sample in request.samples:
         path = sample.fields.get("file_path_abs")
         # The resolver rejects a path that is not a string.
-        if isinstance(path, str) and not media_path.has_extension(path=path, extensions=extensions):
-            raise SampleFieldError(f"File is not {media_name}: {path}")
+        if isinstance(path, str) and not media_path.is_media_file(path=path, extensions=extensions):
+            raise SampleFieldError(
+                f"File is not {media_name} on the server or in a cloud bucket: {path}"
+            )
