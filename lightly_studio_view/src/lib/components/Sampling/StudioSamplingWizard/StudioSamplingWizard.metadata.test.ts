@@ -8,7 +8,6 @@ import {
     saveButton,
     createSampling,
     createTag,
-    addSampleIdsToTagId,
     previewSampling,
     getMetadataInfo,
     readAnnotationLabels,
@@ -247,8 +246,8 @@ it('saves the exact numeric preview when the new view has missing values', async
     await nameTag('Previewed');
     await fireEvent.click(saveButton());
     await screen.findByText('Saved 1 image to Previewed.');
-    expect(addSampleIdsToTagId).toHaveBeenCalledWith(
-        expect.objectContaining({ body: { sample_ids: ['a'] } })
+    expect(createTag).toHaveBeenCalledWith(
+        expect.objectContaining({ body: { name: 'Previewed', sample_ids: ['a'] } })
     );
     expect(createSampling).not.toHaveBeenCalled();
 });

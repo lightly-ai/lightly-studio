@@ -15,7 +15,6 @@ import {
     setAllSelectedSampleIds,
     publishCount,
     createTag,
-    addSampleIdsToTagId,
     tagListLoading,
     tagListError,
     loadTags
@@ -79,11 +78,7 @@ it('previews and saves the kept images together with the requested additional im
     await nameTag('Snapshot');
     await fireEvent.click(saveButton());
     await screen.findByText('Saved 3 images to Snapshot.');
-    expect(addSampleIdsToTagId.mock.lastCall![0].body.sample_ids).toEqual([
-        'keep-a',
-        'keep-b',
-        'new'
-    ]);
+    expect(createTag.mock.lastCall![0].body.sample_ids).toEqual(['keep-a', 'keep-b', 'new']);
 });
 
 it('blocks extension while checking the tag, on error, and when a kept image is outside the view', async () => {
@@ -199,7 +194,7 @@ it('can save a completed preview after a later availability check fails', async 
     await nameTag('Snapshot');
     await fireEvent.click(saveButton());
     await screen.findByText('Saved 4 images to Snapshot.');
-    expect(addSampleIdsToTagId.mock.lastCall![0].body.sample_ids).toEqual(ids);
+    expect(createTag.mock.lastCall![0].body.sample_ids).toEqual(ids);
 });
 
 it('shows the retained tag size when the grid still has the previous total', async () => {
