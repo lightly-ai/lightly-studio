@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Locator, Page, Response } from '@playwright/test';
 import type { ImageView, ReadImageSampleIdsRequest, TagView } from '$lib/api/lightly_studio_local';
+import type { SamplesPage } from '../pages/samples-page';
 import { expect, test as base } from '../utils';
 import { cocoDataset } from './fixtures';
 
@@ -49,7 +50,7 @@ async function persistedTagIds(page: Page, collectionUrl: string) {
     }
 }
 
-async function preview(page: Page, count: number, goal?: string) {
+async function openSampling(page: Page, count: number, goal?: string) {
     const samplingRequests: string[] = [];
     page.on('request', (request) => {
         if (request.method() === 'POST' && /\/sampling(?:\/preview)?$/.test(request.url())) {
@@ -63,6 +64,11 @@ async function preview(page: Page, count: number, goal?: string) {
         await panel.getByRole('button', { name: goal }).click();
     }
     await panel.getByRole('spinbutton', { name: 'Number of images' }).fill(String(count));
+    return { panel, samplingRequests };
+}
+
+async function preview(page: Page, count: number, goal?: string) {
+    const { panel, samplingRequests } = await openSampling(page, count, goal);
     const completed = page.waitForResponse('**/sampling/preview');
     await panel.getByRole('button', { name: 'Preview', exact: true }).click();
     const response = await completed;
@@ -74,11 +80,8 @@ async function preview(page: Page, count: number, goal?: string) {
     return { panel, ids, samplingRequests };
 }
 
-test('saves the filtered preview across grid pages after changing the filter', async ({
-    samplesPage,
-    page,
-    createdTags
-}) => {
+async function filterByPerson(samplesPage: SamplesPage) {
+    const { page } = samplesPage;
     const laterOffsets: number[] = [];
     page.on('request', (request) => {
         if (!request.url().endsWith('/images/list')) return;
@@ -105,6 +108,33 @@ test('saves the filtered preview across grid pages after changing the filter', a
     const eligible = await imageIds(page, collectionUrl, response.request().postDataJSON().filters);
     expect(eligible.length).toBeGreaterThan(firstIds.size);
     expect(eligible.length).toBeLessThan(cocoDataset.totalSamples);
+    return { collectionUrl, firstIds, eligible, laterOffsets };
+}
+
+test('saves filtered images beyond the first grid page without previewing', async ({
+    samplesPage,
+    page
+}) => {
+    const { collectionUrl, firstIds, eligible, laterOffsets } = await filterByPerson(samplesPage);
+    const count = firstIds.size + 1;
+    const { panel, samplingRequests } = await openSampling(page, count);
+    await expect(panel.getByText(`${eligible.length} images in the current view.`)).toBeVisible();
+    const ids = await saveDirectly(panel, collectionUrl, count);
+
+    expect(samplingRequests).toEqual([`${collectionUrl}/sampling`]);
+    expect(laterOffsets).toEqual([]);
+    expect(ids).toHaveLength(count);
+    expect(new Set(ids).size).toBe(count);
+    expect(ids.every((id) => eligible.includes(id))).toBe(true);
+    expect(ids.some((id) => !firstIds.has(id))).toBe(true);
+});
+
+test('saves the filtered preview across grid pages after changing the filter', async ({
+    samplesPage,
+    page,
+    createdTags
+}) => {
+    const { collectionUrl, firstIds, eligible, laterOffsets } = await filterByPerson(samplesPage);
     const originalTags = await persistedTagIds(page, collectionUrl);
 
     const previewPage = page.waitForResponse(
@@ -235,27 +265,24 @@ test('accepts a minimum distance typed in scientific notation', async ({ samples
     ]);
 });
 
-async function verifyRetainedOnlySave(panel: Locator, collectionUrl: string, kept: string) {
+async function saveDirectly(panel: Locator, collectionUrl: string, count: number) {
     const page = panel.page();
-    await panel.getByRole('spinbutton', { name: 'Maximum images to keep' }).fill('1');
-    const copyName = `copy-${randomUUID()}`;
-    await panel.getByLabel('Result tag').fill(copyName);
+    const name = `direct-${randomUUID()}`;
+    await panel.getByLabel('Result tag').fill(name);
+    const saved = page.waitForResponse(`${collectionUrl}/sampling`);
     await panel.getByRole('button', { name: 'Save tag' }).click();
-    await expect(panel.getByText(`Saved 1 image to ${copyName}.`)).toBeVisible();
-    const copyResponse = await page.request.get(
-        collectionUrl.replace('/api/', '/api/v1/') + '/tags',
-        {
-            params: { name: copyName }
-        }
-    );
-    await expect(copyResponse).toBeOK();
-    const copy: TagView = await copyResponse.json();
+    expect((await saved).ok()).toBe(true);
+    const response = await page.request.get(collectionUrl.replace('/api/', '/api/v1/') + '/tags', {
+        params: { name }
+    });
+    await expect(response).toBeOK();
+    const tag: TagView = await response.json();
     try {
-        expect(
-            await imageIds(page, collectionUrl, { sample_filter: { tag_ids: [copy.tag_id] } })
-        ).toEqual([kept]);
+        const unit = count === 1 ? 'image' : 'images';
+        await expect(panel.getByText(`Saved ${count} ${unit} to ${name}.`)).toBeVisible();
+        return await imageIds(page, collectionUrl, { sample_filter: { tag_ids: [tag.tag_id] } });
     } finally {
-        await expect(await page.request.delete(`${collectionUrl}/tags/${copy.tag_id}`)).toBeOK();
+        await expect(await page.request.delete(`${collectionUrl}/tags/${tag.tag_id}`)).toBeOK();
     }
 }
 
@@ -282,7 +309,8 @@ for (const goal of ['diverse', 'deduplicate', 'similarity']) {
         if (goal === 'deduplicate') {
             await panel.getByRole('button', { name: /Change goal/ }).click();
             await panel.getByRole('button', { name: /^Remove near-duplicates/ }).click();
-            await verifyRetainedOnlySave(panel, collectionUrl, kept);
+            await panel.getByRole('spinbutton', { name: 'Maximum images to keep' }).fill('1');
+            expect(await saveDirectly(panel, collectionUrl, 1)).toEqual([kept]);
             await panel.getByRole('spinbutton', { name: 'Maximum images to keep' }).fill('2');
             await panel.getByRole('spinbutton', { name: /minimum distance/i }).fill('0');
         } else {
