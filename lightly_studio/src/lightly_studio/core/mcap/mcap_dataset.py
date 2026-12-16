@@ -306,9 +306,8 @@ class McapDataset:
                 already has them. By default, such a sequence is skipped. Frame tags
                 that the earlier file added are kept. A file whose labels match no
                 tick of the sequence is skipped, and the annotations are kept.
-
-        Raises:
-            NotImplementedError: If the Python client uses a remote transport.
+                After `ls.connect()`, a failed run can leave a part of the annotations on
+                a sequence. Use `overwrite=True` to replace them.
         """
         remote_storage.configure_connections(paths=[str(path)])
         folder_labels.add_labels_from_folder(
@@ -400,7 +399,6 @@ class McapDataset:
         )
         return [
             McapSequence(
-                session=session,
                 sample_id=view.sample_id,
                 recording_id=view.recording_id,
             )
@@ -477,7 +475,7 @@ class McapDataset:
             collection_id=self.collection_id,
             recording_id=recording_id,
         )
-        return McapSequence(session=session, sample_id=sample_id, recording_id=recording_id)
+        return McapSequence(sample_id=sample_id, recording_id=recording_id)
 
     def _group_collection(self) -> CollectionWithoutChildrenView:
         """Return the GROUP child collection holding the groups of the dataset.

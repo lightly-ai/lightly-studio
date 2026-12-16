@@ -62,7 +62,7 @@ class HttpMetadataTransport:
     def query(
         self, collection_id: UUID, request: SampleQueryRequest, limit: int | None
     ) -> dict[UUID, dict[str, Any]]:
-        """Get the metadata of the matching image samples, in the order of the request.
+        """Get the metadata of the matching samples, in the order of the request.
 
         Raises:
             ValueError: If the server rejects the request with status 400 or 422.

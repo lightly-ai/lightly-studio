@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { getImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder';
     import { useDimensions } from '$lib/hooks/useDimensions/useDimensions';
     import type { DimensionBounds } from '$lib/services/loadDimensionBounds';
     import {
@@ -133,8 +134,11 @@
         updateFilterParams(mergeExternalFilters(baseParams, currentParams));
     });
 
+    const previewOrder = getImagePreviewOrder();
+    const priorityIds = $derived(previewOrder?.idsFor(collection_id));
     const { samples: infiniteSamples } = useImagesInfinite(() => ({
         ...$filterParams,
+        priority_sample_ids: priorityIds,
         collection_id: collection_id,
         query_expr: $imageQueryExpression?.query_expr,
         sort_by: $textEmbedding ? undefined : ($imageSortBy ?? undefined)
@@ -199,7 +203,8 @@
             $textEmbedding?.queryText,
             confusionCell ? JSON.stringify(confusionCell) : '',
             filtersUnannotatedImages ? `unannotated:${$selectedAnnotationSourceIds.join(',')}` : '',
-            JSON.stringify($imageSortBy)
+            JSON.stringify($imageSortBy),
+            priorityIds ? 'sampling-preview' : ''
         ];
 
         return parts.filter(Boolean).join('|');
@@ -212,7 +217,7 @@
         ];
     }
 
-    const initialScrollPosition = $derived(getRestoredPosition(filterHash));
+    const initialScrollPosition = $derived(priorityIds ? 0 : getRestoredPosition(filterHash));
 
     function handleScroll(event: Event) {
         const scrollTop = (event.target as HTMLElement).scrollTop;

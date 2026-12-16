@@ -87,7 +87,7 @@
             icon: WandSparklesIcon,
             testId: 'menu-sampling',
             onSelect: () => {
-                if (isImages) return open('sampling', 'menu');
+                if (isImages || isVideos) return open('sampling', 'menu');
                 openSamplingDialog({
                     collection_id: collection.collection_id,
                     filtered_sample_count: get(filteredSampleCount)

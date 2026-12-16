@@ -20,7 +20,8 @@ export type ShortcutSettingKey =
     | 'keyPreviousCamera'
     | 'keyNextCamera'
     | 'keyPointCloudSelect'
-    | 'keyPointCloudCreateCuboid';
+    | 'keyPointCloudCreateCuboid'
+    | 'keyPointCloudSprayCuboid';
 
 export interface ShortcutSettingConfig {
     /** Unique HTML id for the control (used by label `for`). */
@@ -64,6 +65,7 @@ export const toolShortcuts: readonly ShortcutSettingConfig[] = [
 export const pointCloudShortcuts: readonly ShortcutSettingConfig[] = [
     { id: 'point-cloud-select', label: 'Select cuboid', key: 'keyPointCloudSelect' },
     { id: 'point-cloud-create-cuboid', label: 'Create cuboid', key: 'keyPointCloudCreateCuboid' },
+    { id: 'point-cloud-spray-cuboid', label: 'Spray cuboid', key: 'keyPointCloudSprayCuboid' },
     { id: 'previous-camera', label: 'Previous camera', key: 'keyPreviousCamera' },
     { id: 'next-camera', label: 'Next camera', key: 'keyNextCamera' }
 ] as const;
@@ -90,6 +92,8 @@ export const staticPointCloudShortcuts: readonly StaticShortcutConfig[] = [
         label: 'Move selected cuboid 0.1 m (top, side, front)',
         displayValue: 'Ctrl/Cmd + ← / ↑ / → / ↓'
     },
+    { id: 'spray-brush-size', label: 'Spray brush size', displayValue: 'Z / X' },
+    { id: 'spray-remove-points', label: 'Remove sprayed points', displayValue: 'Hold R + drag' },
     { id: 'cancel-deselect', label: 'Cancel or deselect', displayValue: 'Escape' },
     { id: 'confirm-geometry', label: 'Confirm geometry field', displayValue: 'Enter' },
     { id: 'zoom-timeline', label: 'Zoom timeline', displayValue: 'Ctrl/Cmd + scroll' }

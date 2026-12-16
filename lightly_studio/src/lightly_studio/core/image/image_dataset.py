@@ -34,7 +34,7 @@ from lightly_studio.core.image import add_annotations, add_images
 from lightly_studio.core.image.add_images import BrokenImageCollector
 from lightly_studio.core.image.image_sample import ImageSample
 from lightly_studio.core.image.transport_image_dataset_evaluate import TransportImageDatasetEvaluate
-from lightly_studio.core.image.transport_image_dataset_export import TransportImageDatasetExport
+from lightly_studio.core.transport_dataset_export import TransportImageDatasetExport
 from lightly_studio.database import db_manager
 from lightly_studio.dataset import fsspec_lister
 from lightly_studio.embed import embed_samples
@@ -355,7 +355,9 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
 
         Raises:
             ValueError: If limit is not None and not greater than 0.
+            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
+        _check_annotation_embedding(embed=embed_annotations)
         source = ingest_tracking.get_source(path=images_path)
         fsspec_lister.validate_limit(limit)
         images_path = Path(images_path).absolute()
@@ -419,7 +421,9 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         Raises:
             ValueError: If tag_depth is negative, or if limit is not None and not greater
                 than 0.
+            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
+        _check_annotation_embedding(embed=embed_annotations)
         task = annotation_file_task.resolve_annotation_task(
             annotation_task=annotation_task, annotation_type=None
         )
@@ -530,7 +534,9 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         Raises:
             ValueError: If tag_depth is negative, or if limit is not None and not greater
                 than 0, or if both `annotation_task` and `annotation_type` are set.
+            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
+        _check_annotation_embedding(embed=embed_annotations)
         task = annotation_file_task.resolve_annotation_task(
             annotation_task=annotation_task, annotation_type=annotation_type
         )
@@ -673,7 +679,9 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
 
         Raises:
             ValueError: If limit is not None and not greater than 0.
+            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
+        _check_annotation_embedding(embed=embed_annotations)
         source = ingest_tracking.get_source(path=input_folder)
         fsspec_lister.validate_limit(limit)
         input_folder = Path(input_folder).absolute()
@@ -739,7 +747,6 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             raise FileNotFoundError(f"COCO caption json file not found: '{annotations_json}'")
 
         created_sample_ids = add_images.load_into_dataset_from_coco_captions(
-            session=db_manager.persistent_session(),
             ingestion=active_transport.get_transport().ingestion,
             root_collection_id=self.collection_id,
             annotations_json=annotations_json,

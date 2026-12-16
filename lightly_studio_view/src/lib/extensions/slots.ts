@@ -26,6 +26,9 @@ export interface SlotProps {
     // Add. Top of the details side panel, above the tags. Each component is a block of the panel
     // width and scrolls with the panel.
     'sample.details.side-panel': { sampleId: string };
+    // Wrap. The root collection item in the header, one line high. title is its default label.
+    // A title argument to the fallback replaces the label.
+    'nav.collection': { collectionId: string; title: string };
 }
 
 // Use an add slot to put content next to the OSS content. Use a wrap slot only when another build
@@ -34,6 +37,7 @@ export interface SlotProps {
 export interface FallbackParams {
     'sample.details.breadcrumb': [];
     'sample.details.navigation': [hrefs?: NavigationHrefs];
+    'nav.collection': [title?: string];
 }
 
 export type WrapSlotName = keyof FallbackParams;

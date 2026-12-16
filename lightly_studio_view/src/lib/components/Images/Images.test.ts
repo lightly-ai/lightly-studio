@@ -5,7 +5,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IMAGE_TILE_FIELD_GRID } from '$lib/components/TileFieldsMenu';
 import { useTileFields } from '$lib/hooks';
 import { TILE_FIELD_FILENAME } from '$lib/utils';
+import { getImagePreviewOrder, ImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder';
 import Images from './Images.svelte';
+
+vi.mock('$lib/contexts/ImagePreviewOrder', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('$lib/contexts/ImagePreviewOrder')>()),
+    getImagePreviewOrder: vi.fn()
+}));
 
 vi.mock('$lib/hooks/useSettings', () => ({
     useSettings: () => ({ gridViewSampleRenderingStore: readable('contain') })
@@ -40,7 +46,7 @@ vi.mock('$lib/hooks/useScrollRestoration/useScrollRestoration', () => ({
     useScrollRestoration: () => ({
         initialize: vi.fn(),
         savePosition: vi.fn(),
-        getRestoredPosition: () => 0
+        getRestoredPosition: () => 120
     })
 }));
 
@@ -82,6 +88,24 @@ const renderImages = () =>
 describe('Images', () => {
     beforeEach(() => {
         useTileFields().tileFields.set({});
+    });
+
+    it('resets the grid scroll key when a sampling preview starts and ends', async () => {
+        const order = new ImagePreviewOrder();
+        vi.mocked(getImagePreviewOrder).mockReturnValueOnce(order);
+        renderImages();
+        const key = screen.getByTestId('mock-grid-scroll-reset-key');
+        const original = key.textContent;
+        const scroll = screen.getByTestId('mock-grid-initial-scroll');
+        expect(scroll).toHaveTextContent('120');
+        order.preview.set({ collectionId: 'col-1', ids: ['image-1'] });
+        await tick();
+        expect(key.textContent).not.toBe(original);
+        expect(scroll).toHaveTextContent(/^0$/);
+        order.preview.set(undefined);
+        await tick();
+        expect(key.textContent).toBe(original);
+        expect(scroll).toHaveTextContent('120');
     });
 
     it('passes the classifications to each tile until the user picks fields', () => {

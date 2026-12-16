@@ -56,7 +56,7 @@
         component: StudioSamplingWizard,
         args: { onClose: fn() },
         beforeEach: ({ args }) => {
-            let failAssignment = args.collectionId === retry.collectionId;
+            let failSave = args.collectionId === retry.collectionId;
             const collection = '/api/collections/' + args.collectionId;
             const emptyEndpoints = ['/metadata/info', '/annotation_labels'];
             const id = client.interceptors.request.use((request, options) => {
@@ -73,16 +73,15 @@
                 if (pathname === collection + '/metadata/value-counts')
                     options.fetch = async () => Response.json({});
                 if (pathname === collection + '/tags')
-                    options.fetch = async () =>
-                        Response.json(request.method === 'POST' ? { tag_id: 'batch' } : []);
-                if (pathname === collection + '/tags/batch/add/samples')
+                    options.fetch = async () => Response.json([]);
+                if (pathname === collection + '/tags/with_samples')
                     options.fetch = async () => {
                         await new Promise((resolve) => setTimeout(resolve, REQUEST_LATENCY_MS));
-                        if (failAssignment) {
-                            failAssignment = false;
+                        if (failSave) {
+                            failSave = false;
                             return Response.json({}, { status: SERVICE_UNAVAILABLE_STATUS });
                         }
-                        return Response.json(true);
+                        return Response.json({ tag_id: 'batch' });
                     };
                 if (pathname === collection + '/sampling')
                     options.fetch = async () => {
@@ -269,7 +268,9 @@
         await userEvent.type(canvas.getByLabelText('Result tag'), 'Review');
         const save = canvas.getByRole('button', { name: 'Save tag' });
         await userEvent.click(save);
-        await expect(await canvas.findByRole('alert')).toHaveTextContent('Click Save tag to retry');
+        await expect(await canvas.findByRole('alert')).toHaveTextContent(
+            'Could not create the tag'
+        );
         await userEvent.click(save);
         await expect(await canvas.findByText('Saved 2 images to Review.')).toBeVisible();
     }}

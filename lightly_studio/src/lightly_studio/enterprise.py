@@ -140,7 +140,10 @@ def connect(
 
 def _connect_http(api_url: str, credential: str | None) -> None:
     """Send all data access to the v1 REST API of the server. Open no database connection."""
-    headers = {} if credential is None else {"Authorization": f"Bearer {credential}"}
+    # The server logs the changes of this client with the source `sdk`.
+    headers = {"X-Action-Source": "sdk"}
+    if credential is not None:
+        headers["Authorization"] = f"Bearer {credential}"
     client = httpx.Client(base_url=api_url, headers=headers, timeout=_HTTP_CLIENT_TIMEOUT)
     try:
         server_compatibility.check_server_compatibility(client=client)

@@ -8,14 +8,17 @@ from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.errors import NotFoundError
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
 from lightly_studio.models.annotation.annotation_requests import AnnotationBatchGetRequest
+from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.sequence import SampleSequenceLinkCreate
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     annotation_resolver,
     collection_resolver,
+    object_track_resolver,
     sequence_resolver,
 )
 from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
@@ -328,20 +331,90 @@ class TestHttpAnnotationTransport:
         with pytest.raises(httpx.HTTPStatusError):
             transport.delete(annotation_ids=[uuid.uuid4()])
 
-    def test_delete_empty_object_tracks(self) -> None:
-        transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
+    def test_delete_empty_object_tracks__in_batches(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        mocker.patch.object(http_annotation_transport, "MAX_OBJECT_TRACKS_PER_REQUEST", 1)
+        dataset_id = create_collection(session=db_session).dataset_id
+        (parent_id,) = object_track_resolver.create_many(
+            session=db_session,
+            tracks=[ObjectTrackCreate(object_track_number=1, dataset_id=dataset_id)],
+        )
+        child_id, empty_id = object_track_resolver.create_many(
+            session=db_session,
+            tracks=[
+                ObjectTrackCreate(
+                    object_track_number=2, dataset_id=dataset_id, parent_object_track_id=parent_id
+                ),
+                ObjectTrackCreate(object_track_number=3, dataset_id=dataset_id),
+            ],
+        )
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
+        post_spy = mocker.spy(http_requests, "post")
 
-        with pytest.raises(NotImplementedError):
-            transport.delete_empty_object_tracks(object_track_ids=[uuid.uuid4()])
+        deleted_count = transport.delete_empty_object_tracks(
+            object_track_ids=[child_id, empty_id, uuid.uuid4()]
+        )
 
-    def test_get_free_object_track_numbers(self) -> None:
-        transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
+        assert deleted_count == 3
+        assert post_spy.call_count == 3
+        assert (
+            object_track_resolver.get_all_by_dataset_id(session=db_session, dataset_id=dataset_id)
+            == []
+        )
 
-        with pytest.raises(NotImplementedError):
+    def test_get_free_object_track_numbers(
+        self, test_client: TestClient, db_session: Session
+    ) -> None:
+        dataset_id = create_collection(session=db_session).dataset_id
+        object_track_resolver.create_many(
+            session=db_session,
+            tracks=[ObjectTrackCreate(object_track_number=2, dataset_id=dataset_id)],
+        )
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
+
+        numbers = transport.get_free_object_track_numbers(dataset_id=dataset_id, count=3)
+
+        assert numbers == [1, 3, 4]
+
+    def test_get_free_object_track_numbers__dataset_not_found(
+        self, test_client: TestClient
+    ) -> None:
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
+
+        with pytest.raises(NotFoundError, match="not found"):
             transport.get_free_object_track_numbers(dataset_id=uuid.uuid4(), count=1)
 
-    def test_create_object_tracks(self) -> None:
-        transport: AnnotationTransport = HttpAnnotationTransport(client=httpx.Client())
+    def test_create_object_tracks__in_batches(
+        self, test_client: TestClient, db_session: Session, mocker: MockerFixture
+    ) -> None:
+        mocker.patch.object(http_annotation_transport, "MAX_OBJECT_TRACKS_PER_REQUEST", 1)
+        dataset_id = create_collection(session=db_session).dataset_id
+        tracks = [
+            ObjectTrackCreate(object_track_number=4, dataset_id=dataset_id, source_track_id=7),
+            ObjectTrackCreate(object_track_number=9, dataset_id=dataset_id),
+        ]
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
+        post_spy = mocker.spy(http_requests, "post")
 
-        with pytest.raises(NotImplementedError):
-            transport.create_object_tracks(tracks=[])
+        track_ids = transport.create_object_tracks(tracks=tracks)
+
+        assert post_spy.call_count == 2
+        created = object_track_resolver.get_by_ids(session=db_session, object_track_ids=track_ids)
+        track_by_id = {track.object_track_id: track for track in created}
+        assert [
+            (track_by_id[track_id].object_track_number, track_by_id[track_id].source_track_id)
+            for track_id in track_ids
+        ] == [(4, 7), (9, None)]
+
+    def test_create_object_tracks__parent_not_in_dataset(
+        self, test_client: TestClient, db_session: Session
+    ) -> None:
+        dataset_id = create_collection(session=db_session).dataset_id
+        track = ObjectTrackCreate(
+            object_track_number=1, dataset_id=dataset_id, parent_object_track_id=uuid.uuid4()
+        )
+        transport: AnnotationTransport = HttpAnnotationTransport(client=test_client)
+
+        with pytest.raises(ValueError, match="Parent track"):
+            transport.create_object_tracks(tracks=[track])

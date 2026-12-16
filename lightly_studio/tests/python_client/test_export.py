@@ -7,16 +7,26 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from pytest_mock import MockerFixture
 
 from lightly_studio import ImageDataset, VideoDataset
+from lightly_studio.analytics import tracking
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
 from lightly_studio.core.dataset_query.order_by import OrderByField
+from lightly_studio.core.dataset_query.video_frame_sample_field import VideoFrameSampleField
 from lightly_studio.core.dataset_query.video_sample_field import VideoSampleField
 from lightly_studio.database import db_manager
 from lightly_studio.export.video_dataset_export import VideoDatasetExport
+from lightly_studio.export.video_frame_dataset_export import VideoFrameDatasetExport
 from lightly_studio.models.annotation.annotation_base import AnnotationType
+from lightly_studio.transport import active_transport
 from tests.helpers_resolvers import create_annotation, create_annotation_label, create_image
-from tests.resolvers.video.helpers import VideoStub, create_video
+from tests.resolvers.video.helpers import (
+    VideoStub,
+    create_video,
+    create_video_file,
+    create_video_with_frames,
+)
 
 
 @pytest.mark.usefixtures("patch_collection")
@@ -89,3 +99,107 @@ def test_export__video(connect_transport: Callable[[], None], tmp_path: Path) ->
     csv_rows = (tmp_path / "export.csv").read_text().splitlines()
     assert csv_rows == (tmp_path / "sql.csv").read_text().splitlines()
     assert [row.split(",")[0] for row in csv_rows] == ["file_path_abs", "/b.mp4"]
+
+
+@pytest.mark.usefixtures("patch_collection")
+@pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+def test_export__video_frames(connect_transport: Callable[[], None], tmp_path: Path) -> None:
+    session = db_manager.persistent_session()
+    dataset = VideoDataset.create(name="my_videos")
+    video = create_video_with_frames(
+        session=session,
+        collection_id=dataset.collection_id,
+        video=VideoStub(path="/a.mp4", width=100, height=100, duration_s=3.0, fps=1.0),
+    )
+    cat = create_annotation_label(session=session, root_collection_id=dataset.collection_id)
+    create_annotation(
+        session=session,
+        collection_id=video.video_frames_collection_id,
+        sample_id=video.frame_sample_ids[2],
+        annotation_label_id=cat.annotation_label_id,
+        annotation_data={"x": 10, "y": 20, "width": 30, "height": 40},
+    )
+    query = dataset.frames().match(VideoFrameSampleField.frame_number >= 1)
+    VideoFrameDatasetExport(
+        session=session, dataset_id=dataset.dataset_id, samples=query
+    ).to_coco_object_detections(output_json=tmp_path / "sql.json")
+    connect_transport()
+
+    VideoDataset.load(name="my_videos").frames().export(query=query).to_coco_object_detections(
+        output_json=tmp_path / "coco.json"
+    )
+
+    coco = json.loads((tmp_path / "coco.json").read_text())
+    assert coco == json.loads((tmp_path / "sql.json").read_text())
+    assert len(coco["images"]) == 2
+    assert [annotation["bbox"] for annotation in coco["annotations"]] == [[10.0, 20.0, 30.0, 40.0]]
+
+
+@pytest.mark.usefixtures("patch_collection")
+@pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+def test_export__video_frame_images(
+    mocker: MockerFixture, connect_transport: Callable[[], None], tmp_path: Path
+) -> None:
+    session = db_manager.persistent_session()
+    dataset = VideoDataset.create(name="my_videos")
+    for name in ["b.mp4", "a.mp4"]:
+        video_path = create_video_file(tmp_path / name, width=8, height=8, num_frames=3, fps=1)
+        create_video_with_frames(
+            session=session,
+            collection_id=dataset.collection_id,
+            video=VideoStub(path=str(video_path), width=8, height=8, duration_s=3.0, fps=1.0),
+        )
+    query = dataset.frames().match(VideoFrameSampleField.frame_number >= 1)
+    VideoFrameDatasetExport(
+        session=session, dataset_id=dataset.dataset_id, samples=query
+    ).to_image_files(output_dir=tmp_path / "sql", extension=".jpg")
+    connect_transport()
+    track = mocker.patch.object(tracking, "track")
+    output_url = (tmp_path / "frames").as_uri()
+
+    paths = (
+        VideoDataset.load(name="my_videos")
+        .frames()
+        .export(query=query)
+        .to_image_files(output_dir=output_url, extension=".jpg")
+    )
+
+    image_names = ["a-1-mp4.jpg", "a-2-mp4.jpg", "b-1-mp4.jpg", "b-2-mp4.jpg"]
+    assert paths == [f"{output_url}/{name}" for name in image_names]
+    assert sorted(path.name for path in (tmp_path / "frames").iterdir()) == image_names
+    for name in image_names:
+        assert (tmp_path / "frames" / name).read_bytes() == (tmp_path / "sql" / name).read_bytes()
+    track.assert_called_once_with(
+        event="export_triggered",
+        properties={
+            "source": "sdk",
+            "export_format": "video_frame_images",
+            "remote": active_transport.is_remote(),
+        },
+    )
+
+
+@pytest.mark.usefixtures("patch_collection")
+@pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+def test_export__video_frame_images_extension_not_supported(
+    connect_transport: Callable[[], None], tmp_path: Path
+) -> None:
+    VideoDataset.create(name="my_videos")
+    connect_transport()
+
+    frames = VideoDataset.load(name="my_videos").frames()
+    with pytest.raises(ValueError, match=r"Unsupported image extension '.gif'"):
+        frames.export().to_image_files(output_dir=tmp_path / "frames", extension=".gif")
+
+
+@pytest.mark.usefixtures("patch_collection")
+@pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+def test_export__video_frame_images_remote_output_dir(
+    connect_transport: Callable[[], None],
+) -> None:
+    VideoDataset.create(name="my_videos")
+    connect_transport()
+
+    frames = VideoDataset.load(name="my_videos").frames()
+    with pytest.raises(ValueError, match=r"the output directory must be a local directory"):
+        frames.export().to_image_files(output_dir="s3://bucket/frames")
