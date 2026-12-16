@@ -306,6 +306,8 @@ class McapDataset:
                 already has them. By default, such a sequence is skipped. Frame tags
                 that the earlier file added are kept. A file whose labels match no
                 tick of the sequence is skipped, and the annotations are kept.
+                After `ls.connect()`, a failed run can leave a part of the annotations on
+                a sequence. Use `overwrite=True` to replace them.
         """
         remote_storage.configure_connections(paths=[str(path)])
         folder_labels.add_labels_from_folder(

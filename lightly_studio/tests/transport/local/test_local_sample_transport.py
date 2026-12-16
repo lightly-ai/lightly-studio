@@ -206,6 +206,8 @@ class TestLocalSampleTransport:
         fixture = mcap_sequence_helpers.create_mcap_sequence(
             session=session, uri="/data/drive.mcap"
         )
+        # This sequence is in another dataset.
+        mcap_sequence_helpers.create_mcap_sequence(session=session, uri="/data/other.mcap")
         transport: SampleTransport = LocalSampleTransport()
 
         sequences = transport.get_mcap_sequences(dataset_id=fixture.sequence_collection.dataset_id)

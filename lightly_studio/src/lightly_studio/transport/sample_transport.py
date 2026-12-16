@@ -106,10 +106,16 @@ class SampleTransport(Protocol):
         """
 
     def get_mcap_sequences(self, dataset_id: UUID) -> list[McapSequenceRecordingView]:
-        """Get the MCAP sequences of a dataset with their recordings. The order is not defined."""
+        """Get the MCAP sequences of a dataset with their recordings. The order is not defined.
+
+        An unknown dataset gives an empty list locally, and a `NotFoundError` over HTTP.
+        """
 
     def get_sequence_samples(self, sequence_sample_id: UUID) -> list[SampleSequenceLinkView]:
-        """Get the samples in the slots of a sequence, ordered by `seq_number`."""
+        """Get the samples in the slots of a sequence, ordered by `seq_number`.
+
+        An unknown sequence gives an empty list locally, and a `NotFoundError` over HTTP.
+        """
 
     def update_fields(
         self, sample_type: SampleType, sample_fields: Sequence[tuple[UUID, Mapping[str, Any]]]
