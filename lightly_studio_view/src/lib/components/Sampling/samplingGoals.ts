@@ -15,7 +15,7 @@ export const samplingGoals = [
         id: 'deduplicate',
         title: 'Remove near-duplicates',
         description:
-            'Keep sufficiently distinct images. The result may contain fewer than the maximum you set.'
+            'Keep sufficiently distinct samples. The result may contain fewer than the maximum you set.'
     },
     {
         id: 'similar',

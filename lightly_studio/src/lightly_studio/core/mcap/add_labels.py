@@ -22,8 +22,12 @@ from lightly_studio.core.mcap.topic_kind import TopicKind
 from lightly_studio.core.mcap.type_definitions import CuboidLabel, FrameTags, SceneUpdateLabels
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
-from lightly_studio.models.annotation.object_track import ObjectTrackCreate
+from lightly_studio.models.annotation.object_track import (
+    MAX_FREE_OBJECT_TRACK_NUMBERS,
+    ObjectTrackCreate,
+)
 from lightly_studio.transport import active_transport
+from lightly_studio.utils import batching
 
 if TYPE_CHECKING:
     from lightly_studio.core.mcap.mcap_dataset import McapDataset
@@ -352,12 +356,8 @@ def _allocate_tracks(
         for source_id, parent_id in parent_by_source.items()
         if parent_id is not None
     ]
-    numbers = active_transport.get_transport().annotations.get_free_object_track_numbers(
-        dataset_id=dataset_id, count=len(parent_by_source)
-    )
     track_ids = _create_source_tracks(
         dataset_id=dataset_id,
-        numbers=numbers[: len(roots)],
         links=[(source_id, None) for source_id in roots],
         untracked_ids=untracked_ids,
     )
@@ -365,7 +365,6 @@ def _allocate_tracks(
         track_ids.update(
             _create_source_tracks(
                 dataset_id=dataset_id,
-                numbers=numbers[len(roots) :],
                 links=[(source_id, track_ids[parent_id]) for source_id, parent_id in children],
                 untracked_ids=untracked_ids,
             )
@@ -405,29 +404,34 @@ def _require_track_id(cuboid: CuboidLabel) -> int:
 
 def _create_source_tracks(
     dataset_id: UUID,
-    numbers: Sequence[int],
     links: Sequence[tuple[int, UUID | None]],
     untracked_ids: set[int],
 ) -> dict[int, UUID]:
     """Insert tracks and map each source_track_id to its object_track_id.
 
-    The tracks get the object_track_numbers in `numbers`, in the order of `links`. The
+    The tracks get the lowest free object_track_numbers, in the order of `links`. The
     tracks of `untracked_ids` are stored without a source_track_id.
     """
-    created_ids = active_transport.get_transport().annotations.create_object_tracks(
-        tracks=[
-            ObjectTrackCreate(
-                object_track_number=number,
-                dataset_id=dataset_id,
-                source_track_id=None if source_id in untracked_ids else source_id,
-                parent_object_track_id=parent_object_track_id,
-            )
-            for number, (source_id, parent_object_track_id) in zip(numbers, links)
-        ],
-    )
-    return {
-        source_id: object_track_id for (source_id, _), object_track_id in zip(links, created_ids)
-    }
+    annotations = active_transport.get_transport().annotations
+    track_ids: dict[int, UUID] = {}
+    for batch in batching.batched(items=links, batch_size=MAX_FREE_OBJECT_TRACK_NUMBERS):
+        # The tracks of a batch must exist before the next request for free numbers.
+        numbers = annotations.get_free_object_track_numbers(dataset_id=dataset_id, count=len(batch))
+        created_ids = annotations.create_object_tracks(
+            tracks=[
+                ObjectTrackCreate(
+                    object_track_number=number,
+                    dataset_id=dataset_id,
+                    source_track_id=None if source_id in untracked_ids else source_id,
+                    parent_object_track_id=parent_object_track_id,
+                )
+                for number, (source_id, parent_object_track_id) in zip(numbers, batch)
+            ],
+        )
+        track_ids.update(
+            (source_id, track_id) for (source_id, _), track_id in zip(batch, created_ids)
+        )
+    return track_ids
 
 
 def _annotation_creates(

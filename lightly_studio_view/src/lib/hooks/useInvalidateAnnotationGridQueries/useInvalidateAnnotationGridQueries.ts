@@ -12,6 +12,7 @@ const preselectionKey = (collectionId: string) => [
 
 export const getAnnotationGridQueryKeyPrefixes = (collectionId: string) => [
     getImagesInfiniteQueryKeyPrefix(collectionId),
+    [{ _id: 'getAllVideos', _infinite: true, path: { collection_id: collectionId } }],
     getFramesInfiniteQueryKeyPrefix(collectionId),
     getAnnotationsInfiniteQueryKeyPrefix(collectionId),
     getSamplingViewCountKey(collectionId),

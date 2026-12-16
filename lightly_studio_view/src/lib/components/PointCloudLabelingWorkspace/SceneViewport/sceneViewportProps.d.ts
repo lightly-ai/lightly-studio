@@ -14,6 +14,7 @@ import type { SourceStylesById } from '../useSourceStyles';
 import type { createCuboidTransformState } from '../CuboidLayer/cuboidTransformState';
 import type { CuboidLayerProps } from '../CuboidLayer/cuboidLayerProps';
 import type { EgoRange } from '../EgoRange';
+import type { SprayCuboid } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
 /** Rendering inputs and interaction callbacks for a reusable scene viewport. */
 export interface SceneViewportProps {
     /** Optional header rendered inside the viewport focus boundary. */
@@ -70,6 +71,8 @@ export interface SceneViewportProps {
     draftCuboid?: CuboidBox | null;
     /** Reports the region whose points a cuboid draft takes in, or null without one. */
     onCuboidDraftChange?: (box: CuboidBox | null) => void;
+    /** Spray state shared by every viewport; drives the spray brush. */
+    spray?: SprayCuboid;
     /** Reports a completed annotation gizmo transform before it is committed. */
     onCuboidTransform?: CuboidLayerProps['onCuboidTransform'];
     /** Fires on the left arrow key. */

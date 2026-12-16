@@ -10,7 +10,7 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, cast
 from uuid import UUID
 
 import fsspec
@@ -31,6 +31,8 @@ from sqlmodel import Session
 from tqdm import tqdm
 
 from lightly_studio.core import labelformat_helpers, path_utils
+from lightly_studio.core.dataset_query import query_expr_conversion, transport_query
+from lightly_studio.core.dataset_query.video_frame_sample_field import VideoFrameSampleField
 from lightly_studio.core.file_outcome_report import (
     BrokenInputFileError,
     FileOutcome,
@@ -46,16 +48,15 @@ from lightly_studio.models.annotation.annotation_base import (
 )
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.sample_query import SampleQueryRequest, VideoFrameSampleRecord
 from lightly_studio.models.video import VideoCreate, VideoFrameCreate
 from lightly_studio.resolvers import (
-    annotation_resolver,
     collection_resolver,
-    object_track_resolver,
     sample_resolver,
     video_frame_resolver,
     video_resolver,
 )
-from lightly_studio.transport.ingestion_transport import IngestionTransport
+from lightly_studio.transport import active_transport
 from lightly_studio.utils import parallelize
 
 logger = logging.getLogger(__name__)
@@ -367,8 +368,6 @@ def _load_single_video(
 
 
 def load_video_annotations_from_labelformat(  # noqa: PLR0913
-    session: Session,
-    ingestion: IngestionTransport,
     collection_id: UUID,
     dataset_id: UUID,
     video_paths: Iterable[str],
@@ -377,7 +376,10 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
     limit: int | None = None,
     embed_frames: bool = False,
 ) -> list[UUID]:
-    """Load video frame annotations from a labelformat input into the dataset.
+    """Add videos and their frame annotations from a labelformat input to the dataset.
+
+    Writes through the active transport. An error for the annotations of a video keeps the videos
+    and the annotations that are already added.
 
     Important: due to the missing file extension for the video file names in YouTube-VIS,
     this method assumes that "full path w/o suffix" of the videos in the dataset are unique!
@@ -387,8 +389,6 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
         A file with matching "path w/o suffix" is used
 
     Args:
-        session: The database session for the annotations.
-        ingestion: The transport that adds the videos.
         collection_id: The ID of the video collection to load annotations into.
         dataset_id: The ID of the dataset this collection belongs to.
         video_paths: An iterable of file paths to the videos to load.
@@ -409,7 +409,8 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
         input_labels=input_labels, root_path=root_path, video_paths=video_paths, limit=limit
     )
 
-    created_video_path_to_id = ingestion.add_videos(
+    transport = active_transport.get_transport()
+    created_video_path_to_id = transport.ingestion.add_videos(
         collection_id=collection_id,
         paths=video_paths_labelformat,
         embed_frames=embed_frames,
@@ -421,12 +422,15 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
     # without suffix. This method is assuming that we have no files with same path without suffix in
     # the dataset. E.g. /root/my_video.mp4 and /root/my_video.mov will not be present in the dataset
     # at the same time.
-    # Construct the mapping from path without suffix to sample id, straight from the paths
-    # just returned instead of re-fetching each video from the database.
-    video_path_without_suffix_to_sample_id = {
-        str(Path(video_path).absolute().with_suffix("")): sample_id
-        for video_path, sample_id in created_video_path_to_id.items()
+    # The returned paths are the stored `file_path_abs` values of the videos.
+    path_without_suffix_to_video_path = {
+        str(Path(video_path).absolute().with_suffix("")): video_path
+        for video_path in created_video_path_to_id
     }
+    # The annotation collection is a child of the frames collection.
+    frames_collection_id = transport.collections.get_or_create_child(
+        collection_id=collection_id, sample_type=SampleType.VIDEO_FRAME, name=None
+    )
 
     label_map = labelformat_helpers.create_label_map(
         root_collection_id=collection_id,
@@ -446,8 +450,8 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
         )
         video_annotation_filename = Path(video_annotation.video.filename)
         video_path_without_suffix = str((root_path / video_annotation_filename).with_suffix(""))
-        video_sample_id = video_path_without_suffix_to_sample_id.get(video_path_without_suffix)
-        if video_sample_id is None:
+        video_path = path_without_suffix_to_video_path.get(video_path_without_suffix)
+        if video_path is None:
             # The video was not created: it is beyond the limit, or the per-run report
             # already recorded it as missing/broken/already-present. Skip its annotations
             # rather than crashing the run, in line with tolerate-don't-crash handling.
@@ -457,25 +461,18 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
             )
             continue
 
-        video_with_frames = video_resolver.get_by_id(session=session, sample_id=video_sample_id)
-        if video_with_frames is None:
-            raise ValueError(
-                f"No matching video ({video_annotation_filename}) for annotations found"
-            )
-
-        frames = video_with_frames.frames
-        if video_annotation.video.number_of_frames != len(frames):
+        frame_number_to_id = _get_frame_number_to_id(
+            frames_collection_id=frames_collection_id, video_path=video_path
+        )
+        if video_annotation.video.number_of_frames != len(frame_number_to_id):
             raise ValueError(
                 f"Number of frames in annotation ({video_annotation.video.number_of_frames}) "
-                f"does not match number of frames in video ({len(frames)}) "
-                f"for video {video_with_frames.file_name}"
+                f"does not match number of frames in video ({len(frame_number_to_id)}) "
+                f"for video {Path(video_path).name}"
             )
-        frame_number_to_id = {frame.frame_number: frame.sample_id for frame in frames}
 
         object_track_map = _create_object_tracks(
-            session=session,
-            video_annotation=video_annotation,
-            dataset_id=dataset_id,
+            video_annotation=video_annotation, dataset_id=dataset_id
         )
 
         if isinstance(video_annotation, VideoInstanceSegmentationTrack):
@@ -494,14 +491,11 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
             )
         else:
             raise ValueError(f"Unsupported annotation type: {type(video_annotation)}")
-        # Use frames collection as parent for annotations collection
-        frames_collection_id = collection_resolver.get_or_create_child_collection(
-            session=session, collection_id=collection_id, sample_type=SampleType.VIDEO_FRAME
-        )
-        annotation_resolver.create_many(
-            session=session,
+        transport.annotations.create(
             parent_collection_id=frames_collection_id,
             annotations=annotations_to_create,
+            collection_name=None,
+            covered_sample_ids=[],
         )
 
     return created_sample_ids
@@ -693,15 +687,36 @@ def _resolve_video_paths_from_labelformat(
     return video_paths
 
 
+def _get_frame_number_to_id(frames_collection_id: UUID, video_path: str) -> dict[int, UUID]:
+    """Get the sample ID of each frame of a video by frame number.
+
+    Args:
+        frames_collection_id: The ID of the video frame collection.
+        video_path: The stored `file_path_abs` of the video.
+    """
+    query_expr = query_expr_conversion.to_query_expr(
+        match_expression=VideoFrameSampleField.parent_video.file_path_abs == video_path,
+        sample_type=SampleType.VIDEO_FRAME,
+    )
+    pages = transport_query.iter_record_pages(
+        collection_id=frames_collection_id,
+        request=SampleQueryRequest(query_expr=query_expr),
+        limit=None,
+    )
+    return {
+        frame.frame_number: frame.sample_id
+        for page in pages
+        for frame in cast(list[VideoFrameSampleRecord], page)
+    }
+
+
 def _create_object_tracks(
-    session: Session,
     video_annotation: VideoInstanceSegmentationTrack | VideoObjectDetectionTrack,
     dataset_id: UUID,
 ) -> dict[int, UUID]:
-    """Create an ObjectTrackTable entry for each tracked object in the video.
+    """Create an object track for each tracked object in the video.
 
     Args:
-        session: Database session.
         video_annotation: The labelformat video annotation containing objects.
         dataset_id: UUID of the dataset.
 
@@ -710,51 +725,22 @@ def _create_object_tracks(
         UUID of the created object track. Objects without track ID in the annotation are not
         included in the mapping.
     """
-    object_track_map: dict[int, UUID] = {}
-    tracks_to_create: list[ObjectTrackCreate] = []
-    object_indices: list[int] = []
-    for obj_idx, obj_raw in enumerate(video_annotation.objects):
-        obj: SingleInstanceSegmentationTrack | SingleObjectDetectionTrack = obj_raw  # type: ignore[assignment]
-        object_track_number = obj.object_track_id
-        if object_track_number is None:
-            # Skip objects without track ID and do not create tracks for them
-            continue
-
-        tracks_to_create.append(
-            ObjectTrackCreate(
-                object_track_number=object_track_number,
-                dataset_id=dataset_id,
-            )
-        )
-        object_indices.append(obj_idx)
-
-        if len(tracks_to_create) >= SAMPLE_BATCH_SIZE:
-            created_track_ids = object_track_resolver.create_many(
-                session=session, tracks=tracks_to_create
-            )
-            if len(created_track_ids) != len(object_indices):
-                raise RuntimeError(
-                    f"Expected {len(object_indices)} created object tracks but got "
-                    f"{len(created_track_ids)}."
-                )
-            for idx, track_id in zip(object_indices, created_track_ids):
-                object_track_map[idx] = track_id
-            tracks_to_create = []
-            object_indices = []
-
-    if tracks_to_create:
-        created_track_ids = object_track_resolver.create_many(
-            session=session, tracks=tracks_to_create
-        )
-        if len(created_track_ids) != len(object_indices):
-            raise RuntimeError(
-                f"Expected {len(object_indices)} created object tracks but got "
-                f"{len(created_track_ids)}."
-            )
-        for idx, track_id in zip(object_indices, created_track_ids):
-            object_track_map[idx] = track_id
-
-    return object_track_map
+    objects = cast(
+        Sequence[SingleInstanceSegmentationTrack | SingleObjectDetectionTrack],
+        video_annotation.objects,
+    )
+    track_numbers = {
+        index: obj.object_track_id
+        for index, obj in enumerate(objects)
+        if obj.object_track_id is not None
+    }
+    track_ids = active_transport.get_transport().annotations.create_object_tracks(
+        tracks=[
+            ObjectTrackCreate(object_track_number=number, dataset_id=dataset_id)
+            for number in track_numbers.values()
+        ]
+    )
+    return dict(zip(track_numbers, track_ids, strict=True))
 
 
 def _process_video_annotations_segmentation_mask(

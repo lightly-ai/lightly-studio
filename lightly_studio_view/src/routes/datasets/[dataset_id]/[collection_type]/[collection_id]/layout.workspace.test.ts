@@ -179,6 +179,7 @@ vi.mock('$lib/hooks/useVideoFilters/useVideoFilters', () => ({
         videoFilter: writable(null),
         filterParams: writable(null),
         videoQueryExpression: writable(null),
+        videoSortBy: writable(null),
         updateQueryExpr: vi.fn()
     })),
     buildVideoFilter: vi.fn(() => null)
@@ -741,13 +742,18 @@ describe('right panel – main content stability', () => {
         expect(screen.queryByTestId('pane-group-layout')).not.toBeInTheDocument();
     });
 
-    it('opens the sampling wizard alongside the image grid', async () => {
-        setPageRoute(APP_ROUTES.images);
-        mockActivePanel.set('sampling');
-        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
-        expect(await screen.findByRole('region', { name: 'Sampling wizard' })).toBeInTheDocument();
-        expect(screen.getByTestId('layout-test-child')).toBeInTheDocument();
-    });
+    it.each([APP_ROUTES.images, APP_ROUTES.videos])(
+        'opens the sampling wizard alongside %s',
+        async (route) => {
+            setPageRoute(route);
+            mockActivePanel.set('sampling');
+            render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+            expect(
+                await screen.findByRole('region', { name: 'Sampling wizard' })
+            ).toBeInTheDocument();
+            expect(screen.getByTestId('layout-test-child')).toBeInTheDocument();
+        }
+    );
 
     it('child content is still present after opening an evaluationRuns panel', async () => {
         setPageRoute(APP_ROUTES.images);

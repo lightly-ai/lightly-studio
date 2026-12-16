@@ -15,12 +15,12 @@ const {
     createSampling,
     countSamplingPreselection,
     hasEmbeddings,
-    createTag,
-    addSampleIdsToTagId,
+    createTagWithSamples,
     readAnnotationCollections,
     getMetadataInfo,
     readAnnotationLabels,
     readImages,
+    getAllVideos,
     loadTags,
     previewSampling,
     clearSelectAllSnapshot,
@@ -30,12 +30,12 @@ const {
     createSampling: vi.fn(),
     countSamplingPreselection: vi.fn(),
     hasEmbeddings: vi.fn(),
-    createTag: vi.fn(),
-    addSampleIdsToTagId: vi.fn(),
+    createTagWithSamples: vi.fn(),
     readAnnotationCollections: vi.fn(),
     getMetadataInfo: vi.fn(),
     readAnnotationLabels: vi.fn(),
     readImages: vi.fn(),
+    getAllVideos: vi.fn(),
     loadTags: vi.fn(),
     previewSampling: vi.fn(),
     clearSelectAllSnapshot: vi.fn(),
@@ -48,9 +48,9 @@ vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
     createSampling,
     countSamplingPreselection,
     hasEmbeddings,
-    createTag,
-    addSampleIdsToTagId,
+    createTagWithSamples,
     readImages,
+    getAllVideos,
     getMetadataInfo,
     readAnnotationLabels,
     readAnnotationCollections
@@ -122,9 +122,9 @@ beforeEach(() => {
 });
 
 async function previewTwo() {
+    publishCount({ ...props.viewParams, priority_sample_ids: ['a', 'b'] }, 4);
     previewSampling.mockResolvedValue({ data: ['a', 'b'] });
-    createTag.mockResolvedValue({ data: { tag_id: 'batch' } });
-    addSampleIdsToTagId.mockResolvedValue({ data: true });
+    createTagWithSamples.mockResolvedValue({ data: { tag_id: 'batch' } });
     const panel = render(StudioSamplingWizard, props);
     await fireEvent.input(screen.getByRole('spinbutton'), { target: { value: '2' } });
     await fireEvent.click(preview());
@@ -148,9 +148,9 @@ export {
     createSampling,
     countSamplingPreselection,
     hasEmbeddings,
-    createTag,
-    addSampleIdsToTagId,
+    createTagWithSamples,
     readImages,
+    getAllVideos,
     loadTags,
     previewSampling,
     clearSelectAllSnapshot,

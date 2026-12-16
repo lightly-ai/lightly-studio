@@ -4,11 +4,12 @@
     import type { SelectionExtensionState } from '../useSelectionExtension/useSelectionExtension';
 
     interface Props {
+        sampleType: 'image' | 'video';
         extension: SelectionExtensionState;
         disabled: boolean;
         onchange: (id: string | null | undefined) => void;
     }
-    let { extension, disabled, onchange }: Props = $props();
+    let { sampleType, extension, disabled, onchange }: Props = $props();
     const { value, availability, tagList, retry } = $derived(extension);
     const { tags, loadTags, isLoading, error } = $derived(tagList);
     const kept = $derived('retained' in availability ? availability.retained : undefined);
@@ -45,7 +46,7 @@
         />
         {#if kept !== undefined}
             <div class="flex items-center justify-between">
-                <p class="text-sm">{kept} {kept === 1 ? 'image' : 'images'} kept.</p>
+                <p class="text-sm">{kept} {kept === 1 ? sampleType : sampleType + 's'} kept.</p>
                 <Button
                     variant="link"
                     size="xs"

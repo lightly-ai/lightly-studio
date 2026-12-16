@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import threading
 import time
@@ -57,7 +58,11 @@ class InProcessJobRunner:
         with self._jobs_lock:
             self._remove_old_jobs()
             self._jobs[job_id] = JobView(job_id=job_id, status=JobStatus.QUEUED)
-        self._executor.submit(self._run, job_id, definition.function, validated_input)
+        # The job runs with the context variables of the caller, for example the change log actor.
+        caller_context = contextvars.copy_context()
+        self._executor.submit(
+            caller_context.run, self._run, job_id, definition.function, validated_input
+        )
         return job_id
 
     def get(self, job_id: UUID) -> JobView | None:

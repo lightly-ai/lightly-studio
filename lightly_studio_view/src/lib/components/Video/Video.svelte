@@ -112,6 +112,12 @@
         }
     }
 
+    // `load()` discards a queued `pause` event, so `emptied` must also stop the loop.
+    function stopFrameLoop() {
+        clearFrameLoop();
+        syncCurrentFrame();
+    }
+
     function handleVideoError() {
         clearFrameLoop();
         previousIndex = null;
@@ -187,10 +193,10 @@
         onmouseenter={handleMouseEnter}
         onmouseleave={handleMouseLeave}
         onplay={handleVideoPlay}
-        onpause={clearFrameLoop}
-        onended={clearFrameLoop}
+        onpause={stopFrameLoop}
+        onended={stopFrameLoop}
         onseeked={handleVideoSeeked}
-        onemptied={syncCurrentFrame}
+        onemptied={stopFrameLoop}
         onerror={handleVideoError}
         onloadeddata={handleVideoLoadedData}
         poster={posterUrl}

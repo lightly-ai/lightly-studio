@@ -93,6 +93,19 @@ describe('useCreateAnnotation', () => {
             parent_sample_type: 'images',
             label_name: 'car'
         });
+        expect(trackEvent.mock.lastCall?.[1]).not.toHaveProperty('tool');
+    });
+
+    it('adds the tool to annotation_created when given', async () => {
+        mockMutateAsync.mockResolvedValue(created);
+
+        const { createAnnotation } = useCreateAnnotation({ getCollectionId: () => 'col-1' });
+        await createAnnotation({} as AnnotationCreateInput, { tool: 'spray-cuboid' });
+
+        expect(trackEvent).toHaveBeenCalledWith(
+            'annotation_created',
+            expect.objectContaining({ tool: 'spray-cuboid' })
+        );
     });
 
     it('calls mutateAsync with only the variables and returns the response', async () => {
