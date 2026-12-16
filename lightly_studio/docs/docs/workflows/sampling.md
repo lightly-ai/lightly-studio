@@ -20,7 +20,7 @@ Follow a strategy link for an explanation and a Python example.
 | Select a diverse subset | [Diversity](#diverse) | Images and videos | Whole-image or whole-video embeddings |
 | Select a diverse subset → Annotated objects | [Subpart diversity](#subpart-diversity) | Images | [Object crop embeddings](embeddings.md#object-level-embeddings) |
 | Remove near-duplicates | [Deduplication](#deduplication) | Images and videos | Embeddings and a minimum distance |
-| Find more like my examples | [Similarity](#similarity) | Images | An example tag with at least one embedded image |
+| Find more like my examples | [Similarity](#similarity) | Images | An example tag with at least one embedded image, even outside the current view |
 | Balance my subset | [Class balancing](#class-balancing) or [metadata balancing](#metadata-balancing) | Images and videos | Annotation classes or an indexed categorical field |
 | Select by a numeric value | [Metadata weighting](#metadata-weighting) | Images and videos | An indexed numeric field with a value for every candidate |
 | Select typical examples | [Typicality](#typicality-and-outlier) | Images and videos | Embeddings |
@@ -38,19 +38,21 @@ The available strategies depend on the collection type and the data it contains.
 ### In the GUI
 
 With editor access, open **Sample** on the image or video grid, or choose **Menu > Sampling**.
-Studio considers every sample that matches your filters and search, including those on pages you haven't loaded.
-Selecting thumbnails does not narrow the view.
+Studio samples across all pages that match your filters. Selecting thumbnails does not narrow the view.
+Text search ranks samples with embeddings. Sampling considers all of them, regardless of rank.
 
 1. Choose a goal and set the sample count or maximum. Use **Advanced** to combine strategies and adjust their strengths.
 2. Click **Preview** to inspect the selection in the grid. Skip this step to sample the current view directly.
 3. Enter a new **Result tag** name and click **Save tag**.
 
 The tag contains exactly the samples from your preview, even if you change filters or clear the grid selection.
-Click **Preview** again to sample the updated view. Changing the goal or count clears the preview.
+Click **Preview** again to sample the updated view. Changing the goal, count, or other sampling
+settings (including **Advanced**) clears the preview.
 
 To sample from a tag, choose **Filter to this tag and sample** in its menu.
-To keep the tagged samples and add more, choose **Extend an existing selection**.
-All samples in the tag must match the view. Studio saves the result in a new tag and leaves the original unchanged.
+To keep the tagged samples and add more, choose **Extend an existing selection**. All samples you keep
+must match the current view. With **Remove near-duplicates**, they count toward the maximum.
+Studio saves the result in a new tag and leaves the original unchanged.
 
 #### Sample whole videos
 
