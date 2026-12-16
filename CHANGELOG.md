@@ -34,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The video player shows how much of the video has loaded, as a lighter bar on the seek bar.
 - Instance and semantic segmentation evaluation accept polygon annotations, alone or mixed with masks, including COCO polygon sources. If your sources have polygons, run segmentation evaluation again: earlier runs left them out.
 
+- Label 3D point clouds with the new Spray cuboid tool (`B`). Paint over an object's points to fit a cuboid, then press Enter to save it.
+
 ### Changed
 
 - You can set a sampling strategy’s strength to zero. An empty strength field now prevents sampling.
