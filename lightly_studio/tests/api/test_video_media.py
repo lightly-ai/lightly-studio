@@ -483,6 +483,38 @@ def test_serve_video_by_sample_id__missing_file(
     mock_track_exception.assert_not_called()
 
 
+def test_serve_video_by_sample_id__directory(
+    media_test_client: TestClient, db_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    mock_track_exception = mocker.patch.object(tracking, "track_exception")
+    sample_id = _create_video(session=db_session, path=str(tmp_path))
+
+    response = media_test_client.get(f"/videos/media/{sample_id}")
+
+    assert response.status_code == 404
+    assert response.json()["error"] == f"Error accessing file {tmp_path}: Is a directory"
+    mock_track_exception.assert_not_called()
+
+
+def test_serve_video_by_sample_id__unreadable_file(
+    media_test_client: TestClient,
+    db_session: Session,
+    local_video_path: Path,
+    mocker: MockerFixture,
+) -> None:
+    mock_track_exception = mocker.patch.object(tracking, "track_exception")
+    local_video_path.chmod(0o000)
+    sample_id = _create_video(session=db_session, path=str(local_video_path))
+
+    response = media_test_client.get(f"/videos/media/{sample_id}")
+
+    assert response.status_code == 404
+    assert response.json()["error"] == (
+        f"Error accessing file {local_video_path}: Permission denied"
+    )
+    mock_track_exception.assert_not_called()
+
+
 def test_serve_video_by_sample_id__access_error_without_strerror(
     media_test_client: TestClient,
     db_session: Session,

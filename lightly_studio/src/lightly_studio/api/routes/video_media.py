@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from fsspec.implementations.local import LocalFileSystem
 
 from lightly_studio.database import db_manager
+from lightly_studio.dataset import http_errors
 from lightly_studio.errors import (
     MediaFileAccessError,
     NotFoundError,
@@ -120,9 +121,10 @@ async def _resolve_video_file(file_path: str) -> _LocalFile | _CloudFile:
 def _open_video_file(file_path: str) -> _LocalFile | _CloudFile:
     fs, fs_path = fsspec.core.url_to_fs(file_path)
     if isinstance(fs, LocalFileSystem):
-        # Raises an error if the file does not exist.
-        fs.info(fs_path)
-        return _LocalFile(fs_path=fs_path)
+        # `FileResponse` opens the file after the route returns. Its errors contain the path, and
+        # error tracking reports them.
+        with open(fs_path, mode="rb"):
+            return _LocalFile(fs_path=fs_path)
     if "http" in fs.protocol:
         return _open_http_file(fs=fs, fs_path=fs_path)
     return _open_cloud_file(fs=fs, fs_path=fs_path)
@@ -156,10 +158,7 @@ def _open_http_file(fs: fsspec.AbstractFileSystem, fs_path: str) -> _CloudFile:
     Raises:
         OSError: If the file cannot be opened or its size is not known.
     """
-    # `aiohttp` is an optional dependency. It is installed if fsspec can make an HTTP file system.
-    import aiohttp  # noqa: PLC0415
-
-    try:
+    with http_errors.http_errors_as_os_errors():
         cloud_file = _open_cloud_file(fs=fs, fs_path=fs_path)
         if _supports_ranges(reader=cloud_file.reader):
             return cloud_file
@@ -171,8 +170,6 @@ def _open_http_file(fs: fsspec.AbstractFileSystem, fs_path: str) -> _CloudFile:
             reader=fs.open(fs_path, mode="rb", block_size=0),
             supports_ranges=False,
         )
-    except aiohttp.ClientError as exc:
-        raise OSError(str(exc)) from exc
 
 
 def _get_file_size(fs: fsspec.AbstractFileSystem, fs_path: str, reader: BinaryIO) -> int:

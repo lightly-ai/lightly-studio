@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import contextlib
+import threading
 import time
 from collections.abc import Callable, Generator, Sequence
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from uuid import UUID
 
@@ -78,6 +80,24 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     for item in items:
         if "postgres_only" in item.keywords:
             item.add_marker(skip_marker)
+
+
+class _ForbiddenHandler(BaseHTTPRequestHandler):
+    """Reports the file size, but does not send the file."""
+
+    def do_HEAD(self) -> None:
+        self._send_empty_response(status=200, content_length=32)
+
+    def do_GET(self) -> None:
+        self._send_empty_response(status=403, content_length=0)
+
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+        """Keep the test output free of request logs."""
+
+    def _send_empty_response(self, status: int, content_length: int) -> None:
+        self.send_response(status)
+        self.send_header("Content-Length", str(content_length))
+        self.end_headers()
 
 
 @pytest.fixture(autouse=True)
@@ -209,6 +229,17 @@ def test_client(db_session: Session) -> Generator[TestClient, None, None]:
     yield client
 
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def forbidden_media_url() -> Generator[str, None, None]:
+    """The URL of a media file on an HTTP server that answers each GET request with a 403."""
+    with ThreadingHTTPServer(("localhost", 0), _ForbiddenHandler) as server:
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        yield f"http://localhost:{server.server_port}/media?token=secret"
+        server.shutdown()
+        thread.join()
 
 
 @pytest.fixture

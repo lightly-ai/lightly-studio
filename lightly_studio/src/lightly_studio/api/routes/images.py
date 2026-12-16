@@ -15,6 +15,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from lightly_studio.api.routes.api import status
 from lightly_studio.database import db_manager
+from lightly_studio.dataset import http_errors
 from lightly_studio.models import image
 from lightly_studio.models.settings import GridViewThumbnailQualityType
 from lightly_studio.utils.executor import get_media_executor
@@ -107,7 +108,8 @@ def _read_and_transform_image(
 ) -> tuple[bytes, str]:
     """Read image content and apply transport-level thumbnail conversion."""
     fs, fs_path = fsspec.core.url_to_fs(file_path)
-    content = fs.cat_file(fs_path)
+    with http_errors.http_errors_as_os_errors():
+        content = fs.cat_file(fs_path)
 
     if quality == GridViewThumbnailQualityType.HIGH:
         return _transform_image(

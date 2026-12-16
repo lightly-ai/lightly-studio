@@ -13,6 +13,7 @@ from sqlmodel import Session
 
 from lightly_studio.assisted_labeling.provider import ProviderImage
 from lightly_studio.core.video import frame_decoding
+from lightly_studio.dataset import http_errors
 from lightly_studio.errors import MediaFileAccessError, NotFoundError, UnknownImageSizeError
 from lightly_studio.models.image import ImageTable
 from lightly_studio.models.video import VideoFrameTable
@@ -82,7 +83,9 @@ def _read_file(file_path: str) -> bytes:
     """
     filesystem, path = fsspec.core.url_to_fs(url=file_path)
     try:
-        return bytes(filesystem.cat_file(path=path))
+        with http_errors.http_errors_as_os_errors():
+            # The HTTP file system has a different name for the `path` argument
+            return bytes(filesystem.cat_file(path))
     except OSError as exc:
         raise MediaFileAccessError(f"The image file '{file_path}' could not be read.") from exc
 
