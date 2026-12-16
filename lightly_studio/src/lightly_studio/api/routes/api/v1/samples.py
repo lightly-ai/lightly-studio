@@ -10,7 +10,6 @@ from fastapi.responses import StreamingResponse
 from lightly_studio.api.dependencies import authorization, jobs
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.dependencies.jobs import JobRunnerDep
-from lightly_studio.api.routes import video_media
 from lightly_studio.api.routes.api.status import HTTP_STATUS_ACCEPTED, HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.database.db_manager import SessionDep
@@ -231,7 +230,7 @@ def _check_file_paths(request: SampleFieldsUpdateRequest) -> None:
     if request.sample_type == SampleType.IMAGE:
         media_name, extensions = "an image", fsspec_lister.IMAGE_EXTENSIONS
     elif request.sample_type == SampleType.VIDEO:
-        media_name, extensions = "a video", set(video_media.CONTENT_TYPES)
+        media_name, extensions = "a video", media_path.VIDEO_EXTENSIONS
     else:
         return
     for sample in request.samples:

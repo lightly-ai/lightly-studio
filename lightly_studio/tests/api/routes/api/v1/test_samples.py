@@ -507,15 +507,16 @@ def test_v1_update_sample_fields__not_an_image(
     assert image_in_db.file_path_abs == "/a.png"
 
 
-def test_v1_update_sample_fields__not_a_video(test_client: TestClient) -> None:
-    sample = {"sample_id": str(UUID(int=1)), "fields": {"file_path_abs": "/a.png"}}
+@pytest.mark.parametrize("path", ["/a.png", "/a.ts"])
+def test_v1_update_sample_fields__not_a_video(test_client: TestClient, path: str) -> None:
+    sample = {"sample_id": str(UUID(int=1)), "fields": {"file_path_abs": path}}
     body = {"sample_type": "video", "samples": [sample]}
 
     response = test_client.post("/api/v1/samples:updateFields", json=body)
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
     assert response.json() == {
-        "error": "File is not a video on the server or in a cloud bucket: /a.png"
+        "error": f"File is not a video on the server or in a cloud bucket: {path}"
     }
 
 
