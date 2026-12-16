@@ -118,7 +118,10 @@ def test_get_all_by_collection_id__reads_only_frames_of_page(
     collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
     collection_id = collection.collection_id
     embedding_model = create_embedding_model(
-        session=db_session, collection_id=collection_id, embedding_dimension=2
+        session=db_session,
+        collection_id=collection_id,
+        embedding_dimension=2,
+        set_as_default=True,
     )
     videos = [
         create_video_with_frames(
@@ -150,13 +153,17 @@ def test_get_all_by_collection_id__reads_only_frames_of_page(
         sqlalchemy.event.remove(engine, "before_cursor_execute", listener)
 
     assert [video.file_name for video in result.samples] == ["a.mp4"]
+    # Only similarity search sets the score.
+    assert (result.samples[0].similarity_score is not None) == (text_embedding is not None)
     frame_query_parameters = [
         str(call.args[3]) for call in listener.call_args_list if "video_frame" in call.args[2]
     ]
     assert frame_query_parameters
-    # A query that does not bind the ID of the video reads the frames of all videos.
+    # Each frame query must be limited to the video on the page.
     assert all(
-        str(videos[0].video_sample_id) in parameters for parameters in frame_query_parameters
+        str(videos[0].video_sample_id) in parameters
+        and str(videos[1].video_sample_id) not in parameters
+        for parameters in frame_query_parameters
     )
 
 

@@ -330,11 +330,11 @@ def _coerce_order_value(value: object) -> float | None:
     return None
 
 
-def _get_first_frames(session: Session, video_ids: list[UUID]) -> dict[UUID, VideoFrameTable]:
+def _get_first_frames(session: Session, video_ids: Sequence[UUID]) -> dict[UUID, VideoFrameTable]:
     """Get the lowest-numbered frame of each video, by video ID.
 
-    Runs after pagination. In the paginated query, PostgreSQL finds the first frame of all
-    videos before it applies the limit.
+    This is a separate query that runs after pagination. If the paginated query joined the
+    frames, PostgreSQL would find the first frame of all videos before it applied the limit.
 
     Args:
         session: The database session.
