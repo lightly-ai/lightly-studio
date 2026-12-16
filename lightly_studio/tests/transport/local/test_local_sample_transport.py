@@ -10,12 +10,15 @@ from lightly_studio.core.dataset_query.image_sample_field import ImageSampleFiel
 from lightly_studio.core.dataset_query.order_by import OrderByField
 from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.mcap_group_sequence import McapSequenceRecordingView
 from lightly_studio.models.sample import SampleCreate
 from lightly_studio.models.sample_query import ImageSampleRecord, SampleInclude, SampleQueryRequest
+from lightly_studio.models.sequence import SampleSequenceLinkCreate, SampleSequenceLinkView
 from lightly_studio.resolvers import (
     collection_resolver,
     group_resolver,
     sample_resolver,
+    sequence_resolver,
     tag_resolver,
 )
 from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
@@ -23,6 +26,8 @@ from lightly_studio.transport.local import local_sample_transport
 from lightly_studio.transport.local.local_sample_transport import LocalSampleTransport
 from lightly_studio.transport.sample_transport import SampleTransport
 from tests.helpers_resolvers import create_collection, create_image, create_tag
+from tests.resolvers.mcap_group_sequence_resolver import helpers as mcap_sequence_helpers
+from tests.resolvers.sequence_resolver import helpers as sequence_helpers
 from tests.resolvers.video.helpers import VideoStub, create_video
 
 
@@ -195,6 +200,45 @@ class TestLocalSampleTransport:
         ids_by_stem = transport.get_video_ids_by_stems(collection_id=collection_id)
 
         assert ids_by_stem == {"clip": video.sample_id}
+
+    def test_get_mcap_sequences(self) -> None:
+        session = db_manager.persistent_session()
+        fixture = mcap_sequence_helpers.create_mcap_sequence(
+            session=session, uri="/data/drive.mcap"
+        )
+        transport: SampleTransport = LocalSampleTransport()
+
+        sequences = transport.get_mcap_sequences(dataset_id=fixture.sequence_collection.dataset_id)
+
+        assert sequences == [
+            McapSequenceRecordingView(
+                sample_id=fixture.sample_id,
+                recording_id=fixture.recording_id,
+                uri="/data/drive.mcap",
+            )
+        ]
+
+    def test_get_sequence_samples(self) -> None:
+        session = db_manager.persistent_session()
+        sequence_sample_id, sample_ids = sequence_helpers.create_sequence_and_samples(
+            session=session, sample_count=2
+        )
+        sequence_resolver.add_samples(
+            session=session,
+            sequence_sample_id=sequence_sample_id,
+            links=[
+                SampleSequenceLinkCreate(sample_id=sample_ids[0], seq_number=1),
+                SampleSequenceLinkCreate(sample_id=sample_ids[1], seq_number=0, timestamp_ns=100),
+            ],
+        )
+        transport: SampleTransport = LocalSampleTransport()
+
+        links = transport.get_sequence_samples(sequence_sample_id=sequence_sample_id)
+
+        assert links == [
+            SampleSequenceLinkView(sample_id=sample_ids[1], seq_number=0, timestamp_ns=100),
+            SampleSequenceLinkView(sample_id=sample_ids[0], seq_number=1, timestamp_ns=None),
+        ]
 
     def test_update_fields(self) -> None:
         session = db_manager.persistent_session()

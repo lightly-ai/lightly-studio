@@ -9,7 +9,9 @@ from uuid import UUID
 import httpx
 import numpy as np
 
+from lightly_studio.errors import NotFoundError
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.mcap_group_sequence import McapSequenceRecordingView
 from lightly_studio.models.sample_query import (
     GroupSampleRecord,
     ImageSampleRecord,
@@ -26,6 +28,7 @@ from lightly_studio.models.sample_query import (
     VideoFrameSampleRecord,
     VideoSampleRecord,
 )
+from lightly_studio.models.sequence import SampleSequenceLinkView
 from lightly_studio.models.tag import MAX_SAMPLE_IDS_PER_REQUEST
 from lightly_studio.transport.remote import http_requests
 from lightly_studio.utils import batching
@@ -153,6 +156,30 @@ class HttpSampleTransport:
             client=self._client, path=f"/collections/{collection_id}/video_stems"
         )
         return SampleLookupResponse.model_validate(body).sample_ids
+
+    def get_mcap_sequences(self, dataset_id: UUID) -> list[McapSequenceRecordingView]:
+        """Get the MCAP sequences of a dataset with their recordings. The order is not defined.
+
+        Raises:
+            NotFoundError: If the dataset does not exist.
+        """
+        body = http_requests.get(client=self._client, path=f"/datasets/{dataset_id}/mcap_sequences")
+        if body is None:
+            raise NotFoundError(f"Dataset with ID {dataset_id} not found.")
+        return [McapSequenceRecordingView.model_validate(sequence) for sequence in body]
+
+    def get_sequence_samples(self, sequence_sample_id: UUID) -> list[SampleSequenceLinkView]:
+        """Get the samples in the slots of a sequence, ordered by `seq_number`.
+
+        Raises:
+            NotFoundError: If the sequence does not exist.
+        """
+        body = http_requests.get(
+            client=self._client, path=f"/sequences/{sequence_sample_id}/samples"
+        )
+        if body is None:
+            raise NotFoundError(f"Sequence with ID {sequence_sample_id} not found.")
+        return [SampleSequenceLinkView.model_validate(link) for link in body]
 
     def update_fields(
         self, sample_type: SampleType, sample_fields: Sequence[tuple[UUID, Mapping[str, Any]]]
