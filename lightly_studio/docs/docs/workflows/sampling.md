@@ -20,7 +20,7 @@ Follow a strategy link for an explanation and a Python example.
 | Select a diverse subset | [Diversity](#diverse) | Images and videos | Whole-image or whole-video embeddings |
 | Select a diverse subset → Annotated objects | [Subpart diversity](#subpart-diversity) | Images | [Object crop embeddings](embeddings.md#object-level-embeddings) |
 | Remove near-duplicates | [Deduplication](#deduplication) | Images and videos | Embeddings and a minimum distance |
-| Find more like my examples | [Similarity](#similarity) | Images and videos | A tag in the same collection with at least one embedded example, even outside the current view |
+| Find more like my examples | [Similarity](#similarity) | Images and videos | Whole-image or whole-video embeddings from the default model and a tag in the same collection with at least one embedded example |
 | Balance my subset | [Class balancing](#class-balancing) or [metadata balancing](#metadata-balancing) | Images and videos | Annotation classes or an indexed categorical field |
 | Select by a numeric value | [Metadata weighting](#metadata-weighting) | Images and videos | An indexed numeric field with a value for every candidate |
 | Select typical examples | [Typicality](#typicality-and-outlier) | Images and videos | Embeddings |
@@ -54,6 +54,8 @@ Text search ranks samples with embeddings. Sampling considers all of them, regar
 The tag contains exactly the samples from your preview, even if you change filters or clear the grid selection.
 Click **Preview** again to sample the updated view. Changing the goal, count, or other sampling
 settings (including **Advanced**) clears the preview.
+
+With **Find more like my examples**, tagged examples can fall outside your filters. Only matching samples can appear in the result.
 
 To sample from a tag, choose **Filter to this tag and sample** in its menu.
 To keep the tagged samples and add more, choose **Extend an existing selection**. All samples you keep
