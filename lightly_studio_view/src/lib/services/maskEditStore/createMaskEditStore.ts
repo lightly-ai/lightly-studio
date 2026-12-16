@@ -1,25 +1,21 @@
 import { get, readonly, writable, type Readable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import {
-    AnnotationType,
-    type AnnotationView,
-    type CreateAnnotationResponse
-} from '$lib/api/lightly_studio_local';
+import { AnnotationType, type CreateAnnotationResponse } from '$lib/api/lightly_studio_local';
 import {
     computeBoundingBoxFromMask,
-    decodeRLEToBinaryMask,
     encodeBinaryMaskToRLE
 } from '$lib/components/SampleAnnotation/utils';
 import { HISTORY_REQUEST } from '$lib/hooks';
 import { annotationIds, createAnnotationIdMap } from '$lib/services/annotationIdMap';
 import { applyStroke } from './applyStroke';
+import { createCachedMasks, type EditableAnnotation } from './createCachedMasks';
 import { createRequestQueue } from './createRequestQueue';
+import { toStrokeRequest, type MaskRequest } from './maskRequests';
 import { orderMaskChanges } from './orderMaskChanges';
 import { createPendingCreates, newPlaceholderId } from './pendingCreates';
 import type {
     AnnotationOrigin,
     AnnotationsCache,
-    EncodedMask,
     MaskEdit,
     MaskEditApi,
     MaskEdits,
@@ -94,16 +90,6 @@ interface CreateMaskEditStoreParams {
     onCreated: (placeholderId: string, annotation: CreateAnnotationResponse) => void;
 }
 
-type MaskRequest =
-    | { kind: 'create'; annotationId: string; origin: AnnotationOrigin; mask: EncodedMask }
-    | { kind: 'update'; annotationId: string; mask: EncodedMask }
-    | { kind: 'remove'; annotationId: string };
-
-interface EditableAnnotation {
-    mask: PixelMask;
-    origin: AnnotationOrigin;
-}
-
 /** The annotation that a stroke paints. `newOrigin` is set when the stroke creates it. */
 interface StrokeTarget {
     id: string;
@@ -123,7 +109,7 @@ export function createMaskEditStore({
 }: CreateMaskEditStoreParams): MaskEditStore {
     const edits = writable<Map<string, MaskEdit>>(new Map());
     const isBusy = writable(false);
-    const decodedCachedMasks = new WeakMap<number[], PixelMask>();
+    const cachedMasks = createCachedMasks({ cache, size });
     const queue = createRequestQueue<MaskRequest>({
         send: sendRequest,
         onFailure: handleFailure,
@@ -186,45 +172,15 @@ export function createMaskEditStore({
         return new Promise((resolve) => idleWaiters.push(resolve));
     }
 
-    function segmentationAnnotations(): AnnotationView[] {
-        return cache
-            .annotations()
-            .filter(
-                (annotation) => annotation.annotation_type === AnnotationType.SEGMENTATION_MASK
-            );
-    }
-
-    function decodedCachedMask(rle: number[] | null | undefined): PixelMask | null {
-        if (!rle) return null;
-        let mask = decodedCachedMasks.get(rle);
-        if (mask === undefined) {
-            mask = decodeRLEToBinaryMask(rle, size.width, size.height);
-            decodedCachedMasks.set(rle, mask);
-        }
-        return mask;
-    }
-
     function currentMask(annotationId: string): PixelMask | null {
         const edit = get(edits).get(annotationId);
         if (edit !== undefined) return edit.kind === 'mask' ? edit.pixels : null;
-        const annotation = segmentationAnnotations().find(
-            (candidate) => candidate.sample_id === annotationId
-        );
-        return decodedCachedMask(annotation?.segmentation_details?.segmentation_mask);
+        return cachedMasks.mask(annotationId);
     }
 
     /** Each segmentation annotation that has a current mask, with its mask and origin. */
     function editableAnnotations(): Map<string, EditableAnnotation> {
-        const editable = new Map<string, EditableAnnotation>();
-        for (const annotation of segmentationAnnotations()) {
-            const mask = decodedCachedMask(annotation.segmentation_details?.segmentation_mask);
-            if (mask !== null) {
-                editable.set(annotation.sample_id, {
-                    mask,
-                    origin: { kind: 'existing', annotation }
-                });
-            }
-        }
+        const editable = cachedMasks.editable();
         for (const [id, edit] of get(edits)) {
             if (edit.kind === 'mask') editable.set(id, { mask: edit.pixels, origin: edit.origin });
             else editable.delete(id);
@@ -267,7 +223,7 @@ export function createMaskEditStore({
         for (const [id, edit] of orderedEdits) {
             if (edit.kind === 'deleted') pendingCreates.remove(id);
         }
-        queue.push(orderedEdits.map(([id, edit]) => toRequest(id, edit, createdId)));
+        queue.push(orderedEdits.map(([id, edit]) => toStrokeRequest(id, edit, createdId)));
         refreshBusy();
     }
 
@@ -359,14 +315,6 @@ function originOf(
     // applyStroke changes only annotations that it got a mask for.
     if (annotation === undefined) throw new Error(`No current mask for ${annotationId}`);
     return annotation.origin;
-}
-
-function toRequest(annotationId: string, edit: MaskEdit, createdId: string | null): MaskRequest {
-    if (edit.kind === 'deleted') return { kind: 'remove', annotationId };
-    if (annotationId === createdId) {
-        return { kind: 'create', annotationId, origin: edit.origin, mask: edit.encoded };
-    }
-    return { kind: 'update', annotationId, mask: edit.encoded };
 }
 
 /** Keeps the entry order, so `edits` keeps its order too. */
