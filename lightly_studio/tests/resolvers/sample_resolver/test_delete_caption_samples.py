@@ -31,11 +31,17 @@ def test_delete_caption_samples(db_session: Session) -> None:
         collection_id=other_collection_id,
         parent_sample_id=other_image.sample_id,
     )
+    other_tag = create_tag(session=db_session, collection_id=other_caption.sample.collection_id)
+    tag_resolver.add_tag_to_sample(
+        session=db_session, tag_id=other_tag.tag_id, sample=other_caption.sample
+    )
 
     sample_resolver.delete_caption_samples(session=db_session, collection_id=caption_collection_id)
 
     assert _sample_ids_in_collection(session=db_session, collection_id=caption_collection_id) == []
-    assert tag_resolver.get_tags_by_sample(session=db_session, tag_ids=[tag.tag_id]) == {}
+    assert tag_resolver.get_tags_by_sample(
+        session=db_session, tag_ids=[tag.tag_id, other_tag.tag_id]
+    ) == {other_caption.sample_id: {other_tag.tag_id}}
     assert db_session.exec(select(CaptionTable.sample_id)).all() == [other_caption.sample_id]
     # The parent images stay.
     assert _sample_ids_in_collection(session=db_session, collection_id=collection_id) == [
