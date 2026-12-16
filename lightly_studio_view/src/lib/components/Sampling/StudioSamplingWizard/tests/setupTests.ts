@@ -15,7 +15,7 @@ const {
     createSampling,
     countSamplingPreselection,
     hasEmbeddings,
-    createTag,
+    createTagWithSamples,
     readAnnotationCollections,
     getMetadataInfo,
     readAnnotationLabels,
@@ -30,7 +30,7 @@ const {
     createSampling: vi.fn(),
     countSamplingPreselection: vi.fn(),
     hasEmbeddings: vi.fn(),
-    createTag: vi.fn(),
+    createTagWithSamples: vi.fn(),
     readAnnotationCollections: vi.fn(),
     getMetadataInfo: vi.fn(),
     readAnnotationLabels: vi.fn(),
@@ -48,7 +48,7 @@ vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
     createSampling,
     countSamplingPreselection,
     hasEmbeddings,
-    createTag,
+    createTagWithSamples,
     readImages,
     getAllVideos,
     getMetadataInfo,
@@ -123,7 +123,7 @@ beforeEach(() => {
 
 async function previewTwo() {
     previewSampling.mockResolvedValue({ data: ['a', 'b'] });
-    createTag.mockResolvedValue({ data: { tag_id: 'batch' } });
+    createTagWithSamples.mockResolvedValue({ data: { tag_id: 'batch' } });
     const panel = render(StudioSamplingWizard, props);
     await fireEvent.input(screen.getByRole('spinbutton'), { target: { value: '2' } });
     await fireEvent.click(preview());
@@ -147,7 +147,7 @@ export {
     createSampling,
     countSamplingPreselection,
     hasEmbeddings,
-    createTag,
+    createTagWithSamples,
     readImages,
     getAllVideos,
     loadTags,

@@ -8,7 +8,7 @@ import {
     nameTag,
     previewTwo,
     saveButton,
-    createTag,
+    createTagWithSamples,
     readImages,
     loadTags,
     previewSampling,
@@ -186,7 +186,7 @@ it('saves the completed preview after the view and grid selection change', async
     await nameTag(' Batch 1 ');
     await fireEvent.click(saveButton());
     expect(await screen.findByText('Saved 2 images to Batch 1.')).toBeVisible();
-    expect(createTag).toHaveBeenCalledWith({
+    expect(createTagWithSamples).toHaveBeenCalledWith({
         path: { collection_id: 'c' },
         body: { name: 'Batch 1', sample_ids: ['a', 'b'] }
     });
@@ -205,7 +205,7 @@ it.each(['loaded', 'pending'] as const)(
         }));
         const firstCount = Promise.withResolvers<{ data: { total_count: number } }>();
         if (initialCount === 'pending') readImages.mockReturnValueOnce(firstCount.promise);
-        createTag.mockImplementation(async ({ body }) => {
+        createTagWithSamples.mockImplementation(async ({ body }) => {
             for (const id of body.sample_ids) tagged.add(id);
             return { data: true };
         });
@@ -236,7 +236,7 @@ it.each(['loaded', 'pending'] as const)(
 
 it('keeps a conflicting tag intact and saves the same preview under a new name', async () => {
     await previewTwo();
-    createTag.mockResolvedValueOnce({ response: { status: 409 } });
+    createTagWithSamples.mockResolvedValueOnce({ response: { status: 409 } });
     await nameTag('Existing');
     await fireEvent.click(saveButton());
     expect(await screen.findByRole('alert')).toHaveTextContent('already exists');
@@ -245,8 +245,11 @@ it('keeps a conflicting tag intact and saves the same preview under a new name',
     expect(loadTags).not.toHaveBeenCalled();
     await fireEvent.click(saveButton());
     await screen.findByText('Saved 2 images to Batch 1.');
-    expect(createTag).toHaveBeenCalledTimes(2);
-    expect(createTag.mock.lastCall![0].body).toEqual({ name: 'Batch 1', sample_ids: ['a', 'b'] });
+    expect(createTagWithSamples).toHaveBeenCalledTimes(2);
+    expect(createTagWithSamples.mock.lastCall![0].body).toEqual({
+        name: 'Batch 1',
+        sample_ids: ['a', 'b']
+    });
     expect(trackEvent.mock.calls.filter(([event]) => event === 'samples_tagged')).toEqual([
         [
             'samples_tagged',
@@ -294,12 +297,12 @@ it('ignores a second submit while the first save is pending', async () => {
     form.dispatchEvent(new Event('submit', { cancelable: true }));
     form.dispatchEvent(new Event('submit', { cancelable: true }));
     await screen.findByText('Saved 2 images to Batch 1.');
-    expect(createTag).toHaveBeenCalledTimes(1);
+    expect(createTagWithSamples).toHaveBeenCalledTimes(1);
 });
 
 it('keeps the form available after tag creation fails', async () => {
     const { rerender } = await previewTwo();
-    createTag.mockResolvedValueOnce({ response: { status: 500 } });
+    createTagWithSamples.mockResolvedValueOnce({ response: { status: 500 } });
     await nameTag('Batch 1');
     await fireEvent.click(saveButton());
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not create the tag');

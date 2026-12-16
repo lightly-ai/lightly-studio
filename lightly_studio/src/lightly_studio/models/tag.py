@@ -19,7 +19,13 @@ class TagBase(SQLModel):
 
 
 class TagCreate(TagBase):
-    """Tag model when creating."""
+    """Create a tag with an optional initial selection.
+
+    Attributes:
+        sample_ids: IDs of samples in the tag's collection. An empty list creates an empty tag.
+    """
+
+    sample_ids: list[UUID] = Field(default_factory=list)
 
     collection_id: UUID
 
@@ -32,6 +38,16 @@ class TagCreateBody(TagBase):
     """
 
     sample_ids: list[UUID] = Field(default_factory=list)
+
+
+class TagCreateWithSamplesBody(TagBase):
+    """Create a tag with its initial selection.
+
+    Attributes:
+        sample_ids: A nonempty list of IDs from the tag's collection.
+    """
+
+    sample_ids: list[UUID] = Field(min_length=1)
 
 
 class TagRenameBody(SQLModel):
