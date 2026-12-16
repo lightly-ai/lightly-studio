@@ -4,7 +4,7 @@
 
 **Goal:** Brush, eraser and SLIC strokes go through one mask edit store per sample, so no stroke, reload or failed save can lose pixels.
 
-**Architecture:** Pure functions apply a stroke to the current masks and order the resulting changes. A plain-TypeScript store (svelte/store `writable`s, no runes) owns the edited masks, sends one request at a time, adds the undo entry, handles failures and drops its masks once the query cache has caught up. The sample details panel makes one store per sample query and shares it by context; the store reads that query's cache directly, as its only input from the server. A navigation waits in `onNavigate` until the store is idle (no open stroke, empty request queue), so the next sample's store never overlaps with it. Card deletes go through the store's request queue. Tools hand the store only the stroke; the image view and the annotation cards show the current masks.
+**Architecture:** Pure functions apply a stroke to the current masks and order the resulting changes. A plain-TypeScript store (svelte/store `writable`s, no runes) owns the edited masks, sends one request at a time, adds the undo entry, handles failures and drops its masks once the query cache has caught up. The sample details panel makes one store per sample query and shares it by context; the store reads that query's cache directly, as its only input from the server. A navigation waits in `onNavigate` until the store is idle (no open stroke, empty request queue), so the next sample's store never overlaps with it. Card deletes and moves, with their undo and redo, go through the store's request queue. Tools hand the store only the stroke; the image view and the annotation cards show the current masks.
 
 **Tech Stack:** SvelteKit, Svelte 5, TypeScript, svelte/store, TanStack Query, vitest.
 
@@ -22,9 +22,9 @@ Twelve stacked PRs. Each branch is based on the one above it. The sizes count ad
 | 4 | `michal-stu-376-4-mask-edit-store` | 4.1 | Store: strokes on existing annotations | ~200 |
 | 5 | `michal-stu-376-5-mask-edit-creates` | 5.1 | Store: creates and joins | ~110 |
 | 6 | `michal-stu-376-6-mask-edit-undo` | 6.1 | Undo and redo | ~150 |
-| 7 | `michal-stu-376-7-mask-edit-recovery` | 7.1–7.2 | First load, back to the cache, errors, card deletes | ~140 |
+| 7 | `michal-stu-376-7-mask-edit-recovery` | 7.1–7.3 | First load, back to the cache, errors, card requests, randomized test | ~150 |
 | 8 | `michal-stu-376-8-mask-edit-adapters` | 8.1–8.2 | Server API hook, query cache adapter | ~160 |
-| 9 | `michal-stu-376-9-mask-edit-store-panel` | 9.1–9.3 | Context, panel wiring, navigation guard, card deletes through the store, busy | ~190 |
+| 9 | `michal-stu-376-9-mask-edit-store-panel` | 9.1–9.3 | Context, panel wiring, navigation guard, card deletes and moves through the store, busy | ~210 |
 | 10 | `michal-stu-376-10-brush-slic-store` | 10.1–10.4 | Brush and SLIC go through the store; old brush paths removed | ~220 |
 | 11 | `michal-stu-376-11-eraser-store` | 11.1 | Eraser goes through the store; old eraser path removed; changelog | ~80 |
 | 12 | `michal-stu-376-12-mask-edits-view` | 12.1 | The image view and the cards show the current masks | ~120 |
@@ -44,12 +44,14 @@ The spec's rollout puts all removals in step 4. This plan removes each old path 
   - `Invalid segmentation mask` (existing): a first stroke that locks cover entirely, a SLIC remove that empties the mask.
   - `Failed to save the segmentation mask. Please try again.`: the one toast of a failed request. For `AnnotationClassNotAvailableError` show its message instead (`getCreateLabelErrorMessage(error, fallback)` from `useCreateLabel`).
   - A failure of a request that an undo or redo sent shows no store toast: the undo rejects and `useEditModeControls` shows `Failed to undo. Please try again.`
+  - A failure of a card request shows no store toast either: the card shows its own, as today.
   - `Annotation deleted successfully` (existing): an eraser stroke that deletes the annotation.
   - Undo descriptions (existing): `Edit annotation`, `Create annotation`, `Delete annotation`. Group id: `mask-edit`.
 - Pending operation name for the store's busy state: `mask-edits`.
 - Requests use the existing mutation hooks, so `annotation_created` and `annotation_deleted` analytics stay as they are. `annotation_draw_started` stays in the tools. No new events.
 - Redo: every store request passes `{ fromHistory: true }`, so the hooks don't clear redo when it succeeds. Instead the store calls `invalidateRedo()` when it accepts a stroke. The undo entry appears before the save, so redo must be cleared then too: otherwise redo of an erase-delete could still run between a new stroke and its save.
 - Each store sends to the collection and dataset of its own sample. Nothing in a request reads the route or a getter when it is sent.
+- While the store waits for a reload (its first, or after a failure), it refuses only strokes and stroke undo. Card requests, and the undo and redo of card actions, are accepted (spec §6).
 - The STU-257 regression tests from PR #3899 in `SampleSegmentationMaskRect.test.ts` and `SampleEraserRect/SampleEraserRect.test.ts` keep their scenarios. Adapt their mocks to the store; don't delete them.
 
 ## Review Focus
@@ -59,8 +61,8 @@ The spec's rollout puts all removals in step 4. This plan removes each old path 
 3. **A brush stroke that covers all pixels of another annotation.** Expected: that annotation is saved with an empty mask; its stored bounding box stays, as today, since the server ignores a `null` box; it is not deleted. Pinned in Task 2.1.
 4. **Hidden annotations and non-mask annotations under a stroke.** Expected: a hidden mask is trimmed as today (trimming reads the cache, not the visible list); boxes, polygons and classifications are never touched. Pinned in Tasks 2.1 and 5.1.
 5. **Two quick strokes without a selection in different classes.** Expected: two creates; only a stroke in the same class and source joins a pending create. Pinned in Task 5.1.
-6. **A navigation while a stroke waits for its class.** The class list is loading or the class picker is open when the user navigates. Expected: the stroke is open, so the navigation waits; the stroke reaches the store of pointer down and is saved before the page changes, or the user cancels the picker. The next sample's store never gets it. Pinned in Tasks 4.1, 9.2 and 10.2.
-7. **A card delete while strokes save.** Expected: the annotation hides at once, later strokes don't trim it, and the delete goes out after the requests queued before it, so no request fails and no stroke is dropped. Pinned in Tasks 7.2 and 9.3.
+6. **A navigation while a stroke waits for its class.** The class list is loading or the class picker is open when the user navigates. Expected: the stroke is open, so the navigation waits; the stroke reaches the store of pointer down and is saved before the page changes, or the user cancels the picker. The next sample's store never gets it. If the tool unmounts meanwhile, its open stroke closes, so the store doesn't stay busy, and a hand-over that finishes later sends nothing. Pinned in Tasks 4.1, 9.2 and 10.2.
+7. **A card delete or move while strokes save.** Expected: the annotation hides at once, later strokes don't trim it, and the card's requests go out after the requests queued before them, so no request fails and no stroke is dropped. A move queues its create and delete in one step, so a navigation can't come between them; if the copy fails, the delete is dropped and the original stays. The undo and redo of both go through the queue too. Pinned in Tasks 7.2 and 9.3.
 
 ---
 
@@ -268,10 +270,19 @@ it('is not empty while an item is in flight', ...);
 ```ts
 /** Opaque; from `beginStroke`. */
 export type StrokeStart = number;
+/** A stroke that has ended but waits for its class. The store is busy until it closes. */
+export interface OpenStroke {
+    /** Ends the wait: the tool cancelled or unmounted. Safe to call twice. */
+    close(): void;
+    readonly isClosed: boolean;
+}
 interface StrokeInputBase {
     stroke: MaskStroke;
     /** What `beginStroke` returned at pointer down. */
     start: StrokeStart;
+    /** The open stroke this hands over, if any. `stroke` closes it; when it is already closed,
+     *  `stroke` sends nothing and returns `none`. */
+    open?: OpenStroke;
     lockedIds: ReadonlySet<string>;
     trimsOthers: boolean;
 }
@@ -296,10 +307,10 @@ export interface MaskEditStore {
     currentMask(annotationId: string): PixelMask | null;
     /** Called by a tool at pointer down. */
     beginStroke(): StrokeStart;
-    /** Keeps the store busy until `handOver` settles: the time from pointer up until the tool calls `stroke`. Returns `handOver`. */
-    holdOpenStroke<T>(handOver: Promise<T>): Promise<T>;
+    /** Called by a tool at pointer up when the hand-over waits for the class list or the picker. */
+    openStroke(): OpenStroke;
     stroke(input: StrokeInput): StrokeOutcome;
-    /** Stops listening to the cache and refuses strokes and undo. Queued requests still go out. */
+    /** Stops listening to the cache and refuses strokes, undo and card requests. Queued requests still go out. */
     destroy(): void;
 }
 export function createMaskEditStore(params: {
@@ -341,12 +352,13 @@ it('never trims a box or polygon annotation', ...); // cached box with segmentat
 it('trims a mask that is hidden in the view', ...); // hiding is a view concern: any cached mask is trimmed
 it('is busy while a request is queued or in flight', ...);
 it('resolves whenIdle once the queue is empty', ...);
-it('is busy while a stroke is held open, and whenIdle waits for it and its requests', ...); // holdOpenStroke(deferred); resolve → stroke → respond → idle
-it('ends the hold also when the hand-over rejects', ...);
+it('is busy while a stroke is open, and whenIdle waits for it and its requests', ...); // open = openStroke(); stroke({ ..., open }) → respond → idle
+it('is idle once an open stroke closes without a hand-over', ...); // open.close() → whenIdle resolves
+it('sends nothing for a stroke whose open stroke is closed', ...); // close(); stroke({ ..., open }) → { kind: 'none' }, no request
 ```
 
 - [ ] **Step 2: Run them to see them fail** — `npx vitest run src/lib/services/maskEditStore/createMaskEditStore.test.ts`.
-- [ ] **Step 3: Implement `createMaskEditStore`** for strokes with a target. `stroke` is synchronous: build `masks` for `applyStroke` from `currentMask` of every annotation in `cache.annotations()` of type `segmentation_mask` plus every `edits` entry not in the cache, minus deleted ones; write the results into `edits`; encode each changed mask once; push one request per change in `orderMaskChanges` order. Memoize decoded cached masks in a `WeakMap` keyed by the RLE array. Never keep a copy of `cache.annotations()`: read it on each use, so the store can't see a load's event before its data. `holdOpenStroke` counts open hand-overs; `isBusy` and `whenIdle` are true or wait while the count is above zero or the queue isn't empty, and the count drops when the promise settles either way. On `invalid`, `toast.error('Invalid segmentation mask')`. Every request passes `{ fromHistory: true }` (see Global Constraints). The store keeps its own `createAnnotationIdMap()` for placeholders and resolves every ID, when a request is sent and in undo, as `annotationIds.resolve(ownIds.resolve(id))`, so it also follows IDs that other undo entries changed, such as the undo of a card delete.
+- [ ] **Step 3: Implement `createMaskEditStore`** for strokes with a target. `stroke` is synchronous: build `masks` for `applyStroke` from `currentMask` of every annotation in `cache.annotations()` of type `segmentation_mask` plus every `edits` entry not in the cache, minus deleted ones; write the results into `edits`; encode each changed mask once; push one request per change in `orderMaskChanges` order. Memoize decoded cached masks in a `WeakMap` keyed by the RLE array. Never keep a copy of `cache.annotations()`: read it on each use, so the store can't see a load's event before its data. `openStroke` returns a handle and counts it as open; `close` and `stroke({ open })` drop it from the count once. `isBusy` and `whenIdle` are true or wait while the count is above zero or the queue isn't empty. `stroke` with a closed `open` returns `none` before it reads anything. On `invalid`, `toast.error('Invalid segmentation mask')`. Every request passes `{ fromHistory: true }` (see Global Constraints). The store keeps its own `createAnnotationIdMap()` for placeholders and resolves every ID, when a request is sent and in undo, as `annotationIds.resolve(ownIds.resolve(id))`, so it also follows IDs that other undo entries changed, such as the undo of a card delete.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: apply mask strokes in the mask edit store`
 
@@ -469,7 +481,7 @@ it('refuses strokes after destroy and still sends what is queued', ...);
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: load first and drop mask edits once the cache has caught up`
 
-### Task 7.2: Errors and card deletes
+### Task 7.2: Errors and card requests
 
 **Files:**
 - Modify: `.../maskEditStore/createMaskEditStore.ts`, `lightly_studio_view/src/lib/hooks/useReversibleActions.ts`
@@ -479,10 +491,16 @@ it('refuses strokes after destroy and still sends what is queued', ...);
 - Produces: `removeReversibleActions(ids: string[]): void` in `useReversibleActions` (removes from the undo and the redo stack), and on the store:
 
 ```ts
-/** A card delete: marks the annotation deleted at once and queues `send` behind the requests
- *  already queued. Resolves or rejects with `send`; a rejection takes the failure path without
- *  the store's toast. Rejects at once when the store is destroyed. */
-queueDelete(annotationId: string, send: () => Promise<void>): Promise<void>;
+export interface CardRequest<T> {
+    send: () => Promise<T>;
+    /** The annotation this request deletes, of any type. The store marks it deleted in `edits` at once. */
+    deletes?: string;
+}
+/** Card actions: queues the requests behind those already queued, in one synchronous step, and
+ *  returns one promise per request, which resolves or rejects with its `send`. A rejection takes
+ *  the failure path without the store's toast; a request that the failure drops rejects too.
+ *  Accepted while the store waits for a reload. All reject at once when the store is destroyed. */
+queueRequests<T extends unknown[]>(requests: { [K in keyof T]: CardRequest<T[K]> }): { [K in keyof T]: Promise<T[K]> };
 ```
 
 - [ ] **Step 1: Write the failing tests**
@@ -499,21 +517,59 @@ it('undo after the reload restores every mask from before a stroke whose trim fa
 it('undo removes the pixels of a request that the server committed but the browser saw fail', ...);
 it('undo of a create that failed restores only the trimmed annotations', ...); // placeholder has no real ID → no delete
 it('keeps the entry of an undo whose request fails, and shows no store toast', ...); // execute rejects
-it('refuses strokes and undo between a failure and its reload', ...); // stroke → { kind: 'refused' }, execute rejects, nothing sent
+it('refuses strokes and their undo between a failure and its reload', ...); // stroke → { kind: 'refused' }, execute rejects, nothing sent
 it('reloads on a refused stroke after the recovery reload failed', ...);
 it('takes the failure path when an update finds no annotation, from a stroke or an undo, without a re-create', ...); // the server answers 400
 it('shows the message of AnnotationClassNotAvailableError and never sends the trims', ...);
-it('sends a card delete after the requests queued before it', ...); // stroke trims b; queueDelete('b') → update b, then send
-it('neither trims nor updates an annotation with a queued card delete', ...); // queueDelete('b'); brush over b → no request for b; currentMask('b') null
-it('takes the failure path without its toast when a card delete fails', ...); // the queueDelete promise rejects; later requests dropped; reload
+it('sends a card delete after the requests queued before it', ...); // stroke trims b; queueRequests([{ send, deletes: 'b' }]) → update b, then send
+it('neither trims nor updates an annotation with a queued card delete', ...); // deletes 'b'; brush over b → no request for b; currentMask('b') null
+it('queues the requests of a move in one step and drops the delete when the copy fails', ...); // [create, delete]; fail the create → the delete's promise rejects, never sent
+it('takes the failure path without its toast when a card delete fails', ...); // its promise rejects; later requests dropped; reload
+it('rejects a card delete queued behind a failing update', ...); // stroke; queueRequests([{ deletes: 'b' }]); fail the update → the card's promise rejects
+it('accepts card requests between a failure and its reload, and keeps their marks until the cache has caught up', ...);
 it('keeps the deleted mark until the cache has caught up', ...); // a load that lands while the delete is queued keeps it
+it('rejects card requests at once after destroy', ...);
 it('resolves whenIdle after a failure', ...); // navigation never waits on a failure
 ```
 
 - [ ] **Step 2: Run them to see them fail.**
-- [ ] **Step 3: Implement** — `onFailure`: `dropPending()`; reject the promises of dropped and failed undo requests; `removeReversibleActions` for the entries of strokes with a dropped request, except the failed request's stroke; clear pending creates; set `failed`; `cache.reload()`; toast unless an undo or redo sent the failed request. `failed` blocks `stroke` (`refused`) and undo (reject) until the next load, which then drops `edits` (same path as Task 7.1). `queueDelete(id, send)` sets the edit to `{ kind: 'deleted', origin }`, clears `awaitingLoad` like a stroke, and pushes a request that calls `send` and is marked as a card delete (no store toast on failure, like undo requests). It adds no undo entry: the card adds its own. The usual `onEmpty` reload then drops the mark once the cache has caught up, as for strokes.
+- [ ] **Step 3: Implement** — `onFailure`: `dropPending()`; reject the promise of every dropped request that carries one (undo and card requests), and of a failed undo request; `removeReversibleActions` for the entries of strokes with a dropped request, except the failed request's stroke; clear pending creates; set `failed`; `cache.reload()`; toast unless an undo or redo sent the failed request. `failed` blocks `stroke` (`refused`) and stroke undo (reject) until the next load, which then drops `edits` (same path as Task 7.1). `queueRequests` is not blocked by `failed` or by the first load, only by `destroyed`. In one step it sets the edit of each `deletes` to `{ kind: 'deleted', origin }`, clears `awaitingLoad` like a stroke, and pushes one request per item that calls its `send` and is marked as a card request (no store toast on failure, like undo requests). It adds no undo entry: the card adds its own. The usual `onEmpty` reload then drops the marks once the cache has caught up, as for strokes.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: keep undo usable after a failed mask save`
+
+### Task 7.3: Randomized store test
+
+Checks the spec's Invariants (§1) on many orders of events. Test files only, so the PR size doesn't change.
+
+**Files:**
+- Modify: `.../maskEditStore/tests/helpers.ts` (a fake server that keeps the masks the fake API saved)
+- Test: `.../maskEditStore/createMaskEditStore.random.test.ts`
+
+- [ ] **Step 1: Write the test**
+
+A small seeded random generator in the test file (no new dependency); each run logs its seed, so a failure can be replayed. For each of a few hundred seeds, run 30 to 50 random steps on a store with 4×1 or 8×1 masks and two or three cached annotations:
+
+- strokes: brush, eraser and SLIC on a random or no target, with random pixels, locks and an open stroke that is handed over, closed, or handed over after `close`;
+- undo and redo of the newest entry;
+- card requests: a delete, or a move (create and delete in one call);
+- the fake API: respond or fail the oldest open call; a failed call commits on the fake server or not;
+- the fake cache: emit a load of the fake server's masks, or of an older list;
+- `destroy` once `whenIdle` resolved, then a new store on the same fake server, as the panel does after a navigation; now and then `destroy` while requests are queued, as on an unmount.
+
+At the end: respond to every open call and `flush()`, then check; then emit a load and check again:
+
+```ts
+expect(unsettled(promises)).toEqual([]);             // every stroke, undo, open stroke and card promise settled
+await expect(store.whenIdle()).resolves.toBeUndefined();
+if (!anyFailure) expect(currentMasks(store)).toEqual(server.masks); // rule 1: what this tab shows is what the server holds
+expect(lostPixels(history, server.masks)).toEqual([]); // a pixel that some annotation held is held by one still, unless a stroke or delete removed it
+expect(callsQueuedAfterDestroy(api)).toEqual([]);     // one store: a closed store sends only what it queued before
+```
+
+`lostPixels` lists each pixel that some annotation on the fake server held at some point, that no remove ever covered (an eraser or SLIC remove, the undo of an add, a delete), and that no annotation on the fake server holds. It doesn't need to know which requests committed, so it holds after failures too.
+
+- [ ] **Step 2: Run it** — `npx vitest run src/lib/services/maskEditStore/createMaskEditStore.random.test.ts`. Fix the store, not the test, for each seed that fails, and add that case as a plain test in the matching test file.
+- [ ] **Step 3: Commit** — `test: check the mask edit store on random orders of events`
 
 ---
 
@@ -632,7 +688,8 @@ it('selects the created annotation when its create returns', ...); // annotation
 it('returns nothing to wait for when the store is not busy', ...);
 it('returns a promise that resolves once the store is idle', ...);
 it('waits also for a stroke made during the wait', ...);                 // whenIdle covers requests queued while it waits
-it('waits for a stroke that waits for its class', ...);                  // isBusy from holdOpenStroke alone
+it('waits for a stroke that waits for its class', ...);                  // isBusy from an open stroke alone
+it('stops waiting when the tool closes its open stroke', ...);           // open.close() → the promise resolves
 it('resolves after a failed request', ...);                              // whenIdle resolves on failure (Task 7.2)
 it('shows the busy cursor only while a navigation waits longer than 150 ms', ...); // fake timers; removed when it resolves
 ```
@@ -642,25 +699,60 @@ it('shows the busy cursor only while a navigation waits longer than 150 ms', ...
 - [ ] **Step 4: Run the tests to see them pass.** Then check by hand, with a slow save (throttle the network): browser back, the stepping arrows with `invalidateAll`, and two quick steps during one save, which must end on the second sample.
 - [ ] **Step 5: Commit** — `fix: wait for mask saves before leaving a sample`
 
-### Task 9.3: Card deletes through the store
+### Task 9.3: Card deletes and moves through the store
 
 **Files:**
+- Create: `lightly_studio_view/src/lib/services/maskEditStore/sendCardRequests.ts`
 - Modify: `lightly_studio_view/src/lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte.ts`, `components/SampleDetails/AnnotationCard/useMoveAnnotationByCopy.svelte.ts`, `components/AnnotationDetails/AnnotationDetailsPanel/AnnotationDetailsPanel.svelte`
-- Test: the matching `*.test.ts` files
+- Test: `.../maskEditStore/sendCardRequests.test.ts` and the matching `*.test.ts` files
+
+**Interfaces:**
+- Produces:
+
+```ts
+/** Sends the requests of one card action through the store's queue, in one step. Without a store
+ *  (point cloud workspace) it sends them directly, one after the other, and a failure rejects the
+ *  requests after it without sending them, as the queue does. */
+export function sendCardRequests<T extends unknown[]>(
+    store: MaskEditStore | undefined,
+    requests: { [K in keyof T]: CardRequest<T[K]> }
+): { [K in keyof T]: Promise<T[K]> };
+```
+
+- `addAnnotationDeleteToUndoStack` and `addAnnotationMoveToUndoStack` stay as they are: they already take `createAnnotation` and `deleteAnnotation` as parameters.
 
 - [ ] **Step 1: Write the failing tests**
 
 ```ts
-it('sends a card delete through the mask edit store', ...); // queueDelete with the hook's own deleteAnnotation call; undo entry and toast as today
-it('sends the delete of a move through the store, after the copy is created', ...);
+// sendCardRequests.test.ts
+it('queues all requests in the store in one call', ...);
+it('sends directly and in order without a store, and rejects the rest after a failure', ...);
+
+// useDeleteAnnotationWithUndo.test.ts
+it('sends a card delete through the mask edit store', ...); // one request with deletes: id; undo entry and toast as today
+it('sends the create of its undo and the delete of its redo through the store', ...);
 it('deletes directly without a mask edit store', ...); // point cloud workspace
 it('shows only its own toast when the delete fails', ...);
+
+// useMoveAnnotationByCopy.test.ts
+it('queues the copy and the delete of the original in one step', ...); // both requests in one queueRequests call
+it('keeps the original when the copy fails', ...); // the delete's promise rejects; "Could not move the annotation" only; isMoving false
+it('sends the creates and deletes of its undo and redo through the store', ...);
+it('moves directly without a mask edit store', ...);
+
+// AnnotationDetailsPanel.test.ts
+it('sends the delete through the mask edit store', ...);
 ```
 
 - [ ] **Step 2: Run them to see them fail.**
-- [ ] **Step 3: Implement** — read `useMaskEditStore()` at init. When there is a store, wrap the existing `deleteAnnotation(...)` call in `get(store).queueDelete(id, () => deleteAnnotation(...))`; else call it directly. The rest of each flow (undo entry, toasts, refetch, navigation after a delete on the annotation details page) stays as it is. A move creates its copy outside the store, from the card's annotation, which shows the current mask after PR 12. Class changes stay untouched.
+- [ ] **Step 3: Implement** — `sendCardRequests` calls `store.queueRequests(requests)` when there is a store. Without one, it chains the `send` calls and lets a rejection reject every later promise. Each hook reads `useMaskEditStore()` at init and takes `get(store)` once when an action starts, so all requests of that action and of its undo entry go to that store. A later navigation closes it, so the store refuses an undo step that comes after it (spec Known limits).
+  - Card delete: `sendCardRequests(store, [{ send: () => deleteAnnotation(...), deletes: id }])`.
+  - Move: one call with `[{ send: () => createAnnotation(copyInput) }, { send: () => deleteAnnotation(...), deletes: id }]`, so a navigation can't come between them and nothing reads the store after an `await`. Await the copy; on a failure, show `Could not move the annotation. Please try again.` and catch the delete's promise, which rejects too. Then await the delete, with today's toast when it fails.
+  - Undo and redo: pass `createAnnotation: (input, options) => one(store, () => createAnnotation(input, options))` and `deleteAnnotation: (id, type, options) => one(store, () => deleteAnnotation(id, type, undefined, options), id)` to the undo helpers, where `one` sends a single request through `sendCardRequests` and returns its promise.
+
+  The rest of each flow (undo entry, toasts, refetch, `isMoving`, navigation after a delete on the annotation details page) stays as it is. The copy is built from the card's annotation, which shows the current mask after PR 12. Class changes stay untouched.
 - [ ] **Step 4: Run the tests to see them pass.**
-- [ ] **Step 5: Commit** — `fix: send card deletes through the mask edit store`
+- [ ] **Step 5: Commit** — `fix: send card deletes and moves through the mask edit store`
 
 ---
 
@@ -705,7 +797,7 @@ export function useCommitMaskStroke(params: {
 }): {
     /** Call at pointer down: keeps the current store and calls its `beginStroke`. */
     begin(): StrokeHandle;
-    /** Hands the stroke to the store of `handle`, also after the sample changed; a destroyed store refuses it. Synchronous for a selected annotation. Null when the user cancels or a guard stops it. */
+    /** Hands the stroke to the store of `handle`, also after the sample changed; a destroyed store refuses it. Synchronous for a selected annotation. Otherwise it opens a stroke on that store while it waits for the class, and closes it when it hands over, the user cancels, or the tool unmounts. Null when the user cancels, a guard stops it, or the tool unmounted. */
     commit(stroke: MaskStroke, handle: StrokeHandle, targetId: string | null): StrokeOutcome | null | Promise<StrokeOutcome | null>;
     currentMask(annotationId: string | null): PixelMask | null;
 };
@@ -720,11 +812,13 @@ it('asks for a class when there is no sticky class, and stops on cancel', ...);
 it('stops before the store when the annotation source guard blocks', ...);
 it('shows "Could not load annotation classes. Please try again." when the list fails to load', ...);
 it('reads the current mask of a created annotation that is not in the cache yet', ...); // Review Focus 1
-it('holds the store open while the class list loads or the picker is open', ...); // Review Focus 6: holdOpenStroke around the hand-over
+it('keeps the store busy while the class list loads or the picker is open', ...); // Review Focus 6: an open stroke until the hand-over
+it('closes the open stroke when the user cancels or a guard stops it', ...);
+it('closes its open strokes when the tool unmounts, and sends nothing when the class arrives later', ...); // picker promise never settles → store idle; resolve after unmount → no stroke
 it('hands a stroke to the store of pointer down, also after the sample changed', ...); // a destroyed store refuses it; the new store gets nothing
 ```
 
-- [ ] **Step 2–4:** fail, implement (class steps as `resolveLabels` today, without the class-exists check, which moved into the create request), pass. `commit` runs its async part inside `handle.store.holdOpenStroke(...)`, so a navigation waits until the stroke reaches the store or the user cancels.
+- [ ] **Step 2–4:** fail, implement (class steps as `resolveLabels` today, without the class-exists check, which moved into the create request), pass. For a stroke without a selected annotation, `commit` calls `handle.store.openStroke()` before it awaits the class, keeps the handle in a set, and passes it as `open` to `stroke`; a `finally` closes it and removes it from the set. `onDestroy` closes every handle in the set, so a picker or class list that never settles can't keep the store busy; a hand-over after that finds the handle closed, and the store sends nothing. So a navigation waits until the stroke reaches the store or the user cancels, and never longer than the tool lives.
 - [ ] **Step 5: Commit** — `feat: hand mask strokes to the mask edit store`
 
 ### Task 10.3: Brush
@@ -831,12 +925,13 @@ it('reuses an edited annotation when the reload returns the same mask', ...); //
 // SampleDetailsPanel.test.ts
 it('hands the edited annotations to the image view and the cards', ...);
 it('moves an annotation with its current mask', ...); // a stroke still queued is in the copy
+it('deletes by key with the current mask in its undo entry', ...); // stroke on the selected annotation still saving; Delete; undo re-creates it with the stroke
 // PendingMasks.test.ts
 it('draws each pending mask in the color of its class', ...);
 it('hides the pending mask being drawn, and all of them when annotations are hidden', ...); // annotationLabelContext.isDrawing + annotationId; $isHidden
 ```
 
-- [ ] **Step 2–4:** fail, implement, pass. The panel applies `applyMaskEdits` to `sample.annotations` once and hands the result to the image container and the side panel, so the image view, the cards and a move read the current masks. The container applies `applyEditedPolygons` on top, as today, and lists the pending masks from its list and the store's `edits`. Write the edited mask where `getBoundingBox` and `SampleDetailsAnnotation` read it. `PendingMasks` draws each pending mask with `SampleAnnotationSegmentationRLE` in its class color, as `SampleDetailsAnnotation` picks it; it can't be selected and isn't in the side panel. It follows the rules of the cached masks: it hides the annotation being drawn (`annotationLabelContext.isDrawing` and `annotationId`, as the container's loop does), so a tool's preview isn't drawn on top of it, and it hides all masks while `$isHidden`.
+- [ ] **Step 2–4:** fail, implement, pass. The panel applies `applyMaskEdits` to `sample.annotations` once and hands the result to the image container and the side panel, so the image view, the cards and a move read the current masks. The keyboard delete in `handleDeleteKeyDown` finds the annotation in the same list, not in `sample.annotations`, so its undo entry holds the current mask. The container applies `applyEditedPolygons` on top, as today, and lists the pending masks from its list and the store's `edits`. Write the edited mask where `getBoundingBox` and `SampleDetailsAnnotation` read it. `PendingMasks` draws each pending mask with `SampleAnnotationSegmentationRLE` in its class color, as `SampleDetailsAnnotation` picks it; it can't be selected and isn't in the side panel. It follows the rules of the cached masks: it hides the annotation being drawn (`annotationLabelContext.isDrawing` and `annotationId`, as the container's loop does), so a tool's preview isn't drawn on top of it, and it hides all masks while `$isHidden`.
 - [ ] **Step 5: Commit** — `fix: show mask strokes before their save`
 
 ---
@@ -846,11 +941,12 @@ it('hides the pending mask being drawn, and all of them when annotations are hid
 | Spec | Tasks |
 |---|---|
 | §1 store, current mask, one store per sample, first load | 4.1, 7.1, 8.2, 9.1, 12.1 |
-| §2 stroke rules, safe order, outcomes | 2.1, 3.1, 4.1, 11.1 |
+| §1 invariants | 7.2, 7.3, 9.3, 10.2 |
+| §2 stroke rules, safe order, outcomes, open strokes | 2.1, 3.1, 4.1, 10.2, 11.1 |
 | §3 creates and joins | 5.1, 8.1, 9.1 |
 | §4 undo and redo | 6.1 |
-| §5 back to the cache, card deletes | 7.1, 7.2, 8.2, 9.3 |
-| §6 errors, reload on a refused stroke | 7.1, 7.2, 8.2 |
+| §5 back to the cache, card deletes and moves with their undo and redo | 7.1, 7.2, 8.2, 9.3, 12.1 |
+| §6 errors, reload on a refused stroke, card requests during the reload | 7.1, 7.2, 7.3, 8.2 |
 | §7 busy | 4.1, 9.1 |
 | §8 navigation | 4.1, 7.1, 7.2, 9.2, 10.2 |
 | Tools hand only the stroke; unmount sends nothing | 10.1–10.4, 11.1 |

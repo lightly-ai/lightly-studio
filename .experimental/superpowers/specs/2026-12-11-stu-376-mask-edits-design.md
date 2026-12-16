@@ -72,8 +72,8 @@ Failures part-way, whatever the timing:
 - A failed save leaves an overlap, never a lost pixel.
 - Undo puts back exactly what the stroke changed.
 
-**Scope:** strokes from brush, eraser and SLIC, their undo, and the order of card deletes.
-Frontend only.
+**Scope:** strokes from brush, eraser and SLIC, their undo, and the order of card deletes and
+moves, with their undo and redo. Frontend only.
 
 ## Non-goals
 
@@ -82,10 +82,10 @@ Frontend only.
   DuckDB can't do better. The save order below keeps a partial save safe instead.
 - **The shared `isDrawing` flag** (STU-371). #3899 fixed its known triggers; a stroke controller
   can replace it later.
-- **Card actions other than delete** (class change, the copy of a move to another source) keep
-  bypassing the store and don't wait for it. Deletes, also the one that ends a move, go through
-  its request queue (section 5).
-- **New redo.** Today only an erase that deletes the annotation can be redone. That stays.
+- **Class changes** keep bypassing the store and don't wait for it. Card deletes and moves, and
+  their undo and redo, go through its request queue (section 5).
+- **New redo.** Today a stroke can't be redone, except an erase that deletes the annotation. That
+  stays.
 - **Boxes, polygons and cuboids.**
 - **A change in what the user sees,** apart from the fixed bugs.
 
@@ -137,7 +137,8 @@ The store keeps:
   update carries the annotation's whole mask as RLE, because the server only overwrites whole masks.
   The store sends one request at a time and removes it when its response arrives.
 - **Open strokes:** strokes that have ended but that the tool hasn't handed over yet, because
-  they wait for the class list or the class picker (section 3).
+  they wait for the class list or the class picker (section 3). Each belongs to its tool (section
+  2).
 
 `masks` outlives the requests: it stays until the cache has caught up (section 5).
 
@@ -151,8 +152,8 @@ a stale reload can't bring an old mask back.
 A navigation waits until the store is idle before it shows the next page (section 8), so only one
 store exists at a time, and no ended stroke is left behind. A new store reloads the sample and refuses strokes until that
 reload succeeds. A load that started before this reload doesn't count. So it never builds on a
-cache older than the last store's saves. A closed store refuses strokes and undo, and still sends
-what it has queued.
+cache older than the last store's saves. A closed store refuses strokes, undo and card requests,
+and still sends what it has queued.
 
 **Rules.** The rest of the design follows three rules. A change that needs an exception to one of
 them is a reason to rethink the change.
@@ -163,6 +164,16 @@ them is a reason to rethink the change.
    ID of a placeholder, or the new ID of an annotation an undo re-created.
 3. **One failure path.** Anything the server does that the store didn't predict goes through
    section 6: no retried request, no re-create, no repair.
+
+**Invariants.** The design must keep these. The randomized store test checks them (Testing).
+
+- **Liveness:** every wait settles: `whenIdle`, open strokes, and the promises of queued
+  requests, also after a failure, a closed store or an unmount.
+- **Single writer:** from this tab, every create or delete that a mask tool or a card sends goes
+  through the store's queue, also from undo and redo. Only class changes stay outside, and the
+  tools of other annotation types, which never touch a mask.
+- **No lost pixels:** a failure at any point leaves overlaps, never gaps.
+- **One store:** no work started on one store reaches another.
 
 ### 2. A stroke
 
@@ -177,6 +188,11 @@ covers a stroke that waits for the class list, and a browser back while the clas
 the old page stays until the user picks a class or cancels. A navigation by key during a drag
 doesn't wait, since the stroke isn't open yet: the stroke ends on a closed store and sends
 nothing, as when a tool unmounts mid-stroke, and as today.
+
+An open stroke belongs to its tool, since the class picker does too. It closes when the tool hands
+it over or cancels, or when the tool unmounts. So an unmount while the picker is open or the class
+list loads can't keep the store busy for good. A hand-over that finishes after its stroke closed
+sends nothing, like an unmount mid-stroke.
 
 When a stroke ends, the store, in one synchronous step:
 
@@ -257,25 +273,30 @@ The store drops `masks` once the cache has caught up with this tab's edits:
 If no reload succeeds, `masks` stays. That only keeps showing this tab's edits, which match the
 server.
 
-Every card delete, also the delete that ends a move, goes through the store's request queue,
-whatever the annotation type:
+Card deletes and moves go through the store's request queue, whatever the annotation type. A
+card action queues all its requests in one synchronous step, so a navigation can't come between
+them:
 
-- The store marks the annotation deleted in `masks` at once, so neither the screen nor the next
-  stroke shows it, and no later request trims it.
-- The delete goes out after the requests queued before it, so none of them finds the
-  annotation gone.
-- The card keeps its undo entry and its toasts. A failed card delete takes section 6's path, but
+- A card delete is one request. A move is two: the copy's create, from the current mask, and the
+  original's delete. If the copy fails, section 6 drops the delete, so the original stays.
+- The store marks each annotation a card deletes as deleted in `masks` at once, so neither the
+  screen nor the next stroke shows it, and no later request trims it.
+- The requests go out after those queued before them, so none of those finds the annotation gone.
+- The card keeps its undo entry and its toasts. A failed card request takes section 6's path, but
   only the card shows a toast.
+- The undo and redo of a card delete or a move send their creates and deletes through the queue
+  too.
 
 So this tab never sends a request on an annotation it deleted. A class change keeps the ID and
-the pixels, so it leaves the store alone. The copy of a move is created outside the store, from
-the current mask.
+the pixels, so it leaves the store alone. Without a store, as in the point cloud workspace, card
+actions send their requests directly, as today.
 
 ### 6. Errors
 
 A failed request, one on a missing annotation included:
 
-- drops every request not yet sent,
+- drops every request not yet sent, and rejects the promise of each dropped request that carries
+  one, from an undo or a card,
 - drops the undo entries of the strokes after the failed one,
 - reloads the sample,
 - shows one error toast.
@@ -297,10 +318,14 @@ included.
   entry when its callback rejects, so the store's undo callback rejects when one of its requests
   fails. The undo may be done in part, and the entries below it need it undone.
 
-Until the reload succeeds, the store refuses new strokes and undo, and keeps `masks`. Dropping
-them at once would let a stroke build on the stale cache and overwrite edits that were already
-saved. A refused stroke starts another reload when none is in flight, so a failed reload doesn't
-block editing for good. The same holds for the first reload of a new store (section 1).
+Until the reload succeeds, the store refuses new strokes and their undo, and keeps `masks`.
+Dropping them at once would let a stroke build on the stale cache and overwrite edits that were
+already saved. A refused stroke starts another reload when none is in flight, so a failed reload
+doesn't block editing for good. The same holds for the first reload of a new store (section 1).
+
+Card requests, and the undo and redo of card actions, are accepted meanwhile: the request queue
+is empty then, and they overwrite no mask a stroke built. A move's copy may hold pixels of the
+failed stroke; that adds pixels, it never loses them. So they show no new "Failed to undo".
 
 **Limit:** a request can also commit after the browser saw it fail, for example when a proxy times
 out while the server still works. If it commits after the reload, it overwrites the edits made
@@ -335,7 +360,7 @@ nothing, so the cursor doesn't flicker after each stroke.
 
 1. The store as a module with unit tests, not used yet.
 2. Brush and SLIC go through the store: strokes, creates, save order, undo, navigation, card
-   deletes. Closes
+   deletes and moves. Closes
    STU-261 and most of STU-370.
 3. The eraser goes through the store. Closes STU-370.
 4. The image view and the annotation cards show the current mask. Remove the old save and undo
@@ -343,6 +368,21 @@ nothing, so the cursor doesn't flicker after each stroke.
 
 Left to the builder: module and type names, how the canvases are reused, how the image view reads
 the store, and exact PR boundaries.
+
+## Known limits
+
+Left out on purpose:
+
+- **Class changes** bypass the store. They keep the ID and the pixels, so no stroke depends on
+  them.
+- **A navigation by key during a drag** drops the stroke, as today (section 2).
+- **Several tabs or users** (Non-goals).
+- **A request that commits after the browser saw it fail** (section 6).
+- **The undo or redo of a move** queues its create, waits for it, then queues its delete, as the
+  undo helpers do today. If the user leaves the sample in between, the closed store refuses the
+  delete: both annotations stay, an overlap.
+- **A move's copy** is new to the store until the reload. A stroke in that time doesn't trim it,
+  so the copy and the stroke can overlap.
 
 ## Follow-ups
 
@@ -357,7 +397,7 @@ the store, and exact PR boundaries.
   in list order, and merge a queued update with the next update of the same annotation. Both
   shorten the wait on a slow network; merging needs care in the failure path and undo.
 - **A stroke controller** that replaces the shared `isDrawing` flag (STU-371).
-- **The other card actions** through the store: class change and the copy of a move.
+- **Class changes** through the store.
 
 ## Testing
 
@@ -398,19 +438,32 @@ the store, and exact PR boundaries.
   - A request that the server commits but the browser sees fail: its stroke keeps its entry, and
     undo of it removes the saved pixels.
   - A failed undo request, sent through the store: the entry stays on the undo stack.
-  - Undo between a failure and its reload is refused.
+  - The undo of a stroke between a failure and its reload is refused.
   - An update on a missing annotation, from a stroke or an undo: the failure path, no re-create.
   - A stroke between a failure and its reload is refused, and starts a reload when the last one
     failed.
   - A failed card delete takes the failure path, with the card's toast only.
-- Card deletes:
+  - A card delete queued behind a failing update: its promise rejects.
+  - A card request, or the undo of a card action, between a failure and its reload is accepted.
+- Card actions:
   - The annotation is hidden at once, a later stroke doesn't trim it, and the delete goes out
     after the requests queued before it, so none of them fails.
-  - A move right after a stroke copies the mask with that stroke, and its delete is queued.
+  - A move right after a stroke copies the mask with that stroke; its create and delete are
+    queued in one step. If the copy fails, the delete is dropped and the original stays.
+  - The undo and redo of a card delete or a move send through the queue; without a store they
+    send directly.
 - Navigation waits until the store is idle, also browser back and a navigation with options; a
   stroke made during the wait is saved before the page changes, and so is a stroke that waits for
   its class.
+- Open strokes: a tool that unmounts while its stroke waits for its class ends the wait, and a
+  hand-over that finishes after that sends nothing.
+- A randomized test runs sequences of strokes, undos, card requests, reloads, failures and
+  `destroy`, and checks the Invariants (section 1): every promise settles and the store becomes
+  idle; with no failure the server ends with the current masks; no pixel disappears that no stroke or delete
+  removed.
 
 **Tools:** brush, eraser and SLIC hand only the stroke; an unmount mid-stroke sends nothing.
+
+**Panel:** the keyboard delete reads the annotation with this tab's edits, as the cards do.
 
 The STU-257 regression tests from PR #3899 still pass.
