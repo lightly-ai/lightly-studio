@@ -7,15 +7,16 @@
     import { useGlobalStorage } from '$lib/hooks';
     import SamplingActions from './SamplingActions.svelte';
 
-    const imageIds = ['first', 'second'];
+    const sampleIds = ['first', 'second'];
     const SERVICE_UNAVAILABLE = 503;
     const ASSIGNMENT_LATENCY_MS = 100;
     const retryCollection = 'story-assign-retry';
 
     function previewArgs(collectionId: string) {
         const view = { collection_id: collectionId, mode: 'normal' as const };
-        return { result: { ids: imageIds, view }, viewParams: view };
+        return { result: { ids: sampleIds, view }, viewParams: view };
     }
+    const videoView = { collection_id: 'story-video-preview', mode: 'video' as const, filter: {} };
     const filtered = previewArgs('story-filtered-preview');
 
     function mockSamplingRequests(collectionId: string) {
@@ -111,5 +112,17 @@
         await userEvent.type(canvas.getByLabelText('Result tag'), 'Batch 1');
         await userEvent.click(canvas.getByRole('button', { name: 'Save tag' }));
         await expect(await canvas.findByText('Saved 2 images to Batch 1.')).toBeVisible();
+    }}
+/>
+
+<Story
+    name="Save video preview"
+    args={{ result: { ids: sampleIds, view: videoView }, viewParams: videoView }}
+    {template}
+    play={async ({ canvas, userEvent }) => {
+        await expect(canvas.getByText('Save all 2 previewed videos.')).toBeVisible();
+        await userEvent.type(canvas.getByLabelText('Result tag'), 'Review');
+        await userEvent.click(canvas.getByRole('button', { name: 'Save tag' }));
+        await expect(await canvas.findByText('Saved 2 videos to Review.')).toBeVisible();
     }}
 />

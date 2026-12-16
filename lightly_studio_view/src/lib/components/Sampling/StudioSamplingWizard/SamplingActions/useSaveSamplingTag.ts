@@ -12,7 +12,11 @@ const HTTP_CONFLICT = 409;
 
 export class TagAssignmentError extends Error {}
 
-export function useSaveSamplingTag(collectionId: string, ids: string[]) {
+export function useSaveSamplingTag(
+    collectionId: string,
+    ids: string[],
+    sampleType: 'image' | 'video'
+) {
     const { loadTags } = useTags({ collection_id: collectionId, autoLoad: false });
     const invalidateGrids = useInvalidateAnnotationGridQueries();
     const { trackEvent } = usePostHog();
@@ -56,7 +60,7 @@ export function useSaveSamplingTag(collectionId: string, ids: string[]) {
             if (direct) return;
             trackEvent('samples_tagged', {
                 collection_id: collectionId,
-                grid_type: 'images',
+                grid_type: sampleType + 's',
                 sample_count: ids.length,
                 is_new_tag: true,
                 trigger: 'sampling_preview'

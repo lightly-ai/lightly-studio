@@ -5,7 +5,7 @@
     import X from '@lucide/svelte/icons/x';
     import { getErrorMessage } from '$lib/api/ApiError';
     import { Button } from '$lib/components/ui/button';
-    import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
+    import type { SamplingView } from './samplingScope';
     import SelectionExtension from './SelectionExtension/SelectionExtension.svelte';
     import ExampleTagField from './ExampleTagField/ExampleTagField.svelte';
     import { isMetadataGoal } from './MetadataGoalSettings/metadataGoals';
@@ -19,10 +19,11 @@
 
     interface Props {
         collectionId: string;
-        viewParams: ImagesInfiniteParams;
+        viewParams: SamplingView;
         onClose: () => void;
     }
     let { collectionId, viewParams, onClose }: Props = $props();
+    const sampleType = $derived(viewParams.mode === 'video' ? 'video' : 'image');
     let tagDraft = $state({ collectionId: '', name: '' });
     const settings = $state({ ...defaultPresetSettings });
     let snapshot = $state.raw<SamplingResult>();
@@ -81,6 +82,7 @@
         </Button>
     </header>
     <GoalSettings
+        {sampleType}
         custom={!!inputs.custom}
         bind:goal={() => settings.goal, inputs.changeGoal}
         bind:minimumDistance={settings.minimumDistance}
@@ -128,6 +130,7 @@
         />
     {/if}
     <AdvancedButton
+        {sampleType}
         {collectionId}
         disabled={saveLocked}
         initial={inputs.instances}
@@ -140,6 +143,7 @@
         }}
     />
     <SelectionExtension
+        {sampleType}
         extension={inputs.extension}
         disabled={saveLocked}
         onchange={(tag) => {
@@ -148,6 +152,7 @@
         }}
     />
     <SamplingCountField
+        {sampleType}
         additional={inputs.extension.value !== undefined && !inputs.isMaximum
             ? (inputs.extension.remaining ?? null)
             : undefined}
@@ -162,7 +167,7 @@
     {#if current && preview.isError}
         <p role="alert">{getErrorMessage(preview.error, 'Could not preview the selection.')}</p>
     {:else if current && preview.isSuccess && !preview.data.length}
-        <p role="alert">No images were selected. Check embedding coverage and try again.</p>
+        <p role="alert">No {sampleType}s were selected. Check embedding coverage and try again.</p>
     {/if}
     {#key result ?? viewParams.collection_id}
         <SamplingActions
