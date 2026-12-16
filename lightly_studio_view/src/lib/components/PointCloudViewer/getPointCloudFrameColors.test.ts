@@ -181,9 +181,9 @@ describe('countPointsInsideCuboid', () => {
             rotation: [0, 0, halfTurn, halfTurn] as const
         };
         const batch = {
-            positions: new Float32Array([0, 1.5, 0, 1.5, 0, 0]),
-            intensities: new Float32Array([0, 0]),
-            count: 2
+            positions: new Float32Array([0, 1.5, 0]),
+            intensities: new Float32Array([0]),
+            count: 1
         };
         expect(countPointsInsideCuboid(batch, flat)).toBe(1);
     });

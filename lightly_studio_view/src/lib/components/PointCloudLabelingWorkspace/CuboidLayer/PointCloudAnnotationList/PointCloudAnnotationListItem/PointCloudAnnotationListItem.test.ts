@@ -75,7 +75,7 @@ describe('PointCloudAnnotationListItem', () => {
             props: { ...defaultProps, isSelected: true, pointBatch }
         });
 
-        expect(screen.getByTestId('point-cloud-annotation-point-count')).toHaveTextContent('2');
+        expect(screen.getByTestId('point-cloud-annotation-point-count')).toHaveTextContent(/^2$/);
     });
 
     it('does not show annotation details when not selected', () => {
