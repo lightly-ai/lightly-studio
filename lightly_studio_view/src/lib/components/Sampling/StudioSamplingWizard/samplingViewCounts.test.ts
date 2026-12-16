@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { QueryClient } from '@tanstack/svelte-query';
 import { countOptions } from './samplingViewCounts';
 
