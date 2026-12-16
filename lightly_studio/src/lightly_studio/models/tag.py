@@ -19,13 +19,7 @@ class TagBase(SQLModel):
 
 
 class TagCreate(TagBase):
-    """Create a tag with an optional initial selection.
-
-    Attributes:
-        sample_ids: IDs of samples in the tag's collection. An empty list creates an empty tag.
-    """
-
-    sample_ids: list[UUID] = Field(default_factory=list)
+    """Tag model when creating."""
 
     collection_id: UUID
 

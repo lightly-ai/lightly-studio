@@ -75,26 +75,6 @@ def create_tag_with_samples(
     return _create_tag(session=session, collection_id=collection.collection_id, body=body)
 
 
-def _create_tag(
-    session: SessionDep, collection_id: UUID, body: TagCreateBody | TagCreateWithSamplesBody
-) -> TagTable:
-    try:
-        return tag_resolver.create(
-            session=session,
-            tag=TagCreate(name=body.name, collection_id=collection_id),
-            sample_ids=body.sample_ids,
-        )
-    except IntegrityError as exc:
-        existing_tag = tag_resolver.get_by_name(
-            session=session, tag_name=body.name, collection_id=collection_id
-        )
-        if existing_tag is None:
-            raise
-        raise TagNameConflictError(
-            f"Tag with name {body.name} already exists in the collection {collection_id}."
-        ) from exc
-
-
 @tag_router.get("/collections/{collection_id}/tags", response_model=list[TagView])
 def read_tags(
     session: SessionDep,
@@ -394,3 +374,23 @@ def remove_thing_ids_to_tag_id(
         session=session, tag_id=tag_id, sample_ids=sample_ids
     )
     return True
+
+
+def _create_tag(
+    session: SessionDep, collection_id: UUID, body: TagCreateBody | TagCreateWithSamplesBody
+) -> TagTable:
+    try:
+        return tag_resolver.create(
+            session=session,
+            tag=TagCreate(name=body.name, collection_id=collection_id),
+            sample_ids=body.sample_ids,
+        )
+    except IntegrityError as exc:
+        existing_tag = tag_resolver.get_by_name(
+            session=session, tag_name=body.name, collection_id=collection_id
+        )
+        if existing_tag is None:
+            raise
+        raise TagNameConflictError(
+            f"Tag with name {body.name} already exists in the collection {collection_id}."
+        ) from exc
