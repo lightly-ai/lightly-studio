@@ -48,7 +48,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Saving an image or video sampling preview now creates the tag and adds the samples together. A failed save no longer leaves an empty tag.
 - The image and annotation details pages now step only through the points selected in the embedding plot, and count only those.
 - Python SDK: Indexing MCAP recordings skips a recording when a file with the same name is already in the dataset, even under another path.
 - The sampling menu now tells you when example tags or annotation sources are loading or could not load.
