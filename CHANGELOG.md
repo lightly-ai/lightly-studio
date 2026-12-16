@@ -66,11 +66,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A mask brush or eraser stroke no longer deletes the rest of the mask after a stray mouse release, for example after pressing Space during a stroke.
 - A mask brush or eraser stroke is now saved when the annotations reload during the stroke, for example on large images.
 - Undo and Redo now include annotations saved with "Smart select", "Find all instances", and "Auto-label". One Undo removes all the annotations of one save.
+- Assisted labeling can now read images that are stored on an HTTP server.
 
 ### Security
 
 - Database errors from the server no longer show the SQL statement. The server log still has it.
 - Usage data no longer contains the path of an image or a video that LightlyStudio cannot read.
+- Usage data no longer contains the URL of an image or a video when its HTTP server denies access.
 - The server log and the error reports no longer show the body and the input values of a request that is not valid, for example an API key. The error response also does not repeat the input values.
 
 ## \[1.6.0\] - 2026-12-09
