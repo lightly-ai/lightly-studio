@@ -113,8 +113,35 @@ def test_read_samples_calls_get_all(mocker: MockerFixture, test_client: TestClie
         pagination=Paginated(offset=0, limit=100),
         text_embedding=json_body["text_embedding"],
         sample_ids=None,
+        priority_sample_ids=None,
         order_by=None,
     )
+
+
+def test_read_images__priority_before_pagination(
+    db_session: Session, test_client: TestClient
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    images = create_images(
+        db_session=db_session,
+        collection_id=collection_id,
+        images=[ImageStub(path=f"{name}.png") for name in "abcde"],
+    )
+    a, b, c, d, e = [str(image.sample_id) for image in images]
+    ids: list[str] = []
+    for offset in (0, 2):
+        response = test_client.post(
+            f"/api/collections/{collection_id}/images/list",
+            json={
+                "sample_ids": [a, b, c, d],
+                "priority_sample_ids": [e, d, b],
+                "pagination": {"offset": offset, "limit": 2},
+            },
+        )
+        assert response.status_code == HTTP_STATUS_OK
+        assert response.json()["total_count"] == 4
+        ids.extend(image["sample_id"] for image in response.json()["data"])
+    assert ids == [b, d, a, c]
 
 
 def test_read_samples_calls_get_all__no_sample_resolver_mock(

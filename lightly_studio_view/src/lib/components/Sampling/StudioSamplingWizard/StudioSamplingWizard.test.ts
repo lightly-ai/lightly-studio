@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
+import type { ImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder.svelte';
 import {
     StudioSamplingWizard,
     props,
@@ -18,6 +19,29 @@ import {
     trackEvent,
     publishCount
 } from './tests/setupTests';
+
+it('prioritizes only the completed preview until its settings change or the panel closes', async () => {
+    let order!: ImagePreviewOrder;
+    const ids = ['b', 'c'];
+    previewSampling.mockResolvedValue({ data: ids });
+    publishCount({ ...props.viewParams, priority_sample_ids: ids }, 4);
+    const { unmount } = render(StudioSamplingWizard, {
+        ...props,
+        onPreviewOrder: (value) => (order = value)
+    });
+    await fireEvent.click(preview());
+    await waitFor(() => expect(order.idsFor(collectionId)).toEqual(ids));
+    expect(order.idsFor('another')).toBeUndefined();
+    selectedSampleIdsByCollection.set({});
+    await nameTag('Review');
+    expect(order.idsFor(collectionId)).toEqual(ids);
+    await fireEvent.input(screen.getByRole('spinbutton'), { target: { value: '2' } });
+    expect(order.idsFor(collectionId)).toBeUndefined();
+    await fireEvent.click(preview());
+    await waitFor(() => expect(order.idsFor(collectionId)).toEqual(ids));
+    unmount();
+    expect(order.idsFor(collectionId)).toBeUndefined();
+});
 
 it('selects the returned images in the grid and tracks the successful preview', async () => {
     previewSampling.mockResolvedValue({ data: ['a', 'b'] });

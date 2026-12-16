@@ -24,6 +24,7 @@ export type NormalModeFilters = Pick<
 
 export type ImagesInfiniteParams = {
     collection_id: string;
+    priority_sample_ids?: string[];
     query_expr?: QueryExpr;
     sort_by?: ReadImagesRequest['sort_by'];
     text_embedding?: ReadImagesRequest['text_embedding'];
@@ -40,6 +41,7 @@ export type SamplesQueryKey = readonly [
     ImagesInfiniteParams['mode'],
     NormalModeFilters | ClassifierSamples | undefined,
     {
+        priority_sample_ids?: string[];
         metadata_filters?: SampleFilter['metadata_filters'];
         text_embedding?: ReadImagesRequest['text_embedding'];
         query_expr?: QueryExpr;

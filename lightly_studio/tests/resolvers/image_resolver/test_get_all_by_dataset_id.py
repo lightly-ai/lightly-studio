@@ -580,6 +580,19 @@ def test_get_all_by_collection_id__similarity_pagination_with_tied_distances(
     assert page1_ids == [image_a.sample_id, image_b.sample_id]
     assert page2_ids == [image_c.sample_id]
 
+    prioritized = image_resolver.get_all_by_collection_id(
+        session=db_session,
+        collection_id=collection_id,
+        text_embedding=[1.0, 0.0],
+        pagination=Paginated(offset=0, limit=2),
+        priority_sample_ids=[image_c.sample_id],
+    )
+    assert [sample.sample_id for sample in prioritized.samples] == [
+        image_c.sample_id,
+        image_a.sample_id,
+    ]
+    assert prioritized.total_count == 3
+
 
 def test_get_all_by_collection_id__returns_total_count(db_session: Session) -> None:
     """Test that get_all_by_collection_id returns correct total_count with pagination."""
