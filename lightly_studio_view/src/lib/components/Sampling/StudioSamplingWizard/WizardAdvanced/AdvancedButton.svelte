@@ -1,4 +1,5 @@
 <script lang="ts">
+    import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
     import type { ComponentProps } from 'svelte';
     import { usePostHog } from '$lib/hooks';
     import { Button } from '$lib/components/ui/button';
@@ -33,7 +34,9 @@
     }
 </script>
 
-<Button variant="outline" {disabled} onclick={openAdvanced}>Advanced</Button>
+<Button variant="ghost" size="xs" {disabled} onclick={openAdvanced}>
+    <SlidersHorizontal aria-hidden="true" />Advanced
+</Button>
 {#if editing}
     <WizardAdvanced
         {sampleType}
