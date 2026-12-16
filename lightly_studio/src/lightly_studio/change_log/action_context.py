@@ -3,8 +3,8 @@
 Each entry point sets the context once: the API per request, an operator per run. The context
 holds the change log recorder too. A write gets the recorder from it, and the recorder reads the
 actor and the source from it, so the write functions need no parameter for them. The SDK in
-process sets no context, so its writes do not reach the change log. Its writes through the public
-API get the context of the request.
+process sets no context, so a write that it calls must not report to the change log. Its writes
+through the public API get the context of the request.
 """
 
 from __future__ import annotations
