@@ -23,6 +23,10 @@ export default defineConfig({
         hookTimeout: 15000,
         coverage: {
             provider: 'v8',
+            // Also report files that no test loads. The Fast Track coverage guardrail fails a
+            // changed file that is not in the report, for example a file with only types.
+            include: ['src/**/*.{ts,js,svelte}'],
+            exclude: ['src/**/*.stories.{ts,js,svelte}'],
             ignoreEmptyLines: true
         }
     },
