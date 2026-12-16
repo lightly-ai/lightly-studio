@@ -15,7 +15,8 @@
         onPreviewOrder?: (order: ImagePreviewOrder) => void;
     } = $props();
     setQueryClientContext(untrack(() => client));
-    untrack(() => onPreviewOrder?.(provideImagePreviewOrder()));
+    const order = provideImagePreviewOrder();
+    untrack(() => onPreviewOrder?.(order));
 </script>
 
 <StudioSamplingWizard {...props} />

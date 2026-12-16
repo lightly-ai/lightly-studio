@@ -4,7 +4,7 @@ import { fromStore, writable } from 'svelte/store';
 const key = Symbol('image preview order');
 
 export class ImagePreviewOrder {
-    readonly preview = writable<{ collectionId: string; ids: string[] }>();
+    readonly preview = writable<{ collectionId: string; ids: string[] } | undefined>();
     private readonly active = fromStore(this.preview);
 
     idsFor(collectionId: string) {

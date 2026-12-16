@@ -160,6 +160,7 @@ it.each([
         await screen.findByText('Checking selected samples…');
         expect(signal.aborted).toBe(false);
         const result = { data: ['a', 'b', 'c', 'd', 'e', 'f'] };
+        publishCount({ ...props.viewParams, priority_sample_ids: result.data }, 12);
         if (previewFirst) {
             selection.resolve(result);
             await waitFor(() => expect(props.client.isMutating()).toBe(0));
@@ -192,7 +193,7 @@ it('can save a completed preview after a later availability check fails', async 
     countSamplingPreselection.mockResolvedValueOnce({
         data: { available: 1, outside_filter: 1, retained: 2 }
     });
-    publishCount(props.viewParams, 2);
+    publishCount({ ...props.viewParams, priority_sample_ids: ids }, 2);
     await screen.findByText(/outside the current filters/);
     createTagWithSamples.mockResolvedValue({ data: { tag_id: 'snapshot' } });
     await nameTag('Snapshot');
