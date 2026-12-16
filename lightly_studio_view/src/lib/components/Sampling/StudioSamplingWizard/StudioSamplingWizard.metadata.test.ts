@@ -7,8 +7,7 @@ import {
     nameTag,
     saveButton,
     createSampling,
-    createTag,
-    addSampleIdsToTagId,
+    createTagWithSamples,
     previewSampling,
     getMetadataInfo,
     readAnnotationLabels,
@@ -243,12 +242,12 @@ it('saves the exact numeric preview when the new view has missing values', async
     await panel.rerender({ ...props, viewParams: view });
     await screen.findByText(/Some images in this view have no value for confidence/);
     expect(preview()).toBeDisabled();
-    createTag.mockResolvedValue({ data: { tag_id: 'saved' } });
+    createTagWithSamples.mockResolvedValue({ data: { tag_id: 'saved' } });
     await nameTag('Previewed');
     await fireEvent.click(saveButton());
     await screen.findByText('Saved 1 image to Previewed.');
-    expect(addSampleIdsToTagId).toHaveBeenCalledWith(
-        expect.objectContaining({ body: { sample_ids: ['a'] } })
+    expect(createTagWithSamples).toHaveBeenCalledWith(
+        expect.objectContaining({ body: { name: 'Previewed', sample_ids: ['a'] } })
     );
     expect(createSampling).not.toHaveBeenCalled();
 });

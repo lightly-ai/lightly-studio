@@ -44,12 +44,17 @@ export default defineConfig(({ mode }) => {
 
         build: {
             sourcemap: process.env.SOURCEMAP ? 'hidden' : false,
-            rollupOptions: {
+            rolldownOptions: {
                 output: {
-                    manualChunks(id) {
-                        return VENDOR_CHUNKS.find(({ idPatterns }) =>
-                            idPatterns.some((pattern) => id.includes(pattern))
-                        )?.chunkName;
+                    codeSplitting: {
+                        groups: [
+                            {
+                                name: (moduleId) =>
+                                    VENDOR_CHUNKS.find(({ idPatterns }) =>
+                                        idPatterns.some((pattern) => moduleId.includes(pattern))
+                                    )?.chunkName ?? null
+                            }
+                        ]
                     }
                 }
             },

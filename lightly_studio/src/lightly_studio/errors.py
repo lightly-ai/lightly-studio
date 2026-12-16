@@ -5,6 +5,10 @@ class NotFoundError(Exception):
     """Exception signaling that a requested resource has not been found."""
 
 
+class TagNameConflictError(Exception):
+    """A tag with this name already exists in the collection."""
+
+
 class TagNotFoundError(ValueError):
     """Exception signaling that a tag has not been found. It is a ValueError."""
 
@@ -42,6 +46,26 @@ class UnknownImageSizeError(Exception):
 
 class ExportError(Exception):
     """An export cannot be written. The message says why and is shown to the user."""
+
+
+class MediaFileAccessError(Exception):
+    """A stored media file cannot be read.
+
+    The message can contain the file path, so this error is not sent to error tracking.
+    """
+
+
+class RangeNotSatisfiableError(Exception):
+    """The Range header of a request starts at or after the end of the file.
+
+    Attributes:
+        file_size: The total size of the file in bytes.
+    """
+
+    def __init__(self, file_size: int) -> None:
+        """Create the error for a file of `file_size` bytes."""
+        super().__init__(f"The range starts at or after the end of the file of {file_size} bytes.")
+        self.file_size = file_size
 
 
 class AnnotationSourceInUseError(Exception):

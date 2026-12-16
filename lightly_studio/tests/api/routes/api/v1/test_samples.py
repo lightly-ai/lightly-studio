@@ -38,6 +38,7 @@ from lightly_studio.resolvers import (
     image_resolver,
     metadata_resolver,
     tag_resolver,
+    video_resolver,
 )
 from lightly_studio.services.sample_services import sample_query_service
 from tests.api.dependencies import helpers
@@ -49,7 +50,7 @@ from tests.helpers_resolvers import (
     create_image,
     create_tag,
 )
-from tests.resolvers.video.helpers import VideoStub, create_video
+from tests.resolvers.video.helpers import VideoStub, create_video, create_video_with_frames
 
 UNKNOWN_FIELD = {"table": "image", "name": "unknown"}
 UNKNOWN_FIELD_FILTER = {"type": "integer_expr", "field": UNKNOWN_FIELD, "operator": ">", "value": 1}
@@ -186,6 +187,42 @@ def test_v1_query_samples__group_collection(test_client: TestClient, db_session:
     assert [(s["sample_id"], s["tags"]) for s in page["samples"]] == [
         (str(group_ids[1]), ["reviewed"])
     ]
+
+
+def test_v1_query_samples__video_frame_collection(
+    test_client: TestClient, db_session: Session
+) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    # The videos have 1 and 2 frames.
+    create_video_with_frames(
+        session=db_session,
+        collection_id=collection.collection_id,
+        video=VideoStub(path="/a.mp4", duration_s=0.1, fps=10.0),
+    )
+    video = create_video_with_frames(
+        session=db_session,
+        collection_id=collection.collection_id,
+        video=VideoStub(path="/b.mp4", duration_s=0.2, fps=10.0),
+    )
+    path_filter = {
+        "type": "string_expr",
+        "field": {"table": "parent_video", "name": "file_path_abs"},
+        "operator": "==",
+        "value": "/b.mp4",
+    }
+    url = f"/api/v1/collections/{video.video_frames_collection_id}/samples:query"
+    body = {"query_expr": {"match_expr": path_filter}, "limit": 1}
+
+    first = test_client.post(url, json=body).json()
+    second = test_client.post(url, json={**body, "cursor": first["next_cursor"]}).json()
+
+    assert first["sample_type"] == "video_frame"
+    samples = first["samples"] + second["samples"]
+    assert [(s["sample_id"], s["frame_number"], s["video"]["file_path_abs"]) for s in samples] == [
+        (str(video.frame_sample_ids[0]), 0, "/b.mp4"),
+        (str(video.frame_sample_ids[1]), 1, "/b.mp4"),
+    ]
+    assert second["next_cursor"] is None
 
 
 def test_v1_query_samples__video_collection(test_client: TestClient, db_session: Session) -> None:
@@ -459,7 +496,7 @@ def test_v1_update_metadata__too_many_samples(test_client: TestClient) -> None:
 def test_v1_update_sample_fields(test_client: TestClient, db_session: Session) -> None:
     collection_id = create_collection(session=db_session).collection_id
     image = create_image(session=db_session, collection_id=collection_id, width=10)
-    fields = {"width": 20, "created_at": "2020-01-02T12:00:00Z"}
+    fields = {"width": 20, "created_at": "2020-01-02T12:00:00Z", "file_path_abs": "/b.jpg"}
     body = {
         "sample_type": "image",
         "samples": [{"sample_id": str(image.sample_id), "fields": fields}],
@@ -472,6 +509,7 @@ def test_v1_update_sample_fields(test_client: TestClient, db_session: Session) -
     image_in_db = image_resolver.get_by_id(session=db_session, sample_id=image.sample_id)
     assert image_in_db is not None
     assert (image_in_db.width, image_in_db.created_at.date()) == (20, date(2020, 1, 2))
+    assert image_in_db.file_path_abs == "/b.jpg"
 
 
 def test_v1_update_sample_fields__field_that_cannot_be_set(test_client: TestClient) -> None:
@@ -482,6 +520,63 @@ def test_v1_update_sample_fields__field_that_cannot_be_set(test_client: TestClie
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
     assert response.json() == {"error": "Samples of type 'image' cannot set ['sample_id']."}
+
+
+@pytest.mark.parametrize("path", ["/secret", "/secret::a.png", "http://host/secret#a.png"])
+def test_v1_update_sample_fields__not_an_image(
+    test_client: TestClient, db_session: Session, path: str
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id, file_path_abs="/a.png")
+    sample = {"sample_id": str(image.sample_id), "fields": {"file_path_abs": path}}
+    body = {"sample_type": "image", "samples": [sample]}
+
+    response = test_client.post("/api/v1/samples:updateFields", json=body)
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    # The error has no path, because a path can contain credentials.
+    assert response.json() == {
+        "error": f"The file of sample {image.sample_id} is not an image on the server or in a "
+        "cloud bucket."
+    }
+    db_session.expire_all()
+    image_in_db = image_resolver.get_by_id(session=db_session, sample_id=image.sample_id)
+    assert image_in_db is not None
+    assert image_in_db.file_path_abs == "/a.png"
+
+
+@pytest.mark.parametrize("path", ["/a.png", "/a.ts"])
+def test_v1_update_sample_fields__not_a_video(test_client: TestClient, path: str) -> None:
+    sample = {"sample_id": str(UUID(int=1)), "fields": {"file_path_abs": path}}
+    body = {"sample_type": "video", "samples": [sample]}
+
+    response = test_client.post("/api/v1/samples:updateFields", json=body)
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {
+        "error": f"The file of sample {UUID(int=1)} is not a video on the server or in a cloud "
+        "bucket."
+    }
+
+
+@pytest.mark.parametrize("path", ["/b.mp4", "/b.m4v"])
+def test_v1_update_sample_fields__video_path(
+    test_client: TestClient, db_session: Session, path: str
+) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    video = create_video(session=db_session, collection_id=collection_id, video=VideoStub())
+    sample = {"sample_id": str(video.sample_id), "fields": {"file_path_abs": path}}
+    body = {"sample_type": "video", "samples": [sample]}
+
+    response = test_client.post("/api/v1/samples:updateFields", json=body)
+
+    assert response.status_code == HTTP_STATUS_NO_CONTENT
+    db_session.expire_all()
+    video_in_db = video_resolver.get_by_id(session=db_session, sample_id=video.sample_id)
+    assert video_in_db is not None
+    assert video_in_db.file_path_abs == path
 
 
 def test_v1_update_sample_fields__no_fields(test_client: TestClient) -> None:

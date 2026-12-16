@@ -68,11 +68,15 @@ def _create_youtube_vis_dataset() -> None:
     )
 
     # Exercise whole-video sampling without downloading an embedding model.
-    sample_ids = [video.sample_id for video in dataset]
+    videos = list(dataset)
+    names = [video.file_name for video in videos]
+    embeddings = np.eye(len(videos))
+    # The bird example ranks one of the two airplane videos higher than the other.
+    embeddings[names.index("0bd864064c.mp4"), names.index("0ea68d418b.mp4")] = 0.75
     model_name = "video-sampling-fixture"
     dataset.add_embeddings(
-        sample_ids=sample_ids,
-        embeddings=np.eye(len(sample_ids)),
+        sample_ids=[video.sample_id for video in videos],
+        embeddings=embeddings,
         embedding_model_name=model_name,
     )
     session = db_manager.persistent_session()

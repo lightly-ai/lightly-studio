@@ -1,13 +1,20 @@
 <script lang="ts">
     import type { FrameView } from '$lib/api/lightly_studio_local';
 
-    const { frames, handleMouseEnter }: { frames: FrameView[]; handleMouseEnter: () => void } =
-        $props();
+    let {
+        frames,
+        handleMouseEnter,
+        videoEl = $bindable()
+    }: {
+        frames: FrameView[];
+        handleMouseEnter: () => void;
+        videoEl: HTMLVideoElement | null;
+    } = $props();
 </script>
 
-<div
+<video
+    bind:this={videoEl}
     data-testid="video"
     data-frame-count={frames.length}
-    role="img"
     onmouseenter={handleMouseEnter}
-></div>
+></video>

@@ -13,7 +13,8 @@ from lightly_studio.api.dependencies.jobs import JobRunnerDep
 from lightly_studio.api.routes.api.status import HTTP_STATUS_ACCEPTED, HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.database.db_manager import SessionDep
-from lightly_studio.errors import NotFoundError
+from lightly_studio.dataset import fsspec_lister, media_path
+from lightly_studio.errors import NotFoundError, SampleFieldError
 from lightly_studio.jobs import compute_jobs
 from lightly_studio.metadata import metadata_arrow
 from lightly_studio.models.collection import SampleType
@@ -50,7 +51,7 @@ samples_router = APIRouter()
 def v1_query_samples(
     session: SessionDep, collection_id: UUID, request: SampleQueryRequest
 ) -> SamplePage:
-    """Get one page of the samples of an image or group collection.
+    """Get one page of the samples of an image, video frame or group collection.
 
     A collection that does not exist gives status 404. A collection of another sample type gives
     status 400.
@@ -175,9 +176,11 @@ def v1_update_sample_fields(session: SessionDep, request: SampleFieldsUpdateRequ
     """Set fields of samples of one sample type.
 
     A field that the sample type cannot set, or a value that cannot be converted to the type of
-    its field, gives status 400. A sample ID that does not exist or that has a different sample
-    type changes nothing.
+    its field, gives status 400. A `file_path_abs` that is not an image or a video on the server or
+    in a cloud bucket also gives status 400. A sample ID that does not exist or that has a
+    different sample type changes nothing.
     """
+    _check_file_paths(request=request)
     sample_resolver.update_fields(
         session=session,
         sample_type=request.sample_type,
@@ -220,3 +223,22 @@ def v1_run_sampling(
     return jobs.start_job(
         runner=runner, job_name=compute_jobs.SAMPLING, collection_id=collection_id, body=body
     )
+
+
+def _check_file_paths(request: SampleFieldsUpdateRequest) -> None:
+    # The media routes send the file at this path to the client. This check keeps other files out.
+    if request.sample_type == SampleType.IMAGE:
+        media_name, extensions = "an image", fsspec_lister.IMAGE_EXTENSIONS
+    elif request.sample_type == SampleType.VIDEO:
+        media_name, extensions = "a video", media_path.VIDEO_EXTENSIONS
+    else:
+        return
+    for sample in request.samples:
+        path = sample.fields.get("file_path_abs")
+        # The resolver rejects a path that is not a string.
+        if isinstance(path, str) and not media_path.is_media_file(path=path, extensions=extensions):
+            # The logs and the analytics get the error. A path can contain credentials.
+            raise SampleFieldError(
+                f"The file of sample {sample.sample_id} is not {media_name} on the server or in a "
+                "cloud bucket."
+            )

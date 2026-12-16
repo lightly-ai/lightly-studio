@@ -40,9 +40,7 @@
 
 <GoalPicker
     goal={custom ? 'custom' : goal}
-    unavailable={sampleType === 'video'
-        ? { ...unavailable, similar: 'Tagged examples require image embeddings.' }
-        : unavailable}
+    {unavailable}
     {disabled}
     onchoose={(value) => {
         goal = value;

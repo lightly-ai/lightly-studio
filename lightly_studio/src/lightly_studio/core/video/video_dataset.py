@@ -19,7 +19,6 @@ from lightly_studio.core.video import add_annotations, add_videos
 from lightly_studio.core.video.transport_video_dataset_export import TransportVideoDatasetExport
 from lightly_studio.core.video.video_frame_dataset import VideoFrameDataset
 from lightly_studio.core.video.video_sample import VideoSample
-from lightly_studio.database import db_manager
 from lightly_studio.dataset import fsspec_lister
 from lightly_studio.export.video_dataset_export import VideoDatasetExport
 from lightly_studio.models.annotation.annotation_base import AnnotationType
@@ -197,8 +196,6 @@ class VideoDataset(BaseSampleDataset[VideoSample]):
         )
 
         created_sample_ids = add_videos.load_video_annotations_from_labelformat(
-            session=db_manager.persistent_session(),
-            ingestion=active_transport.get_transport().ingestion,
             collection_id=self.collection_id,
             dataset_id=self.dataset_id,
             video_paths=video_paths,

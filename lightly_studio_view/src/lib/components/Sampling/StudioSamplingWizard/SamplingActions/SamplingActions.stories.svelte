@@ -9,7 +9,7 @@
 
     const sampleIds = ['first', 'second'];
     const SERVICE_UNAVAILABLE = 503;
-    const ASSIGNMENT_LATENCY_MS = 100;
+    const SAVE_LATENCY_MS = 100;
     const retryCollection = 'story-assign-retry';
 
     function previewArgs(collectionId: string) {
@@ -21,20 +21,17 @@
 
     function mockSamplingRequests(collectionId: string) {
         const collection = '/api/collections/' + collectionId;
-        let failAssignment = collectionId === retryCollection;
+        let failSave = collectionId === retryCollection;
         const id = client.interceptors.request.use((request, options) => {
             const path = new URL(request.url).pathname;
-            if (path === collection + '/tags') {
-                options.fetch = async () =>
-                    Response.json(request.method === 'POST' ? { tag_id: 'batch' } : []);
-            }
-            if (path === collection + '/tags/batch/add/samples') {
+            if (path === collection + '/tags') options.fetch = async () => Response.json([]);
+            if (path === collection + '/tags/with_samples') {
                 options.fetch = async () => {
-                    await new Promise((resolve) => setTimeout(resolve, ASSIGNMENT_LATENCY_MS));
-                    if (!failAssignment) return Response.json(true);
-                    failAssignment = false;
+                    await new Promise((resolve) => setTimeout(resolve, SAVE_LATENCY_MS));
+                    if (!failSave) return Response.json({ tag_id: 'batch' });
+                    failSave = false;
                     return Response.json(
-                        { detail: 'Assignment unavailable' },
+                        { detail: 'Save unavailable' },
                         { status: SERVICE_UNAVAILABLE }
                     );
                 };
@@ -92,15 +89,17 @@
 />
 
 <Story
-    name="Assignment failed"
+    name="Save failed"
     args={previewArgs(retryCollection)}
     {template}
     play={async ({ canvas, userEvent }) => {
         const name = canvas.getByLabelText('Result tag');
         await userEvent.type(name, 'Batch 1');
         await userEvent.click(canvas.getByRole('button', { name: 'Save tag' }));
-        await expect(await canvas.findByRole('alert')).toHaveTextContent('Click Save tag to retry');
-        await expect(name).toBeDisabled();
+        await expect(await canvas.findByRole('alert')).toHaveTextContent(
+            'Could not create the tag'
+        );
+        await expect(name).toBeEnabled();
     }}
 />
 

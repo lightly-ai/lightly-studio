@@ -17,7 +17,6 @@ interface UseSubmitCombinationSelectionParams {
 
 interface SubmitParams extends SamplingRequestParams {
     collectionId: string;
-    isVideoCollection: boolean;
     selectionResultTagName: string;
 }
 
@@ -59,13 +58,7 @@ export function useSubmitCombinationSelection(params: UseSubmitCombinationSelect
 
         _isSubmitting.set(true);
 
-        const {
-            collectionId,
-            isVideoCollection,
-            instances,
-            nSamplesToSelect,
-            selectionResultTagName
-        } = submitParams;
+        const { collectionId, instances, nSamplesToSelect, selectionResultTagName } = submitParams;
 
         const filteredCount = get(filteredSampleCount);
 
@@ -90,10 +83,6 @@ export function useSubmitCombinationSelection(params: UseSubmitCombinationSelect
         });
 
         try {
-            if (isVideoCollection && instances.some((instance) => instance.type === 'similarity')) {
-                return reportFailure('Similarity is only available for image collections.');
-            }
-
             _loadingMessage.set('Creating selection...');
             const response = await createSampling({
                 path: { collection_id: collectionId },
