@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { applyStroke, type ApplyStrokeParams, type StrokeResult } from './applyStroke';
 import type { MaskStroke, PixelMask, StrokeTool } from './types';
 
-const m = (bits: string): PixelMask => Uint8Array.from(bits, Number);
+const maskFromBits = (bits: string): PixelMask => Uint8Array.from(bits, Number);
 const asString = (mask: PixelMask | null) => (mask === null ? null : Array.from(mask).join(''));
 
 const stroke = (tool: StrokeTool, mode: 'add' | 'remove', bits: string): MaskStroke => ({
     tool,
     mode,
-    pixels: m(bits)
+    pixels: maskFromBits(bits)
 });
 const brush = (bits: string) => stroke('brush', 'add', bits);
 const eraser = (bits: string) => stroke('eraser', 'remove', bits);
@@ -26,7 +26,7 @@ function params(input: ParamsInput): ApplyStrokeParams {
     return {
         stroke: input.stroke,
         target: { id: input.target, isNew: input.isNew ?? false },
-        masks: new Map(Object.entries(input.masks).map(([id, bits]) => [id, m(bits)])),
+        masks: new Map(Object.entries(input.masks).map(([id, bits]) => [id, maskFromBits(bits)])),
         lockedIds: new Set(input.locked ?? []),
         trimsOthers: input.trimsOthers ?? true
     };

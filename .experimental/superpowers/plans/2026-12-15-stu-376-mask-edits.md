@@ -138,7 +138,7 @@ export function applyStroke(params: ApplyStrokeParams): StrokeResult;
 
 - [ ] **Step 1: Write the failing tests**
 
-Use 4×1 masks written as strings (`m('0110')`). One `it` per rule:
+Use 4×1 masks written as strings (`maskFromBits('0110')`). One `it` per rule:
 
 ```ts
 it('sets the stroke in the target and clears it in unlocked others', () => {
@@ -324,7 +324,7 @@ export function createMaskEditStore(params: {
 }): MaskEditStore;
 ```
 
-Test helpers (`maskEditStore/tests/helpers.ts`; a `tests/` folder, as in `StudioSamplingWizard/tests/setupTests.ts`, so the size guardrail skips them): `SIZE = { width: 4, height: 1 }`; `m(bits)`; `segmentation(id, bits, labelName = 'cat')` builds an `AnnotationView` with the RLE; `createFakeApi()` records each call as `{ kind, id, bits, options, resolve, reject }` (bits decoded from the RLE) and has `respond()` / `fail(error)` for the oldest open call; `createFakeCache()` counts `reloads`, has `emitLoaded()`, a settable `annotations` list for `annotations()` and a settable `loading` for `isLoading()`; `createTestStore(cached = [])` wires them, sets `cache.annotations = cached` and emits the first load, so the store accepts strokes (Task 7.1); `brush(targetId, bits)`, `eraser(...)`, `slic(...)` build a `StrokeInput` with a fresh `beginStroke()` (no locks, `trimsOthers: true`); `flush()` awaits pending promises.
+Test helpers (`maskEditStore/tests/helpers.ts`; a `tests/` folder, as in `StudioSamplingWizard/tests/setupTests.ts`, so the size guardrail skips them): `SIZE = { width: 4, height: 1 }`; `maskFromBits(bits)`; `segmentation(id, bits, labelName = 'cat')` builds an `AnnotationView` with the RLE; `createFakeApi()` records each call as `{ kind, id, bits, options, resolve, reject }` (bits decoded from the RLE) and has `respond()` / `fail(error)` for the oldest open call; `createFakeCache()` counts `reloads`, has `emitLoaded()`, a settable `annotations` list for `annotations()` and a settable `loading` for `isLoading()`; `createTestStore(cached = [])` wires them, sets `cache.annotations = cached` and emits the first load, so the store accepts strokes (Task 7.1); `brush(targetId, bits)`, `eraser(...)`, `slic(...)` build a `StrokeInput` with a fresh `beginStroke()` (no locks, `trimsOthers: true`); `flush()` awaits pending promises.
 
 - [ ] **Step 1: Write the failing tests**
 
