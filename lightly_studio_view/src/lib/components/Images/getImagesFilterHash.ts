@@ -13,6 +13,8 @@ export interface ImagesFilterHashParams {
     /** The selected annotation sources, or undefined when the "No annotations" filter is off. */
     unannotatedSourceIds: string[] | undefined;
     sortBy: ImageSortExpr[] | null;
+    /** Whether a sampling preview puts its samples first in the grid. */
+    samplingPreview: boolean;
 }
 
 /** Returns the key of the image filters. The scroll position is saved for each key. */
@@ -27,7 +29,8 @@ export function getImagesFilterHash(params: ImagesFilterHashParams): string {
         params.textQuery,
         params.confusionCell ? JSON.stringify(params.confusionCell) : undefined,
         params.unannotatedSourceIds && `unannotated:${params.unannotatedSourceIds.join(',')}`,
-        JSON.stringify(params.sortBy)
+        JSON.stringify(params.sortBy),
+        params.samplingPreview ? 'sampling-preview' : undefined
     ];
 
     return parts.filter(Boolean).join('|');

@@ -27,6 +27,7 @@
         isSaving={smartSelect.isSaving}
         isPending={smartSelect.isPending}
         needsPositivePoint={smartSelect.needsPositivePoint}
+        hasPoints={smartSelect.points.length > 0}
         onSave={() => void smartSelect.save()}
         onClear={smartSelect.clear}
     />
@@ -35,8 +36,6 @@
         {collectionId}
         prompt={toolState.instancesPrompt}
         onPromptChange={(value) => (toolState.instancesPrompt = value)}
-        maxInstances={toolState.maxInstances}
-        onMaxInstancesChange={(value) => (toolState.maxInstances = value)}
         annotationClass={assistedLabeling.instancesClass}
         onAnnotationClassChange={(value) => (toolState.instancesClass = value)}
         saveAs={toolState.saveAs}

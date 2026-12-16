@@ -44,6 +44,15 @@ class McapComponentsCreateRequest(SQLModel):
     """The name and the MCAP data type of each component, in order."""
 
 
+class McapDefinitionUpdateRequest(SQLModel):
+    """Request body to fill the channel and the frame of an MCAP component, first write wins."""
+
+    channel_id: int | None = None
+    """The numeric MCAP channel. `None` leaves the stored value unchanged."""
+    frame_id: str | None = None
+    """The coordinate frame. `None` or a blank value leaves the stored value unchanged."""
+
+
 class McapGroupComponentDefinitionTable(McapGroupComponentDefinitionBase, table=True):
     """MCAP-specific metadata for a group component definition.
 
@@ -57,6 +66,25 @@ class McapGroupComponentDefinitionTable(McapGroupComponentDefinitionBase, table=
         foreign_key="group_component_definition.collection_id",
         primary_key=True,
     )
+
+
+class McapComponentView(BaseModel):
+    """One named MCAP component of a GROUP collection.
+
+    Attributes:
+        name: The name of the component in the group schema, e.g. `"front"`.
+        collection_id: The ID of the component collection.
+        mcap_data_type: Whether the component carries video frames or point clouds.
+        channel_id: The MCAP channel. `None` until the first recording is indexed.
+        frame_id: The coordinate frame of the data. `None` until the first recording is
+            indexed, or if the recording names no frame.
+    """
+
+    name: str
+    collection_id: UUID
+    mcap_data_type: McapDataType
+    channel_id: int | None
+    frame_id: str | None
 
 
 class McapGroupComponentDefinitionView(BaseModel):

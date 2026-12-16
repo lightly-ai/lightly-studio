@@ -11,7 +11,8 @@ describe('getImagesFilterHash', () => {
         textQuery: undefined,
         confusionCell: undefined,
         unannotatedSourceIds: undefined,
-        sortBy: null
+        sortBy: null,
+        samplingPreview: false
     };
 
     it('keeps only the dimension and JSON parts when no filter is set', () => {
@@ -30,7 +31,8 @@ describe('getImagesFilterHash', () => {
             textQuery: 'a dog',
             confusionCell: { evaluation_run_id: 'run-1', gt_label: 'cat', pred_label: 'dog' },
             unannotatedSourceIds: ['source-1'],
-            sortBy: null
+            sortBy: null,
+            samplingPreview: true
         });
 
         expect(hash).toBe(
@@ -44,7 +46,8 @@ describe('getImagesFilterHash', () => {
                 'a dog',
                 '{"evaluation_run_id":"run-1","gt_label":"cat","pred_label":"dog"}',
                 'unannotated:source-1',
-                'null'
+                'null',
+                'sampling-preview'
             ].join('|')
         );
     });

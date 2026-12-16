@@ -30,7 +30,7 @@
     <div class="flex items-center gap-1.5">
         <Label for={id}>{label ?? 'Preselected Tag (Optional)'}</Label>
         <FieldTooltip
-            content="Samples in this tag are treated as already selected and included in the result. Only additional samples count toward the requested number."
+            content="Samples in this tag are treated as already selected and included in the result."
         />
     </div>
     <Select

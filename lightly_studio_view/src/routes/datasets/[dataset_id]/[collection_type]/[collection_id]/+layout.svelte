@@ -104,7 +104,9 @@
     import { isPanelVisible } from './panelVisibility';
     import { useOnboarding } from '$lib/hooks';
     import { getLightlyEnterpriseSession } from '$lib/hooks/useAuth/getLightlyEnterpriseSession/getLightlyEnterpriseSession';
+    import { provideImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder';
     const { data, children } = $props();
+    provideImagePreviewOrder();
     const {
         collection,
         globalStorage: { setLastGridType, clearSelectedSamples, clearSelectedSampleAnnotationCrops }
@@ -158,8 +160,9 @@
     // Evaluation is currently supported for image collections only. The panel is
     // reachable even with zero runs so users can trigger the first one from the GUI.
     const supportsEvaluation = $derived(isImages);
+    const isVideos = $derived(isVideosRoute(page.route.id));
     const supportsSampling = $derived(
-        isImages && hasMinimumRole(getLightlyEnterpriseSession()?.user.role, 'editor')
+        (isImages || isVideos) && hasMinimumRole(getLightlyEnterpriseSession()?.user.role, 'editor')
     );
     const isGroups = $derived(isGroupsRoute(page.route.id));
     const isGroupDetails = $derived(isGroupDetailsRoute(page.route.id));
@@ -172,7 +175,6 @@
     const metadataCollectionId = $derived(
         isCaptions ? (collection.parent_collection_id ?? collectionId) : collectionId
     );
-    const isVideos = $derived(isVideosRoute(page.route.id));
     const isVideoFrames = $derived(isVideoFramesRoute(page.route.id));
     const isVideoDetails = $derived(isVideoDetailsRoute(page.route.id));
     const isPointClouds = $derived(isMcapSequencesRoute(page.route.id));
@@ -385,6 +387,7 @@
         videoFilter: videoFilterFromHook,
         filterParams: videoFilterParams,
         videoQueryExpression,
+        videoSortBy,
         updateQueryExpr: updateVideoQueryExpr,
         updatePlotSelection: updateVideoPlotSelection
     } = useVideoFilters();
@@ -762,6 +765,7 @@
                                 <TagsMenu
                                     collection_id={metadataCollectionId}
                                     {gridType}
+                                    {supportsSampling}
                                     allowAssign={!isCaptions}
                                 />
                             </div>
@@ -882,13 +886,24 @@
                                     {#key collectionId}
                                         <StudioSamplingWizard
                                             {collectionId}
-                                            viewParams={{
-                                                ...$imageFilterParams,
-                                                query_expr: $imageQueryExpression?.query_expr,
-                                                sort_by: $textEmbedding
-                                                    ? undefined
-                                                    : ($imageSortBy ?? undefined)
-                                            }}
+                                            viewParams={isVideos
+                                                ? {
+                                                      mode: 'video',
+                                                      collection_id:
+                                                          $videoFilterParams?.collection_id ?? '',
+                                                      filter: $videoFilterFromHook ?? {},
+                                                      text_embedding: $textEmbedding?.embedding,
+                                                      sort_by: $textEmbedding
+                                                          ? undefined
+                                                          : ($videoSortBy ?? undefined)
+                                                  }
+                                                : {
+                                                      ...$imageFilterParams,
+                                                      query_expr: $imageQueryExpression?.query_expr,
+                                                      sort_by: $textEmbedding
+                                                          ? undefined
+                                                          : ($imageSortBy ?? undefined)
+                                                  }}
                                             onClose={() => setActivePanel('none')}
                                         />
                                     {/key}

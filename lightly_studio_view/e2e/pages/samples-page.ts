@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { pressButton, waitForRequestsToSettle } from '../utils';
+import { waitForRequestsToSettle } from '../utils';
 
 type SamplingStrategy = 'diversity' | 'typicality' | 'similarity';
 
@@ -138,31 +138,29 @@ export class SamplesPage {
         strategy: SamplingStrategy,
         nSamples: number,
         tagName: string,
-        queryTagId?: string
+        queryTagName?: string
     ): Promise<void> {
-        if (strategy === 'similarity' && !queryTagId) {
-            throw new Error('queryTagId required for similarity strategy');
+        if (strategy === 'similarity' && !queryTagName) {
+            throw new Error('queryTagName required for similarity strategy');
         }
 
         await this.page.getByTestId('menu-trigger').click();
         await this.page.getByTestId('menu-sampling').click();
-
-        await this.page.getByTestId('add-strategy-button').click();
-        await this.page.getByTestId(`add-strategy-${strategy}`).click();
-
-        if (strategy === 'similarity') {
-            await this.page.getByTestId('similarity-query-tag-select').click();
-            await this.page.getByTestId(`similarity-query-tag-${queryTagId}`).click();
+        const panel = this.page.getByRole('region', { name: 'Sampling wizard' });
+        await panel.getByRole('button', { name: /Change goal/ }).click();
+        const goals = {
+            diversity: /^Select a diverse subset/,
+            typicality: /^Select typical examples/,
+            similarity: /^Find more like/
+        };
+        await panel.getByRole('button', { name: goals[strategy] }).click();
+        if (strategy === 'similarity' && queryTagName) {
+            await panel.getByRole('button', { name: 'Example tag' }).click();
+            await this.page.getByRole('option', { name: queryTagName, exact: true }).click();
         }
-
-        const nSamplesInput = this.page.getByTestId('sampling-dialog-n-samples-input');
-        await nSamplesInput.clear();
-        await nSamplesInput.fill(nSamples.toString());
-
-        const tagNameInput = this.page.getByTestId('sampling-dialog-tag-name-input');
-        await tagNameInput.fill(tagName);
-
-        await pressButton(this.page, 'sampling-dialog-submit');
+        await panel.getByRole('spinbutton', { name: 'Number of images' }).fill(String(nSamples));
+        await panel.getByLabel('Result tag').fill(tagName);
+        await panel.getByRole('button', { name: 'Save tag' }).click();
     }
 
     async createDiversitySampling(nSamples: number, tagName: string): Promise<void> {

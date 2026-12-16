@@ -908,6 +908,79 @@ def test_create_combination_sampling__metadata_weighting_success_videos(
     assert result.samples[1].file_name == "video3.mp4"
 
 
+@pytest.mark.parametrize("preview", [True, False], ids=["preview", "direct-save"])
+def test_similarity_examples_eligible_in_preview_and_result(
+    test_client: TestClient, db_session: Session, preview: bool
+) -> None:
+    collection_id = helpers_resolvers.create_collection(db_session).collection_id
+    reference = [1.0, 0.0]
+    model = helpers_resolvers.create_embedding_model(
+        session=db_session,
+        collection_id=collection_id,
+        embedding_dimension=len(reference),
+        set_as_default=True,
+    )
+    images = helpers_resolvers.create_samples_with_embeddings(
+        session=db_session,
+        collection_id=collection_id,
+        embedding_model_id=model.embedding_model_id,
+        images_and_embeddings=[
+            (ImageStub(path="kept.jpg"), reference),
+            (ImageStub(path="example.jpg"), reference),
+            (ImageStub(path="near.jpg"), [0.99, 0.1]),
+            (ImageStub(path="far.jpg"), [-1.0, 0.0]),
+            (ImageStub(path="outside.jpg"), reference),
+        ],
+    )
+    kept, example, near, far, outside = (image.sample_id for image in images)
+    examples = helpers_resolvers.create_tag(
+        session=db_session, collection_id=collection_id, tag_name="examples"
+    )
+    retained = helpers_resolvers.create_tag(
+        session=db_session, collection_id=collection_id, tag_name="kept"
+    )
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=examples.tag_id, sample_ids=[kept, example, outside]
+    )
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=retained.tag_id, sample_ids=[kept]
+    )
+    eligible = [kept, example, near, far]
+    expected_additions = [example, near]
+    body = {
+        "n_samples_to_select": len(expected_additions),
+        "preselected_tag_id": str(retained.tag_id),
+        "filter": {
+            "filter_type": "image",
+            "sample_filter": {"sample_ids": [str(sample_id) for sample_id in eligible]},
+        },
+        "strategies": [{"strategy_name": "weights", "metadata_key": "similarity-score"}],
+        "metadata_computations": [
+            {
+                "kind": "similarity",
+                "metadata_name": "similarity-score",
+                "query_tag_id": str(examples.tag_id),
+            }
+        ],
+    }
+    url = f"/api/collections/{collection_id}/sampling"
+    if preview:
+        response = test_client.post(f"{url}/preview", json=body)
+        assert response.status_code == 200, response.text
+        selected = [UUID(value) for value in response.json()]
+    else:
+        response = test_client.post(
+            url, json={**body, "sampling_result_tag_name": "result", "require_new_tag": True}
+        )
+        assert response.status_code == 200, response.text
+        result = tag_resolver.get_by_name(
+            session=db_session, collection_id=collection_id, tag_name="result"
+        )
+        assert result is not None
+        selected = tag_resolver.get_sample_ids_by_tag_id(session=db_session, tag_id=result.tag_id)
+    assert sorted(selected) == sorted([kept, *expected_additions])
+
+
 def test_create_combination_sampling__embedding_similarity_success(
     test_client: TestClient, db_session: Session
 ) -> None:

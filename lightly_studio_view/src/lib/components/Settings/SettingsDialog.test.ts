@@ -30,7 +30,8 @@ vi.mock('$lib/hooks/useSettings', () => {
         key_previous_camera: '[',
         key_next_camera: ']',
         key_point_cloud_select: 'q',
-        key_point_cloud_create_cuboid: 'c'
+        key_point_cloud_create_cuboid: 'c',
+        key_point_cloud_spray_cuboid: 'b'
     });
     const isLoadedStore = writable(true);
 

@@ -9,6 +9,7 @@ import { IMAGE_TILE_FIELD_GRID } from '$lib/components/TileFieldsMenu';
 import { useTileFields } from '$lib/hooks';
 import { routeHelpers } from '$lib/routes';
 import { TILE_FIELD_FILENAME } from '$lib/utils';
+import { getImagePreviewOrder, ImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder';
 import Images from './Images.svelte';
 
 const COLLECTION_ID = 'col-1';
@@ -36,6 +37,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('$app/navigation', () => ({ goto: mocks.goto }));
+
+vi.mock('$lib/contexts/ImagePreviewOrder', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('$lib/contexts/ImagePreviewOrder')>()),
+    getImagePreviewOrder: vi.fn()
+}));
 
 vi.mock('$app/state', () => ({
     page: { params: { dataset_id: 'ds-1', collection_type: 'image' } }
@@ -133,7 +139,7 @@ vi.mock('$lib/hooks/useScrollRestoration/useScrollRestoration', () => ({
     useScrollRestoration: () => ({
         initialize: vi.fn(),
         savePosition: mocks.savePosition,
-        getRestoredPosition: () => 0
+        getRestoredPosition: () => 120
     })
 }));
 
@@ -228,6 +234,25 @@ describe('Images', () => {
         expect(mocks.setfilteredSampleCount).toHaveBeenCalledWith(3);
     });
 
+    it('resets the grid scroll key when a sampling preview starts and ends', async () => {
+        const order = new ImagePreviewOrder();
+        vi.mocked(getImagePreviewOrder).mockReturnValueOnce(order);
+        await renderReadyImages();
+        const grid = screen.getByTestId('images-grid');
+        const originalKey = grid.getAttribute('data-scroll-reset-key');
+        expect(grid).toHaveAttribute('data-initial-scroll-position', '120');
+
+        order.preview.set({ collectionId: COLLECTION_ID, ids: ['s1'] });
+        await tick();
+        expect(grid.getAttribute('data-scroll-reset-key')).not.toBe(originalKey);
+        expect(grid).toHaveAttribute('data-initial-scroll-position', '0');
+
+        order.preview.set(undefined);
+        await tick();
+        expect(grid).toHaveAttribute('data-scroll-reset-key', originalKey);
+        expect(grid).toHaveAttribute('data-initial-scroll-position', '120');
+    });
+
     it('shows each image in the stored fit and size', async () => {
         await renderReadyImages();
 
@@ -276,7 +301,7 @@ describe('Images', () => {
 
         const grid = screen.getByTestId('images-grid');
         expect(grid).toHaveAttribute('data-column-count', '4');
-        expect(grid).toHaveAttribute('data-initial-scroll-position', '0');
+        expect(grid).toHaveAttribute('data-initial-scroll-position', '120');
         expect(grid.getAttribute('data-scroll-reset-key')).toContain('[]');
     });
 

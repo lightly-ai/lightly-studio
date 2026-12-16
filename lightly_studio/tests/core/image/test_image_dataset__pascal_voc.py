@@ -151,6 +151,25 @@ class TestImageDataset:
         assert ann.height == 2
         assert ann.segmentation_mask == [0, 6]
 
+    @pytest.mark.usefixtures("both_transports")
+    def test_add_samples_from_pascal_voc_segmentations__both_transports(
+        self, tmp_path: Path
+    ) -> None:
+        images_path, masks_path, _, _ = _build_pascal_voc_local_paths(tmp_path=tmp_path)
+
+        dataset = ImageDataset.create(name="test_dataset")
+        dataset.add_samples_from_pascal_voc_segmentations(
+            images_path=images_path,
+            masks_path=masks_path,
+            class_id_to_name={0: "bg", 1: "cat", 2: "dog"},
+            split="train",
+        )
+
+        samples = list(dataset)
+        assert all(sample.tags == {"train"} for sample in samples)
+        class_names = {s.file_name: {a.class_name for a in s.annotations} for s in samples}
+        assert class_names == {"image1.jpg": {"bg", "cat", "dog"}, "image2.jpg": {"bg"}}
+
     def test_add_samples_from_pascal_voc_segmentations__limit(
         self,
         patch_collection: None,  # noqa: ARG002

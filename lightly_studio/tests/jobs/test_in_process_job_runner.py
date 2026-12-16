@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextvars
 import math
 import threading
 import time
@@ -27,6 +28,7 @@ from lightly_studio.models.job import JobStatus, JobView
 from tests.jobs import helpers
 
 _EVENT_TIMEOUT_SECONDS = 10.0
+_CALLER_VALUE: contextvars.ContextVar[str] = contextvars.ContextVar("caller_value")
 
 
 @pytest.fixture
@@ -53,6 +55,27 @@ class TestInProcessJobRunner:
             progress_total=3,
             result=3,
         )
+
+    def test_submit__job_sees_the_context_of_the_caller(
+        self, runner: InProcessJobRunner, mocker: MockerFixture
+    ) -> None:
+        def read_caller_value(_job_input: JobInput, _report_progress: ProgressCallback) -> str:
+            return _CALLER_VALUE.get()
+
+        job_name = helpers.register_job(
+            mocker=mocker, job_name="read_caller_value", function=read_caller_value
+        )
+
+        def submit_as_caller() -> uuid.UUID:
+            _CALLER_VALUE.set("request of ana")
+            return runner.submit(job_name=job_name, job_input={})
+
+        job_id = contextvars.Context().run(submit_as_caller)
+        runner.shutdown()
+
+        job = runner.get(job_id=job_id)
+        assert job is not None
+        assert job.result == "request of ana"
 
     @pytest.mark.parametrize(
         ("error", "invalid_input"),

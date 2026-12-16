@@ -31,6 +31,7 @@ from lightly_studio.core import labelformat_helpers
 from lightly_studio.core.image import add_annotations, add_images
 from lightly_studio.models.image import ImageCreate
 from lightly_studio.resolvers import caption_resolver, image_resolver
+from lightly_studio.transport import active_transport
 from lightly_studio.transport.local.local_ingestion_transport import LocalIngestionTransport
 from tests import helpers_resolvers
 from tests.helpers_resolvers import (
@@ -527,7 +528,6 @@ def test_load_into_collection_from_coco_captions(
         PILImage.new("RGB", (640, 480)).save(str(tmp_path / file_name))
 
     _ = add_images.load_into_dataset_from_coco_captions(
-        session=persistent_session,
         ingestion=LocalIngestionTransport(),
         root_collection_id=collection.collection_id,
         annotations_json=annotations_path,
@@ -561,6 +561,7 @@ def test_load_into_collection_from_coco_captions(
     assert samples[1].sample.captions[0].text == "Caption 1 of image 2"
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_load_into_dataset_from_coco_captions__writes_captions_per_batch(
     persistent_session: Session, tmp_path: Path, mocker: MockerFixture
 ) -> None:
@@ -579,12 +580,11 @@ def test_load_into_dataset_from_coco_captions__writes_captions_per_batch(
     }
     annotations_path = tmp_path / "annotations.json"
     annotations_path.write_text(json.dumps(coco_dict))
-    mocker.patch.object(add_images, "SAMPLE_BATCH_SIZE", 2)
+    mocker.patch.object(add_images, "COCO_CAPTION_BATCH_SIZE", 2)
     create_captions_spy = mocker.spy(caption_resolver, "create_many")
 
     sample_ids = add_images.load_into_dataset_from_coco_captions(
-        session=persistent_session,
-        ingestion=LocalIngestionTransport(),
+        ingestion=active_transport.get_transport().ingestion,
         root_collection_id=collection.collection_id,
         annotations_json=annotations_path,
         images_path=tmp_path,
@@ -636,7 +636,6 @@ def test_load_into_dataset_from_coco_captions__records_missing_already_present_a
     # Act
     with caplog.at_level("INFO", logger="lightly_studio.core.file_outcome_report"):
         sample_ids = add_images.load_into_dataset_from_coco_captions(
-            session=persistent_session,
             ingestion=LocalIngestionTransport(),
             root_collection_id=collection.collection_id,
             annotations_json=annotations_path,

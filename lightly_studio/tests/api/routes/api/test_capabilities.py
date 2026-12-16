@@ -22,6 +22,8 @@ _ACTIONS = [
     "export.write",
     "metadata.write",
     "operator.run",
+    "sample.create",
+    "sample.update",
     "sampling.run",
     "settings.write",
     "tag.write",

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { useSidePanelTabs } from '$lib/components/SidePanelTabs';
     import type { GridType } from '$lib/types';
     import Segment from '$lib/components/Segment/Segment.svelte';
     import { FilterList } from '$lib/components/FilterList';
@@ -24,17 +25,27 @@
     let {
         collection_id,
         gridType,
+        supportsSampling = false,
         allowAssign = true
     }: Parameters<typeof useTags>[0] & {
         gridType: GridType;
+        supportsSampling?: boolean;
         /** Set to false for views without a selection to assign tags to, so they only filter. */
         allowAssign?: boolean;
     } = $props();
 
+    const { open } = useSidePanelTabs({ getCollectionId: () => collection_id });
     const isAnnotationGrid = $derived(gridType === 'annotations');
 
-    const { tags, tagsSelected, tagSelectionToggle, setTagsSelected, loadTags, clearTagSelected } =
-        $derived(useTags({ collection_id }));
+    const {
+        tags,
+        tagsSelected,
+        tagSelectionToggle,
+        setTagsSelected,
+        filterToTag,
+        loadTags,
+        clearTagSelected
+    } = $derived(useTags({ collection_id }));
 
     const tagById = $derived(new Map($tags.map((tag) => [tag.tag_id, tag])));
     const tagItems = $derived(
@@ -184,6 +195,12 @@
         }
     }
 
+    function sampleTag(tagId: string) {
+        openActionsTagId = null;
+        filterToTag(tagId);
+        open('sampling', 'tag_menu');
+    }
+
     async function openRename(tag: TagView, event: MouseEvent) {
         event.stopPropagation();
         if (deletingTagId || renamingTagId) {
@@ -262,6 +279,7 @@
                                 suppressCloseAutoFocusTagId = null;
                             }
                         }}
+                        onSample={supportsSampling ? sampleTag : undefined}
                         onRename={openRename}
                         onDelete={handleDeleteTag}
                     />

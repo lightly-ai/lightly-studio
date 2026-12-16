@@ -18,7 +18,6 @@ interface UseFindInstancesParams {
     collectionId: string;
     sampleId: string;
     prompt: string;
-    maxInstances: number;
     saveAs: SaveAs;
     annotationClass: string | null | undefined;
     annotationSource: string | null | undefined;
@@ -99,7 +98,7 @@ export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
     });
 
     const generate = async () => {
-        const { collectionId, sampleId, prompt, maxInstances } = getParams();
+        const { collectionId, sampleId, prompt } = getParams();
         if (!canGenerate()) return;
         previousPrompt = prompt.trim();
         const requestSequence = ++sequence;
@@ -110,8 +109,7 @@ export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
                     collectionId,
                     sampleId,
                     prompt,
-                    boxes: $state.snapshot(boxes),
-                    maxInstances
+                    boxes: $state.snapshot(boxes)
                 })
             });
             if (requestSequence !== sequence) return;
@@ -119,18 +117,24 @@ export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
             isEmptyResult = predictions.length === 0;
         } catch (error) {
             if (requestSequence !== sequence) return;
-            toast.error(`Find all instances failed: ${getAnnotationPreviewErrorMessage(error)}`);
+            toast.error(`Find objects failed: ${getAnnotationPreviewErrorMessage(error)}`);
         } finally {
             if (requestSequence === sequence) isGenerating = false;
         }
     };
 
-    const addBox = (box: NormalizedBox) => {
+    // The results came from the previous boxes, so each box change drops them.
+    const setBoxes = (nextBoxes: NormalizedBox[]) => {
         if (isSaving) return;
-        // The results stay until the next search replaces them.
-        cancelSearch();
-        boxes = [...boxes, box];
+        dropPredictions();
+        boxes = nextBoxes;
     };
+
+    const addBox = (box: NormalizedBox) => setBoxes([...boxes, box]);
+
+    const removeBox = (box: NormalizedBox) => setBoxes(boxes.filter((other) => other !== box));
+
+    const clearBoxes = () => setBoxes([]);
 
     const filterOutPrediction = (preview: AnnotationPreview) => {
         predictions = predictions.filter((prediction) => prediction !== preview);
@@ -196,6 +200,8 @@ export const useFindInstances = (getParams: () => UseFindInstancesParams) => {
         },
         generate,
         addBox,
+        removeBox,
+        clearBoxes,
         removePrediction,
         clear,
         save

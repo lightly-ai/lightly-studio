@@ -125,6 +125,19 @@ describe('VideoControls', () => {
         expect(onSeek).toHaveBeenCalledWith(1);
     });
 
+    it('shows the loaded ranges on the track', () => {
+        const { getAllByTestId } = render(VideoControls, {
+            props: baseProps({
+                bufferedRanges: [
+                    { startS: 0, endS: 5 },
+                    { startS: 10, endS: 12 }
+                ]
+            })
+        });
+
+        expect(getAllByTestId('buffered-range')).toHaveLength(2);
+    });
+
     it('calls mute and fullscreen callbacks', async () => {
         const onToggleMute = vi.fn();
         const onToggleFullscreen = vi.fn();
