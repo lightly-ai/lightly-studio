@@ -7,7 +7,6 @@ import {
     saveButton,
     createSampling,
     createTag,
-    addSampleIdsToTagId,
     previewSampling,
     previewTwo,
     trackEvent,
@@ -126,11 +125,11 @@ it('saves the captured whole-image IDs after the preview source disappears', asy
     await waitFor(() => expect(sourcePicker()).toHaveTextContent('Annotation source unavailable'));
     expect(preview()).toBeDisabled();
     createTag.mockResolvedValue({ data: { tag_id: 'captured' } });
-    addSampleIdsToTagId.mockResolvedValue({ data: true });
     await nameTag('Captured images');
     await fireEvent.click(saveButton());
     await screen.findByText('Saved 2 images to Captured images.');
-    expect(addSampleIdsToTagId.mock.lastCall![0].body).toEqual({
+    expect(createTag.mock.lastCall![0].body).toEqual({
+        name: 'Captured images',
         sample_ids: ['image-1', 'image-2']
     });
     expect(previewSampling).toHaveBeenCalledTimes(1);

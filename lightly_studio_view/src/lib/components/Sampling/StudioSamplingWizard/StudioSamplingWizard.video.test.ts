@@ -7,7 +7,6 @@ import {
     nameTag,
     saveButton,
     createTag,
-    addSampleIdsToTagId,
     getAllVideos,
     previewSampling,
     trackEvent,
@@ -34,7 +33,6 @@ function renderVideos() {
 it('counts video matches within a new selection and saves the original preview once', async () => {
     previewSampling.mockResolvedValue({ data: ['a', 'b'] });
     createTag.mockResolvedValue({ data: { tag_id: 'saved' } });
-    addSampleIdsToTagId.mockResolvedValue({ data: true });
     const panel = renderVideos();
     expect(screen.getByText('45 videos in the current view.')).toBeVisible();
     await fireEvent.input(screen.getByLabelText('Number of videos'), { target: { value: '2' } });
@@ -52,7 +50,7 @@ it('counts video matches within a new selection and saves the original preview o
     await nameTag('Videos');
     await fireEvent.click(saveButton());
     await screen.findByText('Saved 2 videos to Videos.');
-    expect(addSampleIdsToTagId.mock.lastCall![0].body.sample_ids).toEqual(['a', 'b']);
+    expect(createTag.mock.lastCall![0].body.sample_ids).toEqual(['a', 'b']);
     expect(previewSampling).toHaveBeenCalledTimes(1);
     expect(trackEvent).toHaveBeenCalledWith(
         'samples_tagged',

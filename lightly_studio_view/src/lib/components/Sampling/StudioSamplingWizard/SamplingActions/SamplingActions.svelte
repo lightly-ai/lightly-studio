@@ -6,7 +6,7 @@
     import { useGlobalStorage } from '$lib/hooks';
     import type { SamplingView } from '../samplingScope';
     import { usePreviewMatchCount, type SamplingResult } from '../samplingViewCounts';
-    import { TagAssignmentError, useSaveSamplingTag } from './useSaveSamplingTag';
+    import { useSaveSamplingTag } from './useSaveSamplingTag';
     import type { CurrentViewRequest } from './useSaveCurrentView';
 
     interface Props {
@@ -31,7 +31,7 @@
         save.reset();
     }
     export function isSaveLocked() {
-        return submitting || save.error instanceof TagAssignmentError;
+        return submitting;
     }
     const disablePreview = $derived(preview.disabled || isSaveLocked());
     const tagName = $derived(name.trim());

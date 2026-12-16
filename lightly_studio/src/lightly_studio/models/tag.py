@@ -25,7 +25,9 @@ class TagCreate(TagBase):
 
 
 class TagCreateBody(TagBase):
-    """Tag model when creating."""
+    """Create a tag with an optional initial selection."""
+
+    sample_ids: list[UUID] = Field(default_factory=list)
 
 
 class TagRenameBody(SQLModel):

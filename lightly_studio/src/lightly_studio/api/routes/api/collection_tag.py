@@ -55,20 +55,11 @@ def create_tag(
     body: TagCreateBody,
 ) -> TagTable:
     """Create a new tag in the database."""
-    collection_id = collection.collection_id
-    try:
-        return tag_resolver.create(
-            session=session,
-            tag=TagCreate(**body.model_dump(exclude_unset=True), collection_id=collection_id),
-        )
-    except IntegrityError as e:
-        raise HTTPException(
-            status_code=HTTP_STATUS_CONFLICT,
-            detail=f"""
-                Tag with name {body.name} already exists
-                in the collection {collection_id}.
-            """,
-        ) from e
+    return tag_resolver.create(
+        session=session,
+        tag=TagCreate(name=body.name, collection_id=collection.collection_id),
+        sample_ids=body.sample_ids,
+    )
 
 
 @tag_router.get("/collections/{collection_id}/tags", response_model=list[TagView])

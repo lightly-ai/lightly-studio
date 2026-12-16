@@ -10,7 +10,6 @@ import {
     saveButton,
     createSampling,
     createTag,
-    addSampleIdsToTagId,
     loadTags,
     previewSampling,
     setAllSelectedSampleIds,
@@ -33,7 +32,6 @@ it('samples the new count directly when editing a completed preview', async () =
     expect(saveButton()).toBeDisabled();
     expect(createSampling.mock.calls[0][0].body.n_samples_to_select).toBe(3);
     expect(createTag).not.toHaveBeenCalled();
-    expect(addSampleIdsToTagId).not.toHaveBeenCalled();
     expect(previewSampling).toHaveBeenCalledTimes(2);
 });
 

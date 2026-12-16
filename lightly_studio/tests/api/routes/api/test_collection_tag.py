@@ -9,6 +9,8 @@ from httpx import Response
 from sqlmodel import Session, col, select
 
 from lightly_studio.api.routes.api.status import (
+    HTTP_STATUS_BAD_REQUEST,
+    HTTP_STATUS_CONFLICT,
     HTTP_STATUS_CREATED,
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
@@ -29,6 +31,37 @@ from tests.helpers_resolvers import (
     create_saved_plot,
     create_tag,
 )
+
+
+def test_create_tag_with_samples(db_session: Session, test_client: TestClient) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    images = create_images(
+        db_session=db_session,
+        collection_id=collection_id,
+        images=[ImageStub(path="a.png"), ImageStub(path="b.png")],
+    )
+    url = f"/api/collections/{collection_id}/tags"
+    response = test_client.post(
+        url, json={"name": "preview", "sample_ids": [str(images[0].sample_id)]}
+    )
+    assert response.status_code == HTTP_STATUS_CREATED
+    duplicate = test_client.post(
+        url, json={"name": "preview", "sample_ids": [str(images[1].sample_id)]}
+    )
+    assert duplicate.status_code == HTTP_STATUS_CONFLICT
+    assert _tagged_sample_ids(session=db_session, tag_id=UUID(response.json()["tag_id"])) == {
+        images[0].sample_id
+    }
+
+
+def test_create_tag__invalid_sample_rolls_back(
+    db_session: Session, test_client: TestClient
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    url = f"/api/collections/{collection_id}/tags"
+    response = test_client.post(url, json={"name": "preview", "sample_ids": [str(uuid.uuid4())]})
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert test_client.post(url, json={"name": "preview"}).status_code == HTTP_STATUS_CREATED
 
 
 def test_add_samples_by_filter__image_empty_filter_tags_whole_collection(
