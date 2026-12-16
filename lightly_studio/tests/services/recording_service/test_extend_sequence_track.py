@@ -15,7 +15,7 @@ from lightly_studio.resolvers import (
 )
 from lightly_studio.services import recording_service
 from lightly_studio.services.recording_service import world_poses
-from lightly_studio.services.recording_service.extend_sequence_track import _held_in_world
+from lightly_studio.services.recording_service.world_poses import WorldPoses
 from tests.services.recording_service import sequence_track_helpers
 from tests.services.recording_service.sequence_track_helpers import TrackSetup
 
@@ -92,7 +92,9 @@ def test_extend_sequence_track__loads_transforms_of_the_new_ticks(
 def test_extend_sequence_track__copy_stands_still_in_the_world(db_session: Session) -> None:
     # Tick `n` has the timestamp 1_000 + n. The "odom" frame moves by 2 m along x
     # between tick 0 and tick 1 in the "map" frame.
-    setup = sequence_track_helpers.create_track(session=db_session, tick_count=2, covered=[1])
+    setup = sequence_track_helpers.create_track(
+        session=db_session, tick_count=2, covered=[1], px=1.0
+    )
     dynamic_transform_resolver.create_many(
         session=db_session,
         rows=[
@@ -231,26 +233,25 @@ def test_extend_sequence_track__unknown_sequence(db_session: Session) -> None:
     assert result is None
 
 
-def test_held_in_world__keeps_cuboid_without_transform(mocker: MockerFixture) -> None:
-    world = mocker.MagicMock()
-    world.hold_in_world.side_effect = TransformNotFoundError("No chain.")
-    cuboid = Cuboid3DCreate(
-        frame_id="odom",
-        px=1.0,
-        py=0.0,
-        pz=0.5,
-        qx=0.0,
-        qy=0.0,
-        qz=0.0,
-        qw=1.0,
-        sx=2.0,
-        sy=1.0,
-        sz=1.5,
+def test_extend_sequence_track__copy_keeps_position_without_transform(
+    db_session: Session, mocker: MockerFixture
+) -> None:
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=2, covered=[1])
+    dynamic_transform_resolver.create_many(
+        session=db_session,
+        rows=[
+            _odom_in_map(recording_id=setup.fixture.recording_id, timestamp_ns=1_000, tx=0.0),
+            _odom_in_map(recording_id=setup.fixture.recording_id, timestamp_ns=1_001, tx=2.0),
+        ],
+    )
+    mocker.patch.object(
+        WorldPoses, "hold_in_world", side_effect=TransformNotFoundError("No chain.")
     )
 
-    held = _held_in_world(cuboid=cuboid, world=world, from_ns=1_001, to_ns=1_000)
+    _extend(session=db_session, setup=setup, start=0, end=1)
 
-    assert held == cuboid
+    cuboids = _cuboids_by_seq_number(session=db_session, setup=setup)
+    assert cuboids[0] == cuboids[1]
 
 
 def _odom_in_map(recording_id: UUID, timestamp_ns: int, tx: float) -> DynamicTransformCreate:

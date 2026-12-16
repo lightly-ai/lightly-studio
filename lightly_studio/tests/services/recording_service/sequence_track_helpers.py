@@ -33,8 +33,10 @@ class TrackSetup:
     source_id: UUID
 
 
-def create_track(session: Session, tick_count: int, covered: Sequence[int]) -> TrackSetup:
-    """Creates a sequence whose track holds a drawn cuboid on each `covered` tick."""
+def create_track(
+    session: Session, tick_count: int, covered: Sequence[int], px: float = 1.0
+) -> TrackSetup:
+    """Creates a sequence whose track holds a drawn cuboid at x=`px` on each `covered` tick."""
     fixture = helpers.create_mcap_sequence(session=session)
     group_ids = group_resolver.create_many(
         session=session,
@@ -71,6 +73,7 @@ def create_track(session: Session, tick_count: int, covered: Sequence[int]) -> T
                 parent_sample_id=group_ids[seq_number],
                 annotation_label_id=label.annotation_label_id,
                 object_track_id=track_id,
+                px=px,
             )
             for seq_number in covered
         ],
