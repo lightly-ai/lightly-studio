@@ -43,7 +43,6 @@ def test_delete_caption_samples(db_session: Session) -> None:
         session=db_session, tag_ids=[tag.tag_id, other_tag.tag_id]
     ) == {other_caption.sample_id: {other_tag.tag_id}}
     assert db_session.exec(select(CaptionTable.sample_id)).all() == [other_caption.sample_id]
-    # The parent images stay.
     assert _sample_ids_in_collection(session=db_session, collection_id=collection_id) == [
         image.sample_id
     ]
