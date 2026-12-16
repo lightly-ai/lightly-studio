@@ -559,6 +559,26 @@ def test_serve_video_preview_by_sample_id__falls_back_to_original(
     assert list(preview_cache_dir.iterdir()) == []
 
 
+@pytest.mark.parametrize("http_server", [HTTP_LENGTH_HEADER], indirect=True)
+def test_serve_video_preview_by_sample_id__http_server_denies_access(
+    media_test_client: TestClient,
+    db_session: Session,
+    http_server: _HttpServerWithoutRanges,
+    preview_cache_dir: Path,
+    mocker: MockerFixture,
+) -> None:
+    mock_track_exception = mocker.patch.object(tracking, "track_exception")
+    http_server.get_status = 403
+    sample_id = _create_video(session=db_session, path=http_server.video_url)
+
+    response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+
+    assert response.status_code == 404
+    assert response.json()["error"] == f"Error accessing file {http_server.video_url}: OSError"
+    assert list(preview_cache_dir.iterdir()) == []
+    mock_track_exception.assert_not_called()
+
+
 def test_serve_video_preview_by_sample_id__unknown_sample(media_test_client: TestClient) -> None:
     sample_id = uuid4()
 

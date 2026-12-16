@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import BinaryIO
 from uuid import UUID
 
-import av
 import fsspec
 from fastapi import APIRouter, Header
 from fastapi.responses import FileResponse, Response, StreamingResponse
@@ -99,7 +98,8 @@ async def serve_video_preview_by_sample_id(
 
     The first request for a video makes the clip and keeps it in the preview cache
     directory. Later requests read the clip from there. If the clip cannot be made, for
-    example because the codec is not supported, the original video is served.
+    example because the codec is not supported or a storage read fails, the original video
+    is served.
 
     Args:
         sample_id: The ID of the video sample.
@@ -117,7 +117,8 @@ async def serve_video_preview_by_sample_id(
         return await _serve_video_file(file_path=file_path, range_header=range_header)
     try:
         preview_path = await _get_or_create_preview(sample_id=sample_id, video_path=file_path)
-    except (ValueError, av.FFmpegError, OSError) as exc:
+    # Each file system has its own error types, and none of them may reach error tracking.
+    except Exception as exc:
         logger.warning("Cannot create a preview of %s: %s", file_path, exc)
         _failed_preview_sample_ids.add(sample_id)
         return await _serve_video_file(file_path=file_path, range_header=range_header)
