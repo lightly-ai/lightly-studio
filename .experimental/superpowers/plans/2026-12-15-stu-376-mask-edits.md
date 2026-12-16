@@ -51,7 +51,7 @@ The spec's rollout puts all removals in step 4. This plan removes each old path 
 - Requests use the existing mutation hooks, so `annotation_created` and `annotation_deleted` analytics stay as they are. `annotation_draw_started` stays in the tools. No new events.
 - Redo: every store request passes `{ fromHistory: true }`, so the hooks don't clear redo when it succeeds. Instead the store calls `invalidateRedo()` when it accepts a stroke. The undo entry appears before the save, so redo must be cleared then too: otherwise redo of an erase-delete could still run between a new stroke and its save.
 - Each store sends to the collection and dataset of its own sample. Nothing in a request reads the route or a getter when it is sent.
-- While the store waits for a reload (its first, or after a failure), it refuses only strokes and stroke undo. Card requests, and the undo and redo of card actions, are accepted (spec §6).
+- Before a new store's first load it refuses strokes and stroke undo, and accepts card requests. After a failure, until the reload, it refuses everything: strokes, every undo and redo, and card requests (spec §6).
 - The STU-257 regression tests from PR #3899 in `SampleSegmentationMaskRect.test.ts` and `SampleEraserRect/SampleEraserRect.test.ts` keep their scenarios. Adapt their mocks to the store; don't delete them.
 
 ## Review Focus
@@ -439,7 +439,8 @@ it('deletes a created annotation on undo before its create is sent', ...); // th
 it('deletes a created annotation on undo while its create is in flight', ...);
 it('keeps the kind of a queued undo request when a later stroke deletes the annotation', ...); // stroke on a; undo; eraser empties a → update, update, delete; no create
 it('re-creates an annotation the eraser deleted, and redo deletes it again', ...); // ids follow the new ID
-it('orders an undo by the cached masks once the edits were dropped', ...); // emitLoaded after the save, then undo
+it('orders an undo by what its stroke did, also once the edits were dropped', ...); // emitLoaded after the save, then undo → trimmed first
+it('orders an undo safely when the target has no known mask', ...); // the target's ID now maps to a re-created annotation the store and cache don't have → trimmed first
 it('updates a trimmed annotation that the cache no longer has, and fails when it is gone', ...); // no create
 it('updates instead of re-creating after an erase whose delete failed', ...); // reload has the annotation → update
 it('ignores locks on undo', ...);
@@ -447,7 +448,7 @@ it('resolves the undo callback when its requests finish', ...);
 ```
 
 - [ ] **Step 2: Run them to see them fail** — `npx vitest run src/lib/services/maskEditStore/createMaskEditStore.undo.test.ts`.
-- [ ] **Step 3: Implement** — `stroke` calls `invalidateRedo()` and adds the entry. The entry holds, for each changed annotation, its encoded mask before the stroke (`null` if created) and its `AnnotationOrigin` (`existing` with the cached `AnnotationView`, or the `new` origin). Undo and redo go through one internal `restore(changes)`. It compares each target mask with `currentMask(id)` (the edits, else `cache.annotations()`), updates `edits` at once, and queues requests in `orderMaskChanges` order. The kind of each request is fixed when it is queued, from `currentMask(id)` at that moment: target `null` → delete; no current mask and this entry's stroke deleted the annotation (an erase) → `api.create(origin, ...)`; else `api.update`, which fails when the annotation is gone. A later stroke never changes a queued request. Only the ID is resolved when the request is sent: requests go out in order, so a create still queued or in flight has returned by then and a delete behind it takes its real ID. If that create fails, the failure drops the delete with the other pending requests (Task 7.2). A rejected request takes the failure path (Task 7.2), whatever the error: no re-create. Requests remember whether an undo or redo sent them. The callback returns a promise of its requests.
+- [ ] **Step 3: Implement** — `stroke` calls `invalidateRedo()` and adds the entry. The entry holds, for each changed annotation, its encoded mask before the stroke (`null` if created), its `AnnotationOrigin` (`existing` with the cached `AnnotationView`, or the `new` origin), and the stroke's change in the order `orderMaskChanges` gave it. Undo and redo go through one internal `restore(changes)`. It updates `edits` at once and queues requests in the reverse role of the stroke: what the stroke trimmed first, then what it gained, then what it created is deleted (an erase-delete is re-created first). The order never reads `currentMask`, so an annotation whose mask the store doesn't know yet, such as one a card undo re-created, can't flip it. The kind of each request is fixed when it is queued, from `currentMask(id)` at that moment: target `null` → delete; no current mask and this entry's stroke deleted the annotation (an erase) → `api.create(origin, ...)`; else `api.update`, which fails when the annotation is gone. A later stroke never changes a queued request. Only the ID is resolved when the request is sent: requests go out in order, so a create still queued or in flight has returned by then and a delete behind it takes its real ID. If that create fails, the failure drops the delete with the other pending requests (Task 7.2). A rejected request takes the failure path (Task 7.2), whatever the error: no re-create. Requests remember whether an undo or redo sent them. The callback returns a promise of its requests.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: undo mask strokes through the mask edit store`
 
@@ -499,7 +500,8 @@ export interface CardRequest<T> {
 /** Card actions: queues the requests behind those already queued, in one synchronous step, and
  *  returns one promise per request, which resolves or rejects with its `send`. A rejection takes
  *  the failure path without the store's toast; a request that the failure drops rejects too.
- *  Accepted while the store waits for a reload. All reject at once when the store is destroyed. */
+ *  Accepted before the first load; all reject at once after a failure until its reload, and when
+ *  the store is destroyed. */
 queueRequests<T extends unknown[]>(requests: { [K in keyof T]: CardRequest<T[K]> }): { [K in keyof T]: Promise<T[K]> };
 ```
 
@@ -517,7 +519,7 @@ it('undo after the reload restores every mask from before a stroke whose trim fa
 it('undo removes the pixels of a request that the server committed but the browser saw fail', ...);
 it('undo of a create that failed restores only the trimmed annotations', ...); // placeholder has no real ID → no delete
 it('keeps the entry of an undo whose request fails, and shows no store toast', ...); // execute rejects
-it('refuses strokes and their undo between a failure and its reload', ...); // stroke → { kind: 'refused' }, execute rejects, nothing sent
+it('refuses strokes and undo between a failure and its reload', ...); // stroke → { kind: 'refused' }, execute rejects, nothing sent
 it('reloads on a refused stroke after the recovery reload failed', ...);
 it('takes the failure path when an update finds no annotation, from a stroke or an undo, without a re-create', ...); // the server answers 400
 it('shows the message of AnnotationClassNotAvailableError and never sends the trims', ...);
@@ -526,14 +528,16 @@ it('neither trims nor updates an annotation with a queued card delete', ...); //
 it('queues the requests of a move in one step and drops the delete when the copy fails', ...); // [create, delete]; fail the create → the delete's promise rejects, never sent
 it('takes the failure path without its toast when a card delete fails', ...); // its promise rejects; later requests dropped; reload
 it('rejects a card delete queued behind a failing update', ...); // stroke; queueRequests([{ deletes: 'b' }]); fail the update → the card's promise rejects
-it('accepts card requests between a failure and its reload, and keeps their marks until the cache has caught up', ...);
+it('refuses card requests and card undo between a failure and its reload', ...); // promises reject at once, nothing sent
+it('accepts card requests before the first load', ...);
+it('drops edits on the load that ends a failure', ...); // unconditionally: nothing was queued meanwhile
 it('keeps the deleted mark until the cache has caught up', ...); // a load that lands while the delete is queued keeps it
 it('rejects card requests at once after destroy', ...);
 it('resolves whenIdle after a failure', ...); // navigation never waits on a failure
 ```
 
 - [ ] **Step 2: Run them to see them fail.**
-- [ ] **Step 3: Implement** — `onFailure`: `dropPending()`; reject the promise of every dropped request that carries one (undo and card requests), and of a failed undo request; `removeReversibleActions` for the entries of strokes with a dropped request, except the failed request's stroke; clear pending creates; set `failed`; `cache.reload()`; toast unless an undo or redo sent the failed request. `failed` blocks `stroke` (`refused`) and stroke undo (reject) until the next load, which then drops `edits` (same path as Task 7.1). `queueRequests` is not blocked by `failed` or by the first load, only by `destroyed`. In one step it sets the edit of each `deletes` to `{ kind: 'deleted', origin }`, clears `awaitingLoad` like a stroke, and pushes one request per item that calls its `send` and is marked as a card request (no store toast on failure, like undo requests). It adds no undo entry: the card adds its own. The usual `onEmpty` reload then drops the marks once the cache has caught up, as for strokes.
+- [ ] **Step 3: Implement** — `onFailure`: `dropPending()`; reject the promise of every dropped request that carries one (undo and card requests), and of a failed undo request; `removeReversibleActions` for the entries of strokes with a dropped request, except the failed request's stroke; clear pending creates; set `failed`; `cache.reload()`; toast unless an undo or redo sent the failed request. `failed` blocks `stroke` (`refused`), every undo and redo (reject) and `queueRequests` (reject) until the next load, which clears `failed` and `edits` together, unconditionally: nothing was queued meanwhile. `queueRequests` is not blocked by the first load. In one step it sets the edit of each `deletes` to `{ kind: 'deleted', origin }`, clears `awaitingLoad` like a stroke, and pushes one request per item that calls its `send` and is marked as a card request (no store toast on failure, like undo requests). It adds no undo entry: the card adds its own. The usual `onEmpty` reload then drops the marks once the cache has caught up, as for strokes.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: keep undo usable after a failed mask save`
 

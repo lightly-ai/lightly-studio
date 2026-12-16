@@ -251,6 +251,10 @@ every annotation the stroke changed, as it was just before.
   target is cleared, or before a created annotation is deleted. The callback waits for its requests.
 - Undo is last in, first out, so the masks are exactly as the stroke left them. Restoring them is
   exact, overlaps included.
+- Undo orders its requests by what the stroke did, not by the current masks: the annotations the
+  stroke trimmed are restored first, then the target, then a created annotation is deleted. Since
+  the masks are as the stroke left them, this is the safe order, also when the store or the cache
+  doesn't know an annotation's mask yet, such as one a card undo re-created.
 - Undo re-creates an annotation only when the entry's own stroke deleted it (an erase) and it
   has no current mask. After a failed erase, the reload brings the annotation back, so undo
   updates it instead. Entries follow new IDs, placeholders included.
@@ -318,14 +322,16 @@ included.
   entry when its callback rejects, so the store's undo callback rejects when one of its requests
   fails. The undo may be done in part, and the entries below it need it undone.
 
-Until the reload succeeds, the store refuses new strokes and their undo, and keeps `masks`.
+Until the reload succeeds, the store refuses new strokes and undo, and keeps `masks`.
 Dropping them at once would let a stroke build on the stale cache and overwrite edits that were
 already saved. A refused stroke starts another reload when none is in flight, so a failed reload
 doesn't block editing for good. The same holds for the first reload of a new store (section 1).
 
-Card requests, and the undo and redo of card actions, are accepted meanwhile: the request queue
-is empty then, and they overwrite no mask a stroke built. A move's copy may hold pixels of the
-failed stroke; that adds pixels, it never loses them. So they show no new "Failed to undo".
+Card requests, and the undo and redo of card actions, are refused meanwhile too. After a failure
+`masks` can show a trim the server never got, so a card delete, or a move that copies the current
+mask, could remove the only stored copy of a pixel. So nothing is queued until the reload, and
+the reload that ends the wait always drops `masks`. Before a new store's first load `masks` is
+empty, so card requests are accepted then.
 
 **Limit:** a request can also commit after the browser saw it fail, for example when a proxy times
 out while the server still works. If it commits after the reload, it overwrites the edits made
@@ -428,6 +434,8 @@ Left out on purpose:
   - Undo of a first stroke before its create returns deletes the annotation after the create,
     and the create doesn't select it.
   - Undo of a stroke that trimmed two overlapping annotations gives the pixel back to both.
+  - Undo of a stroke whose target a card delete and its undo re-created, before any reload: the
+    trimmed annotation is restored before the target loses the pixel.
   - Undo of an erase whose delete failed updates the annotation; it doesn't create a copy.
   - Undo of a stroke that trimmed an annotation deleted elsewhere: the failure path, no re-create.
 - Errors:
@@ -444,7 +452,9 @@ Left out on purpose:
     failed.
   - A failed card delete takes the failure path, with the card's toast only.
   - A card delete queued behind a failing update: its promise rejects.
-  - A card request, or the undo of a card action, between a failure and its reload is accepted.
+  - A card request, or the undo of a card action, between a failure and its reload is refused;
+    before a new store's first load it is accepted.
+  - The load that ends a failure drops `masks`, also when a card request came before it.
 - Card actions:
   - The annotation is hidden at once, a later stroke doesn't trim it, and the delete goes out
     after the requests queued before it, so none of them fails.
