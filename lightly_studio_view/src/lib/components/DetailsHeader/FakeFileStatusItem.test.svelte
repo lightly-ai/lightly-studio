@@ -4,4 +4,4 @@
     const { file }: SlotProps['sample.details.batch-file-status'] = $props();
 </script>
 
-<span data-testid="fake-file-status-item">{file.sample_id}</span>
+<span data-testid="fake-file-status-item">{file?.sample_id ?? 'loading'}</span>

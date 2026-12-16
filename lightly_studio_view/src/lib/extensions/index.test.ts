@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { uiActivityArea } from '$lib/utils/uiActivity/uiActivity';
+import { uiActivityArea } from '$lib/utils';
 import { subscribeUiActivity, type UiActivityEvent } from '$lib/extensions';
 
 describe('UI activity through the extensions', () => {

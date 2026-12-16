@@ -1,10 +1,9 @@
 <script lang="ts">
     import type { WorkflowFile } from '$lib/hooks';
-    import { ExtensionSlot } from '$lib/extensions';
     import { TURN_COLORS, WORKFLOW_STATES, roundText, turnText } from '../workflowFileTexts';
 
     interface Props {
-        file: WorkflowFile;
+        file: Pick<WorkflowFile, 'state' | 'round' | 'your_turn' | 'waiting_for'>;
     }
 
     const { file }: Props = $props();
@@ -29,5 +28,4 @@
     >
         {turn.text}
     </span>
-    <ExtensionSlot name="sample.details.batch-file-status" props={{ file }} />
 </div>

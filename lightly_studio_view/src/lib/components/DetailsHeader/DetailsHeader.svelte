@@ -5,6 +5,7 @@
     import WorkflowReadOnlyBanner from '$lib/components/Workflow/WorkflowReadOnlyBanner/WorkflowReadOnlyBanner.svelte';
     import Separator from '$lib/components/ui/separator/separator.svelte';
     import { useWorkflowFileContext } from '$lib/contexts/WorkflowFile.svelte';
+    import { ExtensionSlot } from '$lib/extensions';
     import BreadcrumbHeaderActions from '$lib/components/SampleDetails/BreadcrumbHeaderActions/BreadcrumbHeaderActions.svelte';
     import type { Snippet } from 'svelte';
 
@@ -40,10 +41,15 @@
 <div class="flex w-full items-center justify-between">
     <div class="flex items-center gap-4">
         {@render breadcrumb()}
-        {#if context?.file}
-            <!-- Stays mounted when compact, so what other builds add after it keeps running. -->
-            <div class={compact ? 'hidden' : 'contents'} hidden={compact}>
-                <WorkflowFileStatus file={context.file} />
+        {#if context?.active}
+            <div class={compact ? 'hidden' : 'flex items-center gap-3'} hidden={compact}>
+                {#if context.file}
+                    <WorkflowFileStatus file={context.file} />
+                {/if}
+                <ExtensionSlot
+                    name="sample.details.batch-file-status"
+                    props={{ file: context.file }}
+                />
             </div>
         {/if}
     </div>

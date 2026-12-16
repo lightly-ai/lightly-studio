@@ -1,18 +1,9 @@
 import { render, screen } from '@testing-library/svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SlotRegistry } from '$lib/extensions';
-import { registry } from '$lib/extensions/registry';
+import { describe, expect, it } from 'vitest';
 import WorkflowFileStatus from './WorkflowFileStatus.svelte';
-import FakeFileStatusItem from './FakeFileStatusItem.test.svelte';
 import { workflowFile } from '../workflowFile.fixture';
 
-vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
-
 describe('WorkflowFileStatus', () => {
-    afterEach(() => {
-        delete registry['sample.details.batch-file-status'];
-    });
-
     it('shows the state badge, an unsubmitted round and the user’s turn', () => {
         render(WorkflowFileStatus, { props: { file: workflowFile } });
 
@@ -40,20 +31,5 @@ describe('WorkflowFileStatus', () => {
             'Waiting for pedro@example.com'
         );
         expect(screen.getByTestId('workflow-turn')).toHaveStyle({ color: '#9f9fa6' });
-    });
-
-    it('shows nothing after the turn when no other build adds to it', () => {
-        render(WorkflowFileStatus, { props: { file: workflowFile } });
-
-        expect(screen.getByTestId('workflow-turn').nextElementSibling).toBeNull();
-    });
-
-    it('shows the components another build adds right after the turn, for this file', () => {
-        registry['sample.details.batch-file-status'] = [FakeFileStatusItem];
-        render(WorkflowFileStatus, { props: { file: workflowFile } });
-
-        const added = screen.getByTestId('workflow-turn').nextElementSibling;
-        expect(added).toBe(screen.getByTestId('fake-file-status-item'));
-        expect(added).toHaveTextContent('sample-3');
     });
 });

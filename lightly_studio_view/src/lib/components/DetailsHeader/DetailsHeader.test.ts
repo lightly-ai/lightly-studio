@@ -2,7 +2,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { get, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SlotRegistry } from '$lib/extensions';
+import { registry } from '$lib/extensions/registry';
 import DetailsHeader from './DetailsHeader.svelte';
+import FakeFileStatusItem from './FakeFileStatusItem.test.svelte';
 import { workflowFile } from '$lib/components/Workflow/workflowFile.fixture';
 import type { useWorkflowFileContext } from '$lib/contexts/WorkflowFile.svelte';
 
@@ -40,6 +43,7 @@ vi.mock('$lib/hooks/useSettingsDialog/useSettingsDialog', () => ({
 vi.mock('$lib/hooks/useAuth/useAuth', () => ({
     default: () => ({ user: { role: mocks.role } })
 }));
+vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
 vi.mock('$lib/contexts/WorkflowFile.svelte', () => ({
     useWorkflowFileContext: () => mocks.workflow
 }));
@@ -59,6 +63,7 @@ describe('DetailsHeader', () => {
         mocks.isEditingMode = writable(false);
         mocks.workflow = undefined;
         mocks.role = 'labeler';
+        delete registry['sample.details.batch-file-status'];
     });
 
     it('shows the breadcrumb, edit actions and side-panel toggle outside a batch', () => {
@@ -161,7 +166,26 @@ describe('DetailsHeader', () => {
         );
     });
 
+    it('shows what another build adds right after the file status', () => {
+        registry['sample.details.batch-file-status'] = [FakeFileStatusItem];
+        mocks.workflow = { active: true, isError: false, file: workflowFile };
+        renderHeader();
+
+        const added = screen.getByTestId('fake-file-status-item');
+        expect(screen.getByTestId('workflow-file-status').nextElementSibling).toBe(added);
+        expect(added).toHaveTextContent('sample-3');
+    });
+
+    it('keeps what another build adds while the file loads', () => {
+        registry['sample.details.batch-file-status'] = [FakeFileStatusItem];
+        mocks.workflow = { active: true, isError: false, file: undefined };
+        renderHeader();
+
+        expect(screen.getByTestId('fake-file-status-item')).toHaveTextContent('loading');
+    });
+
     it('shows only the breadcrumb and extra actions when compact, keeping the edit shortcut and the file status mounted', async () => {
+        registry['sample.details.batch-file-status'] = [FakeFileStatusItem];
         mocks.workflow = {
             active: true,
             canEdit: true,
@@ -179,6 +203,7 @@ describe('DetailsHeader', () => {
         expect(screen.getByTestId('breadcrumb-edit-button')).not.toBeVisible();
         expect(screen.queryByTestId('side-panel-toggle')).not.toBeInTheDocument();
         expect(screen.getByTestId('workflow-file-status')).not.toBeVisible();
+        expect(screen.getByTestId('fake-file-status-item')).not.toBeVisible();
         expect(screen.queryByTestId('workflow-file-actions')).not.toBeInTheDocument();
 
         await fireEvent.keyDown(window, { key: 'e' });

@@ -4,6 +4,5 @@ export {
     subscribeUiActivity,
     type UiActivityEvent,
     type UiActivityFilter,
-    type UiActivityKind,
-    type UiViewName
-} from '$lib/utils/uiActivity/uiActivity';
+    type UiActivityKind
+} from '$lib/utils';
