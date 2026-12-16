@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -15,6 +16,7 @@ from lightly_studio.few_shot_classifier.classifier_manager import (
     LOW_CONFIDENCE_SAMPLES_NEEDED,
     ClassifierEntry,
     ClassifierManager,
+    ClassifierManagerProvider,
 )
 from lightly_studio.few_shot_classifier.random_forest_classifier import (
     RandomForest,
@@ -41,7 +43,20 @@ from lightly_studio.resolvers.annotations.annotations_filter import (
 from tests.helpers_resolvers import (
     create_collection,
     create_embedding_model,
+    create_image,
+    create_sample_embedding,
 )
+
+
+class TestClassifierManagerProvider:
+    def test_get_classifier_manager(self, mocker: MockerFixture) -> None:
+        mocker.patch.object(ClassifierManagerProvider, "_instance", None)
+
+        first = ClassifierManagerProvider.get_classifier_manager()
+        second = ClassifierManagerProvider.get_classifier_manager()
+
+        assert isinstance(first, ClassifierManager)
+        assert second is first
 
 
 class TestClassifierManager:
@@ -153,6 +168,28 @@ class TestClassifierManager:
         with pytest.raises(ValueError, match=r"Classifier with ID .* not found"):
             classifier_manager.commit_temp_classifier(classifier_id=uuid4())
 
+    def test_commit_temp_classifier__not_trained(
+        self,
+        db_session: Session,
+        mocker: MockerFixture,
+    ) -> None:
+        classifier_manager = ClassifierManager()
+        mocker.patch.object(
+            collection_embedding_model_resolver,
+            "get_default_model_by_collection_id",
+            return_value=EmbeddingModelTable(name="test", embedding_dimension=3),
+        )
+        classifier = classifier_manager.create_classifier(
+            session=db_session,
+            name="test_classifier",
+            class_list=["class1"],
+            collection_id=uuid4(),
+        )
+
+        with pytest.raises(ValueError, match=r"is not trained yet\."):
+            classifier_manager.commit_temp_classifier(classifier_id=classifier.classifier_id)
+        assert not classifier.is_active
+
     def test_train(
         self,
         db_session: Session,
@@ -201,6 +238,29 @@ class TestClassifierManager:
         )
         assert classifier.few_shot_classifier.is_trained()
 
+    def test_train__classifier_not_found(self, db_session: Session) -> None:
+        classifier_manager = ClassifierManager()
+        classifier_id = uuid4()
+
+        with pytest.raises(ValueError, match=f"Classifier with ID {classifier_id} not found."):
+            classifier_manager.train_classifier(session=db_session, classifier_id=classifier_id)
+
+    def test_train__no_embedding_model(
+        self,
+        db_session: Session,
+        mocker: MockerFixture,
+        classifier: ClassifierEntry,
+        classifier_manager: ClassifierManager,
+    ) -> None:
+        mocker.patch.object(
+            classifier_manager_module, "_get_embedding_model_by_name", return_value=None
+        )
+
+        with pytest.raises(ValueError, match=r"No embedding model found for name 'test_model'"):
+            classifier_manager.train_classifier(
+                session=db_session, classifier_id=classifier.classifier_id
+            )
+
     def test_drop_classifier(
         self,
         db_session: Session,
@@ -246,6 +306,13 @@ class TestClassifierManager:
         classifier_id = uuid4()
         with pytest.raises(ValueError, match=f"Classifier with ID {classifier_id} not found."):
             classifier_manager.drop_temp_classifier(classifier_id)
+
+    def test_drop_classifier__active(
+        self, classifier: ClassifierEntry, classifier_manager: ClassifierManager
+    ) -> None:
+        with pytest.raises(ValueError, match=r"is active and cannot be dropped\."):
+            classifier_manager.drop_temp_classifier(classifier_id=classifier.classifier_id)
+        assert classifier.classifier_id in classifier_manager._classifiers
 
     def test_provide_negative_samples(
         self,
@@ -332,6 +399,21 @@ class TestClassifierManager:
                 classifier_id=invalid_id,
                 file_path=tmp_path / "test.pkl",
             )
+
+    def test_save_classifier_to_file__inactive(
+        self,
+        tmp_path: Path,
+        classifier: ClassifierEntry,
+        classifier_manager: ClassifierManager,
+    ) -> None:
+        classifier.is_active = False
+        save_path = tmp_path / "classifier.pkl"
+
+        with pytest.raises(ValueError, match=r"is not active and cannot be saved\."):
+            classifier_manager.save_classifier_to_file(
+                classifier_id=classifier.classifier_id, file_path=save_path
+            )
+        assert not save_path.exists()
 
     def test_update_annotations(
         self,
@@ -477,6 +559,13 @@ class TestClassifierManager:
         history = classifier_manager.get_annotations(classifier.classifier_id)
         assert "class1" in history
         assert len(history["class1"]) == 4
+
+    def test_get_annotations__classifier_not_found(self) -> None:
+        classifier_manager = ClassifierManager()
+        classifier_id = uuid4()
+
+        with pytest.raises(ValueError, match=f"Classifier with ID {classifier_id} not found."):
+            classifier_manager.get_annotations(classifier_id=classifier_id)
 
     def test_annotations__new_class(
         self, classifier: ClassifierEntry, classifier_manager: ClassifierManager
@@ -665,6 +754,33 @@ class TestClassifierManager:
         # contain only one positive sample.
         assert len(result["positive"]) == 1
         assert len(result["negative"]) == LOW_CONFIDENCE_SAMPLES_NEEDED
+
+    def test_get_samples_for_fine_tuning__classifier_not_found(self, db_session: Session) -> None:
+        classifier_manager = ClassifierManager()
+        classifier_id = uuid4()
+
+        with pytest.raises(ValueError, match=f"Classifier with ID {classifier_id} not found."):
+            classifier_manager.get_samples_for_fine_tuning(
+                session=db_session, collection_id=uuid4(), classifier_id=classifier_id
+            )
+
+    def test_get_samples_for_fine_tuning__no_embedding_model(
+        self,
+        db_session: Session,
+        mocker: MockerFixture,
+        classifier: ClassifierEntry,
+        classifier_manager: ClassifierManager,
+    ) -> None:
+        mocker.patch.object(
+            classifier_manager_module, "_get_embedding_model_by_name", return_value=None
+        )
+
+        with pytest.raises(ValueError, match=r"No embedding model found for name 'test_model'"):
+            classifier_manager.get_samples_for_fine_tuning(
+                session=db_session,
+                collection_id=classifier.collection_id,
+                classifier_id=classifier.classifier_id,
+            )
 
     def test_get_all_classifiers(
         self,
@@ -911,6 +1027,121 @@ class TestClassifierManager:
                 collection_id=collection_id,
             )
 
+    def test_run_classifier__classifier_not_found(self, db_session: Session) -> None:
+        classifier_manager = ClassifierManager()
+        classifier_id = uuid4()
+
+        with pytest.raises(ValueError, match=f"Classifier with ID {classifier_id} not found."):
+            classifier_manager.run_classifier(
+                session=db_session, classifier_id=classifier_id, collection_id=uuid4()
+            )
+
+    def test_run_classifier__inactive(
+        self,
+        db_session: Session,
+        classifier: ClassifierEntry,
+        classifier_manager: ClassifierManager,
+    ) -> None:
+        classifier.is_active = False
+
+        with pytest.raises(ValueError, match=r"is not active and cannot be used\."):
+            classifier_manager.run_classifier(
+                session=db_session,
+                classifier_id=classifier.classifier_id,
+                collection_id=classifier.collection_id,
+            )
+
+    def test_run_classifier__no_embedding_model(
+        self,
+        db_session: Session,
+        mocker: MockerFixture,
+        classifier: ClassifierEntry,
+        classifier_manager: ClassifierManager,
+    ) -> None:
+        mocker.patch.object(
+            classifier_manager_module, "_get_embedding_model_by_name", return_value=None
+        )
+
+        with pytest.raises(ValueError, match=r"No embedding model found for name 'test_model'"):
+            classifier_manager.run_classifier(
+                session=db_session,
+                classifier_id=classifier.classifier_id,
+                collection_id=classifier.collection_id,
+            )
+
+    def test_get_classifier_by_id(
+        self, classifier: ClassifierEntry, classifier_manager: ClassifierManager
+    ) -> None:
+        result = classifier_manager.get_classifier_by_id(classifier_id=classifier.classifier_id)
+
+        assert result.classifier_id == classifier.classifier_id
+        assert result.classifier_name == "test_classifier"
+        assert result.class_list == ["class1"]
+
+    def test_get_classifier_by_id__not_found(self) -> None:
+        classifier_manager = ClassifierManager()
+        classifier_id = uuid4()
+
+        with pytest.raises(ValueError, match=f"Classifier with ID {classifier_id} not found."):
+            classifier_manager.get_classifier_by_id(classifier_id=classifier_id)
+
+    def test_save_and_load_classifier_buffer(
+        self,
+        db_session: Session,
+        classifier: ClassifierEntry,
+        classifier_manager: ClassifierManager,
+    ) -> None:
+        buffer = io.BytesIO()
+        classifier_manager.save_classifier_to_buffer(
+            classifier_id=classifier.classifier_id, buffer=buffer
+        )
+        buffer.seek(0)
+
+        loaded = classifier_manager.load_classifier_from_buffer(
+            session=db_session, buffer=buffer, collection_id=classifier.collection_id
+        )
+
+        assert loaded.classifier_id != classifier.classifier_id
+        assert loaded.is_active
+        assert loaded.collection_id == classifier.collection_id
+        assert loaded.few_shot_classifier.name == "test_classifier"
+        assert loaded.annotations == {"class1": []}
+        assert classifier_manager._classifiers[loaded.classifier_id] is loaded
+
+    def test_save_classifier_to_buffer__classifier_not_found(self) -> None:
+        classifier_manager = ClassifierManager()
+        classifier_id = uuid4()
+
+        with pytest.raises(ValueError, match=f"Classifier with ID {classifier_id} not found."):
+            classifier_manager.save_classifier_to_buffer(
+                classifier_id=classifier_id, buffer=io.BytesIO()
+            )
+
+    def test_load_classifier_from_buffer__no_embedding_model(
+        self,
+        db_session: Session,
+        mocker: MockerFixture,
+        classifier: ClassifierEntry,
+        classifier_manager: ClassifierManager,
+    ) -> None:
+        buffer = io.BytesIO()
+        classifier_manager.save_classifier_to_buffer(
+            classifier_id=classifier.classifier_id, buffer=buffer
+        )
+        buffer.seek(0)
+        mocker.patch.object(
+            classifier_manager_module, "_get_embedding_model_by_name", return_value=None
+        )
+
+        with pytest.raises(
+            ValueError,
+            match=r"No matching embedding model found for the classifier's name: 'test_model'",
+        ):
+            classifier_manager.load_classifier_from_buffer(
+                session=db_session, buffer=buffer, collection_id=classifier.collection_id
+            )
+        assert list(classifier_manager._classifiers) == [classifier.classifier_id]
+
 
 def test_get_embedding_model_by_name__resolves_within_dataset(db_session: Session) -> None:
     # A child collection shares its parent's dataset, so a model registered under the parent
@@ -931,3 +1162,52 @@ def test_get_embedding_model_by_name__resolves_within_dataset(db_session: Sessio
     )
     assert result is not None
     assert result.embedding_model_id == model.embedding_model_id
+
+
+def test_get_embedding_model_by_name__collection_not_found(db_session: Session) -> None:
+    collection_id = uuid4()
+
+    with pytest.raises(ValueError, match=f"Collection {collection_id} not found."):
+        classifier_manager_module._get_embedding_model_by_name(
+            session=db_session, embedding_model_name="model", collection_id=collection_id
+        )
+
+
+def test_create_annotation_labels_for_classifier__collection_not_found(
+    db_session: Session, classifier: ClassifierEntry
+) -> None:
+    with pytest.raises(ValueError, match=r"doesn't exist"):
+        classifier_manager_module._create_annotation_labels_for_classifier(
+            session=db_session, collection_id=uuid4(), classifier=classifier
+        )
+    assert classifier.annotation_label_ids is None
+
+
+def test_create_annotated_embeddings(db_session: Session) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    embedding_model = create_embedding_model(
+        session=db_session, collection_id=collection_id, embedding_dimension=2
+    )
+    cat_image = create_image(
+        session=db_session, collection_id=collection_id, file_path_abs="/path/cat.png"
+    )
+    dog_image = create_image(
+        session=db_session, collection_id=collection_id, file_path_abs="/path/dog.png"
+    )
+    for image, embedding in [(cat_image, [1.0, 0.0]), (dog_image, [0.0, 1.0])]:
+        create_sample_embedding(
+            session=db_session,
+            sample_id=image.sample_id,
+            embedding_model_id=embedding_model.embedding_model_id,
+            embedding=embedding,
+        )
+
+    annotated_embeddings = classifier_manager_module._create_annotated_embeddings(
+        session=db_session,
+        class_to_sample_ids={"cat": [cat_image.sample_id], "dog": [dog_image.sample_id]},
+        embedding_model_id=embedding_model.embedding_model_id,
+    )
+
+    assert [
+        (annotated.annotation, list(annotated.embedding)) for annotated in annotated_embeddings
+    ] == [("cat", [1.0, 0.0]), ("dog", [0.0, 1.0])]
