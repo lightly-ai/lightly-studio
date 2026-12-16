@@ -216,8 +216,8 @@ python_files = "tests/*.py tests/**/*.py"
 omit = ["*/migrations/*", "*/vendor/*", "*/scripts/*", "*/examples/*"]
 
 [tool.coverage.report]
-# Imports for type checking only do not run.
-exclude_also = ["if TYPE_CHECKING:"]
+# Imports for type checking only do not run. Tests call the script entry points directly.
+exclude_also = ["if TYPE_CHECKING:", "if __name__ == .__main__.:"]
 
 [build-system]
 requires = ["hatchling"]
