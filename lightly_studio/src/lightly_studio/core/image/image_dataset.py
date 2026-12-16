@@ -747,7 +747,6 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             raise FileNotFoundError(f"COCO caption json file not found: '{annotations_json}'")
 
         created_sample_ids = add_images.load_into_dataset_from_coco_captions(
-            session=db_manager.persistent_session(),
             ingestion=active_transport.get_transport().ingestion,
             root_collection_id=self.collection_id,
             annotations_json=annotations_json,

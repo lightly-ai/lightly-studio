@@ -33,11 +33,11 @@ from lightly_studio.dataset import remote_storage
 from lightly_studio.models.caption import CaptionCreate
 from lightly_studio.models.image import AddImagesResult, ImageCreate
 from lightly_studio.resolvers import (
-    caption_resolver,
     image_resolver,
     sample_resolver,
     tag_resolver,
 )
+from lightly_studio.transport import active_transport
 from lightly_studio.transport.ingestion_transport import IngestionTransport
 from lightly_studio.type_definitions import PathLike
 from lightly_studio.utils import parallelize
@@ -291,8 +291,7 @@ def load_into_dataset_from_labelformat(  # noqa: PLR0913
     return created_sample_ids
 
 
-def load_into_dataset_from_coco_captions(  # noqa: PLR0913
-    session: Session,
+def load_into_dataset_from_coco_captions(
     ingestion: IngestionTransport,
     root_collection_id: UUID,
     annotations_json: Path,
@@ -302,7 +301,6 @@ def load_into_dataset_from_coco_captions(  # noqa: PLR0913
     """Load samples and captions from a COCO captions file into the dataset.
 
     Args:
-        session: Database session for the captions.
         ingestion: The transport that adds the images.
         root_collection_id: Identifier of the root collection that receives the samples.
         annotations_json: Path to the COCO captions annotations file.
@@ -359,7 +357,6 @@ def load_into_dataset_from_coco_captions(  # noqa: PLR0913
             result = ingestion.add_images(collection_id=root_collection_id, images=batch)
             _record_outcomes(report=report, images=batch, outcomes=result.outcomes)
             _process_batch_captions(
-                session=session,
                 collection_id=root_collection_id,
                 created_path_to_id=result.sample_ids,
                 path_to_captions=path_to_captions,
@@ -595,7 +592,6 @@ def _create_batch_samples(
 
 
 def _process_batch_captions(
-    session: Session,
     collection_id: UUID,
     created_path_to_id: Mapping[str, UUID],
     path_to_captions: Mapping[str, list[str]],
@@ -618,6 +614,6 @@ def _process_batch_captions(
             )
             captions_to_create.append(caption)
 
-    caption_resolver.create_many(
-        session=session, parent_collection_id=collection_id, captions=captions_to_create
+    active_transport.get_transport().captions.add(
+        parent_collection_id=collection_id, captions=captions_to_create
     )
