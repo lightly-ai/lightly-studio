@@ -46,6 +46,8 @@ logger = logging.getLogger(__name__)
 
 # Constants
 SAMPLE_BATCH_SIZE = 32  # Number of samples to process in a single batch
+# In remote mode each batch is one server job, and the client polls it once a second
+COCO_CAPTION_BATCH_SIZE = 200
 # Cloud backends read ahead 5-50 MiB by default. Use 256 KiB chunks for image probes.
 _IMAGE_PROBE_BLOCK_SIZE = 256 * 1024
 
@@ -352,8 +354,8 @@ def load_into_dataset_from_coco_captions(
     # A rerun skips the images that exist, so an interrupted run must not leave many images
     # without captions. Write the captions of each batch before the next batch.
     with tqdm(total=len(images_to_add), desc="Processing images", unit=" images") as progress:
-        for batch_start in range(0, len(images_to_add), SAMPLE_BATCH_SIZE):
-            batch = images_to_add[batch_start : batch_start + SAMPLE_BATCH_SIZE]
+        for batch_start in range(0, len(images_to_add), COCO_CAPTION_BATCH_SIZE):
+            batch = images_to_add[batch_start : batch_start + COCO_CAPTION_BATCH_SIZE]
             result = ingestion.add_images(collection_id=root_collection_id, images=batch)
             _record_outcomes(report=report, images=batch, outcomes=result.outcomes)
             _process_batch_captions(

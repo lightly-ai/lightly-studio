@@ -580,7 +580,7 @@ def test_load_into_dataset_from_coco_captions__writes_captions_per_batch(
     }
     annotations_path = tmp_path / "annotations.json"
     annotations_path.write_text(json.dumps(coco_dict))
-    mocker.patch.object(add_images, "SAMPLE_BATCH_SIZE", 2)
+    mocker.patch.object(add_images, "COCO_CAPTION_BATCH_SIZE", 2)
     create_captions_spy = mocker.spy(caption_resolver, "create_many")
 
     sample_ids = add_images.load_into_dataset_from_coco_captions(
