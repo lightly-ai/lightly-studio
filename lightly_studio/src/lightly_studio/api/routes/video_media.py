@@ -50,12 +50,18 @@ class _CloudFile:
     reader: BinaryIO
     supports_ranges: bool
     """If `False`, `reader` can only read the file once from start to end."""
+    etag: str | None
+    """The version of the file. All reads of `reader` are from this version.
+
+    `None` if the storage does not guarantee this. Only S3 does.
+    """
 
 
 @app_router.get("/{sample_id}")
 async def serve_video_by_sample_id(
     sample_id: str,
     range_header: str | None = Header(None, alias="range"),
+    if_range_header: str | None = Header(None, alias="if-range"),
 ) -> Response:
     """Serve a video by sample ID with HTTP Range request support.
 
@@ -66,6 +72,8 @@ async def serve_video_by_sample_id(
     Args:
         sample_id: The ID of the video sample.
         range_header: The HTTP Range header value.
+        if_range_header: The HTTP If-Range header value: the ETag of the file that the
+            browser already has a part of. If the file changed, the response is the full file.
 
     Returns:
         A `FileResponse` for a local file, or a `StreamingResponse` for a cloud file.
@@ -87,7 +95,10 @@ async def serve_video_by_sample_id(
             headers={"Cache-Control": CACHE_CONTROL},
         )
     return _stream_cloud_file(
-        cloud_file=video_file, media_type=media_type, range_header=range_header
+        cloud_file=video_file,
+        media_type=media_type,
+        range_header=range_header,
+        if_range_header=if_range_header,
     )
 
 
@@ -137,7 +148,8 @@ def _open_cloud_file(fs: fsspec.AbstractFileSystem, fs_path: str) -> _CloudFile:
     Raises:
         OSError: If the file cannot be opened or its size is not known.
     """
-    if "s3" in fs.protocol:
+    is_s3 = "s3" in fs.protocol
+    if is_s3:
         # A listing from before the object changed has an old ETag, and each read then fails.
         fs.invalidate_cache(fs_path)
     # Do not pass `size`: s3fs then does not check that the object stays the same.
@@ -147,6 +159,7 @@ def _open_cloud_file(fs: fsspec.AbstractFileSystem, fs_path: str) -> _CloudFile:
         size=_get_file_size(fs=fs, fs_path=fs_path, reader=reader),
         reader=reader,
         supports_ranges=True,
+        etag=reader.details.get("ETag") if is_s3 else None,
     )
 
 
@@ -170,6 +183,7 @@ def _open_http_file(fs: fsspec.AbstractFileSystem, fs_path: str) -> _CloudFile:
             # fsspec opens a sequential stream for block size 0.
             reader=fs.open(fs_path, mode="rb", block_size=0),
             supports_ranges=False,
+            etag=None,
         )
     except aiohttp.ClientError as exc:
         raise OSError(str(exc)) from exc
@@ -197,18 +211,27 @@ def _supports_ranges(reader: BinaryIO) -> bool:
 
 
 def _stream_cloud_file(
-    cloud_file: _CloudFile, media_type: str, range_header: str | None
+    cloud_file: _CloudFile,
+    media_type: str,
+    range_header: str | None,
+    if_range_header: str | None,
 ) -> StreamingResponse:
+    headers = {"Cache-Control": CACHE_CONTROL}
+    if cloud_file.etag:
+        headers["ETag"] = cloud_file.etag
+
     # RFC 9110 lets a server ignore the Range header. Browsers do not ask for many ranges.
     is_multi_range = range_header is not None and "," in range_header
-    if range_header is None or is_multi_range or not cloud_file.supports_ranges:
+    is_same_version = if_range_header is None or if_range_header == cloud_file.etag
+    can_send_range = cloud_file.supports_ranges and is_same_version and not is_multi_range
+    if range_header is None or not can_send_range:
         return StreamingResponse(
             _read_byte_range(cloud_file=cloud_file, start=0, end=cloud_file.size - 1),
             media_type=media_type,
             headers={
+                **headers,
                 "Accept-Ranges": "bytes" if cloud_file.supports_ranges else "none",
                 "Content-Length": str(cloud_file.size),
-                "Cache-Control": CACHE_CONTROL,
             },
         )
 
@@ -229,10 +252,10 @@ def _stream_cloud_file(
         status_code=206,
         media_type=media_type,
         headers={
+            **headers,
             "Accept-Ranges": "bytes",
             "Content-Range": f"bytes {start}-{end}/{cloud_file.size}",
             "Content-Length": str(end - start + 1),
-            "Cache-Control": CACHE_CONTROL,
         },
     )
 

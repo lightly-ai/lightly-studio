@@ -320,6 +320,51 @@ def test_serve_video_by_sample_id__s3_object_replaced_after_listing(
     assert response.content == b"replacement"
 
 
+def test_serve_video_by_sample_id__s3_if_range_same_object(
+    media_test_client: TestClient, db_session: Session, s3_client: Any
+) -> None:
+    sample_id = _create_video(session=db_session, path=S3_URI)
+    etag = s3_client.put_object(Bucket=S3_BUCKET, Key=S3_KEY, Body=b"original")["ETag"]
+
+    response = media_test_client.get(
+        f"/videos/media/{sample_id}", headers={"Range": "bytes=2-5", "If-Range": etag}
+    )
+
+    assert response.status_code == 206
+    assert response.headers["etag"] == etag
+    assert response.content == b"igin"
+
+
+def test_serve_video_by_sample_id__s3_if_range_object_replaced(
+    media_test_client: TestClient, db_session: Session, s3_client: Any
+) -> None:
+    sample_id = _create_video(session=db_session, path=S3_URI)
+    old_etag = s3_client.put_object(Bucket=S3_BUCKET, Key=S3_KEY, Body=b"original")["ETag"]
+    new_etag = s3_client.put_object(Bucket=S3_BUCKET, Key=S3_KEY, Body=b"replacement")["ETag"]
+
+    response = media_test_client.get(
+        f"/videos/media/{sample_id}", headers={"Range": "bytes=2-5", "If-Range": old_etag}
+    )
+
+    assert response.status_code == 200
+    assert response.headers["etag"] == new_etag
+    assert response.content == b"replacement"
+
+
+def test_serve_video_by_sample_id__cloud_if_range_without_etag(
+    media_test_client: TestClient, db_session: Session, cloud_video_path: str
+) -> None:
+    sample_id = _create_video(session=db_session, path=cloud_video_path)
+
+    response = media_test_client.get(
+        f"/videos/media/{sample_id}", headers={"Range": "bytes=2-5", "If-Range": '"unknown"'}
+    )
+
+    assert response.status_code == 200
+    assert "etag" not in response.headers
+    assert response.content == VIDEO_BYTES
+
+
 def test_serve_video_by_sample_id__http_range(
     media_test_client: TestClient, db_session: Session, http_range_server: ThreadingHTTPServer
 ) -> None:
