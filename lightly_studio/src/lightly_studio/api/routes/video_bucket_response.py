@@ -9,7 +9,7 @@ import re
 import fsspec
 from fastapi.responses import StreamingResponse
 
-from lightly_studio.dataset import bucket_stream
+from lightly_studio.dataset import bucket_stream, remote_storage
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +79,8 @@ def _limit_open_range(range_header: str, max_bytes: int) -> str | None:
 
 
 async def _open_stream(file_path: str, byte_range: str) -> bucket_stream.BucketStream | None:
+    # Without this, a few paused videos block all other reads from S3.
+    remote_storage.configure_stream_connections(path=file_path)
     try:
         fs, fs_path = await asyncio.to_thread(fsspec.core.url_to_fs, file_path)
         if not bucket_stream.supports_streaming(fs=fs):

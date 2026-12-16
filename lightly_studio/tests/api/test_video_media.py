@@ -5,16 +5,17 @@ from __future__ import annotations
 import asyncio
 import io
 import threading
-from collections.abc import Generator, Mapping
+from collections.abc import AsyncGenerator, Generator, Mapping
 from concurrent.futures import Future, ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 import boto3
 import fsspec
 import pytest
+from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 from fsspec.implementations.memory import MemoryFile, MemoryFileSystem
 from moto.server import ThreadedMotoServer
@@ -447,6 +448,40 @@ def test_serve_video_by_sample_id__s3_missing_file(
 
     assert response.status_code == 404
     assert response.json() == {"error": "File not found: s3://test-videos/missing.mp4"}
+
+
+def test_serve_video_by_sample_id__paused_s3_videos(
+    media_test_client: TestClient,  # noqa: ARG001
+    db_session: Session,
+    s3_client: Any,
+) -> None:
+    # Larger than the read buffer of the S3 client, so a paused video keeps its connection.
+    content = bytes(1024 * 1024)
+    # One more than the number of connections that botocore allows by default.
+    paused_video_count = 11
+    s3_client.put_object(Bucket=S3_BUCKET, Key=S3_KEY, Body=content)
+    sample_id = _create_video(session=db_session, path=S3_URI)
+
+    async def start_video() -> AsyncGenerator[bytes, None]:
+        response = await video_media.serve_video_by_sample_id(
+            sample_id=sample_id, range_header="bytes=0-"
+        )
+        assert isinstance(response, StreamingResponse)
+        chunks = cast(AsyncGenerator[bytes, None], response.body_iterator)
+        await chunks.__anext__()
+        return chunks
+
+    async def start_and_pause_videos() -> int:
+        videos: list[AsyncGenerator[bytes, None]] = []
+        try:
+            for _ in range(paused_video_count):
+                videos.append(await asyncio.wait_for(start_video(), timeout=10))
+        finally:
+            for chunks in videos:
+                await chunks.aclose()
+        return len(videos)
+
+    assert asyncio.run(start_and_pause_videos()) == 11
 
 
 def test_serve_video_by_sample_id__http_range(

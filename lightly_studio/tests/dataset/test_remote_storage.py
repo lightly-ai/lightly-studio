@@ -49,3 +49,31 @@ def test_configure_connections(
     remote_storage.configure_connections(paths=["s3://bucket/image.png"])
 
     assert fsspec.config.conf["s3"]["config_kwargs"]["max_pool_connections"] == expected_pool_size
+
+
+@pytest.mark.parametrize(
+    ("initial_config", "expected_pool_size"),
+    [
+        ({}, 100),
+        # An existing larger pool must not be shrunk.
+        ({"s3": {"config_kwargs": {"max_pool_connections": 200}}}, 200),
+    ],
+)
+def test_configure_stream_connections(
+    initial_config: dict[str, dict[str, dict[str, int]]],
+    expected_pool_size: int,
+    mocker: MockerFixture,
+) -> None:
+    mocker.patch.dict(fsspec.config.conf, initial_config, clear=True)
+
+    remote_storage.configure_stream_connections(path="s3://bucket/video.mp4")
+
+    assert fsspec.config.conf["s3"]["config_kwargs"]["max_pool_connections"] == expected_pool_size
+
+
+def test_configure_stream_connections__not_s3(mocker: MockerFixture) -> None:
+    mocker.patch.dict(fsspec.config.conf, {}, clear=True)
+
+    remote_storage.configure_stream_connections(path="/videos/video.mp4")
+
+    assert fsspec.config.conf == {}
