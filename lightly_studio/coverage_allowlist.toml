@@ -4,10 +4,3 @@
 # Regenerate: python ../.github/scripts/check_coverage.py --report coverage.json --write-allowlist coverage_allowlist.toml
 
 [floors]
-"src/lightly_studio/api/routes/api/export.py" = 85
-"src/lightly_studio/api/routes/api/settings.py" = 80
-"src/lightly_studio/core/lightly_train_helpers/generate_train_script.py" = 70
-"src/lightly_studio/dataset/file_utils.py" = 85
-"src/lightly_studio/export/video_frame_dataset_export.py" = 85
-"src/lightly_studio/export_schema.py" = 0
-"src/lightly_studio/export_version.py" = 75
