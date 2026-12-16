@@ -7,10 +7,6 @@ interface VendorChunk {
     idPatterns: string[];
 }
 
-// The Vite 6 default. Vite 7 raised the default to 'baseline-widely-available', which drops
-// Chrome, Edge, and Firefox before version 111 and Safari before 16.4.
-const BROWSER_TARGETS = ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'];
-
 // The first chunk with a matching pattern gets the module, so the catch-all `vendor` is last.
 const VENDOR_CHUNKS: VendorChunk[] = [
     // Keep the preload helper in the base vendor chunk to avoid circular initialization.
@@ -47,7 +43,6 @@ export default defineConfig(({ mode }) => {
         },
 
         build: {
-            target: BROWSER_TARGETS,
             sourcemap: process.env.SOURCEMAP ? 'hidden' : false,
             rollupOptions: {
                 output: {
