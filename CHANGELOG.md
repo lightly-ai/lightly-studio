@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: After `ls.connect()`, download the embeddings of a group query with `query.to_embeddings()`, and the metadata of a video, video frame or group query with `query.to_metadata()`.
 - Python SDK: After `ls.connect()`, read the metadata of each sample with `sample.metadata`.
 - Python SDK: After `ls.connect()`, add ActivityNet annotations to existing videos with `add_annotations_from_activitynet`.
+- Python SDK: After `ls.connect()`, add videos with YouTube-VIS annotations with `add_videos_from_youtube_vis`. The videos must be on a path that your computer and the server can read.
 - Python SDK: After `ls.connect()`, add annotations to existing images from labelformat, COCO, YOLO and Pascal VOC files. Pass `embed_annotations=False`, except for Pascal VOC.
 - Python SDK: After `ls.connect()`, add images together with their annotations from labelformat, COCO, YOLO, Lightly and Pascal VOC files. Pass `embed_annotations=False`, except for Pascal VOC.
 - Python SDK: After `ls.connect()`, add images together with their COCO captions with `add_samples_from_coco_caption`.
