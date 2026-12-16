@@ -123,39 +123,30 @@ export function createFakeCache(): FakeCache {
     return fake;
 }
 
-let latestStore: MaskEditStore | null = null;
-
 export function createTestStore(cached: AnnotationView[] = []) {
     const api = createFakeApi();
     const cache = createFakeCache();
     const store = createMaskEditStore({ size: SIZE, api: api.api, cache: cache.cache });
     cache.annotations = cached;
     cache.emitLoaded();
-    latestStore = store;
-    return { store, api, cache };
+    return { store, api, cache, ...createStrokeBuilders(store) };
 }
 
-/** Begins the stroke on the store of the latest `createTestStore` call. */
-function strokeStart(): number {
-    if (latestStore === null) throw new Error('Call createTestStore first');
-    return latestStore.beginStroke();
-}
-
-function strokeInput(targetId: string, stroke: StrokeInput['stroke']): StrokeInput {
-    return {
+/** Builds stroke inputs that begin on `store`, without locks and with trimming. */
+function createStrokeBuilders(store: MaskEditStore) {
+    const strokeInput = (targetId: string, stroke: StrokeInput['stroke']): StrokeInput => ({
         stroke,
-        start: strokeStart(),
+        start: store.beginStroke(),
         targetId,
         lockedIds: new Set(),
         trimsOthers: true
+    });
+    return {
+        brush: (targetId: string, bits: string) =>
+            strokeInput(targetId, { tool: 'brush', mode: 'add', pixels: maskFromBits(bits) }),
+        eraser: (targetId: string, bits: string) =>
+            strokeInput(targetId, { tool: 'eraser', mode: 'remove', pixels: maskFromBits(bits) }),
+        slic: (targetId: string, mode: 'add' | 'remove', bits: string) =>
+            strokeInput(targetId, { tool: 'slic', mode, pixels: maskFromBits(bits) })
     };
 }
-
-export const brush = (targetId: string, bits: string): StrokeInput =>
-    strokeInput(targetId, { tool: 'brush', mode: 'add', pixels: maskFromBits(bits) });
-
-export const eraser = (targetId: string, bits: string): StrokeInput =>
-    strokeInput(targetId, { tool: 'eraser', mode: 'remove', pixels: maskFromBits(bits) });
-
-export const slic = (targetId: string, mode: 'add' | 'remove', bits: string): StrokeInput =>
-    strokeInput(targetId, { tool: 'slic', mode, pixels: maskFromBits(bits) });

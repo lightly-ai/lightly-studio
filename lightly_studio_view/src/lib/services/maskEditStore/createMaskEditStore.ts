@@ -119,11 +119,13 @@ export function createMaskEditStore({
 
     function refreshBusy(): void {
         const idle = isIdle();
+        if (idle) {
+            // Before `isBusy.set`, so a subscriber that throws can't leave a waiter unresolved.
+            const waiters = idleWaiters;
+            idleWaiters = [];
+            for (const resolve of waiters) resolve();
+        }
         isBusy.set(!idle);
-        if (!idle) return;
-        const waiters = idleWaiters;
-        idleWaiters = [];
-        for (const resolve of waiters) resolve();
     }
 
     function whenIdle(): Promise<void> {
@@ -259,10 +261,12 @@ export function createMaskEditStore({
         beginStroke: () => STROKE_START,
         openStroke,
         stroke(input) {
-            const outcome = strokeOutcome(input);
-            // Close only after the requests are queued, so the store doesn't turn idle between.
-            input.open?.close();
-            return outcome;
+            try {
+                return strokeOutcome(input);
+            } finally {
+                // Close only after the requests are queued, so the store doesn't turn idle between.
+                input.open?.close();
+            }
         },
         destroy() {
             isDestroyed = true;
