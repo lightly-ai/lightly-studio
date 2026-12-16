@@ -237,6 +237,8 @@ def _check_file_paths(request: SampleFieldsUpdateRequest) -> None:
         path = sample.fields.get("file_path_abs")
         # The resolver rejects a path that is not a string.
         if isinstance(path, str) and not media_path.is_media_file(path=path, extensions=extensions):
+            # The logs and the analytics get the error. A path can contain credentials.
             raise SampleFieldError(
-                f"File is not {media_name} on the server or in a cloud bucket: {path}"
+                f"The file of sample {sample.sample_id} is not {media_name} on the server or in a "
+                "cloud bucket."
             )
