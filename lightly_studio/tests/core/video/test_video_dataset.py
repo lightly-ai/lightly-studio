@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from pathlib import Path
 from uuid import UUID
 
@@ -446,7 +447,6 @@ class TestDataset:
         }
         assert boxes == {0: (10, 20, 30, 40), 1: (15, 25, 35, 45)}
 
-        # The annotations of the object are in one track.
         [track] = db_session.exec(select(ObjectTrackTable)).all()
         assert (track.object_track_number, track.dataset_id) == (1, dataset.dataset_id)
         assert {a.object_track_id for a in all_annotations} == {track.object_track_id}
@@ -591,7 +591,6 @@ class TestDataset:
         # A polygon has only a bounding box.
         assert masks == {0: None, 1: [0, 1, 15]}
 
-        # The annotations of the object are in one track.
         [track] = db_session.exec(select(ObjectTrackTable)).all()
         assert (track.object_track_number, track.dataset_id) == (1, dataset.dataset_id)
         assert {a.object_track_id for a in all_annotations} == {track.object_track_id}
@@ -824,7 +823,7 @@ def _frame_numbers(session: Session) -> dict[UUID, int]:
     return {frame.sample_id: frame.frame_number for frame in session.exec(select(VideoFrameTable))}
 
 
-def _write_boxes(path: Path, video_name: str, x_by_frame: list[int]) -> None:
+def _write_boxes(path: Path, video_name: str, x_by_frame: Sequence[int]) -> None:
     """Write a YouTube-VIS file with one object that has a box in each frame of one video."""
     annotations = {
         "info": {"description": "Test dataset"},

@@ -602,6 +602,7 @@ def test_load_video_annotations_from_labelformat(
     assert annotations[1].annotation_label.annotation_label_name == "dog"
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_load_video_annotations_from_labelformat__multiple_videos(
     persistent_session: Session,
     tmp_path: Path,
@@ -872,7 +873,7 @@ def test_load_video_annotations_from_labelformat__raises_on_frame_mismatch(
             input_labels_paths_root=tmp_path,
         )
 
-    # The check comes before the writes of the video.
+    # The check comes before the object track and annotation writes.
     assert persistent_session.exec(select(ObjectTrackTable)).all() == []
     assert annotation_resolver.get_all(persistent_session).annotations == []
 
