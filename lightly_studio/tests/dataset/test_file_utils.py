@@ -8,8 +8,10 @@ from pathlib import Path
 
 import pytest
 import requests
+import xxhash
 from pytest_mock import MockerFixture, MockType
 
+from lightly_studio.dataset import file_utils
 from lightly_studio.dataset.file_utils import download_file_if_does_not_exist
 
 
@@ -117,3 +119,23 @@ def test_download_file_if_does_not_exist__cleanup_failure_logs_warning(
 
     assert "Failed to clean up temp file" in caplog.text
     assert "Permission denied" in caplog.text
+
+
+def test_get_file_xxhash(tmp_path: Path) -> None:
+    file_path = tmp_path / "file.bin"
+    file_path.write_bytes(b"lightly")
+
+    file_hash = file_utils.get_file_xxhash(file_path=file_path)
+
+    assert file_hash == xxhash.xxh64(b"lightly").hexdigest()
+
+
+def test_get_file_xxhash__multiple_chunks(tmp_path: Path) -> None:
+    # The function reads 8192 bytes at a time.
+    content = b"a" * 8192 + b"b" * 100
+    file_path = tmp_path / "file.bin"
+    file_path.write_bytes(content)
+
+    file_hash = file_utils.get_file_xxhash(file_path=file_path)
+
+    assert file_hash == xxhash.xxh64(content).hexdigest()
