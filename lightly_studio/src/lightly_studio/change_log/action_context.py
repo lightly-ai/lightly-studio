@@ -1,19 +1,16 @@
-"""Who makes the current change, and through which entry point.
+"""Who makes the current change, through which entry point, and as part of which action.
 
-Each entry point sets the context once: the API per request, an operator per run. The change log
-recorder reads it when it keeps a change, so the write functions need no actor parameter. The SDK
-in process sets no context, so its writes do not reach the change log. Its writes through the
-public API get the context of the request.
+The API sets the context once per request, so the write functions need no actor parameter. A
+job of the in-process job runner keeps the context of the request that submits it. The SDK in
+process sets no context. Its writes through the public API get the context of the request.
 """
 
 from __future__ import annotations
 
-import contextlib
-from collections.abc import Iterator
 from contextvars import ContextVar
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field
 from enum import Enum
-from uuid import UUID
+from uuid import UUID, uuid4
 
 
 class ChangeSource(str, Enum):
@@ -35,47 +32,34 @@ class ChangeSource(str, Enum):
 
 @dataclass(frozen=True)
 class ActionContext:
-    """Who makes the current change.
+    """Who makes the current change, and as part of which action.
 
     Attributes:
         source: The entry point through which the change comes.
         actor_user_id: The id of the user. None for the local user, and for a request without the
             user id header.
+        name: The name of the route, for example `update_annotations`.
+        action_id: The id of the action. All changes of one request have the same id, also when
+            the request commits more than once.
+        operator_name: The display name of the operator that the request runs, for example `SAM3`.
+            None if the request runs no operator, or an unknown one.
     """
 
     source: ChangeSource
     actor_user_id: UUID | None
-
-    def with_source(self, source: ChangeSource) -> ActionContext:
-        """Returns a copy of this context with another source. Keeps the actor."""
-        return replace(self, source=source)
-
-    @contextlib.contextmanager
-    def activate(self) -> Iterator[None]:
-        """Sets this context in the block, and restores the previous context after it."""
-        token = _current_context.set(self)
-        try:
-            yield
-        finally:
-            _current_context.reset(token)
+    name: str
+    action_id: UUID = field(default_factory=uuid4)
+    operator_name: str | None = None
 
 
-# No default: a write path that forgets to set the context must fail, not save a wrong source.
-_current_context: ContextVar[ActionContext] = ContextVar("change_log_action_context")
+_current_context: ContextVar[ActionContext | None] = ContextVar(
+    "change_log_action_context", default=None
+)
 
 
-def current_action_context() -> ActionContext:
-    """Returns the context of the current change.
-
-    Raises:
-        RuntimeError: If no entry point set the context.
-    """
-    try:
-        return _current_context.get()
-    except LookupError:
-        raise RuntimeError(
-            "No action context is set. Set it at the entry point of the change."
-        ) from None
+def current_action_context() -> ActionContext | None:
+    """Returns the context of the current change, or None if no entry point set it."""
+    return _current_context.get()
 
 
 def set_action_context(context: ActionContext) -> None:
