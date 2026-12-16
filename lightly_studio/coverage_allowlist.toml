@@ -6,10 +6,6 @@
 [floors]
 "src/lightly_studio/api/routes/api/export.py" = 85
 "src/lightly_studio/api/routes/api/settings.py" = 80
-"src/lightly_studio/api/routes/mcap_sequences/delete_sequence_track.py" = 75
-"src/lightly_studio/api/routes/mcap_sequences/extend_sequence_track.py" = 80
-"src/lightly_studio/api/routes/mcap_sequences/get_sequence_tracks.py" = 70
-"src/lightly_studio/api/routes/mcap_sequences/start_sequence_track.py" = 80
 "src/lightly_studio/core/lightly_train_helpers/generate_train_script.py" = 70
 "src/lightly_studio/core/mcap/reader/range_cache.py" = 85
 "src/lightly_studio/dataset/file_utils.py" = 85
@@ -20,7 +16,5 @@
 "src/lightly_studio/resolvers/sample_embedding_resolver.py" = 80
 "src/lightly_studio/resolvers/similarity_utils.py" = 85
 "src/lightly_studio/services/recording_service/encode_point_cloud_message.py" = 70
-"src/lightly_studio/services/recording_service/extend_sequence_track.py" = 85
-"src/lightly_studio/services/recording_service/get_sequence_tracks.py" = 65
 "src/lightly_studio/services/recording_service/get_tick_data.py" = 85
 "src/lightly_studio/services/recording_service/get_tick_details.py" = 85

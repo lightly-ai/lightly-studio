@@ -7,13 +7,21 @@ import pytest
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.core.mcap.errors import TransformNotFoundError
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
+from lightly_studio.models.dynamic_transform import DynamicTransformCreate
 from lightly_studio.models.mcap_sequence_tracks import TrackAnnotationView
 from lightly_studio.models.sequence import SampleSequenceLinkTable
-from lightly_studio.resolvers import annotation_resolver, group_resolver, object_track_resolver
+from lightly_studio.resolvers import (
+    annotation_resolver,
+    dynamic_transform_resolver,
+    group_resolver,
+    object_track_resolver,
+)
 from lightly_studio.services import recording_service
 from lightly_studio.services.recording_service import world_poses
+from lightly_studio.services.recording_service.extend_sequence_track import _held_in_world
 from tests.helpers_resolvers import create_annotation_label, cuboid_create
 from tests.resolvers.mcap_group_sequence_resolver import helpers
 from tests.resolvers.mcap_group_sequence_resolver.helpers import McapSequenceFixture
@@ -93,6 +101,26 @@ def test_extend_sequence_track__loads_transforms_of_the_new_ticks(
     assert boundary_copy_call.kwargs["end_ns"] == 1_003
 
 
+def test_extend_sequence_track__copy_stands_still_in_the_world(db_session: Session) -> None:
+    # Tick `n` has the timestamp 1_000 + n. The "odom" frame moves by 2 m along x
+    # between tick 0 and tick 1 in the "map" frame.
+    setup = _create_track(session=db_session, tick_count=2, covered=[1])
+    dynamic_transform_resolver.create_many(
+        session=db_session,
+        rows=[
+            _odom_in_map(recording_id=setup.fixture.recording_id, timestamp_ns=1_000, tx=0.0),
+            _odom_in_map(recording_id=setup.fixture.recording_id, timestamp_ns=1_001, tx=2.0),
+        ],
+    )
+
+    _extend(session=db_session, setup=setup, start=0, end=1)
+
+    # The drawn cuboid is at x=1 m in "odom" on tick 1, so at x=3 m in "map".
+    cuboids = _cuboids_by_seq_number(session=db_session, setup=setup)
+    assert cuboids[0][0] == pytest.approx(3.0)
+    assert cuboids[1][0] == pytest.approx(1.0)
+
+
 def test_extend_sequence_track__shrink_makes_new_edge_manual(db_session: Session) -> None:
     setup = _create_track(session=db_session, tick_count=7, covered=[3])
     _extend(session=db_session, setup=setup, start=0, end=6)
@@ -164,6 +192,16 @@ def test_extend_sequence_track__rejects_unknown_ticks(db_session: Session) -> No
     assert [a.seq_number for a in _track_annotations(session=db_session, setup=setup)] == [1]
 
 
+def test_extend_sequence_track__rejects_range_without_track_annotations(
+    db_session: Session,
+) -> None:
+    setup = _create_track(session=db_session, tick_count=4, covered=[0, 3])
+
+    with pytest.raises(ValueError, match="must retain at least one"):
+        _extend(session=db_session, setup=setup, start=1, end=2)
+    assert [a.seq_number for a in _track_annotations(session=db_session, setup=setup)] == [0, 3]
+
+
 def test_extend_sequence_track__rejects_unknown_track(db_session: Session) -> None:
     setup = _create_track(session=db_session, tick_count=3, covered=[1])
     other = _create_track(session=db_session, tick_count=3, covered=[1])
@@ -194,6 +232,44 @@ def test_extend_sequence_track__unknown_sequence(db_session: Session) -> None:
     )
 
     assert result is None
+
+
+def test_held_in_world__keeps_cuboid_without_transform(mocker: MockerFixture) -> None:
+    world = mocker.MagicMock()
+    world.hold_in_world.side_effect = TransformNotFoundError("No chain.")
+    cuboid = Cuboid3DCreate(
+        frame_id="odom",
+        px=1.0,
+        py=0.0,
+        pz=0.5,
+        qx=0.0,
+        qy=0.0,
+        qz=0.0,
+        qw=1.0,
+        sx=2.0,
+        sy=1.0,
+        sz=1.5,
+    )
+
+    held = _held_in_world(cuboid=cuboid, world=world, from_ns=1_001, to_ns=1_000)
+
+    assert held == cuboid
+
+
+def _odom_in_map(recording_id: UUID, timestamp_ns: int, tx: float) -> DynamicTransformCreate:
+    return DynamicTransformCreate(
+        recording_id=recording_id,
+        parent="map",
+        child="odom",
+        timestamp_ns=timestamp_ns,
+        qx=0.0,
+        qy=0.0,
+        qz=0.0,
+        qw=1.0,
+        tx=tx,
+        ty=0.0,
+        tz=0.0,
+    )
 
 
 def _extend(session: Session, setup: _Setup, start: int, end: int) -> list[int] | None:
