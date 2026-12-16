@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -19,12 +20,20 @@ from tests.resolvers.mcap_group_sequence_resolver.helpers import McapSequenceFix
 
 @dataclass
 class TrackSetup:
+    """An MCAP sequence with one object track.
+
+    Attributes:
+        fixture: The sequence and its collections.
+        track_id: The ID of the object track.
+        source_id: The ID of the annotation source of the track annotations.
+    """
+
     fixture: McapSequenceFixture
     track_id: UUID
     source_id: UUID
 
 
-def create_track(session: Session, tick_count: int, covered: list[int]) -> TrackSetup:
+def create_track(session: Session, tick_count: int, covered: Sequence[int]) -> TrackSetup:
     """Creates a sequence whose track holds a drawn cuboid on each `covered` tick."""
     fixture = helpers.create_mcap_sequence(session=session)
     group_ids = group_resolver.create_many(
