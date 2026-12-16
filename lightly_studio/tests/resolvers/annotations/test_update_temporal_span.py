@@ -1,6 +1,9 @@
 """Tests for updating the temporal span of an annotation."""
 
+from uuid import uuid4
+
 import pytest
+from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.models.annotation.annotation_base import (
@@ -43,6 +46,30 @@ def test_update_temporal_span__rejects_inverted_span(
         )
 
 
+def test_update_temporal_span__rejects_negative_start(
+    db_session: Session, video_event: AnnotationBaseTable
+) -> None:
+    with pytest.raises(ValueError, match=r"start_time_s must be non-negative."):
+        annotation_resolver.update_temporal_span(
+            session=db_session,
+            annotation_id=video_event.sample_id,
+            start_time_s=-0.5,
+            end_time_s=5.0,
+        )
+
+
+def test_update_temporal_span__annotation_not_found(db_session: Session) -> None:
+    annotation_id = uuid4()
+
+    with pytest.raises(ValueError, match=f"Annotation with ID {annotation_id} not found."):
+        annotation_resolver.update_temporal_span(
+            session=db_session,
+            annotation_id=annotation_id,
+            start_time_s=1.0,
+            end_time_s=2.0,
+        )
+
+
 def test_update_temporal_span__annotation_without_span(db_session: Session) -> None:
     collection = create_collection(session=db_session, sample_type=SampleType.IMAGE)
     collection_id = collection.collection_id
@@ -78,3 +105,35 @@ def test_update_temporal_span__annotation_without_span(db_session: Session) -> N
             start_time_s=1.0,
             end_time_s=2.0,
         )
+
+
+def test_update_temporal_span__commit_failure_keeps_old(
+    db_session: Session, video_event: AnnotationBaseTable, mocker: MockerFixture
+) -> None:
+    annotation_id = video_event.sample_id
+    assert video_event.temporal_span_details is not None
+    old_span = (
+        video_event.temporal_span_details.start_time_s,
+        video_event.temporal_span_details.end_time_s,
+    )
+    commit_mock = mocker.patch.object(
+        db_session, "commit", side_effect=RuntimeError("Commit failed.")
+    )
+
+    with pytest.raises(RuntimeError, match="Commit failed"):
+        annotation_resolver.update_temporal_span(
+            session=db_session,
+            annotation_id=annotation_id,
+            start_time_s=2.5,
+            end_time_s=8.0,
+        )
+    mocker.stop(commit_mock)
+
+    stored = annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_id)
+    assert stored is not None
+    assert stored.temporal_span_details is not None
+    stored_span = (
+        stored.temporal_span_details.start_time_s,
+        stored.temporal_span_details.end_time_s,
+    )
+    assert stored_span == old_span

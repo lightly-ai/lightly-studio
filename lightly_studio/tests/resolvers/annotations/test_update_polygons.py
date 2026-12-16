@@ -1,4 +1,7 @@
+from uuid import uuid4
+
 import pytest
+from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.models.annotation.annotation_base import AnnotationType
@@ -85,3 +88,45 @@ def test_update_polygons__not_a_polygon(db_session: Session) -> None:
         annotation_resolver.update_polygons(
             session=db_session, annotation_id=annotation.sample_id, polygons=TRIANGLE
         )
+
+
+def test_update_polygons__annotation_not_found(db_session: Session) -> None:
+    annotation_id = uuid4()
+
+    with pytest.raises(ValueError, match=f"Annotation with ID {annotation_id} not found."):
+        annotation_resolver.update_polygons(
+            session=db_session, annotation_id=annotation_id, polygons=TRIANGLE
+        )
+
+
+def test_update_polygons__commit_failure_keeps_old(
+    db_session: Session, mocker: MockerFixture
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    image = create_image(session=db_session, collection_id=collection_id)
+    annotation = create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.POLYGON,
+        polygons=TRIANGLE,
+    )
+    commit_mock = mocker.patch.object(
+        db_session, "commit", side_effect=RuntimeError("Commit failed.")
+    )
+
+    with pytest.raises(RuntimeError, match="Commit failed"):
+        annotation_resolver.update_polygons(
+            session=db_session,
+            annotation_id=annotation.sample_id,
+            polygons=[[(5, 5), (9, 5), (9, 7)]],
+        )
+    mocker.stop(commit_mock)
+
+    stored = annotation_resolver.get_by_id(session=db_session, annotation_id=annotation.sample_id)
+    assert stored is not None
+    assert stored.polygon_details is not None
+    assert stored.polygon_details.polygons == [[[0, 0], [2, 0], [2, 2]]]
+    assert (stored.polygon_details.x, stored.polygon_details.y) == (0, 0)
