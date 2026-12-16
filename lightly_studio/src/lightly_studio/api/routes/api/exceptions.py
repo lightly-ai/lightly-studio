@@ -35,6 +35,7 @@ from lightly_studio.errors import (
     EvaluationTaskTypeNotSupportedError,
     ExportError,
     ForbiddenError,
+    MediaFileAccessError,
     NotFoundError,
     QueryExprError,
     RangeNotSatisfiableError,
@@ -188,6 +189,15 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
             status_code=HTTP_STATUS_UNAUTHORIZED,
             content={"error": "The request has no valid user identity."},
         )
+
+    # The message and the cause can contain file paths and storage URLs, so it is not reported.
+    @app.exception_handler(MediaFileAccessError)
+    async def _media_file_access_error_handler(
+        _request: Request, _exc: MediaFileAccessError
+    ) -> JSONResponse:
+        """Handle a media file that is missing or cannot be read."""
+        logger.warning(str(_exc))
+        return JSONResponse(status_code=HTTP_STATUS_NOT_FOUND, content={"error": str(_exc)})
 
     # A browser can ask for a range of a file that changed, so it is not reported.
     @app.exception_handler(RangeNotSatisfiableError)

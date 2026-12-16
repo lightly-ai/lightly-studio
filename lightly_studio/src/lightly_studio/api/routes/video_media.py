@@ -9,15 +9,19 @@ import os
 from collections.abc import AsyncGenerator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from typing import BinaryIO
 
 import fsspec
 from fastapi import APIRouter, Header
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fsspec.implementations.local import LocalFileSystem
-from fsspec.spec import AbstractBufferedFile
 
 from lightly_studio.database import db_manager
-from lightly_studio.errors import NotFoundError, RangeNotSatisfiableError
+from lightly_studio.errors import (
+    MediaFileAccessError,
+    NotFoundError,
+    RangeNotSatisfiableError,
+)
 from lightly_studio.models import video
 from lightly_studio.utils import executor
 
@@ -35,11 +39,17 @@ CACHE_CONTROL = "public, max-age=3600"
 
 
 @dataclass(frozen=True)
-class _VideoFile:
+class _LocalFile:
+    fs_path: str
+
+
+@dataclass(frozen=True)
+class _CloudFile:
     fs_path: str
     size: int
-    reader: AbstractBufferedFile | None
-    """The open file in cloud storage. `None` for a local file."""
+    reader: BinaryIO
+    supports_ranges: bool
+    """If `False`, `reader` can only read the file once from start to end."""
 
 
 @app_router.get("/{sample_id}")
@@ -61,25 +71,23 @@ async def serve_video_by_sample_id(
         A `FileResponse` for a local file, or a `StreamingResponse` for a cloud file.
 
     Raises:
-        NotFoundError: If the sample does not exist or the file cannot be read.
-        ValueError: If the Range header of a cloud file is not a single byte range.
+        NotFoundError: If the sample does not exist.
+        MediaFileAccessError: If the file cannot be read.
+        ValueError: If the Range header of a cloud file is malformed.
         RangeNotSatisfiableError: If the range of a cloud file starts at or after its end.
     """
     file_path = _get_video_file_path(sample_id=sample_id)
     video_file = await _resolve_video_file(file_path=file_path)
     media_type = _get_content_type(file_path=file_path)
 
-    if video_file.reader is None:
+    if isinstance(video_file, _LocalFile):
         return FileResponse(
             path=video_file.fs_path,
             media_type=media_type,
             headers={"Cache-Control": CACHE_CONTROL},
         )
     return _stream_cloud_file(
-        reader=video_file.reader,
-        file_size=video_file.size,
-        media_type=media_type,
-        range_header=range_header,
+        cloud_file=video_file, media_type=media_type, range_header=range_header
     )
 
 
@@ -94,82 +102,135 @@ def _get_video_file_path(sample_id: str) -> str:
         return sample_record.file_path_abs
 
 
-async def _resolve_video_file(file_path: str) -> _VideoFile:
+async def _resolve_video_file(file_path: str) -> _LocalFile | _CloudFile:
     try:
         return await asyncio.get_running_loop().run_in_executor(
             _get_stream_executor(), _open_video_file, file_path
         )
     except FileNotFoundError as exc:
-        raise NotFoundError(f"File not found: {file_path}") from exc
+        raise MediaFileAccessError(f"File not found: {file_path}") from exc
     except OSError as exc:
         logger.warning("Error accessing file %s: %s", file_path, exc)
         # Errors from botocore and aiohttp, for example TLS errors, have no `strerror`.
         # Their message can contain the storage endpoint URL, so only the log shows it.
         cause = exc.strerror or type(exc).__name__
-        raise NotFoundError(f"Error accessing file {file_path}: {cause}") from exc
+        raise MediaFileAccessError(f"Error accessing file {file_path}: {cause}") from exc
 
 
-def _open_video_file(file_path: str) -> _VideoFile:
+def _open_video_file(file_path: str) -> _LocalFile | _CloudFile:
     fs, fs_path = fsspec.core.url_to_fs(file_path)
     if isinstance(fs, LocalFileSystem):
-        return _VideoFile(fs_path=fs_path, size=fs.size(fs_path), reader=None)
-    reader = _open_cloud_reader(fs=fs, fs_path=fs_path)
-    return _VideoFile(fs_path=fs_path, size=reader.size, reader=reader)
+        # Raises an error if the file does not exist.
+        fs.info(fs_path)
+        return _LocalFile(fs_path=fs_path)
+    if "http" in fs.protocol:
+        return _open_http_file(fs=fs, fs_path=fs_path)
+    return _open_cloud_file(fs=fs, fs_path=fs_path)
 
 
-def _open_cloud_reader(fs: fsspec.AbstractFileSystem, fs_path: str) -> AbstractBufferedFile:
+def _open_cloud_file(fs: fsspec.AbstractFileSystem, fs_path: str) -> _CloudFile:
     """Open a cloud file for ranged reads without read-ahead.
 
     For S3, all reads of the returned file are from the same version of the object. A read
     fails if the object changed after this call.
 
     Raises:
-        OSError: If the file cannot be opened, or the server does not support ranged reads.
+        OSError: If the file cannot be opened or its size is not known.
     """
-    # A listing from before the object changed has an old ETag, and each read then fails.
-    fs.invalidate_cache(fs_path)
+    if "s3" in fs.protocol:
+        # A listing from before the object changed has an old ETag, and each read then fails.
+        fs.invalidate_cache(fs_path)
     # Do not pass `size`: s3fs then does not check that the object stays the same.
     reader = fs.open(fs_path, mode="rb", cache_type="none")
-    if reader.size is None:
-        # fsspec then returns an HTTP stream that cannot seek.
-        reader.close()
-        raise OSError(
-            errno.EOPNOTSUPP,
-            "The server does not support range requests or does not report the file size",
+    return _CloudFile(
+        fs_path=fs_path,
+        size=_get_file_size(fs=fs, fs_path=fs_path, reader=reader),
+        reader=reader,
+        supports_ranges=True,
+    )
+
+
+def _open_http_file(fs: fsspec.AbstractFileSystem, fs_path: str) -> _CloudFile:
+    """Open a file on an HTTP server, which possibly does not support ranged reads.
+
+    Raises:
+        OSError: If the file cannot be opened or its size is not known.
+    """
+    # `aiohttp` is an optional dependency. It is installed if fsspec can make an HTTP file system.
+    import aiohttp  # noqa: PLC0415
+
+    try:
+        cloud_file = _open_cloud_file(fs=fs, fs_path=fs_path)
+        if _supports_ranges(reader=cloud_file.reader):
+            return cloud_file
+        cloud_file.reader.close()
+        return _CloudFile(
+            fs_path=fs_path,
+            size=cloud_file.size,
+            # fsspec opens a sequential stream for block size 0.
+            reader=fs.open(fs_path, mode="rb", block_size=0),
+            supports_ranges=False,
         )
-    return reader
+    except aiohttp.ClientError as exc:
+        raise OSError(str(exc)) from exc
+
+
+def _get_file_size(fs: fsspec.AbstractFileSystem, fs_path: str, reader: BinaryIO) -> int:
+    # Prefer the size of the open file. `fs.size` can be from another version of the object.
+    size: int | None = getattr(reader, "size", None)
+    if size is None:
+        size = fs.size(fs_path)
+    if size is None:
+        reader.close()
+        raise OSError(errno.EOPNOTSUPP, "The storage does not report the file size")
+    return size
+
+
+def _supports_ranges(reader: BinaryIO) -> bool:
+    """Check with a read after byte 0, because not all HTTP servers declare their support."""
+    try:
+        reader.seek(1)
+        reader.read(1)
+    except ValueError:
+        return False
+    return True
 
 
 def _stream_cloud_file(
-    reader: AbstractBufferedFile,
-    file_size: int,
-    media_type: str,
-    range_header: str | None,
+    cloud_file: _CloudFile, media_type: str, range_header: str | None
 ) -> StreamingResponse:
-    if range_header is None:
+    # RFC 9110 lets a server ignore the Range header. Browsers do not ask for many ranges.
+    is_multi_range = range_header is not None and "," in range_header
+    if range_header is None or is_multi_range or not cloud_file.supports_ranges:
         return StreamingResponse(
-            _read_byte_range(reader=reader, start=0, end=file_size - 1),
+            _read_byte_range(cloud_file=cloud_file, start=0, end=cloud_file.size - 1),
             media_type=media_type,
             headers={
-                "Accept-Ranges": "bytes",
-                "Content-Length": str(file_size),
+                "Accept-Ranges": "bytes" if cloud_file.supports_ranges else "none",
+                "Content-Length": str(cloud_file.size),
                 "Cache-Control": CACHE_CONTROL,
             },
         )
 
-    start, requested_end = _parse_range_header(range_header=range_header, file_size=file_size)
+    try:
+        start, requested_end = _parse_range_header(
+            range_header=range_header, file_size=cloud_file.size
+        )
+    except (ValueError, RangeNotSatisfiableError):
+        cloud_file.reader.close()
+        raise
     end = (
         requested_end
         if requested_end is not None
-        else _open_range_end(start=start, file_size=file_size)
+        else _open_range_end(start=start, file_size=cloud_file.size)
     )
     return StreamingResponse(
-        _read_byte_range(reader=reader, start=start, end=end),
+        _read_byte_range(cloud_file=cloud_file, start=start, end=end),
         status_code=206,
         media_type=media_type,
         headers={
             "Accept-Ranges": "bytes",
-            "Content-Range": f"bytes {start}-{end}/{file_size}",
+            "Content-Range": f"bytes {start}-{end}/{cloud_file.size}",
             "Content-Length": str(end - start + 1),
             "Cache-Control": CACHE_CONTROL,
         },
@@ -239,39 +300,53 @@ def _open_range_end(start: int, file_size: int) -> int:
 
 
 async def _read_byte_range(
-    reader: AbstractBufferedFile, start: int, end: int
+    cloud_file: _CloudFile, start: int, end: int
 ) -> AsyncGenerator[bytes, None]:
     """Yield the bytes from `start` to `end`, both inclusive, one chunk at a time.
 
-    Each chunk is one ranged read, so the file system does not read ahead of the
-    response. Starlette stops the generator when the client disconnects.
+    Each chunk is one read, so the file system does not read ahead of the response.
+    Starlette stops the generator when the client disconnects.
 
     Args:
-        reader: The open file. The generator closes it.
-        start: The first byte to read.
+        cloud_file: The open file. The generator closes its reader.
+        start: The first byte to read. It must be 0 if the file does not support ranges.
         end: The last byte to read.
 
     Raises:
-        OSError: If the S3 object changed after `reader` was opened, or a read returns a
-            different number of bytes than requested.
-        ValueError: If an HTTP server ignores the Range header of a read after byte 0.
+        OSError: If a read fails, for example because the S3 object changed after
+            `cloud_file` was opened.
     """
     loop = asyncio.get_running_loop()
     try:
-        reader.seek(start)
+        cloud_file.reader.seek(start)
         position = start
         while position <= end:
-            expected_length = min(STREAM_CHUNK_BYTES, end + 1 - position)
-            chunk = await loop.run_in_executor(_get_stream_executor(), reader.read, expected_length)
-            if len(chunk) != expected_length:
-                raise OSError(
-                    f"Read {len(chunk)} bytes of '{reader.path}' at byte {position}, "
-                    f"expected {expected_length}."
-                )
+            max_length = min(STREAM_CHUNK_BYTES, end + 1 - position)
+            chunk = await loop.run_in_executor(
+                _get_stream_executor(), _read_chunk, cloud_file, position, max_length
+            )
             yield chunk
-            position += expected_length
+            position += len(chunk)
     finally:
-        reader.close()
+        cloud_file.reader.close()
+
+
+def _read_chunk(cloud_file: _CloudFile, position: int, max_length: int) -> bytes:
+    """Read the next chunk, which has 1 to `max_length` bytes.
+
+    Raises:
+        OSError: If the read fails. The log has the reason. The error does not, because error
+            tracking reports it and the reason can contain the file path or a storage URL.
+    """
+    try:
+        chunk = cloud_file.reader.read(max_length)
+        if not 0 < len(chunk) <= max_length:
+            raise OSError(f"Read {len(chunk)} bytes, expected 1 to {max_length}.")
+    # Each file system has its own error types, and none of them may reach error tracking.
+    except Exception as exc:
+        logger.warning("Error reading file %s at byte %d: %s", cloud_file.fs_path, position, exc)
+        raise OSError("A read from the video storage failed.") from None
+    return chunk
 
 
 def _get_stream_executor() -> ThreadPoolExecutor:

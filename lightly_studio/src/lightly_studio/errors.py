@@ -44,6 +44,13 @@ class ExportError(Exception):
     """An export cannot be written. The message says why and is shown to the user."""
 
 
+class MediaFileAccessError(Exception):
+    """A stored media file cannot be read.
+
+    The message can contain the file path, so this error is not sent to error tracking.
+    """
+
+
 class RangeNotSatisfiableError(Exception):
     """The Range header of a request starts at or after the end of the file.
 

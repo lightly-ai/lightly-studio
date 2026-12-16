@@ -22,6 +22,7 @@ from lightly_studio.api.routes.api.status import (
 from lightly_studio.core.mcap.errors import McapAccessError
 from lightly_studio.errors import (
     EvaluationTaskTypeNotSupportedError,
+    MediaFileAccessError,
     NotFoundError,
     UnauthenticatedError,
 )
@@ -198,6 +199,25 @@ def test_register_exception_handlers__not_found_error_handler_reports_error(
     report_error_kwargs = mock_report_error.call_args.kwargs
     assert isinstance(report_error_kwargs["exc"], NotFoundError)
     assert report_error_kwargs["status_code"] == HTTP_STATUS_NOT_FOUND
+
+
+def test_register_exception_handlers__media_file_access_error_handler(
+    app_with_exception_handlers: FastAPI, client: TestClient, mocker: MockerFixture
+) -> None:
+    """Test that the error is returned but not tracked, because it contains a file path."""
+    msg = "File not found: s3://bucket/video.mp4"
+    path = "/test-media-file-access-error"
+    mock_track = mocker.patch("lightly_studio.analytics.tracking.track_exception")
+
+    @app_with_exception_handlers.get(path)
+    async def test_media_file_access_error() -> None:
+        raise MediaFileAccessError(msg)
+
+    response = client.get(path)
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert response.json() == {"error": msg}
+    mock_track.assert_not_called()
 
 
 def test_register_exception_handlers__mcap_access_error_handler(

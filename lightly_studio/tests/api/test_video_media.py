@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from collections.abc import Generator
+from collections.abc import Generator, Mapping
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -14,11 +14,12 @@ import boto3
 import fsspec
 import pytest
 from fastapi.testclient import TestClient
-from fsspec.implementations.memory import MemoryFile
+from fsspec.implementations.memory import MemoryFile, MemoryFileSystem
 from moto.server import ThreadedMotoServer
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.analytics import tracking
 from lightly_studio.api.routes import video_media
 from lightly_studio.errors import RangeNotSatisfiableError
 from lightly_studio.models.collection import SampleType
@@ -37,14 +38,16 @@ S3_REGION = "us-east-1"
 # Larger than the socket buffers, so a client that stops early does not get the full file.
 HTTP_VIDEO_BYTES = VIDEO_BYTES * (1024 * 1024)
 HTTP_WRITE_BYTES = 64 * 1024
+HTTP_LENGTH_HEADER = {"Content-Length": str(len(HTTP_VIDEO_BYTES))}
 
 
 class _HttpServerWithoutRanges(ThreadingHTTPServer):
     """An HTTP server that ignores the Range header and always sends the full video."""
 
-    def __init__(self, accept_ranges: str | None) -> None:
+    def __init__(self, headers: Mapping[str, str]) -> None:
         super().__init__(("localhost", 0), _FullVideoHandler)
-        self.accept_ranges = accept_ranges
+        self.headers = headers
+        self.get_status = 200
         self.sent_byte_count = 0
 
     @property
@@ -56,14 +59,10 @@ class _FullVideoHandler(BaseHTTPRequestHandler):
     server: _HttpServerWithoutRanges
 
     def do_HEAD(self) -> None:
-        self.send_response(200)
-        self.send_header("Content-Length", str(len(HTTP_VIDEO_BYTES)))
-        if self.server.accept_ranges is not None:
-            self.send_header("Accept-Ranges", self.server.accept_ranges)
-        self.end_headers()
+        self._send_headers(status=200)
 
     def do_GET(self) -> None:
-        self.do_HEAD()
+        self._send_headers(status=self.server.get_status)
         try:
             for offset in range(0, len(HTTP_VIDEO_BYTES), HTTP_WRITE_BYTES):
                 self.wfile.write(HTTP_VIDEO_BYTES[offset : offset + HTTP_WRITE_BYTES])
@@ -71,6 +70,32 @@ class _FullVideoHandler(BaseHTTPRequestHandler):
         except ConnectionError:
             # The client has enough bytes and closed the connection.
             self.close_connection = True
+
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+        """Keep the test output free of request logs."""
+
+    def _send_headers(self, status: int) -> None:
+        self.send_response(status)
+        for name, value in self.server.headers.items():
+            self.send_header(name, value)
+        self.end_headers()
+
+
+class _RangeHandler(BaseHTTPRequestHandler):
+    """Sends the requested range of `VIDEO_BYTES`."""
+
+    def do_HEAD(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(VIDEO_BYTES)))
+        self.end_headers()
+
+    def do_GET(self) -> None:
+        first, last = self.headers["Range"].removeprefix("bytes=").split("-")
+        content = VIDEO_BYTES[int(first) : int(last) + 1]
+        self.send_response(206)
+        self.send_header("Content-Length", str(len(content)))
+        self.end_headers()
+        self.wfile.write(content)
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         """Keep the test output free of request logs."""
@@ -127,8 +152,18 @@ def s3_client(monkeypatch: pytest.MonkeyPatch) -> Generator[Any, None, None]:
 
 @pytest.fixture
 def http_server(request: pytest.FixtureRequest) -> Generator[_HttpServerWithoutRanges, None, None]:
-    """A running server. The indirect parameter is the value of its Accept-Ranges header."""
-    with _HttpServerWithoutRanges(accept_ranges=request.param) as server:
+    """A running server. The indirect parameter is the headers of its responses."""
+    with _HttpServerWithoutRanges(headers=request.param) as server:
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        yield server
+        server.shutdown()
+        thread.join()
+
+
+@pytest.fixture
+def http_range_server() -> Generator[ThreadingHTTPServer, None, None]:
+    with ThreadingHTTPServer(("localhost", 0), _RangeHandler) as server:
         thread = threading.Thread(target=server.serve_forever)
         thread.start()
         yield server
@@ -207,17 +242,66 @@ def test_serve_video_by_sample_id__cloud_open_range_is_limited(
     assert response.content == VIDEO_BYTES[4:12]
 
 
-def test_serve_video_by_sample_id__cloud_short_read(
+def test_serve_video_by_sample_id__cloud_short_reads(
     media_test_client: TestClient,
     db_session: Session,
     cloud_video_path: str,
     mocker: MockerFixture,
 ) -> None:
-    mocker.patch.object(MemoryFile, "read", return_value=b"abc")
+    mocker.patch.object(MemoryFile, "read", side_effect=[b"abc", b"def"])
     sample_id = _create_video(session=db_session, path=cloud_video_path)
 
-    with pytest.raises(OSError, match=r"Read 3 bytes of '.*' at byte 4, expected 6\."):
+    response = media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=4-9"})
+
+    assert response.status_code == 206
+    assert response.content == b"abcdef"
+
+
+def test_serve_video_by_sample_id__cloud_file_ends_early(
+    media_test_client: TestClient,
+    db_session: Session,
+    cloud_video_path: str,
+    mocker: MockerFixture,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    mock_track_exception = mocker.patch.object(tracking, "track_exception")
+    mocker.patch.object(MemoryFile, "read", side_effect=[b"abc", b""])
+    sample_id = _create_video(session=db_session, path=cloud_video_path)
+
+    with pytest.raises(OSError, match=r"^A read from the video storage failed\.$"):
         media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=4-9"})
+
+    assert "at byte 7: Read 0 bytes, expected 1 to 3." in caplog.text
+    # The tracked error is the one above, which does not contain the file path.
+    mock_track_exception.assert_called_once()
+
+
+def test_serve_video_by_sample_id__cloud_listing_cache_is_kept(
+    media_test_client: TestClient,
+    db_session: Session,
+    cloud_video_path: str,
+    mocker: MockerFixture,
+) -> None:
+    spy_invalidate_cache = mocker.spy(MemoryFileSystem, "invalidate_cache")
+    sample_id = _create_video(session=db_session, path=cloud_video_path)
+
+    response = media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=0-9"})
+
+    assert response.status_code == 206
+    spy_invalidate_cache.assert_not_called()
+
+
+def test_serve_video_by_sample_id__cloud_reader_without_size(
+    media_test_client: TestClient, db_session: Session, cloud_video_path: str
+) -> None:
+    # `simplecache` opens a plain Python file, which has no `size` attribute.
+    sample_id = _create_video(session=db_session, path=f"simplecache::{cloud_video_path}")
+
+    response = media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=10-19"})
+
+    assert response.status_code == 206
+    assert response.headers["content-range"] == "bytes 10-19/32"
+    assert response.content == VIDEO_BYTES[10:20]
 
 
 def test_serve_video_by_sample_id__s3_object_replaced_after_listing(
@@ -236,34 +320,46 @@ def test_serve_video_by_sample_id__s3_object_replaced_after_listing(
     assert response.content == b"replacement"
 
 
-@pytest.mark.parametrize("http_server", [None], indirect=True)
-def test_serve_video_by_sample_id__http_server_ignores_range(
-    media_test_client: TestClient, db_session: Session, http_server: _HttpServerWithoutRanges
+def test_serve_video_by_sample_id__http_range(
+    media_test_client: TestClient, db_session: Session, http_range_server: ThreadingHTTPServer
 ) -> None:
-    sample_id = _create_video(session=db_session, path=http_server.video_url)
+    video_url = f"http://localhost:{http_range_server.server_port}/video.mp4"
+    sample_id = _create_video(session=db_session, path=video_url)
 
-    response = media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=0-9"})
+    response = media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=4-9"})
 
     assert response.status_code == 206
-    assert response.content == HTTP_VIDEO_BYTES[:10]
-    assert http_server.sent_byte_count < len(HTTP_VIDEO_BYTES)
+    assert response.headers["content-range"] == "bytes 4-9/32"
+    assert response.content == VIDEO_BYTES[4:10]
 
 
-@pytest.mark.parametrize("http_server", [None], indirect=True)
-def test_serve_video_by_sample_id__http_server_ignores_range_after_start(
-    media_test_client: TestClient, db_session: Session, http_server: _HttpServerWithoutRanges
+@pytest.mark.parametrize("range_header", ["bytes=0-", "bytes=4-9"])
+@pytest.mark.parametrize(
+    "http_server",
+    [HTTP_LENGTH_HEADER, {**HTTP_LENGTH_HEADER, "Accept-Ranges": "none"}],
+    ids=["ignores_range", "declares_no_ranges"],
+    indirect=True,
+)
+def test_serve_video_by_sample_id__http_server_without_ranges(
+    media_test_client: TestClient,
+    db_session: Session,
+    http_server: _HttpServerWithoutRanges,
+    range_header: str,
 ) -> None:
     sample_id = _create_video(session=db_session, path=http_server.video_url)
 
-    with pytest.raises(RuntimeError) as exc_info:
-        media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=4-9"})
+    response = media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": range_header})
 
-    assert "doesn't appear to support range requests" in str(exc_info.value.__cause__)
-    assert http_server.sent_byte_count < len(HTTP_VIDEO_BYTES)
+    assert response.status_code == 200
+    assert response.headers["accept-ranges"] == "none"
+    assert response.headers["content-length"] == str(len(HTTP_VIDEO_BYTES))
+    assert response.content == HTTP_VIDEO_BYTES
+    # The check for range support does not download the full video.
+    assert http_server.sent_byte_count < 2 * len(HTTP_VIDEO_BYTES)
 
 
-@pytest.mark.parametrize("http_server", ["none"], indirect=True)
-def test_serve_video_by_sample_id__http_server_without_range_support(
+@pytest.mark.parametrize("http_server", [{}], indirect=True)
+def test_serve_video_by_sample_id__http_server_without_file_size(
     media_test_client: TestClient, db_session: Session, http_server: _HttpServerWithoutRanges
 ) -> None:
     sample_id = _create_video(session=db_session, path=http_server.video_url)
@@ -272,10 +368,26 @@ def test_serve_video_by_sample_id__http_server_without_range_support(
 
     assert response.status_code == 404
     assert response.json()["error"] == (
-        f"Error accessing file {http_server.video_url}: The server does not support range "
-        "requests or does not report the file size"
+        f"Error accessing file {http_server.video_url}: The storage does not report the file size"
     )
-    assert http_server.sent_byte_count < len(HTTP_VIDEO_BYTES)
+
+
+@pytest.mark.parametrize("http_server", [HTTP_LENGTH_HEADER], indirect=True)
+def test_serve_video_by_sample_id__http_server_denies_access(
+    media_test_client: TestClient,
+    db_session: Session,
+    http_server: _HttpServerWithoutRanges,
+    mocker: MockerFixture,
+) -> None:
+    mock_track_exception = mocker.patch.object(tracking, "track_exception")
+    http_server.get_status = 403
+    sample_id = _create_video(session=db_session, path=http_server.video_url)
+
+    response = media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=0-9"})
+
+    assert response.status_code == 404
+    assert response.json()["error"] == f"Error accessing file {http_server.video_url}: OSError"
+    mock_track_exception.assert_not_called()
 
 
 def test_serve_video_by_sample_id__cloud_full_file(
@@ -284,6 +396,20 @@ def test_serve_video_by_sample_id__cloud_full_file(
     sample_id = _create_video(session=db_session, path=cloud_video_path)
 
     response = media_test_client.get(f"/videos/media/{sample_id}")
+
+    assert response.status_code == 200
+    assert response.headers["content-length"] == "32"
+    assert response.content == VIDEO_BYTES
+
+
+def test_serve_video_by_sample_id__cloud_multiple_ranges(
+    media_test_client: TestClient, db_session: Session, cloud_video_path: str
+) -> None:
+    sample_id = _create_video(session=db_session, path=cloud_video_path)
+
+    response = media_test_client.get(
+        f"/videos/media/{sample_id}", headers={"Range": "bytes=0-1,4-5"}
+    )
 
     assert response.status_code == 200
     assert response.headers["content-length"] == "32"
@@ -315,6 +441,22 @@ def test_serve_video_by_sample_id__cloud_malformed_range(
     assert response.json()["error"] == "The Range header 'bytes=a-9' is not a byte range."
 
 
+@pytest.mark.parametrize("range_header", ["bytes=a-9", "bytes=32-"])
+def test_serve_video_by_sample_id__cloud_rejected_range_closes_reader(
+    media_test_client: TestClient,
+    db_session: Session,
+    cloud_video_path: str,
+    mocker: MockerFixture,
+    range_header: str,
+) -> None:
+    spy_close = mocker.spy(MemoryFile, "close")
+    sample_id = _create_video(session=db_session, path=cloud_video_path)
+
+    media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": range_header})
+
+    spy_close.assert_called_once()
+
+
 def test_serve_video_by_sample_id__unknown_sample(media_test_client: TestClient) -> None:
     sample_id = uuid4()
 
@@ -325,8 +467,9 @@ def test_serve_video_by_sample_id__unknown_sample(media_test_client: TestClient)
 
 
 def test_serve_video_by_sample_id__missing_file(
-    media_test_client: TestClient, db_session: Session, tmp_path: Path
+    media_test_client: TestClient, db_session: Session, tmp_path: Path, mocker: MockerFixture
 ) -> None:
+    mock_track_exception = mocker.patch.object(tracking, "track_exception")
     missing_path = tmp_path / "missing.mp4"
     sample_id = _create_video(session=db_session, path=str(missing_path))
 
@@ -334,6 +477,7 @@ def test_serve_video_by_sample_id__missing_file(
 
     assert response.status_code == 404
     assert response.json()["error"] == f"File not found: {missing_path}"
+    mock_track_exception.assert_not_called()
 
 
 def test_serve_video_by_sample_id__access_error_without_strerror(
@@ -343,6 +487,7 @@ def test_serve_video_by_sample_id__access_error_without_strerror(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Test that an OSError without strerror logs its message and returns only its class name."""
+    mock_track_exception = mocker.patch.object(tracking, "track_exception")
     sample_id = _create_video(session=db_session, path="s3://bucket/video.mp4")
     mocker.patch.object(
         fsspec.core,
@@ -357,6 +502,7 @@ def test_serve_video_by_sample_id__access_error_without_strerror(
     assert response.status_code == 404
     assert response.json()["error"] == "Error accessing file s3://bucket/video.mp4: OSError"
     assert "https://minio:9000" in caplog.text
+    mock_track_exception.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -381,7 +527,7 @@ def test_parse_range_header(range_header: str, expected: tuple[int, int | None])
 
 @pytest.mark.parametrize(
     "range_header",
-    ["", "items=0-9", "bytes=10", "bytes=-", "bytes=a-9", "bytes=0-1,4-5", "bytes=9-5"],
+    ["", "items=0-9", "bytes=10", "bytes=-", "bytes=a-9", "bytes=9-5"],
 )
 def test_parse_range_header__malformed(range_header: str) -> None:
     file_size = 32
@@ -415,20 +561,27 @@ def test_open_range_end(mocker: MockerFixture, start: int, expected_end: int) ->
     assert video_media._open_range_end(start=start, file_size=file_size) == expected_end
 
 
-def test_read_byte_range__s3_object_replaced(mocker: MockerFixture, s3_client: Any) -> None:
+def test_read_byte_range__s3_object_replaced(
+    mocker: MockerFixture, s3_client: Any, caplog: pytest.LogCaptureFixture
+) -> None:
     mocker.patch.object(video_media, "STREAM_CHUNK_BYTES", 4)
     s3_client.put_object(Bucket=S3_BUCKET, Key=S3_KEY, Body=b"AAAAAAAA")
-    reader = video_media._open_video_file(file_path=S3_URI).reader
-    assert reader is not None
+    cloud_file = video_media._open_video_file(file_path=S3_URI)
+    assert isinstance(cloud_file, video_media._CloudFile)
 
     async def replace_object_after_first_chunk() -> None:
-        chunks = video_media._read_byte_range(reader=reader, start=0, end=7)
+        chunks = video_media._read_byte_range(cloud_file=cloud_file, start=0, end=7)
         assert await chunks.__anext__() == b"AAAA"
         s3_client.put_object(Bucket=S3_BUCKET, Key=S3_KEY, Body=b"BBBBBBBB")
         await chunks.__anext__()
 
-    with pytest.raises(OSError, match=r"no longer exists"):
+    with pytest.raises(OSError, match=r"^A read from the video storage failed\.$") as exc_info:
         asyncio.run(replace_object_after_first_chunk())
+
+    assert "no longer exists" in caplog.text
+    # Error tracking follows the chain, and the S3 error contains the file path.
+    assert exc_info.value.__cause__ is None
+    assert exc_info.value.__suppress_context__
 
 
 def _create_video(session: Session, path: str) -> str:
