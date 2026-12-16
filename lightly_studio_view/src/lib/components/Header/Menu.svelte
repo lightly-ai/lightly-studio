@@ -1,6 +1,6 @@
 <script lang="ts">
     import { useDatasetSplitDialog } from '$lib/components/DatasetSplit/useDatasetSplitDialog';
-    import { page } from '$app/state';
+    import { useSidePanelTabs } from '$lib/components/SidePanelTabs';
     import { Select, type SelectItem } from '$lib/components/Select';
     import { useClassifiersMenu } from '$lib/hooks/useClassifiers/useClassifiersMenu';
     import { useSamplingDialog } from '$lib/hooks/useSamplingDialog/useSamplingDialog';
@@ -46,6 +46,7 @@
 
     const { openDatasetSplitDialog } = useDatasetSplitDialog();
     const { openClassifiersMenu } = useClassifiersMenu();
+    const { open } = useSidePanelTabs({ getCollectionId: () => collection.collection_id });
     const { openSamplingDialog } = useSamplingDialog();
     const { filteredSampleCount } = useGlobalStorage();
     const { openExportDialog } = useExportDialog();
@@ -85,11 +86,13 @@
             label: 'Sampling',
             icon: WandSparklesIcon,
             testId: 'menu-sampling',
-            onSelect: () =>
+            onSelect: () => {
+                if (isImages || isVideos) return open('sampling', 'menu');
                 openSamplingDialog({
-                    collection_id: page.params.collection_id!,
+                    collection_id: collection.collection_id,
                     filtered_sample_count: get(filteredSampleCount)
-                })
+                });
+            }
         });
 
         addAction(

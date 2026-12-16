@@ -21,6 +21,7 @@
 
     const loading = storyArgs('loading');
     const failure = storyArgs('error');
+    const retry = storyArgs('retry');
 
     async function previewResponse(collectionId: string, request: Request): Promise<Response> {
         if (collectionId === loading.collectionId) {
@@ -55,7 +56,9 @@
         component: StudioSamplingWizard,
         args: { onClose: fn() },
         beforeEach: ({ args }) => {
+            let failSave = args.collectionId === retry.collectionId;
             const collection = '/api/collections/' + args.collectionId;
+            const emptyEndpoints = ['/metadata/info', '/annotation_labels'];
             const id = client.interceptors.request.use((request, options) => {
                 const pathname = new URL(request.url).pathname;
                 if (pathname === collection + '/annotation_collections')
@@ -67,13 +70,18 @@
                                 annotation_types: ['object_detection']
                             }
                         ]);
+                if (pathname === collection + '/metadata/value-counts')
+                    options.fetch = async () => Response.json({});
                 if (pathname === collection + '/tags')
-                    options.fetch = async () =>
-                        Response.json(request.method === 'POST' ? { tag_id: 'batch' } : []);
-                if (pathname === collection + '/tags/batch/add/samples')
+                    options.fetch = async () => Response.json([]);
+                if (pathname === collection + '/tags/with_samples')
                     options.fetch = async () => {
                         await new Promise((resolve) => setTimeout(resolve, REQUEST_LATENCY_MS));
-                        return Response.json(true);
+                        if (failSave) {
+                            failSave = false;
+                            return Response.json({}, { status: SERVICE_UNAVAILABLE_STATUS });
+                        }
+                        return Response.json({ tag_id: 'batch' });
                     };
                 if (pathname === collection + '/sampling')
                     options.fetch = async () => {
@@ -86,6 +94,8 @@
                     };
                 if (pathname === collection + '/sampling/preview')
                     options.fetch = () => previewResponse(args.collectionId, request);
+                if (emptyEndpoints.some((endpoint) => pathname === collection + endpoint))
+                    options.fetch = async () => Response.json([]);
                 if (pathname === '/api/features') options.fetch = async () => Response.json([]);
                 if (pathname === '/api/analytics/config')
                     options.fetch = async () => Response.json(null);
@@ -220,5 +230,48 @@
         await userEvent.type(maximum, '2');
         await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
         await expect(await canvas.findByText('Save all 2 previewed images.')).toBeVisible();
+    }}
+/>
+
+<Story
+    name="Advanced combination"
+    args={storyArgs('advanced')}
+    {template}
+    play={async ({ canvas, userEvent }) => {
+        const advanced = canvas.getByRole('button', { name: 'Advanced' });
+        await userEvent.click(advanced);
+        const page = within(advanced.ownerDocument.body);
+        const dialog = within(await page.findByRole('dialog', { name: 'Advanced sampling' }));
+        await userEvent.click(dialog.getByTestId('add-strategy-button'));
+        await userEvent.click(await page.findByTestId('add-strategy-typicality'));
+        await userEvent.click(dialog.getByRole('button', { name: 'Apply' }));
+        await expect(
+            await canvas.findByRole('button', { name: 'Change goal: Custom combination' })
+        ).toBeVisible();
+        await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
+        await expect(await canvas.findByText('Save all 4 previewed images.')).toBeVisible();
+    }}
+/>
+
+<Story
+    name="Retry saving outliers"
+    args={retry}
+    {template}
+    play={async ({ canvas, userEvent }) => {
+        await userEvent.click(canvas.getByRole('button', { name: /Change goal/ }));
+        await userEvent.click(canvas.getByRole('button', { name: /^Find outliers/ }));
+        const count = canvas.getByRole('spinbutton', { name: 'Number of images' });
+        await userEvent.clear(count);
+        await userEvent.type(count, '2');
+        await userEvent.click(canvas.getByRole('button', { name: 'Preview' }));
+        await canvas.findByText('Save all 2 previewed images.');
+        await userEvent.type(canvas.getByLabelText('Result tag'), 'Review');
+        const save = canvas.getByRole('button', { name: 'Save tag' });
+        await userEvent.click(save);
+        await expect(await canvas.findByRole('alert')).toHaveTextContent(
+            'Could not create the tag'
+        );
+        await userEvent.click(save);
+        await expect(await canvas.findByText('Saved 2 images to Review.')).toBeVisible();
     }}
 />

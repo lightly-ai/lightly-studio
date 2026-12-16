@@ -71,6 +71,19 @@ class AnnotationTransport(Protocol):
     def delete(self, annotation_ids: Sequence[UUID]) -> None:
         """Delete annotations by ID."""
 
+    def delete_annotation_source(
+        self, dataset_collection_id: UUID, annotation_source_id: UUID
+    ) -> int:
+        """Delete an annotation source, all its annotations and their captions.
+
+        Args:
+            dataset_collection_id: The ID of the collection that owns the annotation source.
+            annotation_source_id: The ID of the annotation source.
+
+        Returns:
+            The number of deleted annotations.
+        """
+
     def delete_empty_object_tracks(self, object_track_ids: Sequence[UUID]) -> int:
         """Delete the object tracks that have no annotations and no child tracks.
 

@@ -15,3 +15,4 @@ class ExportFormat(str, Enum):
     INSTANCE_SEGMENTATION_YOLO = "instance_segmentation_yolo"
     PASCAL_VOC = "pascal_voc"
     YOUTUBE_VIS_SEGMENTATION = "youtube_vis_segmentation"
+    VIDEO_FRAME_IMAGES = "video_frame_images"

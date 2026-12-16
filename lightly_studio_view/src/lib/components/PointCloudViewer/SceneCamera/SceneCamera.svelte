@@ -19,6 +19,8 @@
         controls?: ThreeOrbitControls;
     }
     let { cameraMode, activeTool, camera = $bindable(), controls = $bindable() }: Props = $props();
+
+    const isDrawingTool = $derived(activeTool === 'create-cuboid' || activeTool === 'spray-cuboid');
     let perspectiveCamera = $state<THREE.PerspectiveCamera>();
     let orthographicCamera = $state<THREE.OrthographicCamera>();
     $effect.pre(() => {
@@ -37,7 +39,7 @@
     >
         <OrbitControls
             bind:ref={controls}
-            enableRotate={activeTool !== 'create-cuboid'}
+            enableRotate={!isDrawingTool}
             screenSpacePanning={false}
             mouseButtons={{
                 LEFT: THREE.MOUSE.ROTATE,
@@ -65,7 +67,7 @@
             enableRotate={false}
             screenSpacePanning
             mouseButtons={{
-                LEFT: activeTool === 'create-cuboid' ? undefined : THREE.MOUSE.PAN,
+                LEFT: isDrawingTool ? undefined : THREE.MOUSE.PAN,
                 MIDDLE: THREE.MOUSE.DOLLY,
                 RIGHT: THREE.MOUSE.PAN
             }}

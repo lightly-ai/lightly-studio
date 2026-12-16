@@ -1,12 +1,12 @@
 import { ApiError } from '$lib/api/ApiError';
 import { createSampling, type SamplingPreviewRequest } from '$lib/api/lightly_studio_local';
 import { usePostHog } from '$lib/hooks';
-import type { PanelGoal } from '../../samplingGoals';
+import type { SamplingGoalSelection } from '../../samplingGoals';
 
 export interface CurrentViewRequest {
     body: SamplingPreviewRequest;
     filteredCount: number;
-    goal: PanelGoal;
+    goal: SamplingGoalSelection;
 }
 
 export function useSaveCurrentView(collectionId: string) {

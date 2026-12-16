@@ -11,7 +11,6 @@ import { useLabelingModels } from '$lib/hooks';
 import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
 import { useStickyClassName } from '$lib/hooks/useStickyClass/useStickyClassName.svelte';
 import { useSmartSelect } from '$lib/components/SampleDetails/SmartSelectOverlay/useSmartSelect.svelte';
-import { DEFAULT_MAX_INSTANCES } from '$lib/components/SampleDetails/FindInstancesOverlay/FindInstancesOverlay.helpers';
 import { useFindInstances } from '$lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte';
 import { useLabelWithModel } from '$lib/components/SampleDetails/LabelWithModelOverlay';
 import {
@@ -34,7 +33,6 @@ class AssistedLabelingToolState {
     smartSelectClass = $state<string | null>(null);
     instancesClass = $state<string | null>(null);
     instancesPrompt = $state('');
-    maxInstances = $state(DEFAULT_MAX_INSTANCES);
     isDrawingInstancesBox = $state(false);
     // Null selects the first model of the server.
     modelId = $state<string | null>(null);
@@ -77,6 +75,7 @@ export const useAssistedLabelingTools = (getParams: () => UseAssistedLabelingToo
             annotationClass: smartSelectClass,
             annotationSource: annotationLabelContext.annotationSource,
             annotationSourceBlockedReason: annotationLabelContext.annotationSourceBlockedReason,
+            refetchSample: refetch,
             onSaved: refetch
         };
     });
@@ -86,11 +85,11 @@ export const useAssistedLabelingTools = (getParams: () => UseAssistedLabelingToo
             collectionId,
             sampleId,
             prompt: state.instancesPrompt,
-            maxInstances: state.maxInstances,
             saveAs: state.saveAs,
             annotationClass: instancesClass,
             annotationSource: annotationLabelContext.annotationSource,
             annotationSourceBlockedReason: annotationLabelContext.annotationSourceBlockedReason,
+            refetchSample: refetch,
             onSaved: () => {
                 clearInstances();
                 refetch();
@@ -108,6 +107,7 @@ export const useAssistedLabelingTools = (getParams: () => UseAssistedLabelingToo
             saveAs: modelSaveAs,
             annotationSource: annotationLabelContext.annotationSource,
             annotationSourceBlockedReason: annotationLabelContext.annotationSourceBlockedReason,
+            refetchSample: refetch,
             onSaved: refetch
         };
     });

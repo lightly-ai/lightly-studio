@@ -15,6 +15,7 @@ const defaultProps = {
     canSave: false,
     isPending: false,
     needsPositivePoint: false,
+    hasPoints: false,
     onSave: vi.fn(),
     onClear: vi.fn()
 };
@@ -23,8 +24,23 @@ describe('SmartSelectPopUp', () => {
     it('shows how to place prompts', () => {
         render(SmartSelectPopUp, { props: defaultProps });
         expect(
-            screen.getByText('Click to add, shift-click to remove. Or drag a box.')
-        ).toBeInTheDocument();
+            screen.getByRole('combobox', { name: 'Annotation class Choose a class' })
+        ).toBeVisible();
+        expect(screen.getByText('Click an object or drag a box around it.')).toBeInTheDocument();
+    });
+
+    it('shows refinement instructions and the output type for a point preview', () => {
+        render(SmartSelectPopUp, {
+            props: { ...defaultProps, canSave: true, hasPoints: true, saveAs: 'box' }
+        });
+        expect(screen.getByText(/Shift-click to exclude/)).toBeVisible();
+        expect(screen.getByRole('button', { name: 'Save box' })).toBeEnabled();
+    });
+
+    it('does not offer refinement for a box preview', () => {
+        render(SmartSelectPopUp, { props: { ...defaultProps, canSave: true } });
+        expect(screen.getByText('Click an object or drag a box around it.')).toBeVisible();
+        expect(screen.queryByText(/Shift-click to exclude/)).not.toBeInTheDocument();
     });
 
     it('shows that the preview is loading', () => {
