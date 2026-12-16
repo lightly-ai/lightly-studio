@@ -29,7 +29,7 @@ BASE_TO_LIDAR = StaticTransform(
 def test_encode_point_cloud_message(db_session: Session, tmp_path: Path) -> None:
     table = _encode_lidar_message(session=db_session, tmp_path=tmp_path, target_frame_id=None)
 
-    assert _point(table=table) == (1.0, 2.0, 3.0)
+    assert _point(table=table) == mcap_helpers.LIDAR_POINT_M
     assert table.schema.metadata[b"frame_id"] == mcap_helpers.LIDAR_FRAME_ID.encode()
 
 
@@ -50,7 +50,7 @@ def test_encode_point_cloud_message__no_transform_keeps_sensor_frame(
         session=db_session, tmp_path=tmp_path, target_frame_id="unknown_frame"
     )
 
-    assert _point(table=table) == (1.0, 2.0, 3.0)
+    assert _point(table=table) == mcap_helpers.LIDAR_POINT_M
     assert table.schema.metadata[b"frame_id"] == mcap_helpers.LIDAR_FRAME_ID.encode()
 
 
