@@ -184,9 +184,9 @@ describe('applyStroke', () => {
             stroke: brush('0110'),
             target: 'a',
             masks: { a: '1000', b: '0100' },
-            locked: ['ghost']
+            locked: ['ghost', 'other']
         });
-        const result = applyStroke({ ...input, lockedIds: new Set(['ghost', 'other']) });
+        const result = applyStroke(input);
         expect(Object.keys(bits(result))).toEqual(['a', 'b']);
     });
 
