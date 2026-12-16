@@ -206,6 +206,8 @@ def test_v1_read_mcap_sequences(test_client: TestClient, db_session: Session) ->
     sequence_sample_id = mcap_group_sequence_resolver.create(
         session=db_session, collection_id=collection.collection_id, recording_id=recording_id
     )
+    # This sequence is in another dataset.
+    _create_sequence_sample_id(session=db_session)
 
     response = test_client.get(f"/api/v1/datasets/{collection.dataset_id}/mcap_sequences")
 
@@ -230,7 +232,7 @@ def test_v1_read_mcap_sequences__dataset_not_found(test_client: TestClient) -> N
 
 def test_v1_read_sequence_samples(test_client: TestClient, db_session: Session) -> None:
     sequence_sample_id = _create_sequence_sample_id(session=db_session)
-    _, group_ids = create_groups(session=db_session, count=2)
+    _, group_ids = create_groups(session=db_session, count=3)
     sequence_resolver.add_samples(
         session=db_session,
         sequence_sample_id=sequence_sample_id,
@@ -238,6 +240,11 @@ def test_v1_read_sequence_samples(test_client: TestClient, db_session: Session) 
             SampleSequenceLinkCreate(sample_id=group_ids[0], seq_number=1),
             SampleSequenceLinkCreate(sample_id=group_ids[1], seq_number=0, timestamp_ns=100),
         ],
+    )
+    sequence_resolver.add_samples(
+        session=db_session,
+        sequence_sample_id=_create_sequence_sample_id(session=db_session),
+        links=[SampleSequenceLinkCreate(sample_id=group_ids[2], seq_number=0)],
     )
 
     response = test_client.get(f"/api/v1/sequences/{sequence_sample_id}/samples")

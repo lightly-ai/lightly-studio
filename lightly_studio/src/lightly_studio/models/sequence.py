@@ -37,7 +37,13 @@ class SampleSequenceLinkAddRequest(SQLModel):
 
 
 class SampleSequenceLinkView(SQLModel):
-    """One slot of a sequence and the sample in it."""
+    """One slot of a sequence and the sample in it.
+
+    Attributes:
+        sample_id: The ID of the sample in the slot, not of the sequence.
+        seq_number: The position of the slot in the sequence.
+        timestamp_ns: The capture time in nanoseconds. None if it is not known.
+    """
 
     sample_id: UUID
     seq_number: int
