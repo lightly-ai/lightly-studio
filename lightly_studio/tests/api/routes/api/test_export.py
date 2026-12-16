@@ -30,11 +30,9 @@ from lightly_studio.core.mcap.mcap_dataset import McapDataset
 from lightly_studio.core.mcap.sequence import McapSequence
 from lightly_studio.core.mcap.type_definitions import SceneUpdateLabels
 from lightly_studio.database import db_manager
-from lightly_studio.export import (
-    image_dataset_export,
-    mcap_scene_update_export,
-    video_dataset_export,
-)
+from lightly_studio.export import mcap_scene_update_export
+from lightly_studio.export.image_dataset_export import ImageDatasetExport
+from lightly_studio.export.video_dataset_export import VideoDatasetExport
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationCreate,
     AnnotationType,
@@ -1522,7 +1520,7 @@ def test_dataset_annotation_collections__no_group_collection(db_session: Session
 def test_generate_annotations_export__image_only_format_for_videos(
     tmp_path: Path, mocker: MockerFixture
 ) -> None:
-    exporter = mocker.MagicMock(spec=video_dataset_export.VideoDatasetExport)
+    exporter = mocker.MagicMock(spec=VideoDatasetExport)
 
     with pytest.raises(
         ValueError, match=r"Export format 'object_detection_coco' is only supported for images"
@@ -1538,7 +1536,7 @@ def test_generate_annotations_export__image_only_format_for_videos(
 def test_generate_annotations_export__unsupported_format(
     tmp_path: Path, mocker: MockerFixture
 ) -> None:
-    exporter = mocker.MagicMock(spec=image_dataset_export.ImageDatasetExport)
+    exporter = mocker.MagicMock(spec=ImageDatasetExport)
 
     with pytest.raises(
         ValueError, match=r"Export format 'caption_coco' is not supported for this endpoint"

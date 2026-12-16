@@ -15,9 +15,10 @@ def test_main(tmp_path: Path, mocker: MockerFixture) -> None:
 
     export_schema.main()
 
-    schema = json.loads(output_path.read_text())
-    assert "/api/settings" in schema["paths"]
-    assert '"contentMediaType": "application/octet-stream"' not in output_path.read_text()
+    schema_text = output_path.read_text()
+    assert "/api/settings" in json.loads(schema_text)["paths"]
+    assert '"contentMediaType": "application/octet-stream"' not in schema_text
+    assert '"format": "binary"' in schema_text
 
 
 def test_mark_file_uploads_as_binary() -> None:

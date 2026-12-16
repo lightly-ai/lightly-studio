@@ -249,11 +249,15 @@ def test_export_frames_from_video__no_frames(tmp_path: Path) -> None:
 def test_export_frames_from_video__exports_only_requested_frames(
     tmp_path: Path, mocker: MockerFixture
 ) -> None:
-    video_path = create_video_file(output_path=tmp_path / "test_video.mp4", num_frames=12)
+    num_video_frames = 12
     # Without a duration, the padding comes from the largest requested frame number.
+    two_digit_frame_number = 10
+    video_path = create_video_file(
+        output_path=tmp_path / "test_video.mp4", num_frames=num_video_frames
+    )
     frames = [
         _frame_stub(mocker=mocker, frame_number=1, duration_s=None),
-        _frame_stub(mocker=mocker, frame_number=10, duration_s=None),
+        _frame_stub(mocker=mocker, frame_number=two_digit_frame_number, duration_s=None),
     ]
 
     exported_paths = video_frame_dataset_export._export_frames_from_video(
