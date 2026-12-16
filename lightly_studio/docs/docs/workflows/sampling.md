@@ -45,6 +45,12 @@ Text search ranks samples with embeddings. Sampling considers all of them, regar
 2. Click **Preview** to inspect the selection in the grid. Skip this step to sample the current view directly.
 3. Enter a new **Result tag** name and click **Save tag**.
 
+<video controls muted playsinline preload="metadata" style="width: 100%;" aria-label="Preview six diverse images, save them as a tag, and extend the selection to ten images">
+  <source src="https://storage.googleapis.com/lightly-public/studio/sampling_workflow_v2.mp4" type="video/mp4">
+  <track kind="captions" src="sampling_workflow.vtt" srclang="en" label="English" default>
+  <a href="https://storage.googleapis.com/lightly-public/studio/sampling_workflow_v2.mp4">Watch the image sampling walkthrough</a>
+</video>
+
 The tag contains exactly the samples from your preview, even if you change filters or clear the grid selection.
 Click **Preview** again to sample the updated view. Changing the goal, count, or other sampling
 settings (including **Advanced**) clears the preview.
