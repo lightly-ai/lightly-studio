@@ -16,6 +16,12 @@
     let isFullscreen = $state(false);
     let playbackRate = $state(1);
 
+    // Two disjoint spans, like after a seek ahead past the loaded data.
+    const bufferedRanges = [
+        { startS: 0, endS: 40 },
+        { startS: 60, endS: 75 }
+    ];
+
     // Separate state for the short-clip story so its arrow-key stepping is
     // independent of the Playground.
     let shortCurrentTimeS = $state(0);
@@ -31,6 +37,7 @@
             {isMuted}
             {isFullscreen}
             {playbackRate}
+            {bufferedRanges}
             onPlayPause={() => (isPlaying = !isPlaying)}
             onSeek={(timeS) => (currentTimeS = timeS)}
             onToggleMute={() => (isMuted = !isMuted)}
@@ -49,6 +56,7 @@
             isMuted={true}
             isFullscreen={false}
             playbackRate={1}
+            {bufferedRanges}
             onPlayPause={() => {}}
             onSeek={() => {}}
             onToggleMute={() => {}}

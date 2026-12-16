@@ -67,6 +67,7 @@ class TestImageSample:
             ("updated_at", datetime(2026, 1, 3, tzinfo=timezone.utc)),
         ],
     )
+    @pytest.mark.usefixtures("both_transports")
     def test_basic_fields_set(
         self, mocker: MockerFixture, persistent_session: Session, field: str, value: object
     ) -> None:
@@ -85,6 +86,7 @@ class TestImageSample:
         )
         assert getattr(sample, field) == value
 
+    @pytest.mark.usefixtures("both_transports")
     def test_basic_fields_set__in_batch(
         self, mocker: MockerFixture, persistent_session: Session
     ) -> None:
@@ -107,15 +109,14 @@ class TestImageSample:
             sample_fields=[(sample.sample_id, {"width": 1000, "height": 500})],
         )
 
-    @pytest.mark.usefixtures("patch_collection")
-    def test_add_tag(self) -> None:
-        session = db_manager.persistent_session()
-        collection = create_collection(session=session)
+    @pytest.mark.usefixtures("both_transports")
+    def test_add_tag(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session)
         image_table = create_image(
-            session=session,
+            session=db_session,
             collection_id=collection.collection_id,
         )
-        sample = to_image_sample(session=session, image=image_table)
+        sample = to_image_sample(session=db_session, image=image_table)
 
         # Test adding a tag.
         assert sample.tags == set()
@@ -126,15 +127,14 @@ class TestImageSample:
         sample.add_tag("tag1")
         assert sample.tags == {"tag1", "tag2"}
 
-    @pytest.mark.usefixtures("patch_collection")
-    def test_remove_tag(self) -> None:
-        session = db_manager.persistent_session()
-        collection = create_collection(session=session)
+    @pytest.mark.usefixtures("both_transports")
+    def test_remove_tag(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session)
         image_table = create_image(
-            session=session,
+            session=db_session,
             collection_id=collection.collection_id,
         )
-        sample = to_image_sample(session=session, image=image_table)
+        sample = to_image_sample(session=db_session, image=image_table)
 
         # Add some tags first
         sample.add_tag("tag1")
@@ -150,7 +150,9 @@ class TestImageSample:
         assert sample.tags == {"tag2"}
 
         # Test removing a tag that exists in database but isn't associated with sample
-        create_tag(session=session, collection_id=collection.collection_id, tag_name="unassociated")
+        create_tag(
+            session=db_session, collection_id=collection.collection_id, tag_name="unassociated"
+        )
         sample.remove_tag("unassociated")
         assert sample.tags == {"tag2"}
 
@@ -158,15 +160,14 @@ class TestImageSample:
         sample.remove_tag("tag2")
         assert sample.tags == set()
 
-    @pytest.mark.usefixtures("patch_collection")
-    def test_tags_property_get(self) -> None:
-        session = db_manager.persistent_session()
-        collection = create_collection(session=session)
+    @pytest.mark.usefixtures("both_transports")
+    def test_tags_property_get(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session)
         image_table = create_image(
-            session=session,
+            session=db_session,
             collection_id=collection.collection_id,
         )
-        sample = to_image_sample(session=session, image=image_table)
+        sample = to_image_sample(session=db_session, image=image_table)
 
         # Test empty tags
         assert sample.tags == set()
@@ -176,15 +177,14 @@ class TestImageSample:
         sample.add_tag("tag2")
         assert sample.tags == {"tag1", "tag2"}
 
-    @pytest.mark.usefixtures("patch_collection")
-    def test_tags_property_set(self) -> None:
-        session = db_manager.persistent_session()
-        collection = create_collection(session=session)
+    @pytest.mark.usefixtures("both_transports")
+    def test_tags_property_set(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session)
         image_table = create_image(
-            session=session,
+            session=db_session,
             collection_id=collection.collection_id,
         )
-        sample = to_image_sample(session=session, image=image_table)
+        sample = to_image_sample(session=db_session, image=image_table)
 
         # Test setting tags from empty to multiple
         sample.tags = {"tag1", "tag2", "tag3"}
@@ -198,15 +198,14 @@ class TestImageSample:
         sample.tags = set()
         assert sample.tags == set()
 
-    @pytest.mark.usefixtures("patch_collection")
-    def test_metadata(self) -> None:
-        session = db_manager.persistent_session()
-        collection = create_collection(session=session)
+    @pytest.mark.usefixtures("both_transports")
+    def test_metadata(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session)
         image_table = create_image(
-            session=session,
+            session=db_session,
             collection_id=collection.collection_id,
         )
-        sample = to_image_sample(session=session, image=image_table)
+        sample = to_image_sample(session=db_session, image=image_table)
 
         # Test getting from empty metadata
         assert sample.metadata["nonexistent"] is None
@@ -231,15 +230,23 @@ class TestImageSample:
         sample.metadata["string_key"] = "updated_value"
         assert sample.metadata["string_key"] == "updated_value"
 
-    @pytest.mark.usefixtures("patch_collection")
-    def test_metadata__update(self) -> None:
-        session = db_manager.persistent_session()
-        collection = create_collection(session=session)
+        # A new sample has no local copy and reads the values from the backend
+        metadata = to_image_sample(session=db_session, image=image_table).metadata
+        assert metadata["string_key"] == "updated_value"
+        assert metadata["int_key"] == 123
+        assert metadata["float_key"] == 45.67
+        assert metadata["bool_key"] is True
+        assert metadata["list_key"] == [1, 2, 3]
+        assert metadata["dict_key"] == {"nested": "value"}
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_metadata__update(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session)
         image_table = create_image(
-            session=session,
+            session=db_session,
             collection_id=collection.collection_id,
         )
-        sample = to_image_sample(session=session, image=image_table)
+        sample = to_image_sample(session=db_session, image=image_table)
 
         # Initial metadata
         sample.metadata["key1"] = "val1"

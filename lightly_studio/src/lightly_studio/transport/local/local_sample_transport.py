@@ -8,6 +8,7 @@ from uuid import UUID
 
 from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.mcap_group_sequence import McapSequenceRecordingView
 from lightly_studio.models.sample_query import (
     DEFAULT_PAGE_SIZE,
     SampleInclude,
@@ -15,10 +16,12 @@ from lightly_studio.models.sample_query import (
     SampleQueryRequest,
     SampleRecord,
 )
+from lightly_studio.models.sequence import SampleSequenceLinkView
 from lightly_studio.resolvers import (
-    group_resolver,
     image_resolver,
+    mcap_group_sequence_resolver,
     sample_resolver,
+    sequence_resolver,
     video_resolver,
 )
 from lightly_studio.services.sample_services import (
@@ -46,23 +49,13 @@ class LocalSampleTransport:
 
     def get_group_component(self, group_sample_id: UUID, key: str) -> SampleRecord | None:
         """Get the record of a component of a group sample, without included data."""
-        session = db_manager.persistent_session()
-        component_id, component_type = group_resolver.get_group_component_with_type(
-            session=session, sample_id=group_sample_id, key=key
+        component = sample_records.get_group_component(
+            session=db_manager.persistent_session(), group_sample_id=group_sample_id, key=key
         )
-        if component_id is None:
-            return None
-        records = sample_records.get_records(
-            session=session, sample_type=component_type, sample_ids=[component_id], include=[]
-        )
-        if not records:
-            raise ValueError(
-                f"Sample with id '{component_id}' of type '{component_type.value}' does not exist."
-            )
-        return records[0]
+        return component.sample
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
-        """Get one page of the image samples of a collection that match a request."""
+        """Get one page of the image, video frame or group samples that match a request."""
         return sample_query_service.query_samples(
             session=db_manager.persistent_session(), collection_id=collection_id, request=request
         )
@@ -110,6 +103,20 @@ class LocalSampleTransport:
         return video_resolver.get_sample_ids_by_stems(
             session=db_manager.persistent_session(), collection_id=collection_id
         )
+
+    def get_mcap_sequences(self, dataset_id: UUID) -> list[McapSequenceRecordingView]:
+        """Get the MCAP sequences of a dataset with their recordings."""
+        sequences = mcap_group_sequence_resolver.get_all_by_dataset_id(
+            session=db_manager.persistent_session(), dataset_id=dataset_id
+        )
+        return [McapSequenceRecordingView.model_validate(sequence) for sequence in sequences]
+
+    def get_sequence_samples(self, sequence_sample_id: UUID) -> list[SampleSequenceLinkView]:
+        """Get the samples in the slots of a sequence, ordered by `seq_number`."""
+        links = sequence_resolver.get_sample_links(
+            session=db_manager.persistent_session(), sequence_sample_id=sequence_sample_id
+        )
+        return [SampleSequenceLinkView.model_validate(link) for link in links]
 
     def update_fields(
         self, sample_type: SampleType, sample_fields: Sequence[tuple[UUID, Mapping[str, Any]]]

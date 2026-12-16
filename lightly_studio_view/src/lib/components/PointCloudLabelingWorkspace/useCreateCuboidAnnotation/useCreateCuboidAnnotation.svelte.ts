@@ -13,6 +13,7 @@ import { toast } from 'svelte-sonner';
 import type { AnnotationCreateInput } from '$lib/api/lightly_studio_local';
 import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
 import { CUBOID_SOURCE_MESSAGES, type CuboidTarget } from '../useCuboidTargetSource';
+import type { WorkspaceTool } from '../domain';
 
 interface SceneFrame {
     frameId: string;
@@ -44,7 +45,8 @@ interface UseCreateCuboidAnnotationReturn {
     handleCreateCuboid: (
         box: CuboidBox,
         onCreated: (annotationId: string) => void | Promise<void>,
-        selectClass?: boolean
+        selectClass?: boolean,
+        tool?: WorkspaceTool
     ) => Promise<void>;
     showSelectClassDialog: ReturnType<typeof useSelectClassDialog>['open'];
     handleClassSelected: ReturnType<typeof useSelectClassDialog>['handleConfirm'];
@@ -164,8 +166,8 @@ export function useCreateCuboidAnnotation({
         }
     }
 
-    async function saveCuboid(params: CreateCuboidParams): Promise<string> {
-        const annotation = await createAnnotation(buildCuboidInput(params));
+    async function saveCuboid(params: CreateCuboidParams, tool: WorkspaceTool): Promise<string> {
+        const annotation = await createAnnotation(buildCuboidInput(params), { tool });
         toast.success(`Cuboid added to ${params.sourceName}`);
         return annotation.sample_id;
     }
@@ -209,9 +211,12 @@ export function useCreateCuboidAnnotation({
         return labelId && isSameScene ? { labelId, track: selection.track } : null;
     }
 
-    async function trySaveCuboid(params: CreateCuboidParams): Promise<string | null> {
+    async function trySaveCuboid(
+        params: CreateCuboidParams,
+        tool: WorkspaceTool
+    ): Promise<string | null> {
         try {
-            return await saveCuboid(params);
+            return await saveCuboid(params, tool);
         } catch {
             toast.error('Failed to create annotation. Please try again.');
             return null;
@@ -234,7 +239,8 @@ export function useCreateCuboidAnnotation({
     async function handleCreateCuboid(
         box: CuboidBox,
         onCreated: (annotationId: string) => void | Promise<void>,
-        selectClass = false
+        selectClass = false,
+        tool: WorkspaceTool = 'create-cuboid'
     ): Promise<void> {
         const collectionId = getCollectionId();
         const sampleId = getTickSampleId();
@@ -246,14 +252,10 @@ export function useCreateCuboidAnnotation({
         const sourceName = getTargetSourceOrExplain();
         if (!sourceName) return;
         const { labelId, track } = selection;
-        const annotationId = await trySaveCuboid({
-            frame,
-            box,
-            labelId,
-            sampleId,
-            sourceName,
-            track
-        });
+        const annotationId = await trySaveCuboid(
+            { frame, box, labelId, sampleId, sourceName, track },
+            tool
+        );
         if (annotationId) await notifyCreated(onCreated, annotationId);
     }
 

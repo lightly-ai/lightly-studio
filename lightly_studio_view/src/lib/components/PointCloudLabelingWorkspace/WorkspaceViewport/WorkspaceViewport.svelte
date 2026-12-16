@@ -27,6 +27,9 @@
             ? layout.egoRange?.unavailableReason
             : undefined
     );
+    const isCreatingCuboid = $derived(
+        layout.effectiveTool === 'create-cuboid' || layout.effectiveTool === 'spray-cuboid'
+    );
 </script>
 
 <SceneViewport
@@ -54,6 +57,7 @@
     onCreateCuboid={(box) => layout.onCreateCuboid(box, cameraMode !== 'perspective')}
     draftCuboid={layout.draftCuboid}
     onCuboidDraftChange={layout.onCuboidDraftChange}
+    spray={layout.spray}
     egoRange={layout.egoRange?.range}
     onPreviousTick={cameraMode === 'perspective' ? layout.onPreviousFrame : undefined}
     onNextTick={cameraMode === 'perspective' ? layout.onNextFrame : undefined}
@@ -64,7 +68,7 @@
             {#if egoRangeNoticeReason}
                 <EgoRangeNotice reason={egoRangeNoticeReason} />
             {/if}
-            {#if layout.effectiveTool === 'create-cuboid'}
+            {#if isCreatingCuboid}
                 <div class="pointer-events-none flex justify-center pt-2">
                     <CuboidTargetChip
                         targetSource={layout.cuboidTarget.targetSource}

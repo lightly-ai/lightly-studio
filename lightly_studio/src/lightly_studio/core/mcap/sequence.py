@@ -6,10 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlmodel import Session
-
 from lightly_studio.models.sequence import SampleSequenceLinkCreate
-from lightly_studio.resolvers import sequence_resolver
 from lightly_studio.transport import active_transport
 
 
@@ -52,15 +49,13 @@ class McapSequence:
     ```
     """
 
-    def __init__(self, session: Session, sample_id: UUID, recording_id: UUID) -> None:
+    def __init__(self, sample_id: UUID, recording_id: UUID) -> None:
         """Initialize the sequence.
 
         Args:
-            session: Database session for resolver operations.
             sample_id: The ID of the sequence sample.
             recording_id: The ID of the recording the sequence was indexed from.
         """
-        self._session = session
         self._sample_id = sample_id
         self._recording_id = recording_id
 
@@ -106,8 +101,8 @@ class McapSequence:
         Returns:
             One entry per slot of the sequence, ordered by `seq_number`.
         """
-        links = sequence_resolver.get_sample_links(
-            session=self._session, sequence_sample_id=self._sample_id
+        links = active_transport.get_transport().samples.get_sequence_samples(
+            sequence_sample_id=self._sample_id
         )
         return [
             McapSequenceEntry(

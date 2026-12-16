@@ -5,8 +5,10 @@ import { countSamplingPreselection } from '$lib/api/lightly_studio_local';
 import type { SamplingScope } from '$lib/api/lightly_studio_local/types.gen';
 
 export type Availability =
-    | { status: 'idle' | 'eligible'; count: number }
-    | { status: 'loading' | 'ineligible' | 'error'; count: null };
+    | { status: 'idle'; count: number }
+    | { status: 'eligible'; count: number; retained: number }
+    | { status: 'loading'; count: null; retained?: number }
+    | { status: 'ineligible' | 'error'; count: null };
 
 export function useSamplingAvailability(
     getCollectionId: () => string,
@@ -32,9 +34,16 @@ export function useSamplingAvailability(
     const availability = toStore((): Availability => {
         if (!getTagId()) return { status: 'idle', count: getFilteredCount() };
         if (query.isError) return { status: 'error', count: null };
-        if (!query.data || query.isFetching) return { status: 'loading', count: null };
+        if (!query.data) return { status: 'loading', count: null };
+        if (query.isFetching) {
+            return {
+                status: 'loading',
+                count: null,
+                retained: query.data.outside_filter === 0 ? query.data.retained : undefined
+            };
+        }
         if (query.data.outside_filter > 0) return { status: 'ineligible', count: null };
-        return { status: 'eligible', count: query.data.available };
+        return { status: 'eligible', count: query.data.available, retained: query.data.retained };
     });
     return Object.assign(availability, { retry: () => query.refetch() });
 }

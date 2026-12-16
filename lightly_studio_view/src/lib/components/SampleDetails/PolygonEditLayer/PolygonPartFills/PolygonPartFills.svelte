@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from 'svelte';
     import type { PolygonParts } from '$lib/utils';
-    import { polygonsToSvgPath } from '$lib/components/SampleAnnotation/utils';
+    import { polygonPartToSvgPath } from '$lib/components/SampleAnnotation/utils';
     import { attachDrag } from '../attachDrag';
     import { createFillDrag, type PolygonDragCallbacks } from '../createPolygonEditDrags';
 
@@ -64,7 +64,8 @@
 
 {#each parts as part, partIndex (partIndex)}
     <path
-        d={polygonsToSvgPath([part])}
+        d={polygonPartToSvgPath(part)}
+        fill-rule="evenodd"
         fill={colorFill}
         fill-opacity={isSelected(partIndex) ? 0 : unselectedPartFillOpacity}
         stroke={colorStroke}

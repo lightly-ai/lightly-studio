@@ -18,6 +18,15 @@ function stubMediaProps(
     el.pause = vi.fn();
 }
 
+/** Build a `TimeRanges` from `[start, end]` pairs in seconds. */
+function fakeTimeRanges(spans: [number, number][]): TimeRanges {
+    return {
+        length: spans.length,
+        start: (index: number) => spans[index][0],
+        end: (index: number) => spans[index][1]
+    };
+}
+
 interface RenderOptions {
     startTimeS?: number | null;
     src?: string;
@@ -114,6 +123,41 @@ describe('useVideoPlayback', () => {
         videoEl.playbackRate = 2;
         flushSync(() => videoEl.dispatchEvent(new Event('ratechange')));
         expect(playback.playbackRate).toBe(2);
+    });
+
+    it('mirrors the buffered ranges on progress', () => {
+        const playback = renderHook();
+        expect(playback.bufferedRanges).toEqual([]);
+
+        Object.defineProperty(videoEl, 'buffered', {
+            value: fakeTimeRanges([
+                [0, 4],
+                [10, 12]
+            ]),
+            configurable: true
+        });
+        flushSync(() => videoEl.dispatchEvent(new Event('progress')));
+        expect(playback.bufferedRanges).toEqual([
+            { startS: 0, endS: 4 },
+            { startS: 10, endS: 12 }
+        ]);
+    });
+
+    it('clears the buffered ranges when the source is emptied', () => {
+        const playback = renderHook();
+        Object.defineProperty(videoEl, 'buffered', {
+            value: fakeTimeRanges([[0, 4]]),
+            configurable: true
+        });
+        flushSync(() => videoEl.dispatchEvent(new Event('progress')));
+        expect(playback.bufferedRanges).toHaveLength(1);
+
+        Object.defineProperty(videoEl, 'buffered', {
+            value: fakeTimeRanges([]),
+            configurable: true
+        });
+        flushSync(() => videoEl.dispatchEvent(new Event('emptied')));
+        expect(playback.bufferedRanges).toEqual([]);
     });
 
     it('setPlaybackRate sets the current and the default rate', () => {

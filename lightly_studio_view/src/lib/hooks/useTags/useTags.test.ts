@@ -244,6 +244,17 @@ describe('useTags Hook', () => {
         expect(get(tagsSelected)).toEqual(new Set(['2', '3']));
     });
 
+    it('filters to one tag without tracking individual toggles for a shortcut', () => {
+        const { tagsSelected, setTagsSelected, filterToTag } = useTags({
+            collection_id: 'shortcut'
+        });
+        setTagsSelected(['1', '2']);
+        trackEvent.mockClear();
+        filterToTag('3');
+        expect(get(tagsSelected)).toEqual(new Set(['3']));
+        expect(trackEvent).not.toHaveBeenCalled();
+    });
+
     it('fires grid_filter_toggled for each tag changed by setTagsSelected', async () => {
         const { setTagsSelected, tagSelectionToggle, clearTagsSelected, tags } = useTags({
             collection_id: '123'

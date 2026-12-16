@@ -84,24 +84,24 @@ export const canSubmitEvaluation = (params: {
     params.gtSource !== params.predSource &&
     !params.isSubmitting;
 
-/** Annotation type each evaluation task requires its sources to contain. */
-const TASK_TO_ANNOTATION_TYPE: Record<EvaluationTaskType, string> = {
-    object_detection: 'object_detection',
-    classification: 'classification',
-    instance_segmentation: 'segmentation_mask',
-    semantic_segmentation: 'segmentation_mask'
+/** Annotation types each evaluation task accepts in its sources. */
+const TASK_TO_ANNOTATION_TYPES: Record<EvaluationTaskType, ReadonlySet<string>> = {
+    object_detection: new Set(['object_detection']),
+    classification: new Set(['classification']),
+    instance_segmentation: new Set(['segmentation_mask', 'polygon']),
+    semantic_segmentation: new Set(['segmentation_mask', 'polygon'])
 };
 
 /**
  * Whether an annotation source can be used for the given evaluation task.
  *
- * Mirrors the backend validator: every annotation in the source must be of the
- * task's expected type (and the source must contain at least one annotation).
+ * Mirrors the backend validator: every annotation in the source must be of one
+ * of the task's accepted types (and the source must contain at least one annotation).
  */
 export const sourceMatchesTask = (
     annotationTypes: string[],
     taskType: EvaluationTaskType
 ): boolean => {
-    const expected = TASK_TO_ANNOTATION_TYPE[taskType];
-    return annotationTypes.length > 0 && annotationTypes.every((type) => type === expected);
+    const expected = TASK_TO_ANNOTATION_TYPES[taskType];
+    return annotationTypes.length > 0 && annotationTypes.every((type) => expected.has(type));
 };

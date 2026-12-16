@@ -33,7 +33,8 @@ export function getCuboidEditModes({
     tool: Domain.WorkspaceTool;
     isEditingMode: boolean;
 }): (typeof EDIT_MODES)[number][] {
-    if (!isEditingMode || tool === 'create-cuboid') return [];
+    const isDrawingTool = tool === 'create-cuboid' || tool === 'spray-cuboid';
+    if (!isEditingMode || isDrawingTool) return [];
     return [...EDIT_MODES];
 }
 

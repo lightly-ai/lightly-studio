@@ -6,6 +6,8 @@
         useSampleDetailsToolbarContext,
         type ToolbarStatus
     } from '$lib/contexts/SampleDetailsToolbar.svelte';
+    import LassoSelect from '@lucide/svelte/icons/lasso-select';
+    import Search from '@lucide/svelte/icons/search';
     import { onMount } from 'svelte';
     import { isOverlayTarget } from '$lib/utils';
     import { useSettings } from '$lib/hooks/useSettings';
@@ -14,10 +16,8 @@
     import Hand from '@lucide/svelte/icons/hand';
     import Brush from '@lucide/svelte/icons/brush';
     import Bot from '@lucide/svelte/icons/bot';
-    import Layers3 from '@lucide/svelte/icons/layers-3';
     import ScanEye from '@lucide/svelte/icons/scan-eye';
     import Pentagon from '@lucide/svelte/icons/pentagon';
-    import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
     import { VectorSquareIcon } from '$lib/components/VectorSquareIcon';
     import { useAssistedLabelingStatus } from '$lib/hooks/useAssistedLabelingStatus';
     import { useLabelingModels } from '$lib/hooks';
@@ -154,17 +154,18 @@
         },
         {
             id: 'smart-select',
-            label: 'Smart select',
-            icon: WandSparkles,
-            hint: 'Segments the object that you click or box.',
+            label: 'Select object',
+            icon: LassoSelect,
+            dividerBefore: true,
+            hint: 'Click an object or drag a box around it.',
             visible: showAssistedLabelingTools,
             disabledReason: createToolDisabledReason
         },
         {
             id: 'find-instances',
-            label: 'Find all instances',
-            icon: Layers3,
-            hint: 'Finds all objects that match a text prompt.',
+            label: 'Find objects',
+            icon: Search,
+            hint: 'Find objects by description.',
             visible: showAssistedLabelingTools,
             disabledReason: createToolDisabledReason
         },

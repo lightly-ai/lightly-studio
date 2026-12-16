@@ -1,3 +1,4 @@
+import { get } from 'svelte/store';
 import { useGlobalStorage, usePostHog } from '$lib/hooks';
 
 type PanelType = Parameters<ReturnType<typeof useGlobalStorage>['setActivePanel']>[0];
@@ -10,16 +11,20 @@ export function useSidePanelTabs({ getCollectionId }: UseSidePanelTabsParams) {
     const { activePanel, setActivePanel } = useGlobalStorage();
     const { trackEvent } = usePostHog();
 
-    function toggle(activePanel: PanelType | 'none', panel: PanelType) {
-        const nextPanel = activePanel === panel ? 'none' : panel;
-        setActivePanel(nextPanel);
-        if (nextPanel !== 'none') {
-            trackEvent('tool_panel_opened', {
-                collection_id: getCollectionId(),
-                panel_type: nextPanel
-            });
-        }
+    function open(panel: PanelType, trigger: 'tab' | 'menu' | 'tag_menu') {
+        if (get(activePanel) === panel) return;
+        setActivePanel(panel);
+        trackEvent('tool_panel_opened', {
+            collection_id: getCollectionId(),
+            panel_type: panel,
+            trigger
+        });
     }
 
-    return { activePanel, toggle };
+    function toggle(current: PanelType, panel: PanelType) {
+        if (current === panel) setActivePanel('none');
+        else open(panel, 'tab');
+    }
+
+    return { activePanel, toggle, open };
 }

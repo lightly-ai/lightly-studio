@@ -1,3 +1,5 @@
+import { toBufferedRanges, type BufferedRange } from '$lib/components/VideoControls';
+
 interface UseVideoPlaybackParams {
     /** The video element being controlled. */
     getVideoEl: () => HTMLVideoElement | null;
@@ -29,6 +31,7 @@ export function useVideoPlayback({
     let isMuted = $state(initialMuted);
     let isFullscreen = $state(false);
     let playbackRate = $state(1);
+    let bufferedRanges = $state<BufferedRange[]>([]);
 
     // Apply the start time when the source (or start time) changes. An explicit
     // start time avoids racing a reset-to-0 against deep-link seeks.
@@ -68,12 +71,14 @@ export function useVideoPlayback({
         const syncPlaying = () => (isPlaying = !el.paused);
         const syncMuted = () => (isMuted = el.muted);
         const syncPlaybackRate = () => (playbackRate = el.playbackRate);
+        const syncBuffered = () => (bufferedRanges = toBufferedRanges(el.buffered));
 
         syncTime();
         syncDuration();
         syncPlaying();
         syncMuted();
         syncPlaybackRate();
+        syncBuffered();
 
         el.addEventListener('timeupdate', syncTime);
         el.addEventListener('seeked', syncTime);
@@ -83,6 +88,11 @@ export function useVideoPlayback({
         el.addEventListener('pause', syncPlaying);
         el.addEventListener('volumechange', syncMuted);
         el.addEventListener('ratechange', syncPlaybackRate);
+        // `progress` fires while bytes arrive; `timeupdate` also catches evicted data,
+        // and `emptied` clears the ranges when the source changes.
+        el.addEventListener('progress', syncBuffered);
+        el.addEventListener('timeupdate', syncBuffered);
+        el.addEventListener('emptied', syncBuffered);
 
         return () => {
             el.removeEventListener('timeupdate', syncTime);
@@ -93,6 +103,9 @@ export function useVideoPlayback({
             el.removeEventListener('pause', syncPlaying);
             el.removeEventListener('volumechange', syncMuted);
             el.removeEventListener('ratechange', syncPlaybackRate);
+            el.removeEventListener('progress', syncBuffered);
+            el.removeEventListener('timeupdate', syncBuffered);
+            el.removeEventListener('emptied', syncBuffered);
         };
     });
 
@@ -164,6 +177,9 @@ export function useVideoPlayback({
         },
         get playbackRate() {
             return playbackRate;
+        },
+        get bufferedRanges() {
+            return bufferedRanges;
         },
         seekTo,
         togglePlay,

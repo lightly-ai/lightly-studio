@@ -14,6 +14,8 @@
     import SceneUpdateS3Write from './SceneUpdateS3Write/SceneUpdateS3Write.svelte';
     import { isValidSuffix } from './sceneUpdateFileOptions';
     import { hasMinimumRole, useAuth } from '$lib/hooks';
+    import { page } from '$app/state';
+    import { getDatasetName } from '../datasetName';
 
     interface Props {
         /** The ID of the collection the export runs on. */
@@ -25,6 +27,13 @@
     }
 
     let { collectionId, scope, onDownloadClick }: Props = $props();
+
+    const datasetName = $derived(
+        getDatasetName(
+            [page.data.collection, ...(page.data.collectionHierarchy ?? [])],
+            page.params.dataset_id
+        )
+    );
 
     const { user } = useAuth();
     // Writing to S3 is editor-only in enterprise. The download is open to every role.
@@ -156,7 +165,7 @@
                 {@render downloadButton()}
             </Tabs.Content>
             <Tabs.Content value="cloud">
-                <SceneUpdateS3Write {collectionId} {canExport} {requestBody} />
+                <SceneUpdateS3Write {collectionId} {datasetName} {canExport} {requestBody} />
             </Tabs.Content>
         </Tabs.Root>
     {:else}

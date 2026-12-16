@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from uuid import UUID
 
@@ -178,11 +178,15 @@ def test_write_sequence_labels__overwrite_keeps_annotations_without_matched_labe
     assert len(tracks) == 1
 
 
+@pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+@pytest.mark.usefixtures("patch_collection")
 def test_write_sequence_labels__frame_tags(
-    patch_collection: None,  # noqa: ARG001
+    connect_transport: Callable[[], None],
     tmp_path: Path,
 ) -> None:
     dataset, sequence, group_ids = _index_recording(tmp_path=tmp_path)
+    session = db_manager.persistent_session()
+    connect_transport()
     first_ns, second_ns = helpers.LIDAR_LOG_TIMES_NS[0], helpers.LIDAR_LOG_TIMES_NS[1]
     messages = [
         (
@@ -210,7 +214,6 @@ def test_write_sequence_labels__frame_tags(
         messages=messages,
     )
 
-    session = db_manager.persistent_session()
     tags = tag_resolver.get_all_by_collection_id(
         session=session, collection_id=dataset.group_dataset.collection_id
     )

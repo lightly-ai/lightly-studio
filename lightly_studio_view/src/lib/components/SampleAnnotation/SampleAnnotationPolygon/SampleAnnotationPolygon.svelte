@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { polygonsToSvgPath } from '../utils';
+    import { polygonPartToSvgPath } from '../utils';
 
     interface Props {
         polygons: Array<Array<[number, number]>>;
@@ -10,19 +10,23 @@
     }
 
     const { polygons, label, colorStroke, colorFill, opacity }: Props = $props();
-
-    const path = $derived(polygonsToSvgPath(polygons));
 </script>
 
-<path
-    d={path}
-    fill-rule="nonzero"
+<g
+    fill-rule="evenodd"
     stroke={colorStroke}
-    vector-effect="non-scaling-stroke"
     stroke-width="2"
     fill={colorFill}
     fill-opacity={opacity}
-    pointer-events="all"
     aria-label={label}
     data-testid="annotation_polygon"
-/>
+>
+    {#each polygons as part, partIndex (partIndex)}
+        <path
+            d={polygonPartToSvgPath(part)}
+            vector-effect="non-scaling-stroke"
+            pointer-events="all"
+            data-testid="annotation_polygon_part"
+        />
+    {/each}
+</g>

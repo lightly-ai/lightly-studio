@@ -26,6 +26,8 @@ interface UseSmartSelectParams {
     annotationSource: string | null | undefined;
     annotationSourceBlockedReason?: string | null;
     onSaved: () => void;
+    /** Refreshes the shown sample after an undo or a redo of the save. */
+    refetchSample: () => void;
 }
 
 // Collects point and box prompts, requests a preview for them and saves the preview.
@@ -40,7 +42,8 @@ export const useSmartSelect = (getParams: () => UseSmartSelectParams) => {
     const mutation = createMutation(() => createInteractiveAnnotationPreviewMutation());
     const { saveAnnotationPreviews } = useSaveAnnotationPreviews({
         getCollectionId: () => getParams().collectionId,
-        getDatasetId: () => page.params.dataset_id!
+        getDatasetId: () => page.params.dataset_id!,
+        getRefetchSample: () => getParams().refetchSample
     });
 
     const infer = async (prompt: SmartSelectPrompt) => {
@@ -53,7 +56,7 @@ export const useSmartSelect = (getParams: () => UseSmartSelectParams) => {
             if (requestSequence === sequence) preview = result.prediction;
         } catch (error) {
             if (requestSequence !== sequence) return;
-            toast.error(`Smart select failed: ${getAnnotationPreviewErrorMessage(error)}`);
+            toast.error(`Select object failed: ${getAnnotationPreviewErrorMessage(error)}`);
         }
     };
 
