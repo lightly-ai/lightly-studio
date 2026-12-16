@@ -1195,9 +1195,11 @@ def test_get_embedding_model_by_name__collection_not_found(db_session: Session) 
 def test_create_annotation_labels_for_classifier__collection_not_found(
     db_session: Session, classifier: ClassifierEntry
 ) -> None:
-    with pytest.raises(ValueError, match=r"doesn't exist"):
+    collection_id = uuid4()
+
+    with pytest.raises(ValueError, match=f"Collection {collection_id} doesn't exist"):
         classifier_manager_module._create_annotation_labels_for_classifier(
-            session=db_session, collection_id=uuid4(), classifier=classifier
+            session=db_session, collection_id=collection_id, classifier=classifier
         )
     assert classifier.annotation_label_ids is None
 
