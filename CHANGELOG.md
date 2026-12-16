@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: After `ls.connect()`, read the data type, the channel, and the frame of an MCAP dataset component with `get_component`.
 - Python SDK: After `ls.connect()`, load existing MCAP datasets with `McapDataset.load` and `McapDataset.load_or_create`.
 - Python SDK: After `ls.connect()`, read the metadata of each sample with `sample.metadata`.
+- Create a classification on an MCAP sequence with `POST /collections/{id}/annotations:create`, using `start_time_ns` and `end_time_ns` to set its time span.
 
 - Press Delete or Backspace on the annotation details page to delete the annotation in Edit mode. A confirmation opens first.
 - Edit polygons on the annotation details page: move, add, and delete vertices, and move and delete parts, as in the sample view.
