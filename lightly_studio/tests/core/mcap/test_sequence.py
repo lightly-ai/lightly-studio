@@ -113,6 +113,7 @@ class TestMcapSequence:
             sequence.add_samples(entries=[McapSequenceEntry(sample_id=sample_ids[1], seq_number=0)])
         persistent_session.rollback()
 
+    @pytest.mark.usefixtures("both_transports")
     def test_get_samples__empty(self, persistent_session: Session) -> None:
         sequence, _ = _create_sequence(session=persistent_session)
 
@@ -138,7 +139,7 @@ def _create_sequence(session: Session) -> tuple[McapSequence, UUID]:
         collection_id=root_collection.collection_id,
         recording_id=recording_id,
     )
-    sequence = McapSequence(session=session, sample_id=sample_id, recording_id=recording_id)
+    sequence = McapSequence(sample_id=sample_id, recording_id=recording_id)
     return sequence, group_collection.collection_id
 
 

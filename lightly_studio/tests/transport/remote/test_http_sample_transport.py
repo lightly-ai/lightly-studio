@@ -10,7 +10,9 @@ from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.errors import NotFoundError
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.mcap_group_sequence import McapSequenceRecordingView
 from lightly_studio.models.sample_query import (
     GroupSampleRecord,
     ImageSampleRecord,
@@ -20,12 +22,15 @@ from lightly_studio.models.sample_query import (
     VideoFrameSampleRecord,
     VideoSampleRecord,
 )
-from lightly_studio.resolvers import collection_resolver, group_resolver
+from lightly_studio.models.sequence import SampleSequenceLinkCreate, SampleSequenceLinkView
+from lightly_studio.resolvers import collection_resolver, group_resolver, sequence_resolver
 from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
 from lightly_studio.transport.remote import http_requests, http_sample_transport
 from lightly_studio.transport.remote.http_sample_transport import HttpSampleTransport
 from lightly_studio.transport.sample_transport import SampleTransport
 from tests.helpers_resolvers import create_collection, create_image, create_mcap
+from tests.resolvers.mcap_group_sequence_resolver import helpers as mcap_sequence_helpers
+from tests.resolvers.sequence_resolver import helpers as sequence_helpers
 from tests.resolvers.video.helpers import VideoStub, create_video, create_video_with_frames
 
 
@@ -360,6 +365,55 @@ class TestHttpSampleTransport:
 
         with pytest.raises(ValueError, match="Duplicate video stem 'clip'"):
             transport.get_video_ids_by_stems(collection_id=collection_id)
+
+    def test_get_mcap_sequences(self, test_client: TestClient, db_session: Session) -> None:
+        fixture = mcap_sequence_helpers.create_mcap_sequence(
+            session=db_session, uri="/data/drive.mcap"
+        )
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        sequences = transport.get_mcap_sequences(dataset_id=fixture.sequence_collection.dataset_id)
+
+        assert sequences == [
+            McapSequenceRecordingView(
+                sample_id=fixture.sample_id,
+                recording_id=fixture.recording_id,
+                uri="/data/drive.mcap",
+            )
+        ]
+
+    def test_get_mcap_sequences__dataset_not_found(self, test_client: TestClient) -> None:
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        with pytest.raises(NotFoundError, match=r"Dataset with ID .* not found"):
+            transport.get_mcap_sequences(dataset_id=uuid4())
+
+    def test_get_sequence_samples(self, test_client: TestClient, db_session: Session) -> None:
+        sequence_sample_id, sample_ids = sequence_helpers.create_sequence_and_samples(
+            session=db_session, sample_count=2
+        )
+        sequence_resolver.add_samples(
+            session=db_session,
+            sequence_sample_id=sequence_sample_id,
+            links=[
+                SampleSequenceLinkCreate(sample_id=sample_ids[0], seq_number=1),
+                SampleSequenceLinkCreate(sample_id=sample_ids[1], seq_number=0, timestamp_ns=100),
+            ],
+        )
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        links = transport.get_sequence_samples(sequence_sample_id=sequence_sample_id)
+
+        assert links == [
+            SampleSequenceLinkView(sample_id=sample_ids[1], seq_number=0, timestamp_ns=100),
+            SampleSequenceLinkView(sample_id=sample_ids[0], seq_number=1, timestamp_ns=None),
+        ]
+
+    def test_get_sequence_samples__sequence_not_found(self, test_client: TestClient) -> None:
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        with pytest.raises(NotFoundError, match=r"Sequence with ID .* not found"):
+            transport.get_sequence_samples(sequence_sample_id=uuid4())
 
     def test_update_fields__in_batches(
         self, test_client: TestClient, db_session: Session, mocker: MockerFixture

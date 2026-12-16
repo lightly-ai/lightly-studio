@@ -7,12 +7,14 @@ from typing import TYPE_CHECKING, Any, Protocol
 from uuid import UUID
 
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.mcap_group_sequence import McapSequenceRecordingView
 from lightly_studio.models.sample_query import (
     SampleInclude,
     SamplePage,
     SampleQueryRequest,
     SampleRecord,
 )
+from lightly_studio.models.sequence import SampleSequenceLinkView
 
 if TYPE_CHECKING:
     from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
@@ -101,6 +103,18 @@ class SampleTransport(Protocol):
 
         Raises:
             ValueError: If two videos of the collection have the same stem.
+        """
+
+    def get_mcap_sequences(self, dataset_id: UUID) -> list[McapSequenceRecordingView]:
+        """Get the MCAP sequences of a dataset with their recordings. The order is not defined.
+
+        An unknown dataset gives an empty list locally, and a `NotFoundError` over HTTP.
+        """
+
+    def get_sequence_samples(self, sequence_sample_id: UUID) -> list[SampleSequenceLinkView]:
+        """Get the samples in the slots of a sequence, ordered by `seq_number`.
+
+        An unknown sequence gives an empty list locally, and a `NotFoundError` over HTTP.
         """
 
     def update_fields(
