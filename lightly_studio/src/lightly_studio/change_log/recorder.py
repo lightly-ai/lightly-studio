@@ -23,9 +23,11 @@ from lightly_studio.change_log.entity_type import EntityType
 class RecordedAction(Protocol):
     """One action of a user while its writes run. The writes name the objects that they touch.
 
-    An action can touch objects of different types. The writes can name an object more than
-    once. The first call decides: the recorder keeps the state that it read then, and an object
-    that the action created stays a created object.
+    An action can touch objects of different types. A recorder ignores the types that it does not
+    know.
+
+    The writes can name an object more than once. The first call decides: the recorder keeps the
+    state that it read then, and an object that the action created stays a created object.
     """
 
     def will_change(self, entity_type: EntityType, entity_ids: Collection[UUID]) -> None:
@@ -48,12 +50,13 @@ class ChangeRecorder(Protocol):
         """Keeps the changes of the block as one action of a user.
 
         After the block, the recorder adds the changes to the session and does not commit. If
-        the block raises, the recorder keeps nothing.
+        the block raises, the recorder keeps nothing. An action without changes is not kept.
 
         The change log is best-effort. A block can commit its write before the recorder adds
         the changes. If the block or the recorder then fails, the write stays and the change
-        log misses it. An error of the recorder also fails the request of the user, so a
-        recorder that must not stop a write handles its own errors.
+        log misses it. An error of the recorder also fails the request of the user. A
+        recorder that must not stop a write flushes its changes in a savepoint and handles the
+        error there. It must not roll back the session, because that also undoes the write.
 
         Args:
             session: The session of the writes.

@@ -35,9 +35,13 @@ def record_action(session: Session, action_type: ActionType) -> Iterator[Recorde
             action.will_change(entity_type=EntityType.ANNOTATION, entity_ids=annotation_ids)
             ...  # Update or delete the annotations.
 
-    A public service function opens the block. Resolvers do not, because they also make changes
-    that are not reported. A block in the block of another service function, with the same
-    session, joins its action: the outer block gives the action type and commits.
+    A service function, or other code that combines services, opens the block. Resolvers do not,
+    because they also make changes that are not reported. A block inside another block with the
+    same session joins its action: the outer block gives the action type and commits.
+
+    Leave no half-done write at the end of the block. If a resolver commits a delete and then
+    inserts the row again, commit the insert in the block too. The recorder runs after the block,
+    and its error rolls back the changes that are not committed.
 
     Enter and leave the block in the same thread or task. A sync FastAPI dependency with `yield`
     does not do that.
