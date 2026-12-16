@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from uuid import UUID
 
 from sqlmodel import Session
@@ -29,7 +30,7 @@ def update_annotations(
     for all annotations in that track.
 
     The updates are one action of the change log, and the function commits them. The action does
-    not name the interpolated cuboids that a cuboid or track update creates.
+    not name the interpolated cuboids that a cuboid or track update creates or replaces.
 
     Args:
         session: Database session for executing the operation.
@@ -66,12 +67,14 @@ def update_annotations(
 
 
 def _update_annotations(
-    session: Session, annotation_updates: list[AnnotationUpdate]
+    session: Session, annotation_updates: Sequence[AnnotationUpdate]
 ) -> dict[UUID, UUID]:
     """Updates each annotation, and returns the new label of each track with a new label."""
     label_id_by_track_id: dict[UUID, UUID] = {}
     for annotation_update in annotation_updates:
-        result = annotations_service.update_annotation(session, annotation_update)
+        result = annotations_service.update_annotation(
+            session=session, annotation_update=annotation_update
+        )
 
         if annotation_update.label_name is not None and result.object_track_id is not None:
             # Overwriting the value reflects the last input update for that track
@@ -79,7 +82,7 @@ def _update_annotations(
     return label_id_by_track_id
 
 
-def _get_action_type(annotation_updates: list[AnnotationUpdate]) -> ActionType:
+def _get_action_type(annotation_updates: Sequence[AnnotationUpdate]) -> ActionType:
     actions = {
         action
         for annotation_update in annotation_updates

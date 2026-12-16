@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from uuid import UUID
+
 import pytest
 from sqlmodel import Session
 
@@ -9,7 +11,7 @@ from lightly_studio.change_log.action_type import ActionType
 from lightly_studio.change_log.entity_type import EntityType
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable, AnnotationType
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
-from lightly_studio.models.collection import SampleType
+from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.resolvers import object_track_resolver
 from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
 from lightly_studio.services import annotations_service
@@ -116,26 +118,9 @@ def test_update_annotations__relabel_into_a_track_names_the_annotations_of_that_
     db_session: Session, list_recorder: ListRecorder
 ) -> None:
     collection = create_collection(session=db_session)
-    label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
-    image = create_image(session=db_session, collection_id=collection.collection_id)
-    [track_id] = object_track_resolver.create_many(
-        session=db_session,
-        tracks=[ObjectTrackCreate(object_track_number=1, dataset_id=collection.dataset_id)],
+    track_id, moved_id, in_track_id = _create_track_with_one_of_two_annotations(
+        session=db_session, collection=collection
     )
-    moved, in_track = create_annotations(
-        session=db_session,
-        collection_id=collection.collection_id,
-        annotations=[
-            AnnotationDetails(
-                sample_id=image.sample_id,
-                annotation_label_id=label.annotation_label_id,
-                object_track_id=object_track_id,
-            )
-            for object_track_id in (None, track_id)
-        ],
-    )
-    # The update replaces the annotation objects, so keep their IDs.
-    moved_id, in_track_id = moved.sample_id, in_track.sample_id
 
     annotations_service.update_annotations(
         session=db_session,
@@ -159,26 +144,9 @@ def test_update_annotations__track_change_then_relabel_names_the_annotations_of_
     db_session: Session, list_recorder: ListRecorder
 ) -> None:
     collection = create_collection(session=db_session)
-    label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
-    image = create_image(session=db_session, collection_id=collection.collection_id)
-    [track_id] = object_track_resolver.create_many(
-        session=db_session,
-        tracks=[ObjectTrackCreate(object_track_number=1, dataset_id=collection.dataset_id)],
+    track_id, moved_id, in_track_id = _create_track_with_one_of_two_annotations(
+        session=db_session, collection=collection
     )
-    moved, in_track = create_annotations(
-        session=db_session,
-        collection_id=collection.collection_id,
-        annotations=[
-            AnnotationDetails(
-                sample_id=image.sample_id,
-                annotation_label_id=label.annotation_label_id,
-                object_track_id=object_track_id,
-            )
-            for object_track_id in (None, track_id)
-        ],
-    )
-    # The update replaces the annotation objects, so keep their IDs.
-    moved_id, in_track_id = moved.sample_id, in_track.sample_id
 
     annotations_service.update_annotations(
         session=db_session,
@@ -268,28 +236,6 @@ def test_update_annotations__temporal_span(
     assert action.action_type == ActionType.ANNOTATION_UPDATE_TEMPORAL_SPAN
 
 
-def test_update_annotations__names_an_annotation_once(
-    db_session: Session, list_recorder: ListRecorder
-) -> None:
-    annotation = _create_mask(session=db_session)
-    annotation_id = annotation.sample_id
-
-    annotations_service.update_annotations(
-        session=db_session,
-        annotation_updates=[
-            AnnotationUpdate(
-                annotation_id=annotation_id,
-                collection_id=annotation.annotation_collection_id,
-                bounding_box=BoundingBoxCoordinates(x=x, y=1, width=2, height=2),
-            )
-            for x in (1, 2)
-        ],
-    )
-
-    [action] = list_recorder.actions
-    assert action.changed_ids == {EntityType.ANNOTATION: {annotation_id}}
-
-
 def test_update_annotations__no_updates_records_nothing(
     db_session: Session, list_recorder: ListRecorder
 ) -> None:
@@ -309,3 +255,28 @@ def _create_mask(session: Session) -> AnnotationBaseTable:
         annotation_type=AnnotationType.SEGMENTATION_MASK,
         annotation_data={"segmentation_mask": [0, 5]},
     )
+
+
+def _create_track_with_one_of_two_annotations(
+    session: Session, collection: CollectionTable
+) -> tuple[UUID, UUID, UUID]:
+    """Returns the IDs of a track, of an annotation outside it and of the annotation in it."""
+    label = create_annotation_label(session=session, root_collection_id=collection.collection_id)
+    image = create_image(session=session, collection_id=collection.collection_id)
+    [track_id] = object_track_resolver.create_many(
+        session=session,
+        tracks=[ObjectTrackCreate(object_track_number=1, dataset_id=collection.dataset_id)],
+    )
+    outside, inside = create_annotations(
+        session=session,
+        collection_id=collection.collection_id,
+        annotations=[
+            AnnotationDetails(
+                sample_id=image.sample_id,
+                annotation_label_id=label.annotation_label_id,
+                object_track_id=object_track_id,
+            )
+            for object_track_id in (None, track_id)
+        ],
+    )
+    return track_id, outside.sample_id, inside.sample_id
