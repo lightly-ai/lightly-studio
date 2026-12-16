@@ -4,7 +4,7 @@
     import { Input } from '$lib/components/ui/input';
     import { getErrorMessage } from '$lib/api/ApiError';
     import { useGlobalStorage } from '$lib/hooks';
-    import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
+    import type { SamplingView } from '../samplingScope';
     import { usePreviewMatchCount, type SamplingResult } from '../samplingViewCounts';
     import { TagAssignmentError, useSaveSamplingTag } from './useSaveSamplingTag';
     import type { CurrentViewRequest } from './useSaveCurrentView';
@@ -13,7 +13,7 @@
         name?: string;
         direct?: CurrentViewRequest;
         result?: SamplingResult;
-        viewParams: ImagesInfiniteParams;
+        viewParams: SamplingView;
         preview: { run: () => void; reset: () => void; disabled: boolean; busy: boolean };
     }
     let { name = $bindable(''), direct, result, viewParams, preview }: Props = $props();
@@ -22,7 +22,9 @@
     const collectionId = untrack(() => viewParams.collection_id);
     const { selectedSampleIdsByCollection } = useGlobalStorage();
     const selected = $derived($selectedSampleIdsByCollection[collectionId]?.size ?? 0);
-    const save = useSaveSamplingTag(collectionId, ids);
+    const sampleType = untrack(() => (viewParams.mode === 'video' ? 'video' : 'image'));
+    const quantityFor = (count: number) => (count === 1 ? sampleType : sampleType + 's');
+    const save = useSaveSamplingTag(collectionId, ids, sampleType);
     const matches = usePreviewMatchCount(snapshot, () => viewParams);
     let submitting = $state(false);
     export function clearSaveFeedback() {
@@ -38,7 +40,7 @@
     const skipped = $derived(save.data?.n_samples_without_embedding ?? 0);
     const ready = $derived((result || direct) && !preview.busy && !submitting);
     const canSave = $derived(ready && tagName && !(submitted && savedCount > 0));
-    const quantity = $derived(ids.length === 1 ? 'image' : 'images');
+    const quantity = $derived(quantityFor(ids.length));
     function submit(event: SubmitEvent) {
         event.preventDefault();
         if (!canSave) return;
@@ -56,7 +58,7 @@
 
 <form class="flex flex-col gap-2" onsubmit={submit}>
     {#if result}
-        <p role="status">{selected} {selected === 1 ? 'image' : 'images'} selected in the grid.</p>
+        <p role="status">{selected} {quantityFor(selected)} selected in the grid.</p>
         {#if matches.isEnabled && matches.data !== undefined}
             <p>
                 {matches.data} of {ids.length} previewed {quantity}
@@ -83,15 +85,15 @@
         {#if savedCount}
             <p role="status">
                 Saved {savedCount}
-                {savedCount === 1 ? 'image' : 'images'} to {save.variables?.name}.
+                {quantityFor(savedCount)} to {save.variables?.name}.
             </p>
         {:else}
-            <p role="alert">No images selected. No tag was created.</p>
+            <p role="alert">No {sampleType}s selected. No tag was created.</p>
         {/if}
         {#if skipped}
             <p>
                 {skipped}
-                {skipped === 1 ? 'image' : 'images'} skipped because of missing embeddings.
+                {quantityFor(skipped)} skipped because of missing embeddings.
             </p>
         {/if}
     {/if}
