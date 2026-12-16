@@ -5,12 +5,10 @@ The input of each job is the body of its v1 route with the key `collection_id` a
 
 from __future__ import annotations
 
-from pathlib import PurePosixPath
-
 from pydantic import JsonValue
 
 from lightly_studio.database import db_manager
-from lightly_studio.dataset import fsspec_lister
+from lightly_studio.dataset import fsspec_lister, media_path
 from lightly_studio.jobs import job_function
 from lightly_studio.jobs.job_function import JobInput, ProgressCallback
 from lightly_studio.models.ingestion_job import (
@@ -101,13 +99,18 @@ def add_images(job_input: JobInput, _report_progress: ProgressCallback) -> JsonV
     """Add images with known dimensions to a collection. Return the JSON of `AddImagesResult`.
 
     Raises:
-        ValueError: If a file does not have an image file extension.
+        ValueError: If a path is not an image file on the server or in a cloud bucket.
     """
     body = AddImagesBody.model_validate(job_input)
-    # The files are not opened, so the extension keeps other server files out of the media routes.
-    for image in body.images:
-        if PurePosixPath(image.file_path_abs).suffix.lower() not in fsspec_lister.IMAGE_EXTENSIONS:
-            raise ValueError(f"File is not an image: {image.file_path_abs}")
+    # The files are not opened, so this check keeps other files out of the media routes.
+    for index, image in enumerate(body.images):
+        if not media_path.is_media_file(
+            path=image.file_path_abs, extensions=fsspec_lister.IMAGE_EXTENSIONS
+        ):
+            # The logs and the job status get the error. A path can contain credentials.
+            raise ValueError(
+                f"The file at index {index} is not an image on the server or in a cloud bucket."
+            )
     with db_manager.session() as session:
         result = LocalIngestionTransport(session=session).add_images(
             collection_id=job_function.get_collection_id(job_input=job_input), images=body.images
