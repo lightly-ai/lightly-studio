@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Instance and semantic segmentation evaluation accept polygon annotations, alone or mixed with masks, including COCO polygon sources. If your sources have polygons, run segmentation evaluation again: earlier runs left them out.
 
 ### Changed
+- The embedding plot loads faster for large datasets, up to two times faster.
 
 - You can set a sampling strategy’s strength to zero. An empty strength field now prevents sampling.
 
