@@ -57,6 +57,7 @@ vi.mock('svelte-sonner', () => ({
 
 describe('useCreateCuboidAnnotation', () => {
     const lastAnnotationLabel = writable<Record<string, string>>({});
+    const isEditingMode = writable(true);
     const labels = {
         data: [] as { annotation_label_name: string; annotation_label_id: string }[],
         refetch: vi.fn()
@@ -79,6 +80,7 @@ describe('useCreateCuboidAnnotation', () => {
         vi.clearAllMocks();
         target = { targetSource: 'labels', blockedReason: null, needsPick: false };
         lastAnnotationLabel.set({});
+        isEditingMode.set(true);
         labels.data = [];
         labels.refetch = vi.fn().mockResolvedValue({ data: [] });
         createLabel.mockResolvedValue({ annotation_label_id: 'new-label' });
@@ -87,7 +89,11 @@ describe('useCreateCuboidAnnotation', () => {
         useAnnotationLabels.mockReturnValue(labels);
         useCreateAnnotation.mockReturnValue({ createAnnotation });
         useCreateLabel.mockReturnValue({ createLabel });
-        useGlobalStorage.mockReturnValue({ lastAnnotationLabel, updateLastAnnotationLabel });
+        useGlobalStorage.mockReturnValue({
+            lastAnnotationLabel,
+            updateLastAnnotationLabel,
+            isEditingMode
+        });
     });
 
     it('skips the class dialog when the last annotation label is remembered', async () => {
@@ -263,6 +269,29 @@ describe('useCreateCuboidAnnotation', () => {
             ...params,
             getTickSampleId: () => sampleId
         }).handleCreateCuboid(box, vi.fn());
+
+        expect(createAnnotation).not.toHaveBeenCalled();
+    });
+
+    it('cancels creation when editing ends while the class dialog is open', async () => {
+        requestLabel.mockImplementation(async () => {
+            isEditingMode.set(false);
+            return { label: 'car' };
+        });
+
+        await useCreateCuboidAnnotation(params).handleCreateCuboid(box, vi.fn());
+
+        expect(createLabel).not.toHaveBeenCalled();
+        expect(createAnnotation).not.toHaveBeenCalled();
+    });
+
+    it('cancels creation when editing ends during label lookup', async () => {
+        createLabel.mockImplementation(async () => {
+            isEditingMode.set(false);
+            return { annotation_label_id: 'new-label' };
+        });
+
+        await useCreateCuboidAnnotation(params).handleCreateCuboid(box, vi.fn());
 
         expect(createAnnotation).not.toHaveBeenCalled();
     });

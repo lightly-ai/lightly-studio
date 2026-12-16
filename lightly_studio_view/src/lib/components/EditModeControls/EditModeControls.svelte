@@ -80,9 +80,9 @@
 {:else}
     <Button
         icon={Pencil}
+        disabledReason={$isEditLocked ? EDIT_LOCKED_REASON : undefined}
         buttonProps={{
             onclick: () => setEditMode(true, 'click'),
-            disabled: $isEditLocked,
             title: $isEditLocked ? EDIT_LOCKED_REASON : 'Edit annotations',
             'data-testid': `${testIdPrefix}-editing-mode-button`,
             class: 'nav-button'

@@ -147,5 +147,7 @@ describe('EditModeControls', () => {
         const editButton = screen.getByTestId('test-editing-mode-button');
         expect(editButton).toBeDisabled();
         expect(editButton).toHaveAttribute('title', 'Editing is locked for this sample');
+        // The disabled button cannot take focus, so its tooltip wrapper shows the reason.
+        expect(editButton.closest('[tabindex="0"]')).not.toBeNull();
     });
 });

@@ -203,6 +203,20 @@ describe('SampleDetailsPanel keyboard shortcuts', () => {
         expect(handleEscape).not.toHaveBeenCalled();
     });
 
+    it.each([false, true])('ignores keys on a notice button with editing=%s', async (editing) => {
+        isEditingMode.set(editing);
+        const notice = createRawSnippet(() => ({ render: () => '<button>Claim</button>' }));
+        const { getByRole } = render(SampleDetailsPanel, { props: { ...defaultProps, notice } });
+        mockToolbarContext.status = 'bounding-box';
+        const button = getByRole('button', { name: 'Claim' });
+        expect(await fireEvent.keyDown(button, { key: ' ' })).toBe(true);
+        await fireEvent.keyUp(button, { key: ' ' });
+        await fireEvent.keyDown(button, { key: 'Escape' });
+        expect(toggleSampleSelection).not.toHaveBeenCalled();
+        expect(handleEscape).not.toHaveBeenCalled();
+        expect(mockToolbarContext.status).toBe('bounding-box');
+    });
+
     it('selects on space when a toolbar button has focus', async () => {
         const { container } = render(SampleDetailsPanel, { props: defaultProps });
         const button = container.appendChild(document.createElement('button'));

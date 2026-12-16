@@ -107,7 +107,7 @@ export function useCreateCuboidAnnotation({
     });
     const labels = useAnnotationLabels(() => ({ collectionId: getCollectionId() ?? '' }));
     const tracks = useTracks(() => getDatasetId());
-    const { lastAnnotationLabel, updateLastAnnotationLabel } = useGlobalStorage();
+    const { lastAnnotationLabel, updateLastAnnotationLabel, isEditingMode } = useGlobalStorage();
 
     async function selectAnnotationLabel(
         collectionId: string,
@@ -201,12 +201,16 @@ export function useCreateCuboidAnnotation({
         // The dialog also asks for the source when none is picked.
         const askInDialog = selectClass || getTarget().needsPick;
         const selection = await selectAnnotationLabel(collectionId, askInDialog);
-        // Cancel if the active tick changed while the class dialog was open.
-        if (!selection || getTickSampleId() !== sampleId) return null;
+        // Cancel if the active tick changed or editing ended, for example by the edit lock, while
+        // the class dialog was open.
+        if (!selection || getTickSampleId() !== sampleId || !get(isEditingMode)) return null;
         const labelId = await findOrCreateLabelId(collectionId, selection.label);
-        // Cancel if the active sample or collection changed while finding or creating the label.
+        // Cancel if the active sample or collection changed or editing ended while finding or
+        // creating the label.
         const isSameScene = getTickSampleId() === sampleId && getCollectionId() === collectionId;
-        return labelId && isSameScene ? { labelId, track: selection.track } : null;
+        return labelId && isSameScene && get(isEditingMode)
+            ? { labelId, track: selection.track }
+            : null;
     }
 
     async function trySaveCuboid(params: CreateCuboidParams): Promise<string | null> {
