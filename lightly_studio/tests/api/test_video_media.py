@@ -449,7 +449,10 @@ def test_serve_video_by_sample_id__cloud_rejected_range_closes_reader(
     mocker: MockerFixture,
     range_header: str,
 ) -> None:
-    spy_close = mocker.spy(MemoryFile, "close")
+    # The memory file system returns this same object to the route. A spy on the class also counts
+    # the files of other tests, because the garbage collector closes them.
+    video_file = fsspec.filesystem("memory").open(cloud_video_path)
+    spy_close = mocker.spy(video_file, "close")
     sample_id = _create_video(session=db_session, path=cloud_video_path)
 
     media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": range_header})
