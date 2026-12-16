@@ -9,7 +9,6 @@ import os
 from collections.abc import AsyncGenerator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from pathlib import Path
 from typing import BinaryIO
 from uuid import UUID
 
@@ -18,9 +17,8 @@ from fastapi import APIRouter, Header
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fsspec.implementations.local import LocalFileSystem
 
-from lightly_studio.core.video import preview
+from lightly_studio.core.video import preview_cache
 from lightly_studio.database import db_manager
-from lightly_studio.dataset import env
 from lightly_studio.errors import (
     MediaFileAccessError,
     NotFoundError,
@@ -40,11 +38,8 @@ MAX_OPEN_RANGE_BYTES = 8 * STREAM_CHUNK_BYTES
 # The workers wait for storage, not for the CPU, so the pool is larger than the CPU count.
 STREAM_WORKER_COUNT = 32
 CACHE_CONTROL = "public, max-age=3600"
-# Each preview job decodes and encodes video on the CPU.
-PREVIEW_WORKER_COUNT = 2
-
-_preview_jobs: dict[UUID, asyncio.Future[None]] = {}
-_failed_preview_sample_ids: set[UUID] = set()
+# The original video replaces a preview clip only until the clip can be made.
+PREVIEW_FALLBACK_CACHE_CONTROL = f"public, max-age={preview_cache.RETRY_DELAY_SECONDS}"
 
 
 @dataclass(frozen=True)
@@ -86,7 +81,9 @@ async def serve_video_by_sample_id(
         RangeNotSatisfiableError: If the range of a cloud file starts at or after its end.
     """
     file_path = _get_video_file_path(sample_id=sample_id)
-    return await _serve_video_file(file_path=file_path, range_header=range_header)
+    return await _serve_video_file(
+        file_path=file_path, range_header=range_header, cache_control=CACHE_CONTROL
+    )
 
 
 @app_router.get("/{sample_id}/preview")
@@ -97,8 +94,8 @@ async def serve_video_preview_by_sample_id(
     """Serve a low-resolution preview clip of a video, for hover playback in the grid.
 
     The first request for a video makes the clip and keeps it in the preview cache
-    directory. Later requests read the clip from there. If the clip cannot be made, for
-    example because the codec is not supported or a storage read fails, the original video
+    directory. Later requests read the clip from there. If there is no clip, for example
+    because the codec is not supported or too many clips are pending, the original video
     is served.
 
     Args:
@@ -107,27 +104,29 @@ async def serve_video_preview_by_sample_id(
 
     Raises:
         NotFoundError: If the sample does not exist.
-        MediaFileAccessError: If no clip can be made and the original video cannot be read.
+        MediaFileAccessError: If there is no clip and the original video cannot be read.
         ValueError: If the Range header for an original cloud video is malformed.
         RangeNotSatisfiableError: If the range of an original cloud video starts at or after
             its end.
     """
     file_path = _get_video_file_path(sample_id=str(sample_id))
-    if sample_id in _failed_preview_sample_ids:
-        return await _serve_video_file(file_path=file_path, range_header=range_header)
-    try:
-        preview_path = await _get_or_create_preview(sample_id=sample_id, video_path=file_path)
-    # Each file system has its own error types, and none of them may reach error tracking.
-    except Exception as exc:
-        logger.warning("Cannot create a preview of %s: %s", file_path, exc)
-        _failed_preview_sample_ids.add(sample_id)
-        return await _serve_video_file(file_path=file_path, range_header=range_header)
+    preview_path = await preview_cache.get_or_create_preview(
+        sample_id=sample_id, video_path=file_path
+    )
+    if preview_path is None:
+        return await _serve_video_file(
+            file_path=file_path,
+            range_header=range_header,
+            cache_control=PREVIEW_FALLBACK_CACHE_CONTROL,
+        )
     return FileResponse(
         path=preview_path, media_type="video/mp4", headers={"Cache-Control": CACHE_CONTROL}
     )
 
 
-async def _serve_video_file(file_path: str, range_header: str | None) -> Response:
+async def _serve_video_file(
+    file_path: str, range_header: str | None, cache_control: str
+) -> Response:
     video_file = await _resolve_video_file(file_path=file_path)
     media_type = _get_content_type(file_path=file_path)
 
@@ -135,42 +134,14 @@ async def _serve_video_file(file_path: str, range_header: str | None) -> Respons
         return FileResponse(
             path=video_file.fs_path,
             media_type=media_type,
-            headers={"Cache-Control": CACHE_CONTROL},
+            headers={"Cache-Control": cache_control},
         )
     return _stream_cloud_file(
-        cloud_file=video_file, media_type=media_type, range_header=range_header
+        cloud_file=video_file,
+        media_type=media_type,
+        range_header=range_header,
+        cache_control=cache_control,
     )
-
-
-async def _get_or_create_preview(sample_id: UUID, video_path: str) -> Path:
-    """Return the path of the cached preview clip, and make the clip first if necessary.
-
-    Requests for the same video that arrive while its clip is made wait for the same job.
-    """
-    preview_path = env.LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_DIR / f"{sample_id}.mp4"
-    if preview_path.exists():
-        return preview_path
-    job = _preview_jobs.get(sample_id)
-    if job is None:
-        job = asyncio.get_running_loop().run_in_executor(
-            executor.get_media_executor(
-                thread_name_prefix="video_preview", max_workers=PREVIEW_WORKER_COUNT
-            ),
-            _create_preview,
-            video_path,
-            preview_path,
-        )
-        _preview_jobs[sample_id] = job
-        job.add_done_callback(lambda _: _preview_jobs.pop(sample_id, None))
-    # A request that is cancelled, for example when the mouse leaves the tile, must not
-    # cancel the job of the other requests.
-    await asyncio.shield(job)
-    return preview_path
-
-
-def _create_preview(video_path: str, preview_path: Path) -> None:
-    preview_path.parent.mkdir(parents=True, exist_ok=True)
-    preview.generate_preview(video_path=video_path, output_path=preview_path)
 
 
 def _get_video_file_path(sample_id: str) -> str:
@@ -279,7 +250,7 @@ def _supports_ranges(reader: BinaryIO) -> bool:
 
 
 def _stream_cloud_file(
-    cloud_file: _CloudFile, media_type: str, range_header: str | None
+    cloud_file: _CloudFile, media_type: str, range_header: str | None, cache_control: str
 ) -> StreamingResponse:
     # RFC 9110 lets a server ignore the Range header. Browsers do not ask for many ranges.
     is_multi_range = range_header is not None and "," in range_header
@@ -290,7 +261,7 @@ def _stream_cloud_file(
             headers={
                 "Accept-Ranges": "bytes" if cloud_file.supports_ranges else "none",
                 "Content-Length": str(cloud_file.size),
-                "Cache-Control": CACHE_CONTROL,
+                "Cache-Control": cache_control,
             },
         )
 
@@ -314,7 +285,7 @@ def _stream_cloud_file(
             "Accept-Ranges": "bytes",
             "Content-Range": f"bytes {start}-{end}/{cloud_file.size}",
             "Content-Length": str(end - start + 1),
-            "Cache-Control": CACHE_CONTROL,
+            "Cache-Control": cache_control,
         },
     )
 
