@@ -169,9 +169,10 @@ them is a reason to rethink the change.
 
 - **Liveness:** every wait settles: `whenIdle`, open strokes, and the promises of queued
   requests, also after a failure, a closed store or an unmount.
-- **Single writer:** from this tab, every create or delete that a mask tool or a card sends goes
-  through the store's queue, also from undo and redo. Only class changes stay outside, and the
-  tools of other annotation types, which never touch a mask.
+- **Single writer:** in a workspace with a store, every create or delete that a mask tool or a
+  card sends from this tab goes through the store's queue, also from undo and redo. Only class
+  changes stay outside, and the tools of other annotation types, which never touch a mask. A
+  workspace without a store, such as the point cloud workspace, has no masks to protect.
 - **No lost pixels:** a failure at any point leaves overlaps, never gaps.
 - **One store:** no work started on one store reaches another.
 
@@ -335,8 +336,9 @@ doesn't block editing for good. The same holds for the first reload of a new sto
 Card requests, and the undo and redo of card actions, are refused meanwhile too. After a failure
 `masks` can show a trim the server never got, so a card delete, or a move that copies the current
 mask, could remove the only stored copy of a pixel. So nothing is queued until the reload, and
-the reload that ends the wait always drops `masks`. Before a new store's first load `masks` is
-empty, so card requests are accepted then.
+the reload that ends the wait always drops `masks`. Before a new store's first load nothing is
+trimmed yet, so card requests are accepted then: refusing them would block card actions on every
+annotation type, and keep blocking them while that load fails (Known limits).
 
 **Limit:** a request can also commit after the browser saw it fail, for example when a proxy times
 out while the server still works. If it commits after the reload, it overwrites the edits made
@@ -392,7 +394,9 @@ Left out on purpose:
 - **The undo or redo of a move** queues its create, waits for it, then queues its delete, as the
   undo helpers do today. If the user leaves the sample in between, the closed store refuses the
   delete: both annotations stay, an overlap. A stroke on the annotation that the undo or redo
-  removes, made while it waits, is lost with it.
+  removes, made while it waits, is removed with it, as the undo asked.
+- **A move right after returning to a sample** can copy a mask older than the last visit's saves,
+  until the new store's first load. The window is one reload, shorter than opening the move menu.
 - **The undo entry of a card delete or move** appears when its requests succeed, as today. A
   Ctrl+Z before that undoes the action before it.
 - **An annotation a card action creates** is new to the store until the reload: a move's copy,
