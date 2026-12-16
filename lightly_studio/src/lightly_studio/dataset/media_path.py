@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Set
 from pathlib import PurePosixPath
 
-from fsspec import utils as fsspec_utils
+import fsspec
 
 from lightly_studio.dataset import fsspec_lister
 
@@ -26,6 +26,6 @@ def is_media_file(path: str, extensions: Set[str]) -> bool:
     """
     if _FSSPEC_CHAIN_SEPARATOR in path:
         return False
-    if fsspec_utils.get_protocol(path) not in _ALLOWED_PROTOCOLS:
+    if fsspec.utils.get_protocol(path) not in _ALLOWED_PROTOCOLS:
         return False
     return PurePosixPath(path).suffix.lower() in extensions

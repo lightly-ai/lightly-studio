@@ -231,7 +231,7 @@ def _check_file_paths(request: SampleFieldsUpdateRequest) -> None:
     if request.sample_type == SampleType.IMAGE:
         media_name, extensions = "an image", fsspec_lister.IMAGE_EXTENSIONS
     elif request.sample_type == SampleType.VIDEO:
-        media_name, extensions = "a video", video_media.CONTENT_TYPES.keys()
+        media_name, extensions = "a video", set(video_media.CONTENT_TYPES)
     else:
         return
     for sample in request.samples:
