@@ -16,9 +16,15 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_FORBIDDEN,
 )
 from lightly_studio.models.collection import SampleType
-from lightly_studio.resolvers import collection_resolver, group_resolver, image_resolver
+from lightly_studio.resolvers import (
+    collection_resolver,
+    group_resolver,
+    image_resolver,
+    video_resolver,
+)
 from tests.api.dependencies import helpers
 from tests.helpers_resolvers import create_collection
+from tests.resolvers.video.helpers import create_video_file
 
 
 def test_v1_add_group_samples(test_client: TestClient, db_session: Session, tmp_path: Path) -> None:
@@ -50,6 +56,30 @@ def test_v1_add_group_samples(test_client: TestClient, db_session: Session, tmp_
         session=db_session, sample_id=group_sample_ids[1]
     )
     assert empty == {"front": None}
+
+
+def test_v1_add_group_samples__video(
+    test_client: TestClient, db_session: Session, tmp_path: Path
+) -> None:
+    group_collection_id = _create_group_collection_id(
+        session=db_session, sample_type=SampleType.VIDEO
+    )
+    video_path = tmp_path / "front.mp4"
+    create_video_file(output_path=video_path, width=16, height=16, num_frames=2)
+
+    response = test_client.post(
+        f"/api/v1/collections/{group_collection_id}/group_samples:add",
+        json={"groups": [{"front": {"kind": "video", "sample": {"path": str(video_path)}}}]},
+    )
+
+    assert response.status_code == HTTP_STATUS_CREATED
+    front = group_resolver.get_group_components_as_dict(
+        session=db_session, sample_id=UUID(response.json()["group_sample_ids"][0])
+    )["front"]
+    assert front is not None
+    video = video_resolver.get_by_id(session=db_session, sample_id=front.sample_id)
+    assert video is not None
+    assert video.file_name == "front.mp4"
 
 
 def test_v1_add_group_samples__wrong_sample_type(
@@ -134,11 +164,13 @@ def test_v1_add_group_samples__forbidden(test_client: TestClient) -> None:
     assert response.json() == {"error": "The action 'sample.create' is not allowed."}
 
 
-def _create_group_collection_id(session: Session) -> UUID:
+def _create_group_collection_id(
+    session: Session, sample_type: SampleType = SampleType.IMAGE
+) -> UUID:
     group = create_collection(session=session, sample_type=SampleType.GROUP)
     collection_resolver.create_group_components(
         session=session,
         parent_collection_id=group.collection_id,
-        components=[("front", SampleType.IMAGE)],
+        components=[("front", sample_type)],
     )
     return group.collection_id
