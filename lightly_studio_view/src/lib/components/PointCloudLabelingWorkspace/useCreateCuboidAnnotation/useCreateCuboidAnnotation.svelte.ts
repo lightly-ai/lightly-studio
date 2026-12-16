@@ -130,20 +130,25 @@ export function useCreateCuboidAnnotation({
         });
     }
 
+    /** Returns the classes of the collection, or null when they cannot load. */
+    async function loadLabels(): Promise<NonNullable<typeof labels.data> | null> {
+        if (labels.data !== undefined) return labels.data;
+        const result = await labels.refetch();
+        return result.isError || result.data === undefined ? null : result.data;
+    }
+
     async function findOrCreateLabelId(
         collectionId: string,
         labelName: string
     ): Promise<string | null> {
-        let currentData = labels.data;
-        if (currentData === undefined) {
-            const result = await labels.refetch();
-            if (result.isError || result.data === undefined) return null;
-            currentData = result.data;
-        }
-        const existingLabel = currentData?.find(
+        const currentData = await loadLabels();
+        if (currentData === null) return null;
+        const existingLabel = currentData.find(
             (label) => label.annotation_label_name === labelName
         );
         if (existingLabel?.annotation_label_id) return existingLabel.annotation_label_id;
+        // The edit lock can close while the labels load. A new class is an edit too.
+        if (!get(isEditingMode)) return null;
         try {
             const label = await createLabel({
                 dataset_id: getDatasetId(),

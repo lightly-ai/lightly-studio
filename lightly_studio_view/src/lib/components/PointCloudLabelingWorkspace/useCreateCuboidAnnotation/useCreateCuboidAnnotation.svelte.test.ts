@@ -317,6 +317,19 @@ describe('useCreateCuboidAnnotation', () => {
         expect(createAnnotation).not.toHaveBeenCalled();
     });
 
+    it('creates no class when editing ends while the labels load', async () => {
+        labels.data = undefined as unknown as typeof labels.data;
+        labels.refetch = vi.fn().mockImplementation(async () => {
+            isEditingMode.set(false);
+            return { data: [] };
+        });
+
+        await useCreateCuboidAnnotation(params).handleCreateCuboid(box, vi.fn());
+
+        expect(createLabel).not.toHaveBeenCalled();
+        expect(createAnnotation).not.toHaveBeenCalled();
+    });
+
     it('cancels creation when editing ends during label lookup', async () => {
         createLabel.mockImplementation(async () => {
             isEditingMode.set(false);

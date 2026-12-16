@@ -2,7 +2,12 @@
     import type { EditLock } from '$lib/hooks/useEditLock/useEditLock';
     import { holdEditLock } from './holdEditLock.svelte';
 
-    const { lock }: { lock: EditLock } = $props();
+    interface Props {
+        /** The lock that the harness holds. */
+        lock: EditLock;
+    }
+
+    const { lock }: Props = $props();
 
     holdEditLock(() => lock);
 </script>

@@ -17,6 +17,16 @@ describe('holdEditLock', () => {
         expect(get(editLock)).toBe('open');
     });
 
+    it('keeps the lock of a holder when another holder unmounts', () => {
+        const { editLock } = useEditLock();
+        render(HoldEditLockHarness, { lock: 'locked' });
+        const other = render(HoldEditLockHarness, { lock: 'pending' });
+        expect(get(editLock)).toBe('locked');
+
+        other.unmount();
+        expect(get(editLock)).toBe('locked');
+    });
+
     it('does not open between two locks', async () => {
         const { editLock } = useEditLock();
         const { rerender } = render(HoldEditLockHarness, { lock: 'pending' });

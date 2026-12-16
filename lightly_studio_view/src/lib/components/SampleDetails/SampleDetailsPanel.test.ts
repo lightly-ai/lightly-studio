@@ -472,3 +472,23 @@ describe('SampleDetailsPanel annotation locks', () => {
         expect(mockAnnotationLabelContext.lockedAnnotationIds).toEqual(new Set());
     });
 });
+
+describe('SampleDetailsPanel notice', () => {
+    it('renders the notice between the header and the sample', () => {
+        const notice = createRawSnippet(() => ({ render: () => '<p>Notice</p>' }));
+        const selectableBox = createRawSnippet(() => ({
+            render: () => '<div data-testid="sample-image"></div>'
+        }));
+        const { getByRole, getByTestId, getByText } = render(SampleDetailsPanel, {
+            props: { ...defaultProps, notice, selectableBox }
+        });
+
+        const noticeElement = getByText('Notice');
+        expect(getByRole('separator').compareDocumentPosition(noticeElement)).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING
+        );
+        expect(noticeElement.compareDocumentPosition(getByTestId('sample-image'))).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING
+        );
+    });
+});

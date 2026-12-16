@@ -12,7 +12,7 @@
     import { NewAnnotationSourceInput } from '$lib/components/AnnotationSource';
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
-    import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
+    import { useEditLock } from '$lib/hooks';
     import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
     import {
         countVisibleSources,

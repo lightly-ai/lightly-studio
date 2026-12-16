@@ -86,7 +86,7 @@ describe('WorkspaceHeader slots', () => {
         expect(screen.queryByTestId('workspace-breadcrumb')).not.toBeInTheDocument();
     });
 
-    it('renders the components registered in the notice slot', () => {
+    it('renders the components registered in the notice slot below the header', () => {
         registry['sample.details.notice'] = [FakeSlotItem];
         render(WorkspaceHeader, {
             sequenceId: 'seq',
@@ -94,6 +94,10 @@ describe('WorkspaceHeader slots', () => {
             onToggleFullscreen: vi.fn()
         });
 
-        expect(screen.getByTestId('fake-slot-item')).toHaveTextContent('seq');
+        const notice = screen.getByTestId('fake-slot-item');
+        expect(notice).toHaveTextContent('seq');
+        expect(screen.getByTestId('workspace-header').compareDocumentPosition(notice)).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING
+        );
     });
 });

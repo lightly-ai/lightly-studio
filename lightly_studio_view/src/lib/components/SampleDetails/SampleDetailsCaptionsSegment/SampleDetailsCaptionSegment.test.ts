@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SampleDetailsCaptionSegment from './SampleDetailsCaptionSegment.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -96,5 +97,16 @@ describe('SampleDetailsCaptionSegment', () => {
         render(SampleDetailsCaptionSegment, { props: defaultProps });
 
         expect(screen.getByTestId('empty-state-message')).toHaveTextContent('No captions.');
+    });
+
+    it('shows plain "No captions." without edit guidance while the edit lock is not open', () => {
+        useEditLock().setEditLock('locked');
+        render(SampleDetailsCaptionSegment, { props: defaultProps });
+
+        expect(screen.getByTestId('empty-state-message')).toHaveTextContent(/^No captions\.$/);
+    });
+
+    afterEach(() => {
+        useEditLock().setEditLock('open');
     });
 });

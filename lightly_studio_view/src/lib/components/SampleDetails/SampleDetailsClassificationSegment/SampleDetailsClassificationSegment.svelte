@@ -41,7 +41,7 @@
     import { useUpdateAnnotationsMutation } from '$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
-    import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
+    import { useEditLock } from '$lib/hooks';
     import { useCollectionWithChildren } from '$lib/hooks/useCollection/useCollection';
     import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
     import { useSettings } from '$lib/hooks';

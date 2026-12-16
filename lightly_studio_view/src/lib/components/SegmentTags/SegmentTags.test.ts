@@ -317,18 +317,21 @@ describe('SegmentTags', () => {
         expect(addExistingMock).not.toHaveBeenCalled();
     });
 
-    it('keeps tags visible but hides tag mutations while the edit lock is not open', () => {
-        useEditLock().setEditLock('locked');
-        render(SegmentTags, {
-            props: {
-                tags: [{ tag_id: '1', name: 'Tag 1' }],
-                collectionId: 'collection-1',
-                sampleId: 'sample-1'
-            }
-        });
+    it.each(['pending', 'locked'] as const)(
+        'keeps tags visible but hides tag mutations while the edit lock is %s',
+        (lock) => {
+            useEditLock().setEditLock(lock);
+            render(SegmentTags, {
+                props: {
+                    tags: [{ tag_id: '1', name: 'Tag 1' }],
+                    collectionId: 'collection-1',
+                    sampleId: 'sample-1'
+                }
+            });
 
-        expect(screen.getByTestId('segment-tag-name')).toHaveTextContent('Tag 1');
-        expect(screen.queryByTestId('remove-tag-Tag 1')).not.toBeInTheDocument();
-        expect(screen.queryByTestId('mock-add-existing')).not.toBeInTheDocument();
-    });
+            expect(screen.getByTestId('segment-tag-name')).toHaveTextContent('Tag 1');
+            expect(screen.queryByTestId('remove-tag-Tag 1')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('mock-add-existing')).not.toBeInTheDocument();
+        }
+    );
 });

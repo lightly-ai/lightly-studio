@@ -12,7 +12,7 @@
     import { toast } from 'svelte-sonner';
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
-    import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
+    import { useEditLock } from '$lib/hooks';
 
     type SampleDetailsCaptionSegmentProps = {
         captions: CaptionView[] | undefined;

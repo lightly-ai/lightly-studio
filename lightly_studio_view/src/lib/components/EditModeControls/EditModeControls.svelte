@@ -83,7 +83,8 @@
         disabledReason={$isEditLocked ? EDIT_LOCKED_REASON : undefined}
         buttonProps={{
             onclick: () => setEditMode(true, 'click'),
-            title: $isEditLocked ? EDIT_LOCKED_REASON : 'Edit annotations',
+            // The reason tooltip replaces the native title while locked.
+            title: $isEditLocked ? undefined : 'Edit annotations',
             'data-testid': `${testIdPrefix}-editing-mode-button`,
             class: 'nav-button'
         }}

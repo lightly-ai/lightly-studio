@@ -53,7 +53,8 @@
         />
     </div>
 </header>
-<!-- The margin is on the notice, so an empty slot takes no space. -->
-<div class="shrink-0 [&>*]:my-2">
+<!-- The margin is on the notice, so an empty slot takes no space. The notice controls handle
+     their keys themselves. -->
+<div class="shrink-0 [&>*]:my-2" data-ignore-shortcuts>
     <ExtensionSlot name="sample.details.notice" props={{ sampleId: sequenceId }} />
 </div>

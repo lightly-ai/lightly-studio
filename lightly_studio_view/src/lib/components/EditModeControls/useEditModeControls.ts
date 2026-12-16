@@ -1,6 +1,6 @@
 import { derived, get, writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
+import { useEditLock } from '$lib/hooks';
 import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
 import { usePostHog } from '$lib/hooks/usePostHog';
 

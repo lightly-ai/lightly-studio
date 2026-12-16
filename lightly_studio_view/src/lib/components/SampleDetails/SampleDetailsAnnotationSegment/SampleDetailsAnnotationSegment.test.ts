@@ -4,7 +4,8 @@ import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { get, type Writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveStickyClass, useStickyClass } from '$lib/hooks/useStickyClass/useStickyClass';
 import SampleDetailsAnnotationSegment from './SampleDetailsAnnotationSegmentTestWrapper.test.svelte';
 import { useAnnotationSourceGroupState } from './useAnnotationSourceGroupState';
@@ -604,6 +605,19 @@ describe('SampleDetailsAnnotationSegment', () => {
             render(SampleDetailsAnnotationSegment, { props: defaultProps });
 
             expect(screen.getByTestId('empty-state-message')).toHaveTextContent('No annotations.');
+        });
+
+        it('shows plain "No annotations." while the edit lock is not open', () => {
+            useEditLock().setEditLock('locked');
+            render(SampleDetailsAnnotationSegment, { props: defaultProps });
+
+            expect(screen.getByTestId('empty-state-message')).toHaveTextContent(
+                /^No annotations\.$/
+            );
+        });
+
+        afterEach(() => {
+            useEditLock().setEditLock('open');
         });
     });
     describe('picking the target source', () => {

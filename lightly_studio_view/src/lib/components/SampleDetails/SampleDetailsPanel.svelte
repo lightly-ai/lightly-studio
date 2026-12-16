@@ -132,17 +132,10 @@
         getHiddenIds: () => annotationsIdsToHide
     });
     let previousAnnotationType: AnnotationType | null | undefined;
-    /**
-     * Typing in a field, in an overlay or in the notice must not trigger the shortcuts behind it.
-     * The notice controls, such as its buttons, handle their keys themselves.
-     */
-    const isShortcutIgnoredTarget = (target: EventTarget | null): boolean =>
-        isTextInputTarget(target) ||
-        isOverlayTarget(target) ||
-        (target instanceof Element && target.closest('[data-sample-notice]') !== null);
     // Handle keyboard events
     const handleKeyDownEvent = (event: KeyboardEvent) => {
-        if (isShortcutIgnoredTarget(event.target)) return;
+        // Typing in a field, an overlay or the notice must not trigger the shortcuts behind it.
+        if (isTextInputTarget(event.target) || isOverlayTarget(event.target)) return;
 
         switch (event.key) {
             case 'Escape':
@@ -344,7 +337,7 @@
         <Separator class="bg-border-hard" />
         {#if notice}
             <!-- Hidden when the slot renders nothing, so it adds no gap. -->
-            <div class="empty:hidden" data-sample-notice>
+            <div class="empty:hidden" data-ignore-shortcuts>
                 {@render notice()}
             </div>
         {/if}

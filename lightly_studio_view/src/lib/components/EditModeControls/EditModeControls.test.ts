@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import '@testing-library/jest-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
 import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
 import EditModeControls from './EditModeControls.svelte';
@@ -139,15 +140,16 @@ describe('EditModeControls', () => {
         );
     });
 
-    it('disables Edit annotations while the edit lock is not open', () => {
+    it('disables Edit annotations and shows the reason on focus while locked', async () => {
         isEditingMode.set(false);
         useEditLock().setEditLock('locked');
+        const user = userEvent.setup();
         render(EditModeControls, { props: { collectionId: 'c', testIdPrefix: 'test' } });
 
-        const editButton = screen.getByTestId('test-editing-mode-button');
-        expect(editButton).toBeDisabled();
-        expect(editButton).toHaveAttribute('title', 'Editing is locked for this sample');
-        // The disabled button cannot take focus, so its tooltip wrapper shows the reason.
-        expect(editButton.closest('[tabindex="0"]')).not.toBeNull();
+        expect(screen.getByTestId('test-editing-mode-button')).toBeDisabled();
+        await user.tab();
+        expect(screen.getAllByRole('tooltip').map((tooltip) => tooltip.textContent)).toEqual([
+            'Editing is locked for this sample'
+        ]);
     });
 });
