@@ -21,6 +21,7 @@ from lightly_studio.models.query_expr import (
     OrdinalComparisonOperator,
     QueryExpr,
     StringExpr,
+    TagsContainsExpr,
     VideoEventMatchExpr,
     VideoFrameMatchExpr,
 )
@@ -45,6 +46,7 @@ from tests.helpers_resolvers import (
     create_annotations,
     create_caption,
     create_collection,
+    create_groups,
     create_image,
     create_tag,
 )
@@ -656,6 +658,52 @@ def test_get_sample_ids__video_frames__parent_video_filter(db_session: Session) 
     assert sample_ids == wide_video.frame_sample_ids
 
 
+def test_get_sample_ids__groups__default_order(db_session: Session) -> None:
+    collection_id = create_collection(
+        session=db_session, sample_type=SampleType.GROUP
+    ).collection_id
+    # Groups 4, 3 and 2 have the same creation time, so the sample ID decides their order.
+    for sample_id, day in ((4, 2), (3, 2), (2, 2), (1, 3), (5, 1)):
+        db_session.add(
+            SampleTable(
+                sample_id=UUID(int=sample_id),
+                collection_id=collection_id,
+                created_at=datetime(2024, 1, day, tzinfo=timezone.utc),
+            )
+        )
+        db_session.add(GroupTable(sample_id=UUID(int=sample_id)))
+    db_session.commit()
+
+    sample_ids = sample_query_service.get_sample_ids(
+        session=db_session,
+        collection_id=collection_id,
+        sample_type=SampleType.GROUP,
+        request=SampleQueryRequest(offset=1),
+        limit=3,
+    )
+
+    assert sample_ids == [UUID(int=2), UUID(int=3), UUID(int=4)]
+
+
+def test_get_sample_ids__groups__tag_filter(db_session: Session) -> None:
+    collection_id, group_ids = create_groups(session=db_session, count=2)
+    tag = create_tag(session=db_session, collection_id=collection_id, tag_name="good")
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session, tag_id=tag.tag_id, sample_ids=[group_ids[1]]
+    )
+    has_tag = TagsContainsExpr(field=FieldRef(table="group", name="tags"), tag_name="good")
+
+    sample_ids = sample_query_service.get_sample_ids(
+        session=db_session,
+        collection_id=collection_id,
+        sample_type=SampleType.GROUP,
+        request=SampleQueryRequest(query_expr=QueryExpr(match_expr=has_tag)),
+        limit=None,
+    )
+
+    assert sample_ids == [group_ids[1]]
+
+
 def test_get_sample_ids__filter_field_of_other_table__raises(db_session: Session) -> None:
     collection_id = create_collection(
         session=db_session, sample_type=SampleType.VIDEO
@@ -690,16 +738,16 @@ def test_get_sample_ids__sort_field_of_other_table__raises(db_session: Session) 
 
 def test_get_sample_ids__unsupported_sample_type(db_session: Session) -> None:
     collection_id = create_collection(
-        session=db_session, sample_type=SampleType.GROUP
+        session=db_session, sample_type=SampleType.ANNOTATION
     ).collection_id
 
     with pytest.raises(
-        ValueError, match=r"^The sample query does not support samples of type group\.$"
+        ValueError, match=r"^The sample query does not support samples of type annotation\.$"
     ):
         sample_query_service.get_sample_ids(
             session=db_session,
             collection_id=collection_id,
-            sample_type=SampleType.GROUP,
+            sample_type=SampleType.ANNOTATION,
             request=SampleQueryRequest(),
             limit=None,
         )

@@ -65,10 +65,11 @@ _DEFAULT_VIDEO_SORT_KEY = SortKey(field=FieldRef(table="video", name="created_at
 _IncludeLoader = Callable[[Session, Sequence[UUID]], Mapping[UUID, object]]
 _Table = TypeVar("_Table", bound=ImageTable | VideoTable | VideoFrameTable | GroupTable)
 _PagedTable = TypeVar("_PagedTable", bound=ImageTable | GroupTable)
-_TABLES: dict[SampleType, type[ImageTable | VideoTable | VideoFrameTable]] = {
+_TABLES: dict[SampleType, type[ImageTable | VideoTable | VideoFrameTable | GroupTable]] = {
     SampleType.IMAGE: ImageTable,
     SampleType.VIDEO: VideoTable,
     SampleType.VIDEO_FRAME: VideoFrameTable,
+    SampleType.GROUP: GroupTable,
 }
 # The match expressions whose criteria use the fields of another table.
 _SCOPED_TABLES: Mapping[type[BaseModel], str] = {
@@ -197,9 +198,9 @@ def get_sample_ids(
 ) -> list[UUID]:
     """Get the IDs of the samples of a collection that match a request, in sort order.
 
-    The samples are images, videos or video frames. Without a sort, images and videos are in
-    order of creation and video frames are in order of video path and frame number, as in the SQL
-    path of the dataset query. The IDs start after `request.offset` samples.
+    The samples are images, videos, video frames or groups. Without a sort, images, videos and
+    groups are in order of creation and video frames are in order of video path and frame number,
+    as in the SQL path of the dataset query. The IDs start after `request.offset` samples.
     `limit` sets the maximum number of IDs, and None gets all. The `cursor` and the `limit` of
     the request are not used.
 
@@ -362,7 +363,7 @@ def _default_order(
         return query.join(VideoFrameTable.video).order_by(
             col(VideoTable.file_path_abs), col(VideoFrameTable.frame_number)
         )
-    return query
+    return query.order_by(col(SampleTable.created_at))
 
 
 def _check_filter_fields(value: object, table: str) -> None:
