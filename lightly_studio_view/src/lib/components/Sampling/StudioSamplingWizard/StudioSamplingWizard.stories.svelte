@@ -73,8 +73,9 @@
                 if (pathname === collection + '/metadata/value-counts')
                     options.fetch = async () => Response.json({});
                 if (pathname === collection + '/tags')
+                    options.fetch = async () => Response.json([]);
+                if (pathname === collection + '/tags/with_samples')
                     options.fetch = async () => {
-                        if (request.method !== 'POST') return Response.json([]);
                         await new Promise((resolve) => setTimeout(resolve, REQUEST_LATENCY_MS));
                         if (failSave) {
                             failSave = false;

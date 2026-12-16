@@ -100,9 +100,11 @@ export function useSamplingRequest(
     const reference = useExampleImages({ collection, getIds: () => exampleIds });
     const referenceProblem = $derived.by(() => {
         if (!exampleIds.length || reference.status === 'ready') return;
-        if (reference.status === 'loading-images') return 'Checking example images…';
-        if (reference.status === 'images-error') return 'Could not load the example images.';
-        return 'Choose an example tag with embeddings for at least one image.';
+        const sampleType = view().mode === 'video' ? 'video' : 'image';
+        if (reference.status === 'loading-images') return `Checking example ${sampleType}s…`;
+        if (reference.status === 'images-error')
+            return `Could not load the example ${sampleType}s.`;
+        return `Choose an example tag with embeddings for at least one ${sampleType}.`;
     });
     const isMaximum = $derived(hasMaximum(instances));
     const grid = observeSamplingGrid(view);

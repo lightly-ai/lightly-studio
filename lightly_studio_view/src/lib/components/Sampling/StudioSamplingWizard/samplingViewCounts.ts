@@ -1,3 +1,4 @@
+import { getImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder';
 import { createQuery, hashKey, queryOptions, type InfiniteData } from '@tanstack/svelte-query';
 import { getSamplingViewCountKey } from '$lib/hooks/useInvalidateAnnotationGridQueries';
 import { getAllVideos, readImages, type SampleFilter } from '$lib/api/lightly_studio_local';
@@ -9,16 +10,17 @@ import {
 import { videoGridOptions, type VideoGridParams } from '$lib/hooks/useVideos';
 import type { SamplingView } from './samplingScope';
 
-function gridKey(view: SamplingView) {
+function gridKey(view: SamplingView, priorityIds?: string[]) {
     return view.mode === 'video'
         ? videoGridOptions(view).queryKey
-        : createImagesInfiniteOptions(view).queryKey;
+        : createImagesInfiniteOptions({ ...view, priority_sample_ids: priorityIds }).queryKey;
 }
 
 export function observeSamplingGrid(getView: () => SamplingView) {
+    const previewOrder = getImagePreviewOrder();
     // Observe the grid's existing pages without requesting another page.
     return createQuery<InfiniteData<{ total_count: number }>>(() => ({
-        queryKey: gridKey(getView()),
+        queryKey: gridKey(getView(), previewOrder?.idsFor(getView().collection_id)),
         enabled: false
     }));
 }

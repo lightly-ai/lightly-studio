@@ -24,9 +24,9 @@
         let failSave = collectionId === retryCollection;
         const id = client.interceptors.request.use((request, options) => {
             const path = new URL(request.url).pathname;
-            if (path === collection + '/tags') {
+            if (path === collection + '/tags') options.fetch = async () => Response.json([]);
+            if (path === collection + '/tags/with_samples') {
                 options.fetch = async () => {
-                    if (request.method !== 'POST') return Response.json([]);
                     await new Promise((resolve) => setTimeout(resolve, SAVE_LATENCY_MS));
                     if (!failSave) return Response.json({ tag_id: 'batch' });
                     failSave = false;

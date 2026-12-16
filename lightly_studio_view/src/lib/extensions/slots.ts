@@ -9,6 +9,14 @@ export interface NavigationHrefs {
 // the screen, never a feature. The comment above each slot is its layout contract: where it is
 // and what fits there. The props can change while the component stays mounted.
 export interface SlotProps {
+    // Add. Each card of the image grid and of the MCAP sequence grid. Top left corner, left of the
+    // selection box. Keep it to one line. width is the card width in pixels: draw less on a small
+    // card. The card keeps all clicks, drags and keyboard focus, so a control or a tooltip does not
+    // work here. pageSampleIds are the samples of the same loaded page: the same ids in the same
+    // order for each card of the page, also after more pages load. Use them as the query key and
+    // set a staleTime, so that a page costs one request.
+    'sample.grid.item': { sampleId: string; pageSampleIds: string[]; width: number };
+
     // The sample.details slots are in the image screen and in the MCAP sequence screen.
 
     // Wrap. Header row, left side. The component replaces the breadcrumb. Keep it to one line

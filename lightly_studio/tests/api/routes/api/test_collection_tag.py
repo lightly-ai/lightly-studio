@@ -15,6 +15,7 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_CONFLICT,
     HTTP_STATUS_CREATED,
     HTTP_STATUS_NOT_FOUND,
+    HTTP_STATUS_OK,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
 from lightly_studio.models.collection import SampleType
@@ -35,14 +36,17 @@ from tests.helpers_resolvers import (
 )
 
 
-def test_create_tag_with_samples(db_session: Session, test_client: TestClient) -> None:
+@pytest.mark.parametrize("endpoint", ["tags", "tags/with_samples"])
+def test_create_tag_with_samples(
+    db_session: Session, test_client: TestClient, endpoint: str
+) -> None:
     collection_id = create_collection(session=db_session).collection_id
     images = create_images(
         db_session=db_session,
         collection_id=collection_id,
         images=[ImageStub(path="a.png"), ImageStub(path="b.png")],
     )
-    url = f"/api/collections/{collection_id}/tags"
+    url = f"/api/collections/{collection_id}/{endpoint}"
     response = test_client.post(
         url, json={"name": "preview", "sample_ids": [str(images[0].sample_id)]}
     )
@@ -57,6 +61,15 @@ def test_create_tag_with_samples(db_session: Session, test_client: TestClient) -
     assert _tagged_sample_ids(session=db_session, tag_id=UUID(response.json()["tag_id"])) == {
         images[0].sample_id
     }
+
+
+def test_create_tag_with_samples__rejects_empty_selection(
+    db_session: Session, test_client: TestClient
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    url = f"/api/collections/{collection_id}/tags/with_samples"
+    response = test_client.post(url, json={"name": "preview", "sample_ids": []})
+    assert response.status_code == HTTP_STATUS_UNPROCESSABLE_ENTITY
 
 
 def test_create_tag__unrelated_constraint_is_not_a_name_conflict(
@@ -76,9 +89,98 @@ def test_create_tag__invalid_sample_rolls_back(
 ) -> None:
     collection_id = create_collection(session=db_session).collection_id
     url = f"/api/collections/{collection_id}/tags"
-    response = test_client.post(url, json={"name": "preview", "sample_ids": [str(uuid.uuid4())]})
+    response = test_client.post(
+        f"{url}/with_samples", json={"name": "preview", "sample_ids": [str(uuid.uuid4())]}
+    )
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
     assert test_client.post(url, json={"name": "preview"}).status_code == HTTP_STATUS_CREATED
+
+
+def test_read_tag(db_session: Session, test_client: TestClient) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    tag = create_tag(session=db_session, collection_id=collection_id, tag_name="preview")
+
+    response = test_client.get(f"/api/collections/{collection_id}/tags/{tag.tag_id}")
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.json()["tag_id"] == str(tag.tag_id)
+    assert response.json()["name"] == "preview"
+
+
+def test_read_tag__unknown_tag_returns_404(db_session: Session, test_client: TestClient) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+
+    response = test_client.get(f"/api/collections/{collection_id}/tags/{uuid.uuid4()}")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_rename_tag__unknown_tag_returns_404(db_session: Session, test_client: TestClient) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+
+    response = test_client.patch(
+        f"/api/collections/{collection_id}/tags/{uuid.uuid4()}", json={"name": "renamed"}
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_delete_tag__unknown_tag_returns_404(db_session: Session, test_client: TestClient) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+
+    response = test_client.delete(f"/api/collections/{collection_id}/tags/{uuid.uuid4()}")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert response.json() == {"detail": "tag not found"}
+
+
+def test_add_sample_ids_to_tag_id(db_session: Session, test_client: TestClient) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    tag = create_tag(session=db_session, collection_id=collection_id)
+    images = create_images(
+        db_session=db_session,
+        collection_id=collection_id,
+        images=[ImageStub(path="a.png"), ImageStub(path="b.png")],
+    )
+
+    response = test_client.post(
+        f"/api/collections/{collection_id}/tags/{tag.tag_id}/add/samples",
+        json={"sample_ids": [str(images[0].sample_id)]},
+    )
+
+    assert response.status_code == HTTP_STATUS_CREATED
+    assert response.json() is True
+    assert _tagged_sample_ids(session=db_session, tag_id=tag.tag_id) == {images[0].sample_id}
+
+
+def test_add_sample_ids_to_tag_id__unknown_tag_returns_404(
+    db_session: Session, test_client: TestClient
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+
+    response = test_client.post(
+        f"/api/collections/{collection_id}/tags/{uuid.uuid4()}/add/samples",
+        json={"sample_ids": []},
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+
+
+def test_add_sample_ids_to_tag_id__wrong_collection_returns_404(
+    db_session: Session, test_client: TestClient
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    tag = create_tag(session=db_session, collection_id=collection_id)
+    image = create_image(session=db_session, collection_id=collection_id)
+
+    # Tag exists, but not in the collection on the path.
+    response = test_client.post(
+        f"/api/collections/{uuid.uuid4()}/tags/{tag.tag_id}/add/samples",
+        json={"sample_ids": [str(image.sample_id)]},
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert _tagged_sample_ids(session=db_session, tag_id=tag.tag_id) == set()
 
 
 def test_add_samples_by_filter__image_empty_filter_tags_whole_collection(
@@ -425,6 +527,46 @@ def test_split_dataset__rejects_unsupported_collection_or_filter(
     assert not tag_resolver.get_all_by_collection_id(
         session=db_session, collection_id=collection_id
     )
+
+
+def test_remove_thing_ids_to_tag_id(db_session: Session, test_client: TestClient) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    tag = create_tag(session=db_session, collection_id=collection_id)
+    images = create_images(
+        db_session=db_session,
+        collection_id=collection_id,
+        images=[ImageStub(path="a.png"), ImageStub(path="b.png")],
+    )
+    tag_resolver.add_sample_ids_to_tag_id(
+        session=db_session,
+        tag_id=tag.tag_id,
+        sample_ids=[image.sample_id for image in images],
+    )
+
+    # TestClient.delete() takes no body, so the request goes through request().
+    response = test_client.request(
+        method="DELETE",
+        url=f"/api/collections/{collection_id}/tags/{tag.tag_id}/remove/samples",
+        json={"sample_ids": [str(images[0].sample_id)]},
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.json() is True
+    assert _tagged_sample_ids(session=db_session, tag_id=tag.tag_id) == {images[1].sample_id}
+
+
+def test_remove_thing_ids_to_tag_id__unknown_tag_returns_404(
+    db_session: Session, test_client: TestClient
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+
+    response = test_client.request(
+        method="DELETE",
+        url=f"/api/collections/{collection_id}/tags/{uuid.uuid4()}/remove/samples",
+        json={"sample_ids": []},
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
 
 
 def _post_split(

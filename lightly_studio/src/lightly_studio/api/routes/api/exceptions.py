@@ -21,6 +21,7 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_INTERNAL_SERVER_ERROR,
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_NOT_IMPLEMENTED,
+    HTTP_STATUS_RANGE_NOT_SATISFIABLE,
     HTTP_STATUS_SERVICE_UNAVAILABLE,
     HTTP_STATUS_UNAUTHORIZED,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
@@ -36,8 +37,10 @@ from lightly_studio.errors import (
     EvaluationTaskTypeNotSupportedError,
     ExportError,
     ForbiddenError,
+    MediaFileAccessError,
     NotFoundError,
     QueryExprError,
+    RangeNotSatisfiableError,
     TagNameConflictError,
     UnauthenticatedError,
     UnknownImageSizeError,
@@ -202,6 +205,27 @@ def register_exception_handlers(app: FastAPI) -> None:  # noqa: C901, PLR0915
         return JSONResponse(
             status_code=HTTP_STATUS_UNAUTHORIZED,
             content={"error": "The request has no valid user identity."},
+        )
+
+    # The message and the cause can contain file paths and storage URLs, so it is not reported.
+    @app.exception_handler(MediaFileAccessError)
+    async def _media_file_access_error_handler(
+        _request: Request, _exc: MediaFileAccessError
+    ) -> JSONResponse:
+        """Handle a media file that is missing or cannot be read."""
+        logger.warning(str(_exc))
+        return JSONResponse(status_code=HTTP_STATUS_NOT_FOUND, content={"error": str(_exc)})
+
+    # A browser can ask for a range of a file that changed, so it is not reported.
+    @app.exception_handler(RangeNotSatisfiableError)
+    async def _range_not_satisfiable_error_handler(
+        _request: Request, _exc: RangeNotSatisfiableError
+    ) -> JSONResponse:
+        """Handle a Range header that starts at or after the end of the file."""
+        return JSONResponse(
+            status_code=HTTP_STATUS_RANGE_NOT_SATISFIABLE,
+            content={"error": str(_exc)},
+            headers={"Content-Range": f"bytes */{_exc.file_size}"},
         )
 
     @app.exception_handler(ForbiddenError)

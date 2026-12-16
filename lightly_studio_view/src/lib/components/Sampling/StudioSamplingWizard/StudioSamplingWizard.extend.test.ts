@@ -14,7 +14,7 @@ import {
     trackEvent,
     setAllSelectedSampleIds,
     publishCount,
-    createTag,
+    createTagWithSamples,
     tagListLoading,
     tagListError,
     loadTags
@@ -74,11 +74,15 @@ it('previews and saves the kept images together with the requested additional im
             expect.objectContaining({ has_preselection: true })
         );
     }
-    createTag.mockResolvedValue({ data: { tag_id: 'snapshot' } });
+    createTagWithSamples.mockResolvedValue({ data: { tag_id: 'snapshot' } });
     await nameTag('Snapshot');
     await fireEvent.click(saveButton());
     await screen.findByText('Saved 3 images to Snapshot.');
-    expect(createTag.mock.lastCall![0].body.sample_ids).toEqual(['keep-a', 'keep-b', 'new']);
+    expect(createTagWithSamples.mock.lastCall![0].body.sample_ids).toEqual([
+        'keep-a',
+        'keep-b',
+        'new'
+    ]);
 });
 
 it('blocks extension while checking the tag, on error, and when a kept image is outside the view', async () => {
@@ -156,6 +160,7 @@ it.each([
         await screen.findByText('Checking selected samples…');
         expect(signal.aborted).toBe(false);
         const result = { data: ['a', 'b', 'c', 'd', 'e', 'f'] };
+        publishCount({ ...props.viewParams, priority_sample_ids: result.data }, 12);
         if (previewFirst) {
             selection.resolve(result);
             await waitFor(() => expect(props.client.isMutating()).toBe(0));
@@ -188,13 +193,13 @@ it('can save a completed preview after a later availability check fails', async 
     countSamplingPreselection.mockResolvedValueOnce({
         data: { available: 1, outside_filter: 1, retained: 2 }
     });
-    publishCount(props.viewParams, 2);
+    publishCount({ ...props.viewParams, priority_sample_ids: ids }, 2);
     await screen.findByText(/outside the current filters/);
-    createTag.mockResolvedValue({ data: { tag_id: 'snapshot' } });
+    createTagWithSamples.mockResolvedValue({ data: { tag_id: 'snapshot' } });
     await nameTag('Snapshot');
     await fireEvent.click(saveButton());
     await screen.findByText('Saved 4 images to Snapshot.');
-    expect(createTag.mock.lastCall![0].body.sample_ids).toEqual(ids);
+    expect(createTagWithSamples.mock.lastCall![0].body.sample_ids).toEqual(ids);
 });
 
 it('shows the retained tag size when the grid still has the previous total', async () => {
