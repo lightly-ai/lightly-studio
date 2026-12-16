@@ -17,6 +17,22 @@ import {
     publishCount
 } from './tests/setupTests';
 
+it('discards an empty preview and keeps the tag name available for a direct save', async () => {
+    render(StudioSamplingWizard, props);
+    await nameTag('Retry');
+    previewSampling.mockResolvedValueOnce({ data: [] });
+    await fireEvent.click(preview());
+    await screen.findByText(/No images were selected/);
+    createSampling
+        .mockResolvedValueOnce({ data: { n_samples_selected: 0, n_samples_without_embedding: 4 } })
+        .mockResolvedValueOnce({ data: { n_samples_selected: 4, n_samples_without_embedding: 0 } });
+    await fireEvent.click(saveButton());
+    await screen.findByText('No images selected. No tag was created.');
+    await fireEvent.click(saveButton());
+    await screen.findByText('Saved 4 images to Retry.');
+    expect(createTag).not.toHaveBeenCalled();
+});
+
 it('samples the new count directly when editing a completed preview', async () => {
     await previewTwo();
     await nameTag('Revised');

@@ -153,10 +153,17 @@ test('preserves a conflicting tag and retries saving the preview atomically', as
 
     const result = `retry-${randomUUID()}`;
     await name.fill(result);
-    await page.route(createdTags[0].url(), (route) => route.fulfill({ status: 503 }), {
-        times: 1
-    });
+    await page.route(
+        createdTags[0].url(),
+        (route) =>
+            route.continue({
+                postData: { name: result, sample_ids: [...ids, randomUUID()] }
+            }),
+        { times: 1 }
+    );
+    const failedSave = page.waitForResponse(createdTags[0].url());
     await save.click();
+    expect((await failedSave).status()).toBe(400);
     await expect(panel.getByRole('alert')).toContainText('Could not create the tag');
     await expect(panel.getByText(/^Saved /)).toHaveCount(0);
     expect(createdTags).toHaveLength(1);
