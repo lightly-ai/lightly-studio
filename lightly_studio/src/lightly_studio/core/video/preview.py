@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import itertools
 import os
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import ExitStack
 from fractions import Fraction
 from pathlib import Path
@@ -13,6 +13,7 @@ from uuid import uuid4
 import av
 import numpy as np
 from av.container import InputContainer, OutputContainer
+from av.packet import Packet
 from av.video.frame import VideoFrame
 from av.video.stream import VideoStream
 
@@ -32,6 +33,54 @@ _PIXEL_FORMAT = "yuv420p"
 _TIMESTAMP_TOLERANCE_S = 0.001
 
 
+class _FrameSelection:
+    """The frames of the first `PREVIEW_MAX_SECONDS`, at most `PREVIEW_MAX_FPS` per second."""
+
+    def __init__(self, source: InputContainer, source_stream: VideoStream) -> None:
+        self._source = source
+        self._source_stream = source_stream
+        self._is_cut = False
+
+    def __iter__(self) -> Iterator[VideoFrame]:
+        min_frame_interval_s = 1 / PREVIEW_MAX_FPS
+        first_time_s: float | None = None
+        last_selected_time_s: float | None = None
+        for frame in self._source.decode(self._source_stream):
+            if frame.pts is None or frame.time is None:
+                continue
+            if first_time_s is None:
+                first_time_s = frame.time
+            if frame.time - first_time_s >= PREVIEW_MAX_SECONDS - _TIMESTAMP_TOLERANCE_S:
+                self._is_cut = True
+                return
+            is_too_close = (
+                last_selected_time_s is not None
+                and frame.time - last_selected_time_s
+                < min_frame_interval_s - _TIMESTAMP_TOLERANCE_S
+            )
+            if is_too_close:
+                continue
+            last_selected_time_s = frame.time
+            yield frame
+
+    def get_duration_s(self) -> float | None:
+        """Return the duration of the selected part, or `None` if it is not known.
+
+        Call this after the iteration. The duration in the file can be too short for a
+        variable frame rate, so it is used only if the file ends before the limit.
+        """
+        if self._is_cut:
+            return PREVIEW_MAX_SECONDS
+        stream = self._source_stream
+        if stream.duration is not None and stream.time_base is not None:
+            source_duration_s = float(stream.duration * stream.time_base)
+        elif self._source.duration is not None:
+            source_duration_s = self._source.duration / av.time_base
+        else:
+            return None
+        return min(source_duration_s, PREVIEW_MAX_SECONDS)
+
+
 def generate_preview(video_path: str, output_path: Path) -> None:
     """Write a low-resolution H.264 MP4 clip of the start of a video.
 
@@ -40,6 +89,7 @@ def generate_preview(video_path: str, output_path: Path) -> None:
     frames are upright, and each frame keeps the presentation timestamp of its source
     frame, so annotations of the source frames align with the clip. The MP4 index is at
     the start of the file, so a browser can play the clip before it has loaded all of it.
+    The last frame stays visible until the end of the video or of `PREVIEW_MAX_SECONDS`.
 
     The clip is written to a temporary file first, so `output_path` never holds a
     partial clip.
@@ -68,9 +118,10 @@ def _encode_preview(source: InputContainer, output_path: Path) -> None:
     source_stream.thread_type = "AUTO"
     if source_stream.time_base is None:
         raise ValueError("The video stream has no time base.")
-    frames = _select_frames(source=source, source_stream=source_stream)
+    selection = _FrameSelection(source=source, source_stream=source_stream)
+    frames = iter(selection)
     first_frame = next(frames, None)
-    if first_frame is None:
+    if first_frame is None or first_frame.pts is None:
         raise ValueError("The video has no frames.")
 
     rotation_deg = frame_decoding.get_frame_rotation_deg(frame=first_frame)
@@ -89,19 +140,47 @@ def _encode_preview(source: InputContainer, output_path: Path) -> None:
             height=display_height,
             time_base=source_stream.time_base,
         )
-        for frame in itertools.chain([first_frame], frames):
-            preview_frame = _to_preview_frame(
+        preview_frames = (
+            _to_preview_frame(
                 frame=frame, width=scaled_width, height=scaled_height, rotation_deg=rotation_deg
             )
-            output.mux(output_stream.encode(preview_frame))
-        output.mux(output_stream.encode(None))
+            for frame in itertools.chain([first_frame], frames)
+        )
+        last_packet = _mux_all_but_last_packet(
+            output=output, output_stream=output_stream, frames=preview_frames
+        )
+        # The encoder does not know when the last frame ends and uses a default duration.
+        duration_s = selection.get_duration_s()
+        if duration_s is not None and last_packet.pts is not None:
+            end_pts = first_frame.pts + round(duration_s / source_stream.time_base)
+            if end_pts > last_packet.pts:
+                last_packet.duration = end_pts - last_packet.pts
+        output.mux(last_packet)
+
+
+def _mux_all_but_last_packet(
+    output: OutputContainer, output_stream: VideoStream, frames: Iterable[VideoFrame]
+) -> Packet[VideoStream]:
+    """Encode the frames, write all packets except the last one, and return the last one."""
+    last_packet: Packet[VideoStream] | None = None
+    for frame in itertools.chain(frames, [None]):
+        for packet in output_stream.encode(frame):
+            if last_packet is not None:
+                output.mux(last_packet)
+            last_packet = packet
+    if last_packet is None:
+        raise ValueError("The encoder returned no packets.")
+    return last_packet
 
 
 def _add_preview_stream(
     output: OutputContainer, width: int, height: int, time_base: Fraction
 ) -> VideoStream:
     output_stream = output.add_stream(
-        "libx264", options={"crf": str(PREVIEW_CRF), "preset": PREVIEW_PRESET}
+        "libx264",
+        # Without B-frames, the last packet is the last visible frame. Its duration sets the
+        # end of the clip.
+        options={"crf": str(PREVIEW_CRF), "preset": PREVIEW_PRESET, "bf": "0"},
     )
     output_stream.width = width
     output_stream.height = height
@@ -110,28 +189,6 @@ def _add_preview_stream(
     output_stream.time_base = time_base
     output_stream.codec_context.time_base = time_base
     return output_stream
-
-
-def _select_frames(source: InputContainer, source_stream: VideoStream) -> Iterator[VideoFrame]:
-    """Yield the frames of the first `PREVIEW_MAX_SECONDS`, at most `PREVIEW_MAX_FPS` per second."""
-    min_frame_interval_s = 1 / PREVIEW_MAX_FPS
-    first_time_s: float | None = None
-    last_selected_time_s: float | None = None
-    for frame in source.decode(source_stream):
-        if frame.pts is None or frame.time is None:
-            continue
-        if first_time_s is None:
-            first_time_s = frame.time
-        if frame.time - first_time_s >= PREVIEW_MAX_SECONDS - _TIMESTAMP_TOLERANCE_S:
-            return
-        is_too_close = (
-            last_selected_time_s is not None
-            and frame.time - last_selected_time_s < min_frame_interval_s - _TIMESTAMP_TOLERANCE_S
-        )
-        if is_too_close:
-            continue
-        last_selected_time_s = frame.time
-        yield frame
 
 
 def _to_preview_frame(frame: VideoFrame, width: int, height: int, rotation_deg: int) -> VideoFrame:
