@@ -20,7 +20,7 @@ Each strategy optimizes for a different goal. Start from what you are trying to 
 | I want to... | Use |
 |---|---|
 | Pick a diverse subset that covers the whole dataset | [Diverse](#diverse) |
-| Keep a diverse subset that still reflects the real distribution | [Diverse + typicality](#typicality-and-outlier) |
+| Keep a diverse subset that reflects the dataset's mix | [Diversity + Typicality](#combine-strategies) |
 | Find rare or unusual samples, such as edge cases, anomalies, or potentially mislabeled data | [Outliers](#typicality-and-outlier) |
 | Clean up a dataset by removing near-duplicate images | [Deduplication](#deduplication) |
 | Rank images by a number I have and keep the top ones (e.g. model confidence) | [Metadata weighting](#metadata-weighting) |
@@ -351,9 +351,12 @@ apply to the values of the metadata field:
 | `"input"` | Mirrors the value distribution of the candidate input set |
 | `{value: ratio, ...}` | Explicit target ratios. Give a ratio to only some values; the other values then share the remainder to 1.0 |
 
-In the sampling dialog, choose **Dictionary** to enter custom targets. For a field with three values, setting rainy to `0` and sunny to `0.125` leaves a target of `0.875` for cloudy.
+In the **Sample** panel, choose **Balance my subset** and select a categorical field under
+**Balance by**. Open **Advanced** and set **Target distribution** to **Dictionary**.
+For example, if the only values are rainy, sunny, and cloudy, setting rainy to `0` and sunny
+to `0.125` leaves a target of `0.875` for cloudy. Click **Apply** to use these targets.
 
-![Custom weather targets in the sampling dialog](../_static/sampling_metadata_weights.png)
+![Custom targets for rainy and sunny weather in Advanced](../_static/sampling_metadata_weights.png)
 
 A boolean field is balanced over its two values. Name them with `True` and `False`, or with
 the lowercase strings `"true"` and `"false"`:
@@ -426,8 +429,8 @@ See [`Sampling.subpart_diversity`](../api/sampling.md#lightly_studio.sampling.sa
 
 ## Running a sampling
 
-You can run any strategy from the GUI for a quick, one-off selection, or from the Python API when you
-need reusable, configurable, or combined sampling in code.
+Use the GUI for an interactive selection or the Python API to repeat a workflow in code.
+The available strategies depend on the collection type and the data it contains.
 
 ### In the GUI
 
@@ -461,6 +464,9 @@ Choose **Find more like my examples** and select an **Example tag** from this co
 #### Extend a selection
 
 For goals that request an exact count, choose the **Number of images**. To keep images from an existing tag and add more, check **Extend an existing selection** and select the tag. Every image in the tag must match the current filters. **Additional images** controls how many more to select. For example, keeping two images and requesting three more can produce a tag of five.
+
+Save the extended selection under a new **Result tag**. The original tag stays unchanged.
+To [add samples to the original tag](#continuing-from-preselected-samples), use the Python API.
 
 ![Extending a tagged selection in the image sampling panel](../_static/extend_sampling_selection.png)
 
@@ -503,7 +509,10 @@ and click **Save tag**. The existing tag stays unchanged.
 
 #### Combine strategies
 
-To combine strategies in the **Sample** panel, choose a goal and click **Advanced**. Use **Add strategy** and adjust each **Strength**. For example, set Diversity to 1 and Typicality to 0.5 to give diversity twice the weight.
+The **Diverse and representative** preset is currently disabled. To combine these strategies,
+choose **Select a diverse subset**, keep **Scenes** on the image grid, and open **Advanced**.
+Click **Add strategy** and choose **Typicality**. Adjust each **Strength**. For example, set
+**Diversity** to `1` and **Typicality** to `0.5` to give diversity twice the weight.
 
 ![Advanced sampling with diversity and typicality](../_static/sampling_advanced.png)
 
