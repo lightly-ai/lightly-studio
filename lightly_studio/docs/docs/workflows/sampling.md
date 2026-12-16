@@ -505,9 +505,30 @@ To combine strategies in the **Sample** panel, choose a goal and click **Advance
 
 Click **Apply** to use the combination for preview and save. **Cancel** keeps your previous settings. If you add deduplication, the maximum includes images from the tag you extend.
 
-#### Video and point cloud collections
+#### Sample whole videos
 
-On video and point cloud grids, **Menu > Sampling** opens the sampling dialog. Choose the strategies, the number of samples and a tag name for the result.
+On the video grid, open **Sample** or choose **Menu > Sampling**. To start from a tag, choose
+**Filter to this tag and sample** in its menu. The count includes all matching videos across
+pages. A filter on frame annotations selects whole videos that contain matching frames.
+
+Choose a goal and enter the number of videos. Use **Advanced** to combine strategies.
+Diversity compares whole-video embeddings. **Annotated objects** and **Find more like my examples**
+are available only on the image grid.
+
+Click **Preview** to select videos in the grid. Enter a new **Result tag** and click **Save tag**
+to save those exact videos, even if you changed filters after the preview. To sample the current
+view directly, skip the preview.
+
+![Eight videos previewed from a filtered view of 50 videos](../_static/video_sampling_preview.png)
+
+To keep videos from an earlier batch, turn on **Extend an existing selection** and choose a tag.
+All its videos must match the current filters. Enter the number of additional videos, or set a
+maximum that includes the kept videos when removing near-duplicates. Saving leaves the original
+tag unchanged.
+
+#### Point cloud collections
+
+On the point cloud grid, **Menu > Sampling** opens the sampling dialog. Choose the strategies, the number of samples and a tag name for the result.
 
 Choose a **Preselected Tag** to extend an earlier batch. Every sample in the tag must match the
 current filters. If any fall outside the filters, adjust the filters or choose another tag.

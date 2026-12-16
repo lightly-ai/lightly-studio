@@ -47,6 +47,7 @@ def v1_create_export(
                 export_format=body.export_format,
                 output_path=export_path,
                 annotation_collection_id=body.annotation_collection_id,
+                image_extension=body.image_extension,
             ),
         )
         export_job = export_job_resolver.create(

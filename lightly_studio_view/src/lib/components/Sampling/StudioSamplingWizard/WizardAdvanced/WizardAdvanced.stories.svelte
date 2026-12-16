@@ -17,6 +17,7 @@
         title: 'Components/Sampling/WizardAdvanced',
         component: WizardAdvanced,
         args: {
+            sampleType: 'image',
             collectionId: 'example',
             initial: [createStrategyInstance('diversity')],
             tagList,
@@ -53,3 +54,5 @@
     args={{ tagList: { ...tagList, error: readable(new Error('Offline')) } }}
     {template}
 />
+
+<Story name="Video strategies" args={{ sampleType: 'video' }} {template} />

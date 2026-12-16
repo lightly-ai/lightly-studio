@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import e2e_fixture
+import numpy as np
 
 from lightly_studio.core.annotation.annotation_create import (
     CreateClassification,
@@ -12,7 +13,9 @@ from lightly_studio.core.annotation.annotation_create import (
 )
 from lightly_studio.core.dataset_query import OrderByField, VideoFrameSampleField
 from lightly_studio.core.video.video_dataset import VideoDataset
+from lightly_studio.database import db_manager
 from lightly_studio.models.annotation.annotation_base import AnnotationType
+from lightly_studio.resolvers import collection_embedding_model_resolver
 
 
 def seed() -> None:
@@ -62,6 +65,22 @@ def _create_youtube_vis_dataset() -> None:
         videos_path="datasets/youtube_vis_50_videos/train/videos",
         annotation_type=AnnotationType.SEGMENTATION_MASK,
         embed=False,
+    )
+
+    # Exercise whole-video sampling without downloading an embedding model.
+    sample_ids = [video.sample_id for video in dataset]
+    model_name = "video-sampling-fixture"
+    dataset.add_embeddings(
+        sample_ids=sample_ids,
+        embeddings=np.eye(len(sample_ids)),
+        embedding_model_name=model_name,
+    )
+    session = db_manager.persistent_session()
+    model_id = collection_embedding_model_resolver.get_model_id_by_name(
+        session=session, collection_id=dataset.collection_id, embedding_model_name=model_name
+    )
+    collection_embedding_model_resolver.set_default(
+        session=session, collection_id=dataset.collection_id, embedding_model_id=model_id
     )
 
 

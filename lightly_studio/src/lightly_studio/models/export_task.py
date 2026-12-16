@@ -18,11 +18,13 @@ class ExportTask(BaseModel):
         export_format: The format of the export.
         output_path: The file or folder to write. The format sets which one.
         annotation_collection_id: The annotation collection to export. None exports all.
+        image_extension: The file extension of the video frame images, for example ".png".
     """
 
     export_format: ExportFormat
     output_path: Path
     annotation_collection_id: UUID | None
+    image_extension: str = ".png"
 
 
 class ExportSamplesBody(BaseModel):
@@ -34,9 +36,11 @@ class ExportSamplesBody(BaseModel):
         limit: The maximum number of samples to export. None exports all.
         export_format: The format of the export.
         annotation_collection_id: The annotation collection to export. None exports all.
+        image_extension: The file extension of the video frame images, for example ".png".
     """
 
     request: SampleQueryRequest
     limit: int | None = Field(default=None, ge=0)
     export_format: ExportFormat
     annotation_collection_id: UUID | None = None
+    image_extension: str = ".png"

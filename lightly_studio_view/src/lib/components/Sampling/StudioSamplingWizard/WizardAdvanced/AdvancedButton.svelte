@@ -9,8 +9,16 @@
         available?: number;
     }
 
-    const { collectionId, initial, draftProblem, tagList, disabled, available, onapply }: Props =
-        $props();
+    const {
+        sampleType,
+        collectionId,
+        initial,
+        draftProblem,
+        tagList,
+        disabled,
+        available,
+        onapply
+    }: Props = $props();
     const { trackEvent } = usePostHog();
     const { tags } = $derived(tagList);
     let editing = $state(false);
@@ -28,6 +36,7 @@
 <Button variant="outline" {disabled} onclick={openAdvanced}>Advanced</Button>
 {#if editing}
     <WizardAdvanced
+        {sampleType}
         {collectionId}
         {initial}
         {tagList}
