@@ -107,7 +107,7 @@ def add_images(job_input: JobInput, _report_progress: ProgressCallback) -> JsonV
         if not media_path.is_media_file(
             path=image.file_path_abs, extensions=fsspec_lister.IMAGE_EXTENSIONS
         ):
-            # The logs and the analytics get the error. A path can contain credentials.
+            # The logs and the job status get the error. A path can contain credentials.
             raise ValueError(
                 f"The file at index {index} is not an image on the server or in a cloud bucket."
             )
