@@ -7,6 +7,7 @@ import {
     nameTag,
     saveButton,
     createTagWithSamples,
+    countSamplingPreselection,
     getAllVideos,
     previewSampling,
     trackEvent,
@@ -61,16 +62,50 @@ it('counts video matches within a new selection and saves the original preview o
     );
 });
 
-it('excludes image-only strategies from presets and Advanced', async () => {
+it('uses a tagged video example to rank the filtered videos', async () => {
+    countSamplingPreselection.mockResolvedValue({
+        data: { retained: 2, outside_filter: 1, available: 43 }
+    });
+    previewSampling.mockResolvedValue({ data: ['a'] });
+    renderVideos();
+    await fireEvent.click(screen.getByRole('button', { name: /Change goal/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Find more like/ }));
+    await fireEvent.keyDown(screen.getByRole('button', { name: 'Example tag' }), { key: 'Enter' });
+    await fireEvent.pointerUp(await screen.findByRole('option', { name: 'Keepers' }));
+    await screen.findByText(/Videos with this tag/);
+    await waitFor(() => expect(preview()).toBeEnabled());
+    await fireEvent.click(preview());
+    await screen.findByText('1 video selected in the grid.');
+    expect(previewSampling.mock.lastCall![0].body).toMatchObject({
+        filter: { filter_type: 'video', ...viewParams.filter },
+        metadata_computations: [{ kind: 'similarity', query_tag_id: 'keepers' }]
+    });
+});
+
+it('allows video similarity in Advanced but excludes annotated objects', async () => {
+    countSamplingPreselection.mockRejectedValueOnce(new Error('Offline'));
     renderVideos();
     expect(screen.queryByText('Annotated objects')).toBeNull();
-    await fireEvent.click(screen.getByRole('button', { name: /Change goal/ }));
-    expect(screen.getByRole('button', { name: /Find more like/ })).toBeDisabled();
     await fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
     await fireEvent.keyDown(await screen.findByTestId('add-strategy-button'), { key: 'Enter' });
-    for (const type of ['similarity', 'subpart_diversity']) {
-        expect(await screen.findByTestId('add-strategy-' + type)).toHaveAttribute('data-disabled');
-    }
+    expect(await screen.findByTestId('add-strategy-subpart_diversity')).toHaveAttribute(
+        'data-disabled'
+    );
+    await waitFor(() =>
+        expect(screen.getByTestId('add-strategy-similarity')).not.toHaveAttribute('data-disabled')
+    );
+    await fireEvent.pointerUp(screen.getByTestId('add-strategy-similarity'));
+    await fireEvent.keyDown(screen.getByTestId('similarity-query-tag-select'), { key: 'Enter' });
+    await fireEvent.pointerUp(await screen.findByTestId('similarity-query-tag-keepers'));
+    await fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await screen.findByText('Could not load the example videos.');
+    expect(preview()).toBeDisabled();
+    countSamplingPreselection.mockResolvedValue({
+        data: { retained: 1, outside_filter: 1, available: 45 }
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByText('Choose an example tag with embeddings for at least one video.');
+    expect(preview()).toBeDisabled();
 });
 
 it('checks missing numeric values within the filtered videos', async () => {
