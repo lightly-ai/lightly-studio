@@ -122,6 +122,7 @@ beforeEach(() => {
 });
 
 async function previewTwo() {
+    publishCount({ ...props.viewParams, priority_sample_ids: ['a', 'b'] }, 4);
     previewSampling.mockResolvedValue({ data: ['a', 'b'] });
     createTagWithSamples.mockResolvedValue({ data: { tag_id: 'batch' } });
     const panel = render(StudioSamplingWizard, props);

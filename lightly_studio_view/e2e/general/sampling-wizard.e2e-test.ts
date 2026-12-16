@@ -107,7 +107,20 @@ test('saves the filtered preview across grid pages after changing the filter', a
     expect(eligible.length).toBeLessThan(cocoDataset.totalSamples);
     const originalTags = await persistedTagIds(page, collectionUrl);
 
+    const previewPage = page.waitForResponse(
+        (response) =>
+            response.url().endsWith('/images/list') &&
+            response.request().postDataJSON().priority_sample_ids?.length > 0
+    );
     const { panel, ids, samplingRequests } = await preview(page, firstIds.size + 1);
+    const reordered: { data: ImageView[]; total_count: number } = await (await previewPage).json();
+    expect(reordered.total_count).toBe(eligible.length);
+    expect(reordered.data).toHaveLength(firstIds.size);
+    expect(reordered.data.every((image) => ids.includes(image.sample_id))).toBe(true);
+    await expect(samplesPage.getSamples().first()).toHaveAttribute(
+        'data-sample-name',
+        reordered.data[0].file_name
+    );
     expect(laterOffsets).toEqual([]);
     expect(ids.every((id) => eligible.includes(id))).toBe(true);
     expect(ids.some((id) => !firstIds.has(id))).toBe(true);
