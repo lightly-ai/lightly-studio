@@ -11,6 +11,3 @@
 "src/lightly_studio/export/video_frame_dataset_export.py" = 85
 "src/lightly_studio/export_schema.py" = 0
 "src/lightly_studio/export_version.py" = 75
-"src/lightly_studio/few_shot_classifier/classifier_manager.py" = 80
-"src/lightly_studio/resolvers/sample_embedding_resolver.py" = 80
-"src/lightly_studio/resolvers/similarity_utils.py" = 85
