@@ -1,4 +1,5 @@
 import pytest
+import sqlalchemy
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
@@ -75,6 +76,88 @@ def test_get_all_by_collection_id__first_frame(db_session: Session) -> None:
     assert result.samples[0].file_name == "video1.mp4"
     assert result.samples[0].frame
     assert result.samples[0].frame.frame_number == 0
+
+
+def test_get_all_by_collection_id__first_frame_of_each_video(db_session: Session) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    collection_id = collection.collection_id
+    video_b = create_video_with_frames(
+        session=db_session,
+        collection_id=collection_id,
+        video=VideoStub(path="/b.mp4", duration_s=3.0, fps=1),  # 3 frames
+    )
+    video_a = create_video_with_frames(
+        session=db_session,
+        collection_id=collection_id,
+        video=VideoStub(path="/a.mp4", duration_s=2.0, fps=1),  # 2 frames
+    )
+    create_videos(
+        session=db_session,
+        collection_id=collection_id,
+        videos=[VideoStub(path="/no_frames.mp4")],
+    )
+
+    result = video_resolver.get_all_by_collection_id(
+        session=db_session, collection_id=collection_id, pagination=Paginated(offset=0, limit=3)
+    )
+
+    assert [
+        (video.file_name, video.frame.sample_id if video.frame else None)
+        for video in result.samples
+    ] == [
+        ("a.mp4", video_a.frame_sample_ids[0]),
+        ("b.mp4", video_b.frame_sample_ids[0]),
+        ("no_frames.mp4", None),
+    ]
+
+
+@pytest.mark.parametrize("text_embedding", [None, [1.0, 0.0]])
+def test_get_all_by_collection_id__reads_only_frames_of_page(
+    db_session: Session, mocker: MockerFixture, text_embedding: list[float] | None
+) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.VIDEO)
+    collection_id = collection.collection_id
+    embedding_model = create_embedding_model(
+        session=db_session, collection_id=collection_id, embedding_dimension=2
+    )
+    videos = [
+        create_video_with_frames(
+            session=db_session,
+            collection_id=collection_id,
+            video=VideoStub(path=path, duration_s=2.0, fps=1),
+        )
+        for path in ("/a.mp4", "/b.mp4")
+    ]
+    for video, embedding in zip(videos, ([1.0, 0.0], [0.0, 1.0])):
+        create_sample_embedding(
+            session=db_session,
+            sample_id=video.video_sample_id,
+            embedding=embedding,
+            embedding_model_id=embedding_model.embedding_model_id,
+        )
+
+    listener = mocker.Mock()
+    engine = db_session.get_bind()
+    sqlalchemy.event.listen(engine, "before_cursor_execute", listener)
+    try:
+        result = video_resolver.get_all_by_collection_id(
+            session=db_session,
+            collection_id=collection_id,
+            pagination=Paginated(offset=0, limit=1),
+            text_embedding=text_embedding,
+        )
+    finally:
+        sqlalchemy.event.remove(engine, "before_cursor_execute", listener)
+
+    assert [video.file_name for video in result.samples] == ["a.mp4"]
+    frame_query_parameters = [
+        str(call.args[3]) for call in listener.call_args_list if "video_frame" in call.args[2]
+    ]
+    assert frame_query_parameters
+    # A query that does not bind the ID of the video reads the frames of all videos.
+    assert all(
+        str(videos[0].video_sample_id) in parameters for parameters in frame_query_parameters
+    )
 
 
 def test_get_all_by_collection_id__with_pagination(
