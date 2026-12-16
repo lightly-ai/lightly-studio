@@ -423,7 +423,7 @@ def _keyset_sort_field(key: SortKey | EvaluationMetricSortKey, paged: _PagedSamp
         key.field.table == paged.sample_type.value and key.field.name in paged.sort_fields
     )
     if not is_sort_field:
-        raise QueryExprError(f"Unknown sort field: {key.field.table}.{key.field.name}")
+        raise QueryExprError(f"Unsupported sort field: {key.field.table}.{key.field.name}")
     return key.field
 
 
