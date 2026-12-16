@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import re
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -256,7 +257,11 @@ class TestClassifierManager:
             classifier_manager_module, "_get_embedding_model_by_name", return_value=None
         )
 
-        with pytest.raises(ValueError, match=r"No embedding model found for name 'test_model'"):
+        model_name = classifier.few_shot_classifier.embedding_model_name
+
+        with pytest.raises(
+            ValueError, match=re.escape(f"No embedding model found for name '{model_name}'")
+        ):
             classifier_manager.train_classifier(
                 session=db_session, classifier_id=classifier.classifier_id
             )
@@ -775,7 +780,11 @@ class TestClassifierManager:
             classifier_manager_module, "_get_embedding_model_by_name", return_value=None
         )
 
-        with pytest.raises(ValueError, match=r"No embedding model found for name 'test_model'"):
+        model_name = classifier.few_shot_classifier.embedding_model_name
+
+        with pytest.raises(
+            ValueError, match=re.escape(f"No embedding model found for name '{model_name}'")
+        ):
             classifier_manager.get_samples_for_fine_tuning(
                 session=db_session,
                 collection_id=classifier.collection_id,
@@ -1062,7 +1071,11 @@ class TestClassifierManager:
             classifier_manager_module, "_get_embedding_model_by_name", return_value=None
         )
 
-        with pytest.raises(ValueError, match=r"No embedding model found for name 'test_model'"):
+        model_name = classifier.few_shot_classifier.embedding_model_name
+
+        with pytest.raises(
+            ValueError, match=re.escape(f"No embedding model found for name '{model_name}'")
+        ):
             classifier_manager.run_classifier(
                 session=db_session,
                 classifier_id=classifier.classifier_id,
@@ -1075,8 +1088,8 @@ class TestClassifierManager:
         result = classifier_manager.get_classifier_by_id(classifier_id=classifier.classifier_id)
 
         assert result.classifier_id == classifier.classifier_id
-        assert result.classifier_name == "test_classifier"
-        assert result.class_list == ["class1"]
+        assert result.classifier_name == classifier.few_shot_classifier.name
+        assert result.class_list == classifier.few_shot_classifier.classes
 
     def test_get_classifier_by_id__not_found(self) -> None:
         classifier_manager = ClassifierManager()
@@ -1104,8 +1117,10 @@ class TestClassifierManager:
         assert loaded.classifier_id != classifier.classifier_id
         assert loaded.is_active
         assert loaded.collection_id == classifier.collection_id
-        assert loaded.few_shot_classifier.name == "test_classifier"
-        assert loaded.annotations == {"class1": []}
+        assert loaded.few_shot_classifier.name == classifier.few_shot_classifier.name
+        assert loaded.annotations == {
+            class_name: [] for class_name in classifier.few_shot_classifier.classes
+        }
         assert classifier_manager._classifiers[loaded.classifier_id] is loaded
 
     def test_save_classifier_to_buffer__classifier_not_found(self) -> None:
@@ -1133,9 +1148,13 @@ class TestClassifierManager:
             classifier_manager_module, "_get_embedding_model_by_name", return_value=None
         )
 
+        model_name = classifier.few_shot_classifier.embedding_model_name
+
         with pytest.raises(
             ValueError,
-            match=r"No matching embedding model found for the classifier's name: 'test_model'",
+            match=re.escape(
+                f"No matching embedding model found for the classifier's name: '{model_name}'"
+            ),
         ):
             classifier_manager.load_classifier_from_buffer(
                 session=db_session, buffer=buffer, collection_id=classifier.collection_id
