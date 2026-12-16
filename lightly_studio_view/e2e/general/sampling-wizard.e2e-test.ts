@@ -262,7 +262,13 @@ test('applies an advanced combination to a preview and saves its exact images', 
     await page.getByTestId('side-panel-tabs-sampling').click();
     const panel = page.getByRole('region', { name: 'Sampling wizard' });
     await panel.getByRole('spinbutton', { name: 'Number of images' }).fill('3');
-    await panel.getByRole('button', { name: 'Advanced' }).click();
+    const header = panel.locator('header');
+    const advanced = header.getByRole('button', { name: 'Advanced' });
+    await panel.getByRole('button', { name: /Change goal/ }).click();
+    await panel.getByRole('button', { name: 'Save tag' }).scrollIntoViewIfNeeded();
+    await expect(advanced).toBeInViewport({ ratio: 1 });
+    await expect(header.getByRole('button', { name: 'Close sampling wizard' })).toBeInViewport();
+    await advanced.click();
     const dialog = page.getByRole('dialog', { name: 'Advanced sampling' });
     await dialog.getByTestId('add-strategy-button').click();
     await page.getByTestId('add-strategy-typicality').click();
