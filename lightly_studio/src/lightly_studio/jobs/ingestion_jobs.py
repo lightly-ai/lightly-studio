@@ -61,6 +61,10 @@ def add_videos_from_path(job_input: JobInput, _report_progress: ProgressCallback
     """
     body = AddVideosFromPathBody.model_validate(job_input)
     _check_path(path=body.path)
+    # FFmpeg also decodes some text files, so this check keeps other files out of the media routes.
+    for extension in body.allowed_extensions or ():
+        if extension.lower() not in media_path.VIDEO_EXTENSIONS:
+            raise ValueError(f"Not a video file extension: '{extension}'")
     with db_manager.session() as session:
         LocalIngestionTransport(session=session).add_videos_from_path(
             collection_id=job_function.get_collection_id(job_input=job_input),
@@ -128,12 +132,14 @@ def add_videos(job_input: JobInput, _report_progress: ProgressCallback) -> JsonV
     Return the sample ID of each new video as a string, by its file path.
 
     Raises:
-        ValueError: If the options are not valid, or a path is not on the server or in a cloud
-            bucket.
+        ValueError: If the options are not valid, or a path is not a video file on the server or
+            in a cloud bucket.
     """
     body = AddVideosBody.model_validate(job_input)
+    # FFmpeg also decodes some text files, so this check keeps other files out of the media routes.
     for path in body.paths:
-        _check_path(path=path)
+        if not media_path.is_media_file(path=path, extensions=media_path.VIDEO_EXTENSIONS):
+            raise ValueError(f"File is not a video on the server or in a cloud bucket: {path}")
     with db_manager.session() as session:
         video_path_to_id = LocalIngestionTransport(session=session).add_videos(
             collection_id=job_function.get_collection_id(job_input=job_input),

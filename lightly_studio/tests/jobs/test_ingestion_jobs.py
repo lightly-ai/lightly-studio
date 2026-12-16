@@ -197,6 +197,24 @@ def test_add_videos_from_path__http_url() -> None:
         )
 
 
+def test_add_videos_from_path__not_a_video_extension(job_session: Session, tmp_path: Path) -> None:
+    collection_id = create_collection(
+        session=job_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    # FFmpeg decodes a `.txt` file as a video.
+    (tmp_path / "secret.txt").write_text("secret\n" * 100)
+
+    with pytest.raises(ValueError, match=r"^Not a video file extension: '\.txt'$"):
+        ingestion_jobs.add_videos_from_path(
+            job_input={
+                "collection_id": str(collection_id),
+                "path": str(tmp_path),
+                "allowed_extensions": [".MP4", ".txt"],
+            },
+            _report_progress=_no_progress,
+        )
+
+
 def test_add_mcaps_from_path(mcap_job_session: Session, tmp_path: Path) -> None:
     mcap_helpers.write_mcap(tmp_path / "recording.mcap")
     dataset = McapDataset.create(components=MCAP_COMPONENTS, name="perception")
@@ -330,9 +348,37 @@ def test_add_videos__invalid_target_fps(job_session: Session) -> None:
         )
 
 
+def test_add_videos__not_a_video(job_session: Session, tmp_path: Path) -> None:
+    collection_id = create_collection(
+        session=job_session, sample_type=SampleType.VIDEO
+    ).collection_id
+    # FFmpeg decodes a `.txt` file as a video.
+    secret_path = tmp_path / "secret.txt"
+    secret_path.write_text("secret\n" * 100)
+
+    with pytest.raises(
+        ValueError, match=r"^File is not a video on the server or in a cloud bucket: .*secret\.txt$"
+    ):
+        ingestion_jobs.add_videos(
+            job_input={
+                "collection_id": str(collection_id),
+                "paths": [str(secret_path)],
+                "embed_frames": False,
+            },
+            _report_progress=_no_progress,
+        )
+    assert (
+        video_resolver.get_all_by_collection_id(
+            session=job_session, collection_id=collection_id
+        ).samples
+        == []
+    )
+
+
 def test_add_videos__http_url() -> None:
     with pytest.raises(
-        ValueError, match=r"^Path is not on the server or in a cloud bucket: http://host/b\.mp4$"
+        ValueError,
+        match=r"^File is not a video on the server or in a cloud bucket: http://host/b\.mp4$",
     ):
         ingestion_jobs.add_videos(
             job_input={

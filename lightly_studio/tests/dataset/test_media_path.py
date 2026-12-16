@@ -18,6 +18,7 @@ from lightly_studio.dataset import media_path
         ("ftp://host/a.png", False),
         ("simplecache::http://host/a.png", False),
         ("/data::http://host/a.png", False),
+        ("s3://bucket/secret.txt?versionId=a.png", False),
     ],
 )
 def test_is_on_server_or_in_cloud(path: str, expected: bool) -> None:

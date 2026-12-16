@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from uuid import UUID, uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 from sqlmodel import Session
@@ -90,6 +91,36 @@ def test_v1_add_group_samples__missing_image(
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
     assert response.json() == {"error": "All 1 attempted input files failed (1 missing, 0 broken)."}
+
+
+@pytest.mark.parametrize(
+    ("kind", "path", "error"),
+    [
+        (
+            "image",
+            "http://host/a.png",
+            "Path is not on the server or in a cloud bucket: http://host/a.png",
+        ),
+        # FFmpeg decodes a `.txt` file as a video.
+        (
+            "video",
+            "/secret.txt",
+            "File is not a video on the server or in a cloud bucket: /secret.txt",
+        ),
+    ],
+)
+def test_v1_add_group_samples__path_not_allowed(
+    test_client: TestClient, db_session: Session, kind: str, path: str, error: str
+) -> None:
+    group_collection_id = _create_group_collection_id(session=db_session)
+
+    response = test_client.post(
+        f"/api/v1/collections/{group_collection_id}/group_samples:add",
+        json={"groups": [{"front": {"kind": kind, "sample": {"path": path}}}]},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": error}
 
 
 def test_v1_add_group_samples__forbidden(test_client: TestClient) -> None:
