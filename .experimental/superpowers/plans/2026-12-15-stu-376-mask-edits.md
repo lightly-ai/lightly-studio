@@ -39,7 +39,7 @@ Release PRs 10–12 together. Between them, the eraser and moves behave as today
 
 - Frontend only. No backend or API client change.
 - Load `frontend-guide` and `clean-code` before editing any `.ts` or `.svelte` file; `changelog` for Task 11.1; `glossary` for user-facing text; `pull-requests` before opening each PR.
-- Validation, from `lightly_studio_view/` after `nvm use`: `npx vitest run <changed test files>`, then `make static-checks`. Never run the full suite. If `svelte-check` fails in files you didn't touch, the generated API client is stale: run `make export-schema` in `lightly_studio/`, then `npm run generate-api-client`.
+- Validation, from `lightly_studio_view/` after `nvm use`: `npx vitest run <changed test files>`, then `make static-checks`. Never run the full suite. If `svelte-check` errors point to the generated client in `src/lib/api/lightly_studio_local/`, run `make export-schema` in `lightly_studio/`, then `npm run generate-api-client`; otherwise investigate the reported files.
 - ESLint caps a function's complexity at 10. Split the store into small helpers from the start.
 - Commit only when the user asks. The commit steps mark where a commit belongs.
 - New module: `lightly_studio_view/src/lib/services/maskEditStore/`, public API through its `index.ts`. Plain `.ts`, svelte/store for reactive state.
@@ -76,8 +76,10 @@ Defined in Task 2.1 (`services/maskEditStore/types.ts`) unless noted:
 ```ts
 export type PixelMask = Uint8Array; // width * height, 1 = set
 export interface EncodedMask { rle: number[]; boundingBox: BoundingBox | null }
-export type StrokeTool = 'brush' | 'eraser' | 'slic';
-export interface MaskStroke { tool: StrokeTool; mode: 'add' | 'remove'; pixels: PixelMask }
+export type MaskStroke =
+    | { tool: 'brush'; mode: 'add'; pixels: PixelMask }
+    | { tool: 'eraser'; mode: 'remove'; pixels: PixelMask }
+    | { tool: 'slic'; mode: 'add' | 'remove'; pixels: PixelMask };
 export type AnnotationOrigin =
     | { kind: 'new'; parentSampleId: string; labelName: string; annotationSource: string | null }
     | { kind: 'existing'; annotation: AnnotationView };
