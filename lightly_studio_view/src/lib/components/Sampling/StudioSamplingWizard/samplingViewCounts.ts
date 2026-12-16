@@ -1,4 +1,4 @@
-import { getImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder.svelte';
+import { getImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder';
 import { createQuery, hashKey, queryOptions, type InfiniteData } from '@tanstack/svelte-query';
 import { getSamplingViewCountKey } from '$lib/hooks/useInvalidateAnnotationGridQueries';
 import { getAllVideos, readImages, type SampleFilter } from '$lib/api/lightly_studio_local';

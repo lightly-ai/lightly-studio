@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { getImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder.svelte';
+    import { getImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder';
     import { untrack } from 'svelte';
     import { STRATEGY_LABELS } from '$lib/hooks/useStrategyBuilder';
     import AdvancedButton from './WizardAdvanced/AdvancedButton.svelte';
@@ -32,9 +32,9 @@
     const previewOrder = getImagePreviewOrder();
     $effect(() => {
         if (!previewOrder || !result || result.view.mode === 'video') return;
-        previewOrder.preview = { collectionId, ids: result.ids };
+        previewOrder.preview.set({ collectionId, ids: result.ids });
         return () => {
-            previewOrder.preview = undefined;
+            previewOrder.preview.set(undefined);
         };
     });
     const readInputs = useSamplingRequest(

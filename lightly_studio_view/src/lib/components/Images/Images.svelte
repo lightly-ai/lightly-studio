@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { getImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder.svelte';
+    import { getImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder';
     import { useDimensions } from '$lib/hooks/useDimensions/useDimensions';
     import type { DimensionBounds } from '$lib/services/loadDimensionBounds';
     import {

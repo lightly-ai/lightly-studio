@@ -1,12 +1,15 @@
 import { getContext, setContext } from 'svelte';
+import { fromStore, writable } from 'svelte/store';
 
 const key = Symbol('image preview order');
 
 export class ImagePreviewOrder {
-    preview = $state.raw<{ collectionId: string; ids: string[] }>();
+    readonly preview = writable<{ collectionId: string; ids: string[] }>();
+    private readonly active = fromStore(this.preview);
 
     idsFor(collectionId: string) {
-        return this.preview?.collectionId === collectionId ? this.preview?.ids : undefined;
+        const preview = this.active.current;
+        return preview && preview.collectionId === collectionId ? preview.ids : undefined;
     }
 }
 

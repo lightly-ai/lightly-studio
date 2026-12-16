@@ -5,7 +5,7 @@
     import {
         provideImagePreviewOrder,
         type ImagePreviewOrder
-    } from '$lib/contexts/ImagePreviewOrder.svelte';
+    } from '$lib/contexts/ImagePreviewOrder';
     let {
         client,
         onPreviewOrder,

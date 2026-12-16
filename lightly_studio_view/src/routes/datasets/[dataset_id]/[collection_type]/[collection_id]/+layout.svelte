@@ -104,7 +104,7 @@
     import { isPanelVisible } from './panelVisibility';
     import { useOnboarding } from '$lib/hooks';
     import { getLightlyEnterpriseSession } from '$lib/hooks/useAuth/getLightlyEnterpriseSession/getLightlyEnterpriseSession';
-    import { provideImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder.svelte';
+    import { provideImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder';
     const { data, children } = $props();
     provideImagePreviewOrder();
     const {
