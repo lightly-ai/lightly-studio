@@ -36,6 +36,14 @@ class SampleSequenceLinkAddRequest(SQLModel):
     """The samples to put in the sequence and the slot of each."""
 
 
+class SampleSequenceLinkView(SQLModel):
+    """One slot of a sequence and the sample in it."""
+
+    sample_id: UUID
+    seq_number: int
+    timestamp_ns: int | None
+
+
 class SampleSequenceLinkTable(SQLModel, table=True):
     """Model to define the ordered links between a Sequence and Samples One-to-Many."""
 
