@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
 from sqlmodel import Session
 
+from lightly_studio.api.dependencies import action_context
 from lightly_studio.api.dependencies.authorization import ActionBase
 from lightly_studio.api.middleware import RequestTimingMiddleware
 from lightly_studio.api.replaceable import Replaceable
@@ -68,6 +69,8 @@ from lightly_studio.dataset.env import (
 from lightly_studio.plugins.operator_registry import operator_registry
 
 SessionDep = Annotated[Session, Depends(db_manager.session)]
+# Each built-in route under `/api` gets these.
+_API_DEPENDENCIES = [Depends(action_context.set_action_context)]
 
 
 @asynccontextmanager
@@ -110,6 +113,10 @@ def create_app(
 
     Args:
         routers: Extra routers. They are served under `/api`, before the webapp catch-all.
+            They get no change log action context, because it needs a user and another service
+            can call them without one. A route that changes annotations must add
+            `Depends(set_action_context)` from `api.dependencies.action_context`. The source of
+            its changes is `ui`, unless its path starts with `/api/v1/`.
         replace: The replaceable dependencies. Each field that is not its default replaces
             the default in every route of this app. `None` keeps all defaults.
         actions: Extra action enums, for example of another deployment. `GET /api/capabilities`
@@ -192,7 +199,11 @@ def _set_replacements(app: FastAPI, replace: Replaceable) -> None:
 
 def _create_api_router(actions: Sequence[type[ActionBase]]) -> APIRouter:
     """Create a new `/api` router. A new router per call keeps apps independent."""
-    api_router = APIRouter(prefix="/api", tags=["api"])
+    api_router = APIRouter(
+        prefix="/api",
+        tags=["api"],
+        dependencies=_API_DEPENDENCIES,
+    )
     api_router.include_router(collection.collection_router)
     api_router.include_router(collection_tag.tag_router)
     api_router.include_router(export.export_router)
