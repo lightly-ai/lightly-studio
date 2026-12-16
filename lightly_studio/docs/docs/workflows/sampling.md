@@ -519,6 +519,8 @@ Click **Preview** to select videos in the grid. Enter a new **Result tag** and c
 to save those exact videos, even if you changed filters after the preview. To sample the current
 view directly, skip the preview.
 
+![Eight videos previewed from a filtered view of 50 videos](../_static/video_sampling_preview.png)
+
 To keep videos from an earlier batch, turn on **Extend an existing selection** and choose a tag.
 All its videos must match the current filters. Enter the number of additional videos, or set a
 maximum that includes the kept videos when removing near-duplicates. Saving leaves the original
