@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 from uuid import UUID
 
 import pytest
@@ -9,38 +8,25 @@ from sqlmodel import Session
 
 from lightly_studio.core.mcap.errors import TransformNotFoundError
 from lightly_studio.models.annotation.cuboid_3d import Cuboid3DCreate
-from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.dynamic_transform import DynamicTransformCreate
-from lightly_studio.models.mcap_sequence_tracks import TrackAnnotationView
-from lightly_studio.models.sequence import SampleSequenceLinkTable
 from lightly_studio.resolvers import (
     annotation_resolver,
     dynamic_transform_resolver,
-    group_resolver,
-    object_track_resolver,
 )
 from lightly_studio.services import recording_service
 from lightly_studio.services.recording_service import world_poses
 from lightly_studio.services.recording_service.extend_sequence_track import _held_in_world
-from tests.helpers_resolvers import create_annotation_label, cuboid_create
-from tests.resolvers.mcap_group_sequence_resolver import helpers
-from tests.resolvers.mcap_group_sequence_resolver.helpers import McapSequenceFixture
-
-
-@dataclass
-class _Setup:
-    fixture: McapSequenceFixture
-    track_id: UUID
-    source_id: UUID
+from tests.services.recording_service import sequence_track_helpers
+from tests.services.recording_service.sequence_track_helpers import TrackSetup
 
 
 def test_extend_sequence_track__both_directions(db_session: Session) -> None:
-    setup = _create_track(session=db_session, tick_count=8, covered=[3, 4])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=8, covered=[3, 4])
 
     created = _extend(session=db_session, setup=setup, start=1, end=6)
 
     assert created == [1, 2, 5, 6]
-    annotations = _track_annotations(session=db_session, setup=setup)
+    annotations = sequence_track_helpers.track_annotations(session=db_session, setup=setup)
     assert [(a.seq_number, a.interpolated) for a in annotations] == [
         (1, False),
         (2, True),
@@ -52,7 +38,7 @@ def test_extend_sequence_track__both_directions(db_session: Session) -> None:
 
 
 def test_extend_sequence_track__copies_boundary_cuboid(db_session: Session) -> None:
-    setup = _create_track(session=db_session, tick_count=4, covered=[1])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=4, covered=[1])
 
     _extend(session=db_session, setup=setup, start=0, end=3)
 
@@ -62,9 +48,11 @@ def test_extend_sequence_track__copies_boundary_cuboid(db_session: Session) -> N
 
 
 def test_extend_sequence_track__interpolates_up_to_the_new_edge(db_session: Session) -> None:
-    setup = _create_track(session=db_session, tick_count=4, covered=[0, 1])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=4, covered=[0, 1])
     (boundary,) = [
-        a for a in _track_annotations(session=db_session, setup=setup) if a.seq_number == 1
+        a
+        for a in sequence_track_helpers.track_annotations(session=db_session, setup=setup)
+        if a.seq_number == 1
     ]
     annotation = annotation_resolver.get_by_id(
         session=db_session, annotation_id=boundary.annotation_id
@@ -91,7 +79,7 @@ def test_extend_sequence_track__loads_transforms_of_the_new_ticks(
     db_session: Session, mocker: MockerFixture
 ) -> None:
     # Tick `n` has the timestamp 1_000 + n.
-    setup = _create_track(session=db_session, tick_count=8, covered=[3, 4])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=8, covered=[3, 4])
     load_world_poses = mocker.spy(world_poses, "load_world_poses")
 
     _extend(session=db_session, setup=setup, start=1, end=4)
@@ -104,7 +92,7 @@ def test_extend_sequence_track__loads_transforms_of_the_new_ticks(
 def test_extend_sequence_track__copy_stands_still_in_the_world(db_session: Session) -> None:
     # Tick `n` has the timestamp 1_000 + n. The "odom" frame moves by 2 m along x
     # between tick 0 and tick 1 in the "map" frame.
-    setup = _create_track(session=db_session, tick_count=2, covered=[1])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=2, covered=[1])
     dynamic_transform_resolver.create_many(
         session=db_session,
         rows=[
@@ -122,12 +110,12 @@ def test_extend_sequence_track__copy_stands_still_in_the_world(db_session: Sessi
 
 
 def test_extend_sequence_track__shrink_makes_new_edge_manual(db_session: Session) -> None:
-    setup = _create_track(session=db_session, tick_count=7, covered=[3])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=7, covered=[3])
     _extend(session=db_session, setup=setup, start=0, end=6)
 
     assert _extend(session=db_session, setup=setup, start=1, end=4) == []
 
-    annotations = _track_annotations(session=db_session, setup=setup)
+    annotations = sequence_track_helpers.track_annotations(session=db_session, setup=setup)
     assert [(a.seq_number, a.interpolated) for a in annotations] == [
         (1, False),
         (2, True),
@@ -137,13 +125,13 @@ def test_extend_sequence_track__shrink_makes_new_edge_manual(db_session: Session
 
 
 def test_extend_sequence_track__shrink_keeps_untouched_edge(db_session: Session) -> None:
-    setup = _create_track(session=db_session, tick_count=5, covered=[0])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=5, covered=[0])
     _extend(session=db_session, setup=setup, start=0, end=4)
     _set_interpolated(session=db_session, setup=setup, seq_number=0)
 
     _extend(session=db_session, setup=setup, start=0, end=2)
 
-    annotations = _track_annotations(session=db_session, setup=setup)
+    annotations = sequence_track_helpers.track_annotations(session=db_session, setup=setup)
     assert [(a.seq_number, a.interpolated) for a in annotations] == [
         (0, True),
         (1, True),
@@ -152,11 +140,11 @@ def test_extend_sequence_track__shrink_keeps_untouched_edge(db_session: Session)
 
 
 def test_extend_sequence_track__shrink_into_gap_adds_manual_edge(db_session: Session) -> None:
-    setup = _create_track(session=db_session, tick_count=5, covered=[0, 4])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=5, covered=[0, 4])
 
     assert _extend(session=db_session, setup=setup, start=2, end=4) == [2, 3]
 
-    annotations = _track_annotations(session=db_session, setup=setup)
+    annotations = sequence_track_helpers.track_annotations(session=db_session, setup=setup)
     assert [(a.seq_number, a.interpolated) for a in annotations] == [
         (2, False),
         (3, True),
@@ -165,46 +153,55 @@ def test_extend_sequence_track__shrink_into_gap_adds_manual_edge(db_session: Ses
 
 
 def test_extend_sequence_track__retry_creates_nothing(db_session: Session) -> None:
-    setup = _create_track(session=db_session, tick_count=6, covered=[2])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=6, covered=[2])
 
     assert _extend(session=db_session, setup=setup, start=2, end=5) == [3, 4, 5]
     assert _extend(session=db_session, setup=setup, start=2, end=5) == []
 
-    annotations = _track_annotations(session=db_session, setup=setup)
+    annotations = sequence_track_helpers.track_annotations(session=db_session, setup=setup)
     assert [a.seq_number for a in annotations] == [2, 3, 4, 5]
 
 
 def test_extend_sequence_track__inside_range_is_a_no_op(db_session: Session) -> None:
-    setup = _create_track(session=db_session, tick_count=6, covered=[1, 4])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=6, covered=[1, 4])
 
     # Tick 2 and 3 are a gap inside the track: only outward extension is supported.
     assert _extend(session=db_session, setup=setup, start=1, end=4) == []
-    assert [a.seq_number for a in _track_annotations(session=db_session, setup=setup)] == [1, 4]
+    assert [
+        a.seq_number
+        for a in sequence_track_helpers.track_annotations(session=db_session, setup=setup)
+    ] == [1, 4]
 
 
 def test_extend_sequence_track__rejects_unknown_ticks(db_session: Session) -> None:
-    setup = _create_track(session=db_session, tick_count=3, covered=[1])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=3, covered=[1])
 
     with pytest.raises(ValueError, match="do not exist"):
         _extend(session=db_session, setup=setup, start=0, end=9)
     with pytest.raises(ValueError, match="must not be greater"):
         _extend(session=db_session, setup=setup, start=2, end=1)
-    assert [a.seq_number for a in _track_annotations(session=db_session, setup=setup)] == [1]
+    assert [
+        a.seq_number
+        for a in sequence_track_helpers.track_annotations(session=db_session, setup=setup)
+    ] == [1]
 
 
 def test_extend_sequence_track__rejects_range_without_track_annotations(
     db_session: Session,
 ) -> None:
-    setup = _create_track(session=db_session, tick_count=4, covered=[0, 3])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=4, covered=[0, 3])
 
     with pytest.raises(ValueError, match="must retain at least one"):
         _extend(session=db_session, setup=setup, start=1, end=2)
-    assert [a.seq_number for a in _track_annotations(session=db_session, setup=setup)] == [0, 3]
+    assert [
+        a.seq_number
+        for a in sequence_track_helpers.track_annotations(session=db_session, setup=setup)
+    ] == [0, 3]
 
 
 def test_extend_sequence_track__rejects_unknown_track(db_session: Session) -> None:
-    setup = _create_track(session=db_session, tick_count=3, covered=[1])
-    other = _create_track(session=db_session, tick_count=3, covered=[1])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=3, covered=[1])
+    other = sequence_track_helpers.create_track(session=db_session, tick_count=3, covered=[1])
 
     with pytest.raises(ValueError, match="no annotations from this source"):
         recording_service.extend_sequence_track(
@@ -219,7 +216,7 @@ def test_extend_sequence_track__rejects_unknown_track(db_session: Session) -> No
 
 
 def test_extend_sequence_track__unknown_sequence(db_session: Session) -> None:
-    setup = _create_track(session=db_session, tick_count=3, covered=[1])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=3, covered=[1])
 
     result = recording_service.extend_sequence_track(
         session=db_session,
@@ -272,7 +269,7 @@ def _odom_in_map(recording_id: UUID, timestamp_ns: int, tx: float) -> DynamicTra
     )
 
 
-def _extend(session: Session, setup: _Setup, start: int, end: int) -> list[int] | None:
+def _extend(session: Session, setup: TrackSetup, start: int, end: int) -> list[int] | None:
     return recording_service.extend_sequence_track(
         session=session,
         dataset_id=setup.fixture.sequence_collection.dataset_id,
@@ -284,9 +281,11 @@ def _extend(session: Session, setup: _Setup, start: int, end: int) -> list[int] 
     )
 
 
-def _set_interpolated(session: Session, setup: _Setup, seq_number: int) -> None:
+def _set_interpolated(session: Session, setup: TrackSetup, seq_number: int) -> None:
     (item,) = [
-        a for a in _track_annotations(session=session, setup=setup) if a.seq_number == seq_number
+        a
+        for a in sequence_track_helpers.track_annotations(session=session, setup=setup)
+        if a.seq_number == seq_number
     ]
     annotation = annotation_resolver.get_by_id(session=session, annotation_id=item.annotation_id)
     assert annotation is not None
@@ -300,20 +299,9 @@ def _set_interpolated(session: Session, setup: _Setup, seq_number: int) -> None:
     )
 
 
-def _track_annotations(session: Session, setup: _Setup) -> list[TrackAnnotationView]:
-    result = recording_service.get_sequence_tracks(
-        session=session,
-        dataset_id=setup.fixture.sequence_collection.dataset_id,
-        sequence_id=setup.fixture.sample_id,
-    )
-    assert result is not None
-    (track,) = [t for t in result.tracks if t.object_track_id == setup.track_id]
-    return track.annotations
-
-
-def _cuboids_by_seq_number(session: Session, setup: _Setup) -> dict[int, tuple[float, ...]]:
+def _cuboids_by_seq_number(session: Session, setup: TrackSetup) -> dict[int, tuple[float, ...]]:
     cuboids: dict[int, tuple[float, ...]] = {}
-    for item in _track_annotations(session=session, setup=setup):
+    for item in sequence_track_helpers.track_annotations(session=session, setup=setup):
         annotation = annotation_resolver.get_by_id(
             session=session, annotation_id=item.annotation_id
         )
@@ -330,60 +318,3 @@ def _cuboids_by_seq_number(session: Session, setup: _Setup) -> dict[int, tuple[f
             details.sz,
         )
     return cuboids
-
-
-def _create_track(session: Session, tick_count: int, covered: list[int]) -> _Setup:
-    """Creates a sequence whose track holds a drawn cuboid on each `covered` tick."""
-    fixture = helpers.create_mcap_sequence(session=session)
-    group_ids = group_resolver.create_many(
-        session=session,
-        collection_id=fixture.group_collection.collection_id,
-        groups=[set() for _ in range(tick_count)],
-    )
-    for seq_number, group_id in enumerate(group_ids):
-        session.add(
-            SampleSequenceLinkTable(
-                sample_id=group_id,
-                sequence_sample_id=fixture.sample_id,
-                seq_number=seq_number,
-                timestamp_ns=1_000 + seq_number,
-            )
-        )
-    label = create_annotation_label(
-        session=session,
-        root_collection_id=fixture.group_collection.collection_id,
-        label_name="truck",
-    )
-    track_id = object_track_resolver.create_many(
-        session=session,
-        tracks=[
-            ObjectTrackCreate(
-                object_track_number=1, dataset_id=fixture.sequence_collection.dataset_id
-            )
-        ],
-    )[0]
-    annotation_resolver.create_many(
-        session=session,
-        parent_collection_id=fixture.group_collection.collection_id,
-        annotations=[
-            cuboid_create(
-                parent_sample_id=group_ids[seq_number],
-                annotation_label_id=label.annotation_label_id,
-                object_track_id=track_id,
-            )
-            for seq_number in covered
-        ],
-        collection_name="ground_truth",
-    )
-    session.commit()
-    tracks = recording_service.get_sequence_tracks(
-        session=session,
-        dataset_id=fixture.sequence_collection.dataset_id,
-        sequence_id=fixture.sample_id,
-    )
-    assert tracks is not None
-    return _Setup(
-        fixture=fixture,
-        track_id=track_id,
-        source_id=tracks.tracks[-1].annotation_source_id,
-    )

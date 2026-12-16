@@ -9,11 +9,11 @@ from sqlmodel import Session
 
 from lightly_studio.api.routes.api.status import HTTP_STATUS_NOT_FOUND, HTTP_STATUS_OK
 from lightly_studio.services import recording_service
-from tests.services.recording_service import test_extend_sequence_track as extend_track_tests
+from tests.services.recording_service import sequence_track_helpers
 
 
 def test_delete_sequence_track(test_client: TestClient, db_session: Session) -> None:
-    setup = extend_track_tests._create_track(session=db_session, tick_count=3, covered=[0, 1])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=3, covered=[0, 1])
 
     response = test_client.delete(
         f"/datasets/{setup.fixture.sequence_collection.dataset_id}/mcap-sequences/"
@@ -33,7 +33,7 @@ def test_delete_sequence_track(test_client: TestClient, db_session: Session) -> 
 
 
 def test_delete_sequence_track__wrong_dataset(test_client: TestClient, db_session: Session) -> None:
-    setup = extend_track_tests._create_track(session=db_session, tick_count=3, covered=[0, 1])
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=3, covered=[0, 1])
 
     response = test_client.delete(
         f"/datasets/{uuid.uuid4()}/mcap-sequences/"
@@ -42,4 +42,4 @@ def test_delete_sequence_track__wrong_dataset(test_client: TestClient, db_sessio
     )
 
     assert response.status_code == HTTP_STATUS_NOT_FOUND
-    assert len(extend_track_tests._track_annotations(session=db_session, setup=setup)) == 2
+    assert len(sequence_track_helpers.track_annotations(session=db_session, setup=setup)) == 2
