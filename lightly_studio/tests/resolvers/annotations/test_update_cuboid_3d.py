@@ -1,6 +1,6 @@
 """Tests for updating the cuboid_3d geometry of an annotation."""
 
-from uuid import uuid4
+import uuid
 
 import pytest
 from sqlmodel import Session
@@ -10,7 +10,7 @@ from lightly_studio.resolvers import annotation_resolver
 
 
 def test_update_cuboid_3d__annotation_not_found(db_session: Session) -> None:
-    annotation_id = uuid4()
+    annotation_id = uuid.uuid4()
 
     with pytest.raises(ValueError, match=f"Annotation with ID {annotation_id} not found."):
         annotation_resolver.update_cuboid_3d(

@@ -1,4 +1,4 @@
-from uuid import uuid4
+import uuid
 
 import pytest
 from pytest_mock import MockerFixture
@@ -91,7 +91,7 @@ def test_update_polygons__not_a_polygon(db_session: Session) -> None:
 
 
 def test_update_polygons__annotation_not_found(db_session: Session) -> None:
-    annotation_id = uuid4()
+    annotation_id = uuid.uuid4()
 
     with pytest.raises(ValueError, match=f"Annotation with ID {annotation_id} not found."):
         annotation_resolver.update_polygons(
@@ -121,7 +121,7 @@ def test_update_polygons__commit_failure_keeps_old(
         annotation_resolver.update_polygons(
             session=db_session,
             annotation_id=annotation.sample_id,
-            polygons=[[(5, 5), (9, 5), (9, 7)]],
+            polygons=[[(5, 5), (9, 5), (9, 8)]],
         )
     mocker.stop(commit_mock)
 
@@ -130,3 +130,4 @@ def test_update_polygons__commit_failure_keeps_old(
     assert stored.polygon_details is not None
     assert stored.polygon_details.polygons == [[[0, 0], [2, 0], [2, 2]]]
     assert (stored.polygon_details.x, stored.polygon_details.y) == (0, 0)
+    assert (stored.polygon_details.width, stored.polygon_details.height) == (2, 2)

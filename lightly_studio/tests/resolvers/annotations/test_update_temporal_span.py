@@ -1,6 +1,6 @@
 """Tests for updating the temporal span of an annotation."""
 
-from uuid import uuid4
+import uuid
 
 import pytest
 from pytest_mock import MockerFixture
@@ -59,7 +59,7 @@ def test_update_temporal_span__rejects_negative_start(
 
 
 def test_update_temporal_span__annotation_not_found(db_session: Session) -> None:
-    annotation_id = uuid4()
+    annotation_id = uuid.uuid4()
 
     with pytest.raises(ValueError, match=f"Annotation with ID {annotation_id} not found."):
         annotation_resolver.update_temporal_span(
@@ -111,11 +111,6 @@ def test_update_temporal_span__commit_failure_keeps_old(
     db_session: Session, video_event: AnnotationBaseTable, mocker: MockerFixture
 ) -> None:
     annotation_id = video_event.sample_id
-    assert video_event.temporal_span_details is not None
-    old_span = (
-        video_event.temporal_span_details.start_time_s,
-        video_event.temporal_span_details.end_time_s,
-    )
     commit_mock = mocker.patch.object(
         db_session, "commit", side_effect=RuntimeError("Commit failed.")
     )
@@ -132,8 +127,6 @@ def test_update_temporal_span__commit_failure_keeps_old(
     stored = annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_id)
     assert stored is not None
     assert stored.temporal_span_details is not None
-    stored_span = (
-        stored.temporal_span_details.start_time_s,
-        stored.temporal_span_details.end_time_s,
-    )
-    assert stored_span == old_span
+    # The video_event fixture creates the span (1.5, 4.0).
+    assert stored.temporal_span_details.start_time_s == 1.5
+    assert stored.temporal_span_details.end_time_s == 4.0
