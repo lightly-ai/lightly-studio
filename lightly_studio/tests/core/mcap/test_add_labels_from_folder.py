@@ -8,7 +8,7 @@ from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.core.file_outcome_report import MissingInputFileError
-from lightly_studio.core.mcap import add_mcaps, annotation_mcap
+from lightly_studio.core.mcap import add_mcaps, annotation_mcap, matching
 from lightly_studio.core.mcap.folder_labels import (
     _IndexedSequence,
     annotation_mcap_uris,
@@ -16,7 +16,6 @@ from lightly_studio.core.mcap.folder_labels import (
     recording_index,
 )
 from lightly_studio.core.mcap.mcap_dataset import McapDataset
-from lightly_studio.database import db_manager
 from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable, AnnotationType
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.recording import RecordingFormat
@@ -24,6 +23,7 @@ from lightly_studio.resolvers import (
     annotation_resolver,
     mcap_group_sequence_resolver,
     recording_resolver,
+    sequence_resolver,
 )
 from tests.core.mcap import helpers
 from tests.core.mcap.test_add_mcaps import COMPONENTS, MAX_PAIRING_DIFF_NS, POINT_CLOUD_COMPONENT
@@ -39,21 +39,22 @@ def test_annotation_mcap_uris(tmp_path: Path) -> None:
     assert [Path(uri).name for uri in found] == ["a_labeled.mcap"]
 
 
-def test_recording_index(db_session: Session) -> None:
-    collection = create_collection(session=db_session, sample_type=SampleType.SEQUENCE)
+@pytest.mark.usefixtures("both_transports")
+def test_recording_index(persistent_session: Session) -> None:
+    collection = create_collection(session=persistent_session, sample_type=SampleType.SEQUENCE)
     recording_id = recording_resolver.create(
-        session=db_session,
+        session=persistent_session,
         dataset_id=collection.dataset_id,
         uri="C:\\bags\\drive.mcap",
         format_=RecordingFormat.MCAP,
     )
     sample_id = mcap_group_sequence_resolver.create(
-        session=db_session,
+        session=persistent_session,
         collection_id=collection.collection_id,
         recording_id=recording_id,
     )
 
-    by_uri, by_file_name = recording_index(session=db_session, dataset_id=collection.dataset_id)
+    by_uri, by_file_name = recording_index(dataset_id=collection.dataset_id)
 
     sequence = _IndexedSequence(sample_id=sample_id, recording_id=recording_id)
     assert by_uri == {"C:/bags/drive.mcap": sequence}
@@ -111,39 +112,42 @@ def test_match_sequence__missing() -> None:
         )
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_add_labels_from_folder__skips_a_second_call(
-    patch_collection: None,  # noqa: ARG001
+    persistent_session: Session,
     tmp_path: Path,
 ) -> None:
-    dataset, group_ids = _index(tmp_path)
+    dataset, group_ids = _index(session=persistent_session, tmp_path=tmp_path)
     _write_labels(tmp_path / "recording.mcap")
     dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
     dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
-    assert len(_cuboids(group_ids)) == 1
+    assert len(_cuboids(session=persistent_session, parent_sample_ids=group_ids)) == 1
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_add_labels_from_folder__overwrite(
-    patch_collection: None,  # noqa: ARG001
+    persistent_session: Session,
     tmp_path: Path,
 ) -> None:
-    dataset, group_ids = _index(tmp_path)
+    dataset, group_ids = _index(session=persistent_session, tmp_path=tmp_path)
     _write_labels(tmp_path / "recording.mcap", px=1.0)
     dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
     _write_labels(tmp_path / "recording.mcap", px=5.0)
 
     dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update", overwrite=True)
 
-    cuboids = _cuboids(group_ids)
+    cuboids = _cuboids(session=persistent_session, parent_sample_ids=group_ids)
     assert len(cuboids) == 1
     assert cuboids[0].cuboid_3d_details is not None
     assert cuboids[0].cuboid_3d_details.px == pytest.approx(5.0)
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_add_labels_from_folder__overwrite_keeps_other_annotation_sources(
-    patch_collection: None,  # noqa: ARG001
+    persistent_session: Session,
     tmp_path: Path,
 ) -> None:
-    dataset, group_ids = _index(tmp_path)
+    dataset, group_ids = _index(session=persistent_session, tmp_path=tmp_path)
     _write_labels(tmp_path / "recording.mcap", px=1.0)
     dataset.add_labels_from_folder(
         path=tmp_path, topic="/scene_update", annotation_source="predictions"
@@ -154,25 +158,25 @@ def test_add_labels_from_folder__overwrite_keeps_other_annotation_sources(
 
     positions = sorted(
         cuboid.cuboid_3d_details.px
-        for cuboid in _cuboids(group_ids)
+        for cuboid in _cuboids(session=persistent_session, parent_sample_ids=group_ids)
         if cuboid.cuboid_3d_details is not None
     )
     assert positions == [pytest.approx(1.0), pytest.approx(5.0)]
 
 
 def test_add_labels_from_folder__logs_unknown_topic(
-    patch_collection: None,  # noqa: ARG001
+    persistent_session: Session,
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    dataset, group_ids = _index(tmp_path)
+    dataset, group_ids = _index(session=persistent_session, tmp_path=tmp_path)
     _write_labels(tmp_path / "recording.mcap")
 
     dataset.add_labels_from_folder(path=tmp_path, topic="/wrong_topic")
 
     assert "Topic '/wrong_topic' is not in annotation MCAP" in caplog.text
     assert "SceneUpdate topics in the file: /scene_update" in caplog.text
-    assert _cuboids(group_ids) == []
+    assert _cuboids(session=persistent_session, parent_sample_ids=group_ids) == []
 
 
 def test_add_labels_from_folder__warns_when_dataset_has_no_recordings(
@@ -188,11 +192,11 @@ def test_add_labels_from_folder__warns_when_dataset_has_no_recordings(
 
 
 def test_add_labels_from_folder__warns_without_annotation_files(
-    patch_collection: None,  # noqa: ARG001
+    persistent_session: Session,
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    dataset, _ = _index(tmp_path)
+    dataset, _ = _index(session=persistent_session, tmp_path=tmp_path)
 
     dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
 
@@ -200,11 +204,11 @@ def test_add_labels_from_folder__warns_without_annotation_files(
 
 
 def test_add_labels_from_folder__logs_file_that_is_not_an_mcap(
-    patch_collection: None,  # noqa: ARG001
+    persistent_session: Session,
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    dataset, _ = _index(tmp_path)
+    dataset, _ = _index(session=persistent_session, tmp_path=tmp_path)
     (tmp_path / "recording_labeled.mcap").write_text("not an mcap")
 
     dataset.add_labels_from_folder(path=tmp_path, topic="/scene_update")
@@ -213,12 +217,12 @@ def test_add_labels_from_folder__logs_file_that_is_not_an_mcap(
 
 
 def test_add_labels_from_folder__logs_missing_annotation_file(
-    patch_collection: None,  # noqa: ARG001
+    persistent_session: Session,
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
     mocker: MockerFixture,
 ) -> None:
-    dataset, _ = _index(tmp_path)
+    dataset, _ = _index(session=persistent_session, tmp_path=tmp_path)
     missing = annotation_mcap.annotation_mcap_uri(recording_uri=str(tmp_path / "recording.mcap"))
     mocker.patch(
         "lightly_studio.core.mcap.folder_labels.annotation_mcap_uris",
@@ -230,25 +234,27 @@ def test_add_labels_from_folder__logs_missing_annotation_file(
     assert f"Cannot add annotations from '{missing}': the file does not exist." in caplog.text
 
 
-def _index(tmp_path: Path) -> tuple[McapDataset, list[UUID]]:
+def _index(session: Session, tmp_path: Path) -> tuple[McapDataset, list[UUID]]:
     path = helpers.write_mcap(tmp_path / "recording.mcap")
     dataset = McapDataset.create(components=COMPONENTS, name="perception")
-    add_mcaps.index_recording(
-        session=db_manager.persistent_session(),
+    sequence_sample_id = add_mcaps.index_recording(
+        session=session,
         collection_id=dataset.collection_id,
         mcap_path=str(path),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
     )
-    sequence = dataset.get_sequences()[0]
-    return dataset, [entry.sample_id for entry in sequence.get_samples()]
+    links = sequence_resolver.get_sample_links(
+        session=session, sequence_sample_id=sequence_sample_id
+    )
+    return dataset, [link.sample_id for link in links]
 
 
-def _cuboids(parent_sample_ids: list[UUID]) -> list[AnnotationBaseTable]:
+def _cuboids(session: Session, parent_sample_ids: list[UUID]) -> list[AnnotationBaseTable]:
     return list(
         annotation_resolver.get_all_by_parent_sample_ids(
-            session=db_manager.persistent_session(),
+            session=session,
             parent_sample_ids=parent_sample_ids,
             annotation_types=[AnnotationType.CUBOID_3D],
         )

@@ -27,12 +27,14 @@ def test_get_settings_creates_default_settings(
     assert settings.show_bounding_boxes_for_segmentation is True
     assert settings.enforce_coloring_by_class is False
     assert settings.key_toolbar_slic == "a"
+    assert settings.key_toolbar_polygon == "p"
     assert settings.key_toolbar_brush == "r"
     assert settings.key_toolbar_eraser == "x"
     assert settings.key_previous_camera == "["
     assert settings.key_next_camera == "]"
     assert settings.key_point_cloud_select == "q"
     assert settings.key_point_cloud_create_cuboid == "c"
+    assert settings.key_point_cloud_spray_cuboid == "b"
 
 
 def test_set_settings_updates_grid_view_rendering(
@@ -62,12 +64,14 @@ def test_set_settings_updates_grid_view_rendering(
         key_toolbar_bounding_box="m",
         key_toolbar_segmentation_mask="b",
         key_toolbar_slic="f",
+        key_toolbar_polygon="o",
         key_toolbar_brush="r",
         key_toolbar_eraser="x",
         key_previous_camera="[",
         key_next_camera="]",
         key_point_cloud_select="q",
         key_point_cloud_create_cuboid="c",
+        key_point_cloud_spray_cuboid="b",
     )
 
     updated_settings = settings_resolver.set_settings(session=db_session, settings=input_settings)
@@ -89,6 +93,7 @@ def test_set_settings_updates_grid_view_rendering(
     assert updated_settings.key_toolbar_bounding_box == "m"
     assert updated_settings.key_toolbar_segmentation_mask == "b"
     assert updated_settings.key_toolbar_slic == "f"
+    assert updated_settings.key_toolbar_polygon == "o"
     assert updated_settings.key_toolbar_brush == "r"
     assert updated_settings.key_toolbar_eraser == "x"
 
@@ -103,6 +108,7 @@ def test_set_settings_updates_grid_view_rendering(
     assert settings.show_bounding_boxes_for_segmentation is False
     assert settings.enforce_coloring_by_class is True
     assert settings.key_toolbar_slic == "f"
+    assert settings.key_toolbar_polygon == "o"
     assert settings.key_toolbar_brush == "r"
     assert settings.key_toolbar_eraser == "x"
 
@@ -134,10 +140,15 @@ def test_set_settings_updates_point_cloud_tool_shortcuts(
     settings_resolver.set_settings(
         session=db_session,
         settings=current_settings.model_copy(
-            update={"key_point_cloud_select": "z", "key_point_cloud_create_cuboid": "n"}
+            update={
+                "key_point_cloud_select": "z",
+                "key_point_cloud_create_cuboid": "n",
+                "key_point_cloud_spray_cuboid": "y",
+            }
         ),
     )
 
     settings = settings_resolver.get_settings(session=db_session)
     assert settings.key_point_cloud_select == "z"
     assert settings.key_point_cloud_create_cuboid == "n"
+    assert settings.key_point_cloud_spray_cuboid == "y"

@@ -39,6 +39,11 @@ describe('getAnnotationsFilter', () => {
         expect(result).toBeUndefined();
     });
 
+    it('returns undefined when both are null', () => {
+        const result = getAnnotationsFilter({ annotation_label_ids: null, collection_ids: null });
+        expect(result).toBeUndefined();
+    });
+
     it('returns undefined when both are absent', () => {
         const result = getAnnotationsFilter({});
         expect(result).toBeUndefined();

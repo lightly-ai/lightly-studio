@@ -8,7 +8,8 @@ import type { useWorkflowFileContext } from '$lib/contexts/WorkflowFile.svelte';
 
 const mocks = vi.hoisted(() => ({
     setIsEditingMode: vi.fn(),
-    executeReversibleAction: vi.fn(),
+    undo: vi.fn(),
+    redo: vi.fn(),
     openOperatorsDialog: vi.fn(),
     openSettingsDialog: vi.fn(),
     trackEvent: vi.fn(),
@@ -20,13 +21,16 @@ const mocks = vi.hoisted(() => ({
 
 const isEditingMode = writable(false);
 const reversibleActions = writable<ReversibleAction[]>([]);
+const redoableActions = writable<ReversibleAction[]>([]);
 
 vi.mock('$lib/hooks/useGlobalStorage', () => ({
     useGlobalStorage: () => ({
         isEditingMode,
         setIsEditingMode: mocks.setIsEditingMode,
         reversibleActions,
-        executeReversibleAction: mocks.executeReversibleAction
+        redoableActions,
+        undo: mocks.undo,
+        redo: mocks.redo
     })
 }));
 vi.mock('$lib/hooks/useOperatorsDialog/useOperatorsDialog', () => ({
@@ -48,6 +52,15 @@ vi.mock('$lib/contexts/WorkflowFile.svelte', () => ({
     useWorkflowFileContext: () => mocks.workflow
 }));
 
+const createAction = (id: string, description: string): ReversibleAction => ({
+    id,
+    description,
+    execute: vi.fn(),
+    redo: vi.fn(),
+    timestamp: new Date(),
+    groupId: 'group-1'
+});
+
 describe('BreadcrumbHeaderActions', () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -55,6 +68,7 @@ describe('BreadcrumbHeaderActions', () => {
         mocks.workflow = undefined;
         isEditingMode.set(false);
         reversibleActions.set([]);
+        redoableActions.set([]);
     });
 
     it('turns edit mode on and tracks the event when Edit is clicked', async () => {
@@ -101,7 +115,7 @@ describe('BreadcrumbHeaderActions', () => {
 
         await fireEvent.click(screen.getByTestId('breadcrumb-undo-button'));
 
-        expect(mocks.executeReversibleAction).toHaveBeenCalledWith('action-2');
+        expect(mocks.undo).toHaveBeenCalledOnce();
         expect(mocks.trackEvent).toHaveBeenCalledWith('edit_undo', {
             collection_id: 'collection-1',
             triggered_by: 'click'
@@ -113,6 +127,31 @@ describe('BreadcrumbHeaderActions', () => {
         render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
 
         expect(screen.getByTestId('breadcrumb-undo-button')).toBeDisabled();
+    });
+
+    it('disables Undo while an undo runs', async () => {
+        isEditingMode.set(true);
+        reversibleActions.set([
+            {
+                id: 'action-1',
+                description: 'Delete annotation',
+                execute: vi.fn(),
+                timestamp: new Date(),
+                groupId: 'group-1'
+            }
+        ]);
+        let finishUndo = () => {};
+        mocks.undo.mockReturnValueOnce(new Promise<void>((resolve) => (finishUndo = resolve)));
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
+        const undoButton = screen.getByTestId('breadcrumb-undo-button');
+
+        await fireEvent.click(undoButton);
+        try {
+            expect(undoButton).toBeDisabled();
+        } finally {
+            finishUndo();
+        }
+        await vi.waitFor(() => expect(undoButton).not.toBeDisabled());
     });
 
     it('toggles edit mode when the edit shortcut is pressed', async () => {
@@ -141,7 +180,8 @@ describe('BreadcrumbHeaderActions', () => {
 
         await fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
 
-        expect(mocks.executeReversibleAction).toHaveBeenCalledWith('action-1');
+        expect(mocks.undo).toHaveBeenCalledOnce();
+        expect(mocks.redo).not.toHaveBeenCalled();
     });
 
     it('runs undo when Cmd+Z is pressed', async () => {
@@ -158,7 +198,7 @@ describe('BreadcrumbHeaderActions', () => {
 
         await fireEvent.keyDown(window, { key: 'Z', metaKey: true });
 
-        expect(mocks.executeReversibleAction).toHaveBeenCalledWith('action-1');
+        expect(mocks.undo).toHaveBeenCalledOnce();
     });
 
     it('ignores shortcuts typed in an input element', async () => {
@@ -179,7 +219,7 @@ describe('BreadcrumbHeaderActions', () => {
         await fireEvent.keyDown(input, { key: 'z', ctrlKey: true });
 
         expect(mocks.setIsEditingMode).not.toHaveBeenCalled();
-        expect(mocks.executeReversibleAction).not.toHaveBeenCalled();
+        expect(mocks.undo).not.toHaveBeenCalled();
         input.remove();
     });
 
@@ -202,7 +242,79 @@ describe('BreadcrumbHeaderActions', () => {
         expect(screen.queryByTestId('breadcrumb-edit-button')).not.toBeInTheDocument();
         expect(screen.queryByTestId('breadcrumb-undo-button')).not.toBeInTheDocument();
         expect(mocks.setIsEditingMode).not.toHaveBeenCalled();
-        expect(mocks.executeReversibleAction).not.toHaveBeenCalled();
+        expect(mocks.undo).not.toHaveBeenCalled();
+    });
+
+    it('runs the latest undone action when Redo is clicked', async () => {
+        isEditingMode.set(true);
+        redoableActions.set([createAction('action-1', 'Delete annotation')]);
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
+
+        await fireEvent.click(screen.getByTestId('breadcrumb-redo-button'));
+
+        expect(mocks.redo).toHaveBeenCalledOnce();
+        expect(mocks.trackEvent).toHaveBeenCalledWith('edit_redo', {
+            collection_id: 'collection-1',
+            triggered_by: 'click'
+        });
+    });
+
+    it('disables Redo when there is no undone action', () => {
+        isEditingMode.set(true);
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
+
+        expect(screen.getByTestId('breadcrumb-redo-button')).toBeDisabled();
+    });
+
+    it('disables Undo and Redo while an undo runs', async () => {
+        isEditingMode.set(true);
+        let finishUndo!: () => void;
+        mocks.undo.mockReturnValue(new Promise<void>((resolve) => (finishUndo = resolve)));
+        reversibleActions.set([createAction('action-1', 'Add annotation')]);
+        redoableActions.set([createAction('action-2', 'Delete annotation')]);
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
+
+        await fireEvent.click(screen.getByTestId('breadcrumb-undo-button'));
+
+        expect(screen.getByTestId('breadcrumb-undo-button')).toBeDisabled();
+        expect(screen.getByTestId('breadcrumb-redo-button')).toBeDisabled();
+        finishUndo();
+        await vi.waitFor(() =>
+            expect(screen.getByTestId('breadcrumb-redo-button')).not.toBeDisabled()
+        );
+    });
+
+    it('runs redo once when Ctrl+Shift+Z is pressed', async () => {
+        isEditingMode.set(true);
+        redoableActions.set([createAction('action-1', 'Delete annotation')]);
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
+
+        await fireEvent.keyDown(window, { key: 'Z', ctrlKey: true, shiftKey: true });
+
+        expect(mocks.redo).toHaveBeenCalledOnce();
+        expect(mocks.undo).not.toHaveBeenCalled();
+    });
+
+    it('runs redo when Ctrl+Y is pressed but not when Cmd+Y is pressed', async () => {
+        isEditingMode.set(true);
+        redoableActions.set([createAction('action-1', 'Delete annotation')]);
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
+
+        await fireEvent.keyDown(window, { key: 'y', metaKey: true });
+        expect(mocks.redo).not.toHaveBeenCalled();
+
+        await fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+        expect(mocks.redo).toHaveBeenCalledOnce();
+    });
+
+    it('ignores the redo shortcuts when edit mode is off', async () => {
+        redoableActions.set([createAction('action-1', 'Delete annotation')]);
+        render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
+
+        await fireEvent.keyDown(window, { key: 'Z', ctrlKey: true, shiftKey: true });
+        await fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+
+        expect(mocks.redo).not.toHaveBeenCalled();
     });
 
     it('opens the Plugins dialog when Plugins is clicked', async () => {

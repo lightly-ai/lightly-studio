@@ -2,9 +2,7 @@
     import { untrack } from 'svelte';
     import { type AnnotationWithPayloadView } from '$lib/api/lightly_studio_local';
     import { useSettings } from '$lib/hooks';
-    import SampleClassificationPills from '$lib/components/SampleClassificationPills/SampleClassificationPills.svelte';
     import SampleValueBadge from '$lib/components/SampleValueBadge/SampleValueBadge.svelte';
-    import { hasValueBadge } from '$lib/components/SampleValueBadge/SampleValueBadge.helpers';
     import { getThumbnailUrl, getSampleDimensions } from './getThumbnailData';
     import type { CropWindow } from '../AnnotationItem/renderCropObjectUrl';
 
@@ -75,10 +73,5 @@
     aria-selected={selected}
     style="width: {containerWidth}px; height: {containerHeight}px; background-image: url('{thumbnailUrl}'); background-size: cover; background-position: center;"
 >
-    <SampleClassificationPills
-        sample={{ annotations: [annotation.annotation] }}
-        hasRightOverlay={hasValueBadge(orderValue)}
-        showAllSources
-    />
     <SampleValueBadge {orderValue} />
 </div>

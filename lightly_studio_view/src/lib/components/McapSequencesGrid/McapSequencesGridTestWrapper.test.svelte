@@ -3,6 +3,7 @@
     import McapSequencesGrid from './McapSequencesGrid.svelte';
 
     let {
+        collectionId,
         sequences,
         isLoading,
         isEmpty,
@@ -10,11 +11,13 @@
         hasNextPage,
         isFetchingNextPage,
         onLoadMore,
+        onSequenceSelect,
         onSequenceOpen
     }: ComponentProps<typeof McapSequencesGrid> = $props();
 </script>
 
 <McapSequencesGrid
+    {collectionId}
     {sequences}
     {isLoading}
     {isEmpty}
@@ -22,5 +25,6 @@
     {hasNextPage}
     {isFetchingNextPage}
     {onLoadMore}
+    {onSequenceSelect}
     {onSequenceOpen}
 />

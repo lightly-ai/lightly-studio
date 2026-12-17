@@ -1,16 +1,16 @@
-"""The address policy of ``RemoteEmbedder``.
+"""The address policy of ``RemoteEmbedder`` and ``RemoteLabelingModelRunner``.
 
 LightlyStudio opens a connection to an address that a user gives it. Without a check, that
 address can name the loopback interface of our own host, a machine inside our own network,
 or the metadata endpoint of the cloud that runs us. The two functions here are the control
 against that reach.
 
-``LIGHTLY_STUDIO_REMOTE_EMBEDDER_ALLOW_PRIVATE_URLS`` chooses the mode. It is ``True`` by
-default, because a self-hosted LightlyStudio and its model usually share a box or a
-private network, and such an address is then the normal one. A hosted deployment, where
-the address arrives from a user, sets it to ``False``.
+``LIGHTLY_STUDIO_REMOTE_EMBEDDER_ALLOW_PRIVATE_URLS`` chooses the mode for both kinds of
+server. It is ``True`` by default, because a self-hosted LightlyStudio and its model
+usually share a box or a private network, and such an address is then the normal one. A
+hosted deployment, where the address arrives from a user, sets it to ``False``.
 
-The strict mode requires https for the reach, not for the privacy of the batches. The
+The strict mode requires https for the reach, not for the privacy of the requests. The
 addresses of a host are read once, and httpx reads them again when it connects. Over plain
 HTTP a name can answer with a public address for the check and with an address of this
 network for the connection. Over TLS that second address has to hold a certificate for the
@@ -38,8 +38,8 @@ _HTTPS_SCHEME = "https"
 _LOOPBACK_HOST_NAME = "localhost"
 
 
-def check_url(url: str, api_key: str | None) -> None:
-    """Check the address of an embedding server against the policy.
+def check_url(url: str, api_key: str | None, server_kind: str) -> None:
+    """Check the address of a model server against the policy.
 
     The strict mode refuses an address that reaches this host or this network. The
     permissive mode allows it and only warns about a plain HTTP address that other hosts
@@ -49,6 +49,8 @@ def check_url(url: str, api_key: str | None) -> None:
         url: The address of the server, the one that requests really go to.
         api_key: The token that the client sends, or ``None`` for a server that wants
             none. Only the warning reads it.
+        server_kind: The kind of server that the messages name, for example
+            ``"embedding server"``.
 
     Raises:
         ValueError: If ``url`` is not a usable address, or if the strict mode refuses it.
@@ -56,46 +58,49 @@ def check_url(url: str, api_key: str | None) -> None:
     parsed = urllib.parse.urlsplit(url)
     if not parsed.scheme or not parsed.hostname:
         raise ValueError(
-            f"{url!r} is not a usable address for an embedding server. Give a scheme and a "
+            f"{url!r} is not a usable address for the {server_kind}. Give a scheme and a "
             f"host, such as 'https://models.example.com:8080'."
         )
     if not env.LIGHTLY_STUDIO_REMOTE_EMBEDDER_ALLOW_PRIVATE_URLS:
-        _check_public(parsed=parsed)
-    _warn_on_clear_text(parsed=parsed, api_key=api_key)
+        _check_public(parsed=parsed, server_kind=server_kind)
+    _warn_on_clear_text(parsed=parsed, api_key=api_key, server_kind=server_kind)
 
 
-def check_no_redirects(client: httpx.Client) -> None:
+def check_no_redirects(client: httpx.Client, server_kind: str) -> None:
     """Refuse a client that follows a redirect.
 
     ``False`` is the default of ``httpx.Client``, but it is not the default everywhere:
     ``fastapi.testclient.TestClient`` follows redirects. The value is therefore checked
     and not assumed, whichever client a caller hands to ``connect``. A redirect would carry
-    the batch, and the bearer token with it, to an address that nobody configured, which is
-    the same reach that ``check_url`` closes.
+    the request, and the bearer token with it, to an address that nobody configured, which
+    is the same reach that ``check_url`` closes.
 
     Args:
         client: The client that carries the requests.
+        server_kind: The kind of server that the message names, for example
+            ``"embedding server"``.
 
     Raises:
         ValueError: If ``client`` follows redirects.
     """
     if client.follow_redirects:
         raise ValueError(
-            "The client of a remote embedder must not follow redirects. A redirect would "
-            "send the batch, and the bearer token with it, to an address that nobody "
+            f"The client of the {server_kind} must not follow redirects. A redirect would "
+            "send the request, and the bearer token with it, to an address that nobody "
             "configured. Build the client with follow_redirects=False."
         )
 
 
-def _check_public(parsed: SplitResult) -> None:
+def _check_public(parsed: SplitResult, server_kind: str) -> None:
     """Refuse what the strict mode refuses: plain HTTP, and a host inside this network.
 
-    The addresses are read once, here, when the embedder is built. A name that answers with
+    The addresses are read once, here, when the client connects. A name that answers with
     another address afterwards is out of reach of this check. The ban on redirects and the
-    single read of ``/v1/describe`` are what keep that window small.
+    single read of the describe endpoint are what keep that window small.
 
     Args:
         parsed: The address of the server.
+        server_kind: The kind of server that the messages name.
 
     Raises:
         ValueError: If the scheme is not ``https``, or if the host reaches an address that
@@ -104,8 +109,8 @@ def _check_public(parsed: SplitResult) -> None:
     if parsed.scheme != _HTTPS_SCHEME:
         raise ValueError(
             f"{parsed.geturl()!r} is not https. "
-            f"LIGHTLY_STUDIO_REMOTE_EMBEDDER_ALLOW_PRIVATE_URLS is false, so an embedding "
-            f"server must be reached over TLS."
+            f"LIGHTLY_STUDIO_REMOTE_EMBEDDER_ALLOW_PRIVATE_URLS is false, so the {server_kind} "
+            f"must be reached over TLS."
         )
     host = parsed.hostname
     if host is None:
@@ -114,10 +119,9 @@ def _check_public(parsed: SplitResult) -> None:
     for address in _resolved_addresses(host=host):
         if _reaches_this_network(address=address):
             raise ValueError(
-                f"The host {host!r} of the embedding server resolves to {address}, which is "
+                f"The host {host!r} of the {server_kind} resolves to {address}, which is "
                 f"not a public address. LIGHTLY_STUDIO_REMOTE_EMBEDDER_ALLOW_PRIVATE_URLS is "
-                f"false, so an embedding server must not be reachable from inside this "
-                f"network."
+                f"false, so the {server_kind} must not be reachable from inside this network."
             )
 
 
@@ -141,9 +145,7 @@ def _resolved_addresses(host: str) -> list[ipaddress.IPv4Address | ipaddress.IPv
     try:
         infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
     except socket.gaierror as error:
-        raise ValueError(
-            f"The host {host!r} of the embedding server does not resolve: {error}"
-        ) from error
+        raise ValueError(f"The host {host!r} does not resolve: {error}") from error
     # An IPv6 address can carry a zone, such as `fe80::1%eth0`, which is not part of it.
     return [ipaddress.ip_address(str(info[4][0]).partition("%")[0]) for info in infos]
 
@@ -157,8 +159,8 @@ def _reaches_this_network(address: ipaddress.IPv4Address | ipaddress.IPv6Address
     return not address.is_global or address.is_multicast
 
 
-def _warn_on_clear_text(parsed: SplitResult, api_key: str | None) -> None:
-    """Name every risk of an address that carries the batches in the clear.
+def _warn_on_clear_text(parsed: SplitResult, api_key: str | None, server_kind: str) -> None:
+    """Name every risk of an address that carries the requests in the clear.
 
     The twin of ``_warn_public_bind`` in ``lightly_studio_serve.server``: that one warns
     the host that serves the model, this one warns the host that calls it, and each names
@@ -172,8 +174,8 @@ def _warn_on_clear_text(parsed: SplitResult, api_key: str | None) -> None:
         return
     address = parsed.geturl()
     risks = [
-        f"Calling the embedding server at {address} over plain HTTP. The batches, and the "
-        f"vectors that come back, go over the network in clear text."
+        f"Calling the {server_kind} at {address} over plain HTTP. The requests, and the "
+        f"answers that come back, go over the network in clear text."
     ]
     if api_key is None:
         risks.append("No api_key is set, so every host that can reach the port can use the model.")

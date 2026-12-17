@@ -8,6 +8,13 @@ const defaultDiversity: StrategyInstance = {
     isExpanded: true
 };
 
+const defaultSubpartDiversity: StrategyInstance = {
+    id: '1',
+    type: 'subpart_diversity',
+    params: { annotation_source_id: 'src-1', strength: 1 },
+    isExpanded: true
+};
+
 const defaultDeduplication: StrategyInstance = {
     id: '1',
     type: 'deduplication',
@@ -62,13 +69,31 @@ const defaultMetadataBalancing: StrategyInstance = {
 
 describe('isStrategyInstanceValid', () => {
     describe('strength validation', () => {
-        it('returns false when strength is 0', () => {
-            const instance: StrategyInstance = {
-                ...defaultDiversity,
-                params: { strength: 0 }
-            };
+        it.each([
+            defaultDiversity,
+            defaultSubpartDiversity,
+            defaultTypicality,
+            defaultClassBalancing,
+            defaultSimilarity,
+            defaultMetadataWeighting,
+            defaultMetadataBalancing,
+            defaultDeduplication
+        ])('accepts zero strength for $type', (instance) => {
+            const strategy = structuredClone(instance);
+            strategy.params.strength = 0;
+            expect(isStrategyInstanceValid(strategy)).toBe(true);
+        });
 
-            expect(isStrategyInstanceValid(instance)).toBe(false);
+        it.each([
+            defaultDiversity,
+            defaultSubpartDiversity,
+            defaultClassBalancing,
+            defaultMetadataBalancing,
+            defaultDeduplication
+        ])('rejects negative strength for $type', (instance) => {
+            const strategy = structuredClone(instance);
+            strategy.params.strength = -1;
+            expect(isStrategyInstanceValid(strategy)).toBe(false);
         });
 
         it('returns true when strength is negative', () => {
@@ -119,13 +144,13 @@ describe('isStrategyInstanceValid', () => {
             expect(isStrategyInstanceValid(defaultDeduplication)).toBe(true);
         });
 
-        it('returns false when minimum distance is 0', () => {
+        it('returns true when minimum distance is 0', () => {
             const instance: StrategyInstance = {
                 ...defaultDeduplication,
                 params: { ...defaultDeduplication.params, stopping_condition_minimum_distance: 0 }
             };
 
-            expect(isStrategyInstanceValid(instance)).toBe(false);
+            expect(isStrategyInstanceValid(instance)).toBe(true);
         });
 
         it('returns false when minimum distance is negative', () => {
@@ -260,7 +285,7 @@ describe('isStrategyInstanceValid', () => {
             expect(isStrategyInstanceValid(instance)).toBe(false);
         });
 
-        it('returns false for dictionary when a row has a non-positive weight', () => {
+        it('accepts a zero target weight', () => {
             const instance: StrategyInstance = {
                 ...defaultClassBalancing,
                 params: {
@@ -270,7 +295,7 @@ describe('isStrategyInstanceValid', () => {
                 }
             };
 
-            expect(isStrategyInstanceValid(instance)).toBe(false);
+            expect(isStrategyInstanceValid(instance)).toBe(true);
         });
 
         it('returns false for dictionary when a row has a negative weight', () => {
@@ -397,7 +422,7 @@ describe('isStrategyInstanceValid', () => {
             expect(isStrategyInstanceValid(instance)).toBe(false);
         });
 
-        it('returns false for dictionary when a row has a non-positive weight', () => {
+        it('accepts a zero target weight', () => {
             const instance: StrategyInstance = {
                 ...defaultMetadataBalancing,
                 params: {
@@ -407,7 +432,7 @@ describe('isStrategyInstanceValid', () => {
                 }
             };
 
-            expect(isStrategyInstanceValid(instance)).toBe(false);
+            expect(isStrategyInstanceValid(instance)).toBe(true);
         });
 
         it('returns false for dictionary when a row has an empty value', () => {

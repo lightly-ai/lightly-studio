@@ -3,13 +3,20 @@ import {
     type CaptionCreateInput,
     type CreateCaptionResponse
 } from '$lib/api/lightly_studio_local';
+import { useReversibleActions, type EditRequestOptions } from '$lib/hooks/useReversibleActions';
 
 export const useCreateCaption = () => {
-    const createCaption = async (inputs: CaptionCreateInput): Promise<CreateCaptionResponse> => {
+    const { invalidateRedo } = useReversibleActions();
+
+    const createCaption = async (
+        inputs: CaptionCreateInput,
+        options: EditRequestOptions = {}
+    ): Promise<CreateCaptionResponse> => {
         const { data } = await createCaptionRequest({
             body: inputs,
             throwOnError: true
         });
+        if (!options.fromHistory) invalidateRedo();
         return data;
     };
 

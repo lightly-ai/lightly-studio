@@ -173,7 +173,10 @@ describe('SampleDetailsClassificationSegment', () => {
         mocks.lastCreatedAnnotationId = null;
         mocks.annotationLabels = [];
         mocks.deleteAnnotation.mockReset().mockResolvedValue(undefined);
-        mocks.createAnnotation.mockReset().mockResolvedValue({ sample_id: 'created-1' });
+        mocks.createAnnotation.mockReset().mockResolvedValue({
+            sample_id: 'created-1',
+            annotation_label: { annotation_label_name: 'cat' }
+        });
         mocks.createLabel.mockReset();
         mocks.updateAnnotations.mockReset().mockResolvedValue(undefined);
         mocks.addReversibleAction.mockReset();
@@ -516,11 +519,11 @@ describe('SampleDetailsClassificationSegment', () => {
 
             expect(mocks.deleteAnnotation).toHaveBeenCalledTimes(1);
             expect(mocks.deleteAnnotation).toHaveBeenCalledWith('c1', 'classification');
-            expect(mocks.addReversibleAction).toHaveBeenCalledTimes(1);
             expect(deleteButton()).toBeDisabled();
 
             resolveDelete();
             await waitFor(() => expect(deleteButton()).not.toBeDisabled());
+            expect(mocks.addReversibleAction).toHaveBeenCalledTimes(1);
         });
 
         it('allows another attempt once a failed delete settles', async () => {
@@ -529,6 +532,7 @@ describe('SampleDetailsClassificationSegment', () => {
 
             await user.click(deleteButton());
             await waitFor(() => expect(toast.error).toHaveBeenCalled());
+            expect(mocks.addReversibleAction).not.toHaveBeenCalled();
             await user.click(deleteButton());
 
             expect(mocks.deleteAnnotation).toHaveBeenCalledTimes(2);
@@ -630,8 +634,7 @@ describe('SampleDetailsClassificationSegment', () => {
                     }
                 ])
             );
-            // The undo entry is pushed before the request, so the old class can be restored.
-            expect(mocks.addReversibleAction).toHaveBeenCalledTimes(1);
+            await waitFor(() => expect(mocks.addReversibleAction).toHaveBeenCalledTimes(1));
         });
 
         it('reports an error when the update fails', async () => {
@@ -642,6 +645,7 @@ describe('SampleDetailsClassificationSegment', () => {
             await user.click(screen.getByRole('option', { name: 'dog' }));
 
             await waitFor(() => expect(toast.error).toHaveBeenCalled());
+            expect(mocks.addReversibleAction).not.toHaveBeenCalled();
         });
     });
 

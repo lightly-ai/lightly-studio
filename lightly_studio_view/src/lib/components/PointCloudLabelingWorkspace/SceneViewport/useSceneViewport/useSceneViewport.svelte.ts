@@ -23,12 +23,7 @@ export function useSceneViewport(getProps: () => ReturnType<typeof resolveSceneV
         const handleKeydown = (event: KeyboardEvent) => {
             if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
             if (!isActive) return;
-            const handler =
-                event.key === 'ArrowLeft'
-                    ? getProps().onPreviousTick
-                    : event.key === 'ArrowRight'
-                      ? getProps().onNextTick
-                      : undefined;
+            const handler = getTickHandler(event.key);
             if (!handler) return;
             const target = event.target;
             if (target instanceof HTMLElement && target.closest(IGNORED_KEY_TARGETS)) return;
@@ -56,6 +51,12 @@ export function useSceneViewport(getProps: () => ReturnType<typeof resolveSceneV
     let cursorX = $state(0);
     let cursorY = $state(0);
     let viewport = $state<HTMLDivElement | undefined>();
+
+    function getTickHandler(key: string): (() => void) | undefined {
+        if (key === 'ArrowLeft') return getProps().onPreviousTick;
+        if (key === 'ArrowRight') return getProps().onNextTick;
+        return undefined;
+    }
 
     function isEmptyBounds(bounds: Bounds3): boolean {
         return bounds.min.every((value, axis) => value === bounds.max[axis]);

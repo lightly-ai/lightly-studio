@@ -526,6 +526,7 @@ def test_get_all_by_collection_id__similarity_pagination_with_tied_distances(
         session=db_session,
         collection_id=collection_id,
         embedding_model_name="tied-embeddings-model",
+        set_as_default=True,
         embedding_dimension=2,
     )
     image_a = create_image(
@@ -589,6 +590,20 @@ def test_get_all_by_collection_id__similarity_pagination_with_tied_distances(
     # file_path_abs tiebreaker → page 1 is a, b; page 2 is c.
     assert page1_ids == [image_a.sample_id, image_b.sample_id]
     assert page2_ids == [image_c.sample_id]
+
+    prioritized = image_resolver.get_all_by_collection_id(
+        session=db_session,
+        collection_id=collection_id,
+        text_embedding=[1.0, 0.0],
+        pagination=Paginated(offset=0, limit=2),
+        priority_sample_ids=[image_c.sample_id],
+    )
+    assert [sample.sample_id for sample in prioritized.samples] == [
+        image_c.sample_id,
+        image_a.sample_id,
+    ]
+    assert prioritized.total_count == 3
+    assert prioritized.similarity_scores is not None
 
 
 def test_get_all_by_collection_id__returns_total_count(db_session: Session) -> None:

@@ -13,6 +13,7 @@ from pathlib import Path
 
 import duckdb
 import pytest
+import sqlalchemy_utils
 import sqlmodel
 from pytest_mock import MockerFixture
 from sqlalchemy.exc import OperationalError
@@ -21,7 +22,7 @@ from sqlmodel import Session
 from lightly_studio import ImageDataset
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
 from lightly_studio.core.dataset_query.order_by import OrderByField
-from lightly_studio.database import db_manager
+from lightly_studio.database import db_manager, db_migrations
 from lightly_studio.database.db_manager import (
     DatabaseBackend,
     DatabaseEngine,
@@ -473,6 +474,105 @@ def test_connect__cleanup_existing(
         collections = session.exec(sqlmodel.select(CollectionTable)).all()
         assert len(collections) == 0
     db_manager.close()
+
+
+def test_connect_without_migrations__checks_head(
+    mocker: MockerFixture,
+    patch_engine_singleton: None,  # noqa: ARG001
+) -> None:
+    create_engine_mock = mocker.patch.object(db_manager, "create_engine")
+    mocker.patch.object(db_manager, "_database_exists", return_value=True)
+    initialize_mock = mocker.patch.object(db_manager, "_initialize_postgres_schema")
+    ensure_at_head_mock = mocker.patch.object(db_migrations, "ensure_database_at_head")
+
+    db_manager.connect_without_migrations(db_url="postgresql://user:pass@host:5432/db")
+
+    ensure_at_head_mock.assert_called_once_with(engine=create_engine_mock.return_value)
+    initialize_mock.assert_not_called()
+    assert db_manager._engine is not None
+
+
+def test_connect_without_migrations__disposes_engine_on_failure(
+    mocker: MockerFixture,
+    patch_engine_singleton: None,  # noqa: ARG001
+) -> None:
+    create_engine_mock = mocker.patch.object(db_manager, "create_engine")
+    mocker.patch.object(db_manager, "_database_exists", return_value=True)
+    mocker.patch.object(
+        db_migrations, "ensure_database_at_head", side_effect=RuntimeError("Schema mismatch")
+    )
+
+    with pytest.raises(RuntimeError, match=r"^Schema mismatch$"):
+        db_manager.connect_without_migrations(db_url="postgresql://user:pass@host:5432/db")
+
+    create_engine_mock.return_value.dispose.assert_called_once_with()
+    assert db_manager._engine is None
+
+
+def test_connect_without_migrations__duckdb_url(
+    mocker: MockerFixture,
+    patch_engine_singleton: None,  # noqa: ARG001
+) -> None:
+    create_engine_mock = mocker.patch.object(db_manager, "create_engine")
+
+    with pytest.raises(ValueError, match=r"^Only a PostgreSQL database URL is supported\.$"):
+        db_manager.connect_without_migrations(db_url="duckdb:///lightly_studio.db")
+
+    create_engine_mock.assert_not_called()
+
+
+@pytest.mark.postgres_only
+@pytest.mark.usefixtures("_postgres_engine")
+def test_connect_without_migrations__postgres_at_head(
+    mocker: MockerFixture,
+    postgres_url: str | None,
+    patch_engine_singleton: None,  # noqa: ARG001
+) -> None:
+    assert postgres_url is not None
+    run_migrations_spy = mocker.spy(db_migrations, "run_migrations")
+
+    db_manager.connect_without_migrations(db_url=postgres_url)
+    try:
+        with db_manager.session() as session:
+            session.exec(sqlmodel.select(CollectionTable)).all()
+    finally:
+        db_manager.close()
+
+    run_migrations_spy.assert_not_called()
+
+
+@pytest.mark.postgres_only
+@pytest.mark.usefixtures("_postgres_engine")
+def test_connect_without_migrations__postgres_other_revision(
+    mocker: MockerFixture,
+    postgres_url: str | None,
+    patch_engine_singleton: None,  # noqa: ARG001
+) -> None:
+    assert postgres_url is not None
+    database_revision = db_migrations.get_head_revision()
+    mocker.patch.object(db_migrations, "get_head_revision", return_value="5d1c7e9a3b42")
+
+    with pytest.raises(
+        RuntimeError,
+        match=rf"the database has schema revision {database_revision}, .* has 5d1c7e9a3b42\.",
+    ):
+        db_manager.connect_without_migrations(db_url=postgres_url)
+    assert db_manager._engine is None
+
+
+@pytest.mark.postgres_only
+def test_connect_without_migrations__postgres_without_schema(
+    postgres_url: str | None,
+    patch_engine_singleton: None,  # noqa: ARG001
+) -> None:
+    assert postgres_url is not None
+    empty_db_url = postgres_url + "_without_schema"
+    sqlalchemy_utils.create_database(url=empty_db_url)
+    try:
+        with pytest.raises(RuntimeError, match=r"The database has no LightlyStudio schema\."):
+            db_manager.connect_without_migrations(db_url=empty_db_url)
+    finally:
+        sqlalchemy_utils.drop_database(url=empty_db_url)
 
 
 def test_database_engine__postgres_sets_keepalive_and_pool_options(

@@ -8,6 +8,7 @@ import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 import { toast } from 'svelte-sonner';
 import { usePostHog } from '$lib/hooks';
 import { getErrorMessage } from '$lib/api/ApiError';
+import { isMatchingRequest } from './TriggerEvaluationDialog.helpers';
 
 type EvaluationRunRequest = CreateEvaluationRunData['body'];
 
@@ -27,20 +28,19 @@ export const useTriggerEvaluation = (getParams: () => UseTriggerEvaluationParams
     const { trackEvent } = usePostHog();
 
     const trigger = (body: EvaluationRunRequest): Promise<boolean> => {
-        trackEvent('evaluation_run_started', {
-            collection_id: body.collection_id,
-            evaluation_type: body.task_type,
-            iou_threshold:
-                body.task_type === 'object_detection' ? (body.config?.iou_threshold ?? null) : null,
-            class_wise:
-                body.task_type === 'object_detection' ? (body.config?.classwise ?? null) : null
-        });
         return new Promise((resolve) => {
             const { datasetId } = getParams();
             mutation.mutate(
                 { path: { dataset_id: datasetId }, body },
                 {
                     onSuccess: () => {
+                        const matchingConfig = isMatchingRequest(body) ? body.config : undefined;
+                        trackEvent('evaluation_run_started', {
+                            collection_id: body.collection_id,
+                            evaluation_type: body.task_type,
+                            iou_threshold: matchingConfig?.iou_threshold ?? null,
+                            class_wise: matchingConfig?.classwise ?? null
+                        });
                         toast.success('Evaluation started');
                         const path = { dataset_id: datasetId };
                         // Refresh the runs list and the per-run metric bounds that

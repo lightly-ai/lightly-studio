@@ -25,6 +25,7 @@ const maskAnnotation = {
 const mocks = vi.hoisted(() => ({
     useAnnotation: vi.fn(),
     updateAnnotation: vi.fn(),
+    updateAnnotationOrThrow: vi.fn(),
     addAnnotationUpdateToUndoStack: vi.fn(),
     stubSampleAnnotation: false
 }));
@@ -82,10 +83,12 @@ describe('SampleDetailsAnnotation', () => {
     beforeEach(() => {
         mocks.stubSampleAnnotation = false;
         mocks.updateAnnotation.mockReset().mockResolvedValue(undefined);
+        mocks.updateAnnotationOrThrow.mockReset().mockResolvedValue(undefined);
         mocks.addAnnotationUpdateToUndoStack.mockReset();
-        mocks.useAnnotation
-            .mockReset()
-            .mockReturnValue({ updateAnnotation: mocks.updateAnnotation });
+        mocks.useAnnotation.mockReset().mockReturnValue({
+            updateAnnotation: mocks.updateAnnotation,
+            updateAnnotationOrThrow: mocks.updateAnnotationOrThrow
+        });
         setIsMovingAnnotation.mockClear();
         // jsdom does not implement SVG text measurements used to size the annotation label.
         Object.defineProperty(SVGElement.prototype, 'getBBox', {
@@ -144,6 +147,18 @@ describe('SampleDetailsAnnotation', () => {
         expect(undo.annotation).toBe(predictionAnnotation);
         undo.onUndo();
         expect(onAnnotationUpdated).toHaveBeenCalledTimes(2);
+    });
+
+    it('gives the undo service an update that rejects when the save fails', async () => {
+        mocks.stubSampleAnnotation = true;
+        render(SampleDetailsAnnotation, defaultProps);
+
+        await fireEvent.click(screen.getByTestId('resize-box'));
+        await vi.waitFor(() => expect(mocks.addAnnotationUpdateToUndoStack).toHaveBeenCalled());
+        mocks.updateAnnotationOrThrow.mockRejectedValueOnce(new Error('boom'));
+        const { updateAnnotation } = mocks.addAnnotationUpdateToUndoStack.mock.calls[0][0];
+
+        await expect(updateAnnotation({ annotation_id: 'prediction' })).rejects.toThrow('boom');
     });
 
     it('marks the annotation as moving during a drag and leaves the flag alone on destroy otherwise', async () => {

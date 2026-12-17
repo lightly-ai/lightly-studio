@@ -137,5 +137,5 @@ export function useOrthographicDrag<TDrag extends Drag>(params: Params, kind: Dr
         };
     });
 
-    return { hovered, onPointerDown, setHovered };
+    return { hovered, onPointerDown, setHovered, isDragging: () => drag !== null };
 }

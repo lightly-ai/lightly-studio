@@ -3,8 +3,10 @@ import { useAnnotationCollections } from '$lib/hooks';
 import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
 import { getColorByLabel } from '$lib/utils';
 import { tickAnnotationsToClasses, tickAnnotationsToCuboids } from '../tickAnnotationsToCuboids';
+import { getCurrentTickPoints } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
 import type { PointCloudWorkspaceContext } from '../provider/types';
 import type { WorkspaceOptions } from '../workspaceOptions';
+import { mapSourceStylesToIds, setSourceStyleDataset, useSourceStyles } from '../useSourceStyles';
 
 /** Keeps cloud snapshots, tick metadata, and annotation metadata in the same coordinate frame. */
 export function useWorkspaceSceneData(
@@ -20,6 +22,15 @@ export function useWorkspaceSceneData(
             id: collection_id,
             name
         }))
+    );
+
+    const { sourceStylesStore } = useSourceStyles();
+    const savedSourceStyles = fromStore(sourceStylesStore);
+    // The store is shared, so it can still hold the previous dataset before the effect runs.
+    setSourceStyleDataset(getOptions().datasetId);
+    $effect.pre(() => setSourceStyleDataset(getOptions().datasetId));
+    const sourceStyles = $derived(
+        mapSourceStylesToIds(annotationSources, savedSourceStyles.current)
     );
 
     const colors = fromStore(customLabelColorsStore);
@@ -57,6 +68,14 @@ export function useWorkspaceSceneData(
     // where they do not belong.
     const currentSnapshot = $derived(
         sceneSnapshot?.tick === getWorkspace().currentTick ? sceneSnapshot : undefined
+    );
+    // Points follow the frame. An annotation reload builds a new snapshot around the same frame,
+    // and merging that frame again would replace the batch and clear the spray selection.
+    const currentFrame = $derived(
+        sceneSnapshot?.tick === getWorkspace().currentTick ? sceneSnapshot.frame : undefined
+    );
+    const currentTickPoints = $derived(
+        currentFrame ? getCurrentTickPoints(currentFrame) : undefined
     );
     const snapshotAnnotations = $derived(currentSnapshot?.annotations ?? []);
 
@@ -99,6 +118,9 @@ export function useWorkspaceSceneData(
         get currentSnapshot() {
             return currentSnapshot;
         },
+        get currentTickPoints() {
+            return currentTickPoints;
+        },
         get snapshotAnnotations() {
             return snapshotAnnotations;
         },
@@ -110,6 +132,10 @@ export function useWorkspaceSceneData(
         },
         get annotationSources() {
             return annotationSources;
+        },
+        /** The styles of the annotation sources, by source ID. */
+        get sourceStyles() {
+            return sourceStyles;
         },
         /** The names of the annotation sources, undefined until they have loaded. */
         get annotationSourceNames() {

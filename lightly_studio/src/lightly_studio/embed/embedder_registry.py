@@ -49,6 +49,7 @@ _CAPABILITY_TO_TYPE = {
 _TYPE_TO_CAPABILITY = {cls: capability for capability, cls in _CAPABILITY_TO_TYPE.items()}
 _MOBILECLIP_SPACE_KEY = "mobileclip_s0"
 _PERCEPTION_ENCODER_SPACE_KEY = "PE-Core-T16-384"
+_BUILTIN_SPACE_KEYS = frozenset({_MOBILECLIP_SPACE_KEY, _PERCEPTION_ENCODER_SPACE_KEY})
 # How long a configuration that could not be built is remembered as unusable.
 _REMOTE_RETRY_DELAY_SECONDS = 30.0
 _INITIAL_BOOTSTRAP_SPACES = {
@@ -184,6 +185,11 @@ class EmbedderRegistry:
         if isinstance(embedder, embedder_type):
             return embedder
         return NoEmbedderReason.LACKS_CAPABILITY
+
+    def has_space(self, space_key: str) -> bool:
+        """Report whether a registered or a built-in embedder serves the space."""
+        with self._lock:
+            return space_key in self._space_key_to_embedder or space_key in _BUILTIN_SPACE_KEYS
 
     def has_registered_bootstrap(self, embedder_type: type[Embedder]) -> bool:
         """Report whether a registration set the bootstrap space of a capability.

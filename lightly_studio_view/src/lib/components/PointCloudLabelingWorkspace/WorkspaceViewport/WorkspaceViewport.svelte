@@ -7,6 +7,7 @@
     import { usePointCloudWorkspaceLayoutContext } from '../pointCloudWorkspaceLayoutContext.svelte';
     import { CuboidTargetChip } from '../CuboidTargetChip';
     import { useWorkspaceSceneLayout } from '../workspaceSceneLayoutContext.svelte';
+    import { EgoRangeNotice, showsEgoRangeNotice } from '../EgoRange';
     /** Identifies one viewport within the shared workspace scene. */
     interface Props {
         /** Camera orientation used by this viewport. */
@@ -21,6 +22,14 @@
     );
     const scene = useWorkspaceSceneLayout();
     const labels = { perspective: '3D scene', top: 'Top', side: 'Side', front: 'Front' };
+    const egoRangeNoticeReason = $derived(
+        showsEgoRangeNotice(cameraMode, scene.expandedProjection)
+            ? layout.egoRange?.unavailableReason
+            : undefined
+    );
+    const isCreatingCuboid = $derived(
+        layout.effectiveTool === 'create-cuboid' || layout.effectiveTool === 'spray-cuboid'
+    );
 </script>
 
 <SceneViewport
@@ -32,6 +41,7 @@
     cuboids={visibleCuboids}
     annotationClasses={layout.annotationClasses}
     annotationSources={layout.annotationSources}
+    sourceStyles={layout.sourceStyles}
     transforms={layout.transforms}
     pointSize={layout.pointSize}
     showNavigationHelpers={layout.showNavigationHelpers}
@@ -47,13 +57,18 @@
     onCreateCuboid={(box) => layout.onCreateCuboid(box, cameraMode !== 'perspective')}
     draftCuboid={layout.draftCuboid}
     onCuboidDraftChange={layout.onCuboidDraftChange}
+    spray={layout.spray}
+    egoRange={layout.egoRange?.range}
     onPreviousTick={cameraMode === 'perspective' ? layout.onPreviousFrame : undefined}
     onNextTick={cameraMode === 'perspective' ? layout.onNextFrame : undefined}
 >
     {#snippet header()}
         {#if cameraMode === 'perspective'}
             <WorkspaceSceneHeader />
-            {#if layout.effectiveTool === 'create-cuboid'}
+            {#if egoRangeNoticeReason}
+                <EgoRangeNotice reason={egoRangeNoticeReason} />
+            {/if}
+            {#if isCreatingCuboid}
                 <div class="pointer-events-none flex justify-center pt-2">
                     <CuboidTargetChip
                         targetSource={layout.cuboidTarget.targetSource}
@@ -75,6 +90,9 @@
                     />
                 </div>
             </div>
+            {#if egoRangeNoticeReason}
+                <EgoRangeNotice reason={egoRangeNoticeReason} />
+            {/if}
         {/if}
     {/snippet}
     {#snippet tools()}

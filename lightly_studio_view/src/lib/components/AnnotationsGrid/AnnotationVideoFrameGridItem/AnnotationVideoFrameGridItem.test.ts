@@ -40,6 +40,8 @@ function buildAnnotation(orderValue?: number | null): AnnotationView {
 const defaultProps = {
     videoFrame: {
         sample_id: 'frame-1',
+        width: 1920,
+        height: 1080,
         video: { width: 1920, height: 1080 }
     } as unknown as VideoFrameAnnotationView,
     containerWidth: 200,

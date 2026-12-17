@@ -214,4 +214,31 @@ describe('ZoomableContainer', () => {
         const zoomGroup = container.querySelector('svg.z-10 g');
         expect(zoomGroup!.getAttribute('transform')).toBe('translate(0, 0) scale(1)');
     });
+
+    it('reports a canvas click, but not the click that ends a pan', async () => {
+        const onCanvasClick = vi.fn();
+        const { container } = render(ZoomableContainerTestWrapper, {
+            props: { onCanvasClick }
+        });
+        await tick();
+        const svg = container.querySelector('svg.z-10')!;
+
+        dispatchMouseEvent(svg, 'mousedown', 10);
+        dispatchMouseEvent(window, 'mousemove', 60);
+        dispatchMouseEvent(window, 'mouseup', 60);
+        await fireEvent.click(svg);
+        expect(onCanvasClick).not.toHaveBeenCalled();
+
+        // d3-zoom stops suppressing clicks right after the pan.
+        vi.runAllTimers();
+        await fireEvent.click(svg);
+        expect(onCanvasClick).toHaveBeenCalledOnce();
+    });
 });
+
+// d3-zoom reads `event.view`, which jsdom rejects in the MouseEvent constructor.
+function dispatchMouseEvent(target: EventTarget, type: string, position: number) {
+    const event = new MouseEvent(type, { bubbles: true, clientX: position, clientY: position });
+    Object.defineProperty(event, 'view', { value: window });
+    target.dispatchEvent(event);
+}

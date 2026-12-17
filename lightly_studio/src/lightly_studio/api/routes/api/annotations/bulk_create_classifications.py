@@ -12,6 +12,8 @@ from pydantic import BaseModel
 from sqlmodel import col, select
 from sqlmodel.sql.expression import SelectOfScalar
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED
 from lightly_studio.database import db_array
@@ -47,6 +49,7 @@ class BulkCreateClassificationsByFilterInput(BaseModel):
     "/annotations/classifications/bulk_create",
     response_model=BulkCreateClassificationsResult,
     status_code=HTTP_STATUS_CREATED,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
 )
 def bulk_create_classifications(
     collection: Annotated[
@@ -74,6 +77,7 @@ def bulk_create_classifications(
     "/annotations/classifications/bulk_create_by_filter",
     response_model=BulkCreateClassificationsResult,
     status_code=HTTP_STATUS_CREATED,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
 )
 def bulk_create_classifications_by_filter(
     collection: Annotated[

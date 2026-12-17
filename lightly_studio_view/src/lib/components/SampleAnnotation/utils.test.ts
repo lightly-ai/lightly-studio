@@ -2,13 +2,16 @@ import { vi, beforeEach, afterEach } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import {
     computeBoundingBoxFromMask,
+    getAnnotationColors,
     getBoundingBox,
     encodeBinaryMaskToRLE,
     decodeRLEToBinaryMask,
     maskToDataUrl,
     interpolateLineBetweenPoints,
+    polygonPartToSvgPath,
     rleToSvgPath
 } from '$lib/components/SampleAnnotation/utils';
+import { getColorByLabel, getColorBySource, withAlpha } from '$lib/utils';
 
 describe('SampleAnnotationUtils', () => {
     it('returns the rounded box of a polygon annotation', () => {
@@ -89,6 +92,36 @@ describe('SampleAnnotationUtils', () => {
         const path = rleToSvgPath([2, 4, 3, 1], 4);
 
         expect(path).toBe('M2 0h2v1h-2zM0 1h2v1h-2zM1 2h1v1h-1z');
+    });
+
+    it('converts a polygon part into a closed path', () => {
+        expect(
+            polygonPartToSvgPath([
+                [1, 2],
+                [11, 2],
+                [11, 14]
+            ])
+        ).toBe('M1 2L11 2L11 14Z');
+    });
+
+    it('keeps the vertex order of a clockwise part', () => {
+        expect(
+            polygonPartToSvgPath([
+                [2, 2],
+                [2, 6],
+                [6, 6],
+                [6, 2]
+            ])
+        ).toBe('M2 2L2 6L6 6L6 2Z');
+    });
+
+    it('returns an empty path for a part with fewer than three vertices', () => {
+        expect(
+            polygonPartToSvgPath([
+                [1, 2],
+                [3, 4]
+            ])
+        ).toBe('');
     });
 
     it('interpolates points along a line', () => {
@@ -179,5 +212,55 @@ describe('SampleAnnotationUtils', () => {
             // Pixel 3: mask=0, should be transparent
             expect(data.slice(12, 16)).toEqual(new Uint8ClampedArray([0, 0, 0, 0]));
         });
+    });
+});
+
+describe('getAnnotationColors', () => {
+    const annotation = {
+        annotation_label: { annotation_label_name: 'car' },
+        annotation_collection_id: 'collection-1'
+    } as AnnotationView;
+    const settings = {
+        colorBySource: false,
+        collectionIdToName: { 'collection-1': 'predictions' },
+        customLabelColors: {},
+        customSourceColors: {},
+        highlight: 'auto' as const
+    };
+
+    it('colors by class', () => {
+        expect(getAnnotationColors(annotation, settings)).toEqual({
+            colorText: getColorByLabel('car', 1),
+            colorStroke: getColorByLabel('car', 1).color,
+            colorFill: getColorByLabel('car', 0.4).color,
+            customAlpha: undefined
+        });
+    });
+
+    it('colors by source', () => {
+        const colors = getAnnotationColors(annotation, { ...settings, colorBySource: true });
+
+        expect(colors.colorStroke).toBe(getColorBySource('predictions', 1).color);
+        expect(colors.colorFill).toBe(getColorBySource('predictions', 0.4).color);
+    });
+
+    it('prefers the custom color of the class', () => {
+        const customLabelColors = { car: { color: '#ff0000', alpha: 0.5 } };
+
+        const colors = getAnnotationColors(annotation, { ...settings, customLabelColors });
+
+        expect(colors.colorStroke).toBe('#ff0000');
+        expect(colors.colorFill).toBe('#ff0000');
+        expect(colors.customAlpha).toBe(0.5);
+    });
+
+    it('dims a disabled annotation and clears the fill of an active one', () => {
+        const disabled = getAnnotationColors(annotation, { ...settings, highlight: 'disabled' });
+        const active = getAnnotationColors(annotation, { ...settings, highlight: 'active' });
+
+        expect(disabled.colorStroke).toBe(withAlpha(getColorByLabel('car', 1).color, 0.1));
+        expect(disabled.colorFill).toBe(withAlpha(getColorByLabel('car', 0.4).color, 0.1));
+        expect(active.colorStroke).toBe(getColorByLabel('car', 1).color);
+        expect(active.colorFill).toBe(withAlpha(getColorByLabel('car', 0.4).color, 0));
     });
 });

@@ -53,8 +53,8 @@
     <VideoFrameAnnotationItem
         width={size}
         height={size}
-        sampleWidth={videoFrame.video.width}
-        sampleHeight={videoFrame.video.height}
+        sampleWidth={videoFrame.width}
+        sampleHeight={videoFrame.height}
         sample={videoFrame}
     />
 </div>

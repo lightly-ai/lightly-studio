@@ -4,8 +4,9 @@ from enum import Enum
 
 
 class ExportFormat(str, Enum):
-    """Supported export formats for API export endpoints."""
+    """Export formats of the export endpoints and the export transport."""
 
+    CAPTION_COCO = "caption_coco"
     CLASSIFICATION_CSV = "classification_csv"
     OBJECT_DETECTION_COCO = "object_detection_coco"
     OBJECT_DETECTION_YOLO = "object_detection_yolo"
@@ -14,3 +15,4 @@ class ExportFormat(str, Enum):
     INSTANCE_SEGMENTATION_YOLO = "instance_segmentation_yolo"
     PASCAL_VOC = "pascal_voc"
     YOUTUBE_VIS_SEGMENTATION = "youtube_vis_segmentation"
+    VIDEO_FRAME_IMAGES = "video_frame_images"

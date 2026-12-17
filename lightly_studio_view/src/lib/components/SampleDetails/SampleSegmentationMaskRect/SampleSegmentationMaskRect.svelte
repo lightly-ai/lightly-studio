@@ -13,6 +13,7 @@
         useCollectionWithChildren,
         useSegmentationMaskBrush,
         useSegmentationMaskPreview,
+        getBrushCursor,
         useAnnotationLabels,
         useAnnotation,
         useAnnotationLabelContext,
@@ -20,6 +21,7 @@
     } from '$lib/hooks';
     import { page } from '$app/state';
     import { usePostHog } from '$lib/hooks';
+    import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
     import type { PendingChange } from '../pendingChange';
     import SampleAnnotationRect from '../SampleAnnotationRect/SampleAnnotationRect.svelte';
     import SelectClassDialog from '$lib/components/SelectClassDialog/SelectClassDialog.svelte';
@@ -34,7 +36,7 @@
         mousePosition: { x: number; y: number } | null;
         sampleId: string;
         collectionId: string;
-        brushRadius: number;
+        brushSize: number;
         drawerStrokeColor: string;
         previewOpacity: number;
         annotationLabel?: string | null | undefined;
@@ -48,7 +50,7 @@
         interactionRect = $bindable<SVGRectElement>(),
         sampleId,
         collectionId,
-        brushRadius,
+        brushSize,
         drawerStrokeColor,
         previewOpacity,
         mousePosition,
@@ -103,7 +105,8 @@
             sample,
             annotations: sample.annotations,
             refetch,
-            deleteAnnotation,
+            deleteAnnotation: (annotationId, annotationType, options) =>
+                deleteAnnotation(annotationId, annotationType, undefined, options),
             requestLabel,
             onAnnotationCreated: () => {
                 // Only refresh root collection if there were no annotations before
@@ -119,6 +122,12 @@
     let lastBrushPoint = $state<{ x: number; y: number } | null>(null);
     let previewCanvas = $state<HTMLCanvasElement | null>(null);
     let isPreviewVisible = $state(false);
+    // Set by a pointer down on this layer. Other layers also set the shared isDrawing flag.
+    let activeStroke: { annotationId: string | null } | null = null;
+
+    const brushCursor = $derived(
+        mousePosition ? getBrushCursor(mousePosition, brushSize, sample) : null
+    );
 
     // Parse the color once and cache it for direct mask rendering.
     const parsedColor = $derived(parseColor(drawerStrokeColor));
@@ -162,9 +171,18 @@
         isPreviewVisible = false;
     };
 
+    const cancelStroke = () => {
+        activeStroke = null;
+        drawStartFired = false;
+        resetPreviewState();
+    };
+
+    const isStrokeOnAnnotation = (annotation: AnnotationView | undefined) =>
+        Boolean(activeStroke && annotation?.sample_id === activeStroke.annotationId);
+
     $effect(() => {
         if (!activeAnnotationId) {
-            resetPreviewState();
+            cancelStroke();
             selectedAnnotation = null;
             baseMask = null;
             return;
@@ -177,8 +195,12 @@
         const ann = sample.annotations?.find((a) => a.sample_id === activeAnnotationId);
 
         const rle = ann?.segmentation_details?.segmentation_mask;
+        // A refetch of the annotations during a stroke must not cancel the stroke.
+        if (!isStrokeOnAnnotation(ann)) {
+            cancelStroke();
+        }
+
         if (!ann) {
-            resetPreviewState();
             const emptyMask = new Uint8Array(sample.width * sample.height);
             baseMask = emptyMask;
             selectedAnnotation = null;
@@ -186,7 +208,6 @@
         }
 
         if (!rle) {
-            resetPreviewState();
             const emptyMask = new Uint8Array(sample.width * sample.height);
             baseMask = emptyMask;
             selectedAnnotation = ann;
@@ -197,11 +218,10 @@
         // Base mask is copied into the source canvas on pointer down.
         baseMask = decodedMask;
         selectedAnnotation = ann;
-        resetPreviewState();
     });
 
-    const updateAnnotation = async (input: AnnotationUpdateInput) => {
-        await annotationApi.updateAnnotation(input);
+    const updateAnnotation = async (input: AnnotationUpdateInput, options?: EditRequestOptions) => {
+        await annotationApi.updateAnnotation(input, options);
         refetch();
     };
 
@@ -232,6 +252,10 @@
 
     const handleStrokeComplete = (e: PointerEvent) => {
         releasePointerCapture(e);
+        // The canvas holds no stroke, so a save would replace the mask with an empty one.
+        if (!activeStroke) return;
+
+        activeStroke = null;
         drawStartFired = false;
         resetPreviewState({ clearDrawing: false });
 
@@ -270,17 +294,29 @@
 
     const handleStrokeCancel = (e: PointerEvent) => {
         releasePointerCapture(e);
-        drawStartFired = false;
-        resetPreviewState();
+        cancelStroke();
     };
 </script>
 
-{#if mousePosition}
-    <circle
-        cx={mousePosition.x}
-        cy={mousePosition.y}
-        r={brushRadius}
+{#if brushCursor?.type === 'outline'}
+    <path
+        d={brushCursor.path}
         fill={withAlpha(drawerStrokeColor, 0.25)}
+        stroke={drawerStrokeColor}
+        stroke-width="1"
+        vector-effect="non-scaling-stroke"
+        pointer-events="none"
+    />
+{:else if brushCursor?.type === 'circle'}
+    <circle
+        cx={brushCursor.center.x}
+        cy={brushCursor.center.y}
+        r={brushCursor.radius}
+        fill={withAlpha(drawerStrokeColor, 0.25)}
+        stroke={drawerStrokeColor}
+        stroke-width="1"
+        vector-effect="non-scaling-stroke"
+        pointer-events="none"
     />
 {/if}
 <foreignObject
@@ -303,7 +339,7 @@
     {sample}
     cursor="crosshair"
     onpointermove={(e) => {
-        if (!annotationLabelContext.isDrawing) return;
+        if (!activeStroke) return;
         const currentAnnotation = resolveSelectedAnnotation();
         if (
             currentAnnotation &&
@@ -314,29 +350,14 @@
         const point = getImageCoordsFromMouse(e, interactionRect, sample.width, sample.height);
         if (!point) return;
 
-        if (lastBrushPoint) {
-            // Connect sampled points; dot-only strokes leave gaps on fast movement.
-            previewApi.drawBrushLine({
-                from: lastBrushPoint,
-                to: point,
-                brushRadius,
-                width: sample.width,
-                height: sample.height
-            });
-            previewApi.drawBrushDot({
-                point,
-                brushRadius,
-                width: sample.width,
-                height: sample.height
-            });
-        } else {
-            previewApi.drawBrushDot({
-                point,
-                brushRadius,
-                width: sample.width,
-                height: sample.height
-            });
-        }
+        // Connect sampled points; dot-only strokes leave gaps on fast movement.
+        previewApi.drawBrushLine({
+            from: lastBrushPoint ?? point,
+            to: point,
+            brushSize,
+            width: sample.width,
+            height: sample.height
+        });
 
         lastBrushPoint = point;
         previewApi.schedulePreviewCompose({
@@ -364,6 +385,7 @@
         }
 
         trackDrawStart();
+        activeStroke = { annotationId: activeAnnotationId };
         setIsDrawing(true);
         lastBrushPoint = point;
         isPreviewVisible = false;
@@ -371,7 +393,7 @@
         previewApi.drawMaskToCanvas(baseMask, sample.width, sample.height);
         previewApi.drawBrushDot({
             point,
-            brushRadius,
+            brushSize,
             width: sample.width,
             height: sample.height
         });

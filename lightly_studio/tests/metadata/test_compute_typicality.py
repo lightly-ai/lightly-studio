@@ -42,7 +42,7 @@ def test_compute_typicality_metadata() -> None:
         session=session, collection_id=collection_id, embedding_model_id=embedding_model_id
     )
 
-    samples = list(DatasetQuery(collection, session))
+    samples = list(DatasetQuery(dataset=collection))
     assert samples[0].metadata["typicality"] == pytest.approx(0.3225063)
     assert samples[1].metadata["typicality"] == pytest.approx(0.4222289)
     assert samples[2].metadata["typicality"] == pytest.approx(0.3853082)

@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from mcap.exceptions import McapError
-from sqlmodel import Session
 
 from lightly_studio.core.file_outcome_report import (
     AlreadyPresentInputFileError,
@@ -21,7 +20,6 @@ from lightly_studio.core.mcap import add_labels, add_mcaps, annotation_mcap
 from lightly_studio.core.mcap.errors import McapAccessError
 from lightly_studio.core.mcap.sequence import McapSequence
 from lightly_studio.dataset import fsspec_lister
-from lightly_studio.resolvers import mcap_group_sequence_resolver
 from lightly_studio.transport import active_transport
 from lightly_studio.type_definitions import PathLike
 
@@ -51,14 +49,12 @@ def annotation_mcap_uris(path: str, suffix: str) -> list[str]:
 
 
 def recording_index(
-    session: Session, dataset_id: UUID
+    dataset_id: UUID,
 ) -> tuple[dict[str, _IndexedSequence], dict[str, list[_IndexedSequence]]]:
     """Map normalized recording URIs and file names to their sequences."""
     by_uri: dict[str, _IndexedSequence] = {}
     by_file_name: dict[str, list[_IndexedSequence]] = defaultdict(list)
-    rows = mcap_group_sequence_resolver.get_all_by_dataset_id(
-        session=session, dataset_id=dataset_id
-    )
+    rows = active_transport.get_transport().samples.get_mcap_sequences(dataset_id=dataset_id)
     for row in rows:
         sequence = _IndexedSequence(sample_id=row.sample_id, recording_id=row.recording_id)
         uri = annotation_mcap.normalized_uri(row.uri)
@@ -136,9 +132,7 @@ def add_labels_from_folder(  # noqa: PLR0913
     `overwrite`, its cuboids of the annotation source are replaced instead. A sequence
     gets labels from at most one file per call.
     """
-    by_uri, by_file_name = recording_index(
-        session=dataset.group_dataset.session, dataset_id=dataset.dataset_id
-    )
+    by_uri, by_file_name = recording_index(dataset_id=dataset.dataset_id)
     context = _LabelingContext(
         dataset=dataset,
         topic=topic,
@@ -199,7 +193,6 @@ def _add_labels_from_file(context: _LabelingContext, annotation_uri: str) -> Non
         )
         raise AlreadyPresentInputFileError()
     sequence = McapSequence(
-        session=context.dataset.group_dataset.session,
         sample_id=sequence_ref.sample_id,
         recording_id=sequence_ref.recording_id,
     )

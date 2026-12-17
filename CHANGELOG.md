@@ -8,26 +8,168 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Switch cameras in the enlarged camera view of the point cloud workspace with `[` / `]` (configurable in Settings → Shortcuts), also during playback, and press 1–9 to open a camera. The open camera is kept in the URL.
-- Press `Q` and `C` to choose the select and create cuboid tools in the point cloud workspace (configurable in Settings → Shortcuts). In edit mode, press Delete or Backspace to delete the selected cuboid. Settings → Shortcuts now lists all point cloud shortcuts.
-- Show or hide the panels of the 3D workspace with toggles in its header. Dock the orthographic views and the camera strip below or to the right of the 3D scene with the dock button in their panel header.
-- Lock or unlock all annotations of a sample at once in edit mode, from the Annotations panel header or from the header of each annotation source.
-- Python SDK: Add polygon annotations from COCO and YOLO with `annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION`.
+- On the image or video grid, open **Sample** or **Menu > Sampling**, or choose **Filter to this tag and sample** from a tag’s menu. Choose a goal to sample from all images or videos matching your filters, including those on pages you haven't loaded.
+- Preview a selection and save exactly those samples to a new tag, or save directly. Extend an existing selection while keeping the original tag unchanged.
+- Find samples similar to tagged examples, remove near-duplicates or balance your subset. Combine strategies and adjust their strengths in **Advanced**.
+- Python SDK: Find object-detection boxes with a zero or negative width or height, or outside the image, with `dataset.validate_annotations()`.
+- Python SDK: After `ls.connect()`, connect a remote embedding server to a dataset with `register_remote_embedder`. The LightlyStudio server must be able to reach the embedding server.
+- Python SDK: After `ls.connect()`, load existing group datasets with `GroupDataset.load_or_create` and get the component samples of a group sample with `group_sample["key"]`.
+- Python SDK: After `ls.connect()`, read the data type, the channel, and the frame of an MCAP dataset component with `get_component`.
+- Python SDK: After `ls.connect()`, load existing MCAP datasets with `McapDataset.load` and `McapDataset.load_or_create`.
+- Python SDK: After `ls.connect()`, iterate over the group samples of a group or MCAP dataset, and filter them by tag.
+- Python SDK: After `ls.connect()`, download the embeddings of a group query with `query.to_embeddings()`, and the metadata of a video, video frame or group query with `query.to_metadata()`.
+- Python SDK: After `ls.connect()`, read the metadata of each sample with `sample.metadata`.
+- Python SDK: After `ls.connect()`, add ActivityNet annotations to existing videos with `add_annotations_from_activitynet`.
+- Python SDK: After `ls.connect()`, add videos with YouTube-VIS annotations with `add_videos_from_youtube_vis`. The videos must be on a path that your computer and the server can read.
+- Python SDK: After `ls.connect()`, add annotations to existing images from labelformat, COCO, YOLO and Pascal VOC files. Pass `embed_annotations=False`, except for Pascal VOC.
+- Python SDK: After `ls.connect()`, add images together with their annotations from labelformat, COCO, YOLO, Lightly and Pascal VOC files. Pass `embed_annotations=False`, except for Pascal VOC.
+- Python SDK: After `ls.connect()`, add images together with their COCO captions with `add_samples_from_coco_caption`.
+- Python SDK: After `ls.connect()`, add images, videos, and MCAP recordings to a dataset. The files must be in a cloud bucket or on a path that the server can read.
+- Python SDK: After `ls.connect()`, add annotations from a folder of annotation MCAPs to an MCAP dataset with `add_labels_from_folder`.
+- Python SDK: After `ls.connect()`, register a remote labeling model with `ls.register_remote_labeling_model`. The LightlyStudio server must reach the URL of the labeling server.
+
+- Press Delete or Backspace on the annotation details page to delete the annotation in Edit mode. A confirmation opens first.
+- Edit polygons on the annotation details page: move, add, and delete vertices, and move and delete parts, as in the sample view.
+- Click a point in the embedding plot to open its details page.
+- The video player shows how much of the video has loaded, as a lighter bar on the seek bar.
+- Instance and semantic segmentation evaluation accept polygon annotations, alone or mixed with masks, including COCO polygon sources. If your sources have polygons, run segmentation evaluation again: earlier runs left them out.
+
+- Label 3D point clouds with the new Spray cuboid tool (`B`). Paint over an object's points to fit a cuboid, then press Enter to save it.
 
 ### Changed
-- Segmentation evaluation reports an error for annotation sources with polygons.
-- BREAKING: Python SDK: COCO instance segmentation loads polygons as polygon annotations with their vertices, not as segmentation masks with only a box. Query them with `PolygonQuery` instead of `SegmentationMaskQuery`; the GUI shows them as boxes for now.
+
+- You can set a sampling strategy’s strength to zero. An empty strength field now prevents sampling.
+
+- Rename the **Smart select** tool to **Select object** and **Find all instances** to **Find objects**. Their pop-ups show clearer instructions and save buttons.
+
+- In **Find objects**, add example boxes around objects that the description misses, and remove each box on its own.
+
+- Python SDK: `VideoDataset.add_videos_from_path` and `CreateVideo` use hardware decoding when available. Pass `use_hardware_decoder=False` to either to use the CPU.
 
 ### Deprecated
-- Python SDK: `annotation_type` in the COCO methods. Use `annotation_task` instead.
 
 ### Removed
 
+- Remove the **Maximum instances** setting from **Find objects**. It now shows up to 32 objects.
+
 ### Fixed
-- Segmentation masks exported to COCO and YouTube-VIS are no longer marked as crowd annotations. COCO evaluation tools now use them instead of ignoring them. Crowd annotations from imported COCO files are also exported as non-crowd.
-- COCO import reads RLE segmentation masks that are not marked as crowd annotations.
+
+- Video previews in the grid start to play sooner when you hover over them, and a grid of paused videos uses less CPU.
+- The video grid loads faster on PostgreSQL for datasets with many videos.
+- The image and annotation details pages now step only through the points selected in the embedding plot, and count only those.
+- Python SDK: Indexing MCAP recordings skips a recording when a file with the same name is already in the dataset, even under another path.
+- Videos in cloud storage start to play sooner, and the GUI stays responsive while they play.
+- The sampling menu now tells you when example tags or annotation sources are loading or could not load.
+- Semantic segmentation evaluation no longer fails on a sample with nothing to score. The sample gets no mIoU.
+- Evaluation with an IoU threshold of 0 no longer counts a prediction and a ground truth that do not overlap as a match.
+- Polygons with a self-crossing part are filled as evaluation scores them.
+- Holding Escape on a polygon vertex or part now steps up one level only, instead of also deselecting the annotation.
+- A mask brush or eraser stroke no longer deletes the rest of the mask after a stray mouse release, for example after pressing Space during a stroke.
+- A mask brush or eraser stroke is now saved when the annotations reload during the stroke, for example on large images.
+- Undo and Redo now include annotations saved with "Smart select", "Find all instances", and "Auto-label". One Undo removes all the annotations of one save.
 
 ### Security
+
+- Database errors from the server no longer show the SQL statement. The server log still has it.
+- The server log and the error reports no longer show the body and the input values of a request that is not valid, for example an API key. The error response also does not repeat the input values.
+
+## \[1.6.0\] - 2026-12-09
+
+### Added
+
+- Polygon annotations
+    - Draw and edit polygons with the new Polygon tool (`P`).
+    - The GUI shows the outline and fill of polygon annotations instead of their bounding boxes.
+    - Python SDK: Add polygon annotations from COCO and YOLO with `annotation_task=AnnotationFileTask.INSTANCE_SEGMENTATION`.
+
+- Labeling
+    - Redo undone annotation edits with the Redo button, Cmd/Ctrl+Shift+Z or Ctrl+Y. After each undo or redo, a message names the action. Brush and eraser strokes can still only be undone.
+    - Label video frames with the "Smart select", "Find all instances", and "Auto-label" tools in the frame details view, as you do on images.
+    - Lock or unlock all annotations of a sample at once in edit mode, from the Annotations panel header or from the header of each annotation source.
+    - Click outside the annotations on the sample details page to clear the selected annotation. In edit mode, this works with the Selection tool.
+    - Type the mask brush size in pixels, from 1 px up to 500 px.
+    - Python SDK: Label images in the GUI with your own model. Subclass `ls.LabelingModel`, register it with `ls.register_labeling_model`, and run it with the "Auto-label" tool.
+    - Python SDK: Run your labeling model on a remote server. Serve it with `lightly_studio_serve.serve(labeling_model=...)` and connect a dataset with `ls.register_remote_labeling_model`.
+
+- Evaluation and export
+    - Start an instance segmentation evaluation in the GUI and set its minimum overlap (IoU) and class matching.
+    - Python SDK: Get the metric values of each sample of an evaluation run with `dataset.evaluate().sample_metrics(run_id=...)`.
+
+- Python SDK
+    - Python SDK: Change the tags, metadata, captions, annotations and fields of many samples with few requests in a `with dataset.batch():` block. This makes loops over samples faster. A warning suggests the block when a loop sends many single sample writes to a remote server.
+    - Python SDK: Add embeddings from your own embedding model with `dataset.add_embeddings()`. Use them in sampling and similarity with `embedding_model_name`.
+    - Python SDK: Get the embeddings of the images, videos or video frames of a query as a NumPy array with `query.to_embeddings()`.
+    - Python SDK: Get the metadata of the samples of a query as a dictionary with `query.to_metadata()`, for example to make a pandas DataFrame.
+    - Python SDK: Get the sample IDs of a query without the sample data with `query.iter_sample_ids()`.
+    - Python SDK: After `ls.connect()`, compute typicality and similarity, run sampling and evaluations, read evaluation results, export image, video and video frame datasets, and add or delete annotations and captions. Requests are sent again when the server is busy or cannot be reached.
+
+- Other
+    - Choose what grid thumbnails show with the "Show on thumbnails" menu in the grid header: tags, annotation classes, annotation sources, metadata values or the filename on images, and the class name on annotations.
+    - Play videos slower or faster, from 0.25× to 2×, with the speed menu in the video player.
+
+- Documentation
+    - A new tutorial shows how to label images with your own model.
+
+### Changed
+
+- Python SDK
+    - BREAKING: Python SDK: A sample keeps the tags, metadata, captions and fields, such as `width`, that it read. To see changes from other sample objects or bulk methods, run a new query.
+    - BREAKING: Python SDK: COCO instance segmentation loads polygons as polygon annotations with their vertices, not as segmentation masks with only a box. Query them with `PolygonQuery` instead of `SegmentationMaskQuery`.
+    - BREAKING: Python SDK: `VideoFrameDataset.get_sample()` raises `IndexError` for an unknown sample ID, as the other datasets do. Catch `IndexError` instead of `NoResultFound`.
+    - Python SDK: The progress bar for loading YouTube-VIS and ActivityNet video annotations shows the percentage and the remaining time.
+
+- Other
+    - The "Show filenames" setting moved from Settings to the "Show on thumbnails" menu of the images grid, and is now set per collection. Tick "Filename" there to show filenames again.
+    - Segmentation evaluation reports an error for annotation sources with polygons.
+    - Editors can open "API keys" from the avatar menu.
+    - The panels of the grid page have the same spacing, corners and title style.
+
+### Deprecated
+
+- Python SDK: `annotation_type` in the COCO methods. Use `annotation_task` instead.
+- Python SDK: `DatasetQuery.filter_by_sample_ids`. It will be removed in a future version.
+- Python SDK: The `session` argument of `DatasetQuery`. It has no effect. Use `dataset.query()` to create a query.
+- Python SDK: `dataset.session`. Use the methods of the dataset, for example `dataset.query()`.
+- Python SDK: `sample.sample_table` and `sample.get_object_session()`. Use the properties and methods of the sample, for example `sample.tags` and `sample.annotations`.
+
+### Removed
+
+- BREAKING: Python SDK: `ImageSample(inner=...)`, `VideoSample(inner=...)`, `VideoFrameSample(inner=...)`, `McapSample(inner=...)`, `GroupSample(inner=...)` and `sample.inner` of these samples. Get samples from a dataset query or with `dataset.get_sample()`, and MCAP samples from a group sample, for example `group_sample["lidar"]`. Then read their fields, for example `sample.width`.
+- BREAKING: Python SDK: `DatasetQuery.session`. Use the methods of the query and of its samples to read and change the data.
+- BREAKING: Python SDK: The annotations of `sample.annotations` no longer have `annotation_base`, `inner` and `get_object_session()`. Use `annotation.annotation_id` to get the annotation ID, and `annotation.start_time_s` and `annotation.end_time_s` to get the time range of a video annotation.
+
+### Fixed
+
+- Annotations
+    - Annotations on frames of a rotated video, such as a portrait phone video, show at the correct size and place in all views and in exports. Annotations that you drew on such frames with an earlier version can show at the wrong scale, so check them.
+    - The mask brush and eraser paint exact pixels with hard edges, and no longer leave blurry or partly erased pixels in the mask.
+    - Leaving edit mode in the detail view resets the tool to the selection tool.
+    - Video annotations stay visible when you switch the video player to fullscreen.
+    - Annotation source colors that you pick stay after a page refresh. Each browser keeps its own colors.
+
+- Filtering
+    - The "No annotations" class filter no longer hangs on PostgreSQL datasets with many annotations.
+    - Numeric metadata filters display up to three decimal places and accept rounded limits outside the data range. Focus a field to see and edit its exact value.
+    - Python SDK: A query with an annotation field outside its annotation query, for example `dataset.match(PolygonField.width > 20)`, raises an error. Before, it matched every sample. Wrap the field in its query, for example `PolygonQuery(PolygonField.width > 20)`.
+
+- Sampling
+    - In the sampling dialog, extending a tag shows how many more samples are available. The dialog warns when the tag has samples outside the current filters.
+    - Diversity, deduplication, typicality and similarity sampling leave out images without an embedding. Before, they tagged the wrong images or failed with "is not a number". A message says how many images were left out.
+    - The sampling dialog accepts zero, precise decimals and weights above one for class and metadata balancing, and any nonnegative minimum deduplication distance, such as 0.0001.
+
+- Evaluation and export
+    - Segmentation masks exported to COCO and YouTube-VIS are no longer marked as crowd annotations. COCO evaluation tools now use them instead of ignoring them. Crowd annotations from imported COCO files are also exported as non-crowd.
+    - COCO import reads RLE segmentation masks that are not marked as crowd annotations.
+
+- Other
+    - Python SDK: `ls.connect()` no longer changes the database schema of the server. If the database schema of the installed lightly-studio does not match the server, it stops with an error that tells you to install the matching version.
+    - Python SDK: `dataset.update_metadata()` no longer fails when a sample ID is in the list more than once. The metadata of all entries is merged.
+    - Viewers and labelers no longer see evaluation and class color controls that they are not allowed to use.
+    - The video frame details page has the same spacing and background as the image details page.
+    - The API reference sidebar shows full method names. In narrow windows, the documentation menu indents pages under their group headings.
+
+### Security
+
 - The GUI server no longer has an endpoint that sets cloud storage credentials without authentication.
 
 ## \[1.5.0\] - 2026-11-26

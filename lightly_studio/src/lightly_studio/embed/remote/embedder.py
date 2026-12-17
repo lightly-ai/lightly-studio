@@ -40,6 +40,9 @@ from lightly_studio.embed.remote.transport import RemoteTransport
 
 _ItemT = TypeVar("_ItemT")
 
+# The name of the server in the messages of the URL policy.
+_SERVER_KIND = "embedding server"
+
 
 class RemoteEmbedder(Embedder):
     """Embeds by calling a conforming embedding server over HTTP.
@@ -107,8 +110,8 @@ class RemoteEmbedder(Embedder):
                 capability that LightlyStudio can use.
         """
         # The address that the requests really go to, checked before one is sent.
-        url_policy.check_url(url=str(client.base_url), api_key=api_key)
-        url_policy.check_no_redirects(client=client)
+        url_policy.check_url(url=str(client.base_url), api_key=api_key, server_kind=_SERVER_KIND)
+        url_policy.check_no_redirects(client=client, server_kind=_SERVER_KIND)
         transport = RemoteTransport(client=client, api_key=api_key, timeouts=timeouts)
         description = transport.describe()
         connection.log_if_loading(description=description, client=client)

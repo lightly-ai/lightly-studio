@@ -13,7 +13,12 @@
         CameraMode,
         WorkspaceTool
     } from '../domain';
+    import type { SourceStylesById } from '../useSourceStyles';
     import type { createCuboidTransformState } from '../CuboidLayer/cuboidTransformState';
+    import {
+        SprayBrushCursor,
+        type SprayCuboid
+    } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
     interface Props {
         header?: Snippet;
         tools?: Snippet;
@@ -25,6 +30,7 @@
         cuboids?: readonly CuboidAnnotation[];
         annotationClasses?: readonly AnnotationClass[];
         annotationSources?: readonly AnnotationSource[];
+        sourceStyles?: SourceStylesById;
         transforms: ReturnType<typeof createCuboidTransformState>;
         pointCloudBounds?: Bounds3;
         fitKey?: string;
@@ -41,9 +47,11 @@
         onCreateCuboid?: (box: CuboidBox) => void;
         draftCuboid?: CuboidBox | null;
         onCuboidDraftChange?: (box: CuboidBox | null) => void;
+        spray?: SprayCuboid;
         onCuboidTransform?: Parameters<typeof resolveSceneViewportProps>[0]['onCuboidTransform'];
         onPreviousTick?: () => void;
         onNextTick?: () => void;
+        egoRange?: Parameters<typeof resolveSceneViewportProps>[0]['egoRange'];
         viewState?: SceneViewState | null;
         onViewStateChange?: (viewState: SceneViewState) => void;
     }
@@ -62,7 +70,9 @@
 <div
     class={cn(
         'relative h-full w-full',
-        viewportProps.activeTool === 'create-cuboid' && 'cursor-crosshair'
+        (viewportProps.activeTool === 'create-cuboid' ||
+            viewportProps.activeTool === 'spray-cuboid') &&
+            'cursor-crosshair'
     )}
     role="application"
     aria-label="Point-cloud scene viewport"
@@ -77,4 +87,11 @@
 >
     <SceneViewportCanvas />
     <SceneViewportOverlay />
+    <!-- The canvas fills this element, so the cursor and the brush share one origin. -->
+    {#if viewportProps.activeTool === 'spray-cuboid' && viewportProps.spray}
+        <SprayBrushCursor
+            radius={viewportProps.spray.brushRadius}
+            isErasing={viewportProps.spray.isErasing}
+        />
+    {/if}
 </div>

@@ -23,7 +23,7 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_OK,
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
-from lightly_studio.core.mcap import add_labels, add_mcaps
+from lightly_studio.core.mcap import add_labels, add_mcaps, matching
 from lightly_studio.core.mcap.mcap_dataset import McapDataset
 from lightly_studio.core.mcap.sequence import McapSequence
 from lightly_studio.core.mcap.type_definitions import SceneUpdateLabels
@@ -708,7 +708,9 @@ def test_export_collection_annotations_prepare__pascal_voc(
     assert (export_dir / "SegmentationClass" / "img1.png").exists()
 
 
+@pytest.mark.parametrize("export_format", ["youtube_vis_segmentation", "caption_coco"])
 def test_export_collection_annotations_prepare__unsupported_format(
+    export_format: str,
     db_session: Session,
     test_client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
@@ -722,12 +724,12 @@ def test_export_collection_annotations_prepare__unsupported_format(
 
     response = test_client.post(
         f"/api/collections/{collection.collection_id}/export/annotations/prepare",
-        json={"export_format": "youtube_vis_segmentation"},
+        json={"export_format": export_format},
     )
 
     assert response.status_code == HTTP_STATUS_BAD_REQUEST
     assert response.json() == {
-        "detail": "Export format 'youtube_vis_segmentation' is not supported for this endpoint."
+        "detail": f"Export format '{export_format}' is not supported for this endpoint."
     }
     generate_annotations_export.assert_not_called()
     make_temp_dir.assert_not_called()
@@ -1131,7 +1133,7 @@ def test_scene_update_prepare_and_download__single_file(
         f"/api/collections/{dataset.collection_id}/export/download/{response.json()['export_key']}"
     )
     assert download.status_code == HTTP_STATUS_OK
-    assert download.headers["content-disposition"].endswith("recording_labeled.mcap")
+    assert download.headers["content-disposition"].endswith("filename=recording_labeled.mcap")
     assert (
         len(list(make_reader(io.BytesIO(download.content)).iter_messages())) == 2
     )  # One per tick.
@@ -1210,14 +1212,14 @@ def test_scene_update_prepare__sequence_id_scope(
         mcap_path=str(mcap_helpers.write_mcap(second_path / "second.mcap")),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
         reference_frame_ids=SCENE_UPDATE_FRAME_IDS,
     )
     sequences = dataset.get_sequences()
     assert len(sequences) == 2
     recordings = [
         recording_resolver.get_by_id(
-            session=dataset.group_dataset.session, recording_id=sequence.recording_id
+            session=db_manager.persistent_session(), recording_id=sequence.recording_id
         )
         for sequence in sequences
     ]
@@ -1238,7 +1240,7 @@ def test_scene_update_prepare__sequence_id_scope(
         f"/api/collections/{dataset.collection_id}/export/download/{response.json()['export_key']}"
     )
     assert download.status_code == HTTP_STATUS_OK
-    assert download.headers["content-disposition"].endswith("second_labeled.mcap")
+    assert download.headers["content-disposition"].endswith("filename=second_labeled.mcap")
 
 
 def test_scene_update_prepare__unknown_sequence_id(
@@ -1360,6 +1362,68 @@ def test_scene_update_write__s3(
     assert mock_upload.call_args.kwargs["output_dir"] == "s3://bucket/out"
 
 
+def test_scene_update_write__recording_path(
+    scene_update_client: TestClient,
+    tmp_path: Path,
+    mocker: MockerFixture,
+) -> None:
+    dataset = _index_scene_update_recording(tmp_path=tmp_path)
+    _write_cuboid_labels(dataset=dataset, sequence=dataset.get_sequences()[0])
+    label_uri = "s3://bucket/labels/run_1/recording.mcap"
+    mocker.patch.object(mcap_scene_update_export, "label_uris", return_value=[label_uri])
+    mock_upload = mocker.patch.object(mcap_scene_update_export, "upload_to_destinations")
+
+    response = scene_update_client.post(
+        f"/api/collections/{dataset.collection_id}/export/scene-update/write",
+        json=_prepare_body(dataset=dataset),
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.json() == {"uris": [label_uri]}
+    assert mock_upload.call_args.kwargs["destinations"] == [label_uri]
+
+
+def test_scene_update_write__recording_path_with_dataset_folder(
+    scene_update_client: TestClient,
+    tmp_path: Path,
+    mocker: MockerFixture,
+) -> None:
+    dataset = _index_scene_update_recording(tmp_path=tmp_path)
+    _write_cuboid_labels(dataset=dataset, sequence=dataset.get_sequences()[0])
+    mock_label_uris = mocker.patch.object(
+        mcap_scene_update_export, "label_uris", return_value=["s3://bucket/labels/x.mcap"]
+    )
+    mocker.patch.object(mcap_scene_update_export, "upload_to_destinations")
+
+    response = scene_update_client.post(
+        f"/api/collections/{dataset.collection_id}/export/scene-update/write",
+        json={**_prepare_body(dataset=dataset), "add_dataset_folder": True},
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert mock_label_uris.call_args.kwargs["dataset_name"] == dataset.name
+
+
+def test_scene_update_write__recording_path_outside_recordings_folder(
+    scene_update_client: TestClient,
+    tmp_path: Path,
+    mocker: MockerFixture,
+) -> None:
+    # The indexed recording is a local file, not in the `recordings` folder of a bucket.
+    dataset = _index_scene_update_recording(tmp_path=tmp_path)
+    _write_cuboid_labels(dataset=dataset, sequence=dataset.get_sequences()[0])
+    mock_upload = mocker.patch.object(mcap_scene_update_export, "upload_to_destinations")
+
+    response = scene_update_client.post(
+        f"/api/collections/{dataset.collection_id}/export/scene-update/write",
+        json=_prepare_body(dataset=dataset),
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert "'recordings' folder" in response.json()["error"]
+    mock_upload.assert_not_called()
+
+
 def _index_scene_update_recording(tmp_path: Path) -> McapDataset:
     dataset, _, _ = mcap_export_helpers.index_recording(
         tmp_path=tmp_path, reference_frame_ids=SCENE_UPDATE_FRAME_IDS
@@ -1386,7 +1450,7 @@ def _write_cuboid_labels(
 
 def _prepare_body(dataset: McapDataset) -> dict[str, str]:
     annotation_collection = collection_resolver.get_annotation_collections(
-        session=dataset.group_dataset.session,
+        session=db_manager.persistent_session(),
         parent_collection_id=dataset.group_dataset.collection_id,
     )[0]
     return {

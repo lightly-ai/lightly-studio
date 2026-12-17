@@ -6,10 +6,11 @@ from uuid import UUID
 
 import pytest
 from pytest_mock import MockerFixture
+from sqlmodel import Session
 
 from lightly_studio.analytics import tracking
 from lightly_studio.core.file_outcome_report import AllInputFilesFailedError
-from lightly_studio.core.mcap import add_mcaps
+from lightly_studio.core.mcap import add_mcaps, matching
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
 from lightly_studio.core.mcap.errors import McapAccessError, TopicNotFoundError
 from lightly_studio.core.mcap.mcap_dataset import McapDataset
@@ -21,11 +22,13 @@ from lightly_studio.models.mcap_group_component_definition import McapDataType
 from lightly_studio.models.sequence import SampleSequenceLinkTable
 from lightly_studio.resolvers import (
     dynamic_transform_resolver,
+    mcap_group_sequence_resolver,
     recording_resolver,
     sensor_calibration_resolver,
     sequence_resolver,
     static_transform_resolver,
 )
+from lightly_studio.transport import active_transport
 from lightly_studio.transport.local import local_ingestion_transport
 from tests.core.mcap import helpers
 
@@ -68,7 +71,7 @@ def test_index_recording(
         mcap_path=str(mcap_path),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
     )
 
     links = _get_sample_links(sequence_sample_id=sequence_sample_id)
@@ -92,7 +95,7 @@ def test_index_recording__sequence_uses_capture_timestamp(
         mcap_path=str(mcap_path),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
     )
 
     links = _get_sample_links(sequence_sample_id=sequence_sample_id)
@@ -102,10 +105,11 @@ def test_index_recording__sequence_uses_capture_timestamp(
     ]
 
 
-def test_index_recording__falls_back_to_log_time_when_capture_clocks_differ(
+def test_index_recording__does_not_pair_by_log_time_when_capture_clocks_differ(
     patch_collection: None,  # noqa: ARG001
     tmp_path: Path,
 ) -> None:
+    # The camera capture timestamps are 10 s after the lidar ones. The log times match.
     mcap_path = helpers.write_mcap(
         tmp_path / "bad_camera_stamp.mcap", video_stamp_offset_ns=10_000_000_000
     )
@@ -117,18 +121,24 @@ def test_index_recording__falls_back_to_log_time_when_capture_clocks_differ(
         mcap_path=str(mcap_path),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
     )
 
     links = _get_sample_links(sequence_sample_id=sequence_sample_id)
     assert [link.timestamp_ns for link in links] == list(helpers.LIDAR_LOG_TIMES_NS)
     assert [link.seq_number for link in links] == [0, 1]
+    for link in links:
+        group_sample = dataset.group_dataset.get_sample(sample_id=link.sample_id)
+        assert group_sample[VIDEO_COMPONENT] is None
 
 
-def test_index_recording__pairs_the_closest_frame(
+def test_index_recording__pairs_the_latest_frame_at_or_before_the_tick(
     patch_collection: None,  # noqa: ARG001
-    mcap_path: Path,
+    tmp_path: Path,
 ) -> None:
+    # The sweeps are captured at 1.08 s and 1.28 s. The closest frames, at 1.1 s and
+    # 1.3 s, come after the sweeps.
+    mcap_path = helpers.write_mcap(tmp_path / "late_sweeps.mcap", lidar_stamp_offset_ns=30_000_000)
     dataset = McapDataset.create(components=COMPONENTS, name="perception")
 
     sequence_sample_id = add_mcaps.index_recording(
@@ -137,23 +147,62 @@ def test_index_recording__pairs_the_closest_frame(
         mcap_path=str(mcap_path),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=100_000_000),
     )
 
-    links = _get_sample_links(sequence_sample_id=sequence_sample_id)
-    group_dataset = dataset.group_dataset
-    log_times_ns = []
-    for link in links:
-        group_sample = group_dataset.get_sample(sample_id=link.sample_id)
-        frame_sample = group_sample[VIDEO_COMPONENT]
-        assert isinstance(frame_sample, McapSample)
-        log_times_ns.append(frame_sample.log_time_ns)
-    # A tie is resolved in favour of the earlier frame, so the sweep at 1.05 s pairs
-    # with the frame at 1.0 s and the sweep at 1.25 s with the frame at 1.2 s.
-    assert log_times_ns == [
+    # A frame after the sweep is never paired, so the sweep at 1.08 s pairs with the
+    # frame at 1.0 s and the sweep at 1.28 s with the frame at 1.2 s.
+    assert _paired_video_log_times_ns(dataset=dataset, sequence_sample_id=sequence_sample_id) == [
         helpers.VIDEO_LOG_TIMES_NS[0],
         helpers.VIDEO_LOG_TIMES_NS[2],
     ]
+
+
+def test_index_recording__closest_rule_pairs_a_frame_after_the_tick(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    # The sweeps are captured at 1.08 s and 1.28 s. The closest frames, at 1.1 s and
+    # 1.3 s, come after the sweeps.
+    mcap_path = helpers.write_mcap(tmp_path / "late_sweeps.mcap", lidar_stamp_offset_ns=30_000_000)
+    dataset = McapDataset.create(components=COMPONENTS, name="perception")
+
+    sequence_sample_id = add_mcaps.index_recording(
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        mcap_path=str(mcap_path),
+        sync_component=POINT_CLOUD_COMPONENT,
+        components=COMPONENTS,
+        sync_rule=matching.closest(max_diff_ns=50_000_000),
+    )
+
+    assert _paired_video_log_times_ns(dataset=dataset, sequence_sample_id=sequence_sample_id) == [
+        helpers.VIDEO_LOG_TIMES_NS[1],
+        helpers.VIDEO_LOG_TIMES_NS[3],
+    ]
+
+
+def test_index_recording__default_rule_does_not_pair_a_frame_after_the_tick(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    # The sweeps are captured at 1.08 s and 1.28 s. The frames at 1.1 s and 1.3 s are
+    # after the sweeps, and the frames at 1.0 s and 1.2 s are 80 ms before them. The
+    # default rule pairs only a frame at most 50 ms before a sweep.
+    mcap_path = helpers.write_mcap(tmp_path / "late_sweeps.mcap", lidar_stamp_offset_ns=30_000_000)
+    dataset = McapDataset.create(components=COMPONENTS, name="perception")
+
+    sequence_sample_id = add_mcaps.index_recording(
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        mcap_path=str(mcap_path),
+        sync_component=POINT_CLOUD_COMPONENT,
+        components=COMPONENTS,
+    )
+
+    for link in _get_sample_links(sequence_sample_id=sequence_sample_id):
+        group_sample = dataset.group_dataset.get_sample(sample_id=link.sample_id)
+        assert group_sample[VIDEO_COMPONENT] is None
 
 
 def test_index_recording__keeps_ticks_without_a_paired_component(
@@ -169,7 +218,7 @@ def test_index_recording__keeps_ticks_without_a_paired_component(
         mcap_path=str(mcap_path),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=1_000_000,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=1_000_000),
     )
 
     links = _get_sample_links(sequence_sample_id=sequence_sample_id)
@@ -197,7 +246,7 @@ def test_index_recording__fills_the_component_definitions(
         mcap_path=str(mcap_path),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
     )
 
     front = dataset.group_dataset.get_component(name=VIDEO_COMPONENT)
@@ -222,7 +271,7 @@ def test_index_recording__stores_the_camera_calibration(
         mcap_path=str(mcap_path),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
     )
 
     session = db_manager.persistent_session()
@@ -252,7 +301,7 @@ def test_index_recording__stores_the_static_transforms(
         mcap_path=str(mcap_path),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
     )
 
     session = db_manager.persistent_session()
@@ -283,7 +332,7 @@ def test_index_recording__accepts_a_reference_frame_from_tf(
         mcap_path=str(mcap_path),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
         reference_frame_ids=["map", "base_link"],
     )
 
@@ -316,7 +365,7 @@ def test_index_recording__stores_configured_reference_frames(
         mcap_path=str(mcap_path),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
         reference_frame_ids=[helpers.LIDAR_FRAME_ID, helpers.BASE_FRAME_ID],
     )
 
@@ -343,7 +392,7 @@ def test_index_recording__unknown_reference_frame(
             mcap_path=str(mcap_path),
             sync_component=POINT_CLOUD_COMPONENT,
             components=COMPONENTS,
-            max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+            sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
             reference_frame_ids=["map"],
         )
 
@@ -388,7 +437,7 @@ def test_index_recording__skips_static_transforms_without_frame_id(
         mcap_path=str(mcap_path),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
     )
 
     session = db_manager.persistent_session()
@@ -430,7 +479,7 @@ def test_index_recording__after_load(
         mcap_path=str(mcap_path),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
     )
 
     assert _get_sample_links(sequence_sample_id=sequence_sample_id) != []
@@ -467,7 +516,7 @@ def test_index_recordings__continues_after_a_broken_recording(
         mcap_paths=[str(other_path), str(mcap_path)],
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
     )
 
     assert len(sequence_sample_ids) == 1
@@ -522,13 +571,13 @@ def test_index_recording__warns_when_no_component_pairs_to_sync(
         mcap_path=str(mcap_path),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=1,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=1),
     )
 
     links = _get_sample_links(sequence_sample_id=sequence_sample_id)
     assert [link.timestamp_ns for link in links] == list(helpers.LIDAR_LOG_TIMES_NS)
     assert "No message of component(s) 'front'" in caplog.text
-    assert "within 1 ns" in caplog.text
+    assert "pairs with a message of the sync component 'pcl_front'" in caplog.text
 
 
 def test_index_recordings__logs_reason_of_not_an_mcap_file(
@@ -567,7 +616,7 @@ def test_index_recordings__missing_file_is_reported(
         mcap_paths=[str(missing), str(mcap_path)],
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
     )
 
     assert len(sequence_sample_ids) == 1
@@ -607,7 +656,7 @@ def test_index_recordings__repeated_reference_frame(
             mcap_paths=[str(mcap_path)],
             sync_component=POINT_CLOUD_COMPONENT,
             components=COMPONENTS,
-            max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+            sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
             reference_frame_ids=["map", "map"],
         )
 
@@ -664,7 +713,7 @@ def test_index_recordings__skips_already_present(
         mcap_paths=[str(mcap_path)],
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
     )
 
     second_ids = add_mcaps.index_recordings(
@@ -673,7 +722,7 @@ def test_index_recordings__skips_already_present(
         mcap_paths=[str(mcap_path)],
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
     )
 
     assert first_ids != []
@@ -682,6 +731,100 @@ def test_index_recordings__skips_already_present(
         session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
     )
     assert len(recordings) == 1
+
+
+def test_index_recordings__skips_same_file_name_at_another_path(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    first = tmp_path / "bucket-a" / "recording.mcap"
+    second = tmp_path / "bucket-b" / "recording.mcap"
+    first.parent.mkdir()
+    second.parent.mkdir()
+    helpers.write_mcap(first)
+    helpers.write_mcap(second)
+    dataset = McapDataset.create(components=COMPONENTS, name="perception")
+    first_ids = add_mcaps.index_recordings(
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        mcap_paths=[str(first)],
+        sync_component=POINT_CLOUD_COMPONENT,
+        components=COMPONENTS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
+    )
+
+    second_ids = add_mcaps.index_recordings(
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        mcap_paths=[str(second), f"s3://other-bucket/runs/{second.name}"],
+        sync_component=POINT_CLOUD_COMPONENT,
+        components=COMPONENTS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
+    )
+
+    assert first_ids != []
+    assert second_ids == []
+    recordings = recording_resolver.get_all_by_dataset_id(
+        session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
+    )
+    assert [recording.uri for recording in recordings] == [str(first)]
+
+
+def test_index_recordings__skips_same_file_name_in_the_same_call(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    first = tmp_path / "bucket-a" / "recording.mcap"
+    second = tmp_path / "bucket-b" / "recording.mcap"
+    first.parent.mkdir()
+    second.parent.mkdir()
+    helpers.write_mcap(first)
+    helpers.write_mcap(second)
+    dataset = McapDataset.create(components=COMPONENTS, name="perception")
+
+    sequence_sample_ids = add_mcaps.index_recordings(
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        mcap_paths=[str(first), str(second)],
+        sync_component=POINT_CLOUD_COMPONENT,
+        components=COMPONENTS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
+    )
+
+    assert len(sequence_sample_ids) == 1
+    recordings = recording_resolver.get_all_by_dataset_id(
+        session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
+    )
+    assert [recording.uri for recording in recordings] == [str(first)]
+
+
+def test_index_recordings__indexes_same_file_name_after_a_broken_copy(
+    patch_collection: None,  # noqa: ARG001
+    tmp_path: Path,
+) -> None:
+    broken = tmp_path / "bucket-a" / "recording.mcap"
+    valid = tmp_path / "bucket-b" / "recording.mcap"
+    broken.parent.mkdir()
+    valid.parent.mkdir()
+    # A recording without the topics of the components cannot be indexed.
+    helpers.write_unchunked_mcap(broken)
+    helpers.write_mcap(valid)
+    dataset = McapDataset.create(components=COMPONENTS, name="perception")
+
+    sequence_sample_ids = add_mcaps.index_recordings(
+        session=db_manager.persistent_session(),
+        collection_id=dataset.collection_id,
+        mcap_paths=[str(broken), str(valid)],
+        sync_component=POINT_CLOUD_COMPONENT,
+        components=COMPONENTS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
+    )
+
+    assert len(sequence_sample_ids) == 1
+    recordings = recording_resolver.get_all_by_dataset_id(
+        session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
+    )
+    assert [recording.uri for recording in recordings] == [str(valid)]
 
 
 def test_index_recordings__skips_duplicate_paths_in_the_same_call(
@@ -696,7 +839,7 @@ def test_index_recordings__skips_duplicate_paths_in_the_same_call(
         mcap_paths=[str(mcap_path), str(mcap_path)],
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
     )
 
     assert len(sequence_sample_ids) == 1
@@ -707,9 +850,10 @@ def test_index_recordings__skips_duplicate_paths_in_the_same_call(
 
 
 class TestMcapDatasetAddMcapsFromPath:
+    @pytest.mark.usefixtures("both_transports")
     def test_add_mcaps_from_path(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
     ) -> None:
         helpers.write_mcap(tmp_path / "first.mcap")
@@ -720,20 +864,57 @@ class TestMcapDatasetAddMcapsFromPath:
             path=tmp_path,
             sync_component=POINT_CLOUD_COMPONENT,
             components=COMPONENTS,
-            max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+            sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
         )
 
         recordings = recording_resolver.get_all_by_dataset_id(
-            session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
+            session=db_session, dataset_id=dataset.dataset_id
         )
         assert sorted(Path(recording.uri).name for recording in recordings) == [
             "first.mcap",
             "second.mcap",
         ]
 
-    def test_add_mcaps_from_path__tracks_ingest(
+    def test_add_mcaps_from_path__relative_path(
         self,
         patch_collection: None,  # noqa: ARG002
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        mocker: MockerFixture,
+    ) -> None:
+        dataset = McapDataset.create(components=COMPONENTS, name="perception")
+        transport = mocker.Mock()
+        mocker.patch.object(active_transport._active, "transport", transport)
+        monkeypatch.chdir(tmp_path)
+
+        dataset.add_mcaps_from_path(
+            path="bags", sync_component=POINT_CLOUD_COMPONENT, components=COMPONENTS
+        )
+
+        transport.ingestion.add_mcaps_from_path.assert_called_once_with(
+            collection_id=dataset.collection_id,
+            path=(tmp_path / "bags").as_posix(),
+            sync_component=POINT_CLOUD_COMPONENT,
+            components=COMPONENTS,
+            sync_rule=add_mcaps.DEFAULT_SYNC_RULE,
+            limit=None,
+            reference_frame_ids=None,
+            embed=True,
+        )
+
+    @pytest.mark.usefixtures("patch_collection")
+    @pytest.mark.parametrize("path", ["", "  "])
+    def test_add_mcaps_from_path__empty_path(self, path: str) -> None:
+        dataset = McapDataset.create(components=COMPONENTS, name="perception")
+
+        with pytest.raises(ValueError, match=r"^path must not be empty\.$"):
+            dataset.add_mcaps_from_path(
+                path=path, sync_component=POINT_CLOUD_COMPONENT, components=COMPONENTS
+            )
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_add_mcaps_from_path__tracks_ingest(
+        self,
         mocker: MockerFixture,
         tmp_path: Path,
     ) -> None:
@@ -745,7 +926,7 @@ class TestMcapDatasetAddMcapsFromPath:
             path=tmp_path,
             sync_component=POINT_CLOUD_COMPONENT,
             components=COMPONENTS,
-            max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+            sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
         )
 
         mock_track.assert_called_once_with(
@@ -753,9 +934,10 @@ class TestMcapDatasetAddMcapsFromPath:
             properties={"source": "local", "sample_type": "mcap", "format": "mcap"},
         )
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_mcaps_from_path__skips_annotation_mcaps(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
     ) -> None:
         helpers.write_mcap(tmp_path / "recording.mcap")
@@ -766,17 +948,18 @@ class TestMcapDatasetAddMcapsFromPath:
             path=tmp_path,
             sync_component=POINT_CLOUD_COMPONENT,
             components=COMPONENTS,
-            max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+            sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
         )
 
         recordings = recording_resolver.get_all_by_dataset_id(
-            session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
+            session=db_session, dataset_id=dataset.dataset_id
         )
         assert [Path(recording.uri).name for recording in recordings] == ["recording.mcap"]
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_mcaps_from_path__skips_already_present(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
     ) -> None:
         helpers.write_mcap(tmp_path / "first.mcap")
@@ -786,28 +969,32 @@ class TestMcapDatasetAddMcapsFromPath:
             path=tmp_path,
             sync_component=POINT_CLOUD_COMPONENT,
             components=COMPONENTS,
-            max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+            sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
         )
 
         dataset.add_mcaps_from_path(
             path=tmp_path,
             sync_component=POINT_CLOUD_COMPONENT,
             components=COMPONENTS,
-            max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+            sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
         )
 
         recordings = recording_resolver.get_all_by_dataset_id(
-            session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
+            session=db_session, dataset_id=dataset.dataset_id
         )
         assert sorted(Path(recording.uri).name for recording in recordings) == [
             "first.mcap",
             "second.mcap",
         ]
-        assert len(dataset.get_sequences()) == 2
+        sequences = mcap_group_sequence_resolver.get_all_by_collection_id(
+            session=db_session, collection_id=dataset.collection_id, pagination=None
+        )
+        assert len(sequences.samples) == 2
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_mcaps_from_path__limit(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
     ) -> None:
         helpers.write_mcap(tmp_path / "first.mcap")
@@ -818,18 +1005,19 @@ class TestMcapDatasetAddMcapsFromPath:
             path=tmp_path,
             sync_component=POINT_CLOUD_COMPONENT,
             components=COMPONENTS,
-            max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+            sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
             limit=1,
         )
 
         recordings = recording_resolver.get_all_by_dataset_id(
-            session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
+            session=db_session, dataset_id=dataset.dataset_id
         )
         assert len(recordings) == 1
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_mcaps_from_path__filters_annotation_mcaps_before_limit(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
     ) -> None:
         helpers.write_mcap(tmp_path / "a_labeled.mcap")
@@ -841,12 +1029,12 @@ class TestMcapDatasetAddMcapsFromPath:
             path=tmp_path,
             sync_component=POINT_CLOUD_COMPONENT,
             components=COMPONENTS,
-            max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+            sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
             limit=2,
         )
 
         recordings = recording_resolver.get_all_by_dataset_id(
-            session=db_manager.persistent_session(),
+            session=db_session,
             dataset_id=dataset.dataset_id,
         )
         assert sorted(Path(recording.uri).name for recording in recordings) == [
@@ -865,9 +1053,9 @@ class TestMcapDatasetAddMcapsFromPath:
             limit=1,
         ) == ["b.mcap"]
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_mcaps_from_path__invalid_limit(
         self,
-        patch_collection: None,  # noqa: ARG002
         tmp_path: Path,
     ) -> None:
         dataset = McapDataset.create(components=COMPONENTS, name="perception")
@@ -880,9 +1068,10 @@ class TestMcapDatasetAddMcapsFromPath:
                 limit=0,
             )
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_mcaps_from_path__after_load(
         self,
-        patch_collection: None,  # noqa: ARG002
+        db_session: Session,
         tmp_path: Path,
     ) -> None:
         helpers.write_mcap(tmp_path / "first.mcap")
@@ -893,17 +1082,17 @@ class TestMcapDatasetAddMcapsFromPath:
             path=tmp_path,
             sync_component=POINT_CLOUD_COMPONENT,
             components=COMPONENTS,
-            max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+            sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
         )
 
         recordings = recording_resolver.get_all_by_dataset_id(
-            session=db_manager.persistent_session(), dataset_id=loaded.dataset_id
+            session=db_session, dataset_id=loaded.dataset_id
         )
         assert [Path(recording.uri).name for recording in recordings] == ["first.mcap"]
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_mcaps_from_path__components_do_not_match(
         self,
-        patch_collection: None,  # noqa: ARG002
         tmp_path: Path,
     ) -> None:
         McapDataset.create(components=COMPONENTS, name="perception")
@@ -922,3 +1111,14 @@ def _get_sample_links(sequence_sample_id: UUID) -> list[SampleSequenceLinkTable]
     return sequence_resolver.get_sample_links(
         session=db_manager.persistent_session(), sequence_sample_id=sequence_sample_id
     )
+
+
+def _paired_video_log_times_ns(dataset: McapDataset, sequence_sample_id: UUID) -> list[int]:
+    """Return the log time of the video frame of each tick, in sequence order."""
+    log_times_ns = []
+    for link in _get_sample_links(sequence_sample_id=sequence_sample_id):
+        group_sample = dataset.group_dataset.get_sample(sample_id=link.sample_id)
+        frame_sample = group_sample[VIDEO_COMPONENT]
+        assert isinstance(frame_sample, McapSample)
+        log_times_ns.append(frame_sample.log_time_ns)
+    return log_times_ns

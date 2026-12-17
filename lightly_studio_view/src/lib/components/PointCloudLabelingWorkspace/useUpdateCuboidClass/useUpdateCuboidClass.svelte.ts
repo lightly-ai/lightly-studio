@@ -3,9 +3,9 @@ import { toast } from 'svelte-sonner';
 import { getTickDetailsSequenceQueryKey, useUpdateAnnotationsMutation } from '$lib/hooks';
 import { readAnnotationLabelsOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
 import type { AnnotationUpdateInput, AnnotationView } from '$lib/api/lightly_studio_local';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import type { EditRequestOptions, ReversibleAction } from '$lib/hooks/useReversibleActions';
 import { addAnnotationLabelChangeToUndoStack } from '$lib/services/addAnnotationLabelChangeToUndoStack';
-import type { AnnotationIdMap } from '../cuboidUndo';
+import type { AnnotationIdMap } from '$lib/services/annotationIdMap';
 
 interface Params {
     getCollectionId: () => string | undefined;
@@ -70,9 +70,10 @@ export function useUpdateCuboidClass({
 
     async function saveClasses(
         inputs: AnnotationUpdateInput[],
-        collectionId: string
+        collectionId: string,
+        options: EditRequestOptions = {}
     ): Promise<void> {
-        await updateAnnotations(inputs, collectionId);
+        await updateAnnotations(inputs, collectionId, options);
         for (const { annotation_id, label_name } of inputs) {
             if (label_name) unrefreshedClassNames.set(annotation_id, label_name);
         }
@@ -93,20 +94,23 @@ export function useUpdateCuboidClass({
 
     function addUndo(
         previousAnnotation: AnnotationView,
+        nextLabelName: string,
         annotationSourceId: string,
         collectionId: string
     ): void {
         addAnnotationLabelChangeToUndoStack({
             annotations: [previousAnnotation],
+            nextLabelName,
             collectionId,
             addReversibleAction,
-            updateAnnotations: (inputs) =>
+            updateAnnotations: (inputs, options) =>
                 saveClasses(
                     inputs.map((input) => ({
                         ...input,
                         annotation_id: annotationIds.resolve(input.annotation_id)
                     })),
-                    collectionId
+                    collectionId,
+                    options
                 ),
             refresh: () => void refreshAfterClassChange(annotationSourceId)
         });
@@ -138,7 +142,7 @@ export function useUpdateCuboidClass({
         const classChanged =
             previousAnnotation?.annotation_label.annotation_label_name !== className;
         if (previousAnnotation && classChanged)
-            addUndo(previousAnnotation, annotationSourceId, collectionId);
+            addUndo(previousAnnotation, className, annotationSourceId, collectionId);
         await refreshAfterClassChange(annotationSourceId);
     }
 

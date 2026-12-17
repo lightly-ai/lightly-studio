@@ -5,14 +5,17 @@ from pathlib import Path
 
 import pytest
 from PIL import Image
+from sqlmodel import Session
 
 from lightly_studio import ImageDataset
+from tests.helpers_resolvers import count_sample_embeddings
 
 
 class TestDataset:
+    @pytest.mark.usefixtures("both_transports")
     def test_add_samples_from_coco_caption__details_valid(
         self,
-        patch_collection: None,  # noqa: ARG002
+        persistent_session: Session,
         tmp_path: Path,
     ) -> None:
         # Create and save the coco json file containing the captions
@@ -34,7 +37,8 @@ class TestDataset:
         assert len(samples) == 2
         assert {s.file_name for s in samples} == {"image1.jpg", "image2.jpg"}
         assert all(
-            len(s.sample_table.embeddings) == 1 for s in samples
+            count_sample_embeddings(session=persistent_session, sample_id=s.sample_id) == 1
+            for s in samples
         )  # Embeddings should be generated
 
         # Assert captions
@@ -97,9 +101,9 @@ class TestDataset:
                 images_path=images_path,
             )
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_samples_from_coco_caption__limit(
         self,
-        patch_collection: None,  # noqa: ARG002
         tmp_path: Path,
     ) -> None:
         annotations_path = tmp_path / "annotations.json"
@@ -136,9 +140,10 @@ class TestDataset:
                 limit=limit,
             )
 
+    @pytest.mark.usefixtures("both_transports")
     def test_add_samples_from_coco_caption__dont_embed(
         self,
-        patch_collection: None,  # noqa: ARG002
+        persistent_session: Session,
         tmp_path: Path,
     ) -> None:
         annotations_path = tmp_path / "annotations.json"
@@ -155,7 +160,10 @@ class TestDataset:
 
         # Check that an embedding was not created
         samples = list(dataset)
-        assert all(len(sample.sample_table.embeddings) == 0 for sample in samples)
+        assert all(
+            count_sample_embeddings(session=persistent_session, sample_id=sample.sample_id) == 0
+            for sample in samples
+        )
 
 
 def _create_sample_images(image_paths: list[Path]) -> None:

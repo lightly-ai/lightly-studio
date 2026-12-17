@@ -9,6 +9,14 @@
         datasetNavOptions,
         toWorkflowSampleURL
     } from '$lib/components/Workflow/datasetNavigation';
+    import type { NavigationHrefs } from '$lib/extensions';
+
+    interface Props {
+        /** Targets of previous and next. Without them, the order of the image grid applies. */
+        hrefs?: NavigationHrefs;
+    }
+
+    const { hrefs }: Props = $props();
 
     const datasetId = $derived(page.params.dataset_id!);
     const collectionType = $derived(page.params.collection_type!);
@@ -37,12 +45,6 @@
         return null;
     });
 
-    const gotoNextSample = () => {
-        if (nextURL) {
-            goto(nextURL, datasetNavOptions);
-        }
-    };
-
     const prevURL = $derived.by(() => {
         if (sampleAdjacentQuery.data?.previous_sample_id) {
             // A neighbour in a batch opens in workflow mode and keeps stepping in grid order.
@@ -59,28 +61,42 @@
         return null;
     });
 
+    const gridOrderHrefs = $derived(
+        sampleAdjacentQuery.data ? { previousHref: prevURL, nextHref: nextURL } : undefined
+    );
+    const targets = $derived(hrefs ?? gridOrderHrefs);
+
+    // Grid order keeps the sample page on the dataset order, also in workflow mode.
+    const gotoTarget = (href: string) => (hrefs ? goto(href) : goto(href, datasetNavOptions));
+
+    const gotoNextSample = () => {
+        if (targets?.nextHref) {
+            gotoTarget(targets.nextHref);
+        }
+    };
+
     const gotoPreviousSample = () => {
-        if (prevURL) {
-            goto(prevURL, datasetNavOptions);
+        if (targets?.previousHref) {
+            gotoTarget(targets.previousHref);
         }
     };
 
     const { context } = useAnnotationLabelContext();
 
     $effect(() => {
-        if (nextURL) {
-            preloadData(nextURL);
+        if (targets?.nextHref) {
+            preloadData(targets.nextHref);
         }
-        if (prevURL) {
-            preloadData(prevURL);
+        if (targets?.previousHref) {
+            preloadData(targets.previousHref);
         }
     });
 </script>
 
-{#if sampleAdjacentQuery.data}
+{#if targets}
     <SteppingNavigation
-        hasNext={nextURL !== null}
-        hasPrevious={prevURL !== null}
+        hasNext={Boolean(targets.nextHref)}
+        hasPrevious={Boolean(targets.previousHref)}
         onPrevious={gotoPreviousSample}
         onNext={gotoNextSample}
         isDrawing={context?.isDrawing}

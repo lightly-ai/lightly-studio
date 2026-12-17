@@ -40,9 +40,10 @@ def bulk_update_metadata(
         sample_id_to_existing_metadata.update({meta.sample_id: meta for meta in existing_metadata})
 
     for sample_id, new_metadata in sample_metadata:
-        metadata = sample_id_to_existing_metadata.get(
-            sample_id, SampleMetadataTable(sample_id=sample_id)
-        )
+        metadata = sample_id_to_existing_metadata.get(sample_id)
+        if metadata is None:
+            metadata = SampleMetadataTable(sample_id=sample_id)
+            sample_id_to_existing_metadata[sample_id] = metadata
         for key, value in new_metadata.items():
             metadata.set_value(key, value)
         session.add(metadata)

@@ -15,6 +15,7 @@ export const buildRequestBody = (
             offset: pageParam,
             limit: GRID_PAGE_SIZE
         },
+        priority_sample_ids: params.priority_sample_ids,
         text_embedding: params.text_embedding,
         sort_by: params.sort_by ?? undefined,
         ...(classifierSamples && {

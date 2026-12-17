@@ -111,13 +111,13 @@ def main() -> None:
         )
 
     annotation_resolver.create_many(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         parent_collection_id=dataset.collection_id,
         annotations=object_detection_gt,
         collection_name=OBJECT_DETECTION_GT_SOURCE,
     )
     annotation_resolver.create_many(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         parent_collection_id=dataset.collection_id,
         annotations=object_detection_pred,
         collection_name=OBJECT_DETECTION_PRED_SOURCE,
@@ -144,13 +144,13 @@ def main() -> None:
         )
 
     annotation_resolver.create_many(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         parent_collection_id=dataset.collection_id,
         annotations=classification_gt,
         collection_name=CLASSIFICATION_GT_SOURCE,
     )
     annotation_resolver.create_many(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         parent_collection_id=dataset.collection_id,
         annotations=classification_pred,
         collection_name=CLASSIFICATION_PRED_SOURCE,
@@ -183,13 +183,13 @@ def main() -> None:
         )
 
     annotation_resolver.create_many(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         parent_collection_id=dataset.collection_id,
         annotations=segmentation_gt,
         collection_name=SEGMENTATION_GT_SOURCE,
     )
     annotation_resolver.create_many(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         parent_collection_id=dataset.collection_id,
         annotations=segmentation_pred,
         collection_name=SEGMENTATION_PRED_SOURCE,

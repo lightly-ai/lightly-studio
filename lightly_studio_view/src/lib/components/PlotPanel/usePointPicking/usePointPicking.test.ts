@@ -7,14 +7,17 @@ const CLICKED_POINT = [{ x: 0, y: 0, identifier: 'sample-1' }];
 const pointerDown = (init: MouseEventInit) =>
     new MouseEvent('pointerdown', init) as unknown as PointerEvent;
 
-const setup = (pickedSampleIds: string[] = []) => {
+const setup = (pickedSampleIds: string[] = [], canOpenPoint = () => true) => {
     const commitPickedSampleIds = vi.fn();
+    const openPoint = vi.fn();
     const picking = usePointPicking({
         getPickedSampleIds: () => pickedSampleIds,
         getHoveredSampleId: () => 'hovered-sample',
-        commitPickedSampleIds
+        commitPickedSampleIds,
+        canOpenPoint,
+        openPoint
     });
-    return { ...picking, commitPickedSampleIds };
+    return { ...picking, commitPickedSampleIds, openPoint };
 };
 
 describe('usePointPicking', () => {
@@ -30,10 +33,56 @@ describe('usePointPicking', () => {
         expect(removed.commitPickedSampleIds).toHaveBeenCalledWith([]);
     });
 
-    it('ignores a click without shift', () => {
-        const { onPointerDown, onSelection, commitPickedSampleIds } = setup();
-        onPointerDown(pointerDown({ shiftKey: false }));
+    it('does not open the point on shift-click', () => {
+        const { onPointerDown, onSelection, openPoint } = setup();
+        onPointerDown(pointerDown({ shiftKey: true }));
         onSelection(CLICKED_POINT);
+        expect(openPoint).not.toHaveBeenCalled();
+    });
+
+    it('opens the clicked point on a plain click and keeps the picks', () => {
+        const { onPointerDown, onSelection, openPoint, commitPickedSampleIds } = setup([
+            'sample-0'
+        ]);
+        onPointerDown(pointerDown({}));
+        onSelection(CLICKED_POINT);
+        expect(openPoint).toHaveBeenCalledWith('sample-1');
+        expect(commitPickedSampleIds).not.toHaveBeenCalled();
+    });
+
+    it('does not open a point that cannot open', () => {
+        const { onPointerDown, onSelection, openPoint } = setup([], () => false);
+        onPointerDown(pointerDown({}));
+        onSelection(CLICKED_POINT);
+        expect(openPoint).not.toHaveBeenCalled();
+    });
+
+    it('does nothing on a click with Cmd, Ctrl or Alt', () => {
+        const { onPointerDown, onSelection, openPoint, commitPickedSampleIds } = setup();
+        onPointerDown(pointerDown({ metaKey: true }));
+        onSelection(CLICKED_POINT);
+        onPointerDown(pointerDown({ ctrlKey: true }));
+        onSelection(CLICKED_POINT);
+        onPointerDown(pointerDown({ altKey: true }));
+        onSelection(CLICKED_POINT);
+        expect(openPoint).not.toHaveBeenCalled();
+        expect(commitPickedSampleIds).not.toHaveBeenCalled();
+    });
+
+    it('does not open the point on a right or middle click', () => {
+        const { onPointerDown, onSelection, openPoint } = setup();
+        onPointerDown(pointerDown({ button: 2 }));
+        onSelection(CLICKED_POINT);
+        onPointerDown(pointerDown({ button: 1 }));
+        onSelection(CLICKED_POINT);
+        expect(openPoint).not.toHaveBeenCalled();
+    });
+
+    it('does nothing on a click on empty space', () => {
+        const { onPointerDown, onSelection, openPoint, commitPickedSampleIds } = setup();
+        onPointerDown(pointerDown({}));
+        onSelection([]);
+        expect(openPoint).not.toHaveBeenCalled();
         expect(commitPickedSampleIds).not.toHaveBeenCalled();
     });
 

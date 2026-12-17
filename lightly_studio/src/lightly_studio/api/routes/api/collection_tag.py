@@ -10,6 +10,8 @@ from pydantic import BaseModel, StrictInt
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Field, select
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_CONFLICT,
@@ -19,11 +21,13 @@ from lightly_studio.api.routes.api.status import (
 )
 from lightly_studio.api.routes.api.validators import Paginated
 from lightly_studio.database.db_manager import SessionDep
+from lightly_studio.errors import TagNameConflictError
 from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.tag import (
     TagCreate,
     TagCreateBody,
+    TagCreateWithSamplesBody,
     TagRenameBody,
     TagTable,
     TagView,
@@ -41,6 +45,7 @@ tag_router = APIRouter()
     "/collections/{collection_id}/tags",
     response_model=TagView,
     status_code=HTTP_STATUS_CREATED,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
 )
 def create_tag(
     session: SessionDep,
@@ -52,20 +57,22 @@ def create_tag(
     body: TagCreateBody,
 ) -> TagTable:
     """Create a new tag in the database."""
-    collection_id = collection.collection_id
-    try:
-        return tag_resolver.create(
-            session=session,
-            tag=TagCreate(**body.model_dump(exclude_unset=True), collection_id=collection_id),
-        )
-    except IntegrityError as e:
-        raise HTTPException(
-            status_code=HTTP_STATUS_CONFLICT,
-            detail=f"""
-                Tag with name {body.name} already exists
-                in the collection {collection_id}.
-            """,
-        ) from e
+    return _create_tag(session=session, collection_id=collection.collection_id, body=body)
+
+
+@tag_router.post(
+    "/collections/{collection_id}/tags/with_samples",
+    response_model=TagView,
+    status_code=HTTP_STATUS_CREATED,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
+)
+def create_tag_with_samples(
+    session: SessionDep,
+    collection: Annotated[CollectionTable, Depends(get_and_validate_collection_id)],
+    body: TagCreateWithSamplesBody,
+) -> TagTable:
+    """Create a tag and assign its initial samples in a single transaction."""
+    return _create_tag(session=session, collection_id=collection.collection_id, body=body)
 
 
 @tag_router.get("/collections/{collection_id}/tags", response_model=list[TagView])
@@ -109,7 +116,11 @@ def read_tag(
     return tag
 
 
-@tag_router.patch("/collections/{collection_id}/tags/{tag_id}", response_model=TagView)
+@tag_router.patch(
+    "/collections/{collection_id}/tags/{tag_id}",
+    response_model=TagView,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
+)
 def rename_tag(
     session: SessionDep,
     collection: Annotated[
@@ -144,7 +155,10 @@ def rename_tag(
     return tag
 
 
-@tag_router.delete("/collections/{collection_id}/tags/{tag_id}")
+@tag_router.delete(
+    "/collections/{collection_id}/tags/{tag_id}",
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
+)
 def delete_tag(
     session: SessionDep,
     # collection_id is needed for the generator
@@ -169,6 +183,7 @@ class SampleIdsBody(BaseModel):
 @tag_router.post(
     "/collections/{collection_id}/tags/{tag_id}/add/samples",
     status_code=HTTP_STATUS_CREATED,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
 )
 def add_sample_ids_to_tag_id(
     session: SessionDep,
@@ -212,6 +227,7 @@ class TagByFilterBody(BaseModel):
 @tag_router.post(
     "/collections/{collection_id}/tags/{tag_id}/add/samples_by_filter",
     status_code=HTTP_STATUS_CREATED,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
 )
 def add_samples_to_tag_by_filter(
     session: SessionDep,
@@ -274,6 +290,7 @@ class SplitDatasetResult(BaseModel):
     "/collections/{collection_id}/tags/split",
     response_model=list[SplitDatasetResult],
     status_code=HTTP_STATUS_CREATED,
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
 )
 def split_dataset(
     session: SessionDep,
@@ -337,6 +354,7 @@ def _validate_split_filter(collection: CollectionTable, grid_filter: GridFilter 
 
 @tag_router.delete(
     "/collections/{collection_id}/tags/{tag_id}/remove/samples",
+    dependencies=[Depends(authorization.require(action=Action.TAG_WRITE))],
 )
 def remove_thing_ids_to_tag_id(
     session: SessionDep,
@@ -356,3 +374,23 @@ def remove_thing_ids_to_tag_id(
         session=session, tag_id=tag_id, sample_ids=sample_ids
     )
     return True
+
+
+def _create_tag(
+    session: SessionDep, collection_id: UUID, body: TagCreateBody | TagCreateWithSamplesBody
+) -> TagTable:
+    try:
+        return tag_resolver.create(
+            session=session,
+            tag=TagCreate(name=body.name, collection_id=collection_id),
+            sample_ids=body.sample_ids,
+        )
+    except IntegrityError as exc:
+        existing_tag = tag_resolver.get_by_name(
+            session=session, tag_name=body.name, collection_id=collection_id
+        )
+        if existing_tag is None:
+            raise
+        raise TagNameConflictError(
+            f"Tag with name {body.name} already exists in the collection {collection_id}."
+        ) from exc

@@ -1,6 +1,7 @@
 <script lang="ts">
     /// <reference types="svelte/elements" />
     import type { SVGAttributes } from 'svelte/elements';
+    import { isInputElement } from '$lib/utils';
 
     type SampleAnnotationRectProps = {
         sample: {
@@ -8,7 +9,7 @@
             height: number;
         };
         interactionRect?: SVGRectElement | undefined | null;
-        cursor: 'auto' | 'crosshair';
+        cursor: 'auto' | 'crosshair' | 'pointer' | 'copy';
         pointerEvents?: 'all' | 'none';
     } & SVGAttributes<SVGRectElement>;
 
@@ -25,6 +26,13 @@
         onpointercancel,
         onkeydown
     }: SampleAnnotationRectProps = $props();
+
+    // The focused element keeps focus until after pointerdown. Blur a focused field first, so it
+    // applies a typed value, such as the brush size, before the tool uses it.
+    const handlePointerDown: SampleAnnotationRectProps['onpointerdown'] = (event) => {
+        if (isInputElement(document.activeElement)) (document.activeElement as HTMLElement).blur();
+        onpointerdown?.(event);
+    };
 </script>
 
 <rect
@@ -39,7 +47,7 @@
     {onclick}
     {onpointermove}
     {onpointerleave}
-    {onpointerdown}
+    onpointerdown={handlePointerDown}
     {onpointerup}
     {onpointercancel}
     {onkeydown}

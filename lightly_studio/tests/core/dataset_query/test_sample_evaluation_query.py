@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 from sqlmodel import Session
 
 from lightly_studio.core.dataset_query import AND
@@ -16,28 +17,30 @@ from lightly_studio.resolvers import (
 )
 from tests.helpers_resolvers import create_collection, create_image
 
+pytestmark = pytest.mark.usefixtures("both_transports")
 
-def test_sample_evaluation_query__filters_matching_samples(db_session: Session) -> None:
-    dataset = create_collection(session=db_session)
+
+def test_sample_evaluation_query__filters_matching_samples(persistent_session: Session) -> None:
+    dataset = create_collection(session=persistent_session)
     collection_id = dataset.collection_id
     image_a = create_image(
-        session=db_session, collection_id=collection_id, file_path_abs="/path/to/a.jpg"
+        session=persistent_session, collection_id=collection_id, file_path_abs="/path/to/a.jpg"
     )
     image_b = create_image(
-        session=db_session, collection_id=collection_id, file_path_abs="/path/to/b.jpg"
+        session=persistent_session, collection_id=collection_id, file_path_abs="/path/to/b.jpg"
     )
     gt_collection = create_collection(
-        session=db_session,
+        session=persistent_session,
         parent_collection_id=collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     pred_collection = create_collection(
-        session=db_session,
+        session=persistent_session,
         parent_collection_id=collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     run = evaluation_run_resolver.create(
-        session=db_session,
+        session=persistent_session,
         evaluation_run_input=EvaluationRunCreate(
             name="run1",
             gt_annotation_collection_id=gt_collection.collection_id,
@@ -47,7 +50,7 @@ def test_sample_evaluation_query__filters_matching_samples(db_session: Session) 
         ),
     )
     evaluation_sample_metric_resolver.create_many(
-        session=db_session,
+        session=persistent_session,
         records=[
             EvaluationSampleMetricCreate(
                 evaluation_run_id=run.id,
@@ -65,7 +68,7 @@ def test_sample_evaluation_query__filters_matching_samples(db_session: Session) 
     )
 
     results = (
-        DatasetQuery(dataset=dataset, session=db_session)
+        DatasetQuery(dataset=dataset)
         .match(SampleEvaluationQuery("run1", EvaluationMetricField("score") > 0.5))
         .to_list()
     )
@@ -73,31 +76,31 @@ def test_sample_evaluation_query__filters_matching_samples(db_session: Session) 
     assert [result.sample_id for result in results] == [image_b.sample_id]
 
 
-def test_sample_evaluation_query__scopes_run_name_to_dataset(db_session: Session) -> None:
+def test_sample_evaluation_query__scopes_run_name_to_dataset(persistent_session: Session) -> None:
     """Test filtering when another dataset has a run with the same name."""
-    dataset = create_collection(session=db_session)
+    dataset = create_collection(session=persistent_session)
     image_a = create_image(
-        session=db_session,
+        session=persistent_session,
         collection_id=dataset.collection_id,
         file_path_abs="/path/to/a.jpg",
     )
     image_b = create_image(
-        session=db_session,
+        session=persistent_session,
         collection_id=dataset.collection_id,
         file_path_abs="/path/to/b.jpg",
     )
     gt_collection = create_collection(
-        session=db_session,
+        session=persistent_session,
         parent_collection_id=dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     pred_collection = create_collection(
-        session=db_session,
+        session=persistent_session,
         parent_collection_id=dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     run = evaluation_run_resolver.create(
-        session=db_session,
+        session=persistent_session,
         evaluation_run_input=EvaluationRunCreate(
             name="run1",
             gt_annotation_collection_id=gt_collection.collection_id,
@@ -107,24 +110,24 @@ def test_sample_evaluation_query__scopes_run_name_to_dataset(db_session: Session
         ),
     )
 
-    other_dataset = create_collection(session=db_session)
+    other_dataset = create_collection(session=persistent_session)
     other_image = create_image(
-        session=db_session,
+        session=persistent_session,
         collection_id=other_dataset.collection_id,
         file_path_abs="/path/to/other.jpg",
     )
     other_gt_collection = create_collection(
-        session=db_session,
+        session=persistent_session,
         parent_collection_id=other_dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     other_pred_collection = create_collection(
-        session=db_session,
+        session=persistent_session,
         parent_collection_id=other_dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     other_run = evaluation_run_resolver.create(
-        session=db_session,
+        session=persistent_session,
         evaluation_run_input=EvaluationRunCreate(
             name="run1",
             gt_annotation_collection_id=other_gt_collection.collection_id,
@@ -134,7 +137,7 @@ def test_sample_evaluation_query__scopes_run_name_to_dataset(db_session: Session
         ),
     )
     evaluation_sample_metric_resolver.create_many(
-        session=db_session,
+        session=persistent_session,
         records=[
             EvaluationSampleMetricCreate(
                 evaluation_run_id=run.id,
@@ -158,44 +161,44 @@ def test_sample_evaluation_query__scopes_run_name_to_dataset(db_session: Session
     )
 
     results = (
-        DatasetQuery(dataset=dataset, session=db_session)
+        DatasetQuery(dataset=dataset)
         .match(SampleEvaluationQuery("run1", EvaluationMetricField("score") < 0.5))
         .to_list()
     )
     assert [result.sample_id for result in results] == [image_b.sample_id]
 
     results = (
-        DatasetQuery(dataset=dataset, session=db_session)
+        DatasetQuery(dataset=dataset)
         .match(SampleEvaluationQuery("run1", NOT(EvaluationMetricField("score") > 0.5)))
         .to_list()
     )
     assert [result.sample_id for result in results] == [image_b.sample_id]
 
 
-def test_sample_evaluation_query__matches_multiple_metrics(db_session: Session) -> None:
-    dataset = create_collection(session=db_session)
+def test_sample_evaluation_query__matches_multiple_metrics(persistent_session: Session) -> None:
+    dataset = create_collection(session=persistent_session)
     image_a = create_image(
-        session=db_session,
+        session=persistent_session,
         collection_id=dataset.collection_id,
         file_path_abs="/path/to/a.jpg",
     )
     image_b = create_image(
-        session=db_session,
+        session=persistent_session,
         collection_id=dataset.collection_id,
         file_path_abs="/path/to/b.jpg",
     )
     gt_collection = create_collection(
-        session=db_session,
+        session=persistent_session,
         parent_collection_id=dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     pred_collection = create_collection(
-        session=db_session,
+        session=persistent_session,
         parent_collection_id=dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     run = evaluation_run_resolver.create(
-        session=db_session,
+        session=persistent_session,
         evaluation_run_input=EvaluationRunCreate(
             name="run1",
             gt_annotation_collection_id=gt_collection.collection_id,
@@ -205,7 +208,7 @@ def test_sample_evaluation_query__matches_multiple_metrics(db_session: Session) 
         ),
     )
     evaluation_sample_metric_resolver.create_many(
-        session=db_session,
+        session=persistent_session,
         records=[
             EvaluationSampleMetricCreate(
                 evaluation_run_id=run.id,
@@ -235,7 +238,7 @@ def test_sample_evaluation_query__matches_multiple_metrics(db_session: Session) 
     )
 
     results = (
-        DatasetQuery(dataset=dataset, session=db_session)
+        DatasetQuery(dataset=dataset)
         .match(
             SampleEvaluationQuery(
                 "run1",
@@ -248,7 +251,7 @@ def test_sample_evaluation_query__matches_multiple_metrics(db_session: Session) 
     assert [result.sample_id for result in results] == [image_b.sample_id]
 
     results = (
-        DatasetQuery(dataset=dataset, session=db_session)
+        DatasetQuery(dataset=dataset)
         .match(
             SampleEvaluationQuery(
                 "run1",
@@ -262,30 +265,30 @@ def test_sample_evaluation_query__matches_multiple_metrics(db_session: Session) 
     assert [result.sample_id for result in results] == [image_b.sample_id]
 
 
-def test_sample_evaluation_query__matches_run_without_criteria(db_session: Session) -> None:
-    dataset = create_collection(session=db_session)
+def test_sample_evaluation_query__matches_run_without_criteria(persistent_session: Session) -> None:
+    dataset = create_collection(session=persistent_session)
     image_a = create_image(
-        session=db_session,
+        session=persistent_session,
         collection_id=dataset.collection_id,
         file_path_abs="/path/to/a.jpg",
     )
     create_image(
-        session=db_session,
+        session=persistent_session,
         collection_id=dataset.collection_id,
         file_path_abs="/path/to/b.jpg",
     )
     gt_collection = create_collection(
-        session=db_session,
+        session=persistent_session,
         parent_collection_id=dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     pred_collection = create_collection(
-        session=db_session,
+        session=persistent_session,
         parent_collection_id=dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
     run = evaluation_run_resolver.create(
-        session=db_session,
+        session=persistent_session,
         evaluation_run_input=EvaluationRunCreate(
             name="run1",
             gt_annotation_collection_id=gt_collection.collection_id,
@@ -295,7 +298,7 @@ def test_sample_evaluation_query__matches_run_without_criteria(db_session: Sessi
         ),
     )
     evaluation_sample_metric_resolver.create_many(
-        session=db_session,
+        session=persistent_session,
         records=[
             EvaluationSampleMetricCreate(
                 evaluation_run_id=run.id,
@@ -306,10 +309,6 @@ def test_sample_evaluation_query__matches_run_without_criteria(db_session: Sessi
         ],
     )
 
-    results = (
-        DatasetQuery(dataset=dataset, session=db_session)
-        .match(SampleEvaluationQuery(run_name="run1"))
-        .to_list()
-    )
+    results = DatasetQuery(dataset=dataset).match(SampleEvaluationQuery(run_name="run1")).to_list()
 
     assert [result.sample_id for result in results] == [image_a.sample_id]

@@ -14,6 +14,7 @@ interface UseTagsOptions {
 interface UseTagsReturn {
     tags: Readable<Tag[]>;
     tagsSelected: Readable<Set<string>>;
+    filterToTag: (tagId: string) => void;
     clearTagsSelected: () => void;
     clearTagSelected: (tagId: string) => void;
     setTagSelected: (tagId: string, isSelected: boolean) => void;
@@ -46,6 +47,7 @@ export function useTags(options: UseTagsOptions): UseTagsReturn {
         isLoading.set(true);
         currentLoadPromise = readAllTags(collection_id)
             .then((allTags) => {
+                error.set(null);
                 const validTagIds = allTags.map((tag) => tag.tag_id);
 
                 // Store tags by collection_id to prevent preloading from overwriting other collections' tags
@@ -171,6 +173,7 @@ export function useTags(options: UseTagsOptions): UseTagsReturn {
         tagSelectionToggle,
         setTagSelected,
         setTagsSelected,
+        filterToTag: (tagId) => replaceTagsSelected([tagId]),
         clearTagsSelected,
         clearTagSelected,
         isLoading: readonly(isLoading),

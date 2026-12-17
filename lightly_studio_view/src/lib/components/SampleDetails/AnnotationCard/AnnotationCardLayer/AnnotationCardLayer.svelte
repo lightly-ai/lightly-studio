@@ -6,7 +6,7 @@
     import { PendingBoxCard } from '../PendingBoxCard';
 
     // The cards over the canvas: the class picker of a drawn box, else the card of the selected
-    // box or mask, for class, source and delete. The cards hide themselves while drawing.
+    // box, mask or polygon, for class, source and delete. The cards hide themselves while drawing.
     interface Props {
         /** The collection that owns the annotation classes and sources. */
         collectionId: string;
@@ -32,7 +32,8 @@
 
     const CARD_TYPES: string[] = [
         AnnotationType.OBJECT_DETECTION,
-        AnnotationType.SEGMENTATION_MASK
+        AnnotationType.SEGMENTATION_MASK,
+        AnnotationType.POLYGON
     ];
     const selectedAnnotation = $derived(
         $isEditingMode && !context.isOnAnnotationDetailsView

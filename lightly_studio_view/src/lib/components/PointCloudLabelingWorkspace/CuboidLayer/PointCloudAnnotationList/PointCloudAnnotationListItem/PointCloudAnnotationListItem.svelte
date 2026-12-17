@@ -2,9 +2,11 @@
     import type { CuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
     import type { useUpdateCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation';
     import PointCloudAnnotationDetails from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails';
+    import AnnotationEgoDistance from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails/AnnotationEgoDistance';
     import PointCloudAnnotationHeader from './PointCloudAnnotationHeader';
     import { cn } from '$lib/utils';
     import PointCloudAnnotationTags from './PointCloudAnnotationTags';
+    import type { ComponentProps } from 'svelte';
 
     interface Props {
         /** Cuboid displayed by this row. */
@@ -43,6 +45,8 @@
         onToggleVisibility?: (cuboid: CuboidAnnotation) => void;
         /** Reloads the tick after a tag of this cuboid is added or removed. */
         onTagsChange?: () => void;
+        /** Flat distance from the ego; omitted while the ego range is off. */
+        distance?: ComponentProps<typeof AnnotationEgoDistance>;
     }
 
     let {
@@ -61,7 +65,8 @@
         isHidden = false,
         isVisibilityLocked = false,
         onToggleVisibility,
-        onTagsChange
+        onTagsChange,
+        distance
     }: Props = $props();
 
     function handleAnnotationChange(
@@ -110,6 +115,14 @@
                 onAnnotationChange={handleAnnotationChange}
                 {onTrackChange}
             />
+            {#if distance}
+                <dl class="mt-3 text-diffuse-foreground">
+                    <AnnotationEgoDistance
+                        meters={distance.meters}
+                        isBeyondRange={distance.isBeyondRange}
+                    />
+                </dl>
+            {/if}
         </div>
     {/if}
 </div>

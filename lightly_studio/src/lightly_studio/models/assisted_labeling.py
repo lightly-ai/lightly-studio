@@ -24,8 +24,6 @@ class AssistedLabelingStatusView(BaseModel):
 NormalizedCoordinate = Annotated[float, pydantic.Field(ge=0, le=1, allow_inf_nan=False)]
 _NORMALIZED_UPPER_BOUND = 1.000001
 MAX_INTERACTIVE_POINTS = 100
-DEFAULT_MAX_INSTANCES = 16
-MAX_INSTANCES_LIMIT = 32
 MAX_INSTANCES_BOXES = 100
 MAX_INSTANCES_TEXT_PROMPT_LENGTH = 200
 DEFAULT_MODEL_THRESHOLD = 0.5
@@ -129,7 +127,6 @@ class InstancesAnnotationRequest(BaseModel):
     Attributes:
         text_prompt: What to find, for example a class name.
         boxes: Optional examples of instances that the text prompt can miss.
-        max_instances: Maximum number of previews.
     """
 
     collection_id: UUID
@@ -143,7 +140,6 @@ class InstancesAnnotationRequest(BaseModel):
     boxes: list[AnnotationBox] | None = pydantic.Field(
         default=None, min_length=1, max_length=MAX_INSTANCES_BOXES
     )
-    max_instances: int = pydantic.Field(default=DEFAULT_MAX_INSTANCES, ge=1, le=MAX_INSTANCES_LIMIT)
 
 
 class InstancesAnnotationResponse(BaseModel):
@@ -170,10 +166,11 @@ class LabelingModelsView(BaseModel):
     """The labeling models that the GUI can run.
 
     Attributes:
-        models: The registered labeling models that are ready. Empty if no model is
-            registered. Excludes models that are still loading.
-        has_loading_models: True if a registered model is still loading. The GUI requests
-            the models again while this is True.
+        models: The labeling models that are ready. Empty if no model is registered or
+            saved. Excludes models that are still loading.
+        has_loading_models: True if a registered model is still loading, or a saved
+            server cannot be connected now. The GUI requests the models again while this
+            is True.
     """
 
     models: list[LabelingModelView]

@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import { HISTORY_REQUEST } from '$lib/hooks/useReversibleActions';
 import { useCopyAnnotationToSource } from './useCopyAnnotationToSource.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -9,6 +10,7 @@ const mocks = vi.hoisted(() => ({
     error: vi.fn()
 }));
 vi.mock('$lib/hooks', () => ({
+    useAnnotationCollections: () => ({ data: [] }),
     useAnnotationLabels: () => ({
         data: [{ annotation_label_name: 'car', annotation_label_id: 'class' }]
     }),
@@ -55,9 +57,17 @@ it.each(['classification', 'object_detection', 'segmentation_mask'] as const)(
             ...original.object_detection_details,
             ...original.segmentation_details
         });
+        expect(mocks.undo.mock.lastCall![0].description).toBe(
+            'Duplicate annotation to another annotation source'
+        );
         current.collectionId = 'another-collection';
         await mocks.undo.mock.lastCall![0].execute();
-        expect(mocks.remove).toHaveBeenLastCalledWith('copy', annotation_type, 'images');
+        expect(mocks.remove).toHaveBeenLastCalledWith(
+            'copy',
+            annotation_type,
+            'images',
+            HISTORY_REQUEST
+        );
     }
 );
 
@@ -97,4 +107,20 @@ it('blocks repeated requests, reports failure, and allows retry', async () => {
     expect(mocks.error).toHaveBeenCalled();
     expect(mocks.undo).not.toHaveBeenCalled();
     expect(await action.copy('human')).toBe(true);
+});
+
+it('adds a redo that copies the annotation again', async () => {
+    mocks.create.mockResolvedValue({ ...annotation, sample_id: 'copy' });
+    await useCopyAnnotationToSource(() => params()).copy('human');
+    mocks.create.mockClear();
+
+    await mocks.undo.mock.lastCall![0].redo();
+
+    expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+            annotation_label_id: 'class',
+            annotation_type: 'classification'
+        }),
+        HISTORY_REQUEST
+    );
 });

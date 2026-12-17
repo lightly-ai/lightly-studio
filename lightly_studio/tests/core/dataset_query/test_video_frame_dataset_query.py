@@ -5,6 +5,7 @@ import pytest
 from lightly_studio.core.dataset_query import OrderByField
 from lightly_studio.core.dataset_query.video_frame_sample_field import VideoFrameSampleField
 from lightly_studio.core.video.video_dataset import VideoDataset
+from lightly_studio.database import db_manager
 from tests.resolvers.video.helpers import VideoStub, create_video_with_frames
 
 
@@ -14,7 +15,7 @@ def dataset(patch_collection: None) -> VideoDataset:  # noqa: ARG001
     dataset = VideoDataset.create(name="ds")
     for path, fps in (("/data/a.mp4", 3.0), ("/data/b.mp4", 2.0)):
         create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path=path, duration_s=1.0, fps=fps),
         )

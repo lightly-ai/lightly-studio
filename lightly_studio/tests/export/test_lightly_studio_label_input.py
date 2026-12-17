@@ -33,15 +33,15 @@ from tests.helpers_resolvers import (
 class TestLightlyStudioLabelInput:
     def test_get_categories(
         self,
-        db_session: Session,
+        persistent_session: Session,
         collection_with_annotations: CollectionTable,
     ) -> None:
         collection = collection_with_annotations
 
         label_input = LightlyStudioObjectDetectionInput(
-            session=db_session,
+            session=persistent_session,
             dataset_id=collection.dataset_id,
-            samples=DatasetQuery(dataset=collection, session=db_session),
+            samples=DatasetQuery(dataset=collection),
             annotation_collection_id=None,
             sample_to_image=image_dataset_export.image_sample_to_image,
         )
@@ -53,15 +53,15 @@ class TestLightlyStudioLabelInput:
 
     def test_get_categories__pascalvoc_segmentation_mask_starts_with_one(
         self,
-        db_session: Session,
+        persistent_session: Session,
         collection_with_annotations: CollectionTable,
     ) -> None:
         collection = collection_with_annotations
 
         label_input = LightlyStudioPascalVOCInstanceSegmentationInput(
-            session=db_session,
+            session=persistent_session,
             dataset_id=collection.dataset_id,
-            samples=DatasetQuery(dataset=collection, session=db_session),
+            samples=DatasetQuery(dataset=collection),
             annotation_collection_id=None,
             sample_to_image=image_dataset_export.image_sample_to_image,
         )
@@ -73,32 +73,36 @@ class TestLightlyStudioLabelInput:
 
     def test_get_categories__no_annotations(
         self,
-        db_session: Session,
+        persistent_session: Session,
     ) -> None:
-        collection = create_collection(session=db_session)
+        collection = create_collection(session=persistent_session)
         images = [
             ImageStub(path="img1", width=100, height=100),
             ImageStub(path="img2", width=200, height=200),
         ]
-        create_images(db_session=db_session, collection_id=collection.collection_id, images=images)
+        create_images(
+            db_session=persistent_session,
+            collection_id=collection.collection_id,
+            images=images,
+        )
         label_input = LightlyStudioObjectDetectionInput(
-            session=db_session,
+            session=persistent_session,
             dataset_id=collection.dataset_id,
-            samples=DatasetQuery(dataset=collection, session=db_session),
+            samples=DatasetQuery(dataset=collection),
             annotation_collection_id=None,
             sample_to_image=image_dataset_export.image_sample_to_image,
         )
         assert list(label_input.get_categories()) == []
 
     def test_get_images(
-        self, db_session: Session, collection_with_annotations: CollectionTable
+        self, persistent_session: Session, collection_with_annotations: CollectionTable
     ) -> None:
         collection = collection_with_annotations
 
         label_input = LightlyStudioObjectDetectionInput(
-            session=db_session,
+            session=persistent_session,
             dataset_id=collection.dataset_id,
-            samples=DatasetQuery(dataset=collection, session=db_session),
+            samples=DatasetQuery(dataset=collection),
             annotation_collection_id=None,
             sample_to_image=image_dataset_export.image_sample_to_image,
         )
@@ -108,26 +112,26 @@ class TestLightlyStudioLabelInput:
             Image(id=2, filename="img3", width=300, height=300),
         ]
 
-    def test_get_images__no_images(self, db_session: Session) -> None:
-        collection = create_collection(session=db_session)
+    def test_get_images__no_images(self, persistent_session: Session) -> None:
+        collection = create_collection(session=persistent_session)
         label_input = LightlyStudioObjectDetectionInput(
-            session=db_session,
+            session=persistent_session,
             dataset_id=collection.dataset_id,
-            samples=DatasetQuery(dataset=collection, session=db_session),
+            samples=DatasetQuery(dataset=collection),
             annotation_collection_id=None,
             sample_to_image=image_dataset_export.image_sample_to_image,
         )
         assert list(label_input.get_images()) == []
 
     def test_get_labels(
-        self, db_session: Session, collection_with_annotations: CollectionTable
+        self, persistent_session: Session, collection_with_annotations: CollectionTable
     ) -> None:
         collection = collection_with_annotations
 
         label_input = LightlyStudioObjectDetectionInput(
-            session=db_session,
+            session=persistent_session,
             dataset_id=collection.dataset_id,
-            samples=DatasetQuery(dataset=collection, session=db_session),
+            samples=DatasetQuery(dataset=collection),
             annotation_collection_id=None,
             sample_to_image=image_dataset_export.image_sample_to_image,
         )
@@ -165,18 +169,22 @@ class TestLightlyStudioLabelInput:
             objects=[],
         )
 
-    def test_get_labels__no_annotations(self, db_session: Session) -> None:
-        collection = create_collection(session=db_session)
+    def test_get_labels__no_annotations(self, persistent_session: Session) -> None:
+        collection = create_collection(session=persistent_session)
         images = [
             ImageStub(path="img1", width=100, height=100),
             ImageStub(path="img2", width=200, height=200),
         ]
-        create_images(db_session=db_session, collection_id=collection.collection_id, images=images)
+        create_images(
+            db_session=persistent_session,
+            collection_id=collection.collection_id,
+            images=images,
+        )
 
         label_input = LightlyStudioObjectDetectionInput(
-            session=db_session,
+            session=persistent_session,
             dataset_id=collection.dataset_id,
-            samples=DatasetQuery(dataset=collection, session=db_session),
+            samples=DatasetQuery(dataset=collection),
             annotation_collection_id=None,
             sample_to_image=image_dataset_export.image_sample_to_image,
         )
@@ -193,24 +201,28 @@ class TestLightlyStudioLabelInput:
             objects=[],
         )
 
-    def test_get_labels__annotation_collection_id(self, db_session: Session) -> None:
+    def test_get_labels__annotation_collection_id(self, persistent_session: Session) -> None:
         """Only annotations from the specified collection are exported."""
-        collection = create_collection(session=db_session)
+        collection = create_collection(session=persistent_session)
         image = create_image(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             file_path_abs="img1",
             width=100,
             height=100,
         )
         dog_label = create_annotation_label(
-            session=db_session, root_collection_id=collection.collection_id, label_name="dog"
+            session=persistent_session,
+            root_collection_id=collection.collection_id,
+            label_name="dog",
         )
         cat_label = create_annotation_label(
-            session=db_session, root_collection_id=collection.collection_id, label_name="cat"
+            session=persistent_session,
+            root_collection_id=collection.collection_id,
+            label_name="cat",
         )
         create_annotation(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=dog_label.annotation_label_id,
@@ -218,7 +230,7 @@ class TestLightlyStudioLabelInput:
             annotation_data={"x": 10, "y": 10, "width": 10, "height": 10},
         )
         create_annotation(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=cat_label.annotation_label_id,
@@ -226,13 +238,13 @@ class TestLightlyStudioLabelInput:
             annotation_data={"x": 20, "y": 20, "width": 20, "height": 20},
         )
         source_1_id = collection_resolver.get_or_create_child_collection(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             sample_type=SampleType.ANNOTATION,
             name="source_1",
         )
         source_2_id = collection_resolver.get_or_create_child_collection(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             sample_type=SampleType.ANNOTATION,
             name="source_2",
@@ -240,9 +252,9 @@ class TestLightlyStudioLabelInput:
 
         # cat=id_0, dog=id_1 (categories are sorted alphabetically)
         label_input_source_1 = LightlyStudioObjectDetectionInput(
-            session=db_session,
+            session=persistent_session,
             dataset_id=collection.dataset_id,
-            samples=DatasetQuery(dataset=collection, session=db_session),
+            samples=DatasetQuery(dataset=collection),
             annotation_collection_id=source_1_id,
             sample_to_image=image_dataset_export.image_sample_to_image,
         )
@@ -260,9 +272,9 @@ class TestLightlyStudioLabelInput:
         ]
 
         label_input_source_2 = LightlyStudioObjectDetectionInput(
-            session=db_session,
+            session=persistent_session,
             dataset_id=collection.dataset_id,
-            samples=DatasetQuery(dataset=collection, session=db_session),
+            samples=DatasetQuery(dataset=collection),
             annotation_collection_id=source_2_id,
             sample_to_image=image_dataset_export.image_sample_to_image,
         )
@@ -280,25 +292,29 @@ class TestLightlyStudioLabelInput:
         ]
 
     def test_get_labels__annotation_collection_id_none_with_multiple_sources(
-        self, db_session: Session
+        self, persistent_session: Session
     ) -> None:
         """Annotations from all collections are exported when annotation_collection_id is None."""
-        collection = create_collection(session=db_session)
+        collection = create_collection(session=persistent_session)
         image = create_image(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             file_path_abs="img1",
             width=100,
             height=100,
         )
         dog_label = create_annotation_label(
-            session=db_session, root_collection_id=collection.collection_id, label_name="dog"
+            session=persistent_session,
+            root_collection_id=collection.collection_id,
+            label_name="dog",
         )
         cat_label = create_annotation_label(
-            session=db_session, root_collection_id=collection.collection_id, label_name="cat"
+            session=persistent_session,
+            root_collection_id=collection.collection_id,
+            label_name="cat",
         )
         create_annotation(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=dog_label.annotation_label_id,
@@ -306,7 +322,7 @@ class TestLightlyStudioLabelInput:
             annotation_data={"x": 10, "y": 10, "width": 10, "height": 10},
         )
         create_annotation(
-            session=db_session,
+            session=persistent_session,
             collection_id=collection.collection_id,
             sample_id=image.sample_id,
             annotation_label_id=cat_label.annotation_label_id,
@@ -316,9 +332,9 @@ class TestLightlyStudioLabelInput:
 
         # cat=id_0, dog=id_1 (categories are sorted alphabetically)
         label_input = LightlyStudioObjectDetectionInput(
-            session=db_session,
+            session=persistent_session,
             dataset_id=collection.dataset_id,
-            samples=DatasetQuery(dataset=collection, session=db_session),
+            samples=DatasetQuery(dataset=collection),
             annotation_collection_id=None,
             sample_to_image=image_dataset_export.image_sample_to_image,
         )
@@ -339,21 +355,25 @@ class TestLightlyStudioLabelInput:
             ),
         ]
 
-    def test_get_labels__segmentation_mask(self, db_session: Session) -> None:
+    def test_get_labels__segmentation_mask(self, persistent_session: Session) -> None:
         """We currently export only object detection annotations, not segmentation mask."""
-        collection = create_collection(session=db_session)
+        collection = create_collection(session=persistent_session)
         images_to_create = [
             ImageStub(path="img1", width=100, height=100),
             ImageStub(path="img2", width=200, height=200),
         ]
         images = create_images(
-            db_session=db_session, collection_id=collection.collection_id, images=images_to_create
+            db_session=persistent_session,
+            collection_id=collection.collection_id,
+            images=images_to_create,
         )
         dog_label = create_annotation_label(
-            session=db_session, root_collection_id=collection.collection_id, label_name="dog"
+            session=persistent_session,
+            root_collection_id=collection.collection_id,
+            label_name="dog",
         )
         annotation_resolver.create_many(
-            session=db_session,
+            session=persistent_session,
             parent_collection_id=collection.collection_id,
             annotations=[
                 AnnotationCreate(
@@ -370,9 +390,9 @@ class TestLightlyStudioLabelInput:
             ],
         )
         label_input = LightlyStudioObjectDetectionInput(
-            session=db_session,
+            session=persistent_session,
             dataset_id=collection.dataset_id,
-            samples=DatasetQuery(dataset=collection, session=db_session),
+            samples=DatasetQuery(dataset=collection),
             annotation_collection_id=None,
             sample_to_image=image_dataset_export.image_sample_to_image,
         )

@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { PageData } from './$types';
+    import { goto } from '$app/navigation';
     import { page } from '$app/state';
     import { useMcapSequenceSummary } from '$lib/hooks';
     import PointCloudLabelingWorkspace from '$lib/components/PointCloudLabelingWorkspace/PointCloudLabelingWorkspace.svelte';
@@ -12,6 +13,7 @@
         createWorkflowFileContext,
         getWorkflowParams
     } from '$lib/contexts/WorkflowFile.svelte';
+    import { ExtensionSlot, type NavigationHrefs } from '$lib/extensions';
 
     const { data }: { data: PageData } = $props();
     const {
@@ -109,6 +111,19 @@
         const onNextSequence = neighbours.onNextSequence;
         if (onNextSequence) return workflow.registerNext(onNextSequence);
     });
+
+    // Opens on the first tick: the tick hash of the current sequence is not carried over.
+    const toSequenceHref = (targetSequenceId: string) =>
+        routeHelpers.toPointCloudLabeling({
+            datasetId: page.params.dataset_id!,
+            collectionType,
+            collectionId,
+            sequenceId: targetSequenceId
+        });
+
+    // Without a callback, the timeline disables its button.
+    const toNavigationCallback = (href: string | null) =>
+        href ? () => void goto(href) : undefined;
 </script>
 
 <div
@@ -116,18 +131,31 @@
     data-testid="point-cloud-labeling-route"
 >
     <div class="h-full min-h-0 w-full overflow-hidden">
-        <PointCloudLabelingWorkspace
-            {datasetId}
-            {collectionId}
-            {annotationSourceCollectionId}
-            {sequenceId}
-            {sourcePath}
-            tickNumber={hashState.tick}
-            openCamera={hashState.openCamera}
-            onOpenCameraChange={hashState.setOpenCamera}
-            onTickChange={hashState.setTick}
-            onPreviousSequence={neighbours.onPreviousSequence}
-            onNextSequence={neighbours.onNextSequence}
-        />
+        <ExtensionSlot
+            name="sample.details.navigation"
+            props={{ sampleId: sequenceId, toSampleHref: toSequenceHref }}
+        >
+            {#snippet children(hrefs?: NavigationHrefs)}
+                <!-- A batch always steps in batch order; a registered navigation replaces the grid order. -->
+                {@const pluginHrefs = neighbours.batchOrder ? undefined : hrefs}
+                <PointCloudLabelingWorkspace
+                    {datasetId}
+                    {collectionId}
+                    {annotationSourceCollectionId}
+                    {sequenceId}
+                    {sourcePath}
+                    tickNumber={hashState.tick}
+                    openCamera={hashState.openCamera}
+                    onOpenCameraChange={hashState.setOpenCamera}
+                    onTickChange={hashState.setTick}
+                    onPreviousSequence={pluginHrefs
+                        ? toNavigationCallback(pluginHrefs.previousHref)
+                        : neighbours.onPreviousSequence}
+                    onNextSequence={pluginHrefs
+                        ? toNavigationCallback(pluginHrefs.nextHref)
+                        : neighbours.onNextSequence}
+                />
+            {/snippet}
+        </ExtensionSlot>
     </div>
 </div>

@@ -1,3 +1,5 @@
+CHECK_COVERAGE := uv run --no-project python ../.github/scripts/check_coverage.py
+
 .PHONY: clean
 clean:
 ifeq ($(OS),Windows_NT)
@@ -27,13 +29,13 @@ test:
 	@echo "Running tests..."
 	uv run pytest
 
-# Full-suite line coverage for the Fast Track coverage guardrail, which reads coverage.json
-# rather than running tests itself.
+# Per-file coverage check run in CI.
 .PHONY: test-coverage
 test-coverage:
 	@echo "Running tests with coverage..."
 	uv run pytest --cov=src/lightly_studio_serve \
 	  --cov-report=json:coverage.json \
 	  --cov-report=term-missing:skip-covered
+	$(CHECK_COVERAGE) --report coverage.json --allowlist coverage_allowlist.toml $(COVERAGE_CHECK_ARGS)
 
 include ../make/python.mk

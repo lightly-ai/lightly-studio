@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
 import { render } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { writable, get, type Writable } from 'svelte/store';
@@ -10,6 +10,7 @@ import { capturedProps, resetCapturedProps } from './VideoDetails.stub.svelte';
 // exercises only the frame-loading and deep-link handoff logic it owns.
 vi.mock('$lib/components', async () => {
     const stub = (await import('./VideoDetails.stub.svelte')).default;
+    const playerStub = (await import('./VideoDetails.player.stub.svelte')).default;
     return {
         Card: stub,
         CardContent: stub,
@@ -17,7 +18,7 @@ vi.mock('$lib/components', async () => {
         SegmentTags: stub,
         VideoDetailsNavigation: stub,
         VideoFrameDetails: stub,
-        VideoPlayer: stub,
+        VideoPlayer: playerStub,
         SidePanelToggleButton: stub
     };
 });
@@ -198,5 +199,32 @@ describe('VideoDetails', () => {
         expect(vi.mocked(useVideoFrames).mock.calls.length).toBe(callsBefore);
         // The current frame must still be set — the overlay stays initialized.
         expect(get(currentFrame)).toBeDefined();
+    });
+
+    it('draws the frame annotations over the video at the size of the video', () => {
+        const videoRect = new DOMRect(0, 0, 640, 360);
+        const rectSpy = vi
+            .spyOn(HTMLVideoElement.prototype, 'getBoundingClientRect')
+            .mockReturnValue(videoRect);
+        onTestFinished(() => rectSpy.mockRestore());
+        const frame = {
+            frame_number: 0,
+            frame_timestamp_s: 0,
+            width: 1920,
+            height: 1080,
+            sample: {}
+        } as unknown as FrameView;
+
+        renderDetails(undefined);
+        flushSync(() => currentFrame.set(frame));
+
+        const annotationProps = capturedProps.filter((props) => 'sampleWidth' in props).at(-1);
+        expect(annotationProps).toMatchObject({
+            width: 640,
+            height: 360,
+            sample: frame,
+            sampleWidth: 1920,
+            sampleHeight: 1080
+        });
     });
 });

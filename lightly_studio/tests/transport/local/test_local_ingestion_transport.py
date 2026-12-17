@@ -9,25 +9,22 @@ from pytest_mock import MockerFixture
 
 from lightly_studio.core.file_outcome_report import FileOutcome
 from lightly_studio.core.group.group_dataset import GroupDataset
-from lightly_studio.core.group.group_sample import GroupSample
 from lightly_studio.core.image.create_image import CreateImage
+from lightly_studio.core.mcap import matching
 from lightly_studio.core.mcap.mcap_dataset import McapDataset
 from lightly_studio.database import db_manager
 from lightly_studio.embed import embed_samples
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.image import ImageCreate
-from lightly_studio.models.mcap_group_component_definition import (
-    McapDataType,
-    McapGroupComponentDefinitionCreate,
-)
+from lightly_studio.models.mcap_group_component_definition import McapDataType
 from lightly_studio.models.recording import RecordingFormat
 from lightly_studio.models.static_transform import StaticTransformCreate
 from lightly_studio.resolvers import (
     collection_resolver,
-    group_resolver,
     image_resolver,
     mcap_group_component_definition_resolver,
     recording_resolver,
+    sequence_resolver,
     static_transform_resolver,
     tag_resolver,
     video_resolver,
@@ -42,6 +39,21 @@ from tests.resolvers.video.helpers import create_video_file
 
 @pytest.mark.usefixtures("patch_collection")
 class TestLocalIngestionTransport:
+    def test_init__session(self, mocker: MockerFixture) -> None:
+        session = mocker.Mock()
+        persistent_session = mocker.spy(db_manager, "persistent_session")
+        add_samples = mocker.patch.object(sequence_resolver, "add_samples")
+        sequence_sample_id = uuid4()
+
+        LocalIngestionTransport(session=session).add_sequence_samples(
+            sequence_sample_id=sequence_sample_id, links=[]
+        )
+
+        add_samples.assert_called_once_with(
+            session=session, sequence_sample_id=sequence_sample_id, links=[]
+        )
+        persistent_session.assert_not_called()
+
     def test_add_images_from_path(self, tmp_path: Path) -> None:
         for name in ["cat/a.png", "cat/b.jpg", "dog/c.png"]:
             (tmp_path / name).parent.mkdir(exist_ok=True)
@@ -151,6 +163,20 @@ class TestLocalIngestionTransport:
         assert len(video.frames) == 2
         assert len(path_to_id) == 1
 
+    def test_embed_images__duplicate_sample_ids(self, mocker: MockerFixture) -> None:
+        embed_image_samples = mocker.patch.object(embed_samples, "embed_image_samples")
+        collection_id = create_collection(session=db_manager.persistent_session()).collection_id
+        sample_id = uuid4()
+        transport: IngestionTransport = LocalIngestionTransport()
+
+        transport.embed_images(collection_id=collection_id, sample_ids=[sample_id, sample_id])
+
+        embed_image_samples.assert_called_once_with(
+            session=db_manager.persistent_session(),
+            collection_id=collection_id,
+            sample_ids=[sample_id],
+        )
+
     def test_embed_videos(self, mocker: MockerFixture) -> None:
         embed_video_samples = mocker.patch.object(embed_samples, "embed_video_samples")
         collection_id = uuid4()
@@ -163,6 +189,20 @@ class TestLocalIngestionTransport:
             session=db_manager.persistent_session(),
             collection_id=collection_id,
             sample_ids=sample_ids,
+        )
+
+    def test_embed_videos__duplicate_sample_ids(self, mocker: MockerFixture) -> None:
+        embed_video_samples = mocker.patch.object(embed_samples, "embed_video_samples")
+        collection_id = uuid4()
+        sample_id = uuid4()
+        transport: IngestionTransport = LocalIngestionTransport()
+
+        transport.embed_videos(collection_id=collection_id, sample_ids=[sample_id, sample_id])
+
+        embed_video_samples.assert_called_once_with(
+            session=db_manager.persistent_session(),
+            collection_id=collection_id,
+            sample_ids=[sample_id],
         )
 
     def test_embed_videos__empty_sample_ids(self, mocker: MockerFixture) -> None:
@@ -183,9 +223,7 @@ class TestLocalIngestionTransport:
             groups=[{"img": CreateImage(path=str(tmp_path / "a.png"))}, {}],
         )
 
-        session = db_manager.persistent_session()
-        groups = [group_resolver.get_by_id(session=session, sample_id=i) for i in group_ids]
-        images = [GroupSample(inner=group)["img"] for group in groups if group is not None]
+        images = [group_ds.get_sample(sample_id=group_id)["img"] for group_id in group_ids]
         assert [image is not None for image in images] == [True, False]
 
     def test_add_group_samples__wrong_sample_type(self) -> None:
@@ -198,7 +236,24 @@ class TestLocalIngestionTransport:
                 groups=[{"vid": CreateImage(path="/a.png")}],
             )
 
-    def test_add_mcap_component_definitions(self) -> None:
+    def test_create_mcap_components(self) -> None:
+        session = db_manager.persistent_session()
+        group_collection = create_collection(session=session, sample_type=SampleType.GROUP)
+        transport: IngestionTransport = LocalIngestionTransport()
+
+        transport.create_mcap_components(
+            group_collection_id=group_collection.collection_id,
+            components=[("front", McapDataType.VIDEO_FRAME)],
+        )
+
+        created = mcap_group_component_definition_resolver.get_components_by_group_collection_id(
+            session=session, group_collection_id=group_collection.collection_id
+        )
+        assert [(c.name, c.mcap_data_type) for c in created] == [
+            ("front", McapDataType.VIDEO_FRAME)
+        ]
+
+    def test_update_mcap_component_definition(self) -> None:
         session = db_manager.persistent_session()
         group_collection = create_collection(session=session, sample_type=SampleType.GROUP)
         components = collection_resolver.create_group_components(
@@ -206,20 +261,21 @@ class TestLocalIngestionTransport:
             parent_collection_id=group_collection.collection_id,
             components=[("front", SampleType.MCAP)],
         )
+        collection_id = components["front"].collection_id
+        mcap_group_component_definition_resolver.create(
+            session=session, collection_id=collection_id, mcap_data_type=McapDataType.VIDEO_FRAME
+        )
         transport: IngestionTransport = LocalIngestionTransport()
 
-        transport.add_mcap_component_definitions(
-            rows=[
-                McapGroupComponentDefinitionCreate(
-                    collection_id=components["front"].collection_id,
-                    mcap_data_type=McapDataType.VIDEO_FRAME,
-                )
-            ]
+        transport.update_mcap_component_definition(
+            collection_id=collection_id, channel_id=7, frame_id="cam_front"
         )
 
-        assert mcap_group_component_definition_resolver.get_named_data_types_by_group_collection_id(
-            session=session, group_collection_id=group_collection.collection_id
-        ) == [("front", McapDataType.VIDEO_FRAME)]
+        definition = mcap_group_component_definition_resolver.get_by_collection_id(
+            session=session, collection_id=collection_id
+        )
+        assert definition is not None
+        assert (definition.channel_id, definition.frame_id) == (7, "cam_front")
 
     def test_add_mcaps_from_path(self, tmp_path: Path) -> None:
         mcap_helpers.write_mcap(tmp_path / "a.mcap")
@@ -232,7 +288,7 @@ class TestLocalIngestionTransport:
             path=str(tmp_path),
             sync_component=POINT_CLOUD_COMPONENT,
             components=COMPONENTS,
-            max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+            sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
             limit=None,
             reference_frame_ids=None,
             embed=False,

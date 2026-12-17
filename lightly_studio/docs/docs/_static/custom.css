@@ -852,40 +852,37 @@ input[data-md-toggle="search"]:checked ~ .md-header .search-shortcut-hint {
 
 /* -- Group captions -------------------------------------------------------- */
 
-/* Level 1 ("Concepts & Tools", "Python API"): the primary grouping, set as
-   mono caps. Uppercasing in CSS rather than in `nav:` keeps the section title
-   itself readable everywhere else it is used — the breadcrumb, the drawer's
-   back button, the tab mapping in mkdocs.yml. */
-.md-sidebar--primary
-  .md-nav[data-md-level="0"]
-  > .md-nav__list
-  > .md-nav__item--section
-  > :is(.md-nav__link, .md-nav__container) {
-  background-color: transparent;
-  color: var(--ls-muted);
-  cursor: default;
-  font-family: var(--ls-font-mono);
-  font-size: var(--ls-label-size);
-  font-weight: 600;
-  letter-spacing: var(--ls-label-tracking);
-  margin: 0;
-  padding: 0 0.4rem 0.5rem;
-  text-transform: uppercase;
-}
+@media screen and (min-width: 76.25em) {
+  .md-sidebar--primary
+    .md-nav[data-md-level="0"]
+    > .md-nav__list
+    > .md-nav__item--section
+    > :is(.md-nav__link, .md-nav__container) {
+    background-color: transparent;
+    color: var(--ls-muted);
+    cursor: default;
+    font-family: var(--ls-font-mono);
+    font-size: var(--ls-label-size);
+    font-weight: 600;
+    letter-spacing: var(--ls-label-tracking);
+    margin: 0;
+    padding: 0 0.4rem 0.5rem;
+    text-transform: uppercase;
+  }
 
-/* Level 2 ("Core Concepts", "Python API"): a run of pages inside a section that
-   is long enough to want a heading of its own. It reads as a plain item like the
-   ones around it — same size and color — with its children indented under it and a
-   chevron to collapse them, not as a third label register. The section caption
-   above is what does the grouping; this only says where a run starts. */
-.md-sidebar--primary
-  .md-nav[data-md-level="1"]
-  > .md-nav__list
-  > .md-nav__item--nested
-  > :is(.md-nav__link, .md-nav__container) {
-  color: var(--ls-body);
-  font-size: 0.65rem;
-  font-weight: 400;
+  .md-sidebar--primary
+    .md-nav[data-md-level="1"]
+    > .md-nav__list
+    > .md-nav__item--nested
+    > :is(.md-nav__link, .md-nav__container) {
+    color: var(--ls-body);
+    font-size: 0.65rem;
+    font-weight: 400;
+  }
+
+  .md-sidebar--primary .md-nav[data-md-level="2"] .md-nav__link {
+    padding-left: 0.7rem;
+  }
 }
 
 /* A section caption is a label, not a destination; nothing to hover. */
@@ -920,12 +917,15 @@ input[data-md-toggle="search"]:checked ~ .md-header .search-shortcut-hint {
   margin-top: 0.8rem;
 }
 
-/* Nested pages indent under their caption rather than sitting flush. */
-.md-sidebar--primary .md-nav[data-md-level="2"] .md-nav__link {
-  padding-left: 0.7rem;
-}
-
 @media screen and (max-width: 76.234375em) {
+  .md-sidebar--primary .md-nav__item--nested > :is(.md-nav__link, .md-nav__container) {
+    font-weight: 600;
+  }
+
+  .md-sidebar--primary .md-nav[data-md-level="1"] > .md-nav__list > li + .md-nav__item--nested {
+    margin-block-start: 0.5rem;
+  }
+
   /* Material colors the drawer's current page with the link accent at (0,3,0),
      which is the right color but on the wrong element — it paints every
      ancestor section of the current page, not the page. Restate it so only the
@@ -966,6 +966,7 @@ input[data-md-toggle="search"]:checked ~ .md-header .search-shortcut-hint {
   .md-sidebar--primary .md-nav[data-md-level="1"] > .md-nav__list,
   .md-sidebar--primary .md-nav[data-md-level="2"] > .md-nav__list {
     overflow: visible;
+    padding-inline-start: 0.6rem;
     scroll-snap-type: none;
   }
 
@@ -1020,6 +1021,15 @@ input[data-md-toggle="search"]:checked ~ .md-header .search-shortcut-hint {
    `::after` content keeps it the same string as the `aria-label` on the list,
    which is drawn from the same key. */
 @media screen and (min-width: 60em) {
+  .md-sidebar--secondary:has(.doc-symbol-toc) {
+    width: clamp(14rem, 22vw, 18rem);
+  }
+
+  /* Material pads the inner panel to keep its contents at 11.5rem. */
+  .md-sidebar--secondary:has(.doc-symbol-toc) .md-sidebar__inner {
+    padding-inline-end: 0;
+  }
+
   .md-nav--secondary .md-nav__title {
     background: transparent;
     box-shadow: none;
@@ -1035,6 +1045,11 @@ input[data-md-toggle="search"]:checked ~ .md-header .search-shortcut-hint {
 
 .md-nav--secondary .md-nav__list {
   padding-left: 0;
+}
+
+/* API methods often differ only in their suffix. */
+.md-nav--secondary .md-ellipsis:has(.doc-symbol-toc) {
+  overflow-wrap: anywhere;
 }
 
 .md-nav--secondary .md-nav__link {

@@ -42,28 +42,48 @@ export function buildChartTooltipFormatter({
         const [{ name }] = params;
         const category = data.find((entry) => categoryKey(entry) === name);
         const header = `<b>${escape(category?.label ?? name)}</b>`;
-
-        if (isGrouped) {
-            const values = params
-                .map((item, index) => {
-                    const series = groupedSeries[item.seriesIndex ?? index];
-                    const entry = series?.data.find((e) => categoryKey(e) === name);
-                    const count = entry?.count ?? 0;
-                    const seriesTotal =
-                        series?.totalCount ??
-                        series?.data.reduce((sum, e) => sum + e.count, 0) ??
-                        0;
-                    return `${item.marker ?? ''}${escape(item.seriesName ?? '')}: ${formatTooltipValue(count, seriesTotal)}`;
-                })
-                .join('<br/>');
-            return `${header}<br/>${values}`;
-        }
-
-        const count = category?.count ?? 0;
-        const filteredCount = category?.filteredCount;
-        if (hasActiveFilter && filteredCount !== undefined && filteredCount !== count) {
-            return `${header}<br/>Count: ${formatTooltipValue(filteredCount, totalCount)} of ${formatTooltipValue(count, totalCount)} total`;
-        }
-        return `${header}<br/>Count: ${formatTooltipValue(count, totalCount)}`;
+        const body = isGrouped
+            ? formatGroupedBody(params, groupedSeries, name)
+            : formatStandardBody(category, totalCount, hasActiveFilter);
+        return `${header}<br/>${body}`;
     };
+}
+
+function formatGroupedBody(
+    params: TooltipParam[],
+    groupedSeries: CategoryCountSeries[],
+    name: string
+): string {
+    return params
+        .map((item, index) => {
+            const series = groupedSeries[item.seriesIndex ?? index];
+            const value = formatTooltipValue(
+                countForCategory(series, name),
+                seriesTotalCount(series)
+            );
+            return `${item.marker ?? ''}${escape(item.seriesName ?? '')}: ${value}`;
+        })
+        .join('<br/>');
+}
+
+function formatStandardBody(
+    category: CategoryCount | undefined,
+    totalCount: number,
+    hasActiveFilter: boolean
+): string {
+    const count = category?.count ?? 0;
+    const filteredCount = category?.filteredCount;
+    if (hasActiveFilter && filteredCount !== undefined && filteredCount !== count) {
+        return `Count: ${formatTooltipValue(filteredCount, totalCount)} of ${formatTooltipValue(count, totalCount)} total`;
+    }
+    return `Count: ${formatTooltipValue(count, totalCount)}`;
+}
+
+function countForCategory(series: CategoryCountSeries | undefined, name: string): number {
+    return series?.data.find((entry) => categoryKey(entry) === name)?.count ?? 0;
+}
+
+function seriesTotalCount(series: CategoryCountSeries | undefined): number {
+    if (series === undefined) return 0;
+    return series.totalCount ?? series.data.reduce((sum, entry) => sum + entry.count, 0);
 }

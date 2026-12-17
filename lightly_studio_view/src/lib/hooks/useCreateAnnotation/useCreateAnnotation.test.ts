@@ -34,6 +34,11 @@ vi.mock('$lib/contexts/WorkflowFile.svelte', () => ({
     useWorkflowFileContext: () => ({ startWork })
 }));
 
+const { invalidateRedo } = vi.hoisted(() => ({ invalidateRedo: vi.fn() }));
+vi.mock('$lib/hooks/useReversibleActions', () => ({
+    useReversibleActions: () => ({ invalidateRedo })
+}));
+
 describe('useCreateAnnotation', () => {
     const invalidateQueries = vi.fn();
     const mockMutateAsync = vi.fn();
@@ -94,6 +99,19 @@ describe('useCreateAnnotation', () => {
             parent_sample_type: 'images',
             label_name: 'car'
         });
+        expect(trackEvent.mock.lastCall?.[1]).not.toHaveProperty('tool');
+    });
+
+    it('adds the tool to annotation_created when given', async () => {
+        mockMutateAsync.mockResolvedValue(created);
+
+        const { createAnnotation } = useCreateAnnotation({ getCollectionId: () => 'col-1' });
+        await createAnnotation({} as AnnotationCreateInput, { tool: 'spray-cuboid' });
+
+        expect(trackEvent).toHaveBeenCalledWith(
+            'annotation_created',
+            expect.objectContaining({ tool: 'spray-cuboid' })
+        );
     });
 
     it('calls mutateAsync with only the variables and returns the response', async () => {
@@ -114,6 +132,34 @@ describe('useCreateAnnotation', () => {
         ]);
         expect(invalidateAnnotationGridQueries).toHaveBeenCalledTimes(1);
         expect(trackEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears the redo history after a successful create', async () => {
+        mockMutateAsync.mockResolvedValue(created);
+
+        const { createAnnotation } = useCreateAnnotation({ getCollectionId: () => 'col-1' });
+        await createAnnotation({} as AnnotationCreateInput);
+
+        expect(invalidateRedo).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the redo history after a create that an undo or a redo sends', async () => {
+        mockMutateAsync.mockResolvedValue(created);
+
+        const { createAnnotation } = useCreateAnnotation({ getCollectionId: () => 'col-1' });
+        await createAnnotation({} as AnnotationCreateInput, { fromHistory: true });
+
+        expect(invalidateRedo).not.toHaveBeenCalled();
+        expect(mockMutateAsync).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the redo history when the create fails', async () => {
+        mockMutateAsync.mockRejectedValue(new Error('boom'));
+
+        const { createAnnotation } = useCreateAnnotation({ getCollectionId: () => 'col-1' });
+        await expect(createAnnotation({} as AnnotationCreateInput)).rejects.toThrow();
+
+        expect(invalidateRedo).not.toHaveBeenCalled();
     });
 
     it('rejects with the same error and does not refetch when mutateAsync rejects', async () => {

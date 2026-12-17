@@ -2,24 +2,28 @@ import { fireEvent, render } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SampleDetailsNavigation from './SampleDetailsNavigation.svelte';
 
-const { gotoMock, preloadDataMock, mockPage, adjacents } = vi.hoisted(() => ({
-    gotoMock: vi.fn(),
-    preloadDataMock: vi.fn(),
-    adjacents: {
+const { gotoMock, preloadDataMock, useAdjacentImagesMock, mockPage, adjacents } = vi.hoisted(() => {
+    const adjacents = {
         data: {
             previous_sample_id: 'sample-2',
             next_sample_id: 'sample-4'
         } as Record<string, unknown>
-    },
-    mockPage: {
-        params: {
-            dataset_id: 'dataset-1',
-            collection_type: 'images',
-            collection_id: 'collection-1',
-            sampleId: 'sample-3'
+    };
+    return {
+        adjacents,
+        useAdjacentImagesMock: vi.fn(() => ({ query: adjacents })),
+        gotoMock: vi.fn(),
+        preloadDataMock: vi.fn(),
+        mockPage: {
+            params: {
+                dataset_id: 'dataset-1',
+                collection_type: 'images',
+                collection_id: 'collection-1',
+                sampleId: 'sample-3'
+            }
         }
-    }
-}));
+    };
+});
 
 vi.mock('$app/navigation', () => ({
     goto: gotoMock,
@@ -37,7 +41,7 @@ vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
 }));
 
 vi.mock('$lib/hooks/useAdjacentImages/useAdjacentImages', () => ({
-    useAdjacentImages: () => ({ query: adjacents })
+    useAdjacentImages: useAdjacentImagesMock
 }));
 
 describe('SampleDetailsNavigation', () => {
@@ -80,5 +84,18 @@ describe('SampleDetailsNavigation', () => {
             '/datasets/dataset-1/images/collection-1/images/sample-2',
             { state: { nav: 'dataset' } }
         );
+    });
+
+    it('uses the given hrefs in place of the image grid order', async () => {
+        const { queryByRole } = render(SampleDetailsNavigation, {
+            props: { hrefs: { previousHref: '/other-previous', nextHref: null } }
+        });
+
+        await fireEvent.keyDown(window, { key: 'ArrowLeft' });
+
+        expect(gotoMock).toHaveBeenCalledExactlyOnceWith('/other-previous');
+        expect(queryByRole('button', { name: 'Next sample' })).not.toBeInTheDocument();
+        // The grid order query is derived lazily, so it does not run while hrefs replace it.
+        expect(useAdjacentImagesMock).not.toHaveBeenCalled();
     });
 });

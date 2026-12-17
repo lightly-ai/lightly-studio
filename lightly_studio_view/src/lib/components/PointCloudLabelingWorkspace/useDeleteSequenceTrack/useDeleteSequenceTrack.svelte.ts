@@ -1,6 +1,7 @@
 import { deleteSequenceTrackMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
 import { getTickDetailsSequenceQueryKey } from '$lib/hooks/useTickDetails/getTickDetailsOptions';
 import { createMutation, useQueryClient } from '@tanstack/svelte-query';
+import { useReversibleActions } from '$lib/hooks/useReversibleActions';
 import { toast } from 'svelte-sonner';
 import { getSequenceTracksSequenceQueryKey } from '../FrameTimeline/sequenceTracksQueryKey';
 
@@ -20,6 +21,7 @@ interface DeleteParams {
 export function useDeleteSequenceTrack({ getDatasetId, getSequenceId, onDeleted }: Params) {
     const mutation = createMutation(() => deleteSequenceTrackMutation());
     const queryClient = useQueryClient();
+    const { invalidateRedo } = useReversibleActions();
     let isDeleting = false;
 
     /** Resolves to whether the track was deleted; failures are reported with a toast. */
@@ -41,6 +43,7 @@ export function useDeleteSequenceTrack({ getDatasetId, getSequenceId, onDeleted 
         } finally {
             isDeleting = false;
         }
+        invalidateRedo();
         const sequence = { datasetId: getDatasetId(), sequenceId: getSequenceId() };
         void queryClient.invalidateQueries({
             queryKey: getSequenceTracksSequenceQueryKey(sequence)

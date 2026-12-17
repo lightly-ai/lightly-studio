@@ -47,6 +47,7 @@ const setup = (blockedReason: string | null = null) => {
             saveAs: 'box',
             annotationSource: 'source',
             annotationSourceBlockedReason: blockedReason,
+            refetchSample: vi.fn(),
             onSaved
         }));
     });

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import { usePolygonSelection } from '$lib/hooks';
 import { useAnnotationCardActions } from './useAnnotationCardActions.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -28,6 +29,8 @@ vi.mock('$lib/hooks', async () => ({
     useUpdateAnnotationsMutation: () => ({ updateAnnotations: mocks.updateAnnotations }),
     useAnnotationCollections: () => ({ data: [] }),
     useStickyClass: () => ({ pickClass: mocks.pickClass }),
+    usePolygonSelection: (await import('$lib/hooks/usePolygonSelection/usePolygonSelection'))
+        .usePolygonSelection,
     useDeleteAnnotationWithUndo: (
         await import('$lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte')
     ).useDeleteAnnotationWithUndo
@@ -67,6 +70,32 @@ const setup = () =>
 describe('useAnnotationCardActions', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        usePolygonSelection().clear();
+    });
+
+    it('escape deselects when no polygon part is selected', () => {
+        setup().escape();
+
+        expect(mocks.setAnnotationId).toHaveBeenCalledWith(null);
+    });
+
+    it('escape steps up from a selected part before it deselects', () => {
+        usePolygonSelection().set('a1', { level: 'part', partIndex: 0 });
+        const { escape } = setup();
+
+        escape();
+        expect(mocks.setAnnotationId).not.toHaveBeenCalled();
+
+        escape();
+        expect(mocks.setAnnotationId).toHaveBeenCalledWith(null);
+    });
+
+    it('close deselects also when a polygon part is selected', () => {
+        usePolygonSelection().set('a1', { level: 'part', partIndex: 0 });
+
+        setup().close();
+
+        expect(mocks.setAnnotationId).toHaveBeenCalledWith(null);
     });
 
     it('follows the copy after a move', async () => {

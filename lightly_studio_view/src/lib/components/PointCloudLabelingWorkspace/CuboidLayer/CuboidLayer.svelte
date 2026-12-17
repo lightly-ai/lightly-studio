@@ -6,22 +6,30 @@
     import type * as Domain from '../domain';
     import type { createCuboidTransformState } from './cuboidTransformState';
     import { CuboidDraftTarget } from '../CuboidDraft';
+    import {
+        SprayBrushTarget,
+        type SprayCuboid
+    } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
     import type { PointBatch } from '$lib/components/PointCloudViewer';
     import CuboidItem from './CuboidItem/CuboidItem.svelte';
     import { provideCuboidLayerContext } from './cuboidLayerContext';
     import { createCuboidHoverTracker } from './cuboidHoverTracker';
     import { createCuboidRenderItems, disposeCuboidRenderItems } from './cuboidRenderItems';
     import { addCuboidSelectionListeners } from './cuboidSelection';
+    import type { SourceStylesById } from '../useSourceStyles';
 
     interface Props {
         cuboids: readonly Domain.CuboidAnnotation[];
         annotationClasses: readonly Domain.AnnotationClass[];
+        /** Line style and opacity of the annotation sources, by source ID. */
+        sourceStyles?: SourceStylesById;
         transforms: ReturnType<typeof createCuboidTransformState>;
         selectedAnnotationId?: string | null;
         hoveredAnnotationId?: string | null;
         activeTool?: Domain.WorkspaceTool;
         isEditingMode?: boolean;
         cameraMode?: Domain.CameraMode;
+        isActive?: () => boolean;
         groundPlaneBounds: Domain.Bounds3;
         pointBatch?: PointBatch;
         tick?: number;
@@ -29,6 +37,7 @@
         onhover?: (annotationId: string | null, handle: Domain.CuboidHandle | null) => void;
         onCreateCuboid?: (box: CuboidBox) => void;
         onCuboidDraftChange?: (box: CuboidBox | null) => void;
+        spray?: SprayCuboid;
         onCuboidTransform?: (
             payload: Parameters<ReturnType<typeof createCuboidTransformState>['commit']>[0]
         ) => void;
@@ -39,12 +48,14 @@
     let {
         cuboids,
         annotationClasses,
+        sourceStyles = {},
         transforms,
         selectedAnnotationId = null,
         hoveredAnnotationId = null,
         activeTool = 'select',
         isEditingMode = false,
         cameraMode = 'perspective',
+        isActive = () => false,
         groundPlaneBounds,
         pointBatch,
         tick,
@@ -52,6 +63,7 @@
         onhover,
         onCreateCuboid,
         onCuboidDraftChange,
+        spray,
         onCuboidTransform
     }: Props = $props();
 
@@ -68,10 +80,12 @@
     const hoverTracker = createCuboidHoverTracker((id, handle) => onhover?.(id, handle));
     provideCuboidLayerContext(() => ({
         annotationClasses,
+        sourceStyles,
         transforms,
         activeTool,
         isEditingMode,
         cameraMode,
+        isActive,
         hoverTracker,
         selectedAnnotationId,
         hoveredAnnotationId,
@@ -120,6 +134,9 @@
         onHighlightChange={(box) => onCuboidDraftChange?.(box)}
         onCreateCuboid={(p) => onCreateCuboid?.(p)}
     />
+{/if}
+{#if activeTool === 'spray-cuboid' && spray}
+    <SprayBrushTarget {spray} />
 {/if}
 
 {#each renderCuboids as item (item.annotation.id)}

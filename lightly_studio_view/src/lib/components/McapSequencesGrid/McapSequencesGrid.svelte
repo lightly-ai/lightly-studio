@@ -3,8 +3,10 @@
     import { GridContainer } from '$lib/components/GridContainer';
     import { GridItem } from '$lib/components/GridItem';
     import { McapSequenceGridItem } from '$lib/components/McapSequenceGridItem';
-    import { useGlobalStorage } from '$lib/hooks';
-    import { useSettings } from '$lib/hooks/useSettings';
+    import { MCAP_TILE_FIELD_GRID } from '$lib/components/TileFieldsMenu';
+    import { SampleGridItemSlot } from '$lib/extensions';
+    import { useGlobalStorage, useTileFields } from '$lib/hooks';
+    import { getLoadedPageItems, TILE_FIELD_FILENAME } from '$lib/utils';
     import type {
         McapSequenceFrame,
         WorkflowStatus
@@ -20,6 +22,7 @@
     }
 
     interface Props {
+        collectionId: string;
         sequences: McapSequence[];
         selectedSampleIds?: Set<string>;
         isLoading: boolean;
@@ -36,6 +39,7 @@
     }
 
     let {
+        collectionId,
         sequences,
         selectedSampleIds = new Set(),
         isLoading,
@@ -49,7 +53,12 @@
         onSequenceOpen
     }: Props = $props();
 
-    const { showSampleFilenamesStore } = useSettings();
+    const { shownTileFields } = useTileFields();
+    const showFilenames = $derived(
+        $shownTileFields(collectionId, MCAP_TILE_FIELD_GRID.defaultFieldIds).includes(
+            TILE_FIELD_FILENAME
+        )
+    );
     const { sampleSize } = useGlobalStorage();
     const columnCount = $derived($sampleSize.width);
 </script>
@@ -110,13 +119,20 @@
                             <McapSequenceGridItem
                                 sampleCount={sequences[index].sampleCount}
                                 sequenceFrame={sequences[index].sequenceFrame}
-                                displayTextOnImage={$showSampleFilenamesStore
+                                displayTextOnImage={showFilenames
                                     ? sequences[index].fileName
                                     : undefined}
                                 similarityScore={sequences[index].similarityScore}
                                 workflowState={sequences[index].workflowState}
                                 {width}
                                 {height}
+                            />
+                            <SampleGridItemSlot
+                                sampleId={sequences[index].sampleId}
+                                pageSampleIds={getLoadedPageItems(sequences, index).map(
+                                    (sequence) => sequence.sampleId
+                                )}
+                                {width}
                             />
                         </GridItem>
                     {/if}

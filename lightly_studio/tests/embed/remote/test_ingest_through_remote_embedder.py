@@ -18,6 +18,7 @@ from pytest_mock import MockerFixture
 import lightly_studio
 from lightly_studio import ImageDataset, VideoDataset
 from lightly_studio.core.annotation import CreateObjectDetection
+from lightly_studio.database import db_manager
 from lightly_studio.embed import embed_samples, embedder_registry
 from lightly_studio.embed.embedder_registry import EmbedderRegistry
 from lightly_studio.embed.remote import connection
@@ -83,7 +84,7 @@ def dataset(server_url: str, tmp_path: Path) -> Iterator[ImageDataset]:
 
 def test_add_images_from_path__stores_the_server(dataset: ImageDataset, server_url: str) -> None:
     default_model = collection_embedding_model_resolver.get_default_model_by_collection_id(
-        session=dataset.session, collection_id=dataset.collection_id
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
     )
 
     assert default_model is not None
@@ -91,7 +92,7 @@ def test_add_images_from_path__stores_the_server(dataset: ImageDataset, server_u
     assert default_model.remote_embedder_url == server_url
     assert default_model.api_key == _API_KEY
     embedding_count = sample_embedding_resolver.get_embedding_count(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         embedding_model_id=default_model.embedding_model_id,
     )
@@ -104,16 +105,16 @@ def test_embed_annotation_collection__uses_the_server_space(
     annotation_collection_id = _add_box_to_each_image(dataset=dataset)
 
     embed_samples.embed_annotation_collection(
-        session=dataset.session, annotation_collection_id=annotation_collection_id
+        session=db_manager.persistent_session(), annotation_collection_id=annotation_collection_id
     )
 
     # The crops use the model row of the images, which stores the server
-    crop_model = _default_model(dataset=dataset, collection_id=annotation_collection_id)
-    image_model = _default_model(dataset=dataset, collection_id=dataset.collection_id)
+    crop_model = _default_model(collection_id=annotation_collection_id)
+    image_model = _default_model(collection_id=dataset.collection_id)
     assert crop_model.embedding_model_id == image_model.embedding_model_id
     assert crop_model.remote_embedder_url == server_url
     embedding_count = sample_embedding_resolver.get_embedding_count(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=annotation_collection_id,
         embedding_model_id=crop_model.embedding_model_id,
     )
@@ -125,21 +126,21 @@ def test_embed_annotation_collection__after_restart(
 ) -> None:
     annotation_collection_id = _add_box_to_each_image(dataset=dataset)
     embed_samples.embed_annotation_collection(
-        session=dataset.session, annotation_collection_id=annotation_collection_id
+        session=db_manager.persistent_session(), annotation_collection_id=annotation_collection_id
     )
     mocker.patch.object(embedder_registry, "get_registry", return_value=EmbedderRegistry())
     _add_box_to_each_image(dataset=dataset)
     call_count = query_embedder.call_count
 
     embed_samples.embed_annotation_collection(
-        session=dataset.session, annotation_collection_id=annotation_collection_id
+        session=db_manager.persistent_session(), annotation_collection_id=annotation_collection_id
     )
 
     # The 3 new crops fit in one request to the stored server
     assert query_embedder.call_count == call_count + 1
-    crop_model = _default_model(dataset=dataset, collection_id=annotation_collection_id)
+    crop_model = _default_model(collection_id=annotation_collection_id)
     embedding_count = sample_embedding_resolver.get_embedding_count(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=annotation_collection_id,
         embedding_model_id=crop_model.embedding_model_id,
     )
@@ -155,16 +156,16 @@ def test_embed_annotation_collection__new_collection_after_restart(
     annotation_collection_id = _add_box_to_each_image(dataset=dataset)
 
     embed_samples.embed_annotation_collection(
-        session=dataset.session, annotation_collection_id=annotation_collection_id
+        session=db_manager.persistent_session(), annotation_collection_id=annotation_collection_id
     )
 
     # The new crop collection takes the model row of the images, which stores the server
-    crop_model = _default_model(dataset=dataset, collection_id=annotation_collection_id)
-    image_model = _default_model(dataset=dataset, collection_id=dataset.collection_id)
+    crop_model = _default_model(collection_id=annotation_collection_id)
+    image_model = _default_model(collection_id=dataset.collection_id)
     assert crop_model.embedding_model_id == image_model.embedding_model_id
     assert crop_model.remote_embedder_url == server_url
     embedding_count = sample_embedding_resolver.get_embedding_count(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=annotation_collection_id,
         embedding_model_id=crop_model.embedding_model_id,
     )
@@ -183,18 +184,18 @@ def test_add_videos_from_path__embeds_the_frames_on_the_server(
         dataset.add_videos_from_path(path=tmp_path / "videos")
 
     frames_collection_id = collection_resolver.get_or_create_child_collection(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_type=SampleType.VIDEO_FRAME,
     )
     frame_model = collection_embedding_model_resolver.get_default_model_by_collection_id(
-        session=dataset.session, collection_id=frames_collection_id
+        session=db_manager.persistent_session(), collection_id=frames_collection_id
     )
     assert frame_model is not None
     assert frame_model.name == color_embedder.SPACE_KEY
     assert frame_model.remote_embedder_url == server_url
     embedding_count = sample_embedding_resolver.get_embedding_count(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=frames_collection_id,
         embedding_model_id=frame_model.embedding_model_id,
     )
@@ -208,7 +209,7 @@ def test_text_search__after_restart(
     mocker.patch.object(embedder_registry, "get_registry", return_value=EmbedderRegistry())
 
     embedding = embed_samples.embed_text_for_collection(
-        session=dataset.session, collection_id=dataset.collection_id, text="red"
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id, text="red"
     )
 
     # The server embeds a color name as its one-hot vector.
@@ -253,11 +254,11 @@ def _zeros(count: int) -> EmbeddingResult:
 
 def _embedding_count(dataset: ImageDataset) -> int:
     default_model = collection_embedding_model_resolver.get_default_model_by_collection_id(
-        session=dataset.session, collection_id=dataset.collection_id
+        session=db_manager.persistent_session(), collection_id=dataset.collection_id
     )
     assert default_model is not None
     return sample_embedding_resolver.get_embedding_count(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         embedding_model_id=default_model.embedding_model_id,
     )
@@ -270,15 +271,15 @@ def _add_box_to_each_image(dataset: ImageDataset) -> UUID:
             annotation=CreateObjectDetection(class_name="box", x=0, y=0, width=4, height=4)
         )
     return collection_resolver.get_or_create_child_collection(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_id=dataset.collection_id,
         sample_type=SampleType.ANNOTATION,
     )
 
 
-def _default_model(dataset: ImageDataset, collection_id: UUID) -> EmbeddingModelTable:
+def _default_model(collection_id: UUID) -> EmbeddingModelTable:
     default_model = collection_embedding_model_resolver.get_default_model_by_collection_id(
-        session=dataset.session, collection_id=collection_id
+        session=db_manager.persistent_session(), collection_id=collection_id
     )
     assert default_model is not None
     return default_model

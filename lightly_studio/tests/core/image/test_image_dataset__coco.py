@@ -16,19 +16,21 @@ from pytest_mock import MockerFixture
 
 from lightly_studio import ImageDataset
 from lightly_studio.analytics import tracking
+from lightly_studio.core.annotation.object_detection import ObjectDetectionAnnotation
 from lightly_studio.core.annotation.polygon import PolygonAnnotation
 from lightly_studio.core.annotation.segmentation_mask import SegmentationMaskAnnotation
 from lightly_studio.core.annotation_file_task import AnnotationFileTask
 from lightly_studio.core.file_outcome_report import AllInputFilesFailedError
 from lightly_studio.core.image import add_images
+from lightly_studio.database import db_manager
 from lightly_studio.models.annotation.annotation_base import AnnotationType
-from lightly_studio.models.annotation.object_detection import ObjectDetectionAnnotationTable
 from lightly_studio.models.annotation.polygon import Polygons
 from lightly_studio.models.collection import SampleType
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     collection_resolver,
 )
+from tests.helpers_resolvers import count_sample_embeddings
 
 
 def get_coco_annotation_dict_valid() -> dict[str, Any]:
@@ -85,28 +87,28 @@ class TestDataset:
         assert len(samples) == 2
         assert {s.file_name for s in samples} == {"image1.jpg", "image2.jpg"}
         assert all(
-            len(s.sample_table.embeddings) == 1 for s in samples
+            count_sample_embeddings(session=db_manager.persistent_session(), sample_id=s.sample_id)
+            == 1
+            for s in samples
         )  # Embeddings should be generated
 
         # Verify the first sample and annotation
-        bbox = samples[0].sample_table.annotations[0].object_detection_details
-        annotation = samples[0].sample_table.annotations[0].annotation_label
-        assert isinstance(bbox, ObjectDetectionAnnotationTable)
-        assert bbox.height == 200.0
-        assert bbox.width == 200.0
-        assert bbox.x == 100.0
-        assert bbox.y == 100.0
-        assert annotation.annotation_label_name == "cat"
+        annotation = samples[0].annotations[0]
+        assert isinstance(annotation, ObjectDetectionAnnotation)
+        assert annotation.height == 200
+        assert annotation.width == 200
+        assert annotation.x == 100
+        assert annotation.y == 100
+        assert annotation.class_name == "cat"
 
         # Verify the second sample and annotation
-        bbox = samples[1].sample_table.annotations[0].object_detection_details
-        annotation = samples[1].sample_table.annotations[0].annotation_label
-        assert isinstance(bbox, ObjectDetectionAnnotationTable)
-        assert bbox.height == 250.0
-        assert bbox.width == 250.0
-        assert bbox.x == 150.0
-        assert bbox.y == 150.0
-        assert annotation.annotation_label_name == "dog"
+        annotation = samples[1].annotations[0]
+        assert isinstance(annotation, ObjectDetectionAnnotation)
+        assert annotation.height == 250
+        assert annotation.width == 250
+        assert annotation.x == 150
+        assert annotation.y == 150
+        assert annotation.class_name == "dog"
 
     def test_add_samples_from_coco__tracks_ingest(
         self,
@@ -611,7 +613,13 @@ class TestDataset:
 
         # Check that an embedding was not created
         samples = list(dataset)
-        assert all(len(sample.sample_table.embeddings) == 0 for sample in samples)
+        assert all(
+            count_sample_embeddings(
+                session=db_manager.persistent_session(), sample_id=sample.sample_id
+            )
+            == 0
+            for sample in samples
+        )
 
     def test_add_samples_from_coco__tags_created_for_split(
         self,
@@ -755,13 +763,13 @@ class TestDataset:
 
         samples = list(dataset)
         cov_id = collection_resolver.get_or_create_child_collection(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             sample_type=SampleType.ANNOTATION,
         )
         covered = set(
             annotation_collection_coverage_resolver.list_by_collection_id(
-                session=dataset.session, annotation_collection_id=cov_id
+                session=db_manager.persistent_session(), annotation_collection_id=cov_id
             )
         )
         assert covered == {s.sample_id for s in samples}

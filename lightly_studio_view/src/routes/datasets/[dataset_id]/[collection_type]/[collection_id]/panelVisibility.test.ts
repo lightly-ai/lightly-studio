@@ -14,6 +14,20 @@ describe('isPanelVisible', () => {
         );
     });
 
+    it('shows sampling on supported grids with sampling access', () => {
+        expect(isPanelVisible('sampling', { ...defaultOptions, supportsSampling: true })).toBe(
+            true
+        );
+        expect(isPanelVisible('sampling', defaultOptions)).toBe(false);
+        expect(
+            isPanelVisible('sampling', {
+                ...defaultOptions,
+                isImages: false,
+                supportsSampling: true
+            })
+        ).toBe(true);
+    });
+
     it('evaluationRuns panel is visible on images route', () => {
         expect(isPanelVisible('evaluationRuns', defaultOptions)).toBe(true);
     });

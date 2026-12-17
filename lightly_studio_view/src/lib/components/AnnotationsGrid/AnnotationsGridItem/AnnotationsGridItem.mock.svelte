@@ -4,13 +4,15 @@
     interface Props {
         annotation: AnnotationWithPayloadView;
         selected?: boolean;
+        showLabel?: boolean;
     }
 
-    let { annotation, selected = false }: Props = $props();
+    let { annotation, selected = false, showLabel = false }: Props = $props();
 </script>
 
 <div
     data-testid="mock-annotations-grid-item"
     data-annotation-id={annotation.annotation.sample_id}
     data-selected={selected}
+    data-show-label={showLabel}
 ></div>

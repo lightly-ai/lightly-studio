@@ -168,7 +168,9 @@ def test_resolve_default_embedder__bootstrap_dimension_mismatch_raises(
         set_as_default=False,
     )
 
-    with pytest.raises(ValueError, match=r"different parameters"):
+    with pytest.raises(
+        ValueError, match=r"Embedding model 'random_model' has dimension 8, not 3\."
+    ):
         default_embedder.resolve_default_embedder(
             session=db_session,
             collection_id=collection.collection_id,

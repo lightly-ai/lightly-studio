@@ -121,10 +121,12 @@ def test_to_match_expression__integer_unknown_field() -> None:
 
 
 def test_to_match_expression__integer_wrong_type_for_valid_field() -> None:
-    expr = IntegerExpr(
-        field=FieldRef(table="classification", name="class_name"),
-        operator=OrdinalComparisonOperator.EQ,
-        value=3,
+    expr = ClassificationMatchExpr(
+        subexpr=IntegerExpr(
+            field=FieldRef(table="classification", name="class_name"),
+            operator=OrdinalComparisonOperator.EQ,
+            value=3,
+        )
     )
     with pytest.raises(QueryExprError, match="Unknown integer field"):
         query_translation.to_match_expression(expr)

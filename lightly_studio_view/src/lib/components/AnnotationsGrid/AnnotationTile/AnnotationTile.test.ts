@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom';
 import {
@@ -8,6 +8,7 @@ import {
     type AnnotationWithPayloadView,
     type ImageAnnotationView
 } from '$lib/api/lightly_studio_local';
+import type { TileFieldId } from '$lib/utils';
 import AnnotationTile from './AnnotationTile.svelte';
 
 vi.mock('$lib/components/GridItem', async () => {
@@ -84,7 +85,8 @@ const defaultProps = {
     onCropWindowChange: vi.fn(),
     onDragStart: vi.fn(),
     onSelect: vi.fn(),
-    onDoubleClick: vi.fn()
+    onDoubleClick: vi.fn(),
+    tileFields: [] as TileFieldId[]
 };
 
 describe('AnnotationTile', () => {
@@ -161,5 +163,35 @@ describe('AnnotationTile', () => {
         await fireEvent.click(screen.getByTestId('annotation-grid-item'));
 
         expect(onSelect).toHaveBeenCalledWith(expect.anything(), 'cls-1', 2);
+    });
+
+    it('shows the class name as the only label of a classification tile when ticked', () => {
+        render(AnnotationTile, {
+            props: {
+                ...defaultProps,
+                tileFields: ['classes'],
+                annotation: buildClassificationAnnotation('cls-1')
+            }
+        });
+
+        const chips = within(screen.getByTestId('tile-field-chips')).getAllByTestId(
+            'tile-field-chip'
+        );
+        expect(chips).toHaveLength(1);
+        expect(chips[0]).toHaveTextContent('cat');
+    });
+
+    it('draws the class name of an object detection as a chip instead of on the box', async () => {
+        const { rerender } = render(AnnotationTile, {
+            props: { ...defaultProps, annotation: buildOdAnnotation('od-1') }
+        });
+        const box = screen.getByTestId('mock-annotations-grid-item');
+        expect(box).toHaveAttribute('data-show-label', 'true');
+        expect(screen.queryByTestId('tile-field-chips')).not.toBeInTheDocument();
+
+        await rerender({ tileFields: ['classes'] });
+
+        expect(box).toHaveAttribute('data-show-label', 'false');
+        expect(within(screen.getByTestId('tile-field-chips')).getByText('dog')).toBeInTheDocument();
     });
 });

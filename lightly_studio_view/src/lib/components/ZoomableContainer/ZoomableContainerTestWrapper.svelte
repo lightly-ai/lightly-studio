@@ -7,6 +7,7 @@
         autoFocusKey?: string;
         panEnabled?: boolean;
         zoomEnabled?: boolean;
+        onCanvasClick?: (event: MouseEvent) => void;
     }
 
     let {
@@ -14,7 +15,8 @@
         autoFocusEnabled = true,
         autoFocusKey,
         panEnabled = true,
-        zoomEnabled = true
+        zoomEnabled = true,
+        onCanvasClick
     }: Props = $props();
 </script>
 
@@ -27,6 +29,7 @@
         {autoFocusKey}
         {panEnabled}
         {zoomEnabled}
+        {onCanvasClick}
     >
         {#snippet zoomableContent()}
             <rect width="1000" height="800" fill="transparent" />

@@ -18,3 +18,13 @@
     value="Pick point"
     onclick={() => onSelection([{ x: 0, y: 0, identifier: 'sample-1' }])}
 />
+<input
+    type="button"
+    value="Open point"
+    onclick={() => onSelection([{ x: 0, y: 0, identifier: 'sample-1', category: 0 }])}
+/>
+<input
+    type="button"
+    value="Open grey point"
+    onclick={() => onSelection([{ x: 0, y: 0, identifier: 'sample-2', category: 1 }])}
+/>

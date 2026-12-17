@@ -1,6 +1,5 @@
 <script lang="ts">
     import type { PageData } from './$types';
-    import { goto } from '$app/navigation';
     import { page } from '$app/state';
     import { get } from 'svelte/store';
     import { McapSequencesGrid } from '$lib/components/McapSequencesGrid';
@@ -12,6 +11,7 @@
         useSelectedAnnotationsFilter
     } from '$lib/hooks';
     import { useTags } from '$lib/hooks/useTags/useTags';
+    import { goto } from '$app/navigation';
     import { routeHelpers } from '$lib/routes';
     import {
         datasetNavOptions,
@@ -132,6 +132,7 @@
 </script>
 
 <McapSequencesGrid
+    {collectionId}
     {sequences}
     selectedSampleIds={$selectedSampleIds}
     {isLoading}

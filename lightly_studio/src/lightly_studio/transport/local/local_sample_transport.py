@@ -2,31 +2,91 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from typing import Any
 from uuid import UUID
 
 from lightly_studio.database import db_manager
-from lightly_studio.models.sample import SampleView
-from lightly_studio.models.sample_query import SamplePage, SampleQueryRequest
-from lightly_studio.resolvers import image_resolver, sample_resolver, video_resolver
-from lightly_studio.services.sample_services import sample_query_service
+from lightly_studio.models.collection import SampleType
+from lightly_studio.models.mcap_group_sequence import McapSequenceRecordingView
+from lightly_studio.models.sample_query import (
+    DEFAULT_PAGE_SIZE,
+    SampleInclude,
+    SamplePage,
+    SampleQueryRequest,
+    SampleRecord,
+)
+from lightly_studio.models.sequence import SampleSequenceLinkView
+from lightly_studio.resolvers import (
+    image_resolver,
+    mcap_group_sequence_resolver,
+    sample_resolver,
+    sequence_resolver,
+    video_resolver,
+)
+from lightly_studio.services.sample_services import (
+    dataset_query_service,
+    sample_query_service,
+    sample_records,
+)
+from lightly_studio.services.sample_services.dataset_query_service import SqlSampleQuery
+from lightly_studio.utils import batching
 
 
 class LocalSampleTransport:
     """Implements `SampleTransport` with the persistent database session."""
 
-    def get_by_ids(self, sample_ids: Sequence[UUID]) -> list[SampleView]:
-        """Get samples by ID. Samples that do not exist are not in the result."""
-        samples = sample_resolver.get_many_by_id(
-            session=db_manager.persistent_session(), sample_ids=list(sample_ids)
+    def get_records(
+        self, sample_type: SampleType, sample_ids: Sequence[UUID], include: Sequence[SampleInclude]
+    ) -> list[SampleRecord]:
+        """Get the records of samples of one type by ID, with the included data."""
+        return sample_records.get_records(
+            session=db_manager.persistent_session(),
+            sample_type=sample_type,
+            sample_ids=sample_ids,
+            include=include,
         )
-        return [SampleView.model_validate(sample) for sample in samples]
+
+    def get_group_component(self, group_sample_id: UUID, key: str) -> SampleRecord | None:
+        """Get the record of a component of a group sample, without included data."""
+        component = sample_records.get_group_component(
+            session=db_manager.persistent_session(), group_sample_id=group_sample_id, key=key
+        )
+        return component.sample
 
     def query(self, collection_id: UUID, request: SampleQueryRequest) -> SamplePage:
-        """Get one page of the image samples of a collection that match a request."""
+        """Get one page of the image, video frame or group samples that match a request."""
         return sample_query_service.query_samples(
             session=db_manager.persistent_session(), collection_id=collection_id, request=request
         )
+
+    def iter_sql_records(
+        self,
+        collection_id: UUID,
+        sample_type: SampleType,
+        query: SqlSampleQuery,
+        include: Sequence[SampleInclude],
+    ) -> Iterator[list[SampleRecord]]:
+        """Iterate over the records of the samples that match a SQL query, one page at a time."""
+        session = db_manager.persistent_session()
+        rows = dataset_query_service.get_samples(
+            session=session, collection_id=collection_id, sample_type=sample_type, query=query
+        )
+        # Load the included data of a page of samples at once, not for each sample.
+        for page in batching.batched(items=rows, batch_size=DEFAULT_PAGE_SIZE):
+            yield sample_records.to_records(session=session, rows=page, include=include)
+
+    def get_sql_sample_ids(
+        self, collection_id: UUID, sample_type: SampleType, query: SqlSampleQuery
+    ) -> list[UUID]:
+        """Get the IDs of the samples that match a SQL query, in query order."""
+        rows = dataset_query_service.get_samples(
+            session=db_manager.persistent_session(),
+            collection_id=collection_id,
+            sample_type=sample_type,
+            query=query,
+        )
+        return [row.sample_id for row in rows]
 
     def get_image_ids_by_paths(
         self, collection_id: UUID, file_paths: Sequence[str]
@@ -42,4 +102,28 @@ class LocalSampleTransport:
         """Get the sample IDs of all videos of a collection by file name stem."""
         return video_resolver.get_sample_ids_by_stems(
             session=db_manager.persistent_session(), collection_id=collection_id
+        )
+
+    def get_mcap_sequences(self, dataset_id: UUID) -> list[McapSequenceRecordingView]:
+        """Get the MCAP sequences of a dataset with their recordings."""
+        sequences = mcap_group_sequence_resolver.get_all_by_dataset_id(
+            session=db_manager.persistent_session(), dataset_id=dataset_id
+        )
+        return [McapSequenceRecordingView.model_validate(sequence) for sequence in sequences]
+
+    def get_sequence_samples(self, sequence_sample_id: UUID) -> list[SampleSequenceLinkView]:
+        """Get the samples in the slots of a sequence, ordered by `seq_number`."""
+        links = sequence_resolver.get_sample_links(
+            session=db_manager.persistent_session(), sequence_sample_id=sequence_sample_id
+        )
+        return [SampleSequenceLinkView.model_validate(link) for link in links]
+
+    def update_fields(
+        self, sample_type: SampleType, sample_fields: Sequence[tuple[UUID, Mapping[str, Any]]]
+    ) -> None:
+        """Set fields of samples of one sample type."""
+        sample_resolver.update_fields(
+            session=db_manager.persistent_session(),
+            sample_type=sample_type,
+            sample_fields=sample_fields,
         )

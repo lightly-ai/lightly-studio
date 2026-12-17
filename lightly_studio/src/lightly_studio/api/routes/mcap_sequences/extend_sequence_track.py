@@ -5,9 +5,11 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.services import recording_service
@@ -30,7 +32,9 @@ class ExtendSequenceTrackView(BaseModel):
 
 
 @extend_sequence_track_router.post(
-    "/tracks/{track_id}/extend", response_model=ExtendSequenceTrackView
+    "/tracks/{track_id}/extend",
+    response_model=ExtendSequenceTrackView,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
 )
 def extend_sequence_track(
     session: SessionDep,

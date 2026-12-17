@@ -19,19 +19,89 @@ and [Video Dataset](video_dataset.md).
 
 ## Annotations in the GUI
 
-Annotations are shown in sample detail view and in the annotation-focused views. Use
-`Edit Annotations` to create, update, or delete them.
+Annotations are shown in sample detail view and in the annotation-focused views. To create, update,
+or delete them, open a sample and click the pencil icon (`Edit annotations`) at the top right. The
+toolbar on the left of the image then shows the editing tools:
 
-<div style="width: 100%; aspect-ratio: 16 / 9; overflow: hidden;">
-  <iframe
-    style="width: 100%; height: 100%; border: 0;"
-    src="https://www.youtube.com/embed/IZTkloqpZ4k"
-    title="LightlyStudio annotations workflow"
-    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-    referrerpolicy="strict-origin-when-cross-origin"
-    allowfullscreen
-  ></iframe>
+<div style="display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start;" markdown>
+
+![Annotation toolbar](../_static/annotations/toolbar.png){ width="40" }
+
+| Tool | Shortcut | Use |
+|---|---|---|
+| Selection | `S` | Selects and edits annotations |
+| Drag | `D` | Pans the image. Hold Space to pan temporarily. |
+| Bounding Box Tool | `B` | Draws object detection boxes |
+| Polygon tool | `P` | Draws polygons |
+| Mask brush | `M` | Paints segmentation masks |
+| Superpixel brush | `A` | Builds a mask from image regions |
+
 </div>
+
+To change the shortcuts, open `Menu` > `Settings`. If a labeling model is registered, the toolbar
+also shows `Auto-label`, see [Labeling Models](labeling_models.md).
+
+Changes save as you make them. A new annotation gets the annotation class you picked last. The
+class list opens only when no class is picked yet. To create an annotation class, type its name in
+the class list and choose the `Create` row. To change the class of an annotation or delete it, use
+the class dropdown or the trash icon on its card in the side panel.
+
+### Draw Bounding Boxes
+
+Select the Bounding Box Tool (`B`) and drag over the object.
+
+<video autoplay loop muted playsinline controls style="width: 100%;">
+  <source src="https://storage.googleapis.com/lightly-public/studio/docs/annotation_box_v1.6.0.mp4" type="video/mp4">
+</video>
+
+### Draw and Edit Polygons
+
+Select the Polygon tool (`P`):
+
+- Click or drag to place vertices.
+- Press Backspace to remove the last vertex, or Escape to cancel.
+- Press Enter or click the first vertex to close the polygon.
+- Hold Shift and draw on a selected polygon to add a part to it.
+
+To edit a polygon, select it:
+
+- Drag a vertex to move it. Drag the fill to move the whole polygon, or click a part to select
+  it and then drag that part.
+- Click an edge to add a vertex.
+- Select a vertex or a part and press Delete or Backspace to delete it. Without a selected vertex or
+  part, the key deletes the whole polygon.
+
+<video autoplay loop muted playsinline controls style="width: 100%;">
+  <source src="https://storage.googleapis.com/lightly-public/studio/docs/polygon_editing_v1.5.0.mp4" type="video/mp4">
+</video>
+
+### Paint Segmentation Masks
+
+Select the Mask brush (`M`) and paint over the object. Each stroke saves when you release the mouse.
+Set the brush size in the panel at the bottom left. To remove paint, click the eraser in that panel,
+or press `X` when the size field is not focused.
+Click `Done` to finish the mask, so that the next stroke starts a new one.
+
+<video autoplay loop muted playsinline controls style="width: 100%;">
+  <source src="https://storage.googleapis.com/lightly-public/studio/docs/annotation_mask_v1.6.0.mp4" type="video/mp4">
+</video>
+
+To paint faster, select the Superpixel brush (`A`). It splits the image into small regions. Click a
+region to add it to the mask, and click it again to remove it. Set the region size to `Coarse`,
+`Medium`, or `Fine` in the panel at the bottom left.
+
+<video autoplay loop muted playsinline controls style="width: 100%;">
+  <source src="https://storage.googleapis.com/lightly-public/studio/docs/annotation_superpixel_v1.6.0.mp4" type="video/mp4">
+</video>
+
+### Add Classifications
+
+In the side panel, click `+` under `Classification`, open the new class field, and pick an
+annotation class for the whole sample.
+
+<video autoplay loop muted playsinline controls style="width: 100%;">
+  <source src="https://storage.googleapis.com/lightly-public/studio/docs/annotation_classification_v1.6.0.mp4" type="video/mp4">
+</video>
 
 ## Manage Annotation Classes
 

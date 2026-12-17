@@ -11,6 +11,8 @@ from PIL import Image
 
 from lightly_studio import ImageDataset
 from lightly_studio.core.annotation.segmentation_mask import SegmentationMaskAnnotation
+from lightly_studio.database import db_manager
+from tests.helpers_resolvers import count_sample_embeddings
 
 PascalVocPaths = tuple[str, str, str, str]
 PascalVocPathsBuilder = Callable[[Path], PascalVocPaths]
@@ -100,7 +102,9 @@ class TestImageDataset:
         assert samples[0].file_path_abs == str(image1_path)
         assert samples[1].file_path_abs == str(image2_path)
         assert all(
-            len(s.sample_table.embeddings) == 1 for s in samples
+            count_sample_embeddings(session=db_manager.persistent_session(), sample_id=s.sample_id)
+            == 1
+            for s in samples
         )  # Embeddings should be generated
 
         # First sample
@@ -146,6 +150,25 @@ class TestImageDataset:
         assert ann.width == 3
         assert ann.height == 2
         assert ann.segmentation_mask == [0, 6]
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_add_samples_from_pascal_voc_segmentations__both_transports(
+        self, tmp_path: Path
+    ) -> None:
+        images_path, masks_path, _, _ = _build_pascal_voc_local_paths(tmp_path=tmp_path)
+
+        dataset = ImageDataset.create(name="test_dataset")
+        dataset.add_samples_from_pascal_voc_segmentations(
+            images_path=images_path,
+            masks_path=masks_path,
+            class_id_to_name={0: "bg", 1: "cat", 2: "dog"},
+            split="train",
+        )
+
+        samples = list(dataset)
+        assert all(sample.tags == {"train"} for sample in samples)
+        class_names = {s.file_name: {a.class_name for a in s.annotations} for s in samples}
+        assert class_names == {"image1.jpg": {"bg", "cat", "dog"}, "image2.jpg": {"bg"}}
 
     def test_add_samples_from_pascal_voc_segmentations__limit(
         self,
@@ -197,7 +220,12 @@ class TestImageDataset:
         sample = samples[0]
         assert sample.file_name == "image.jpg"
         assert sample.tags == {"test_split"}
-        assert sample.sample_table.embeddings == []
+        assert (
+            count_sample_embeddings(
+                session=db_manager.persistent_session(), sample_id=sample.sample_id
+            )
+            == 0
+        )
 
     def test_add_samples_from_pascal_voc_segmentations__records_broken_image(
         self,

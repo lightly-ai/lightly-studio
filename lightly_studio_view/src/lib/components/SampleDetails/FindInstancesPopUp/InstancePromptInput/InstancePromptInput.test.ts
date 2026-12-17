@@ -5,9 +5,14 @@ import InstancePromptInput from './InstancePromptInput.svelte';
 
 type Instances = ComponentProps<typeof InstancePromptInput>['instances'];
 
-const makeInstances = (canGenerate: boolean) => ({
+const makeInstances = (canGenerate: boolean, boxes: Instances['boxes'] = []) => ({
     canGenerate,
+    predictions: [],
+    boxes,
     isGenerating: false,
+    isSaving: false,
+    removeBox: vi.fn(),
+    clearBoxes: vi.fn(),
     generate: vi.fn()
 });
 
@@ -30,7 +35,7 @@ describe('InstancePromptInput', () => {
     it('finds instances on Enter but not while an input method composes', async () => {
         const instances = makeInstances(true);
         renderInput(instances);
-        const input = screen.getByLabelText('Instance prompt');
+        const input = screen.getByLabelText('What do you want to find?');
 
         await fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
         await fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
@@ -44,8 +49,24 @@ describe('InstancePromptInput', () => {
         const instances = makeInstances(false);
         renderInput(instances);
 
-        await fireEvent.keyDown(screen.getByLabelText('Instance prompt'), { key: 'Enter' });
+        await fireEvent.keyDown(screen.getByLabelText('What do you want to find?'), {
+            key: 'Enter'
+        });
         expect(instances.generate).not.toHaveBeenCalled();
-        expect(screen.getByRole('button', { name: 'Find instances' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Find' })).toBeDisabled();
+    });
+
+    it('removes the example box of a chip and clears all boxes', async () => {
+        const boxes = [
+            { x: 0, y: 0, width: 0.1, height: 0.1 },
+            { x: 0.5, y: 0.5, width: 0.1, height: 0.1 }
+        ];
+        const instances = makeInstances(true, boxes);
+        renderInput(instances);
+
+        await fireEvent.click(screen.getByRole('button', { name: 'Remove example 2' }));
+        expect(instances.removeBox).toHaveBeenCalledWith(boxes[1]);
+        await fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+        expect(instances.clearBoxes).toHaveBeenCalledOnce();
     });
 });

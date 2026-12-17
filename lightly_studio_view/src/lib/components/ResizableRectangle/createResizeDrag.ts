@@ -1,6 +1,17 @@
 import type { BoundingBox } from '$lib/types';
 import { drag } from 'd3-drag';
 
+const MIN_SIZE = 1;
+
+/** The edge of a span that a resize handle moves. */
+type SpanEdge = 'start' | 'end';
+
+/** A 1D interval of the box, horizontal or vertical. */
+interface Span {
+    start: number;
+    size: number;
+}
+
 export function createResizeDrag({
     handle,
     getCurrentBbox,
@@ -25,78 +36,9 @@ export function createResizeDrag({
             onInteractionStart?.();
         })
         .on('drag', (event) => {
-            let newX = dragStartBbox.x;
-            let newY = dragStartBbox.y;
-            let newWidth = dragStartBbox.width;
-            let newHeight = dragStartBbox.height;
-
-            // Update based on accumulated drag distance
             const totalDx = event.x - event.subject.x;
             const totalDy = event.y - event.subject.y;
-
-            switch (handle) {
-                case 'nw': // Top-left
-                    newX = dragStartBbox.x + totalDx;
-                    newY = dragStartBbox.y + totalDy;
-                    newWidth = dragStartBbox.width - totalDx;
-                    newHeight = dragStartBbox.height - totalDy;
-                    break;
-                case 'ne': // Top-right
-                    newY = dragStartBbox.y + totalDy;
-                    newWidth = dragStartBbox.width + totalDx;
-                    newHeight = dragStartBbox.height - totalDy;
-                    break;
-                case 'sw': // Bottom-left
-                    newX = dragStartBbox.x + totalDx;
-                    newWidth = dragStartBbox.width - totalDx;
-                    newHeight = dragStartBbox.height + totalDy;
-                    break;
-                case 'se': // Bottom-right
-                    newWidth = dragStartBbox.width + totalDx;
-                    newHeight = dragStartBbox.height + totalDy;
-                    break;
-                case 'n': // Top
-                    newY = dragStartBbox.y + totalDy;
-                    newHeight = dragStartBbox.height - totalDy;
-                    break;
-                case 's': // Bottom
-                    newHeight = dragStartBbox.height + totalDy;
-                    break;
-                case 'w': // Left
-                    newX = dragStartBbox.x + totalDx;
-                    newWidth = dragStartBbox.width - totalDx;
-                    break;
-                case 'e': // Right
-                    newWidth = dragStartBbox.width + totalDx;
-                    break;
-            }
-
-            // Ensure minimum size and prevent jumping
-            const minSize = 1;
-
-            if (newWidth < minSize) {
-                newWidth = minSize;
-                if (handle.includes('w')) {
-                    // When resizing from west edge, keep the right edge fixed
-                    newX = dragStartBbox.x + dragStartBbox.width - minSize;
-                }
-            }
-
-            if (newHeight < minSize) {
-                newHeight = minSize;
-                if (handle.includes('n')) {
-                    // When resizing from north edge, keep the bottom edge fixed
-                    newY = dragStartBbox.y + dragStartBbox.height - minSize;
-                }
-            }
-            const x = Math.round(newX);
-            const y = Math.round(newY);
-            const width = Math.round(newWidth);
-            const height = Math.round(newHeight);
-
-            if (onResize) {
-                onResize({ x, y, width, height });
-            }
+            onResize?.(resizeBbox(dragStartBbox, handle, totalDx, totalDy));
         })
         .on('end', () => {
             const { x, y, width, height } = getCurrentBbox();
@@ -110,4 +52,47 @@ export function createResizeDrag({
             }
             onInteractionEnd?.();
         });
+}
+
+function resizeBbox(
+    startBbox: BoundingBox,
+    handle: string,
+    totalDx: number,
+    totalDy: number
+): BoundingBox {
+    const horizontal = resizeSpan(
+        { start: startBbox.x, size: startBbox.width },
+        totalDx,
+        getSpanEdge(handle, 'w', 'e')
+    );
+    const vertical = resizeSpan(
+        { start: startBbox.y, size: startBbox.height },
+        totalDy,
+        getSpanEdge(handle, 'n', 's')
+    );
+    return {
+        x: Math.round(horizontal.start),
+        y: Math.round(vertical.start),
+        width: Math.round(horizontal.size),
+        height: Math.round(vertical.size)
+    };
+}
+
+function getSpanEdge(handle: string, startSide: string, endSide: string): SpanEdge | undefined {
+    if (handle.includes(startSide)) return 'start';
+    if (handle.includes(endSide)) return 'end';
+    return undefined;
+}
+
+function resizeSpan(span: Span, delta: number, edge: SpanEdge | undefined): Span {
+    if (edge === 'start') return resizeSpanStart(span, delta);
+    const size = edge === 'end' ? span.size + delta : span.size;
+    return { start: span.start, size: Math.max(size, MIN_SIZE) };
+}
+
+function resizeSpanStart(span: Span, delta: number): Span {
+    const size = span.size - delta;
+    if (size >= MIN_SIZE) return { start: span.start + delta, size };
+    // Keep the end edge fixed, so that the box does not jump.
+    return { start: span.start + span.size - MIN_SIZE, size: MIN_SIZE };
 }

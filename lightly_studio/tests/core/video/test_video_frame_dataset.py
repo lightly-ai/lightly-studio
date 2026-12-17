@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import uuid
 from pathlib import Path
+
+import pytest
+from sqlmodel import Session
 
 from lightly_studio.core.video.video_dataset import VideoDataset
 from lightly_studio.core.video.video_frame_dataset import VideoFrameDataset
 from lightly_studio.core.video.video_frame_sample import VideoFrameSample
+from lightly_studio.database import db_manager
 from tests.resolvers.video.helpers import (
     VideoStub,
     create_video_file,
@@ -19,7 +24,7 @@ class TestVideoFrameDataset:
     ) -> None:
         dataset = VideoDataset.create(name="test_dataset")
         result = create_video_with_frames(
-            session=dataset.session,
+            session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             video=VideoStub(path="/data/a.mp4", duration_s=1.0, fps=3.0),
         )
@@ -31,13 +36,11 @@ class TestVideoFrameDataset:
         assert len(frame_list) == len(result.frame_sample_ids) == 3
         assert all(isinstance(frame, VideoFrameSample) for frame in frame_list)
 
-    def test_get_sample(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("both_transports")
+    def test_get_sample(self, db_session: Session) -> None:
         dataset = VideoDataset.create(name="test_dataset")
         result = create_video_with_frames(
-            session=dataset.session,
+            session=db_session,
             collection_id=dataset.collection_id,
             video=VideoStub(path="/data/a.mp4", duration_s=1.0, fps=3.0),
         )
@@ -47,6 +50,13 @@ class TestVideoFrameDataset:
 
         assert isinstance(frame, VideoFrameSample)
         assert frame.sample_id == sample_id
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_get_sample__unknown_id(self) -> None:
+        dataset = VideoDataset.create(name="test_dataset")
+
+        with pytest.raises(IndexError, match="No sample found"):
+            dataset.frames().get_sample(uuid.uuid4())
 
     def test_frames_empty_without_videos(
         self,

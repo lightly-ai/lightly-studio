@@ -6,6 +6,7 @@
     import DetailsHeader from '$lib/components/DetailsHeader/DetailsHeader.svelte';
     import { WorkspaceLayoutToggles, type LayoutToggle } from '../WorkspaceLayoutToggles';
     import type { WorkspaceCrumb } from '../types';
+    import { ExtensionSlot } from '$lib/extensions';
 
     /** Inputs and callbacks for workspace header. */
     interface Props {
@@ -49,7 +50,9 @@
     <!-- The layout toggles include the details panel, so the generic side-panel toggle is off. -->
     <DetailsHeader collectionId={collectionId ?? ''} {compact} showSidePanelToggle={false}>
         {#snippet breadcrumb()}
-            <WorkspaceBreadcrumb {sequenceId} {sourcePath} />
+            <ExtensionSlot name="sample.details.breadcrumb" props={{ sampleId: sequenceId }}>
+                <WorkspaceBreadcrumb {sequenceId} {sourcePath} />
+            </ExtensionSlot>
         {/snippet}
         {#snippet extraActions()}
             {#if layoutToggles.length > 0}

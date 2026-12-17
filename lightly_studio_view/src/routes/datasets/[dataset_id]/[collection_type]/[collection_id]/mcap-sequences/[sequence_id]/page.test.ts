@@ -7,6 +7,13 @@ import { load } from './+page';
 import type { PageData } from './$types';
 import { workflowFile } from '$lib/components/Workflow/workflowFile.fixture';
 import type { WorkflowFile } from '$lib/hooks';
+import { flushSync } from 'svelte';
+import type { SlotRegistry } from '$lib/extensions';
+import { registry } from '$lib/extensions/registry';
+import FakeSlotWrapper, {
+    resetFakeSlotWrapper,
+    setFakeSlotWrapper
+} from '$lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
 
 let summaryData: { file_name: string; lidar_channels: []; camera_channels: [] } | undefined;
 const adjacentSequences = vi.hoisted(() => ({
@@ -36,6 +43,7 @@ const workflowMocks = vi.hoisted(() => ({
 const authState = vi.hoisted(() => ({ role: undefined as 'labeler' | 'editor' | undefined }));
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), afterNavigate: vi.fn() }));
+vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
 
 vi.mock('$lib/hooks/useAuth/useAuth', () => ({
     default: () => ({
@@ -74,6 +82,10 @@ vi.mock(
         useSequenceTickTags: () => ({ query: { data: { tags: [] } } })
     })
 );
+
+vi.mock('$lib/components/PointCloudLabelingWorkspace/EgoRange/useEgoPosition.svelte', () => ({
+    useEgoPosition: () => ({ query: { data: undefined } })
+}));
 
 vi.mock('$app/state', () => ({
     page: {
@@ -199,6 +211,8 @@ describe('[collection_type]/[collection_id]/mcap-sequences/[sequence_id] page', 
         vi.clearAllMocks();
         summaryData = undefined;
         adjacentSequences.data = undefined;
+        delete registry['sample.details.navigation'];
+        resetFakeSlotWrapper();
         pageState.url = new URL(SEQUENCE_URL);
         pageState.state = {};
         workflowMocks.file = undefined;
@@ -515,6 +529,27 @@ describe('[collection_type]/[collection_id]/mcap-sequences/[sequence_id] page', 
                 { state: { nav: 'dataset' } }
             ]
         ]);
+    });
+
+    it('sends the timeline to the hrefs of a registered navigation component', async () => {
+        registry['sample.details.navigation'] = FakeSlotWrapper;
+        setFakeSlotWrapper({ hrefs: { previousHref: null, nextHref: '/first-next' } });
+        adjacentSequences.data = { previous_sample_id: 'sequence-0', next_sample_id: 'sequence-2' };
+        const user = userEvent.setup();
+        render(Page, { props: { data: mockPageData } });
+        const workspace = await screen.findByTestId('point-cloud-labeling-workspace');
+
+        setFakeSlotWrapper({ hrefs: { previousHref: null, nextHref: '/second-next' } });
+        flushSync();
+        await user.click(screen.getByRole('button', { name: 'Next sequence' }));
+
+        expect(goto).toHaveBeenCalledExactlyOnceWith('/second-next');
+        expect(screen.getByRole('button', { name: 'Previous sequence' })).toBeDisabled();
+        expect(screen.getByTestId('point-cloud-labeling-workspace')).toBe(workspace);
+        expect(screen.getByTestId('fake-slot-wrapper')).toHaveAttribute(
+            'data-target-href',
+            '/datasets/dataset-1/mcap/collection-1/mcap-sequences/target-sample'
+        );
     });
 });
 

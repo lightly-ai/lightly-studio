@@ -20,6 +20,8 @@ from lightly_studio.core.start_gui import start_gui
 from lightly_studio.database import db_manager
 from lightly_studio.models.collection import CollectionCreate, SampleType
 from lightly_studio.resolvers import collection_resolver
+from lightly_studio.transport import active_transport
+from lightly_studio.transport.remote.http_transport import HttpTransport
 
 
 class FakeUvicornServer:
@@ -233,6 +235,13 @@ def test_start_gui__empty_datasets(
         start_gui(open_browser=False)
 
 
+def test_start_gui__remote(mocker: MockerFixture) -> None:
+    _patch_http_transport(mocker=mocker, api_url="https://studio.example.com")
+
+    with pytest.raises(RuntimeError, match=r"GUI of the server at https://studio\.example\.com"):
+        start_gui(open_browser=False)
+
+
 @pytest.mark.usefixtures("patch_collection")
 def test_serve_app(mocker: MockerFixture) -> None:
     """Test that serve_app serves the given app and starts without samples."""
@@ -274,6 +283,16 @@ def test_start_gui_background(
     state.thread.join(timeout=1.0)
 
 
+@pytest.mark.usefixtures("patch_gui_background_state")
+def test_start_gui_background__remote(mocker: MockerFixture) -> None:
+    _patch_http_transport(mocker=mocker, api_url="https://studio.example.com")
+
+    with pytest.raises(RuntimeError, match=r"GUI of the server at https://studio\.example\.com"):
+        start_gui_module.start_gui_background()
+
+    assert start_gui_module._GUI_BACKGROUND_STATE is None
+
+
 def test_stop_gui_background(
     patch_gui_background_state: None,  # noqa: ARG001
 ) -> None:
@@ -293,3 +312,8 @@ def test_stop_gui_background(
     stop_event.set()
     thread.join(timeout=1.0)
     assert start_gui_module._GUI_BACKGROUND_STATE is None
+
+
+def _patch_http_transport(mocker: MockerFixture, api_url: str) -> None:
+    transport = mocker.MagicMock(spec=HttpTransport, api_url=api_url)
+    mocker.patch.object(active_transport._active, "transport", transport)

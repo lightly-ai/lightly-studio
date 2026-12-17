@@ -10,6 +10,7 @@ import yaml
 
 from lightly_studio.core.annotation import CreatePolygon, CreateSegmentationMask
 from lightly_studio.core.image.image_dataset import ImageDataset
+from lightly_studio.database import db_manager
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
 from tests.helpers_resolvers import ImageStub, create_images
 
@@ -22,7 +23,7 @@ class TestDatasetExport:
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
-            db_session=dataset.session,
+            db_session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             images=[ImageStub(path="image0.jpg", width=100, height=50)],
         )
@@ -33,7 +34,9 @@ class TestDatasetExport:
 
         output_folder = tmp_path / "yolo"
         ImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, samples=dataset.query()
+            session=db_manager.persistent_session(),
+            dataset_id=dataset.dataset_id,
+            samples=dataset.query(),
         ).to_yolo_instance_segmentation(output_folder=output_folder)
 
         with open(output_folder / "data.yaml") as f:
@@ -51,7 +54,7 @@ class TestDatasetExport:
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
-            db_session=dataset.session,
+            db_session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             images=[ImageStub(path="image0.jpg", width=10, height=10)],
         )
@@ -68,7 +71,9 @@ class TestDatasetExport:
         output_folder = tmp_path / "yolo"
         with caplog.at_level(logging.WARNING):
             ImageDatasetExport(
-                session=dataset.session, dataset_id=dataset.dataset_id, samples=dataset.query()
+                session=db_manager.persistent_session(),
+                dataset_id=dataset.dataset_id,
+                samples=dataset.query(),
             ).to_yolo_instance_segmentation(output_folder=output_folder)
 
         lines = (output_folder / "labels" / "image0.txt").read_text().splitlines()
@@ -83,7 +88,7 @@ class TestDatasetExport:
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
-            db_session=dataset.session,
+            db_session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             images=[ImageStub(path="image0.jpg", width=10, height=10)],
         )
@@ -94,7 +99,9 @@ class TestDatasetExport:
 
         with caplog.at_level(logging.WARNING):
             ImageDatasetExport(
-                session=dataset.session, dataset_id=dataset.dataset_id, samples=dataset.query()
+                session=db_manager.persistent_session(),
+                dataset_id=dataset.dataset_id,
+                samples=dataset.query(),
             ).to_yolo_instance_segmentation(output_folder=tmp_path / "yolo")
 
         assert "Skipped" not in caplog.text
@@ -106,7 +113,7 @@ class TestDatasetExport:
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
         create_images(
-            db_session=dataset.session,
+            db_session=db_manager.persistent_session(),
             collection_id=dataset.collection_id,
             images=[ImageStub(path="image0.jpg", width=20, height=20)],
         )
@@ -123,7 +130,9 @@ class TestDatasetExport:
 
         output_folder = tmp_path / "yolo"
         ImageDatasetExport(
-            session=dataset.session, dataset_id=dataset.dataset_id, samples=dataset.query()
+            session=db_manager.persistent_session(),
+            dataset_id=dataset.dataset_id,
+            samples=dataset.query(),
         ).to_yolo_instance_segmentation(output_folder=output_folder)
 
         lines = (output_folder / "labels" / "image0.txt").read_text().splitlines()

@@ -2,18 +2,22 @@ import { untrack } from 'svelte';
 import { fromStore } from 'svelte/store';
 import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
 import {
+    getActiveTool,
     isAssistedLabelingStatus,
     useSampleDetailsToolbarContext
 } from '$lib/contexts/SampleDetailsToolbar.svelte';
 import { useAssistedLabelingStatus } from '$lib/hooks/useAssistedLabelingStatus';
-import { isAssistedLabelingView, useLabelingModels } from '$lib/hooks';
+import { useLabelingModels } from '$lib/hooks';
 import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-import { page } from '$app/state';
 import { useStickyClassName } from '$lib/hooks/useStickyClass/useStickyClassName.svelte';
 import { useSmartSelect } from '$lib/components/SampleDetails/SmartSelectOverlay/useSmartSelect.svelte';
-import { DEFAULT_MAX_INSTANCES } from '$lib/components/SampleDetails/FindInstancesOverlay/FindInstancesOverlay.helpers';
 import { useFindInstances } from '$lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte';
 import { useLabelWithModel } from '$lib/components/SampleDetails/LabelWithModelOverlay';
+import {
+    findSelectedModel,
+    getModelSaveAs,
+    toAssistedLabelingTool
+} from './useAssistedLabelingTools.helpers';
 
 const DEFAULT_MODEL_THRESHOLD = 0.5;
 
@@ -29,7 +33,6 @@ class AssistedLabelingToolState {
     smartSelectClass = $state<string | null>(null);
     instancesClass = $state<string | null>(null);
     instancesPrompt = $state('');
-    maxInstances = $state(DEFAULT_MAX_INSTANCES);
     isDrawingInstancesBox = $state(false);
     // Null selects the first model of the server.
     modelId = $state<string | null>(null);
@@ -42,19 +45,16 @@ export const useAssistedLabelingTools = (getParams: () => UseAssistedLabelingToo
     const assistedLabelingStatus = useAssistedLabelingStatus();
     const { context, setStatus } = useSampleDetailsToolbarContext();
     const { context: annotationLabelContext } = useAnnotationLabelContext();
-    const labelingModels = useLabelingModels(() =>
-        isAssistedLabelingView({
-            isOnAnnotationDetailsView: annotationLabelContext.isOnAnnotationDetailsView,
-            routeId: page.route.id
-        })
-    );
+    const labelingModels = useLabelingModels(() => ({
+        collectionId: getParams().collectionId,
+        enabled: !annotationLabelContext.isOnAnnotationDetailsView
+    }));
     const isEditingMode = fromStore(useGlobalStorage().isEditingMode);
     const state = new AssistedLabelingToolState();
     const stickyClass = useStickyClassName(() => getParams().collectionId);
 
-    // A Space pan keeps the tool it interrupts active, so its prompts survive the pan.
-    const tool = $derived(context.status === 'drag' ? context.panFrom : context.status);
-    const activeTool = $derived(tool && isAssistedLabelingStatus(tool) ? tool : null);
+    // Its prompts survive a Space pan.
+    const activeTool = $derived(toAssistedLabelingTool(getActiveTool(context)));
     const isPanning = $derived(context.status === 'drag' && activeTool !== null);
     // Smart select uses drags for its boxes, find instances only while drawing a box.
     const blocksPan = $derived(
@@ -64,15 +64,8 @@ export const useAssistedLabelingTools = (getParams: () => UseAssistedLabelingToo
     // A class picked in the tool's pop-up wins, else new annotations get the sticky class.
     const smartSelectClass = $derived(state.smartSelectClass ?? stickyClass.current ?? null);
     const instancesClass = $derived(state.instancesClass ?? stickyClass.current ?? null);
-    const selectedModel = $derived(
-        labelingModels.models.find((model) => model.id === state.modelId) ??
-            labelingModels.models[0] ??
-            null
-    );
-    // Object detection models return no masks.
-    const modelSaveAs = $derived(
-        selectedModel?.task === 'instance_segmentation' ? state.saveAs : 'box'
-    );
+    const selectedModel = $derived(findSelectedModel(labelingModels.models, state.modelId));
+    const modelSaveAs = $derived(getModelSaveAs(selectedModel, state.saveAs));
     const smartSelect = useSmartSelect(() => {
         const { collectionId, sampleId, refetch } = getParams();
         return {
@@ -82,6 +75,7 @@ export const useAssistedLabelingTools = (getParams: () => UseAssistedLabelingToo
             annotationClass: smartSelectClass,
             annotationSource: annotationLabelContext.annotationSource,
             annotationSourceBlockedReason: annotationLabelContext.annotationSourceBlockedReason,
+            refetchSample: refetch,
             onSaved: refetch
         };
     });
@@ -91,11 +85,11 @@ export const useAssistedLabelingTools = (getParams: () => UseAssistedLabelingToo
             collectionId,
             sampleId,
             prompt: state.instancesPrompt,
-            maxInstances: state.maxInstances,
             saveAs: state.saveAs,
             annotationClass: instancesClass,
             annotationSource: annotationLabelContext.annotationSource,
             annotationSourceBlockedReason: annotationLabelContext.annotationSourceBlockedReason,
+            refetchSample: refetch,
             onSaved: () => {
                 clearInstances();
                 refetch();
@@ -113,6 +107,7 @@ export const useAssistedLabelingTools = (getParams: () => UseAssistedLabelingToo
             saveAs: modelSaveAs,
             annotationSource: annotationLabelContext.annotationSource,
             annotationSourceBlockedReason: annotationLabelContext.annotationSourceBlockedReason,
+            refetchSample: refetch,
             onSaved: refetch
         };
     });

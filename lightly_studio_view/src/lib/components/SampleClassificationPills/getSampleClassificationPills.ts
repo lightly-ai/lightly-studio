@@ -40,7 +40,7 @@ function isClassificationAnnotation(annotation: AnnotationView): boolean {
     return annotation.annotation_type === AnnotationType.CLASSIFICATION;
 }
 
-function getSourceName(
+export function getSourceName(
     annotationCollectionId: string,
     collectionIdToName: Record<string, string>
 ): string {

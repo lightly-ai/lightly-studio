@@ -16,7 +16,7 @@ const {
     invalidateQueries,
     classDialog,
     setIsEditingMode,
-    executeReversibleAction
+    undo
 } = vi.hoisted(() => ({
     cloudQuery: {
         data: undefined as unknown,
@@ -45,7 +45,7 @@ const {
     invalidateQueries: vi.fn(),
     classDialog: { isOpen: undefined as Writable<boolean> | undefined },
     setIsEditingMode: vi.fn(),
-    executeReversibleAction: vi.fn()
+    undo: vi.fn()
 }));
 
 vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
@@ -85,6 +85,10 @@ vi.mock('./FrameTimeline/useSequenceTracks.svelte', () => ({
 
 vi.mock('./FrameTimeline/useSequenceTickTags.svelte', () => ({
     useSequenceTickTags: () => ({ query: { data: { tags: [] } } })
+}));
+
+vi.mock('./EgoRange/useEgoPosition.svelte', () => ({
+    useEgoPosition: () => ({ query: { data: undefined } })
 }));
 
 vi.mock('$lib/hooks/useTickData/useTickCameraFrames.svelte', () => ({
@@ -150,7 +154,9 @@ vi.mock('$lib/hooks/useGlobalStorage', async () => {
             reversibleActions: writable([
                 { id: 'move-cuboid', description: 'Move cuboid', execute: vi.fn() }
             ]),
-            executeReversibleAction
+            redoableActions: writable([]),
+            undo,
+            redo: vi.fn()
         })
     };
 });
@@ -373,7 +379,7 @@ describe('PointCloudLabelingWorkspace', () => {
         expect(await within(workspace).findByRole('dialog')).toBeInTheDocument();
         expect(await within(workspace).findByText('Saving the cuboid failed')).toBeInTheDocument();
         await fireEvent.click(within(workspace).getByRole('button', { name: 'Undo' }));
-        expect(executeReversibleAction).toHaveBeenCalledWith('move-cuboid');
+        expect(undo).toHaveBeenCalledOnce();
         await fireEvent.click(within(workspace).getByRole('button', { name: 'Finish Editing' }));
         expect(setIsEditingMode).toHaveBeenCalledWith(false);
     });
@@ -415,7 +421,8 @@ describe('PointCloudLabelingWorkspace', () => {
                     cuboid_3d: expect.objectContaining({ px: 2, py: 3, pz: 4 })
                 })
             ],
-            'group-collection-1'
+            'group-collection-1',
+            {}
         );
     });
 

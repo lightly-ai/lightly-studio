@@ -4,6 +4,7 @@ import {
 } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
 import { getTickDetailsSequenceQueryKey } from '$lib/hooks/useTickDetails/getTickDetailsOptions';
 import { createMutation, useQueryClient } from '@tanstack/svelte-query';
+import { useReversibleActions } from '$lib/hooks/useReversibleActions';
 import { toast } from 'svelte-sonner';
 import { getSequenceTracksSequenceQueryKey } from '../FrameTimeline/sequenceTracksQueryKey';
 
@@ -18,6 +19,7 @@ interface Params {
 export function useStartSequenceTrack({ getDatasetId, getSequenceId, onStarted }: Params) {
     const mutation = createMutation(() => startSequenceTrackMutation());
     const queryClient = useQueryClient();
+    const { invalidateRedo } = useReversibleActions();
     let isStarting = false;
 
     async function handleStartTrack(annotationId: string): Promise<boolean> {
@@ -34,6 +36,7 @@ export function useStartSequenceTrack({ getDatasetId, getSequenceId, onStarted }
         } finally {
             isStarting = false;
         }
+        invalidateRedo();
         const sequence = { datasetId: getDatasetId(), sequenceId: getSequenceId() };
         void queryClient.invalidateQueries({
             queryKey: getSequenceTracksSequenceQueryKey(sequence)

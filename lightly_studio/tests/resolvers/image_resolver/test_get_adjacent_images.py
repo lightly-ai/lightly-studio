@@ -1,6 +1,7 @@
 from collections.abc import Generator
 
 import pytest
+from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.core.dataset_query.image_sample_field import ImageSampleField
@@ -10,8 +11,9 @@ from lightly_studio.core.dataset_query.order_by import (
     OrderByField,
     OrderByMetadataField,
 )
+from lightly_studio.models.embedding_region import EmbeddingRegion, Point2D
 from lightly_studio.models.workflow import SampleWorkflowView, WorkflowStatus
-from lightly_studio.resolvers import image_resolver, metadata_resolver
+from lightly_studio.resolvers import embedding_region_resolver, image_resolver, metadata_resolver
 from lightly_studio.resolvers.annotations.annotations_filter import AnnotationsFilter
 from lightly_studio.resolvers.image_filter import ImageFilter
 from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
@@ -95,6 +97,54 @@ def test_get_adjacent_images__respects_sample_ids(db_session: Session) -> None:
 
     assert result is not None
     assert result.previous_sample_id == image_b.sample_id
+    assert result.sample_id == image_c.sample_id
+    assert result.next_sample_id is None
+    assert result.current_sample_position == 2
+    assert result.total_count == 2
+
+
+def test_get_adjacent_images__respects_embedding_region(
+    db_session: Session, mocker: MockerFixture
+) -> None:
+    collection = helpers_resolvers.create_collection(session=db_session)
+    collection_id = collection.collection_id
+
+    image_a = helpers_resolvers.create_image(
+        session=db_session,
+        collection_id=collection_id,
+        file_path_abs="/images/a.png",
+    )
+    helpers_resolvers.create_image(
+        session=db_session,
+        collection_id=collection_id,
+        file_path_abs="/images/b.png",
+    )
+    image_c = helpers_resolvers.create_image(
+        session=db_session,
+        collection_id=collection_id,
+        file_path_abs="/images/c.png",
+    )
+    mocker.patch.object(
+        embedding_region_resolver,
+        "get_sample_ids_in_region",
+        return_value=[image_a.sample_id, image_c.sample_id],
+    )
+
+    result = image_resolver.get_adjacent_images(
+        session=db_session,
+        sample_id=image_c.sample_id,
+        collection_id=collection_id,
+        filters=ImageFilter(
+            sample_filter=SampleFilter(
+                embedding_region=EmbeddingRegion(
+                    polygon=[Point2D(x=0, y=0), Point2D(x=1, y=0), Point2D(x=1, y=1)]
+                )
+            )
+        ),
+    )
+
+    assert result is not None
+    assert result.previous_sample_id == image_a.sample_id
     assert result.sample_id == image_c.sample_id
     assert result.next_sample_id is None
     assert result.current_sample_position == 2

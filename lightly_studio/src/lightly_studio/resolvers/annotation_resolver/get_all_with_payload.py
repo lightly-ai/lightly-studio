@@ -16,6 +16,7 @@ from lightly_studio.api.routes.api.validators import Paginated
 # Aliased because `order_by` is also a local variable name in this module.
 from lightly_studio.core.dataset_query import order_by as order_by_module
 from lightly_studio.core.dataset_query.order_by import OrderByExpression
+from lightly_studio.core.video import frame_decoding
 from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
     AnnotationView,
@@ -241,7 +242,10 @@ def _build_base_query(
                 selectinload(AnnotationBaseTable.cuboid_3d_details),
                 selectinload(AnnotationBaseTable.segmentation_details),
                 selectinload(AnnotationBaseTable.polygon_details),
-                load_only(VideoFrameTable.sample_id),  # type: ignore[arg-type]
+                load_only(
+                    VideoFrameTable.sample_id,  # type: ignore[arg-type]
+                    VideoFrameTable.rotation_deg,  # type: ignore[arg-type]
+                ),
                 joinedload(VideoFrameTable.video).load_only(
                     VideoTable.height,  # type: ignore[arg-type]
                     VideoTable.width,  # type: ignore[arg-type]
@@ -272,8 +276,15 @@ def _serialize_annotation_payload(
         )
 
     if isinstance(payload, VideoFrameTable):
+        width, height = frame_decoding.get_display_size(
+            width=payload.video.width,
+            height=payload.video.height,
+            rotation_deg=payload.rotation_deg,
+        )
         return VideoFrameAnnotationView(
             sample_id=payload.sample_id,
+            width=width,
+            height=height,
             video=VideoAnnotationView(
                 width=payload.video.width,
                 height=payload.video.height,

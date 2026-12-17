@@ -1,5 +1,8 @@
 import parseColor from './parseColor';
 
+const TRANSPARENT_PIXEL_DATA_URL =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
 export default function calculateBinaryMaskFromRLE(
     segmentation: number[],
     width: number,
@@ -10,11 +13,10 @@ export default function calculateBinaryMaskFromRLE(
     // Calculate height; using Math.ceil to handle non-integer results.
     const height = Math.ceil(totalPixels / width);
 
-    if (width <= 0 || height <= 0 || !Number.isFinite(width) || !Number.isFinite(height)) {
+    if (!isDrawableSize(width, height)) {
         // Return a minimal transparent data URL or throw an error, depending on requirements
         return {
-            dataUrl:
-                'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+            dataUrl: TRANSPARENT_PIXEL_DATA_URL,
             height: 0
         };
     }
@@ -110,10 +112,13 @@ export default function calculateBinaryMaskFromRLE(
     } catch (e) {
         console.error('Error calling canvas.toDataURL(). Check mock implementation.', e);
         // Return minimal data URL or re-throw depending on desired test behavior on mock failure
-        dataUrl =
-            'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+        dataUrl = TRANSPARENT_PIXEL_DATA_URL;
         // throw e; // Alternatively, make the test fail hard
     }
 
     return { dataUrl, height };
+}
+
+function isDrawableSize(width: number, height: number): boolean {
+    return width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height);
 }

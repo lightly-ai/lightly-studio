@@ -13,17 +13,24 @@
         classwise: 'Class matching',
         compute_average_precision: 'Average precision'
     };
-    const formatValue = (key: string, value: unknown): string => {
-        if (key === 'classwise' && typeof value === 'boolean') {
-            return value ? 'Same class only' : 'Any class';
-        }
-        if (key === 'compute_average_precision' && typeof value === 'boolean') {
-            return value ? 'Computed' : 'Not computed';
-        }
-        if (key === 'iou_threshold' && typeof value === 'number') return value.toFixed(2);
+    type SettingFormatter = (value: unknown) => string | undefined;
+    const formatBoolean =
+        (trueText: string, falseText: string): SettingFormatter =>
+        (value) => {
+            if (typeof value !== 'boolean') return undefined;
+            return value ? trueText : falseText;
+        };
+    const settingFormatters = new Map<string, SettingFormatter>([
+        ['classwise', formatBoolean('Same class only', 'Any class')],
+        ['compute_average_precision', formatBoolean('Computed', 'Not computed')],
+        ['iou_threshold', (value) => (typeof value === 'number' ? value.toFixed(2) : undefined)]
+    ]);
+    const formatRawValue = (value: unknown): string => {
         if (value === null || value === undefined) return '—';
         return typeof value === 'object' ? JSON.stringify(value) : String(value);
     };
+    const formatValue = (key: string, value: unknown): string =>
+        settingFormatters.get(key)?.(value) ?? formatRawValue(value);
 </script>
 
 <section>

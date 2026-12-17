@@ -4,8 +4,12 @@ from lightly_studio.transport.local.local_annotation_transport import LocalAnnot
 from lightly_studio.transport.local.local_caption_transport import LocalCaptionTransport
 from lightly_studio.transport.local.local_collection_transport import LocalCollectionTransport
 from lightly_studio.transport.local.local_compute_transport import LocalComputeTransport
+from lightly_studio.transport.local.local_embedding_transport import LocalEmbeddingTransport
 from lightly_studio.transport.local.local_export_transport import LocalExportTransport
 from lightly_studio.transport.local.local_ingestion_transport import LocalIngestionTransport
+from lightly_studio.transport.local.local_labeling_model_transport import (
+    LocalLabelingModelTransport,
+)
 from lightly_studio.transport.local.local_metadata_transport import LocalMetadataTransport
 from lightly_studio.transport.local.local_sample_transport import LocalSampleTransport
 from lightly_studio.transport.local.local_tag_transport import LocalTagTransport
@@ -25,3 +29,5 @@ class TestLocalTransport:
         assert isinstance(transport.captions, LocalCaptionTransport)
         assert isinstance(transport.compute, LocalComputeTransport)
         assert isinstance(transport.export, LocalExportTransport)
+        assert isinstance(transport.embeddings, LocalEmbeddingTransport)
+        assert isinstance(transport.labeling_models, LocalLabelingModelTransport)

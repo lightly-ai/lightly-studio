@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Protocol, TypeVar, assert_never
 
-from lightly_studio.core.dataset_query import evaluation_query_translation, video_query_validation
+from lightly_studio.core.dataset_query import evaluation_query_translation, query_scope_validation
 from lightly_studio.core.dataset_query.boolean_expression import AND, NOT, OR
 from lightly_studio.core.dataset_query.classification_query import (
     ClassificationField,
@@ -27,6 +27,7 @@ from lightly_studio.core.dataset_query.segmentation_mask_query import (
     SegmentationMaskField,
     SegmentationMaskQuery,
 )
+from lightly_studio.core.dataset_query.tags_expression import TagsAccessor
 from lightly_studio.core.dataset_query.video_event_query import VideoEventField, VideoEventQuery
 from lightly_studio.core.dataset_query.video_frame_query import VideoFrameQuery
 from lightly_studio.core.dataset_query.video_frame_sample_field import VideoFrameSampleField
@@ -179,6 +180,7 @@ _TAGS_FIELDS: dict[tuple[str, str], _TagsAccessor] = {
     ("video", "tags"): VideoSampleField.tags,
     ("video_frame", "tags"): VideoFrameSampleField.tags,
     ("parent_video", "tags"): _PARENT_VIDEO.tags,
+    ("group", "tags"): TagsAccessor(),
 }
 
 
@@ -231,7 +233,7 @@ def has_annotation_source(table: str) -> bool:
 
 def to_match_expression(expr: MatchExpr, sample_type: SampleType | None = None) -> MatchExpression:
     """Validate video scope and translate a query expression."""
-    video_query_validation.validate(expr=expr, scope=sample_type.value if sample_type else None)
+    query_scope_validation.validate(expr=expr, scope=sample_type.value if sample_type else None)
     return _to_match_expression(expr=expr)
 
 

@@ -51,6 +51,10 @@ class ReadImagesRequest(BaseModel):
     filters: ImageFilter | None = Field(None, description="Filter parameters for samples")
     text_embedding: list[float] | None = Field(None, description="Text embedding to search for")
     sample_ids: list[UUID] | None = Field(None, description="The list of requested sample IDs")
+    priority_sample_ids: list[UUID] | None = Field(
+        None,
+        description="Show these images first, keeping the sort order within each group.",
+    )
     pagination: Paginated | None = Field(
         None, description="Pagination parameters for offset and limit"
     )
@@ -87,6 +91,7 @@ def read_images(
         text_embedding=body.text_embedding,
         sample_ids=body.sample_ids,
         order_by=order_by,
+        priority_sample_ids=body.priority_sample_ids,
     )
     # TODO(Michal, 10/2025): Add SampleView to ImageView and then use a response model
     # instead of manual conversion.

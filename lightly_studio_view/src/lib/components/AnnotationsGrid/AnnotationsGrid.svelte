@@ -6,12 +6,12 @@
     import { useAnnotationPlotSelection } from '$lib/hooks/useEmbeddingFilter/useEmbeddingFilterForAnnotations';
     import { useSettings } from '$lib/hooks/useSettings';
     import { useTags } from '$lib/hooks/useTags/useTags';
-    import { routeHelpers } from '$lib/routes';
+    import { openAnnotationDetails } from '$lib/utils/openDetails';
     import { onDestroy, onMount } from 'svelte';
     import { page } from '$app/state';
     import { useAnnotationsInfinite } from '$lib/hooks/useAnnotationsInfinite/useAnnotationsInfinite';
-    import { useAnnotationSortBy, useBulkRelabelAnnotations } from '$lib/hooks';
-    import { afterNavigate, goto } from '$app/navigation';
+    import { useAnnotationSortBy, useBulkRelabelAnnotations, useTileFields } from '$lib/hooks';
+    import { afterNavigate } from '$app/navigation';
     import SelectedAnnotations from './SelectedAnnotations/SelectedAnnotations.svelte';
     import { useScrollRestoration } from '$lib/hooks/useScrollRestoration/useScrollRestoration';
     import { addAnnotationLabelChangeToUndoStack } from '$lib/services/addAnnotationLabelChangeToUndoStack';
@@ -24,6 +24,10 @@
     import { useAnnotationCropPreview } from './useAnnotationCropPreview/useAnnotationCropPreview.svelte';
     import { useAnnotationTileSelection } from './useAnnotationTileSelection/useAnnotationTileSelection';
     import AnnotationTile from './AnnotationTile/AnnotationTile.svelte';
+    import {
+        ANNOTATION_TILE_FIELD_GRID,
+        annotationTileFieldsKey
+    } from '$lib/components/TileFieldsMenu';
     import { get } from 'svelte/store';
     import { toast } from 'svelte-sonner';
 
@@ -51,6 +55,14 @@
 
     // Track the setting value
     let showLabels = $derived($showAnnotationTextLabelsStore);
+
+    const { shownTileFields } = useTileFields();
+    const tileFields = $derived(
+        $shownTileFields(
+            annotationTileFieldsKey(collection_id),
+            ANNOTATION_TILE_FIELD_GRID.defaultFieldIds
+        )
+    );
 
     // Add collectionVersion state and preload it
     const {
@@ -174,14 +186,12 @@
 
     function handleOnDoubleClick(annotationId: string) {
         if (datasetId && collectionType) {
-            goto(
-                routeHelpers.toSampleWithAnnotation({
-                    datasetId,
-                    collectionType,
-                    annotationId: annotationId,
-                    collectionId: collection_id
-                })
-            );
+            openAnnotationDetails({
+                datasetId,
+                collectionType,
+                annotationId,
+                collectionId: collection_id
+            });
         }
     }
 
@@ -208,9 +218,11 @@
                 sample_id: previousLabel.annotation_id,
                 annotation_label: { annotation_label_name: previousLabel.label_name }
             })),
+            nextLabelName: item.value,
             collectionId: collection_id,
             addReversibleAction,
-            updateAnnotations: updateAnnotationsRaw,
+            updateAnnotations: (inputs, options) =>
+                updateAnnotationsRaw(inputs, undefined, options),
             refresh
         });
         toast.success('Annotations updated successfully');
@@ -273,6 +285,7 @@
                                     ann.annotation.sample_id
                                 ) ?? false}
                                 showLabel={showLabels}
+                                {tileFields}
                                 cachedCollectionVersion={collectionVersion}
                                 {canShowSelectionOverlay}
                                 cropWindow={cropWindowByAnnotationId[ann.annotation.sample_id]}

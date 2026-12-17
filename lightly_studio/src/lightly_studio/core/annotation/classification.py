@@ -1,22 +1,19 @@
 """Interface for classification annotations."""
 
-from lightly_studio.core.annotation import Annotation
-from lightly_studio.models.annotation.annotation_base import (
-    AnnotationBaseTable,
-    AnnotationType,
-)
+from lightly_studio.core.annotation.annotation import Annotation
+from lightly_studio.models.annotation.annotation_base import AnnotationType, AnnotationView
 
 
 class ClassificationAnnotation(Annotation):
     """Class for classification annotations."""
 
-    def __init__(self, annotation_base: AnnotationBaseTable) -> None:
+    def __init__(self, view: AnnotationView) -> None:
         """Initialize the Annotation.
 
         Args:
-            annotation_base: The AnnotationBaseTable SQLAlchemy model instance.
+            view: The annotation data.
         """
-        if annotation_base.annotation_type != AnnotationType.CLASSIFICATION:
+        if view.annotation_type != AnnotationType.CLASSIFICATION:
             raise ValueError("Expected annotation type: classification")
 
-        super().__init__(annotation_base)
+        super().__init__(view=view)

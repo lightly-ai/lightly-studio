@@ -9,7 +9,7 @@ vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
 }));
 
 vi.mock('svelte-sonner', () => ({
-    toast: { error: vi.fn(), success: vi.fn() }
+    toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() }
 }));
 
 const mockTrackEvent = vi.fn();
@@ -18,6 +18,16 @@ vi.mock('$lib/hooks', () => ({
 }));
 
 const { toast } = await import('svelte-sonner');
+
+function samplingSuccess(nSamplesWithoutEmbedding = 0, nSamplesSelected = 10) {
+    return {
+        data: {
+            n_samples_without_embedding: nSamplesWithoutEmbedding,
+            n_samples_selected: nSamplesSelected
+        },
+        error: null
+    } as never;
+}
 
 describe('useSubmitCombinationSelection', () => {
     const defaultHookParams = {
@@ -30,7 +40,6 @@ describe('useSubmitCombinationSelection', () => {
 
     const defaultSubmitParams = {
         collectionId: 'col-1',
-        isVideoCollection: false,
         instances: [
             { id: 'inst-1', type: 'diversity' as const, params: { strength: 1 }, isExpanded: true }
         ],
@@ -41,82 +50,61 @@ describe('useSubmitCombinationSelection', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
+        vi.mocked(createSampling).mockResolvedValue(samplingSuccess());
     });
 
-    it('submits metadata preparation and selection together', async () => {
-        vi.mocked(createSampling).mockResolvedValue({
-            data: undefined,
-            request: new Request('http://localhost'),
-            response: new Response(null, { status: 204 })
-        });
-        const { submit } = useSubmitCombinationSelection({ ...defaultHookParams });
-        const call = submit({
-            ...defaultSubmitParams,
-            instances: [
-                { id: 'typ', type: 'typicality', params: { strength: 1 }, isExpanded: true },
-                {
-                    id: 'sim',
-                    type: 'similarity',
-                    params: { strength: 2, query_tag_id: 'query' },
-                    isExpanded: true
-                }
-            ]
-        });
-        expect(createSampling).toHaveBeenCalledTimes(1);
-        expect(createSampling).toHaveBeenCalledWith(
-            expect.objectContaining({
-                body: expect.objectContaining({
-                    sampling_result_tag_name: 'my-tag',
-                    metadata_computations: [
-                        { kind: 'typicality', metadata_name: 'typicality-typ' },
-                        {
-                            kind: 'similarity',
-                            metadata_name: 'similarity-sim',
-                            query_tag_id: 'query'
-                        }
-                    ],
-                    strategies: [
-                        { strategy_name: 'weights', metadata_key: 'typicality-typ', strength: 1 },
-                        { strategy_name: 'weights', metadata_key: 'similarity-sim', strength: 2 }
-                    ]
-                })
-            })
-        );
-        expect(await call).toBe(true);
-    });
-
-    it('rejects similarity for video collections before submitting', async () => {
-        const { submit } = useSubmitCombinationSelection({ ...defaultHookParams });
-        expect(
-            await submit({
+    it.each(['image', 'video'] as const)(
+        'submits separate source and example tags for %s',
+        async (filter_type) => {
+            const filter = { filter_type, sample_filter: { tag_ids: ['source-tag'] } };
+            const { submit } = useSubmitCombinationSelection({ ...defaultHookParams });
+            const call = submit({
                 ...defaultSubmitParams,
-                isVideoCollection: true,
+                selectionFilter: filter,
                 instances: [
+                    { id: 'typ', type: 'typicality', params: { strength: 1 }, isExpanded: true },
                     {
                         id: 'sim',
                         type: 'similarity',
-                        params: { strength: 1, query_tag_id: 'query' },
+                        params: { strength: 2, query_tag_id: 'example-tag' },
                         isExpanded: true
                     }
                 ]
-            })
-        ).toBe(false);
-        expect(createSampling).not.toHaveBeenCalled();
-        expect(mockTrackEvent).toHaveBeenCalledWith('sampling_triggered', {
-            collection_id: 'col-1',
-            strategies: ['similarity'],
-            n_samples: 10,
-            filtered_sample_count: 100,
-            success: false,
-            error_message: 'Similarity is only available for image collections.'
-        });
-        expect(toast.error).toHaveBeenCalledWith(
-            'Similarity is only available for image collections.'
-        );
-    });
+            });
+            expect(createSampling).toHaveBeenCalledTimes(1);
+            expect(createSampling).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    body: expect.objectContaining({
+                        sampling_result_tag_name: 'my-tag',
+                        filter,
+                        metadata_computations: [
+                            { kind: 'typicality', metadata_name: 'typicality-typ' },
+                            {
+                                kind: 'similarity',
+                                metadata_name: 'similarity-sim',
+                                query_tag_id: 'example-tag'
+                            }
+                        ],
+                        strategies: [
+                            {
+                                strategy_name: 'weights',
+                                metadata_key: 'typicality-typ',
+                                strength: 1
+                            },
+                            {
+                                strategy_name: 'weights',
+                                metadata_key: 'similarity-sim',
+                                strength: 2
+                            }
+                        ]
+                    })
+                })
+            );
+            expect(await call).toBe(true);
+        }
+    );
 
     it('calls createSampling with mapped strategies, count, tag name, and filter', async () => {
-        vi.mocked(createSampling).mockResolvedValue({ data: {}, error: null } as never);
         const selectionFilter = {
             filter_type: 'image' as const,
             sample_filter: { tag_ids: ['tag-1'] }
@@ -145,8 +133,6 @@ describe('useSubmitCombinationSelection', () => {
     });
 
     it('passes the preselected tag to createSampling', async () => {
-        vi.mocked(createSampling).mockResolvedValue({ data: {}, error: null } as never);
-
         const { submit } = useSubmitCombinationSelection({ ...defaultHookParams });
         await submit({ ...defaultSubmitParams, preselectedTagId: 'preselected-tag' });
 
@@ -179,7 +165,6 @@ describe('useSubmitCombinationSelection', () => {
     });
 
     it('on success: reloads tags, selects matching new tag, closes dialog, shows toast', async () => {
-        vi.mocked(createSampling).mockResolvedValue({ data: {}, error: null } as never);
         const loadTags = vi.fn().mockResolvedValue(undefined);
         const setTagSelected = vi.fn();
         const closeSelectionDialog = vi.fn();
@@ -203,10 +188,32 @@ describe('useSubmitCombinationSelection', () => {
 
         expect(result).toBe(true);
         expect(toast.success).toHaveBeenCalledWith('Sampling created successfully');
+        expect(toast.warning).not.toHaveBeenCalled();
         expect(loadTags).toHaveBeenCalled();
         expect(setTagSelected).toHaveBeenCalledWith('tag-abc', true);
         expect(closeSelectionDialog).toHaveBeenCalled();
     });
+
+    it.each([
+        [1, 1, 'Sampling created with 1 sample. 1 sample has no embedding and was left out.'],
+        [
+            12,
+            24,
+            'Sampling created with 24 samples. 12 samples have no embedding and were left out.'
+        ]
+    ])(
+        'on success with %i samples left out: warns with the counts',
+        async (nLeftOut, nSelected, message) => {
+            vi.mocked(createSampling).mockResolvedValue(samplingSuccess(nLeftOut, nSelected));
+            const { submit } = useSubmitCombinationSelection({ ...defaultHookParams });
+
+            const result = await submit({ ...defaultSubmitParams });
+
+            expect(result).toBe(true);
+            expect(toast.warning).toHaveBeenCalledWith(message);
+            expect(toast.success).not.toHaveBeenCalled();
+        }
+    );
 
     it('sets isSubmitting to true while running and false when done', async () => {
         let resolveApi!: (value: unknown) => void;
@@ -226,13 +233,12 @@ describe('useSubmitCombinationSelection', () => {
         });
         expect(get(isSubmitting)).toBe(true);
 
-        resolveApi({ data: {}, error: null });
+        resolveApi(samplingSuccess());
         expect(await call).toBe(true);
         expect(get(isSubmitting)).toBe(false);
     });
 
     it('tracks sampling_submitted with filteredSampleCount from params', async () => {
-        vi.mocked(createSampling).mockResolvedValue({ data: {}, error: null } as never);
         const filteredSampleCount = writable(42);
 
         const { submit } = useSubmitCombinationSelection({
@@ -248,7 +254,6 @@ describe('useSubmitCombinationSelection', () => {
     });
 
     it('tracks sampling_triggered with success: true before closing the dialog', async () => {
-        vi.mocked(createSampling).mockResolvedValue({ data: {}, error: null } as never);
         const closeSelectionDialog = vi.fn();
         const callOrder: string[] = [];
 
@@ -298,7 +303,7 @@ describe('useSubmitCombinationSelection', () => {
 
         expect(secondResult).toBe(false);
 
-        resolveFirst({ data: {}, error: null });
+        resolveFirst(samplingSuccess());
         await firstCall;
 
         expect(createSampling).toHaveBeenCalledTimes(1);

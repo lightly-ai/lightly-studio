@@ -4,6 +4,7 @@
     import {
         getAllFrames,
         type FrameView,
+        type GetAllFramesResponse,
         type SampleView,
         type VideoFrameView,
         type VideoView
@@ -11,10 +12,9 @@
     import SampleClassificationPills from '$lib/components/SampleClassificationPills/SampleClassificationPills.svelte';
     import SampleValueBadge from '$lib/components/SampleValueBadge/SampleValueBadge.svelte';
     import { hasValueBadge } from '$lib/components/SampleValueBadge/SampleValueBadge.helpers';
-    import { routeHelpers } from '$lib/routes';
+    import { openVideoDetails } from '$lib/utils/openDetails';
     import { isWholeVideoClassificationAnnotation } from '$lib/utils';
     import VideoFrameAnnotationItem from '../VideoFrameAnnotationItem/VideoFrameAnnotationItem.svelte';
-    import { goto } from '$app/navigation';
     import Video from '../Video/Video.svelte';
     import { page } from '$app/state';
 
@@ -44,25 +44,31 @@
     // Start it with the initial frame
     let frames = $state<FrameView[]>(untrack(() => (video.frame == null ? [] : [video.frame])));
 
+    const videoSrc = $derived(`${PUBLIC_VIDEOS_MEDIA_URL}/${video.sample_id}`);
+
     async function handleMouseEnter() {
         isHovering = true;
         hoverTimer = setTimeout(async () => {
-            if (showAnnotations) await loadFrames();
-
-            if (videoEl) {
-                if (!videoEl.getAttribute('src')) {
-                    videoEl.src = `${PUBLIC_VIDEOS_MEDIA_URL}/${video.sample_id}`;
-                }
-
-                if (videoEl.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-                    videoEl.load();
-                    await new Promise((res) =>
-                        videoEl?.addEventListener('loadeddata', res, { once: true })
-                    );
-                }
-                if (isHovering) videoEl.play();
-            }
+            // Start both requests together: the video does not wait for the frames round trip.
+            const framesLoaded = showAnnotations ? loadFrames() : Promise.resolve();
+            await Promise.all([framesLoaded, playVideoWhenLoaded()]);
         }, HOVER_DELAY);
+    }
+
+    async function playVideoWhenLoaded() {
+        if (!videoEl) return;
+        // `handleMouseLeave` removes the source to free the connection.
+        if (!videoEl.getAttribute('src')) {
+            videoEl.src = videoSrc;
+        }
+
+        if (videoEl.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+            videoEl.load();
+            await new Promise((res) =>
+                videoEl?.addEventListener('loadeddata', res, { once: true })
+            );
+        }
+        if (isHovering) videoEl?.play();
     }
 
     function handleMouseLeave() {
@@ -86,14 +92,12 @@
         const collectionId = (video.sample as SampleView).collection_id;
 
         if (datasetId && collectionId) {
-            goto(
-                routeHelpers.toVideosDetails({
-                    datasetId,
-                    collectionType: 'video',
-                    collectionId,
-                    sampleId: video.sample_id
-                })
-            );
+            openVideoDetails({
+                datasetId,
+                collectionType: 'video',
+                collectionId,
+                sampleId: video.sample_id
+            });
         }
     }
 
@@ -106,41 +110,33 @@
     }
 
     async function loadFrames() {
-        if (loading || reachedEnd) return;
+        const collectionId = (video.frame?.sample as SampleView | undefined)?.collection_id;
+        if (loading || reachedEnd || !collectionId) return;
         loading = true;
-        const collectionId = (video.frame?.sample as SampleView).collection_id;
-        if (!collectionId) {
+        try {
+            appendFrames(await fetchFramePage(collectionId));
+        } finally {
             loading = false;
-            return;
         }
-        const res = await getAllFrames({
-            path: {
-                video_frame_collection_id: collectionId
-            },
-            query: {
-                cursor,
-                limit: BATCH_SIZE
-            },
-            body: {
-                filter: {
-                    video_id: video.sample_id
-                }
-            }
+    }
+
+    async function fetchFramePage(collectionId: string) {
+        const { data: framePage } = await getAllFrames({
+            path: { video_frame_collection_id: collectionId },
+            query: { cursor, limit: BATCH_SIZE },
+            body: { filter: { video_id: video.sample_id } }
         });
+        return framePage;
+    }
 
-        const newFrames = res?.data?.data ?? [];
-
+    function appendFrames(framePage: GetAllFramesResponse | undefined) {
+        const newFrames = framePage?.data ?? [];
         if (newFrames.length === 0) {
             reachedEnd = true;
-            loading = false;
             return;
         }
-
         frames = [...frames, ...newFrames];
-
-        cursor = res?.data?.nextCursor ?? cursor + BATCH_SIZE;
-
-        loading = false;
+        cursor = framePage?.nextCursor ?? cursor + BATCH_SIZE;
     }
 
     const caption = $derived(
@@ -161,6 +157,7 @@
     <Video
         bind:videoEl
         {video}
+        src={videoSrc}
         {frames}
         update={onUpdate}
         muted={true}
@@ -175,8 +172,8 @@
         <VideoFrameAnnotationItem
             width={size}
             height={size}
-            sampleWidth={video.width}
-            sampleHeight={video.height}
+            sampleWidth={currentFrame.width}
+            sampleHeight={currentFrame.height}
             sample={currentFrame}
             showLabel={false}
         />

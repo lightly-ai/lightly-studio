@@ -63,6 +63,52 @@ def test_update_parent_track__set_parent(db_session: Session) -> None:
     assert fetched.object_track_id == result.object_track_id
 
 
+def test_update_parent_track__moves_all_annotations_with_details(db_session: Session) -> None:
+    collection = create_collection(session=db_session)
+    label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
+    parent_id, child_id = object_track_resolver.create_many(
+        session=db_session,
+        tracks=[
+            ObjectTrackCreate(object_track_number=1, dataset_id=collection.dataset_id),
+            ObjectTrackCreate(object_track_number=2, dataset_id=collection.dataset_id),
+        ],
+    )
+    annotation_ids = []
+    for x in [10, 30]:
+        image = create_image(
+            session=db_session,
+            collection_id=collection.collection_id,
+            file_path_abs=f"/path/to/image_{x}.png",
+        )
+        annotation = create_annotation(
+            session=db_session,
+            collection_id=collection.collection_id,
+            sample_id=image.sample_id,
+            annotation_label_id=label.annotation_label_id,
+            annotation_data={"x": x, "y": 5, "width": 7, "height": 9},
+        )
+        annotation_ids.append(annotation.sample_id)
+        object_track_resolver.add_annotation_to_object_track(
+            session=db_session, annotation_id=annotation.sample_id, object_track_id=child_id
+        )
+
+    result = object_track_resolver.update_parent_track(
+        session=db_session,
+        dataset_id=collection.dataset_id,
+        object_track_id=child_id,
+        parent_object_track_id=parent_id,
+    )
+
+    assert result is not None
+    for annotation_id, x in zip(annotation_ids, [10, 30], strict=True):
+        fetched = annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_id)
+        assert fetched is not None
+        assert fetched.object_track_id == result.object_track_id
+        assert fetched.object_detection_details is not None
+        assert fetched.object_detection_details.x == x
+        assert fetched.object_detection_details.width == 7
+
+
 def test_update_parent_track__remove_parent(db_session: Session) -> None:
     """Setting parent to None removes the parent link."""
     collection = create_collection(session=db_session)
@@ -258,7 +304,7 @@ def test_update_parent_track__no_orphan_track_on_early_failure(
     # Fail on the first annotation migration — before delete_annotation commits.
     mocker.patch.object(
         annotation_helper,
-        "update_annotation_object",
+        "update_annotation_objects",
         side_effect=RuntimeError("simulated migration failure"),
     )
 

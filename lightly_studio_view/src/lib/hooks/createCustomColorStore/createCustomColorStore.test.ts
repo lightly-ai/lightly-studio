@@ -22,6 +22,15 @@ describe('createCustomColorStore previews', () => {
         ]);
     });
 
+    test('the saved colors do not include previews', () => {
+        const store = createCustomColorStore();
+        store.setCustomColor('cat', '#111111', 1);
+        store.setPreviewColor('cat', { color: '#222222', alpha: 0.5 }, Symbol());
+        store.setPreviewColor('dog', { color: '#333333', alpha: 1 }, Symbol());
+
+        expect(get(store.savedColorsStore)).toEqual({ cat: { color: '#111111', alpha: 1 } });
+    });
+
     test('a null preview shows the default', () => {
         const store = createCustomColorStore();
         store.setCustomColor('cat', '#111111', 1);

@@ -67,10 +67,7 @@ export function createSceneNavigationController({
     }
 
     function animateNavigation(targetPosition: THREE.Vector3, targetCenter: THREE.Vector3) {
-        if (navigationFrame === undefined) navigationDamping = controls.enableDamping;
-        else cancelAnimationFrame(navigationFrame);
-
-        controls.enableDamping = false;
+        takeOverAnimationFrame();
         const startPosition = camera.position.clone();
         const startCenter = controls.target.clone();
         const startedAt = performance.now();
@@ -106,28 +103,43 @@ export function createSceneNavigationController({
         controls.enableDamping = navigationDamping;
     }
 
+    function takeOverAnimationFrame() {
+        if (navigationFrame === undefined) navigationDamping = controls.enableDamping;
+        else cancelAnimationFrame(navigationFrame);
+        controls.enableDamping = false;
+    }
+
+    function canNavigate(action: SceneNavigationAction): boolean {
+        const isViewportActive = isActive?.() ?? true;
+        const isOrthographicRotation =
+            camera instanceof THREE.OrthographicCamera && action.startsWith('rotate-');
+        return isViewportActive && !isOrthographicRotation;
+    }
+
+    function startContinuousNavigation(action: SceneNavigationAction) {
+        anchorTarget?.();
+        takeOverAnimationFrame();
+        continuousNavigation.set(action, (continuousNavigation.get(action) ?? 0) + 1);
+        lastContinuousNavigationTime = performance.now();
+        navigationFrame = requestAnimationFrame(animateContinuousNavigation);
+    }
+
+    function stopContinuousNavigation(action: SceneNavigationAction) {
+        const count = continuousNavigation.get(action) ?? 0;
+        if (count > 1) continuousNavigation.set(action, count - 1);
+        else continuousNavigation.delete(action);
+    }
+
     const unsubscribe = listenToSceneNavigation(({ action, phase, navigationId: eventId }) => {
         if (eventId !== navigationId) return;
-        if (phase !== 'stop' && isActive && !isActive()) return;
-        if (camera instanceof THREE.OrthographicCamera && action.startsWith('rotate-')) return;
-        if (phase === 'start') {
-            anchorTarget?.();
-            if (navigationFrame === undefined) navigationDamping = controls.enableDamping;
-            else cancelAnimationFrame(navigationFrame);
-            continuousNavigation.set(action, (continuousNavigation.get(action) ?? 0) + 1);
-            controls.enableDamping = false;
-            lastContinuousNavigationTime = performance.now();
-            navigationFrame = requestAnimationFrame(animateContinuousNavigation);
-            return;
-        }
+        // A stop also applies to an inactive viewport, so that a held movement always ends.
         if (phase === 'stop') {
-            const count = continuousNavigation.get(action) ?? 0;
-            if (count > 1) continuousNavigation.set(action, count - 1);
-            else continuousNavigation.delete(action);
+            stopContinuousNavigation(action);
             return;
         }
-
-        navigateStep(action);
+        if (!canNavigate(action)) return;
+        if (phase === 'start') startContinuousNavigation(action);
+        else navigateStep(action);
     });
 
     function navigateStep(action: SceneNavigationAction) {

@@ -11,6 +11,7 @@
     import { page } from '$app/state';
     import type { ImageView } from '$lib/api/lightly_studio_local';
     import SampleDetailsNavigation from './SampleDetailsNavigation/SampleDetailsNavigation.svelte';
+    import { ExtensionSlot, type NavigationHrefs } from '$lib/extensions';
     import WorkflowBreadcrumb from '$lib/components/Workflow/WorkflowBreadcrumb/WorkflowBreadcrumb.svelte';
     import WorkflowNavigation from '$lib/components/Workflow/WorkflowNavigation/WorkflowNavigation.svelte';
     import { followsBatchOrder } from '$lib/components/Workflow/datasetNavigation';
@@ -54,6 +55,14 @@
         followsBatchOrder({ workflowActive: workflow.active, state: page.state })
     );
 
+    const toSampleHref = (targetSampleId: string) =>
+        routeHelpers.toSample({
+            sampleId: targetSampleId,
+            datasetId,
+            collectionType,
+            collectionId
+        });
+
     let sampleURL = $derived(getImageURLById(sampleId));
     const sampleImage = $derived(image.data as ImageView | undefined);
 </script>
@@ -75,7 +84,11 @@
         {#if children}
             {@render children()}
             {#if !batchOrder}
-                <SampleDetailsNavigation />
+                <ExtensionSlot name="sample.details.navigation" props={{ sampleId, toSampleHref }}>
+                    {#snippet children(hrefs?: NavigationHrefs)}
+                        <SampleDetailsNavigation {hrefs} />
+                    {/snippet}
+                </ExtensionSlot>
             {:else if workflow.file}
                 <WorkflowNavigation
                     previousSampleId={workflow.file.previous_sample_id}
@@ -85,10 +98,15 @@
         {/if}
         {#snippet breadcrumb({ collection: rootCollection })}
             {#if !batchOrder}
-                <SampleDetailsBreadcrumb {rootCollection} />
+                <ExtensionSlot name="sample.details.breadcrumb" props={{ sampleId }}>
+                    <SampleDetailsBreadcrumb {rootCollection} />
+                </ExtensionSlot>
             {:else if workflow.file}
                 <WorkflowBreadcrumb file={workflow.file} />
             {/if}
+        {/snippet}
+        {#snippet sidePanelHeader()}
+            <ExtensionSlot name="sample.details.side-panel" props={{ sampleId }} />
         {/snippet}
         {#snippet metadataValue()}
             <SampleMetadata sample={sampleImage} />

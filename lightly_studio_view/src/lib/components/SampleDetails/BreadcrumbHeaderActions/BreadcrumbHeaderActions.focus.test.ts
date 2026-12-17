@@ -6,16 +6,22 @@ import BreadcrumbHeaderActions from './BreadcrumbHeaderActions.svelte';
 
 const isEditingMode = writable(false);
 
-vi.mock('$lib/hooks', () => ({
+vi.mock('$lib/hooks/useGlobalStorage', () => ({
     useGlobalStorage: () => ({
         isEditingMode,
         setIsEditingMode: vi.fn(),
         reversibleActions: writable([]),
-        executeReversibleAction: vi.fn()
-    }),
-    useOperatorsDialog: () => ({ openOperatorsDialog: vi.fn() }),
-    useSettings: () => ({ settingsStore: writable({ key_toggle_edit_mode: 'e' }) }),
+        redoableActions: writable([]),
+        undo: vi.fn(),
+        redo: vi.fn()
+    })
+}));
+vi.mock('$lib/hooks/usePostHog', () => ({
     usePostHog: () => ({ trackEvent: vi.fn() })
+}));
+vi.mock('$lib/hooks', () => ({
+    useOperatorsDialog: () => ({ openOperatorsDialog: vi.fn() }),
+    useSettings: () => ({ settingsStore: writable({ key_toggle_edit_mode: 'e' }) })
 }));
 vi.mock('$lib/hooks/useSettingsDialog/useSettingsDialog', () => ({
     useSettingsDialog: () => ({ openSettingsDialog: vi.fn() })
@@ -41,7 +47,7 @@ describe('BreadcrumbHeaderActions keyboard focus', () => {
         expect(screen.getByRole('button', { name: 'Settings' })).toHaveFocus();
     });
 
-    it('reaches the disabled undo action and shows its reason once', async () => {
+    it('reaches the disabled undo and redo actions and shows each reason once', async () => {
         isEditingMode.set(true);
         const user = userEvent.setup();
         render(BreadcrumbHeaderActions, { props: { collectionId: 'collection-1' } });
@@ -50,6 +56,11 @@ describe('BreadcrumbHeaderActions keyboard focus', () => {
         expect(document.activeElement).toHaveAccessibleName('Undo');
         expect(screen.getAllByRole('tooltip').map((tooltip) => tooltip.textContent)).toEqual([
             'No action to undo'
+        ]);
+        await user.tab();
+        expect(document.activeElement).toHaveAccessibleName('Redo');
+        expect(screen.getAllByRole('tooltip').map((tooltip) => tooltip.textContent)).toEqual([
+            'No action to redo'
         ]);
         await user.tab();
         expect(screen.getByRole('button', { name: 'Finish Editing' })).toHaveFocus();

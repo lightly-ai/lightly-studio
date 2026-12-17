@@ -1,0 +1,37 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.000
+Filter the grid to images labeled “person”.
+
+00:00:07.100 --> 00:00:10.600
+Open Sample to work with all 64 matching images.
+
+00:00:10.700 --> 00:00:17.865
+Choose Select a diverse subset and set the count to 6.
+
+00:00:17.965 --> 00:00:22.053
+The six previewed images appear first in the grid.
+
+00:00:22.153 --> 00:00:28.646
+Save the six previewed images as Batch 1.
+
+00:00:28.746 --> 00:00:33.646
+Extend Batch 1 to keep those six images.
+
+00:00:33.746 --> 00:00:38.098
+Request four additional images.
+
+00:00:38.198 --> 00:00:44.698
+Open Advanced and add Typicality to Diversity.
+
+00:00:44.798 --> 00:00:51.130
+Set Typicality to 0.5 and apply the combination.
+
+00:00:51.230 --> 00:00:57.142
+Save the extended selection as Batch 2.
+
+00:00:57.242 --> 00:01:03.042
+Clear the grid selection and filter by Batch 2.
+
+00:01:03.142 --> 00:01:10.802
+Batch 2 contains the original six images and four new ones.

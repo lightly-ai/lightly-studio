@@ -16,12 +16,14 @@ interface SettingsDialogShortcutState {
     keyToolbarBoundingBox: string;
     keyToolbarSegmentationMask: string;
     keyToolbarSlic: string;
+    keyToolbarPolygon: string;
     keyToolbarBrush: string;
     keyToolbarEraser: string;
     keyPreviousCamera: string;
     keyNextCamera: string;
     keyPointCloudSelect: string;
     keyPointCloudCreateCuboid: string;
+    keyPointCloudSprayCuboid: string;
 }
 
 interface SettingsDialogFormState {
@@ -30,7 +32,6 @@ interface SettingsDialogFormState {
     gridViewThumbnailQuality: ThumbnailQualityMode;
     imageInterpolation: boolean;
     showAnnotationTextLabels: boolean;
-    showSampleFilenames: boolean;
     showBoundingBoxesForSegmentation: boolean;
     enforceColoringByClass: boolean;
 }
@@ -50,18 +51,19 @@ export function createSettingsDialogFormState(settings: SettingView): SettingsDi
             keyToolbarBoundingBox: settings.key_toolbar_bounding_box,
             keyToolbarSegmentationMask: settings.key_toolbar_segmentation_mask,
             keyToolbarSlic: settings.key_toolbar_slic ?? 'a',
+            keyToolbarPolygon: settings.key_toolbar_polygon ?? 'p',
             keyToolbarBrush: settings.key_toolbar_brush,
             keyToolbarEraser: settings.key_toolbar_eraser,
             keyPreviousCamera: settings.key_previous_camera,
             keyNextCamera: settings.key_next_camera,
             keyPointCloudSelect: settings.key_point_cloud_select,
-            keyPointCloudCreateCuboid: settings.key_point_cloud_create_cuboid
+            keyPointCloudCreateCuboid: settings.key_point_cloud_create_cuboid,
+            keyPointCloudSprayCuboid: settings.key_point_cloud_spray_cuboid
         },
         gridViewRendering: settings.grid_view_sample_rendering,
         gridViewThumbnailQuality: settings.grid_view_thumbnail_quality,
         imageInterpolation: settings.image_interpolation,
         showAnnotationTextLabels: settings.show_annotation_text_labels,
-        showSampleFilenames: settings.show_sample_filenames,
         showBoundingBoxesForSegmentation: settings.show_bounding_boxes_for_segmentation,
         enforceColoringByClass: settings.enforce_coloring_by_class
     };
@@ -77,7 +79,6 @@ export function createSettingsSavePayload(
         grid_view_thumbnail_quality: formState.gridViewThumbnailQuality,
         image_interpolation: formState.imageInterpolation,
         show_annotation_text_labels: formState.showAnnotationTextLabels,
-        show_sample_filenames: formState.showSampleFilenames,
         show_bounding_boxes_for_segmentation: formState.showBoundingBoxesForSegmentation,
         enforce_coloring_by_class: formState.enforceColoringByClass,
         key_toolbar_selection: formState.shortcutSettings.keyToolbarSelection,
@@ -85,12 +86,14 @@ export function createSettingsSavePayload(
         key_toolbar_bounding_box: formState.shortcutSettings.keyToolbarBoundingBox,
         key_toolbar_segmentation_mask: formState.shortcutSettings.keyToolbarSegmentationMask,
         key_toolbar_slic: formState.shortcutSettings.keyToolbarSlic,
+        key_toolbar_polygon: formState.shortcutSettings.keyToolbarPolygon,
         key_toolbar_brush: formState.shortcutSettings.keyToolbarBrush,
         key_toolbar_eraser: formState.shortcutSettings.keyToolbarEraser,
         key_previous_camera: formState.shortcutSettings.keyPreviousCamera,
         key_next_camera: formState.shortcutSettings.keyNextCamera,
         key_point_cloud_select: formState.shortcutSettings.keyPointCloudSelect,
-        key_point_cloud_create_cuboid: formState.shortcutSettings.keyPointCloudCreateCuboid
+        key_point_cloud_create_cuboid: formState.shortcutSettings.keyPointCloudCreateCuboid,
+        key_point_cloud_spray_cuboid: formState.shortcutSettings.keyPointCloudSprayCuboid
     };
 }
 
@@ -100,10 +103,11 @@ const POINT_CLOUD_SHORTCUTS = new Set<ShortcutSettingKey>([
     'keyPreviousCamera',
     'keyNextCamera',
     'keyPointCloudSelect',
-    'keyPointCloudCreateCuboid'
+    'keyPointCloudCreateCuboid',
+    'keyPointCloudSprayCuboid'
 ]);
 // Fixed keys of the point cloud workspace: playback, ticks, camera movement, confirm, delete,
-// and open camera 1–9. A point cloud shortcut on one of them would fire both actions.
+// open camera 1–9, spray brush size, and remove points. A point cloud shortcut on one of them would fire both actions.
 const RESERVED_POINT_CLOUD_KEYS = new Set([
     ' ',
     'ArrowLeft',
@@ -115,8 +119,13 @@ const RESERVED_POINT_CLOUD_KEYS = new Set([
     'Enter',
     'Delete',
     'Backspace',
+    'z',
+    'x',
+    'r',
     ...'123456789'
 ]);
+// Brush size and remove points stay available while editing, so the edit-mode shortcut cannot use them.
+const SPRAY_KEYS = new Set(['z', 'x', 'r']);
 
 export function normalizeShortcutKey(event: ShortcutKeyboardEvent): string {
     if (event.key === ' ') {
@@ -149,18 +158,19 @@ export class SettingsDialogState {
         keyToolbarBoundingBox: 'b',
         keyToolbarSegmentationMask: 'm',
         keyToolbarSlic: 'a',
+        keyToolbarPolygon: 'p',
         keyToolbarBrush: 'r',
         keyToolbarEraser: 'x',
         keyPreviousCamera: '[',
         keyNextCamera: ']',
         keyPointCloudSelect: 'q',
-        keyPointCloudCreateCuboid: 'c'
+        keyPointCloudCreateCuboid: 'c',
+        keyPointCloudSprayCuboid: 'b'
     });
     gridViewRendering: RenderingMode = $state('contain');
     gridViewThumbnailQuality: ThumbnailQualityMode = $state('raw');
     imageInterpolation = $state(true);
     showAnnotationTextLabels = $state(false);
-    showSampleFilenames = $state(false);
     showBoundingBoxesForSegmentation = $state(true);
     enforceColoringByClass = $state(false);
     recordingShortcut: ShortcutSettingKey | null = $state(null);
@@ -184,7 +194,6 @@ export class SettingsDialogState {
         this.gridViewThumbnailQuality = formState.gridViewThumbnailQuality;
         this.imageInterpolation = formState.imageInterpolation;
         this.showAnnotationTextLabels = formState.showAnnotationTextLabels;
-        this.showSampleFilenames = formState.showSampleFilenames;
         this.showBoundingBoxesForSegmentation = formState.showBoundingBoxesForSegmentation;
         this.enforceColoringByClass = formState.enforceColoringByClass;
         this.savedPayload = createSettingsSavePayload(formState);
@@ -218,7 +227,10 @@ export class SettingsDialogState {
      */
     private isKeyTakenInPointCloud(shortcut: ShortcutSettingKey, key: string): boolean {
         const lowerKey = key.toLowerCase();
-        if (shortcut === 'toggleEditMode') return this.isPointCloudShortcutKey(lowerKey, shortcut);
+        if (shortcut === 'toggleEditMode') {
+            const isSprayKey = SPRAY_KEYS.has(key) || SPRAY_KEYS.has(lowerKey);
+            return isSprayKey || this.isPointCloudShortcutKey(lowerKey, shortcut);
+        }
         if (!POINT_CLOUD_SHORTCUTS.has(shortcut)) return false;
         const isFixedKey =
             RESERVED_POINT_CLOUD_KEYS.has(key) || RESERVED_POINT_CLOUD_KEYS.has(lowerKey);
@@ -244,7 +256,6 @@ export class SettingsDialogState {
             gridViewThumbnailQuality: this.gridViewThumbnailQuality,
             imageInterpolation: this.imageInterpolation,
             showAnnotationTextLabels: this.showAnnotationTextLabels,
-            showSampleFilenames: this.showSampleFilenames,
             showBoundingBoxesForSegmentation: this.showBoundingBoxesForSegmentation,
             enforceColoringByClass: this.enforceColoringByClass
         });

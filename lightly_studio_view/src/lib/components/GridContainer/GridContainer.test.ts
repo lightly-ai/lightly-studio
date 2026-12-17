@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
+import GridContainer from './GridContainer.svelte';
 import GridContainerTestWrapper from './GridContainerTestWrapper.test.svelte';
+
+const defaultStatus = { loading: false, error: false, empty: false, success: false };
 
 class MockIntersectionObserver {
     callback: IntersectionObserverCallback;
@@ -115,6 +118,34 @@ describe('GridContainer', () => {
 
         expect(screen.getByText('Nothing here')).toBeInTheDocument();
         expect(screen.getByText('Try a different filter')).toBeInTheDocument();
+    });
+
+    it.each([
+        { state: 'loading', status: { loading: true }, texts: ['Loading items...'] },
+        { state: 'error', status: { error: true }, texts: ['Something went wrong.'] },
+        {
+            state: 'empty',
+            status: { empty: true },
+            texts: ['No items found', 'There are no items to display.']
+        }
+    ])('renders the default $state message when no message is given', ({ status, texts }) => {
+        render(GridContainer, { props: { status: { ...defaultStatus, ...status } } });
+
+        for (const text of texts) {
+            expect(screen.getByText(text)).toBeInTheDocument();
+        }
+    });
+
+    it('renders the default empty description when only the title is given', () => {
+        render(GridContainer, {
+            props: {
+                status: { ...defaultStatus, empty: true },
+                message: { empty: { title: 'Nothing here' } }
+            }
+        });
+
+        expect(screen.getByText('Nothing here')).toBeInTheDocument();
+        expect(screen.getByText('There are no items to display.')).toBeInTheDocument();
     });
 
     it('renders success content', () => {

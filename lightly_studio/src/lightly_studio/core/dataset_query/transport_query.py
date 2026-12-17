@@ -3,23 +3,57 @@
 from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
+import numpy as np
+from numpy.typing import NDArray
+
+from lightly_studio.analytics import tracking
 from lightly_studio.core.dataset_query import query_expr_conversion
 from lightly_studio.core.dataset_query.match_expression import MatchExpression
 from lightly_studio.core.dataset_query.order_by import OrderByExpression
 from lightly_studio.core.dataset_query.query_expr_conversion import UnsupportedQueryError
-from lightly_studio.core.image.record_image_sample import RecordImageSample
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.query_expr import QueryExpr
 from lightly_studio.models.sample_query import (
     DEFAULT_PAGE_SIZE,
+    AnySampleRecord,
     EvaluationMetricSortKey,
     SampleInclude,
     SampleQueryRequest,
     SortKey,
 )
 from lightly_studio.transport import active_transport
+
+if TYPE_CHECKING:
+    from lightly_studio.core.dataset_query.dataset_query import DatasetQuery
+
+# The related data that a loop over samples loads for each page. The annotations of a page
+# load on the first read, because they are slow to load.
+ITER_INCLUDE = (SampleInclude.TAGS, SampleInclude.METADATA, SampleInclude.CAPTIONS)
+
+
+@dataclass(frozen=True)
+class _SupportedSampleTypes:
+    sample_types: frozenset[SampleType]
+    names: str
+
+
+_EXPORT_SAMPLE_TYPES = _SupportedSampleTypes(
+    sample_types=frozenset({SampleType.IMAGE, SampleType.VIDEO, SampleType.VIDEO_FRAME}),
+    names="image, video and video frame",
+)
+_ITER_SAMPLE_TYPES = _SupportedSampleTypes(
+    sample_types=frozenset({SampleType.IMAGE, SampleType.GROUP}), names="image and group"
+)
+_DOWNLOAD_SAMPLE_TYPES = _SupportedSampleTypes(
+    sample_types=frozenset(
+        {SampleType.IMAGE, SampleType.VIDEO, SampleType.VIDEO_FRAME, SampleType.GROUP}
+    ),
+    names="image, video, video frame and group",
+)
 
 
 def build_request(
@@ -37,12 +71,13 @@ def build_request(
     if not active_transport.use_transport_queries():
         return None
     try:
-        query_expr = _to_image_query_expr(
+        query_expr, sort = _to_query_expr_and_sort(
+            supported=_ITER_SAMPLE_TYPES,
             sample_type=sample_type,
             match_expression=match_expression,
+            order_by=order_by,
             filters_sample_ids=filters_sample_ids,
         )
-        sort = query_expr_conversion.to_sort_keys(order_by=order_by, sample_type=sample_type)
         needs_offset_paging = not all(
             _is_field_sort(key=key, table=sample_type.value) for key in sort
         )
@@ -54,70 +89,73 @@ def build_request(
             raise
         return None
     return SampleQueryRequest(
-        query_expr=query_expr, sort=sort, offset=offset, include=[SampleInclude.TAGS]
+        query_expr=query_expr, sort=sort, offset=offset, include=list(ITER_INCLUDE)
     )
 
 
 def build_export_request(
     sample_type: SampleType,
     match_expression: MatchExpression | None,
+    order_by: Sequence[OrderByExpression],
     filters_sample_ids: bool,
-    is_ordered: bool,
-    is_sliced: bool,
+    offset: int,
 ) -> SampleQueryRequest | None:
     """Build the request of an export. None means the export uses SQL.
 
-    The request has only the filter. The export transport cannot send an order or a slice
-    yet.
+    The export gets all samples in one request, so the request can use each sort.
 
     Raises:
         UnsupportedQueryError: If the transport is remote and cannot send the query.
     """
     try:
-        if is_ordered or is_sliced:
-            raise UnsupportedQueryError("The export transport cannot send an order or a slice.")
-        query_expr = _to_image_query_expr(
+        query_expr, sort = _to_query_expr_and_sort(
+            supported=_EXPORT_SAMPLE_TYPES,
             sample_type=sample_type,
             match_expression=match_expression,
+            order_by=order_by,
             filters_sample_ids=filters_sample_ids,
         )
     except UnsupportedQueryError:
         if active_transport.is_remote():
             raise
         return None
-    return SampleQueryRequest(query_expr=query_expr)
+    return SampleQueryRequest(query_expr=query_expr, sort=sort, offset=offset)
 
 
-def build_evaluation_request(
+def build_download_request(
     sample_type: SampleType,
     match_expression: MatchExpression | None,
+    order_by: Sequence[OrderByExpression],
     filters_sample_ids: bool,
-    is_sliced: bool,
+    offset: int,
 ) -> SampleQueryRequest | None:
-    """Build the request of an evaluation. None means the evaluation uses SQL.
+    """Build the request of an embedding or metadata download. None means it uses SQL.
 
-    The order does not change the evaluated samples, so the request has only the filter.
+    As an export, the download gets all samples in one request. The samples can be images,
+    videos, video frames or groups.
 
     Raises:
         UnsupportedQueryError: If the transport is remote and cannot send the query.
     """
-    if is_sliced:
+    try:
+        query_expr, sort = _to_query_expr_and_sort(
+            supported=_DOWNLOAD_SAMPLE_TYPES,
+            sample_type=sample_type,
+            match_expression=match_expression,
+            order_by=order_by,
+            filters_sample_ids=filters_sample_ids,
+        )
+    except UnsupportedQueryError:
         if active_transport.is_remote():
-            raise UnsupportedQueryError("The transport cannot send the slice of an evaluation.")
+            raise
         return None
-    return build_export_request(
-        sample_type=sample_type,
-        match_expression=match_expression,
-        filters_sample_ids=filters_sample_ids,
-        is_ordered=False,
-        is_sliced=False,
-    )
+    return SampleQueryRequest(query_expr=query_expr, sort=sort, offset=offset)
 
 
-def iter_samples(
+def iter_record_pages(
     collection_id: UUID, request: SampleQueryRequest, limit: int | None
-) -> Iterator[RecordImageSample]:
-    """Iterate over the samples of a query, one page at a time.
+) -> Iterator[list[AnySampleRecord]]:
+    """Iterate over the pages of the sample records of a query.
 
     Args:
         collection_id: The ID of the collection.
@@ -130,8 +168,7 @@ def iter_samples(
         page_size = DEFAULT_PAGE_SIZE if remaining is None else min(remaining, DEFAULT_PAGE_SIZE)
         request = request.model_copy(update={"limit": page_size})
         page = transport.samples.query(collection_id=collection_id, request=request)
-        for record in page.samples:
-            yield RecordImageSample(record=record, tag_transport=transport.tags)
+        yield page.samples
         if page.next_cursor is None:
             return
         if remaining is not None:
@@ -139,17 +176,85 @@ def iter_samples(
         request = request.model_copy(update={"cursor": page.next_cursor, "offset": 0})
 
 
+def get_embeddings(
+    query: DatasetQuery[Any], request: SampleQueryRequest | None, embedding_model_name: str | None
+) -> tuple[list[UUID], NDArray[np.float32]]:
+    """Get the embeddings of the matching samples. See `DatasetQuery.to_embeddings`.
+
+    `request` is the request of `build_download_request`. None reads the samples with SQL.
+    """
+    transport = active_transport.get_transport()
+    if request is None:
+        sample_ids, embeddings = transport.embeddings.get_by_sample_ids(
+            collection_id=query.dataset.collection_id,
+            embedding_model_name=embedding_model_name,
+            sample_ids=list(query.iter_sample_ids()),
+        )
+    else:
+        sample_ids, embeddings = transport.embeddings.get(
+            collection_id=query.dataset.collection_id,
+            embedding_model_name=embedding_model_name,
+            request=request,
+            limit=query.slice_limit,
+        )
+    _track_export(export_format="embeddings")
+    return sample_ids, embeddings
+
+
+def get_metadata(
+    query: DatasetQuery[Any], request: SampleQueryRequest | None
+) -> dict[UUID, dict[str, Any]]:
+    """Get the metadata of the matching samples. See `DatasetQuery.to_metadata`.
+
+    `request` is the request of `build_download_request`. None reads the samples with SQL.
+    """
+    transport = active_transport.get_transport()
+    if request is None:
+        metadata = transport.metadata.get(sample_ids=list(query.iter_sample_ids()))
+    else:
+        metadata = transport.metadata.query(
+            collection_id=query.dataset.collection_id, request=request, limit=query.slice_limit
+        )
+    _track_export(export_format="metadata")
+    return metadata
+
+
+def _track_export(export_format: str) -> None:
+    tracking.track(
+        event=tracking.EXPORT_TRIGGERED,
+        properties={
+            "source": "sdk",
+            "export_format": export_format,
+            "remote": active_transport.is_remote(),
+        },
+    )
+
+
 def _is_field_sort(key: SortKey | EvaluationMetricSortKey, table: str) -> bool:
     return isinstance(key, SortKey) and key.field.table == table
 
 
-def _to_image_query_expr(
-    sample_type: SampleType, match_expression: MatchExpression | None, filters_sample_ids: bool
-) -> QueryExpr | None:
-    if sample_type != SampleType.IMAGE or filters_sample_ids:
-        raise UnsupportedQueryError("Only image queries without sample IDs are supported.")
-    if match_expression is None:
-        return None
-    return query_expr_conversion.to_query_expr(
-        match_expression=match_expression, sample_type=sample_type
-    )
+def _to_query_expr_and_sort(
+    supported: _SupportedSampleTypes,
+    sample_type: SampleType,
+    match_expression: MatchExpression | None,
+    order_by: Sequence[OrderByExpression],
+    filters_sample_ids: bool,
+) -> tuple[QueryExpr | None, list[SortKey | EvaluationMetricSortKey]]:
+    """Convert the filter and the order of a query to the fields of a request.
+
+    Raises:
+        UnsupportedQueryError: If the sample type is not supported, the query filters by sample
+            IDs, or the request cannot have the filter or the order.
+    """
+    if sample_type not in supported.sample_types or filters_sample_ids:
+        raise UnsupportedQueryError(
+            f"Only {supported.names} queries without sample IDs are supported."
+        )
+    query_expr = None
+    if match_expression is not None:
+        query_expr = query_expr_conversion.to_query_expr(
+            match_expression=match_expression, sample_type=sample_type
+        )
+    sort = query_expr_conversion.to_sort_keys(order_by=order_by, sample_type=sample_type)
+    return query_expr, sort

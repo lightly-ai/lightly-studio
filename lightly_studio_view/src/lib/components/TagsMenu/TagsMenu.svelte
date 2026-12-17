@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { useSidePanelTabs } from '$lib/components/SidePanelTabs';
     import type { GridType } from '$lib/types';
     import Segment from '$lib/components/Segment/Segment.svelte';
     import { FilterList } from '$lib/components/FilterList';
@@ -17,24 +18,34 @@
     import TagActionMenu from './TagActionMenu.svelte';
     import { toast } from 'svelte-sonner';
     import { get } from 'svelte/store';
-    import { usePostHog } from '$lib/hooks';
+    import { useInvalidateAnnotationGridQueries, usePostHog } from '$lib/hooks';
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
 
     let {
         collection_id,
         gridType,
+        supportsSampling = false,
         allowAssign = true
     }: Parameters<typeof useTags>[0] & {
         gridType: GridType;
+        supportsSampling?: boolean;
         /** Set to false for views without a selection to assign tags to, so they only filter. */
         allowAssign?: boolean;
     } = $props();
 
+    const { open } = useSidePanelTabs({ getCollectionId: () => collection_id });
     const isAnnotationGrid = $derived(gridType === 'annotations');
 
-    const { tags, tagsSelected, tagSelectionToggle, setTagsSelected, loadTags, clearTagSelected } =
-        $derived(useTags({ collection_id }));
+    const {
+        tags,
+        tagsSelected,
+        tagSelectionToggle,
+        setTagsSelected,
+        filterToTag,
+        loadTags,
+        clearTagSelected
+    } = $derived(useTags({ collection_id }));
 
     const tagById = $derived(new Map($tags.map((tag) => [tag.tag_id, tag])));
     const tagItems = $derived(
@@ -65,6 +76,13 @@
     );
 
     const { trackEvent } = usePostHog();
+    const invalidateGridQueries = useInvalidateAnnotationGridQueries();
+
+    // "Show on thumbnails" can show the tags of each sample, so the grids load again too.
+    function refreshAfterTagChange() {
+        loadTags();
+        invalidateGridQueries(collection_id);
+    }
     const { user } = useAuth();
     const canManageTags = $derived(hasMinimumRole(user?.role, 'labeler'));
 
@@ -140,7 +158,7 @@
                 }
                 trackTagged(true);
             }
-            loadTags();
+            refreshAfterTagChange();
         } catch (error) {
             console.error('Failed to assign tag', error);
             toast.error('Failed to assign tag. Please try again.');
@@ -168,13 +186,19 @@
             }
 
             clearTagSelected(tag.tag_id);
-            loadTags();
+            refreshAfterTagChange();
             toast.success('Tag deleted successfully');
         } catch {
             toast.error('Failed to delete tag. Please try again.');
         } finally {
             deletingTagId = null;
         }
+    }
+
+    function sampleTag(tagId: string) {
+        openActionsTagId = null;
+        filterToTag(tagId);
+        open('sampling', 'tag_menu');
     }
 
     async function openRename(tag: TagView, event: MouseEvent) {
@@ -205,7 +229,7 @@
             }
 
             cancelRename();
-            loadTags();
+            refreshAfterTagChange();
         } catch {
             toast.error('Failed to rename tag. Please try again.');
         } finally {
@@ -255,6 +279,7 @@
                                 suppressCloseAutoFocusTagId = null;
                             }
                         }}
+                        onSample={supportsSampling ? sampleTag : undefined}
                         onRename={openRename}
                         onDelete={handleDeleteTag}
                     />

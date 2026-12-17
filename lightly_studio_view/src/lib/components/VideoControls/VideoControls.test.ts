@@ -9,10 +9,12 @@ function baseProps(overrides = {}) {
         isPlaying: false,
         isMuted: false,
         isFullscreen: false,
+        playbackRate: 1,
         onPlayPause: vi.fn(),
         onSeek: vi.fn(),
         onToggleMute: vi.fn(),
         onToggleFullscreen: vi.fn(),
+        onPlaybackRateChange: vi.fn(),
         ...overrides
     };
 }
@@ -39,6 +41,13 @@ describe('VideoControls', () => {
             props: baseProps({ currentTimeS: 65, durationS: 130 })
         });
         expect(getByText('1:05 / 2:10')).toBeTruthy();
+    });
+
+    it('shows the playback speed', () => {
+        const { getByLabelText } = render(VideoControls, {
+            props: baseProps({ playbackRate: 2 })
+        });
+        expect(getByLabelText('Playback speed').textContent).toContain('2×');
     });
 
     function mockScrubberGeometry(scrubber: HTMLElement) {
@@ -114,6 +123,19 @@ describe('VideoControls', () => {
         // Step is capped to durationS / 4 = 1s, not the default 5s.
         await fireEvent.keyDown(scrubber, { key: 'ArrowRight' });
         expect(onSeek).toHaveBeenCalledWith(1);
+    });
+
+    it('shows the loaded ranges on the track', () => {
+        const { getAllByTestId } = render(VideoControls, {
+            props: baseProps({
+                bufferedRanges: [
+                    { startS: 0, endS: 5 },
+                    { startS: 10, endS: 12 }
+                ]
+            })
+        });
+
+        expect(getAllByTestId('buffered-range')).toHaveLength(2);
     });
 
     it('calls mute and fullscreen callbacks', async () => {

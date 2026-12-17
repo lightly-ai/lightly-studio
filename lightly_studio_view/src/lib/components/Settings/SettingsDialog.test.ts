@@ -24,12 +24,14 @@ vi.mock('$lib/hooks/useSettings', () => {
         key_toolbar_bounding_box: 'b',
         key_toolbar_segmentation_mask: 'm',
         key_toolbar_slic: 'a',
+        key_toolbar_polygon: 'p',
         key_toolbar_brush: 'r',
         key_toolbar_eraser: 'x',
         key_previous_camera: '[',
         key_next_camera: ']',
         key_point_cloud_select: 'q',
-        key_point_cloud_create_cuboid: 'c'
+        key_point_cloud_create_cuboid: 'c',
+        key_point_cloud_spray_cuboid: 'b'
     });
     const isLoadedStore = writable(true);
 
@@ -163,6 +165,13 @@ describe('SettingsDialog', () => {
         const goBack = screen.getByLabelText('Go back');
         expect(goBack).toHaveTextContent('Escape');
         expect(goBack).toBeDisabled();
+    });
+
+    it('should show the polygon tool shortcut', async () => {
+        render(SettingsDialog);
+        await openDialog();
+
+        expect(screen.getByLabelText('Polygon tool')).toHaveTextContent('p');
     });
 
     it('should cancel recording on Escape and keep the dialog open', async () => {
@@ -406,6 +415,7 @@ describe('SettingsDialog', () => {
             'previous-next-tick',
             'move-camera',
             'delete-cuboid',
+            'move-cuboid',
             'cancel-deselect',
             'confirm-geometry',
             'zoom-timeline'

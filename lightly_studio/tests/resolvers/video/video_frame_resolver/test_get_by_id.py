@@ -1,3 +1,5 @@
+import uuid
+
 from sqlmodel import Session
 
 from lightly_studio.models.collection import SampleType
@@ -23,7 +25,12 @@ def test_get_by_id(db_session: Session) -> None:
         sample_id=frame_sample_id,
     )
 
+    assert retrieved_frame is not None
     assert retrieved_frame.sample_id == frame_sample_id
     assert retrieved_frame.video.duration_s == 2.0
     assert retrieved_frame.video.fps == 1.0
     assert retrieved_frame.video.file_path_abs == "/path/to/video1.mp4"
+
+
+def test_get_by_id__missing(db_session: Session) -> None:
+    assert video_frame_resolver.get_by_id(session=db_session, sample_id=uuid.uuid4()) is None

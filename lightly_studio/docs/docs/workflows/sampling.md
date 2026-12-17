@@ -5,40 +5,88 @@ description: Select diverse, balanced, or representative subsets from your datas
 
 # Sampling
 
-Sampling helps you select a smaller, more useful subset from a large dataset. Typical goals are
-deciding what to label first, removing redundant data before training, or building a balanced review
-set. LightlyStudio's strategies use embeddings (and, where relevant, your metadata or annotations) to
-pick diverse, representative, or otherwise optimized subsets.
-
-The rest of this page covers **which strategy to pick**, **what each one does**, and **how to run a
-sampling** in the GUI or in Python.
+Use sampling to choose what to label first, remove near-duplicates, or build a balanced
+review set. Start with the [image grid](#in-the-gui), [whole videos](#sample-whole-videos),
+or [point clouds](#point-cloud-collections). For code examples, see the
+[strategy reference](#sampling-strategies) and [sampling in Python](#in-python).
 
 ## Choosing a strategy
 
-Each strategy optimizes for a different goal. Start from what you are trying to achieve:
+In the **Sample** panel, click the current goal to see the available choices.
+Follow a strategy link for an explanation and a Python example.
 
-| I want to... | Use |
-|---|---|
-| Pick a diverse subset that covers the whole dataset | [Diverse](#diverse) |
-| Keep a diverse subset that still reflects the real distribution | [Diverse + typicality](#typicality-and-outlier) |
-| Find rare or unusual samples, such as edge cases, anomalies, or potentially mislabeled data | [Outliers](#typicality-and-outlier) |
-| Clean up a dataset by removing near-duplicate images | [Deduplication](#deduplication) |
-| Rank images by a number I have and keep the top ones (e.g. model confidence) | [Metadata weighting](#metadata-weighting) |
-| Find more images based on failure cases | [Similarity](#similarity) |
-| Balance how many objects of each class I have | [Class balancing](#class-balancing) |
-| Balance the selection over a metadata field | [Metadata balancing](#metadata-balancing) |
-| Pick a diverse subset based on the objects images contain, not overall scene appearance | [Subpart diversity](#subpart-diversity) |
+| Goal in the panel | Strategy | Available for | What you need |
+| --- | --- | --- | --- |
+| Select a diverse subset | [Diversity](#diverse) | Images and videos | Whole-image or whole-video embeddings |
+| Select a diverse subset → Annotated objects | [Subpart diversity](#subpart-diversity) | Images | [Object crop embeddings](embeddings.md#object-level-embeddings) |
+| Remove near-duplicates | [Deduplication](#deduplication) | Images and videos | Embeddings and a minimum distance |
+| Find more like my examples | [Similarity](#similarity) | Images and videos | Whole-image or whole-video embeddings from the default model and a tag in the same collection with at least one embedded example |
+| Balance my subset | [Class balancing](#class-balancing) or [metadata balancing](#metadata-balancing) | Images and videos | Annotation classes or an indexed categorical field |
+| Select by a numeric value | [Metadata weighting](#metadata-weighting) | Images and videos | An indexed numeric field with a value for every candidate |
+| Select typical examples | [Typicality](#typicality-and-outlier) | Images and videos | Embeddings |
+| Find outliers | [Typicality with negative strength](#typicality-and-outlier) | Images and videos | Embeddings |
 
-You are not limited to one strategy. See
-[Combining multiple strategies](#combining-multiple-strategies) to weight several in a single run.
-For an end-to-end curation workflow that filters, deduplicates, and then samples a diverse training
-set, see the [Curate a Traffic CCTV Dataset](../tutorials/yolo-traffic-cctv-object-detection.md)
-tutorial.
+To cover varied scenes while favoring common ones, combine **Diversity** and **Typicality** in **Advanced**.
+For a worked example of filtering, deduplication, and training set selection, see
+[Curate a Traffic CCTV Dataset](../tutorials/yolo-traffic-cctv-object-detection.md).
+
+## Running a sampling
+
+Use the GUI for an interactive selection or the Python API to repeat a workflow in code.
+The available strategies depend on the collection type and the data it contains.
+
+### In the GUI
+
+With editor access, open **Sample** on the image or video grid, or choose **Menu > Sampling**.
+Studio samples across all pages that match your filters. Selecting thumbnails does not narrow the view.
+Text search ranks samples with embeddings. Sampling considers all of them, regardless of rank.
+
+1. Choose a goal and set the sample count or maximum. Use **Advanced** to combine strategies and adjust their strengths.
+2. Click **Preview** to inspect the selection in the grid. Skip this step to sample the current view directly.
+3. Enter a new **Result tag** name and click **Save tag**.
+
+<video controls muted playsinline preload="metadata" style="width: 100%;" aria-label="Preview six diverse images, save them as a tag, and extend the selection to ten images">
+  <source src="https://storage.googleapis.com/lightly-public/studio/sampling_workflow_v2.mp4" type="video/mp4">
+  <track kind="captions" src="sampling_workflow.vtt" srclang="en" label="English" default>
+  <a href="https://storage.googleapis.com/lightly-public/studio/sampling_workflow_v2.mp4">Watch the image sampling walkthrough</a>
+</video>
+
+The tag contains exactly the samples from your preview, even if you change filters or clear the grid selection.
+Click **Preview** again to sample the updated view. Changing the goal, count, or other sampling
+settings (including **Advanced**) clears the preview.
+
+With **Find more like my examples**, tagged examples can fall outside your filters. Only matching samples can appear in the result.
+
+To sample from a tag, choose **Filter to this tag and sample** in its menu.
+To keep the tagged samples and add more, choose **Extend an existing selection**. All samples you keep
+must match the current view. With **Remove near-duplicates**, they count toward the maximum.
+Studio saves the result in a new tag and leaves the original unchanged.
+
+#### Sample whole videos
+
+The video grid selects whole videos, even when you filter by frame annotations.
+Use Python to select [individual frames](#filtering-before-sampling) or [clips](#video-sequence-sampling).
+
+#### Point cloud collections
+
+On the point cloud grid, **Menu > Sampling** opens the sampling dialog. Choose the strategies, the number of samples and a tag name for the result.
+
+Choose a **Preselected Tag** to extend an earlier batch. Every sample in the tag must match the
+current filters. If any fall outside the filters, adjust the filters or choose another tag.
+For example, if 48 samples match and those include all 10 samples in the tag, entering **100%**
+requests the remaining 38.
+
+If your strategies require embeddings, every sample in the preselected tag must have all the required
+embeddings. The run fails if any tagged sample is missing one, or if no matching sample has all the
+required embeddings. Otherwise, sampling skips new candidates with missing embeddings, so you may
+receive fewer than 38 new samples.
+
+![Sampling dialog warning when 40 new samples are requested and 38 are available](../_static/sampling_preselected_count.png)
 
 ## Sampling strategies
 
-The examples below use the Python API. See [Running a sampling](#running-a-sampling) for the GUI, for
-narrowing the candidate set first, and for exporting the result.
+The examples below use the Python API. You can [filter the candidates](#filtering-before-sampling),
+[combine strategies](#combining-multiple-strategies), and [export the results](#exporting-the-results).
 
 ### Diverse
 
@@ -102,10 +150,16 @@ The right value for `stopping_condition_minimum_distance` depends on the embeddi
     sample by that number. A common case is active learning: keep the images your model is least
     confident about. See [Metadata](metadata.md) for how to attach or compute such fields.
 
-Metadata weighting simply prefers samples with a higher (or, with a negative `strength`, lower) value of one numeric metadata field. It does not balance or spread the selection in any way. Any float or int metadata field can be used as the weight.
+Use a nonnegative integer or float field for the sampling weights. Positive `strength` favors higher
+values, and negative `strength` favors lower values. If the field contains negative values, subtract
+the minimum candidate value from every value and store the results in a new metadata field. This
+preserves the ordering. Use the new field as `metadata_key`.
+
+The examples below assume that `sharpness` is nonnegative.
 
 ```py
 import lightly_studio as ls
+from lightly_studio.sampling.sampling_config import MetadataWeightingStrategy
 
 dataset = ls.ImageDataset.load_or_create()
 
@@ -117,11 +171,10 @@ dataset.query().sampling().metadata_weighting(
 )
 
 # Sample the 5 items with the lowest value of a custom "sharpness" metadata field.
-dataset.query().sampling().metadata_weighting(
+dataset.query().sampling().multi_strategies(
     n_samples_to_select=5,
     sampling_result_tag_name="blurriest_samples",
-    metadata_key="sharpness",
-    strength=-1
+    sampling_strategies=[MetadataWeightingStrategy(metadata_key="sharpness", strength=-1)],
 )
 ```
 
@@ -150,6 +203,7 @@ Typicality is a per-sample score derived from embeddings. Samples that are close
 
 ```py
 import lightly_studio as ls
+from lightly_studio.sampling.sampling_config import MetadataWeightingStrategy
 
 # Load your dataset
 dataset = ls.ImageDataset.load_or_create()
@@ -165,12 +219,11 @@ dataset.query().sampling().metadata_weighting(
     metadata_key="typicality",
 )
 
-# Sample 5 outliers.
-dataset.query().sampling().metadata_weighting(
+# With nonnegative typicality scores, select the 5 lowest-scoring images as outliers.
+dataset.query().sampling().multi_strategies(
     n_samples_to_select=5,
     sampling_result_tag_name="outlier_sampling",
-    metadata_key="typicality",
-    strength=-1
+    sampling_strategies=[MetadataWeightingStrategy(metadata_key="typicality", strength=-1)],
 )
 ```
 
@@ -346,6 +399,13 @@ apply to the values of the metadata field:
 | `"input"` | Mirrors the value distribution of the candidate input set |
 | `{value: ratio, ...}` | Explicit target ratios. Give a ratio to only some values; the other values then share the remainder to 1.0 |
 
+In the **Sample** panel, choose **Balance my subset** and select a categorical field under
+**Balance by**. Open **Advanced** and set **Target distribution** to **Dictionary**.
+For example, if the only values are rainy, sunny, and cloudy, setting rainy to `0` and sunny
+to `0.125` leaves a target of `0.875` for cloudy. Click **Apply** to use these targets.
+
+![Custom targets for rainy and sunny weather in Advanced](../_static/sampling_metadata_weights.png)
+
 A boolean field is balanced over its two values. Name them with `True` and `False`, or with
 the lowercase strings `"true"` and `"false"`:
 
@@ -415,23 +475,7 @@ dataset.query().sampling().subpart_diversity(
 
 See [`Sampling.subpart_diversity`](../api/sampling.md#lightly_studio.sampling.sample.Sampling.subpart_diversity) for the full API reference.
 
-## Running a sampling
-
-You can run any strategy from the GUI for a quick, one-off selection, or from the Python API when you
-need reusable, configurable, or combined sampling in code.
-
-### In the GUI
-
-Open the dialog from the `Menu` button in the top-right corner and select `Sampling`. The dialog
-shows a dropdown with the sampling strategies available in the GUI. Specify the number of samples and
-the tag name to store the result under. [Python](#in-python) supports more strategies and lets you
-combine them.
-
-<video autoplay loop muted playsinline controls style="width: 100%;">
-  <source src="https://storage.googleapis.com/lightly-public/studio/sampling_workflow.mp4" type="video/mp4">
-</video>
-
-### In Python
+## In Python
 
 Each strategy is configured directly from a [`DatasetQuery`](../api/dataset_query.md#lightly_studio.core.dataset_query.dataset_query.DatasetQuery) via [`sampling()`](../api/dataset_query.md#lightly_studio.core.dataset_query.dataset_query.DatasetQuery.sampling). This works for image datasets, video datasets, and video-frame datasets returned by [`VideoDataset.frames()`](../api/dataset.md#lightly_studio.VideoDataset.frames). The sampled items are stored under the tag passed as `sampling_result_tag_name`, so you can filter or export them later. `sampling_result_tag_name` must be a tag name that does not yet exist in the dataset, unless it is the `preselected_tag_name` of the same run (see [Continuing from preselected samples](#continuing-from-preselected-samples)).
 

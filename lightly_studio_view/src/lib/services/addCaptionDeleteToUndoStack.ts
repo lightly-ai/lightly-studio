@@ -1,5 +1,9 @@
 import type { CaptionCreateInput, CreateCaptionResponse } from '$lib/api/lightly_studio_local';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import {
+    HISTORY_REQUEST,
+    type EditRequestOptions,
+    type ReversibleAction
+} from '$lib/hooks/useReversibleActions';
 
 export const CAPTION_DELETE_GROUP_ID = 'caption-delete';
 
@@ -8,23 +12,44 @@ export const addCaptionDeleteToUndoStack = ({
     parentSampleId,
     addReversibleAction,
     createCaption,
+    deleteCaption,
     refetch
 }: {
     text: string;
     parentSampleId: string;
     addReversibleAction: (action: ReversibleAction) => void;
-    createCaption: (input: CaptionCreateInput) => Promise<CreateCaptionResponse>;
+    createCaption: (
+        input: CaptionCreateInput,
+        options: EditRequestOptions
+    ) => Promise<CreateCaptionResponse>;
+    deleteCaption: (captionId: string, options: EditRequestOptions) => Promise<void>;
     refetch: () => void | Promise<void>;
 }) => {
+    // The ID of the caption the last undo created. It has a new ID each time.
+    let createdCaptionId: string | null = null;
+
     const execute = async () => {
-        await createCaption({ parent_sample_id: parentSampleId, text });
-        await refetch();
+        const created = await createCaption(
+            { parent_sample_id: parentSampleId, text },
+            HISTORY_REQUEST
+        );
+        createdCaptionId = created.sample_id;
+        // The caption exists again, so a failed refresh must not keep the undo in the history.
+        await Promise.allSettled([refetch()]);
+    };
+
+    const redo = async () => {
+        if (createdCaptionId === null) return;
+        await deleteCaption(createdCaptionId, HISTORY_REQUEST);
+        // The caption is gone, so a failed refresh must not keep the redo in the history.
+        await Promise.allSettled([refetch()]);
     };
 
     addReversibleAction({
         id: `caption-delete-${parentSampleId}-${Date.now()}`,
-        description: 'Undo delete caption',
+        description: 'Delete caption',
         execute,
+        redo,
         timestamp: new Date(),
         groupId: CAPTION_DELETE_GROUP_ID
     });

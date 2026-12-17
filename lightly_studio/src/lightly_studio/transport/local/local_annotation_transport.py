@@ -5,18 +5,11 @@ from __future__ import annotations
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlmodel import Session
-
 from lightly_studio.database import db_manager
-from lightly_studio.errors import NotFoundError
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationView
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.models.annotation.polygon import Polygons
-from lightly_studio.models.annotation_label import (
-    AnnotationLabelCreate,
-    AnnotationLabelTable,
-    AnnotationLabelView,
-)
+from lightly_studio.models.annotation_label import AnnotationLabelView
 from lightly_studio.resolvers import (
     annotation_collection_coverage_resolver,
     annotation_label_resolver,
@@ -24,7 +17,7 @@ from lightly_studio.resolvers import (
     object_track_resolver,
 )
 from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
-from lightly_studio.services import annotations_service
+from lightly_studio.services import annotation_source_service, annotations_service
 
 
 class LocalAnnotationTransport:
@@ -37,18 +30,17 @@ class LocalAnnotationTransport:
 
         Returns one class for each distinct name, in the order of `label_names`.
         """
-        session = db_manager.persistent_session()
-        return [
-            AnnotationLabelView.model_validate(
-                _get_or_create_label(session=session, dataset_id=dataset_id, label_name=name)
-            )
-            for name in dict.fromkeys(label_names)
-        ]
+        labels = annotation_label_resolver.get_or_create_by_names(
+            session=db_manager.persistent_session(), dataset_id=dataset_id, label_names=label_names
+        )
+        return [AnnotationLabelView.model_validate(label) for label in labels]
 
     def get_by_sample_ids(self, sample_ids: Sequence[UUID]) -> list[AnnotationView]:
         """Get the annotations of samples."""
         annotations = annotation_resolver.get_all_by_parent_sample_ids(
-            session=db_manager.persistent_session(), parent_sample_ids=sample_ids
+            session=db_manager.persistent_session(),
+            parent_sample_ids=sample_ids,
+            load_view_relationships=True,
         )
         return [
             AnnotationView.from_annotation_table(annotation=annotation)
@@ -132,13 +124,24 @@ class LocalAnnotationTransport:
         Raises:
             NotFoundError: If an annotation does not exist.
         """
-        session = db_manager.persistent_session()
-        found = annotation_resolver.get_by_ids(session=session, annotation_ids=annotation_ids)
-        missing_ids = set(annotation_ids) - {annotation.sample_id for annotation in found}
-        if missing_ids:
-            raise NotFoundError(f"Annotations not found: {sorted(str(id_) for id_ in missing_ids)}")
-        annotation_resolver.delete_annotations_by_ids(
-            session=session, annotation_ids=annotation_ids
+        annotations_service.delete_annotations(
+            session=db_manager.persistent_session(), annotation_ids=annotation_ids
+        )
+
+    def delete_annotation_source(
+        self, dataset_collection_id: UUID, annotation_source_id: UUID
+    ) -> int:
+        """Delete an annotation source, all its annotations and their captions.
+
+        Raises:
+            NotFoundError: If the collection has no annotation source with this ID.
+            AnnotationSourceInUseError: If evaluation runs, export jobs or child collections
+                use the annotation source.
+        """
+        return annotation_source_service.delete_annotation_source(
+            session=db_manager.persistent_session(),
+            dataset_collection_id=dataset_collection_id,
+            annotation_source_id=annotation_source_id,
         )
 
     def delete_empty_object_tracks(self, object_track_ids: Sequence[UUID]) -> int:
@@ -158,17 +161,3 @@ class LocalAnnotationTransport:
         return object_track_resolver.create_many(
             session=db_manager.persistent_session(), tracks=list(tracks)
         )
-
-
-def _get_or_create_label(
-    session: Session, dataset_id: UUID, label_name: str
-) -> AnnotationLabelTable:
-    label = annotation_label_resolver.get_by_label_name(
-        session=session, dataset_id=dataset_id, label_name=label_name
-    )
-    if label is not None:
-        return label
-    return annotation_label_resolver.create(
-        session=session,
-        label=AnnotationLabelCreate(dataset_id=dataset_id, annotation_label_name=label_name),
-    )

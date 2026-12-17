@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from enum import Enum
 from pathlib import Path
 from uuid import uuid4
 
@@ -11,7 +12,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from pytest_mock import MockerFixture
-from sqlalchemy import Column, Integer, Table, create_engine, text
+from sqlalchemy import Column, Integer, MetaData, Table, create_engine, text
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel
 
@@ -22,6 +23,7 @@ from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.models.annotation.polygon import PolygonAnnotationTable
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.sample_embedding import SampleEmbeddingTable
+from lightly_studio.models.settings import SettingTable
 from tests.helpers_resolvers import (
     create_annotation_label,
     create_collection,
@@ -1419,6 +1421,61 @@ def test_postgres_tag_kind__dropped_and_restored(
         engine.dispose()
 
 
+@pytest.mark.parametrize(
+    ("existing_keys", "expected_spray_key"),
+    [
+        ({}, "b"),
+        ({"key_point_cloud_select": "b"}, "n"),
+        ({"key_toggle_edit_mode": "B"}, "n"),
+        ({"key_previous_camera": "b", "key_next_camera": "n"}, "g"),
+        # The bounding box tool is not in the point cloud workspace, so it can share the key.
+        ({"key_toolbar_bounding_box": "b"}, "b"),
+    ],
+)
+def test_postgres_spray_cuboid_shortcut__uses_free_key(
+    postgres_url: str | None,
+    existing_keys: dict[str, str],
+    expected_spray_key: str,
+) -> None:
+    """Existing settings get a spray shortcut that no other point cloud shortcut uses."""
+    if postgres_url is None:
+        pytest.skip("Requires --postgres")
+
+    _reset_postgres_database(engine_url=postgres_url)
+    engine = create_engine(db_url.ensure_psycopg3_driver(engine_url=postgres_url))
+    config = db_migrations.get_alembic_config(engine_url=postgres_url)
+    try:
+        db_migrations._run_alembic_command(
+            engine=engine, config=config, fn=command.upgrade, revision="c7d1e5a9b302"
+        )
+        _insert_setting(engine=engine, shortcut_keys=existing_keys)
+
+        db_migrations._run_alembic_command(
+            engine=engine, config=config, fn=command.upgrade, revision="9e3a6c1f4b20"
+        )
+
+        with engine.connect() as connection:
+            spray_key = connection.execute(
+                statement=text("SELECT key_point_cloud_spray_cuboid FROM setting")
+            ).scalar_one()
+        assert spray_key == expected_spray_key
+    finally:
+        _restore_shared_database_to_head(engine=engine, engine_url=postgres_url)
+        engine.dispose()
+
+
+def _insert_setting(engine: Engine, shortcut_keys: dict[str, str]) -> None:
+    """Insert default settings with only the columns that the current revision has."""
+    table = Table("setting", MetaData(), autoload_with=engine)
+    values = {
+        name: value.name if isinstance(value, Enum) else value
+        for name, value in SettingTable().model_dump().items()
+        if name in table.columns
+    }
+    with engine.begin() as connection:
+        connection.execute(statement=table.insert().values({**values, **shortcut_keys}))
+
+
 def _metadata_column_data_type(engine: Engine, column_name: str) -> str:
     """Return the SQL ``data_type`` of a ``metadata`` column, e.g. ``json`` or ``jsonb``."""
     with engine.connect() as connection:
@@ -1431,3 +1488,57 @@ def _metadata_column_data_type(engine: Engine, column_name: str) -> str:
         ).scalar_one()
     assert isinstance(data_type, str)
     return data_type
+
+
+def test_ensure_database_at_head(engine: Engine) -> None:
+    _write_oss_revision(engine=engine, revision=db_migrations.get_head_revision())
+
+    db_migrations.ensure_database_at_head(engine=engine)
+
+
+def test_ensure_database_at_head__other_revision(mocker: MockerFixture, engine: Engine) -> None:
+    mocker.patch.object(db_migrations, "get_head_revision", return_value="5d1c7e9a3b42")
+    _write_oss_revision(engine=engine, revision="8b4f2d6e1a07")
+
+    with pytest.raises(
+        RuntimeError,
+        match=r"^Schema mismatch: the database has schema revision 8b4f2d6e1a07, "
+        r"this client has 5d1c7e9a3b42\. "
+        r"Install the lightly-studio version that matches the server\.$",
+    ):
+        db_migrations.ensure_database_at_head(engine=engine)
+
+
+def test_ensure_database_at_head__no_version_table(engine: Engine) -> None:
+    with pytest.raises(RuntimeError, match=r"^The database has no LightlyStudio schema\."):
+        db_migrations.ensure_database_at_head(engine=engine)
+
+
+@pytest.mark.usefixtures("_postgres_engine")
+def test_postgres_ensure_database_at_head__ignores_extension_version_table(
+    postgres_url: str | None,
+) -> None:
+    """The version table of an extension in its own schema does not change the result."""
+    if postgres_url is None:
+        pytest.skip("Requires --postgres")
+    engine = create_engine(db_url.ensure_psycopg3_driver(engine_url=postgres_url))
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("CREATE SCHEMA ext"))
+            connection.execute(
+                text("CREATE TABLE ext.alembic_version (version_num varchar(32) PRIMARY KEY)")
+            )
+            connection.execute(text("INSERT INTO ext.alembic_version VALUES ('ext0001')"))
+
+        db_migrations.ensure_database_at_head(engine=engine)
+    finally:
+        _drop_extension_schema(engine=engine)
+        engine.dispose()
+
+
+def _write_oss_revision(engine: Engine, revision: str) -> None:
+    with engine.begin() as connection:
+        connection.execute(text("CREATE TABLE alembic_version (version_num varchar(32))"))
+        connection.execute(
+            text("INSERT INTO alembic_version VALUES (:revision)"), {"revision": revision}
+        )

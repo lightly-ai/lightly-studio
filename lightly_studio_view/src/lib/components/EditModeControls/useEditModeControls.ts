@@ -1,18 +1,26 @@
-import { get, writable } from 'svelte/store';
+import { derived, get, writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
 import { usePostHog } from '$lib/hooks/usePostHog';
 
 export type EditModeTrigger = 'click' | 'keyboard_shortcut';
+export type HistoryStep = 'undo' | 'redo';
 
-// The app header and the fullscreen workspace header undo from the same history.
-// An undo stays in the history until it is complete, so a second undo must wait.
-const isUndoing = writable(false);
+// Both headers undo and redo through the same history.
+// An undo or a redo stays in the history until it is complete, so the next one must wait.
+const runningStep = writable<HistoryStep | null>(null);
+const isBusy = derived(runningStep, (step) => step !== null);
 
-/** Starts and finishes editing, and undoes the latest edit. */
+/** Starts and finishes editing, and undoes and redoes edits. */
 export function useEditModeControls(getCollectionId: () => string) {
-    const { isEditingMode, setIsEditingMode, reversibleActions, executeReversibleAction } =
-        useGlobalStorage();
+    const {
+        isEditingMode,
+        setIsEditingMode,
+        reversibleActions,
+        redoableActions,
+        undo: undoLatestAction,
+        redo: redoLatestAction
+    } = useGlobalStorage();
     const { trackEvent } = usePostHog();
 
     const setEditMode = (active: boolean, triggeredBy: EditModeTrigger) => {
@@ -25,19 +33,63 @@ export function useEditModeControls(getCollectionId: () => string) {
         setIsEditingMode(active);
     };
 
-    const undo = async (triggeredBy: EditModeTrigger) => {
-        const latestAction = get(reversibleActions)[0];
-        if (!latestAction || get(isUndoing)) return;
-        trackEvent('edit_undo', { collection_id: getCollectionId(), triggered_by: triggeredBy });
-        isUndoing.set(true);
+    const runHistoryStep = async (
+        stepName: HistoryStep,
+        step: () => Promise<void>,
+        eventName: 'edit_undo' | 'edit_redo',
+        successMessage: string,
+        errorMessage: string,
+        triggeredBy: EditModeTrigger
+    ) => {
+        // Read before the step: the user can switch collections while it runs.
+        const collectionId = getCollectionId();
+        runningStep.set(stepName);
         try {
-            await executeReversibleAction(latestAction.id);
+            await step();
+            // Some steps change nothing visible, so name the action.
+            toast(successMessage);
+            trackEvent(eventName, { collection_id: collectionId, triggered_by: triggeredBy });
         } catch {
-            toast.error('Failed to undo. Please try again.');
+            toast.error(errorMessage);
         } finally {
-            isUndoing.set(false);
+            runningStep.set(null);
         }
     };
 
-    return { isEditingMode, reversibleActions, isUndoing, setEditMode, undo };
+    const undo = async (triggeredBy: EditModeTrigger) => {
+        const latestAction = get(reversibleActions)[0];
+        if (!latestAction || get(isBusy)) return;
+        await runHistoryStep(
+            'undo',
+            undoLatestAction,
+            'edit_undo',
+            `Undone: ${latestAction.description}`,
+            'Failed to undo. Please try again.',
+            triggeredBy
+        );
+    };
+
+    const redo = async (triggeredBy: EditModeTrigger) => {
+        const latestAction = get(redoableActions)[0];
+        if (!latestAction || get(isBusy)) return;
+        await runHistoryStep(
+            'redo',
+            redoLatestAction,
+            'edit_redo',
+            `Redone: ${latestAction.description}`,
+            'Failed to redo. Please try again.',
+            triggeredBy
+        );
+    };
+
+    return {
+        isEditingMode,
+        reversibleActions,
+        redoableActions,
+        isBusy,
+        runningStep,
+        setEditMode,
+        undo,
+        redo
+    };
 }

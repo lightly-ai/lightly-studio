@@ -10,6 +10,7 @@ from lightly_studio.core.dataset_query.order_by import OrderByExpression, OrderB
 from lightly_studio.models.adjacents import AdjacentResultView
 from lightly_studio.resolvers import similarity_utils, workflow_resolver
 from lightly_studio.resolvers.image_filter import ImageFilter
+from lightly_studio.resolvers.image_resolver import annotation_count_helpers
 from lightly_studio.resolvers.image_resolver.get_adjacent_images.get_adjacent_images_keyset import (
     get_adjacent_images_keyset,
 )
@@ -53,6 +54,9 @@ def get_adjacent_images(  # noqa: PLR0913
         session=session, collection_id=collection_id
     )
     workflow_resolver.set_filter_project_id(filters=filters, project_id=project_id)
+    annotation_count_helpers.resolve_embedding_region(
+        session=session, collection_id=collection_id, image_filter=filters
+    )
     result = _get_adjacent_images(
         session=session,
         sample_id=sample_id,

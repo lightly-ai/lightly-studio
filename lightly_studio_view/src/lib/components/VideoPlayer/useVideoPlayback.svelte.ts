@@ -1,3 +1,5 @@
+import { toBufferedRanges, type BufferedRange } from '$lib/components/VideoControls';
+
 interface UseVideoPlaybackParams {
     /** The video element being controlled. */
     getVideoEl: () => HTMLVideoElement | null;
@@ -28,6 +30,8 @@ export function useVideoPlayback({
     let isPlaying = $state(false);
     let isMuted = $state(initialMuted);
     let isFullscreen = $state(false);
+    let playbackRate = $state(1);
+    let bufferedRanges = $state<BufferedRange[]>([]);
 
     // Apply the start time when the source (or start time) changes. An explicit
     // start time avoids racing a reset-to-0 against deep-link seeks.
@@ -66,11 +70,15 @@ export function useVideoPlayback({
         };
         const syncPlaying = () => (isPlaying = !el.paused);
         const syncMuted = () => (isMuted = el.muted);
+        const syncPlaybackRate = () => (playbackRate = el.playbackRate);
+        const syncBuffered = () => (bufferedRanges = toBufferedRanges(el.buffered));
 
         syncTime();
         syncDuration();
         syncPlaying();
         syncMuted();
+        syncPlaybackRate();
+        syncBuffered();
 
         el.addEventListener('timeupdate', syncTime);
         el.addEventListener('seeked', syncTime);
@@ -79,6 +87,12 @@ export function useVideoPlayback({
         el.addEventListener('play', syncPlaying);
         el.addEventListener('pause', syncPlaying);
         el.addEventListener('volumechange', syncMuted);
+        el.addEventListener('ratechange', syncPlaybackRate);
+        // `progress` fires while bytes arrive; `timeupdate` also catches evicted data,
+        // and `emptied` clears the ranges when the source changes.
+        el.addEventListener('progress', syncBuffered);
+        el.addEventListener('timeupdate', syncBuffered);
+        el.addEventListener('emptied', syncBuffered);
 
         return () => {
             el.removeEventListener('timeupdate', syncTime);
@@ -88,6 +102,10 @@ export function useVideoPlayback({
             el.removeEventListener('play', syncPlaying);
             el.removeEventListener('pause', syncPlaying);
             el.removeEventListener('volumechange', syncMuted);
+            el.removeEventListener('ratechange', syncPlaybackRate);
+            el.removeEventListener('progress', syncBuffered);
+            el.removeEventListener('timeupdate', syncBuffered);
+            el.removeEventListener('emptied', syncBuffered);
         };
     });
 
@@ -122,6 +140,15 @@ export function useVideoPlayback({
         el.muted = !el.muted;
     }
 
+    function setPlaybackRate(rate: number) {
+        const el = getVideoEl();
+        if (!el) return;
+        // The media load algorithm resets playbackRate to defaultPlaybackRate on a new source.
+        el.defaultPlaybackRate = rate;
+        el.playbackRate = rate;
+        playbackRate = rate;
+    }
+
     function toggleFullscreen() {
         if (typeof document === 'undefined') return;
         const regionEl = getRegionEl();
@@ -148,9 +175,16 @@ export function useVideoPlayback({
         get isFullscreen() {
             return isFullscreen;
         },
+        get playbackRate() {
+            return playbackRate;
+        },
+        get bufferedRanges() {
+            return bufferedRanges;
+        },
         seekTo,
         togglePlay,
         toggleMute,
+        setPlaybackRate,
         toggleFullscreen
     };
 }

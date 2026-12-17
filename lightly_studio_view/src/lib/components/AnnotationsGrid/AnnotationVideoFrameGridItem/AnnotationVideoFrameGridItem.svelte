@@ -25,8 +25,8 @@
     const { gridViewThumbnailQualityStore } = useSettings();
 
     const sample = $derived({
-        width: videoFrame.video.width,
-        height: videoFrame.video.height,
+        width: videoFrame.width,
+        height: videoFrame.height,
         url: getGridFrameURL({
             sampleId: videoFrame.sample_id,
             quality: $gridViewThumbnailQualityStore,

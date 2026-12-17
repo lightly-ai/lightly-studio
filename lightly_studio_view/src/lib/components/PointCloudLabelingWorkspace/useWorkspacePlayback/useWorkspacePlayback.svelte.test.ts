@@ -129,3 +129,48 @@ describe('useWorkspacePlayback buffering', () => {
         ]);
     });
 });
+
+describe('useWorkspacePlayback Space shortcut', () => {
+    function pressSpaceOn(markup: string): {
+        workspace: PointCloudWorkspaceContext;
+        event: KeyboardEvent;
+    } {
+        let playback: ReturnType<typeof useWorkspacePlayback> | undefined;
+        const workspace = createWorkspace(0);
+        render(Harness, {
+            workspace,
+            options: defaultOptions,
+            onReady: (value) => (playback = value)
+        });
+        flushSync();
+        document.body.innerHTML = markup;
+        const target = document.querySelector('[data-target]') ?? document.body;
+        const event = new KeyboardEvent('keydown', { code: 'Space', cancelable: true });
+        target.addEventListener('keydown', (keydown) =>
+            playback?.handleWindowKeydown(keydown as KeyboardEvent)
+        );
+        target.dispatchEvent(event);
+        return { workspace, event };
+    }
+
+    it.each([
+        ['the page', '<div data-target></div>'],
+        ['a button in a dialog', '<div role="dialog"><button data-target></button></div>']
+    ])('toggles playback on %s', (_, markup) => {
+        const { workspace, event } = pressSpaceOn(markup);
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(workspace.togglePlayback).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+        ['a button', '<button data-target></button>'],
+        ['a text input', '<input data-target />'],
+        ['a text input in a dialog', '<div role="dialog"><input data-target /></div>']
+    ])('leaves Space to %s', (_, markup) => {
+        const { workspace, event } = pressSpaceOn(markup);
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(workspace.togglePlayback).not.toHaveBeenCalled();
+    });
+});

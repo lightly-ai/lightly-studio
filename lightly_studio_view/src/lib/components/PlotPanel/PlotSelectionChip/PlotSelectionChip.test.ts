@@ -8,7 +8,7 @@ describe('PlotSelectionChip', () => {
         count: 1204,
         itemLabel: 'image',
         onClear: vi.fn(),
-        pickHint: null
+        pointHint: null
     };
 
     it('shows a region count with a singular or plural label, and a pick count', async () => {
@@ -33,11 +33,32 @@ describe('PlotSelectionChip', () => {
     });
 
     it('shows only the hint when nothing is selected', () => {
-        render(PlotSelectionChip, { ...defaultProps, selectionKind: null, pickHint: 'pick' });
+        render(PlotSelectionChip, {
+            ...defaultProps,
+            selectionKind: null,
+            pointHint: { canOpen: true, pickVerb: 'pick' as const }
+        });
 
         expect(screen.getByTestId('plot-selection-chip')).toHaveTextContent(
-            'Shift + click to pick'
+            'Click to open · Shift + click to pick'
         );
         expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    });
+
+    it('shows each part of the hint alone', async () => {
+        const { rerender } = render(PlotSelectionChip, {
+            ...defaultProps,
+            selectionKind: null,
+            pointHint: { canOpen: true, pickVerb: null }
+        });
+        const chip = screen.getByTestId('plot-selection-chip');
+        expect(chip).toHaveTextContent(/^Click to open$/);
+
+        await rerender({
+            ...defaultProps,
+            selectionKind: null,
+            pointHint: { canOpen: false, pickVerb: 'add' as const }
+        });
+        expect(chip).toHaveTextContent(/^Shift \+ click to add$/);
     });
 });

@@ -5,9 +5,11 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Path, Query
+from fastapi import APIRouter, Depends, Path, Query
 from pydantic import BaseModel
 
+from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.services import recording_service
@@ -21,7 +23,11 @@ class DeleteSequenceTrackView(BaseModel):
     deleted_annotation_count: int
 
 
-@delete_sequence_track_router.delete("/tracks/{track_id}", response_model=DeleteSequenceTrackView)
+@delete_sequence_track_router.delete(
+    "/tracks/{track_id}",
+    response_model=DeleteSequenceTrackView,
+    dependencies=[Depends(authorization.require(action=Action.ANNOTATION_WRITE))],
+)
 def delete_sequence_track(
     session: SessionDep,
     dataset_id: Annotated[UUID, Path(title="Dataset ID")],

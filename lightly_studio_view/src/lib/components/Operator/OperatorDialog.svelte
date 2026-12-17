@@ -8,6 +8,7 @@
     import {
         executeOperator,
         getOperatorParameters,
+        type OperatorResult,
         type RegisteredOperatorMetadata
     } from '$lib/api/lightly_studio_local';
     import { toast } from 'svelte-sonner';
@@ -139,30 +140,8 @@
         executionSuccess = undefined;
 
         try {
-            const response = await executeOperator({
-                path: { operator_id: operator.id },
-                body: {
-                    parameters,
-                    context: {
-                        collection_id: currentCollectionId,
-                        ...($contextFilter !== undefined && { context_filter: $contextFilter })
-                    }
-                }
-            });
-
-            if (response.error) {
-                throw new Error(String(response.error) || 'Execution failed');
-            }
-            if (!response.data) throw new Error('Operator execution returned no result.');
-
-            if (response.data.success) {
-                executionSuccess = response.data.message || 'Execution succeeded.';
-                toast.success('Operator executed', { description: executionSuccess });
-                queryClient.invalidateQueries();
-            } else {
-                executionError = response.data.message || 'Execution failed.';
-                toast.error('Operator execution failed', { description: executionError });
-            }
+            const result = await requestExecution(operator.id, currentCollectionId);
+            showExecutionResult(result);
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             executionError = message;
@@ -171,6 +150,38 @@
             isExecuting = false;
             setPluginExecuting(false);
         }
+    }
+
+    async function requestExecution(
+        operatorId: string,
+        collectionId: string
+    ): Promise<OperatorResult> {
+        const response = await executeOperator({
+            path: { operator_id: operatorId },
+            body: {
+                parameters,
+                context: {
+                    collection_id: collectionId,
+                    ...($contextFilter !== undefined && { context_filter: $contextFilter })
+                }
+            }
+        });
+        if (response.error) {
+            throw new Error(String(response.error) || 'Execution failed');
+        }
+        if (!response.data) throw new Error('Operator execution returned no result.');
+        return response.data;
+    }
+
+    function showExecutionResult(result: OperatorResult) {
+        if (result.success) {
+            executionSuccess = result.message || 'Execution succeeded.';
+            toast.success('Operator executed', { description: executionSuccess });
+            queryClient.invalidateQueries();
+            return;
+        }
+        executionError = result.message || 'Execution failed.';
+        toast.error('Operator execution failed', { description: executionError });
     }
 
     const isFormValid = $derived.by(() => {

@@ -26,6 +26,8 @@
         collectionId: string;
         isPanModeEnabled: boolean;
         metadataItem?: Snippet;
+        /** Content at the top of the panel, above the tags. */
+        header?: Snippet;
     };
     let {
         annotationsIdsToHide = $bindable<Set<string>>(new Set()),
@@ -33,7 +35,8 @@
         onUpdate,
         collectionId,
         isPanModeEnabled,
-        metadataItem
+        metadataItem,
+        header
     }: Props = $props();
 
     const { context: annotationLabelContext } = useAnnotationLabelContext();
@@ -66,6 +69,7 @@
             {#if workflow?.file}
                 <WorkflowInstructions file={workflow.file} />
             {/if}
+            {@render header?.()}
             {#key sample.sample_id}
                 <SegmentTags
                     tags={sample.tags ?? []}

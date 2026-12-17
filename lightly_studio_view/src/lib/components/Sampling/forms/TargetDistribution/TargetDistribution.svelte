@@ -58,7 +58,7 @@
         <div class="flex items-center gap-1.5">
             <Label>Target Distribution</Label>
             <FieldTooltip
-                content={`Target proportion for this ${itemLabel} (0 to 1). All proportions must sum to 1. E.g. ${tooltipExample}.`}
+                content={`Target weight for this ${itemLabel}. Enter zero or a positive number. Unlisted values share any remainder up to 1. If every candidate value has weight 0, all samples score equally for this strategy. Example: ${tooltipExample}.`}
             />
         </div>
         <Button
@@ -98,12 +98,12 @@
             <Input
                 type="number"
                 min="0"
-                max="1"
-                step="0.01"
+                step="any"
+                required
                 value={row.weight}
                 oninput={(event) =>
                     updateRow(index, {
-                        weight: Number((event.currentTarget as HTMLInputElement).value)
+                        weight: event.currentTarget.valueAsNumber
                     })}
                 class="[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 data-testid={`${testIdPrefix}-weight-${index}`}

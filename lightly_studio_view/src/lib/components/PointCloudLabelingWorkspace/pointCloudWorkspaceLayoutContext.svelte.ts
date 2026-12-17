@@ -9,6 +9,8 @@ import type { createCuboidTransformState } from './CuboidLayer/cuboidTransformSt
 import type { createWorkspaceController } from './createWorkspaceController.svelte';
 import type { HistoryMode } from './workspaceOptions';
 import type { PanelDock } from './PanelDockToggle';
+import type { SprayCuboid } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
+import type { SourceStylesById } from './useSourceStyles';
 
 /** Inclusive range of timeline ticks already available for playback. */
 interface BufferRange {
@@ -40,6 +42,8 @@ export interface PointCloudWorkspaceLayoutState {
     annotationClasses: readonly AnnotationClass[];
     /** Available annotation sources for the active sequence. */
     annotationSources: readonly AnnotationSource[];
+    /** Line style and opacity of the annotation sources, by source ID. */
+    sourceStyles: SourceStylesById;
     /** The annotation source new cuboids go to. */
     cuboidTarget: CuboidTarget;
     /** Shared annotation transforms and their persistence actions. */
@@ -66,6 +70,8 @@ export interface PointCloudWorkspaceLayoutState {
     showNavigationHelpers: boolean;
     /** Accumulation preferences and actions for the scene settings. */
     accumulation?: ReturnType<typeof createWorkspaceController>['accumulation'];
+    /** Ego range preferences, the range to draw, and why it is unavailable. */
+    egoRange?: ReturnType<typeof createWorkspaceController>['egoRange'];
     /** Strategy used to color the point cloud. */
     colorMode: Exclude<ColorMode, 'none'>;
     /** Changes how the points are colored. */
@@ -82,6 +88,8 @@ export interface PointCloudWorkspaceLayoutState {
     hoveredCuboidId: string | null;
     /** Region of the cuboid being drawn, or null; its points are highlighted in every viewport. */
     draftCuboid: CuboidBox | null;
+    /** Spray state shared by every viewport; present only while the spray tool is in use. */
+    spray?: SprayCuboid;
     /** Camera channels currently visible in the strip. */
     selectedCameraChannelIds: number[];
     /** Toggles a camera channel by its `channel_id`. */

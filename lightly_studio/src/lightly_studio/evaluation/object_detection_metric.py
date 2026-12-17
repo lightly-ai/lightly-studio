@@ -275,7 +275,8 @@ def match_with_iou_matrix(
         predictions: Predicted bounding boxes.
         ground_truths: Ground truth bounding boxes.
         iou_matrix: Pairwise IoU of shape (len(predictions), len(ground_truths)).
-        iou_threshold: Minimum IoU for a prediction to count as a TP.
+        iou_threshold: Minimum IoU for a prediction to count as a TP. A pair with IoU 0
+            never matches.
 
     Returns:
         Matching result with TP pairs, FP prediction IDs, and FN ground truth IDs.
@@ -318,7 +319,7 @@ def match_with_iou_matrix(
             if gt_idx in matched_gt:
                 continue
             iou = float(iou_matrix[pred_idx, gt_idx])
-            if iou >= iou_threshold and iou > best_iou:
+            if iou > 0 and iou >= iou_threshold and iou > best_iou:
                 best_iou = iou
                 best_gt_idx = gt_idx
         if best_gt_idx >= 0:

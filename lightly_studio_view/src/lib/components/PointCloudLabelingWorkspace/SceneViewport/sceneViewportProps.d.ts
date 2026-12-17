@@ -10,8 +10,11 @@ import type {
     CameraMode,
     WorkspaceTool
 } from '../domain';
+import type { SourceStylesById } from '../useSourceStyles';
 import type { createCuboidTransformState } from '../CuboidLayer/cuboidTransformState';
 import type { CuboidLayerProps } from '../CuboidLayer/cuboidLayerProps';
+import type { EgoRange } from '../EgoRange';
+import type { SprayCuboid } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
 /** Rendering inputs and interaction callbacks for a reusable scene viewport. */
 export interface SceneViewportProps {
     /** Optional header rendered inside the viewport focus boundary. */
@@ -34,6 +37,8 @@ export interface SceneViewportProps {
     annotationClasses?: readonly AnnotationClass[];
     /** Available annotation sources for the active sequence. */
     annotationSources?: readonly AnnotationSource[];
+    /** Line style and opacity of the annotation sources, by source ID. */
+    sourceStyles?: SourceStylesById;
     /** Transform state shared with the parent; drives the gizmo and face-resize interactions. */
     transforms: ReturnType<typeof createCuboidTransformState>;
     /** World-space bounds for initial camera and ground placement. */
@@ -66,12 +71,16 @@ export interface SceneViewportProps {
     draftCuboid?: CuboidBox | null;
     /** Reports the region whose points a cuboid draft takes in, or null without one. */
     onCuboidDraftChange?: (box: CuboidBox | null) => void;
+    /** Spray state shared by every viewport; drives the spray brush. */
+    spray?: SprayCuboid;
     /** Reports a completed annotation gizmo transform before it is committed. */
     onCuboidTransform?: CuboidLayerProps['onCuboidTransform'];
     /** Fires on the left arrow key. */
     onPreviousTick?: () => void;
     /** Fires on the right arrow key. */
     onNextTick?: () => void;
+    /** Range around the ego; draws a ring and dims the points outside it. */
+    egoRange?: EgoRange | null;
     /** Shared camera target and world-units-per-pixel scale. */
     viewState?: SceneViewState | null;
     /** Publishes camera navigation and scale changes to sibling views. */

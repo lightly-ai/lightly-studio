@@ -1,6 +1,6 @@
 import { useThrelte } from '@threlte/core';
 import { untrack } from 'svelte';
-import { OrthographicCamera, type Box3 } from 'three';
+import { OrthographicCamera, type Box3, type Vector3 } from 'three';
 import type { PointCloudPointsProps } from '../pointCloudPointsProps';
 import {
     fitCameraToBounds,
@@ -26,9 +26,12 @@ export function usePointCloudCamera(
     const fitKey = $derived(getOptions().fitKey ?? '');
     const cameraMode = $derived(getOptions().cameraMode ?? 'perspective');
     const cameraCuboid = $derived(getOptions().cameraCuboid);
-    // Refit only for a new selection; edits move inactive views along with the cuboid.
+    // Refit only for a new selection. Each tick has its own annotation IDs, so the key uses the
+    // track: on another tick of the same track, the views follow the cuboid instead.
     const cuboidFrameKey = $derived(
-        cameraCuboid ? JSON.stringify([cameraCuboid.id, cameraCuboid.frameId]) : undefined
+        cameraCuboid
+            ? JSON.stringify([cameraCuboid.trackId ?? cameraCuboid.id, cameraCuboid.frameId])
+            : undefined
     );
     const isScaleSource = $derived(getOptions().isScaleSource ?? false);
     const viewState = $derived(getOptions().viewState);
@@ -43,10 +46,13 @@ export function usePointCloudCamera(
         return clientHeight > 0 ? clientWidth / clientHeight : 1;
     };
 
-    const fitCamera = () => {
+    const hasDrawableViewport = (): boolean => {
         const { clientWidth, clientHeight } = renderer.domElement;
-        if (!latestBounds || !camera || !controls || clientWidth <= 0 || clientHeight <= 0)
-            return false;
+        return clientWidth > 0 && clientHeight > 0;
+    };
+
+    const fitCamera = () => {
+        if (!latestBounds || !camera || !controls || !hasDrawableViewport()) return false;
         applyingViewState = true;
         try {
             if (
@@ -68,19 +74,20 @@ export function usePointCloudCamera(
     };
 
     const refitCameraToViewport = () => {
-        if (!latestBounds || !camera || !controls) return;
-        const { clientWidth, clientHeight } = renderer.domElement;
-        if (clientWidth <= 0 || clientHeight <= 0) return;
-        if ((fittedKey !== fitKey || fittedCuboidFrameKey !== cuboidFrameKey) && !fitCamera())
-            return;
+        if (!latestBounds || !camera || !controls || !hasDrawableViewport()) return;
+        const isFitOutdated = fittedKey !== fitKey || fittedCuboidFrameKey !== cuboidFrameKey;
+        if (isFitOutdated && !fitCamera()) return;
         if (viewState) applyViewState(viewState);
-        else {
-            const scale = getCameraWorldUnitsPerPixel(camera, controls.target, clientHeight);
-            if (scale)
-                applyViewState({ target: controls.target.toArray(), worldUnitsPerPixel: scale });
-            if (isScaleSource) publishViewState();
-        }
+        else keepCameraScale(camera, controls.target);
         invalidate();
+    };
+
+    // Without a shared view state, the camera keeps its own scale for the new viewport size.
+    const keepCameraScale = (currentCamera: NonNullable<typeof camera>, target: Vector3) => {
+        const { clientHeight } = renderer.domElement;
+        const scale = getCameraWorldUnitsPerPixel(currentCamera, target, clientHeight);
+        if (scale) applyViewState({ target: target.toArray(), worldUnitsPerPixel: scale });
+        if (isScaleSource) publishViewState();
     };
 
     const publishViewState = () => {
@@ -138,18 +145,18 @@ export function usePointCloudCamera(
         });
     });
 
-    // The edited view stays put under the pointer; sibling views follow the saved pose.
+    // The edited view stays put under the pointer. Sibling views follow the saved pose, and all
+    // views follow the cuboid of the track to another tick.
     $effect(() => {
         const cuboid = cameraCuboid;
         if (!cuboid || cameraMode === 'perspective') return;
         untrack(() => {
             const previous = followedCuboid;
-            if (!previous || previous.id !== cuboid.id || cuboidFrameKey !== fittedCuboidFrameKey)
-                return;
+            if (!previous || cuboidFrameKey !== fittedCuboidFrameKey) return;
             followedCuboid = cuboid;
-            if (getOptions().isActive?.() || !(camera instanceof OrthographicCamera) || !controls)
-                return;
-            followCuboidWithCamera(camera, controls, previous, cuboid);
+            const isEditedInThisView = previous.id === cuboid.id && getOptions().isActive?.();
+            if (isEditedInThisView || !(camera instanceof OrthographicCamera) || !controls) return;
+            followCuboidWithCamera(camera, controls, cameraMode, previous, cuboid);
             invalidate();
         });
     });

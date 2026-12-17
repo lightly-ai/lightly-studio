@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from pathlib import Path
 from uuid import UUID
@@ -22,6 +23,16 @@ from lightly_studio.resolvers import (
     recording_resolver,
 )
 from lightly_studio.services.recording_service import reader_cache
+
+# A recording in the `recordings` folder of an S3 bucket, e.g.
+# `s3://bucket/recordings/run_1/foo.mcap` has bucket `s3://bucket` and folder `run_1/`.
+_S3_RECORDING_URI_PATTERN = re.compile(
+    r"^(?P<bucket>s3://[^/]+)/recordings/(?P<folder>(?:[^/]+/)*)[^/]+$"
+)
+_LABELS_FOLDER = "labels"
+# Characters that change how fsspec parses a URI: `/` adds folders, `?` and `#` start a query
+# or a fragment, and `::` chains file systems.
+_UNSAFE_FOLDER_NAME_PATTERN = re.compile(r"[/?#]|::")
 
 
 def common_reference_frame_ids(session: Session, sequence_ids: Sequence[UUID]) -> list[str]:
@@ -136,6 +147,41 @@ def write_annotation_files(  # noqa: PLR0913
     ]
 
 
+def label_uris(
+    session: Session, sequence_ids: Sequence[UUID], suffix: str, dataset_name: str | None
+) -> list[str]:
+    """Returns the URI of the label file of each sequence, next to its recording's path.
+
+    The label file mirrors the recording's path in the `labels` folder of the same
+    bucket: `s3://bucket/recordings/run_1/foo.mcap` gives
+    `s3://bucket/labels/run_1/foo{suffix}.mcap`. With a dataset name, the files go into
+    a folder with that name in the `labels` folder:
+    `s3://bucket/labels/{dataset_name}/run_1/foo{suffix}.mcap`.
+
+    Args:
+        session: The database session.
+        sequence_ids: The sequences to export.
+        suffix: Inserted before the `.mcap` extension of the recording's file name.
+        dataset_name: The name of the folder after `labels/`, or `None` for no folder.
+
+    Returns:
+        The label file URIs, in `sequence_ids` order.
+
+    Raises:
+        ExportError: If a sequence has no recording, a recording is not in the
+            `recordings` folder of an S3 bucket, or the dataset name is empty or contains
+            `/`, `?`, `#`, or `::`.
+    """
+    return [
+        _label_uri(
+            recording_uri=_sequence_recording(session=session, sequence_id=sequence_id).uri,
+            suffix=suffix,
+            dataset_name=dataset_name,
+        )
+        for sequence_id in sequence_ids
+    ]
+
+
 def upload(local_paths: Sequence[Path], output_dir: str) -> list[str]:
     """Uploads local files to a local or remote directory, never overwriting one.
 
@@ -158,11 +204,30 @@ def upload(local_paths: Sequence[Path], output_dir: str) -> list[str]:
     prefix = output_dir.rstrip("/")
     destinations = [f"{prefix}/{local_path.name}" for local_path in local_paths]
     _check_same_protocol(output_dir=output_dir, destinations=destinations)
+    upload_to_destinations(local_paths=local_paths, destinations=destinations)
+    return destinations
+
+
+def upload_to_destinations(local_paths: Sequence[Path], destinations: Sequence[str]) -> None:
+    """Uploads each local file to its own destination URI, never overwriting one.
+
+    Args:
+        local_paths: The local files to upload.
+        destinations: The destination URI of each local file, in `local_paths` order.
+            Any fsspec protocol works, e.g. a local path or `s3://bucket/key`.
+
+    Raises:
+        ExportError: If any destination already exists. Nothing is uploaded then.
+            Missing local parent folders are created after this check passes. Also
+            raised if a destination cannot be checked or written. The files uploaded
+            before a failed write are removed again, so a retry does not fail on them.
+            The error names any file that cannot be removed.
+    """
     existing = [destination for destination in destinations if _destination_exists(destination)]
     if existing:
         raise ExportError(f"Destination(s) already exist: {', '.join(existing)}")
 
-    _create_local_output_dir(output_dir=prefix)
+    _create_local_parent_dirs(destinations=destinations)
     for index, (local_path, destination) in enumerate(zip(local_paths, destinations)):
         try:
             _put_file(local_path=local_path, destination=destination)
@@ -175,7 +240,6 @@ def upload(local_paths: Sequence[Path], output_dir: str) -> list[str]:
                     f"hand: {', '.join(leftovers)}"
                 ) from error
             raise
-    return destinations
 
 
 def _sequence_recording(session: Session, sequence_id: UUID) -> RecordingTable:
@@ -193,6 +257,44 @@ def _sequence_recording(session: Session, sequence_id: UUID) -> RecordingTable:
     if recording is None:
         raise ExportError(f"Recording {mcap_sequence.recording_id} not found.")
     return recording
+
+
+def _label_uri(recording_uri: str, suffix: str, dataset_name: str | None) -> str:
+    """Returns the label file URI that mirrors a recording in the `labels` folder.
+
+    Raises:
+        ExportError: If the recording is not in the `recordings` folder of an S3 bucket,
+            or the dataset name is not a safe folder name.
+    """
+    match = _S3_RECORDING_URI_PATTERN.match(recording_uri)
+    if match is None:
+        raise ExportError(
+            f"Cannot use the recording path of {recording_uri}: the recording is not in the "
+            "'recordings' folder of an S3 bucket."
+        )
+    file_name = annotation_mcap.annotation_mcap_file_name(
+        recording_uri=recording_uri, suffix=suffix
+    )
+    labels_folder = (
+        _LABELS_FOLDER
+        if dataset_name is None
+        else f"{_LABELS_FOLDER}/{_dataset_folder_name(dataset_name=dataset_name)}"
+    )
+    return f"{match['bucket']}/{labels_folder}/{match['folder']}{file_name}"
+
+
+def _dataset_folder_name(dataset_name: str) -> str:
+    """Returns the dataset name if it is safe to use as one folder of a URI.
+
+    Raises:
+        ExportError: If the name is empty or contains `/`, `?`, `#`, or `::`.
+    """
+    if not dataset_name or _UNSAFE_FOLDER_NAME_PATTERN.search(dataset_name):
+        raise ExportError(
+            f"Cannot use the dataset name '{dataset_name}' as a folder name. The name must not "
+            "be empty or contain '/', '?', '#', or '::'."
+        )
+    return dataset_name
 
 
 def _check_no_name_clash(sequence_ids: Sequence[UUID], file_names: Sequence[str]) -> None:
@@ -268,15 +370,16 @@ def _put_file(local_path: Path, destination: str) -> None:
         raise ExportError(f"Cannot write {destination}: {e}") from e
 
 
-def _create_local_output_dir(output_dir: str) -> None:
-    """Creates a missing output folder, only on the local filesystem.
+def _create_local_parent_dirs(destinations: Sequence[str]) -> None:
+    """Creates the missing parent folders of the destinations, only on the local filesystem.
 
     Other filesystems are left alone: S3 needs no folders, and `makedirs` of s3fs can
     try to create buckets.
     """
-    fs, fs_path = fsspec.core.url_to_fs(url=output_dir)
-    if isinstance(fs, LocalFileSystem):
-        fs.makedirs(fs_path, exist_ok=True)
+    for destination in destinations:
+        fs, fs_path = fsspec.core.url_to_fs(url=destination)
+        if isinstance(fs, LocalFileSystem):
+            fs.makedirs(str(Path(fs_path).parent), exist_ok=True)
 
 
 def _destination_exists(destination: str) -> bool:

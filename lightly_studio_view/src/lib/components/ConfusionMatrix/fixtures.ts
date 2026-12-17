@@ -111,22 +111,31 @@ export const coco80Classes: ConfusionMatrix = (() => {
     for (let i = 0; i <= n; i++) {
         const row: number[] = [];
         for (let j = 0; j <= n; j++) {
-            if (i === n && j === n) {
-                row.push(0);
-            } else if (i === j && i < n) {
-                row.push(10 + Math.floor(rng() * 300));
-            } else if (i === n || j === n) {
-                row.push(rng() < 0.6 ? Math.floor(rng() * 25) : 0);
-            } else if (Math.abs(i - j) <= 2) {
-                row.push(rng() < 0.5 ? Math.floor(rng() * 40) : 0);
-            } else {
-                row.push(rng() < 0.04 ? Math.floor(rng() * 8) : 0);
-            }
+            row.push(coco80Count(i, j, n, rng));
         }
         counts.push(row);
     }
     return matrix(coco80RealLabels, counts);
 })();
+
+function coco80Count(
+    rowIndex: number,
+    colIndex: number,
+    sentinelIndex: number,
+    rng: () => number
+): number {
+    const isSentinelRow = rowIndex === sentinelIndex;
+    const isSentinelCol = colIndex === sentinelIndex;
+    if (isSentinelRow && isSentinelCol) return 0;
+    if (rowIndex === colIndex) return 10 + Math.floor(rng() * 300);
+    if (isSentinelRow || isSentinelCol) return sparseCount(rng, 0.6, 25);
+    if (Math.abs(rowIndex - colIndex) <= 2) return sparseCount(rng, 0.5, 40);
+    return sparseCount(rng, 0.04, 8);
+}
+
+function sparseCount(rng: () => number, probability: number, maxCount: number): number {
+    return rng() < probability ? Math.floor(rng() * maxCount) : 0;
+}
 
 export const empty: ConfusionMatrix = {
     row_labels: [],

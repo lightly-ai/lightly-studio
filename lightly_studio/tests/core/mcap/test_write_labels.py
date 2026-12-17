@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from uuid import UUID
 
 import pytest
 
-from lightly_studio.core.mcap import add_labels, add_mcaps
+from lightly_studio.core.mcap import add_labels, add_mcaps, matching
 from lightly_studio.core.mcap.component_spec import McapComponentSpec
 from lightly_studio.core.mcap.mcap_dataset import McapDataset
 from lightly_studio.core.mcap.sequence import McapSequence
@@ -178,11 +178,15 @@ def test_write_sequence_labels__overwrite_keeps_annotations_without_matched_labe
     assert len(tracks) == 1
 
 
+@pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+@pytest.mark.usefixtures("patch_collection")
 def test_write_sequence_labels__frame_tags(
-    patch_collection: None,  # noqa: ARG001
+    connect_transport: Callable[[], None],
     tmp_path: Path,
 ) -> None:
     dataset, sequence, group_ids = _index_recording(tmp_path=tmp_path)
+    session = db_manager.persistent_session()
+    connect_transport()
     first_ns, second_ns = helpers.LIDAR_LOG_TIMES_NS[0], helpers.LIDAR_LOG_TIMES_NS[1]
     messages = [
         (
@@ -210,7 +214,6 @@ def test_write_sequence_labels__frame_tags(
         messages=messages,
     )
 
-    session = db_manager.persistent_session()
     tags = tag_resolver.get_all_by_collection_id(
         session=session, collection_id=dataset.group_dataset.collection_id
     )
@@ -340,7 +343,7 @@ def _index_recording(tmp_path: Path) -> tuple[McapDataset, McapSequence, list[UU
         mcap_path=str(mcap_path),
         sync_component=POINT_CLOUD_COMPONENT,
         components=COMPONENTS,
-        max_pairing_diff_ns=MAX_PAIRING_DIFF_NS,
+        sync_rule=matching.latest_at_or_before(max_diff_ns=MAX_PAIRING_DIFF_NS),
     )
     sequence = dataset.get_sequences()[0]
     group_ids = [entry.sample_id for entry in sequence.get_samples()]

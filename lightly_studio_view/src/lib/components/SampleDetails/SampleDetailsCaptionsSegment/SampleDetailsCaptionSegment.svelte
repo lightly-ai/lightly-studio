@@ -42,6 +42,7 @@
                 parentSampleId: sampleId,
                 addReversibleAction,
                 createCaption,
+                deleteCaption,
                 refetch
             });
             await deleteCaption(captionId);

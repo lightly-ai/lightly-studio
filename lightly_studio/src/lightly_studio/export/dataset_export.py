@@ -126,7 +126,7 @@ class DatasetExport:
         if output_json is None:
             output_json = DEFAULT_EXPORT_FILENAME
         coco_captions_dict = coco_captions.to_coco_captions_dict(
-            samples=self.samples, sample_to_image=self._sample_to_image
+            session=self.session, samples=self.samples, sample_to_image=self._sample_to_image
         )
         with Path(output_json).open("w") as f:
             json.dump(coco_captions_dict, f, indent=2)

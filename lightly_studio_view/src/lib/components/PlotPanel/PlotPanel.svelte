@@ -1,11 +1,12 @@
 <script lang="ts">
     import { untrack } from 'svelte';
     import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+    import X from '@lucide/svelte/icons/x';
     import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import { Button } from '$lib/components';
+    import { Button, PanelTitleBar } from '$lib/components';
     import PlotToolPill from './PlotToolPill/PlotToolPill.svelte';
     import PlotSelectionChip from './PlotSelectionChip/PlotSelectionChip.svelte';
-    import { getPickHint } from './PlotSelectionChip/PlotSelectionChip.helpers';
+    import { getPointHint } from './PlotSelectionChip/PlotSelectionChip.helpers';
     import { useLingeringValue } from '$lib/hooks';
     import { PlotAxesEditor } from './PlotAxesEditor';
     import { PlotAxesLabels } from './PlotAxesLabels';
@@ -58,6 +59,7 @@
     } from './plotCategories';
     import { page } from '$app/state';
     import { cn } from '$lib/utils';
+    import { openDetails, type DetailsItemType } from '$lib/utils/openDetails';
     import { isAnnotationsRoute, isMcapSequencesRoute, isVideosRoute } from '$lib/routes';
     import { useMcapSequenceFilters } from '$lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters';
     import { buildSequencePlotFilter } from './buildSequencePlotFilter/buildSequencePlotFilter';
@@ -92,7 +94,7 @@
     const isSequences = $derived(isMcapSequencesRoute(page.route?.id ?? null));
     // Everything that isn't videos, annotations or sequences is the images grid.
     const isImages = $derived(!isVideos && !isAnnotations && !isSequences);
-    const itemLabel = $derived(
+    const itemLabel = $derived<DetailsItemType>(
         isAnnotations ? 'annotation' : isVideos ? 'video' : isSequences ? 'sequence' : 'image'
     );
     const plotSelectionCount = $derived(getPlotSelectionCount(readable(collectionId)));
@@ -517,6 +519,18 @@
     const onTooltip = (value: DataPoint | null) => {
         tooltip = value;
     };
+    // A grey point is not in the grid, so its details have no previous and next.
+    const canOpenPoint = (point: DataPoint) =>
+        !isOnOldPoints() && point.category !== EXCLUDED_BY_FILTERS_CATEGORY;
+    const openPoint = (sampleId: string) => {
+        openDetails(itemLabel, {
+            datasetId: page.params.dataset_id!,
+            collectionType: page.params.collection_type!,
+            collectionId,
+            itemId: sampleId
+        });
+        trackEvent('embedding_point_opened', { collection_id: collectionId, item_type: itemLabel });
+    };
     const {
         librarySelection,
         onPointerDown: onPickPointerDown,
@@ -527,7 +541,9 @@
         getPickedSampleIds: () => pickedSampleIds,
         getHoveredSampleId: () =>
             typeof tooltip?.identifier === 'string' ? tooltip.identifier : null,
-        commitPickedSampleIds
+        commitPickedSampleIds,
+        canOpenPoint,
+        openPoint
     });
     const onPlotPointerDown = (event: PointerEvent) => {
         isPressOnOldPoints = embeddingsData.isPlaceholderData;
@@ -538,13 +554,18 @@
             ? tooltip.identifier
             : null
     );
-    // Picking does not work on sequences.
-    const pickHint = $derived(
-        isSequences ? null : getPickHint({ hoveredSampleId, pickedSampleIds })
+    const pointHint = $derived(
+        getPointHint({
+            hoveredSampleId,
+            isHoveredOpenable: tooltip !== null && canOpenPoint(tooltip),
+            pickedSampleIds,
+            // Picking does not work on sequences.
+            canPick: !isSequences
+        })
     );
     // A drag drops the hint at once, so it cannot come back on release.
     const isDragging = () => $rangeSelection !== null;
-    const shownPickHint = useLingeringValue(() => pickHint, 400, isDragging);
+    const shownPointHint = useLingeringValue(() => pointHint, 400, isDragging);
     const selectionKind = $derived(
         $plotSelectionCount === 0 ? null : pickedSampleIds.length > 0 ? 'picks' : 'region'
     );
@@ -606,30 +627,29 @@
     });
 </script>
 
-<div class="flex min-h-0 flex-1 flex-col rounded-[1vw] bg-card p-4" data-testid="plot-panel">
-    <div class="mb-5 mt-2 flex items-start justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-3">
-            <div class="text-lg font-semibold">Embedding Plot</div>
-            <PlotAxesEditor
-                bind:draft={$textAxesDraft}
-                active={$plotLayout === 'text'}
-                isPending={$isEmbeddingAxes}
-                onCommit={commitPlotAxes}
-                onReset={() => selectPlotLayout('pacmap')}
+<div class="flex min-h-0 flex-1 flex-col rounded-panel bg-card p-4" data-testid="plot-panel">
+    <PanelTitleBar title="Embedding Plot" class="mb-5">
+        <PlotAxesEditor
+            bind:draft={$textAxesDraft}
+            active={$plotLayout === 'text'}
+            isPending={$isEmbeddingAxes}
+            onCommit={commitPlotAxes}
+            onReset={() => selectPlotLayout('pacmap')}
+        />
+        {#snippet actions()}
+            <Button
+                variant="ghost"
+                icon={X}
+                ariaLabel="Close embedding plot"
+                buttonProps={{
+                    size: 'icon',
+                    onclick: handleClose,
+                    class: 'h-8 w-8',
+                    'data-testid': 'plot-close-button'
+                }}
             />
-        </div>
-        <Button
-            variant="ghost"
-            buttonProps={{
-                size: 'icon',
-                onclick: handleClose,
-                class: 'h-8 w-8',
-                'data-testid': 'plot-close-button'
-            }}
-        >
-            ✕
-        </Button>
-    </div>
+        {/snippet}
+    </PanelTitleBar>
     <div class="relative flex min-h-0 flex-1 flex-col">
         {#if plotComputeGate.view === 'prompt'}
             <PlotComputePrompt
@@ -712,7 +732,7 @@
                         <PlotAxesLabels axes={$appliedTextAxes} />
                     {/if}
 
-                    {#if $plotSelectionCount > 0 || shownPickHint.current !== null}
+                    {#if $plotSelectionCount > 0 || shownPointHint.current !== null}
                         <!-- Below the top axis label, which it would overlap on a narrow plot. -->
                         <div
                             class={cn(
@@ -725,7 +745,7 @@
                                 count={$plotSelectionCount}
                                 {itemLabel}
                                 onClear={clearSelection}
-                                pickHint={shownPickHint.current}
+                                pointHint={shownPointHint.current}
                             />
                         </div>
                     {/if}

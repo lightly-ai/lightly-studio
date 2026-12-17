@@ -12,21 +12,25 @@
 
     interface Props {
         tags: TagOption[];
+        label?: string;
+        disabled?: boolean;
         value?: string;
         onValueChange: (value: string | undefined) => void;
         status?: PreselectionValidationStatus;
         error?: string | null;
+        available?: number | null;
     }
 
-    let { tags, value, onValueChange, status = 'idle', error = null }: Props = $props();
+    const id = $props.id();
+    let { tags, value, onValueChange, status, error, available, disabled, label }: Props = $props();
     const items = $derived(tags.map((tag) => ({ value: tag.tag_id, label: tag.name })));
 </script>
 
 <div class="grid gap-2">
     <div class="flex items-center gap-1.5">
-        <Label for="preselected-tag">Preselected Tag (Optional)</Label>
+        <Label for={id}>{label ?? 'Preselected Tag (Optional)'}</Label>
         <FieldTooltip
-            content="Samples in this tag are treated as already selected and included in the result. Only additional samples count toward the requested number."
+            content="Samples in this tag are treated as already selected and included in the result."
         />
     </div>
     <Select
@@ -36,10 +40,13 @@
         allowDeselect
         class="w-full"
         testId="sampling-preselected-tag-select"
-        selectProps={{ id: 'preselected-tag' }}
+        {disabled}
+        selectProps={{ id }}
         onValueChange={(selected) => onValueChange(selected || undefined)}
     />
-    {#if status === 'loading'}
+    {#if status === 'eligible' && available != null}
+        <p class="text-sm text-muted-foreground">Additional samples available: {available}</p>
+    {:else if status === 'loading'}
         <p class="text-xs text-muted-foreground" data-testid="preselected-tag-loading">
             Checking selected samples…
         </p>

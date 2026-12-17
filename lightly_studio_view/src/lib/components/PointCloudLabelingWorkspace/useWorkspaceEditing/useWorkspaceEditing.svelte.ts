@@ -12,11 +12,12 @@ import { useDeleteSequenceTrack } from '../useDeleteSequenceTrack';
 import { useUpdateCuboidClass } from '../useUpdateCuboidClass';
 import { getSequenceTracksSequenceQueryKey } from '../FrameTimeline/sequenceTracksQueryKey';
 import { createCuboidTransformState } from '../CuboidLayer/cuboidTransformState';
-import { createAnnotationIdMap } from '../cuboidUndo';
+import { annotationIds } from '$lib/services/annotationIdMap';
 import { getTickDetailsSequenceQueryKey, useGlobalStorage } from '$lib/hooks';
 import type { WorkspaceTool } from '../domain';
 import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
 import type { CuboidTarget } from '../useCuboidTargetSource';
+import { useSprayCuboid } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
 
 /** Shared annotation selection, tools, and persistence for every scene viewport. */
 export function useWorkspaceEditing(
@@ -45,8 +46,7 @@ export function useWorkspaceEditing(
             refetchType: 'none'
         });
     const { addReversibleAction } = useGlobalStorage();
-    // Undo entries of this workspace find a cuboid that an undo of its delete re-created.
-    const annotationIds = createAnnotationIdMap();
+    // Undo and redo entries find a cuboid that an undo of its delete re-created.
     // Undo bases the previous state on the persisted annotations, not on the scene snapshot,
     // which updates later in an effect.
     const getPersistedAnnotations = () => getWorkspace().tickDetails.data?.annotations ?? [];
@@ -181,7 +181,6 @@ export function useWorkspaceEditing(
     const { handleDeleteCuboid: deleteCuboidAnnotation } = useDeleteCuboidAnnotation({
         getCollectionId: () => getOptions().annotationSourceCollectionId,
         getAnnotations: getPersistedAnnotations,
-        annotationIds,
         // The undo can restore the cuboid on a tick other than the active one.
         refresh: () =>
             Promise.all([
@@ -210,33 +209,63 @@ export function useWorkspaceEditing(
         if (selectedCuboidId === cuboidId) selectCuboid(null);
     }
 
+    async function refreshAfterCreate(): Promise<void> {
+        // The first cuboid of a typed source creates the source, so list it.
+        const sourceName = getTarget().targetSource;
+        const isNewSource = sourceName && !getData().annotationSourceNames?.includes(sourceName);
+        if (isNewSource) void getData().refetchAnnotationSources();
+        void refreshTracks();
+        invalidateOtherTicks();
+        await getWorkspace().tickDetails.refetch({ throwOnError: true });
+    }
+
     async function handleCreateCuboid(box: CuboidBox, selectClass = false): Promise<void> {
         const asTrack = addingTrack;
         await createCuboidAnnotation(
             box,
             async (annotationId) => {
-                // The first cuboid of a typed source creates the source, so list it.
-                const sourceName = getTarget().targetSource;
-                const isNewSource =
-                    sourceName && !getData().annotationSourceNames?.includes(sourceName);
-                if (isNewSource) void getData().refetchAnnotationSources();
-                void refreshTracks();
-                invalidateOtherTicks();
-                await getWorkspace().tickDetails.refetch({ throwOnError: true });
+                await refreshAfterCreate();
                 selectCuboid(annotationId);
                 activeTool = 'select';
                 addingTrack = false;
                 // A failed attach leaves a plain cuboid, never an empty track.
                 if (asTrack) await handleStartTrack(annotationId);
             },
-            selectClass
+            selectClass,
+            'create-cuboid'
         );
     }
+
+    // After a save, the select tool is active, so the user can edit the new cuboid.
+    const spray = useSprayCuboid({
+        getPoints: () => getData().currentTickPoints,
+        getIsActive: () => getIsEditingMode() && activeTool === 'spray-cuboid',
+        createCuboid: (box, onCreated) =>
+            createCuboidAnnotation(
+                box,
+                async (annotationId) => {
+                    // The cuboid exists, so clear its points even when the refresh fails.
+                    let didRefresh = false;
+                    try {
+                        await refreshAfterCreate();
+                        didRefresh = true;
+                    } finally {
+                        const clearedSavedSelection = await onCreated();
+                        if (didRefresh && clearedSavedSelection) {
+                            selectCuboid(annotationId);
+                            activeTool = 'select';
+                        }
+                    }
+                },
+                false,
+                'spray-cuboid'
+            )
+    });
 
     function setActiveTool(tool: WorkspaceTool): void {
         activeTool = tool;
         // Orthographic cameras fit a selected cuboid's frame, so drawing needs a world-aligned view.
-        if (tool === 'create-cuboid') selectCuboid(null);
+        if (tool === 'create-cuboid' || tool === 'spray-cuboid') selectCuboid(null);
     }
 
     function toggleAddTrack(): void {
@@ -302,6 +331,7 @@ export function useWorkspaceEditing(
             return getIsEditingMode() ? activeTool : ('select' as const);
         },
         handleCreateCuboid,
+        spray,
         handleDeleteCuboid,
         handleStartTrack,
         handleExtendTrack,

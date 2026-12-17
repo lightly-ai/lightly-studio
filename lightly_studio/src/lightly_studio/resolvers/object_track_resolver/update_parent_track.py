@@ -10,10 +10,12 @@ from __future__ import annotations
 
 from uuid import UUID
 
+from sqlalchemy.orm import selectinload
 from sqlmodel import Session, col, select
 
+from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate, ObjectTrackTable
-from lightly_studio.resolvers import annotation_resolver, object_track_resolver
+from lightly_studio.resolvers import object_track_resolver
 from lightly_studio.resolvers.annotation_resolver import annotation_helper
 
 
@@ -123,17 +125,23 @@ def _create_replacement_track(
 
 def _migrate_annotations(session: Session, object_track_id: UUID, new_track_id: UUID) -> None:
     """Move all annotations from the old track to its replacement."""
-    annotations = annotation_resolver.get_all_by_object_track_id(
-        session=session,
-        object_track_id=object_track_id,
-    )
-    for annotation in annotations:
-        annotation_helper.update_annotation_object(
-            session=session,
-            annotation=annotation,
-            fields_to_update={"object_track_id": new_track_id},
-            commit=False,
+    annotations = session.exec(
+        select(AnnotationBaseTable)
+        .where(col(AnnotationBaseTable.object_track_id) == object_track_id)
+        .options(
+            selectinload(AnnotationBaseTable.object_detection_details),
+            selectinload(AnnotationBaseTable.segmentation_details),
+            selectinload(AnnotationBaseTable.cuboid_3d_details),
+            selectinload(AnnotationBaseTable.polygon_details),
         )
+        .execution_options(populate_existing=True)
+    ).all()
+    annotation_helper.update_annotation_objects(
+        session=session,
+        annotations=annotations,
+        fields_to_update={"object_track_id": new_track_id},
+        commit=False,
+    )
 
 
 def _migrate_descendants(

@@ -13,6 +13,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
 from sqlmodel import Session
 
+from lightly_studio.api.dependencies import action_context
+from lightly_studio.api.dependencies.authorization import ActionBase
 from lightly_studio.api.middleware import RequestTimingMiddleware
 from lightly_studio.api.replaceable import Replaceable
 from lightly_studio.api.routes import (
@@ -68,6 +70,8 @@ from lightly_studio.dataset.env import (
 from lightly_studio.plugins.operator_registry import operator_registry
 
 SessionDep = Annotated[Session, Depends(db_manager.session)]
+# Each built-in route under `/api` gets these.
+_API_DEPENDENCIES = [Depends(action_context.set_action_context)]
 
 
 @asynccontextmanager
@@ -104,13 +108,20 @@ if LIGHTLY_STUDIO_DEBUG:
 def create_app(
     routers: Sequence[APIRouter] = (),
     replace: Replaceable | None = None,
+    actions: Sequence[type[ActionBase]] = (),
 ) -> FastAPI:
     """Create the FastAPI app.
 
     Args:
         routers: Extra routers. They are served under `/api`, before the webapp catch-all.
+            They get no change log action context, because it needs a user and another service
+            can call them without one. A route that changes annotations must add
+            `Depends(set_action_context)` from `api.dependencies.action_context`. The source of
+            its changes is `ui`, unless its path starts with `/api/v1/`.
         replace: The replaceable dependencies. Each field that is not its default replaces
             the default in every route of this app. `None` keeps all defaults.
+        actions: Extra action enums, for example of another deployment. `GET /api/capabilities`
+            lists their allowed members after the ones of `Action`.
     """
     app = FastAPI(lifespan=lifespan)
     if replace is not None:
@@ -131,6 +142,8 @@ def create_app(
             r"/images/sample/",
             r"/videos/media/",
             r"/frames/media/",
+            # Float32 vectors do not compress well.
+            r"/embeddings:query",
         ],
     )
 
@@ -144,7 +157,7 @@ def create_app(
     register_exception_handlers(app)
 
     # api routes
-    app.include_router(_create_api_router())
+    app.include_router(_create_api_router(actions=actions))
 
     # sample serving
     app.include_router(images.app_router, prefix="/images")
@@ -185,9 +198,13 @@ def _set_replacements(app: FastAPI, replace: Replaceable) -> None:
             app.dependency_overrides[default] = replacement
 
 
-def _create_api_router() -> APIRouter:
+def _create_api_router(actions: Sequence[type[ActionBase]]) -> APIRouter:
     """Create a new `/api` router. A new router per call keeps apps independent."""
-    api_router = APIRouter(prefix="/api", tags=["api"])
+    api_router = APIRouter(
+        prefix="/api",
+        tags=["api"],
+        dependencies=_API_DEPENDENCIES,
+    )
     api_router.include_router(collection.collection_router)
     api_router.include_router(collection_tag.tag_router)
     api_router.include_router(export.export_router)
@@ -202,7 +219,7 @@ def _create_api_router() -> APIRouter:
     api_router.include_router(classifier.classifier_router)
     api_router.include_router(embeddings2d.embeddings2d_router)
     api_router.include_router(features.features_router)
-    api_router.include_router(capabilities.capabilities_router)
+    api_router.include_router(capabilities.create_capabilities_router(actions=actions))
     api_router.include_router(analytics.analytics_router)
     api_router.include_router(assisted_labeling.assisted_labeling_router)
     api_router.include_router(evaluation.evaluation_router)

@@ -5,6 +5,7 @@
     import * as Popover from '$lib/components/ui/popover';
     import type { ComponentProps, Snippet } from 'svelte';
     import AccumulationSettings from './AccumulationSettings.svelte';
+    import EgoRangeSettings from './EgoRangeSettings.svelte';
     import PointSizeSettings from './PointSizeSettings.svelte';
 
     interface Props {
@@ -12,6 +13,7 @@
         showNavigationHelpers: boolean;
         disabled?: boolean;
         accumulation?: ComponentProps<typeof AccumulationSettings>;
+        egoRange?: ComponentProps<typeof EgoRangeSettings>;
         onPointSizeChange: (pointSize: number) => void;
         onToggleNavigationHelpers: (show: boolean) => void;
         /** Controls shown above the display settings, such as the frame and color selects. */
@@ -23,6 +25,7 @@
         showNavigationHelpers,
         disabled = false,
         accumulation,
+        egoRange,
         onPointSizeChange,
         onToggleNavigationHelpers,
         filters
@@ -71,6 +74,9 @@
                 setAccumulatePointClouds={accumulation.setAccumulatePointClouds}
                 setAccumulationRadius={accumulation.setAccumulationRadius}
             />
+        {/if}
+        {#if egoRange}
+            <EgoRangeSettings {...egoRange} />
         {/if}
     </Popover.Content>
 </Popover.Root>

@@ -6,7 +6,7 @@ from collections.abc import Generator
 from typing import cast
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
@@ -54,10 +54,19 @@ def images(db_session: Session) -> Generator[tuple[str, list[str]], None, None]:
         yield str(collection_id), [str(sample) for sample in samples]
 
 
+def _identity_from_headers(request: Request) -> identity.Identity:
+    """Stand in for an auth proxy: build the identity from the user headers."""
+    return identity.Identity(
+        email=request.headers["X-User-Email"],
+        role=identity.Role(request.headers["X-User-Role"]),
+        user_id=None,
+    )
+
+
 def _proxy_headers(test_client: TestClient, role: str) -> dict[str, str]:
     """Read the identity from proxy headers and return the headers of ME with this role."""
     app = cast(FastAPI, test_client.app)
-    app.dependency_overrides[identity.get_identity] = identity.get_proxy_identity
+    app.dependency_overrides[identity.get_identity] = _identity_from_headers
     return {"X-User-Email": ME, "X-User-Role": role}
 
 

@@ -10,6 +10,8 @@ from lightly_studio.models.annotation.annotation_base import (
     AnnotationBaseTable,
 )
 
+MAX_LABEL_NAMES_PER_REQUEST = 1000
+
 
 class AnnotationLabelBase(SQLModel):
     """Base class for the AnnotationLabel model."""
@@ -30,6 +32,18 @@ class AnnotationLabelView(AnnotationLabelBase):
     annotation_label_id: UUID
     color: str | None = None
     alpha: float | None = None
+
+
+class AnnotationLabelGetOrCreateRequest(SQLModel):
+    """Request body to get annotation labels by name and to create the missing labels."""
+
+    label_names: list[str] = Field(max_length=MAX_LABEL_NAMES_PER_REQUEST)
+
+
+class AnnotationLabelGetOrCreateResponse(SQLModel):
+    """Response body with one label for each distinct name, in the order of the request."""
+
+    labels: list[AnnotationLabelView]
 
 
 class AnnotationLabelWithCountView(AnnotationLabelView):

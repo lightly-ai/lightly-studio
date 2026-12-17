@@ -1432,11 +1432,11 @@ wheels = [
 
 [[package]]
 name = "filelock"
-version = "4.2.7"
+version = "4.3.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/e0/14/73688a22e91cfcfc6837a011ffa572e2ba3c348765f7bd482d8436fa9b6f/filelock-4.2.7.tar.gz", hash = "sha256:31f6f7e3a8b6f0bd89114d30c5d5218ea1cfb63e5c4aa695b7559314a209bc7f", size = 661450, upload-time = "2026-11-02T16:09:15.119Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6c/bf/a895b0b8e83d0a64d134f658e393e83998abfc22bbb8b58181ce55268706/filelock-4.3.0.tar.gz", hash = "sha256:143407310acf479e82d88068e3b9a6486f45fb410c0ed8729fe7359eaabeb6f1", size = 742199, upload-time = "2026-11-22T02:15:03.187Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1d/1a/1fcf0d3886bad15b92459a0e529dd86a1ec4d9ef30e789df48044fd3698c/filelock-4.2.7-py3-none-any.whl", hash = "sha256:d08972bbca2b8767ee552aff877b091dd111ffb1d22de7de885766ea7d719d5e", size = 164345, upload-time = "2026-11-02T16:09:13.588Z" },
+    { url = "https://files.pythonhosted.org/packages/68/66/870b527908a06c7ec0e91239bd2c4d0bb22921efd4f915428b4e47d461a6/filelock-4.3.0-py3-none-any.whl", hash = "sha256:f933f39f7e01249a4a49b9abab30edc6d4b874624c3de5dd0b0d137aa8adb979", size = 244553, upload-time = "2026-11-22T02:15:01.667Z" },
 ]
 
 [[package]]
@@ -2223,7 +2223,7 @@ wheels = [
 [[package]]
 name = "labelformat"
 version = "0.1.18"
-source = { registry = "https://pypi.org/simple" }
+source = { git = "https://github.com/lightly-ai/labelformat.git?rev=95ba62e#95ba62e0a8ca69dad73b4263e161d2c5dd58a354" }
 dependencies = [
     { name = "fsspec" },
     { name = "numpy", version = "2.4.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -2233,10 +2233,6 @@ dependencies = [
     { name = "pydantic-xml" },
     { name = "pyyaml" },
     { name = "tqdm" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/ba/97/bd3b1c404095f4dd62a5a6f7785c2f4f9610e0908b28d8a8598c0d743cd5/labelformat-0.1.18.tar.gz", hash = "sha256:732c27648971aa4214bf2b9adf77b62c2ec31b5c48f0e95d9bccf4c60bcdbb40", size = 42814, upload-time = "2026-11-26T09:16:00.665Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/34/d0/96c371aad8d3387ac69c3df7e667b25d2e7f2de3e8c253080765d378e51d/labelformat-0.1.18-py3-none-any.whl", hash = "sha256:aa560180540e01c702819218a863406a13d0f7e5a668f9abde3a8dcb49683ebf", size = 61956, upload-time = "2026-11-26T09:15:59.608Z" },
 ]
 
 [[package]]
@@ -2365,7 +2361,7 @@ wheels = [
 
 [[package]]
 name = "lightly-studio"
-version = "1.5.0"
+version = "1.6.0"
 source = { editable = "lightly_studio" }
 default-groups = ["cpu", "dev"]
 dependencies = [
@@ -2392,6 +2388,7 @@ dependencies = [
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "open-clip-torch" },
     { name = "opencv-python-headless" },
+    { name = "packaging" },
     { name = "pandas" },
     { name = "pgvector" },
     { name = "pillow" },
@@ -2488,7 +2485,7 @@ requires-dist = [
     { name = "gcsfs", marker = "extra == 'cloud-storage'", specifier = ">=2023.1.0" },
     { name = "httpx", specifier = ">=0.27.2" },
     { name = "jinja2", specifier = ">=3.1.0" },
-    { name = "labelformat", specifier = ">=0.1.18" },
+    { name = "labelformat", git = "https://github.com/lightly-ai/labelformat.git?rev=95ba62e" },
     { name = "lightly-mundig", specifier = "==0.1.17" },
     { name = "lightly-studio-serve", editable = "lightly_studio_serve" },
     { name = "mcap", specifier = ">=1.6.0,<2.0" },
@@ -2497,6 +2494,7 @@ requires-dist = [
     { name = "numpy", marker = "python_full_version >= '3.12'", specifier = ">=2.5.4" },
     { name = "open-clip-torch", specifier = ">=2.20.0" },
     { name = "opencv-python-headless", specifier = ">=4.11.0.86" },
+    { name = "packaging", specifier = ">=24.0" },
     { name = "pandas", specifier = ">=3.1.0,<4.0" },
     { name = "pgvector", specifier = ">=0.4.0,<0.5.0" },
     { name = "pillow", specifier = ">=13.0.0" },
@@ -2565,7 +2563,7 @@ gpu = [
 
 [[package]]
 name = "lightly-studio-serve"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "lightly_studio_serve" }
 dependencies = [
     { name = "fastapi" },

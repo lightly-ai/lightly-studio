@@ -42,7 +42,7 @@ def model_registry(mocker: MockerFixture) -> LabelingModelRegistry:
 
 
 def test_get_labeling_models(
-    test_client: TestClient, model_registry: LabelingModelRegistry
+    media_test_client: TestClient, model_registry: LabelingModelRegistry, db_session: Session
 ) -> None:
     model_registry.register(
         model=StubLabelingModel(
@@ -50,7 +50,7 @@ def test_get_labeling_models(
         )
     )
 
-    response = test_client.get("/api/annotate/models")
+    response = _get_labeling_models(client=media_test_client, session=db_session)
 
     assert response.status_code == HTTP_STATUS_OK
     assert response.json() == {
@@ -60,22 +60,24 @@ def test_get_labeling_models(
 
 
 @pytest.mark.usefixtures("model_registry")
-def test_get_labeling_models__none_registered(test_client: TestClient) -> None:
-    response = test_client.get("/api/annotate/models")
+def test_get_labeling_models__none_registered(
+    media_test_client: TestClient, db_session: Session
+) -> None:
+    response = _get_labeling_models(client=media_test_client, session=db_session)
 
     assert response.status_code == HTTP_STATUS_OK
     assert response.json() == {"models": [], "has_loading_models": False}
 
 
 def test_get_labeling_models__not_ready(
-    test_client: TestClient, model_registry: LabelingModelRegistry
+    media_test_client: TestClient, model_registry: LabelingModelRegistry, db_session: Session
 ) -> None:
     loading_model = StubLabelingModel(model_id="loading")
     loading_model.is_ready = False
     model_registry.register(model=loading_model)
     model_registry.register(model=StubLabelingModel(model_id="loaded"))
 
-    response = test_client.get("/api/annotate/models")
+    response = _get_labeling_models(client=media_test_client, session=db_session)
 
     assert response.status_code == HTTP_STATUS_OK
     assert [model["id"] for model in response.json()["models"]] == ["loaded"]
@@ -83,11 +85,11 @@ def test_get_labeling_models__not_ready(
 
 
 def test_get_labeling_models__ready_during_request(
-    test_client: TestClient, model_registry: LabelingModelRegistry
+    media_test_client: TestClient, model_registry: LabelingModelRegistry, db_session: Session
 ) -> None:
     model_registry.register(model=helpers.ReadyOnSecondReadModel(model_id="late"))
 
-    response = test_client.get("/api/annotate/models")
+    response = _get_labeling_models(client=media_test_client, session=db_session)
 
     assert response.status_code == HTTP_STATUS_OK
     # The model is either in the list or counted as loading, so the GUI polls for it.
@@ -95,12 +97,12 @@ def test_get_labeling_models__ready_during_request(
 
 
 def test_get_labeling_models__faulty_model(
-    test_client: TestClient, model_registry: LabelingModelRegistry
+    media_test_client: TestClient, model_registry: LabelingModelRegistry, db_session: Session
 ) -> None:
     model_registry.register(model=_TaskRaisesModel(model_id="faulty"))
     model_registry.register(model=StubLabelingModel(model_id="working"))
 
-    response = test_client.get("/api/annotate/models")
+    response = _get_labeling_models(client=media_test_client, session=db_session)
 
     assert response.status_code == HTTP_STATUS_OK
     assert [model["id"] for model in response.json()["models"]] == ["working"]
@@ -356,6 +358,15 @@ def test_create_model_annotation_preview__undeclared_class(
 
     assert response.status_code == HTTP_STATUS_BAD_GATEWAY
     assert "not one of its annotation classes" in response.json()["error"]
+
+
+def _get_labeling_models(client: TestClient, session: Session) -> Response:
+    """Request the labeling models of a new collection."""
+    collection = create_collection(session=session)
+    response: Response = client.get(
+        "/api/annotate/models", params={"collection_id": str(collection.collection_id)}
+    )
+    return response
 
 
 def _create_png_image(

@@ -13,9 +13,11 @@ import { usePanelVisibility } from './usePanelVisibility/usePanelVisibility.svel
 import { useCollapsiblePane } from './useCollapsiblePane/useCollapsiblePane.svelte';
 import { useCuboidTargetSource } from './useCuboidTargetSource';
 import { useDeleteSelectedCuboidShortcut } from './useDeleteSelectedCuboidShortcut';
+import { useSprayCuboidShortcuts } from './useSprayCuboidShortcuts';
 import { useOpenCameraState } from './useOpenCameraState';
 import { useSessionStorage } from '$lib/hooks/useSessionStorage/useSessionStorage';
 import { isSelectedCuboidHidden, useAnnotationVisibility } from './useAnnotationVisibility';
+import { useEgoRange } from './EgoRange';
 
 /** Composes focused workspace controllers and projects their state for scene consumers. */
 export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
@@ -85,7 +87,19 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         getIsEditingMode: () => presentation.isEditingMode,
         deleteCuboid: editing.handleDeleteCuboid
     });
+    useSprayCuboidShortcuts({
+        getIsActive: () => editing.effectiveTool === 'spray-cuboid',
+        spray: editing.spray
+    });
     const visibility = useAnnotationVisibility(() => getOptions().sequenceId);
+    const egoRange = useEgoRange(() => ({
+        datasetId: getOptions().datasetId,
+        sequenceId: getOptions().sequenceId,
+        seqNumber: workspace.currentTick,
+        referenceFrameId: workspace.referenceFrameId,
+        referenceFrames: workspace.referenceFrames.map((frame) => frame.name),
+        isShowingSensorFrames: workspace.isShowingSensorFrames
+    }));
     const openCameraState = useOpenCameraState(getOptions);
     // A hidden cuboid cannot be seen, so it must not stay selected. This covers every way to
     // select one: the panel, the timeline, and a new cuboid in a hidden source.
@@ -106,6 +120,7 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         snapshotAnnotations: data.snapshotAnnotations,
         annotationClasses: data.annotationClasses,
         annotationSources: data.annotationSources,
+        sourceStyles: data.sourceStyles,
         cuboidTarget: targetSource,
         transforms: editing.transforms,
         isCuboidHidden: visibility.isCuboidHidden,
@@ -119,6 +134,7 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         pointSize: presentation.pointSize,
         showNavigationHelpers: presentation.showNavigationHelpers,
         accumulation,
+        egoRange,
         colorMode: presentation.colorMode,
         onColorModeChange: presentation.setColorMode,
         selectedLidarChannelIds: lidarSelection.selectedChannelIds,
@@ -128,6 +144,7 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         hoveredCuboidId: editing.hoveredCuboidId,
         // The draft target does not clear its highlight on teardown, so it ends with the tool.
         draftCuboid: editing.effectiveTool === 'create-cuboid' ? editing.draftCuboid : null,
+        spray: editing.effectiveTool === 'spray-cuboid' ? editing.spray : undefined,
         selectedCameraChannelIds: cameraSelection.selectedChannelIds,
         onToggleCameraChannel: cameraSelection.toggleChannel,
         onSetCameraChannels: cameraSelection.setChannels,
@@ -199,6 +216,7 @@ export function createWorkspaceController(getOptions: () => WorkspaceOptions) {
         editing,
         visibility,
         accumulation,
+        egoRange,
         lidarSelection,
         cameraSelection,
         get options() {

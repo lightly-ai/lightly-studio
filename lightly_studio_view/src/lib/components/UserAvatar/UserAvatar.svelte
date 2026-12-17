@@ -65,6 +65,8 @@
                     <Users class="size-4" />
                     Users
                 </Button>
+            {/if}
+            {#if hasMinimumRole(user?.role, 'editor')}
                 <Button
                     variant="ghost"
                     buttonProps={{

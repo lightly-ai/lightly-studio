@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
     invalidateEvaluationRunsQueries: vi.fn(),
     bulkDeleteAnnotations: vi.fn(),
     bulkDeleteAnnotationsByFilter: vi.fn(),
+    invalidateRedo: vi.fn(),
     countsQueryKey: ['countImageAnnotations']
 }));
 
@@ -25,6 +26,9 @@ vi.mock('$lib/api/lightly_studio_local', () => ({
     bulkDeleteAnnotationsByFilter: mocks.bulkDeleteAnnotationsByFilter
 }));
 
+vi.mock('$lib/hooks/useReversibleActions', () => ({
+    useReversibleActions: () => ({ invalidateRedo: mocks.invalidateRedo })
+}));
 vi.mock('$lib/hooks/useImageAnnotationCounts/useImageAnnotationCounts', () => ({
     useImageAnnotationCountsQueryKey: mocks.countsQueryKey
 }));
@@ -112,6 +116,35 @@ describe('useBulkDeleteAnnotations', () => {
                 readCollectionHierarchyQueryKey({ path: { collection_id: 'root-1' } })
             ])
         );
+    });
+
+    it('clears the redo history after a delete', async () => {
+        const { deleteAnnotations } = useBulkDeleteAnnotations();
+
+        await deleteAnnotations(defaultInput);
+
+        expect(mocks.invalidateRedo).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the redo history when the delete returns an error', async () => {
+        mocks.bulkDeleteAnnotations.mockResolvedValue({
+            error: { detail: 'Boom' },
+            response: { status: 500 }
+        });
+        const { deleteAnnotations } = useBulkDeleteAnnotations();
+
+        await deleteAnnotations(defaultInput);
+
+        expect(mocks.invalidateRedo).not.toHaveBeenCalled();
+    });
+
+    it('keeps the redo history when the delete throws', async () => {
+        mocks.bulkDeleteAnnotations.mockRejectedValue(new Error('Network down'));
+        const { deleteAnnotations } = useBulkDeleteAnnotations();
+
+        await deleteAnnotations(defaultInput);
+
+        expect(mocks.invalidateRedo).not.toHaveBeenCalled();
     });
 
     it('returns the error without refetching', async () => {

@@ -12,29 +12,41 @@ from lightly_studio.models.embedding_model import (
 )
 
 
-def create(session: Session, embedding_model: EmbeddingModelCreate) -> EmbeddingModelTable:
-    """Create a new EmbeddingModel in the database."""
+def create(
+    session: Session, embedding_model: EmbeddingModelCreate, commit: bool = True
+) -> EmbeddingModelTable:
+    """Create a new EmbeddingModel in the database.
+
+    Pass ``commit=False`` to create it as part of a larger transaction that the caller commits.
+    """
     db_embedding_model = EmbeddingModelTable.model_validate(embedding_model)
     session.add(db_embedding_model)
-    session.commit()
+    session.flush()
+    if commit:
+        session.commit()
     session.refresh(db_embedding_model)
     return db_embedding_model
 
 
-def get_or_create(session: Session, embedding_model: EmbeddingModelCreate) -> EmbeddingModelTable:
-    """Retrieve an existing EmbeddingModel by name or create a new one if it does not exist."""
+def get_or_create(
+    session: Session, embedding_model: EmbeddingModelCreate, commit: bool = True
+) -> EmbeddingModelTable:
+    """Retrieve an existing EmbeddingModel by name or create a new one if it does not exist.
+
+    Pass ``commit=False`` to create it as part of a larger transaction that the caller commits.
+    """
     db_model = get_by_name(
         session=session,
         dataset_id=embedding_model.dataset_id,
         name=embedding_model.name,
     )
     if db_model is None:
-        return create(session=session, embedding_model=embedding_model)
+        return create(session=session, embedding_model=embedding_model, commit=commit)
 
-    # Validate that the existing model matches the provided data.
     if db_model.embedding_dimension != embedding_model.embedding_dimension:
         raise ValueError(
-            "An embedding model with the same name but different parameters already exists."
+            f"Embedding model '{embedding_model.name}' has dimension "
+            f"{db_model.embedding_dimension}, not {embedding_model.embedding_dimension}."
         )
     return db_model
 

@@ -6,7 +6,7 @@ import type { AnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotati
 import { useSegmentationMaskBrush } from './useSegmentationMaskBrush';
 import { useGlobalStorage } from './useGlobalStorage';
 import { resetPickedClassesForTests, useStickyClass } from './useStickyClass/useStickyClass';
-import { useReversibleActions } from './useReversibleActions';
+import { HISTORY_REQUEST, useReversibleActions } from './useReversibleActions';
 import {
     computeBoundingBoxFromMask,
     encodeBinaryMaskToRLE
@@ -636,7 +636,7 @@ describe('useSegmentationMaskBrush', () => {
         const actions = get(reversibleActions);
         expect(actions).toHaveLength(1);
         expect(actions[0].groupId).toBe('annotation-create');
-        expect(actions[0].description).toBe('Undo create annotation');
+        expect(actions[0].description).toBe('Create annotation');
     });
 
     it('places create-annotation undo below stroke-update undo after a second stroke on the newly created annotation', async () => {
@@ -691,7 +691,7 @@ describe('useSegmentationMaskBrush', () => {
     });
 
     it('calls deleteAnnotation with the annotation id when the create undo action is executed', async () => {
-        const { reversibleActions, executeReversibleAction } = useReversibleActions();
+        const { reversibleActions, undo } = useReversibleActions();
 
         annotationLabelContext.annotationLabel = 'car';
         useGlobalStorage().updateLastAnnotationLabel('c1', 'car');
@@ -717,16 +717,19 @@ describe('useSegmentationMaskBrush', () => {
         // After creating the annotation, annotationId is set to the new annotation's id.
         expect(annotationLabelContext.annotationId).toBe('new-annotation-id');
 
-        const actions = get(reversibleActions);
-        await executeReversibleAction(actions[0].id);
+        await undo();
 
-        expect(deleteAnnotation).toHaveBeenCalledWith('new-annotation-id', 'segmentation_mask');
+        expect(deleteAnnotation).toHaveBeenCalledWith(
+            'new-annotation-id',
+            'segmentation_mask',
+            HISTORY_REQUEST
+        );
         expect(get(reversibleActions)).toHaveLength(0);
         expect(annotationLabelContext.annotationId).toBeNull();
     });
 
     it('restores trimmed masks and refetches when the update undo action is executed', async () => {
-        const { reversibleActions, executeReversibleAction } = useReversibleActions();
+        const { undo } = useReversibleActions();
         const refetch = vi.fn();
         updateAnnotations.mockResolvedValue(undefined);
         vi.mocked(applySegmentationMaskConstraints).mockResolvedValue([
@@ -755,11 +758,13 @@ describe('useSegmentationMaskBrush', () => {
         refetch.mockClear();
         updateAnnotations.mockClear();
 
-        await executeReversibleAction(get(reversibleActions)[0].id);
+        await undo();
 
-        expect(updateAnnotations).toHaveBeenCalledWith([
-            expect.objectContaining({ annotation_id: 'other' })
-        ]);
+        expect(updateAnnotations).toHaveBeenCalledWith(
+            [expect.objectContaining({ annotation_id: 'other' })],
+            'c1',
+            HISTORY_REQUEST
+        );
         expect(refetch).toHaveBeenCalled();
         const lastRefetchOrder = refetch.mock.invocationCallOrder.at(-1)!;
         expect(lastRefetchOrder).toBeGreaterThan(updateAnnotations.mock.invocationCallOrder[0]);

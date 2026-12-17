@@ -30,6 +30,12 @@ vi.mock('$lib/hooks', async () => {
 });
 vi.mock('$lib/hooks/useGlobalStorage', () => ({
     useGlobalStorage: () => ({
+        isEditingMode: mocks.isEditingMode,
+        setIsEditingMode: (value: boolean) => mocks.isEditingMode.set(value),
+        reversibleActions: writable([]),
+        redoableActions: writable([]),
+        undo: vi.fn(),
+        redo: vi.fn(),
         isSampleDetailsSidePanelCollapsed: writable(false),
         toggleSampleDetailsSidePanelCollapsed: vi.fn()
     })

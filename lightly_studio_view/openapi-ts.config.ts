@@ -5,6 +5,7 @@ const READ_ONLY_POST_OPERATIONS = new Set([
     'count_image_annotations_by_collection',
     'count_image_annotations_by_sample_tags',
     'count_mcap_sequence_annotations_by_collection',
+    'count_sampling_preselection',
     'count_unannotated_images',
     'count_unannotated_videos',
     'count_video_frame_annotations',

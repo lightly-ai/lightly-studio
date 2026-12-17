@@ -297,7 +297,7 @@ def test_count_image_annotations_by_collection__statements(
 
     # Skip cases run the total only. The others also run the current.
     assert len(statements) == (1 if group == "skip" else 2)
-    has_parent_in = any(annotation_count_cases.PARENT_IN_MARKER in s for s in statements)
+    has_parent_in = any(annotation_count_cases.PARENT_CHECK_PATTERN.search(s) for s in statements)
     assert has_parent_in == (group == "keep")
     # The caller's filter keeps its source selection.
     if annotations_filter is not None:

@@ -30,41 +30,8 @@ export function buildEchartsOption(
 ): EChartsCoreOption {
     const xLabels = matrix.col_labels;
     const yLabels = [...matrix.row_labels].reverse();
-
-    // Cells carry [pred, gt, count, log10(count)]. Color maps to the log
-    // dimension so a few huge cells don't wash out all smaller counts;
-    // tooltips still read the raw count.
-    const tpData: [string, string, number, number][] = [];
-    const fpFnData: [string, string, number, number][] = [];
-    let maxCount = 1;
-
-    for (let i = 0; i < matrix.row_labels.length; i++) {
-        for (let j = 0; j < matrix.col_labels.length; j++) {
-            const count = matrix.counts[i][j];
-            if (count <= 0) continue;
-            maxCount = Math.max(maxCount, count);
-            const rowLabel = matrix.row_labels[i];
-            const colLabel = matrix.col_labels[j];
-            const isTrueClassPair = !SENTINELS.has(rowLabel) && !SENTINELS.has(colLabel);
-            const isTp = isTrueClassPair && rowLabel === colLabel;
-            (isTp ? tpData : fpFnData).push([colLabel, rowLabel, count, Math.log10(count)]);
-        }
-    }
-
-    // Falls back to 1 when all counts are <= 1 so the visualMap range stays valid.
-    const logMaxCount = maxCount > 1 ? Math.log10(maxCount) : 1;
-    // Dividing the range by the intensity makes cells hit full color sooner.
-    const colorIntensity = Math.max(options.colorIntensity ?? 1, 0.01);
-    const logScale = options.logScale ?? true;
-    // Dimension 3 is log10(count), dimension 2 the raw count.
-    const visualMapDimension = logScale ? 3 : 2;
-    const visualMapMin = logScale ? 0 : 1;
-    // Clamp to the min so a high colorIntensity can't push the max below it,
-    // which would produce an invalid/reversed range (e.g. min: 1, max: 0.5).
-    const visualMapMax = Math.max(
-        (logScale ? logMaxCount : maxCount) / colorIntensity,
-        visualMapMin
-    );
+    const { tpData, fpFnData, maxCount } = splitCells(matrix);
+    const visualMapRange = buildVisualMapRange(maxCount, options);
 
     const nameGap = 20;
     return {
@@ -110,17 +77,13 @@ export function buildEchartsOption(
         visualMap: [
             {
                 seriesIndex: 0,
-                dimension: visualMapDimension,
-                min: visualMapMin,
-                max: visualMapMax,
+                ...visualMapRange,
                 inRange: { color: TP_COLOR_RAMP },
                 show: false
             },
             {
                 seriesIndex: 1,
-                dimension: visualMapDimension,
-                min: visualMapMin,
-                max: visualMapMax,
+                ...visualMapRange,
                 inRange: { color: FP_FN_COLOR_RAMP },
                 show: false
             }
@@ -142,4 +105,60 @@ export function buildEchartsOption(
             }
         ]
     };
+}
+
+type Cell = [string, string, number, number];
+
+interface SplitCells {
+    tpData: Cell[];
+    fpFnData: Cell[];
+    maxCount: number;
+}
+
+// Cells carry [pred, gt, count, log10(count)]. Color maps to the log
+// dimension so a few huge cells don't wash out all smaller counts;
+// tooltips still read the raw count.
+function splitCells(matrix: ConfusionMatrix): SplitCells {
+    const tpData: Cell[] = [];
+    const fpFnData: Cell[] = [];
+    let maxCount = 1;
+
+    for (let i = 0; i < matrix.row_labels.length; i++) {
+        for (let j = 0; j < matrix.col_labels.length; j++) {
+            const count = matrix.counts[i][j];
+            if (count <= 0) continue;
+            maxCount = Math.max(maxCount, count);
+            const rowLabel = matrix.row_labels[i];
+            const colLabel = matrix.col_labels[j];
+            const isTp = isTruePositive(rowLabel, colLabel);
+            (isTp ? tpData : fpFnData).push([colLabel, rowLabel, count, Math.log10(count)]);
+        }
+    }
+    return { tpData, fpFnData, maxCount };
+}
+
+function isTruePositive(rowLabel: string, colLabel: string): boolean {
+    const isTrueClassPair = !SENTINELS.has(rowLabel) && !SENTINELS.has(colLabel);
+    return isTrueClassPair && rowLabel === colLabel;
+}
+
+interface VisualMapRange {
+    dimension: number;
+    min: number;
+    max: number;
+}
+
+function buildVisualMapRange(maxCount: number, options: BuildEchartsOptionOptions): VisualMapRange {
+    // Falls back to 1 when all counts are <= 1 so the visualMap range stays valid.
+    const logMaxCount = maxCount > 1 ? Math.log10(maxCount) : 1;
+    // Dividing the range by the intensity makes cells hit full color sooner.
+    const colorIntensity = Math.max(options.colorIntensity ?? 1, 0.01);
+    const logScale = options.logScale ?? true;
+    // Dimension 3 is log10(count), dimension 2 the raw count.
+    const dimension = logScale ? 3 : 2;
+    const min = logScale ? 0 : 1;
+    // Clamp to the min so a high colorIntensity can't push the max below it,
+    // which would produce an invalid/reversed range (e.g. min: 1, max: 0.5).
+    const max = Math.max((logScale ? logMaxCount : maxCount) / colorIntensity, min);
+    return { dimension, min, max };
 }

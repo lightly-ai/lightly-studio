@@ -45,7 +45,7 @@ class McapGroupDataset(GroupDataset):
                 f"Component '{name}' is not in the dataset. Known components: {known_names}."
             )
         return McapComponent(
-            session=self.session,
+            group_collection_id=self.collection_id,
             collection_id=components[name].collection_id,
             name=name,
         )

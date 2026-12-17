@@ -193,7 +193,7 @@ def test_quickstart__runs_real_evaluation_pipeline(
     assert len(dataset.query().to_list()) == 3
 
     evaluation_runs = evaluation_run_resolver.get_all_by_dataset_id(
-        session=dataset.session, dataset_id=dataset.dataset_id
+        session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
     )
     assert len(evaluation_runs) == 1
     assert evaluation_runs[0].name == "od_evaluation"
@@ -227,12 +227,12 @@ def test_quickstart__second_run_without_force_download_does_not_duplicate_or_cra
     assert len(dataset.query().to_list()) == 3
 
     evaluation_runs = evaluation_run_resolver.get_all_by_dataset_id(
-        session=dataset.session, dataset_id=dataset.dataset_id
+        session=db_manager.persistent_session(), dataset_id=dataset.dataset_id
     )
     assert len(evaluation_runs) == 1
 
     ground_truth = annotation_resolver.get_all_by_collection_name(
-        session=dataset.session,
+        session=db_manager.persistent_session(),
         collection_name="ground_truth",
         parent_collection_id=dataset.collection_id,
     )
