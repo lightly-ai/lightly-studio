@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FrameView, VideoView } from '$lib/api/lightly_studio_local';
 import type { ComponentProps } from 'svelte';
@@ -55,6 +55,16 @@ describe('Video', () => {
     it('uses the src prop as the source', () => {
         const videoEl = renderVideo({ src: '/videos/media/video-1/preview' });
         expect(videoEl).toHaveAttribute('src', '/videos/media/video-1/preview');
+    });
+
+    it('shows the error and calls onerror when the source fails', async () => {
+        const onerror = vi.fn();
+        const videoEl = renderVideo({ onerror });
+
+        await fireEvent.error(videoEl);
+
+        expect(onerror).toHaveBeenCalledOnce();
+        expect(screen.getByRole('status')).toHaveTextContent('Failed to load video source.');
     });
 
     it('shows the first frame before playback without a frame loop', () => {
