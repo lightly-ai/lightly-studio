@@ -122,18 +122,20 @@ class TestHttpIngestionTransport:
 
         assert count_sample_embeddings(session=db_session, sample_id=sample_id) == 1
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_embed_annotations(
         self, transport: HttpIngestionTransport, db_session: Session, tmp_path: Path
     ) -> None:
+        image_size = 100
         image_path = tmp_path / "image1.png"
-        Image.new("RGB", (100, 100)).save(image_path)
+        Image.new("RGB", (image_size, image_size)).save(image_path)
         collection_id = create_collection(session=db_session).collection_id
         image = create_image(
             session=db_session,
             collection_id=collection_id,
             file_path_abs=str(image_path),
-            width=100,
-            height=100,
+            width=image_size,
+            height=image_size,
         )
         label = create_annotation_label(session=db_session, root_collection_id=collection_id)
         annotation = create_annotation(
