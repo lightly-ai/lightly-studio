@@ -395,7 +395,9 @@ Left out on purpose:
 - **The undo or redo of a move** queues its create, waits for it, then queues its delete, as the
   undo helpers do today. If the user leaves the sample in between, the closed store refuses the
   delete: both annotations stay, an overlap. A stroke on the annotation that the undo or redo
-  removes, made while it waits, is removed with it, as the undo asked.
+  removes, made while it waits, is removed with it, as the undo asked. If the delete fails, the
+  overlap also stays when an edit made meanwhile cleared redo: an edit made while a redo runs
+  clears redo, also the redo's own entry when it fails.
 - **A move right after returning to a sample** can copy a mask older than the last visit's saves,
   until the new store's first load. The window is one reload, shorter than opening the move menu.
 - **The undo entry of a card delete or move** appears when its requests succeed, as today. A

@@ -145,8 +145,10 @@ export function createMaskEditStore({
         cache,
         isQueueEmpty: () => queue.isEmpty(),
         dropEdits: () => {
-            edits.set(new Map());
+            // Before `edits.set`: the clear notifies no one, so the subscribers of `edits` would
+            // read a stale mark.
             unsentCardDeletes.clear();
+            edits.set(new Map());
         }
     });
 

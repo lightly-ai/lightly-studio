@@ -333,6 +333,24 @@ describe('createMaskEditStore card requests', () => {
         expect(get(store.edits).size).toBe(0);
     });
 
+    it('shows the subscribers of the edits the mask of an annotation whose unsent card delete a failure dropped', async () => {
+        const { store, api, cache, brush } = createTestStore([
+            segmentation('a', '1000'),
+            segmentation('b', '0001')
+        ]);
+        store.stroke(brush('a', '0100'));
+        const [deletion] = store.queueRequests([cardDelete(api, 'b')]);
+        await api.fail(new Error('server error'));
+        await expect(deletion).rejects.toThrow('server error');
+        const masksOfB: (Uint8Array | null)[] = [];
+        const unsubscribe = store.edits.subscribe(() => masksOfB.push(store.currentMask('b')));
+
+        cache.emitLoaded();
+        unsubscribe();
+
+        expect(masksOfB.at(-1)).toEqual(maskFromBits('0001'));
+    });
+
     it('rejects card requests at once after destroy', async () => {
         const { store } = createTestStore([segmentation('a', '1000')]);
         const send = vi.fn(() => Promise.resolve());
