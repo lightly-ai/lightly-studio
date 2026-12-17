@@ -16,6 +16,8 @@ class FakeGcsServer(ThreadingHTTPServer):
         super().__init__(("localhost", 0), _DownloadHandler)
         self.content = content
         self.generation = "1"
+        self.is_generation_checked = True
+        """If `False`, the server ignores the requested generation, as some S3 stores do."""
         self.byte_ranges: list[str] = []
         """The `Range` header of each request, in order."""
         self.dropped_after: int | None = None
@@ -40,7 +42,8 @@ class _DownloadHandler(BaseHTTPRequestHandler):
             return
         self.server.byte_ranges.append(self.headers["Range"])
         generations = parse_qs(urlsplit(self.path).query).get("generation", [])
-        if generations not in ([], [self.server.generation]):
+        is_other_generation = generations not in ([], [self.server.generation])
+        if self.server.is_generation_checked and is_other_generation:
             self._send(status=404, headers={}, body=b"")
             return
         file_size = len(self.server.content)

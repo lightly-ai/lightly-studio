@@ -8,12 +8,42 @@ import re
 
 import fsspec
 from fastapi.responses import StreamingResponse
+from starlette.types import Receive, Scope, Send
 
 from lightly_studio.dataset import bucket_stream, remote_storage
 
 logger = logging.getLogger(__name__)
 
 _SINGLE_RANGE_PATTERN = re.compile(r"bytes=(\d*)-(\d*)", flags=re.ASCII)
+
+
+class _BucketStreamResponse(StreamingResponse):
+    """Sends a download, and closes it also if the body is never sent.
+
+    The body generator closes the download only if it starts. Starlette does not start it if
+    the client leaves before it receives the headers.
+    """
+
+    def __init__(
+        self,
+        stream: bucket_stream.BucketStream,
+        status_code: int,
+        media_type: str,
+        headers: dict[str, str],
+    ) -> None:
+        super().__init__(
+            bucket_stream.read_stream(stream=stream),
+            status_code=status_code,
+            media_type=media_type,
+            headers=headers,
+        )
+        self._stream = stream
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope=scope, receive=receive, send=send)
+        finally:
+            bucket_stream.close_stream(stream=self._stream)
 
 
 async def create_response(
@@ -56,8 +86,8 @@ async def create_response(
     }
     if not is_full_file:
         headers["Content-Range"] = f"bytes {stream.start}-{stream.end}/{stream.file_size}"
-    return StreamingResponse(
-        bucket_stream.read_stream(stream=stream),
+    return _BucketStreamResponse(
+        stream=stream,
         status_code=200 if is_full_file else 206,
         media_type=media_type,
         headers=headers,

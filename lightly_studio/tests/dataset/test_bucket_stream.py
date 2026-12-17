@@ -8,6 +8,7 @@ from collections.abc import Generator
 import fsspec
 import pytest
 from fsspec.implementations.memory import MemoryFileSystem
+from pytest_mock import MockerFixture
 
 from lightly_studio.dataset import bucket_stream
 from tests.helpers_gcs_server import FakeGcsServer
@@ -74,6 +75,40 @@ def test_open_stream__range_after_end(
     assert gcs_server.byte_ranges == ["bytes=32-40"]
 
 
+def test_open_s3_stream__no_content_range(mocker: MockerFixture) -> None:
+    body = mocker.MagicMock()
+    fs = mocker.MagicMock(req_kw={})
+    fs.split_path.return_value = ("bucket", "video.mp4", None)
+    # An S3-compatible store that ignores the Range header.
+    fs._call_s3 = mocker.AsyncMock(return_value={"Body": body, "ETag": '"1"'})
+
+    with pytest.raises(KeyError):
+        asyncio.run(
+            bucket_stream._open_s3_stream(
+                fs=fs, fs_path=FS_PATH, byte_range="bytes=0-", version=None
+            )
+        )
+
+    body.close.assert_called_once()
+
+
+def test_open_gcs_stream__no_generation(mocker: MockerFixture) -> None:
+    response = mocker.MagicMock(ok=True, headers={"Content-Range": "bytes 0-31/32"})
+    session = mocker.MagicMock()
+    session.get = mocker.AsyncMock(return_value=response)
+    fs = mocker.MagicMock()
+    fs._set_session = mocker.AsyncMock(return_value=session)
+
+    with pytest.raises(KeyError):
+        asyncio.run(
+            bucket_stream._open_gcs_stream(
+                fs=fs, fs_path=FS_PATH, byte_range="bytes=0-", version=None
+            )
+        )
+
+    response.close.assert_called_once()
+
+
 def test_read_stream__resumes_after_lost_connection(
     gcs_server: FakeGcsServer, gcs_fs: fsspec.AbstractFileSystem
 ) -> None:
@@ -92,9 +127,14 @@ def test_read_stream__resumes_after_lost_connection(
     assert gcs_server.byte_ranges == ["bytes=4-27", "bytes=14-27"]
 
 
+@pytest.mark.parametrize("is_generation_checked", [True, False])
 def test_read_stream__file_replaced_before_resume(
-    gcs_server: FakeGcsServer, gcs_fs: fsspec.AbstractFileSystem, caplog: pytest.LogCaptureFixture
+    gcs_server: FakeGcsServer,
+    gcs_fs: fsspec.AbstractFileSystem,
+    caplog: pytest.LogCaptureFixture,
+    is_generation_checked: bool,
 ) -> None:
+    gcs_server.is_generation_checked = is_generation_checked
     gcs_server.dropped_after = 10
 
     async def read_stream() -> None:

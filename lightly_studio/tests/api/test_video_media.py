@@ -21,6 +21,8 @@ from fsspec.implementations.memory import MemoryFile, MemoryFileSystem
 from moto.server import ThreadedMotoServer
 from pytest_mock import MockerFixture
 from sqlmodel import Session
+from starlette.requests import ClientDisconnect
+from starlette.types import Message, Scope
 
 from lightly_studio.analytics import tracking
 from lightly_studio.api.routes import video_media
@@ -450,17 +452,19 @@ def test_serve_video_by_sample_id__s3_missing_file(
     assert response.json() == {"error": "File not found: s3://test-videos/missing.mp4"}
 
 
+@pytest.mark.parametrize("path", [S3_URI, f"s3a://{S3_BUCKET}/{S3_KEY}"])
 def test_serve_video_by_sample_id__paused_s3_videos(
     media_test_client: TestClient,  # noqa: ARG001
     db_session: Session,
     s3_client: Any,
+    path: str,
 ) -> None:
     # Larger than the read buffer of the S3 client, so a paused video keeps its connection.
     content = bytes(1024 * 1024)
     # One more than the number of connections that botocore allows by default.
     paused_video_count = 11
     s3_client.put_object(Bucket=S3_BUCKET, Key=S3_KEY, Body=content)
-    sample_id = _create_video(session=db_session, path=S3_URI)
+    sample_id = _create_video(session=db_session, path=path)
 
     async def start_video() -> AsyncGenerator[bytes, None]:
         response = await video_media.serve_video_by_sample_id(
@@ -482,6 +486,34 @@ def test_serve_video_by_sample_id__paused_s3_videos(
         return len(videos)
 
     assert asyncio.run(start_and_pause_videos()) == 11
+
+
+def test_serve_video_by_sample_id__client_leaves_before_body(
+    media_test_client: TestClient,  # noqa: ARG001
+    db_session: Session,
+    gcs_server: FakeGcsServer,
+) -> None:
+    # Larger than the socket buffers, so the download is not complete when the client leaves.
+    gcs_server.content = bytes(32 * 1024 * 1024)
+    sample_id = _create_video(session=db_session, path="gs://bucket/video.mp4")
+
+    async def receive() -> Message:
+        return {"type": "http.disconnect"}
+
+    async def send(_message: Message) -> None:
+        raise OSError("The client left.")
+
+    async def serve_without_body() -> None:
+        response = await video_media.serve_video_by_sample_id(
+            sample_id=sample_id, range_header=None
+        )
+        scope: Scope = {"type": "http", "asgi": {"spec_version": "2.4"}}
+        with pytest.raises(ClientDisconnect):
+            await response(scope=scope, receive=receive, send=send)
+
+    asyncio.run(serve_without_body())
+
+    assert gcs_server.client_left.wait(timeout=10)
 
 
 def test_serve_video_by_sample_id__http_range(

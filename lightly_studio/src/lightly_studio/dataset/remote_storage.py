@@ -9,6 +9,7 @@ import fsspec
 from lightly_studio.dataset import env
 
 _LOCAL_PROTOCOLS = frozenset(("file", "local"))
+_S3_PROTOCOLS = frozenset(("s3", "s3a"))
 # A paused video keeps its connection. GCS file systems have the same limit, from aiohttp.
 _STREAM_POOL_SIZE = 100
 
@@ -37,7 +38,7 @@ def configure_stream_connections(path: str) -> None:
 
 def _raise_s3_pool_size(paths: Iterable[str], min_pool_size: int) -> None:
     """Set the pool size of new S3 clients to at least the given size if any path is in S3."""
-    if not any(fsspec.utils.get_protocol(path) == "s3" for path in paths):
+    if not any(fsspec.utils.get_protocol(path) in _S3_PROTOCOLS for path in paths):
         return
     protocol_config = fsspec.config.conf.setdefault("s3", {})
     config_kwargs = dict(protocol_config.get("config_kwargs") or {})

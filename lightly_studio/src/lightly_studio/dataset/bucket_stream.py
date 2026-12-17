@@ -69,7 +69,7 @@ async def open_stream(
     """
     open_response = _open_s3_stream if _is_s3(fs=fs) else _open_gcs_stream
     try:
-        return await _run_in_fs_loop(
+        stream = await _run_in_fs_loop(
             fs=fs,
             coroutine=open_response(fs=fs, fs_path=fs_path, byte_range=byte_range, version=version),
         )
@@ -78,6 +78,12 @@ async def open_stream(
     # s3fs and gcsfs have many error types with no common base class.
     except Exception as exc:
         raise OSError(str(exc)) from exc
+    # Some S3-compatible stores ignore If-Match and send the current version.
+    is_other_version = version is not None and stream.version != version
+    if is_other_version:
+        close_stream(stream=stream)
+        raise OSError("The file changed since the download started.")
+    return stream
 
 
 async def read_stream(stream: BucketStream) -> AsyncGenerator[bytes, None]:
@@ -100,7 +106,7 @@ async def read_stream(stream: BucketStream) -> AsyncGenerator[bytes, None]:
                 if not has_progress:
                     raise
                 logger.info("Resuming %s at byte %d: %s", stream.fs_path, position, exc)
-                _close(stream=stream)
+                close_stream(stream=stream)
                 stream = await open_stream(
                     fs=stream.fs,
                     fs_path=stream.fs_path,
@@ -115,7 +121,12 @@ async def read_stream(stream: BucketStream) -> AsyncGenerator[bytes, None]:
         logger.warning("Error reading file %s at byte %d: %s", stream.fs_path, position, exc)
         raise OSError("A read from the storage failed.") from None
     finally:
-        _close(stream=stream)
+        close_stream(stream=stream)
+
+
+def close_stream(stream: BucketStream) -> None:
+    """Stop a download. It is safe to close a download more than once."""
+    stream.fs.loop.call_soon_threadsafe(stream.close)
 
 
 async def _read_chunk(stream: BucketStream) -> bytes:
@@ -123,10 +134,6 @@ async def _read_chunk(stream: BucketStream) -> bytes:
     if not chunk:
         raise OSError("The download ended early.")
     return chunk
-
-
-def _close(stream: BucketStream) -> None:
-    stream.fs.loop.call_soon_threadsafe(stream.close)
 
 
 async def _open_s3_stream(
@@ -143,14 +150,19 @@ async def _open_s3_stream(
         **fs.req_kw,
     )
     body = response["Body"]
-    start, end, file_size = _parse_content_range(content_range=response["ContentRange"])
+    try:
+        start, end, file_size = _parse_content_range(content_range=response["ContentRange"])
+        stream_version = response["ETag"]
+    except BaseException:
+        body.close()
+        raise
     return BucketStream(
         fs=fs,
         fs_path=fs_path,
         start=start,
         end=end,
         file_size=file_size,
-        version=response["ETag"],
+        version=stream_version,
         read=body.read,
         close=body.close,
     )
@@ -178,6 +190,7 @@ async def _open_gcs_stream(
         start, end, file_size = _parse_content_range(
             content_range=response.headers["Content-Range"]
         )
+        stream_version = response.headers["X-Goog-Generation"]
     except BaseException:
         response.close()
         raise
@@ -187,7 +200,7 @@ async def _open_gcs_stream(
         start=start,
         end=end,
         file_size=file_size,
-        version=response.headers["X-Goog-Generation"],
+        version=stream_version,
         read=response.content.read,
         close=response.close,
     )
