@@ -217,7 +217,7 @@ function respondStep(state: RunState): string | null {
 function failStep(state: RunState): string | null {
     if (!state.server.hasOpenCall()) return null;
     const commits = state.random() < COMMIT_ON_FAILURE_PROBABILITY;
-    const result = state.server.failOldest(commits);
+    const result = commits ? state.server.failOldestAfterCommit() : state.server.failOldest();
     noteCallResult(state, result);
     return `server: fail store ${result.storeIndex}${commits ? ' after the commit' : ''}`;
 }
@@ -229,8 +229,10 @@ function startExternalLoadStep(state: RunState): string {
 
 function completeLoadStep(state: RunState): string | null {
     if (!state.loadingCache.cache.isLoading()) return null;
+    // The server read the load's data at some time while it was in flight.
     const readsAtEnd = state.random() < READ_AT_END_PROBABILITY;
-    state.loadingCache.completeLoad(readsAtEnd);
+    if (readsAtEnd) state.loadingCache.completeLoadWithNewestData();
+    else state.loadingCache.completeLoadWithStartData();
     return `cache: load lands ${readsAtEnd ? 'with the newest data' : 'with an older list'}`;
 }
 
