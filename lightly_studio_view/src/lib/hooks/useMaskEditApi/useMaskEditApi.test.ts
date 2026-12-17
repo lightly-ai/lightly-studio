@@ -285,17 +285,24 @@ describe('useMaskEditApi', () => {
         const api = useMaskEditApi()({ collectionId: 'col-2', datasetId: 'dataset-2' });
 
         await api.create({ ...newOrigin, labelName: 'dog' }, mask, {});
+        await api.create({ kind: 'existing', annotation: existingAnnotation }, mask, {});
         await api.update('a1', mask, {});
         await api.remove('a1', 'segmentation_mask', {});
 
         expect(mocks.readAnnotationLabels).toHaveBeenCalledWith(
             expect.objectContaining({ path: { collection_id: 'col-2' } })
         );
+        expect(mocks.readAnnotationCollections).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ path: { collection_id: 'col-2' } })
+        );
         expect(mocks.createLabel).toHaveBeenCalledWith(
             { dataset_id: 'dataset-2', annotation_label_name: 'dog' },
             'col-2'
         );
-        expect(mocks.createAnnotation.mock.calls[0][1]).toEqual({ collectionId: 'col-2' });
+        expect(mocks.createAnnotation.mock.calls.map(([, options]) => options)).toEqual([
+            { collectionId: 'col-2' },
+            { collectionId: 'col-2' }
+        ]);
         expect(mocks.updateAnnotations.mock.calls[0][1]).toBe('col-2');
         expect(mocks.deleteAnnotation.mock.calls[0][2]).toBe('col-2');
     });
