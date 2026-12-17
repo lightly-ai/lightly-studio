@@ -4,7 +4,7 @@ import {
 } from '$lib/components/SampleAnnotation/utils';
 import type { EditableAnnotation } from './createCachedMasks';
 import { orderMaskChanges } from './orderMaskChanges';
-import type { AnnotationOrigin, MaskEdit, PixelMask } from './types';
+import type { AnnotationOrigin, PixelMask, StrokeEdit } from './types';
 
 /** The annotation that a stroke paints. `newOrigin` is set when the stroke creates it. */
 export interface StrokeTarget {
@@ -27,7 +27,7 @@ export function toOrderedEdits({
     after,
     editable,
     target
-}: ToOrderedEditsParams): [string, MaskEdit][] {
+}: ToOrderedEditsParams): [string, StrokeEdit][] {
     const changes = [...after].map(([id, mask]) => ({
         id,
         before: editable.get(id)?.mask ?? null,
@@ -43,7 +43,7 @@ function toEdit(
     size: { width: number; height: number },
     mask: PixelMask | null,
     origin: AnnotationOrigin
-): MaskEdit {
+): StrokeEdit {
     if (mask === null) return { kind: 'deleted', origin };
     const encoded = {
         rle: encodeBinaryMaskToRLE(mask),

@@ -1,4 +1,4 @@
-import type { AnnotationOrigin, EncodedMask, MaskEdit } from './types';
+import type { AnnotationOrigin, EncodedMask, StrokeEdit } from './types';
 
 /** One annotation that a stroke changed. A null mask means absent: not created yet, or deleted. */
 export interface StrokeChange {
@@ -25,7 +25,7 @@ export type StrokeDescription = 'Create annotation' | 'Delete annotation' | 'Edi
  * encoded mask of each annotation that had one before the stroke.
  */
 export function toStrokeChanges(
-    orderedEdits: [string, MaskEdit][],
+    orderedEdits: [string, StrokeEdit][],
     masksBefore: ReadonlyMap<string, { encoded: EncodedMask }>
 ): StrokeChange[] {
     return orderedEdits.map(([id, edit]) => ({

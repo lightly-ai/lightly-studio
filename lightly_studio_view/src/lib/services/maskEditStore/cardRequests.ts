@@ -1,5 +1,4 @@
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { AnnotationOrigin, MaskEdit, MaskEdits } from './types';
+import type { MaskEdit } from './types';
 
 export interface CardRequest<T> {
     send: () => Promise<T>;
@@ -14,30 +13,11 @@ export type CardRequests<T extends unknown[]> = { [K in keyof T]: CardRequest<T[
 export type CardResults<T extends unknown[]> = { [K in keyof T]: Promise<T[K]> };
 
 /**
- * The deleted mark of each annotation that the requests delete. An annotation that neither the
- * edits nor the cache has gets no mark: no stroke can trim it and the screen doesn't show its mask.
+ * The deleted mark of each annotation that the requests delete. The mark needs no origin: the
+ * store may not know the annotation yet, for example one that a card undo re-created.
  */
-export function toCardDeleteEdits(
-    requests: CardRequest<unknown>[],
-    edits: MaskEdits,
-    annotations: AnnotationView[]
-): [string, MaskEdit][] {
-    const deleteEdits: [string, MaskEdit][] = [];
-    for (const { deletes } of requests) {
-        if (deletes === undefined) continue;
-        const origin = knownOrigin(deletes, edits, annotations);
-        if (origin !== null) deleteEdits.push([deletes, { kind: 'deleted', origin }]);
-    }
-    return deleteEdits;
-}
-
-function knownOrigin(
-    annotationId: string,
-    edits: MaskEdits,
-    annotations: AnnotationView[]
-): AnnotationOrigin | null {
-    const edit = edits.get(annotationId);
-    if (edit !== undefined) return edit.origin;
-    const annotation = annotations.find((candidate) => candidate.sample_id === annotationId);
-    return annotation === undefined ? null : { kind: 'existing', annotation };
+export function toCardDeleteEdits(requests: CardRequest<unknown>[]): [string, MaskEdit][] {
+    return requests.flatMap(({ deletes }) =>
+        deletes === undefined ? [] : [[deletes, { kind: 'deleted', origin: null }]]
+    );
 }

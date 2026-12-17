@@ -31,7 +31,8 @@ import type {
     MaskEdits,
     MaskStroke,
     NewAnnotation,
-    PixelMask
+    PixelMask,
+    StrokeEdit
 } from './types';
 
 /** Opaque; from `beginStroke`. */
@@ -265,7 +266,7 @@ export function createMaskEditStore({
 
     /** Queues one request for each edit, in the given order. A new target gets a create. */
     function queueStrokeEdits(
-        orderedEdits: [string, MaskEdit][],
+        orderedEdits: [string, StrokeEdit][],
         target: StrokeTarget,
         entryId: string
     ): void {
@@ -327,9 +328,11 @@ export function createMaskEditStore({
             const refusal = () => Promise.reject(new Error(CARD_REFUSED_MESSAGE));
             return cardRequests.map(refusal) as CardResults<T>;
         }
+        // Nothing queued means no `onEmpty`, which would keep the edits for good.
+        if (cardRequests.length === 0) return [] as unknown as CardResults<T>;
         const called = cardRequests.map(({ send }) => toCalledRequest({ kind: 'card', send }));
         queueEdits(
-            toCardDeleteEdits(cardRequests, get(edits), cache.annotations()),
+            toCardDeleteEdits(cardRequests),
             called.map(({ request }) => request)
         );
         return called.map(({ done }) => done) as CardResults<T>;
