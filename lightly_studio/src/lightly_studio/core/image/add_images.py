@@ -296,8 +296,8 @@ def load_into_dataset_from_labelformat(  # noqa: PLR0913
 def load_into_dataset_from_coco_captions(
     ingestion: IngestionTransport,
     root_collection_id: UUID,
-    annotations_json: Path,
-    images_path: Path,
+    annotations_json: PathLike,
+    images_path: PathLike,
     limit: int | None = None,
 ) -> list[UUID]:
     """Load samples and captions from a COCO captions file into the dataset.
@@ -331,6 +331,7 @@ def load_into_dataset_from_coco_captions(
         annotations=coco_payload.get("annotations", [])
     )
 
+    images_root_abs = path_utils.normalize_path_root(images_path)
     images_to_add: list[ImageCreate] = []
     path_to_captions: dict[str, list[str]] = {}
     for image_info in images:
@@ -341,7 +342,7 @@ def load_into_dataset_from_coco_captions(
         height = image_info["height"] if isinstance(image_info["height"], int) else 0
         image = ImageCreate(
             file_name=str(image_info["file_name"]),
-            file_path_abs=str(images_path / str(image_info["file_name"])),
+            file_path_abs=posixpath.join(images_root_abs, str(image_info["file_name"])),
             width=width,
             height=height,
         )

@@ -98,6 +98,22 @@ class TestDataset:
         assert cat_details.height == pytest.approx(20.0)  # 80 - 60 = 20
         assert cat_annotation.confidence == (pytest.approx(0.8) if with_confidence else None)
 
+    def test_from_labelformat__cloud_images_path(
+        self,
+        patch_collection: None,  # noqa: ARG002
+        assume_referenced_files_exist: None,  # noqa: ARG002
+    ) -> None:
+        dataset = ImageDataset.create(name="test_dataset")
+        dataset.add_samples_from_labelformat(
+            input_labels=_get_input(filename="image.jpg"),
+            images_path="memory://bucket/images",
+            embed=False,
+            embed_annotations=False,
+        )
+
+        samples = dataset.query().to_list()
+        assert [sample.file_path_abs for sample in samples] == ["memory://bucket/images/image.jpg"]
+
     def test_from_labelformat__duplication(
         self,
         patch_collection: None,  # noqa: ARG002

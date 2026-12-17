@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import json
+import uuid
 from pathlib import Path
 
+import fsspec
 import pytest
 from PIL import Image
 from sqlmodel import Session
 
 from lightly_studio import ImageDataset
+from lightly_studio.type_definitions import PathLike
 from tests.helpers_resolvers import count_sample_embeddings
 
 
@@ -165,6 +168,26 @@ class TestDataset:
             for sample in samples
         )
 
+    def test_add_samples_from_coco_caption__cloud_paths(
+        self,
+        patch_collection: None,  # noqa: ARG002
+    ) -> None:
+        root = f"memory://coco_caption_{uuid.uuid4().hex}"
+        _get_captions_input(annotations_path=f"{root}/annotations.json")
+        for file_name in ["image1.jpg", "image2.jpg"]:
+            with fsspec.open(f"{root}/images/{file_name}", "wb") as file:
+                Image.new("RGB", (10, 10)).save(file, format="JPEG")
+
+        dataset = ImageDataset.create(name="test_dataset")
+        dataset.add_samples_from_coco_caption(
+            annotations_json=f"{root}/annotations.json",
+            images_path=f"{root}/images",
+            embed=False,
+        )
+
+        file_paths = sorted(sample.file_path_abs for sample in dataset)
+        assert file_paths == [f"{root}/images/image1.jpg", f"{root}/images/image2.jpg"]
+
 
 def _create_sample_images(image_paths: list[Path]) -> None:
     for image_path in image_paths:
@@ -184,7 +207,7 @@ def _create_valid_samples(path: Path) -> Path:
     return images_path
 
 
-def _get_captions_input(annotations_path: Path) -> None:
+def _get_captions_input(annotations_path: PathLike) -> None:
     """Creates a coco caption json and saves it for testing.
 
     Args:
@@ -213,4 +236,5 @@ def _get_captions_input(annotations_path: Path) -> None:
             },
         ],
     }
-    annotations_path.write_text(json.dumps(coco_caption_dict))
+    with fsspec.open(str(annotations_path), "w") as file:
+        file.write(json.dumps(coco_caption_dict))
