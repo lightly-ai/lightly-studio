@@ -101,8 +101,8 @@ async def serve_video_preview_by_sample_id(sample_id: UUID) -> Response:
 
     The first request for a video makes the clip and keeps it in the preview cache
     directory. Later requests read the clip from there. If there is no clip, for example
-    because the codec is not supported or too many clips are pending, the response
-    redirects to the original video.
+    because the codec is not supported, too many clips are pending, or the clip takes too
+    long, the response redirects to the original video.
 
     Args:
         sample_id: The ID of the video sample.

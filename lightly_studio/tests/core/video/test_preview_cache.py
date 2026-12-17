@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import functools
 import threading
 import uuid
 from pathlib import Path
@@ -15,6 +16,7 @@ from lightly_studio.dataset import env
 VIDEO_PATH = "video.mp4"
 # A broken cache then fails the test. Without a timeout, the test does not stop.
 WORKER_TIMEOUT_SECONDS = 5
+SHORT_WAIT_SECONDS = 0.01
 
 
 @pytest.fixture(autouse=True)
@@ -29,11 +31,11 @@ def test_get_or_create_preview__requests_share_one_job(
 ) -> None:
     release_worker = threading.Event()
 
-    def generate_preview(video_path: str, output_path: Path) -> None:
-        release_worker.wait(timeout=WORKER_TIMEOUT_SECONDS)
-        _write_clip(video_path=video_path, output_path=output_path)
-
-    mock_generate = mocker.patch.object(preview, "generate_preview", side_effect=generate_preview)
+    mock_generate = mocker.patch.object(
+        preview,
+        "generate_preview",
+        side_effect=functools.partial(_write_clip_when_released, release_worker=release_worker),
+    )
     sample_id = uuid.uuid4()
 
     async def request_three_times() -> list[Path | None]:
@@ -56,11 +58,11 @@ def test_get_or_create_preview__too_many_pending_jobs(mocker: MockerFixture) -> 
     mocker.patch.object(preview_cache, "MAX_PENDING_JOBS", 1)
     release_worker = threading.Event()
 
-    def generate_preview(video_path: str, output_path: Path) -> None:
-        release_worker.wait(timeout=WORKER_TIMEOUT_SECONDS)
-        _write_clip(video_path=video_path, output_path=output_path)
-
-    mocker.patch.object(preview, "generate_preview", side_effect=generate_preview)
+    mocker.patch.object(
+        preview,
+        "generate_preview",
+        side_effect=functools.partial(_write_clip_when_released, release_worker=release_worker),
+    )
     rejected_sample_id = uuid.uuid4()
 
     async def request_during_and_after_other_job() -> tuple[Path | None, Path | None]:
@@ -77,6 +79,57 @@ def test_get_or_create_preview__too_many_pending_jobs(mocker: MockerFixture) -> 
 
     assert path_during_job is None
     assert path_after_job is not None
+
+
+def test_get_or_create_preview__wait_ends_before_job(mocker: MockerFixture) -> None:
+    mocker.patch.object(preview_cache, "MAX_WAIT_SECONDS", SHORT_WAIT_SECONDS)
+    release_worker = threading.Event()
+
+    mock_generate = mocker.patch.object(
+        preview,
+        "generate_preview",
+        side_effect=functools.partial(_write_clip_when_released, release_worker=release_worker),
+    )
+    sample_id = uuid.uuid4()
+
+    async def request_during_and_after_job() -> tuple[Path | None, Path | None]:
+        path_during_job = await _start_request(sample_id=sample_id)
+        release_worker.set()
+        mocker.patch.object(preview_cache, "MAX_WAIT_SECONDS", WORKER_TIMEOUT_SECONDS)
+        return path_during_job, await _start_request(sample_id=sample_id)
+
+    path_during_job, path_after_job = asyncio.run(request_during_and_after_job())
+
+    assert path_during_job is None
+    assert path_after_job is not None
+    assert path_after_job.exists()
+    assert mock_generate.call_count == 1
+
+
+def test_get_or_create_preview__job_fails_after_wait_ends(mocker: MockerFixture) -> None:
+    mocker.patch.object(preview_cache, "MAX_WAIT_SECONDS", SHORT_WAIT_SECONDS)
+    mocker.patch.object(preview_cache, "RETRY_DELAY_SECONDS", 60)
+    release_worker = threading.Event()
+
+    def generate_preview(video_path: str, output_path: Path) -> None:
+        release_worker.wait(timeout=WORKER_TIMEOUT_SECONDS)
+        raise OSError(f"Storage is not available: cannot write {output_path} from {video_path}")
+
+    mock_generate = mocker.patch.object(preview, "generate_preview", side_effect=generate_preview)
+    sample_id = uuid.uuid4()
+
+    async def request_three_times() -> list[Path | None]:
+        path_during_job = await _start_request(sample_id=sample_id)
+        release_worker.set()
+        mocker.patch.object(preview_cache, "MAX_WAIT_SECONDS", WORKER_TIMEOUT_SECONDS)
+        path_of_failed_job = await _start_request(sample_id=sample_id)
+        return [path_during_job, path_of_failed_job, await _start_request(sample_id=sample_id)]
+
+    preview_paths = asyncio.run(request_three_times())
+
+    assert preview_paths == [None, None, None]
+    # The third request is in the retry delay, so it does not start a new job.
+    assert mock_generate.call_count == 1
 
 
 @pytest.mark.parametrize(
@@ -113,3 +166,10 @@ def _start_request(sample_id: UUID) -> asyncio.Task[Path | None]:
 def _write_clip(video_path: str, output_path: Path) -> None:
     assert video_path == VIDEO_PATH
     output_path.write_bytes(b"clip")
+
+
+def _write_clip_when_released(
+    release_worker: threading.Event, video_path: str, output_path: Path
+) -> None:
+    release_worker.wait(timeout=WORKER_TIMEOUT_SECONDS)
+    _write_clip(video_path=video_path, output_path=output_path)
