@@ -13,6 +13,7 @@ import {
     previewSampling,
     trackEvent,
     setAllSelectedSampleIds,
+    selectedSampleIdsByCollection,
     publishCount,
     createTagWithSamples,
     tagListLoading,
@@ -44,7 +45,7 @@ it('previews and saves the kept images together with the requested additional im
     await fireEvent.input(count, { target: { value: '4' } });
     expect(preview()).toBeDisabled();
     expect(count).toHaveAttribute('aria-invalid', 'true');
-    expect(count).toHaveAccessibleDescription(/Enter 3 or fewer additional images/);
+    expect(count).toHaveAccessibleDescription(/3 available.*Enter 3 or fewer additional images/);
     await fireEvent.input(count, { target: { value: '1' } });
     expect(count).not.toHaveAttribute('aria-invalid', 'true');
     await nameTag('Keepers');
@@ -68,6 +69,8 @@ it('previews and saves the kept images together with the requested additional im
     previewSampling.mockResolvedValue({ data: ['keep-a', 'keep-b', 'new'] });
     await fireEvent.click(preview());
     await screen.findByText('3 images in total');
+    selectedSampleIdsByCollection.set({});
+    await screen.findByText('Save will use the original preview (3 images in total).');
     expect(previewSampling.mock.lastCall![0].body).toEqual(body);
     for (const event of ['sampling_submitted', 'sampling_triggered', 'sampling_preview_created']) {
         expect(trackEvent).toHaveBeenCalledWith(
@@ -97,10 +100,13 @@ it('blocks extension while checking the tag, on error, and when a kept image is 
     await extend();
     await nameTag('Extended');
     await screen.findByText('Checking selected samples…');
+    const count = screen.getByRole('spinbutton', { name: 'Additional images' });
+    expect(count).toHaveAccessibleDescription('Loading…');
     expect(preview()).toBeDisabled();
     expect(saveButton()).toBeDisabled();
     pending.reject(new Error('offline'));
     const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(count).not.toHaveAccessibleDescription('Loading…');
     countSamplingPreselection.mockResolvedValue({
         data: { available: 2, outside_filter: 1, retained: 2 }
     });

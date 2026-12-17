@@ -35,7 +35,7 @@
     export function isSaveLocked() {
         return submitting;
     }
-    const disablePreview = $derived(preview.disabled || isSaveLocked());
+    const saveHint = snapshot ? 'Save the preview as a new tag.' : 'Sample the current view.';
     const tagName = $derived(name.trim());
     const submitted = $derived(save.variables?.name === tagName || (save.isSuccess && !tagName));
     const savedCount = $derived(save.data?.n_samples_selected ?? 0);
@@ -89,9 +89,11 @@
         <Input bind:value={name} disabled={isSaveLocked()} placeholder="New tag name" />
     </label>
     <div class="grid grid-cols-2 gap-2">
-        <Button variant="outline" disabled={disablePreview} onclick={preview.run}>
+        <Button variant="outline" disabled={preview.disabled || submitting} onclick={preview.run}>
             {preview.busy ? 'Previewing…' : 'Preview'}
         </Button>
-        <Button type="submit" disabled={!canSave}>{submitting ? 'Saving…' : 'Save tag'}</Button>
+        <Button type="submit" title={saveHint} disabled={!canSave}>
+            {submitting ? 'Saving…' : 'Save tag'}
+        </Button>
     </div>
 </form>

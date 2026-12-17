@@ -173,6 +173,7 @@
         />
         <SamplingCountField
             {sampleType}
+            checkingTag={inputs.extension.availability.status === 'loading'}
             additional={inputs.extension.value !== undefined && !inputs.isMaximum
                 ? (inputs.extension.remaining ?? null)
                 : undefined}

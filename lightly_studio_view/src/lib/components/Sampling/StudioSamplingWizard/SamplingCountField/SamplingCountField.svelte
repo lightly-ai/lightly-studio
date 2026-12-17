@@ -5,6 +5,7 @@
         isMaximum?: boolean;
         kept?: number;
         additional?: number | null;
+        checkingTag?: boolean;
         count: number | null | undefined;
         available: number | undefined;
         isError: boolean;
@@ -15,6 +16,7 @@
         sampleType,
         isMaximum,
         additional,
+        checkingTag,
         kept,
         count,
         available,
@@ -29,6 +31,9 @@
     const exceedsAdditional = $derived(additional != null && count != null && count > additional);
     const loadFailed = $derived(available === undefined && isError);
     const showHint = $derived(isMaximum || exceedsAdditional || loadFailed);
+    const loading = $derived(
+        (available === undefined && !isError) || (additional === null && checkingTag)
+    );
     const belowKept = $derived(kept !== undefined && count != null && count < kept);
     const exceedsMaximum = $derived(
         isMaximum && count != null && available !== undefined && available > 0 && count > available
@@ -47,7 +52,7 @@
         <span id={availableId} class="text-muted-foreground">
             {#if limit != null}
                 {limit} available
-            {:else if available === undefined && !isError}
+            {:else if loading}
                 Loading…
             {/if}
         </span>
@@ -55,10 +60,10 @@
     <Input
         id={inputId}
         type="number"
-        aria-describedby={showHint ? statusId : availableId}
+        aria-describedby={showHint ? `${availableId} ${statusId}` : availableId}
         aria-invalid={belowKept || exceedsMaximum || exceedsAdditional || undefined}
         min={Math.max(1, kept ?? 0)}
-        max={limit ?? undefined}
+        max={limit ?? available}
         {disabled}
         placeholder={isMaximum ? 'No maximum' : undefined}
         value={Number.isNaN(count) ? null : count}

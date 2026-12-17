@@ -1,3 +1,4 @@
+import { tick } from 'svelte';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite';
 import type { ImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder';
@@ -59,6 +60,7 @@ it('selects the returned images in the grid and tracks the successful preview', 
     expect(input).toHaveValue(4);
     expect(input).toHaveAccessibleDescription('4 available');
     expect(screen.queryByRole('status')).toBeNull();
+    expect(saveButton()).toHaveAccessibleDescription('Sample the current view.');
     expect(preview().nextElementSibling).toBe(saveButton());
     expect(saveButton()).toBeDisabled();
     await fireEvent.input(input, { target: { value: '2' } });
@@ -94,6 +96,7 @@ it('selects the returned images in the grid and tracks the successful preview', 
         sample_count: 2
     });
     expect(screen.getByRole('status')).toHaveTextContent('Preview ready');
+    expect(saveButton()).toHaveAccessibleDescription('Save the preview as a new tag.');
     selectedSampleIdsByCollection.set({ [collectionId]: new Set(['b', 'c']) });
     const warning = 'Save will use the original 2 previewed images.';
     await screen.findByText(warning);
@@ -275,6 +278,8 @@ it.each(['loaded', 'pending'] as const)(
         await fireEvent.click(saveButton());
         await screen.findByText('Saved 2 images to Batch 1.');
         firstCount.resolve({ data: { total_count: 0 } });
+        await waitFor(() => expect(props.client.isFetching()).toBe(0));
+        await tick();
         expect(screen.getByRole('status')).toHaveTextContent('Saved 2 images to Batch 1.');
         await nameTag('Another batch');
         await screen.findByText('Preview ready');

@@ -8,6 +8,7 @@ import {
     createSampling,
     createTagWithSamples,
     previewSampling,
+    selectedSampleIdsByCollection,
     publishCount,
     trackEvent
 } from './tests/setupTests';
@@ -29,6 +30,7 @@ it('uses the entire filtered view for a blank maximum and reports the number act
     await openDeduplication();
     expect(distance()).toHaveValue(0.2);
     expect(maximum()).toHaveValue(null);
+    expect(maximum()).toHaveAccessibleDescription(/23 available.*Leave blank/);
     createSampling.mockResolvedValue({
         data: { n_samples_selected: 2, n_samples_without_embedding: 0 }
     });
@@ -49,13 +51,15 @@ it('uses the entire filtered view for a blank maximum and reports the number act
     previewSampling.mockResolvedValue({ data: ['a', 'b'] });
     await fireEvent.click(preview());
     await screen.findByText('2 images remaining');
+    selectedSampleIdsByCollection.set({});
+    await screen.findByText('Save will use the original preview (2 images remaining).');
     expect(previewSampling.mock.lastCall![0].body).toEqual(request);
     expect(trackEvent).toHaveBeenCalledWith(
         'sampling_preview_created',
         expect.objectContaining({ goal: 'deduplicate', sample_count: 2 })
     );
     await edit(distance(), '0.0001');
-    expect(screen.queryByText('2 images remaining')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
     await edit(maximum(), '3');
     await nameTag('Fine distance');
     await fireEvent.click(saveButton());
