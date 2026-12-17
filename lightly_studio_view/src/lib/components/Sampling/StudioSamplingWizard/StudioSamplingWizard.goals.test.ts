@@ -61,7 +61,7 @@ it.each([
         expect(direct.metadata_computations).toEqual([{ kind: 'typicality', metadata_name: key }]);
         previewSampling.mockResolvedValue({ data: ['a', 'b'] });
         await fireEvent.click(preview());
-        await screen.findByText('2 images selected in the grid.');
+        await screen.findByText('2 images in preview');
         expect(previewSampling.mock.calls[0][0].body).toEqual(direct);
         expect(trackEvent).toHaveBeenCalledWith(
             'sampling_preview_created',
@@ -105,7 +105,7 @@ it('discards an in-flight preview after switching goals', async () => {
 it('keeps the existing preview when the current goal is chosen again', async () => {
     await previewTwo();
     await choose('Select a diverse subset');
-    expect(screen.getByText('Save all 2 previewed images.')).toBeVisible();
+    expect(screen.getByText('Preview ready')).toBeVisible();
     expect(picker()).toHaveFocus();
 });
 
@@ -114,7 +114,7 @@ it('reuses the typicality computation when switching to outliers', async () => {
     previewSampling.mockResolvedValue({ data: ['a'] });
     await choose('Select typical examples');
     await fireEvent.click(preview());
-    await screen.findByText('1 image selected in the grid.');
+    await screen.findByText('1 image in preview');
     await choose('Find outliers');
     await fireEvent.click(preview());
     await waitFor(() => expect(previewSampling).toHaveBeenCalledTimes(2));
