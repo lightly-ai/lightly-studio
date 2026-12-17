@@ -29,6 +29,9 @@ PREVIEW_MAX_FPS = 15.0
 PREVIEW_CRF = 28
 PREVIEW_PRESET = "veryfast"
 _PIXEL_FORMAT = "yuv420p"
+# The clip has no color range tag, so players read it as limited range. Without this, a
+# full-range source keeps its range and loses detail in dark and bright areas.
+_COLOR_RANGE = "MPEG"
 # Frame times are rounded to the time base and are floats, so they are not exact.
 _TIMESTAMP_TOLERANCE_S = 0.001
 
@@ -125,8 +128,11 @@ def _encode_preview(source: InputContainer, output_path: Path) -> None:
         raise ValueError("The video has no frames.")
 
     rotation_deg = frame_decoding.get_frame_rotation_deg(frame=first_frame)
+    codec_context = source_stream.codec_context
+    # The clip has square pixels. An unknown aspect ratio is `None` or 0.
+    pixel_aspect_ratio = codec_context.sample_aspect_ratio or 1
     scaled_width, scaled_height = _scaled_size(
-        width=source_stream.codec_context.width, height=source_stream.codec_context.height
+        width=float(codec_context.width * pixel_aspect_ratio), height=codec_context.height
     )
     display_width, display_height = frame_decoding.get_display_size(
         width=scaled_width, height=scaled_height, rotation_deg=rotation_deg
@@ -214,16 +220,18 @@ def _to_preview_frame(frame: VideoFrame, width: int, height: int, rotation_deg: 
             np.rot90(pixels, k=rotation_deg // 90), dtype=np.uint8
         )
         preview_frame = VideoFrame.from_ndarray(upright_pixels, format="rgb24").reformat(
-            format=_PIXEL_FORMAT
+            format=_PIXEL_FORMAT, dst_color_range=_COLOR_RANGE
         )
     else:
-        preview_frame = frame.reformat(width=width, height=height, format=_PIXEL_FORMAT)
+        preview_frame = frame.reformat(
+            width=width, height=height, format=_PIXEL_FORMAT, dst_color_range=_COLOR_RANGE
+        )
     preview_frame.pts = frame.pts
     preview_frame.time_base = frame.time_base
     return preview_frame
 
 
-def _scaled_size(width: int, height: int) -> tuple[int, int]:
+def _scaled_size(width: float, height: int) -> tuple[int, int]:
     """Scale down to `PREVIEW_MAX_SIDE_PX` on the long side, to even sizes for H.264."""
     scale = min(1.0, PREVIEW_MAX_SIDE_PX / max(width, height))
     return _to_even(width * scale), _to_even(height * scale)

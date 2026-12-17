@@ -7,6 +7,7 @@ from pathlib import Path
 import av
 import numpy as np
 import pytest
+from av.video.stream import VideoStream
 from pytest_mock import MockerFixture
 
 from lightly_studio.core.video import frame_decoding, preview
@@ -20,6 +21,10 @@ SOURCE_FIRST_PTS = 1000
 SOURCE_FRAME_COUNT = 60
 MARKER_HEIGHT = 100
 MARKER_WIDTH = 200
+# Limited-range luma of black and white, as players expect it in H.264
+LIMITED_BLACK_Y = 16
+LIMITED_WHITE_Y = 235
+LUMA_TOLERANCE = 3
 
 
 @pytest.fixture
@@ -91,6 +96,53 @@ def test_generate_preview__rotated(
         rotation_deg=rotation_deg,
     )
     assert _red_corner(pixels=np.asarray(reference)) == expected_marker_corner
+
+
+def test_generate_preview__non_square_pixels(tmp_path: Path, mocker: MockerFixture) -> None:
+    mocker.patch.object(preview, "PREVIEW_MAX_SIDE_PX", 480)
+    source_path = tmp_path / "source.mp4"
+    # 360x360 pixels with a 16:9 pixel aspect ratio show as 640x360.
+    with av.open(str(source_path), mode="w") as container:
+        stream = container.add_stream("libx264", rate=10)
+        stream.width, stream.height, stream.pix_fmt = 360, 360, "yuv420p"
+        stream.codec_context.sample_aspect_ratio = Fraction(16, 9)
+        pixels = np.zeros((360, 360, 3), dtype=np.uint8)
+        container.mux(stream.encode(av.VideoFrame.from_ndarray(pixels, format="rgb24")))
+        container.mux(stream.encode(None))
+    output_path = tmp_path / "preview.mp4"
+
+    preview.generate_preview(video_path=str(source_path), output_path=output_path)
+
+    with av.open(str(output_path)) as container:
+        codec_context = container.streams.video[0].codec_context
+        assert (codec_context.width, codec_context.height) == (480, 270)
+
+
+def test_generate_preview__full_range(tmp_path: Path) -> None:
+    source_path = tmp_path / "source.avi"
+    # Motion JPEG stores full-range luma: 0 for black and 255 for white.
+    with av.open(str(source_path), mode="w") as container:
+        stream = container.add_stream("mjpeg", rate=10)
+        assert isinstance(stream, VideoStream)
+        stream.width, stream.height, stream.pix_fmt = 320, 240, "yuvj420p"
+        pixels = np.zeros((240, 320, 3), dtype=np.uint8)
+        pixels[:, 160:] = 255
+        frame = av.VideoFrame.from_ndarray(pixels, format="rgb24").reformat(
+            format="yuvj420p", dst_color_range="JPEG"
+        )
+        container.mux(stream.encode(frame))
+        container.mux(stream.encode(None))
+    output_path = tmp_path / "preview.mp4"
+
+    preview.generate_preview(video_path=str(source_path), output_path=output_path)
+
+    with av.open(str(output_path)) as container:
+        first_frame = next(container.decode(video=0))
+    luma = first_frame.to_ndarray()[: first_frame.height]
+    left_y = float(luma[:, : first_frame.width // 4].mean())
+    right_y = float(luma[:, -first_frame.width // 4 :].mean())
+    assert left_y == pytest.approx(LIMITED_BLACK_Y, abs=LUMA_TOLERANCE)
+    assert right_y == pytest.approx(LIMITED_WHITE_Y, abs=LUMA_TOLERANCE)
 
 
 @pytest.mark.parametrize("fps", [1, 2, 25])
