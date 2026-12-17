@@ -236,6 +236,26 @@ def test_get_all_by_collection_id__returns_sequence_frame(db_session: Session) -
     ) == (fixture.sequence_collection.dataset_id, fixture.recording_id, 3, "100")
 
 
+def test_get_all_by_collection_id__sequence_frame_when_no_tick_is_a_keyframe(
+    db_session: Session,
+) -> None:
+    fixture = helpers.create_mcap_sequence(session=db_session, uri="/bags/drive_001.mcap")
+    helpers.add_mcap_ticks_to_sequence(
+        session=db_session,
+        fixture=fixture,
+        ticks=[(100, None), (200, 150), (300, 250)],
+    )
+    result = mcap_group_sequence_resolver.get_all_by_collection_id(
+        session=db_session,
+        collection_id=fixture.sequence_collection.collection_id,
+        pagination=None,
+    )
+    sequence_frame = result.samples[0].sequence_frame
+
+    assert sequence_frame is not None
+    assert sequence_frame.keyframe_log_time_ns == "150"
+
+
 def test_get_all_by_collection_id__no_sequence_frame_without_camera_frames(
     db_session: Session,
 ) -> None:
@@ -243,7 +263,7 @@ def test_get_all_by_collection_id__no_sequence_frame_without_camera_frames(
     helpers.add_mcap_ticks_to_sequence(
         session=db_session,
         fixture=fixture,
-        ticks=[(100, 50)],
+        ticks=[(100, None)],
     )
     result = mcap_group_sequence_resolver.get_all_by_collection_id(
         session=db_session,
@@ -374,13 +394,13 @@ def test_get_all_by_collection_id__no_sequence_frame_when_resolved_channel_has_n
         collection_id=sequence_collection.collection_id,
         recording_id=recording_id,
     )
-    # front (resolved camera) has no self-decodable keyframe; rear does.
+    # Only rear has a keyframe.
     front_sample_id = helpers.create_mcap_sample(
         session=db_session,
         collection_id=slots["front"].collection_id,
         channel_id=3,
         log_time_ns=100,
-        keyframe_log_time_ns=50,  # Not a keyframe — keyframe_log_time_ns != log_time_ns.
+        keyframe_log_time_ns=None,
     )
     rear_sample_id = helpers.create_mcap_sample(
         session=db_session,

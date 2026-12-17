@@ -4,8 +4,9 @@
     import { GridItem } from '$lib/components/GridItem';
     import { McapSequenceGridItem } from '$lib/components/McapSequenceGridItem';
     import { MCAP_TILE_FIELD_GRID } from '$lib/components/TileFieldsMenu';
+    import { SampleGridItemSlot } from '$lib/extensions';
     import { useGlobalStorage, useTileFields } from '$lib/hooks';
-    import { TILE_FIELD_FILENAME } from '$lib/utils';
+    import { getLoadedPageItems, TILE_FIELD_FILENAME } from '$lib/utils';
     import type { McapSequenceFrame } from '$lib/api/lightly_studio_local/types.gen';
 
     interface McapSequence {
@@ -120,6 +121,13 @@
                                 similarityScore={sequences[index].similarityScore}
                                 {width}
                                 {height}
+                            />
+                            <SampleGridItemSlot
+                                sampleId={sequences[index].sampleId}
+                                pageSampleIds={getLoadedPageItems(sequences, index).map(
+                                    (sequence) => sequence.sampleId
+                                )}
+                                {width}
                             />
                         </GridItem>
                     {/if}
