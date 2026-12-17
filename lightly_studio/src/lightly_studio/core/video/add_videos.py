@@ -6,6 +6,7 @@ import itertools
 import logging
 import math
 import os
+import posixpath
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from io import BytesIO
@@ -403,8 +404,7 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
     Returns:
         The UUIDs of the created video samples.
     """
-    # TODO (Jonas, 2/2026): Add support for cloud paths.
-    root_path = Path(input_labels_paths_root).absolute()
+    root_path = path_utils.normalize_path_root(path=input_labels_paths_root)
     video_paths_labelformat = _resolve_video_paths_from_labelformat(
         input_labels=input_labels, root_path=root_path, video_paths=video_paths, limit=limit
     )
@@ -424,8 +424,7 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
     # at the same time.
     # The returned paths are the stored `file_path_abs` values of the videos.
     path_without_suffix_to_video_path = {
-        str(Path(video_path).absolute().with_suffix("")): video_path
-        for video_path in created_video_path_to_id
+        _without_suffix(path=video_path): video_path for video_path in created_video_path_to_id
     }
     # The annotation collection is a child of the frames collection.
     frames_collection_id = transport.collections.get_or_create_child(
@@ -448,8 +447,10 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
         video_annotation: VideoInstanceSegmentationTrack | VideoObjectDetectionTrack = (
             video_annotation_raw  # type: ignore[assignment]
         )
-        video_annotation_filename = Path(video_annotation.video.filename)
-        video_path_without_suffix = str((root_path / video_annotation_filename).with_suffix(""))
+        video_annotation_filename = video_annotation.video.filename
+        video_path_without_suffix = _without_suffix(
+            path=posixpath.join(root_path, video_annotation_filename)
+        )
         video_path = path_without_suffix_to_video_path.get(video_path_without_suffix)
         if video_path is None:
             # The video was not created: it is beyond the limit, or the per-run report
@@ -641,7 +642,7 @@ def _default_decode_threads() -> int:
 
 def _resolve_video_paths_from_labelformat(
     input_labels: ObjectDetectionTrackInput | InstanceSegmentationTrackInput,
-    root_path: Path,
+    root_path: str,
     video_paths: Iterable[str],
     limit: int | None = None,
 ) -> list[str]:
@@ -662,7 +663,7 @@ def _resolve_video_paths_from_labelformat(
     # Construct mappings between path without suffix and actual file path.
     video_path_without_suffix_to_path: dict[str, str] = {}
     for video_file in video_paths:
-        file_path_without_suffix = str(Path(video_file).absolute().with_suffix(""))
+        file_path_without_suffix = _without_suffix(path=video_file)
         if file_path_without_suffix in video_path_without_suffix_to_path:
             raise ValueError(
                 f"Duplicate video path '{file_path_without_suffix}' found: "
@@ -674,17 +675,24 @@ def _resolve_video_paths_from_labelformat(
     # Construct the list of resolved video paths.
     video_paths = []
     for video_annotation in itertools.islice(input_labels.get_videos(), limit):
-        filename = Path(video_annotation.filename)
+        filename = video_annotation.filename
+        annotation_path = posixpath.join(root_path, filename)
         resolved_path: str | None
-        if filename.suffix:
-            resolved_path = str(root_path / filename)
+        if posixpath.splitext(filename)[1]:
+            resolved_path = annotation_path
         else:
-            annotation_path_without_suffix = str((root_path / filename).with_suffix(""))
-            resolved_path = video_path_without_suffix_to_path.get(annotation_path_without_suffix)
+            resolved_path = video_path_without_suffix_to_path.get(
+                _without_suffix(path=annotation_path)
+            )
         if resolved_path is None:
             raise FileNotFoundError(f"No video file found for '{filename}'.")
         video_paths.append(resolved_path)
     return video_paths
+
+
+def _without_suffix(path: str) -> str:
+    """Return the path without its file extension."""
+    return posixpath.splitext(path)[0]
 
 
 def _get_frame_number_to_id(frames_collection_id: UUID, video_path: str) -> dict[int, UUID]:
