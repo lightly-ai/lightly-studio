@@ -590,7 +590,7 @@ Checks the spec's Invariants (§1) on many orders of events. Test files only, so
 
 - [ ] **Step 1: Write the test**
 
-A small seeded generator (Mulberry32, no new dependency). Seeds 1 to 300 run in about half a second; a failing seed is logged with its trace, and `MASK_EDIT_SEED=<seed>` replays it. Each seed runs 30 to 50 random steps on a store with 4×1 or 8×1 masks and two or three annotations on the fake server:
+A small seeded generator (Mulberry32, no new dependency). Seeds 1 to 1000 run in about two seconds; a failing seed is logged with its trace, and `MASK_EDIT_SEED=<seed>` replays it. Each seed runs 30 to 50 random steps on a store with 4×1 or 8×1 masks and two or three annotations on the fake server:
 
 - strokes: brush, eraser and SLIC on a random, maskless or no target, with random pixels (now and then a remove covers the whole target), locks and trimming; a stroke that begins in one step and ends in a later one; an open stroke that is handed over, closed, or handed over after `close`;
 - undo and redo of the newest entry, one at a time, as `useEditModeControls` runs them;
@@ -598,7 +598,7 @@ A small seeded generator (Mulberry32, no new dependency). Seeds 1 to 300 run in 
 - the fake server: answer or fail the oldest open call; a failed call commits or not; a call on a missing annotation fails;
 - the fake cache: another caller starts a load; the load in flight lands with the data from its start (an older list) or the newest data, or fails. `reload` cancels the load in flight, as the cache contract says;
 - navigate: `destroy` once the store is idle, clear the undo history, a new store on the same server and cache; unmount: `destroy` while requests are queued, the tools close their open strokes, and the new store waits until the closed one is idle (one store at a time);
-- a stroke or card request on a closed store.
+- a stroke, card request, undo or redo on a closed store.
 
 Whenever no call is open, and at the end after the tools close their open strokes and the server answers every call:
 
@@ -613,16 +613,16 @@ At the end also:
 expect(run.unsettled()).toEqual([]);             // every undo, redo, card and whenIdle promise settled
 await expect(run.store().whenIdle()).resolves.toBeUndefined();
 expect(run.callsQueuedAfterDestroy()).toEqual([]); // one store: a closed store sends only what it queued before
-expect(run.violations).toEqual([]);              // a closed store refuses strokes; a hand-over after close returns none
+expect(run.violations).toEqual([]);              // a closed store refuses strokes, undo and redo; a hand-over after close returns none
 run.emitServerLoad();
 if (run.isRuleOneApplicable()) expect(run.currentMasks()).toEqual(run.serverMasks());
 ```
 
 - Rule 1 is skipped from a failure of the current store until the next load, which ends the failure. Before the final load it compares only the edits: the cache can still lack the saves of the previous store or a move's copy.
-- `lostPixels` lists each pixel that some annotation on the fake server held since the last check, that no remove covered, and that no annotation holds. The removes: an eraser or SLIC remove; a card delete (the current mask, and before the first load also the stored mask); an undo, for the stroke's pixels that the store shows in no annotation once the undo has written its edits; a redo, for the whole annotation it deletes. A move removes nothing. Every remove is sent once no call is open, so each check starts a new history.
+- `lostPixels` lists each pixel that some annotation on the fake server held since the last check, that no remove covered, and that no annotation holds. The removes: an eraser or SLIC remove; a card delete (the current mask, and before the first load also the stored mask); an undo, for the stroke's pixels that the store shows in no annotation once the undo has written its edits; a redo, for the stroke's pixels and the whole of its target (the ID that the create or a re-create gave it), if the redo deletes it. A move removes nothing. Every remove is sent once no call is open, so each check starts a new history.
 - Known limits: a failed call commits at once or never, so it never commits after the reload (§6 Limit). A lost create response leaves a second copy, which adds pixels and breaks no check.
 
-- [ ] **Step 2: Run it** — `npx vitest run src/lib/services/maskEditStore/createMaskEditStore.random.test.ts`. 100,000 seeds passed; no store bug found. Each check fails on a broken store (reversed safe order, no first-load guard, a closed store that accepts strokes, a dropped request whose promise doesn't reject, undo in stroke order, a create that doesn't rename its edit, kept entries after a failure).
+- [ ] **Step 2: Run it** — `npx vitest run src/lib/services/maskEditStore/createMaskEditStore.random.test.ts`. 100,000 seeds passed; no store bug found. Each of these breaks fails a seed under 1000: reversed safe order, no first-load guard, edits dropped on any load, a closed store that accepts strokes, a failure that keeps the queue, a dropped request whose promise doesn't reject, undo in stroke order, a create that doesn't rename its edit, kept entries after a failure, an unmarked card delete, a redo that drops a trimmed annotation, a closed store that accepts undo. Only a missing join of creates passes: it is no invariant, and plain tests cover it. The run found a hook bug, fixed with `fix: keep the redo invalidation when an undo or a redo fails`.
 - [ ] **Step 3: Commit** — `test: check the mask edit store on random orders of events`
 
 ---
