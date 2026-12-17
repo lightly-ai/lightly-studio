@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { orderMaskChanges, type MaskChange } from './orderMaskChanges';
-import type { PixelMask } from './types';
-
-const maskFromBits = (bits: string): PixelMask => Uint8Array.from(bits, Number);
+import { maskFromBits } from './tests/helpers';
 
 const change = (id: string, before: string | null, after: string | null): MaskChange => ({
     id,
