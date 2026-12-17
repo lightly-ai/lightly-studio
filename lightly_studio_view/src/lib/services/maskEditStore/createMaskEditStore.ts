@@ -1,23 +1,30 @@
 import { get, readonly, writable, type Readable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 import { AnnotationType, type CreateAnnotationResponse } from '$lib/api/lightly_studio_local';
-import {
-    computeBoundingBoxFromMask,
-    encodeBinaryMaskToRLE
-} from '$lib/components/SampleAnnotation/utils';
-import { HISTORY_REQUEST } from '$lib/hooks';
+import { getCreateLabelErrorMessage, HISTORY_REQUEST } from '$lib/hooks';
 import { annotationIds, createAnnotationIdMap } from '$lib/services/annotationIdMap';
 import { applyStroke } from './applyStroke';
+import {
+    toCardDeleteEdits,
+    type CardRequest,
+    type CardRequests,
+    type CardResults
+} from './cardRequests';
 import { createCachedMasks, type EditableAnnotation } from './createCachedMasks';
 import { createLoadState } from './createLoadState';
 import { createRequestQueue } from './createRequestQueue';
 import { createStrokeHistory } from './createStrokeHistory';
-import { toStrokeRequest, type MaskRequest, type MaskRequestCall } from './maskRequests';
-import { orderMaskChanges } from './orderMaskChanges';
-import { createPendingCreates, newPlaceholderId } from './pendingCreates';
+import {
+    strokeEntryIdsAfter,
+    toCalledRequest,
+    toStrokeRequest,
+    type MaskRequest,
+    type MaskRequestCall
+} from './maskRequests';
+import { createPendingCreates, isPlaceholderId, newPlaceholderId } from './pendingCreates';
+import { toOrderedEdits, type StrokeTarget } from './strokeEdits';
 import { toStrokeChanges } from './strokeHistoryEntry';
 import type {
-    AnnotationOrigin,
     AnnotationsCache,
     MaskEdit,
     MaskEditApi,
@@ -77,7 +84,13 @@ export interface MaskEditStore {
     /** Called by a tool at pointer up when the hand-over waits for the class list or the picker. */
     openStroke(): OpenStroke;
     stroke(input: StrokeInput): StrokeOutcome;
-    /** Refuses strokes and undo. Queued requests still go out. */
+    /** Card actions: queues the requests behind those already queued, in one synchronous step, and
+     *  returns one promise per request, which resolves or rejects with its `send`. A rejection takes
+     *  the failure path without the store's toast; a request that the failure drops rejects too.
+     *  Accepted before the first load; all reject at once after a failure until its reload, and when
+     *  the store is destroyed. */
+    queueRequests<T extends unknown[]>(requests: CardRequests<T>): CardResults<T>;
+    /** Refuses strokes, undo and card requests. Queued requests still go out. */
     destroy(): void;
 }
 
@@ -93,16 +106,11 @@ interface CreateMaskEditStoreParams {
     onCreated: (placeholderId: string, annotation: CreateAnnotationResponse) => void;
 }
 
-/** The annotation that a stroke paints. `newOrigin` is set when the stroke creates it. */
-interface StrokeTarget {
-    id: string;
-    newOrigin: Extract<AnnotationOrigin, { kind: 'new' }> | null;
-}
-
 const NONE: StrokeOutcome = { kind: 'none' };
 const REFUSED: StrokeOutcome = { kind: 'refused' };
 const INVALID_MASK_MESSAGE = 'Invalid segmentation mask';
 const SAVE_FAILED_MESSAGE = 'Failed to save the segmentation mask. Please try again.';
+const CARD_REFUSED_MESSAGE = 'The mask edit store refuses card requests now.';
 
 export function createMaskEditStore({
     size,
@@ -135,7 +143,7 @@ export function createMaskEditStore({
         resolveId,
         currentMask,
         queueEdits,
-        acceptsUndo: () => loadState.isLoaded() && !isDestroyed
+        acceptsUndo: () => loadState.acceptsStrokes() && !isDestroyed
     });
     const loadState = createLoadState({
         cache,
@@ -144,21 +152,25 @@ export function createMaskEditStore({
     });
 
     async function sendRequest(request: MaskRequest): Promise<void> {
-        await callApi(request);
-        request.historyStep?.resolve();
+        const result = await callApi(request);
+        request.caller?.resolve(result);
     }
 
-    async function callApi(request: MaskRequestCall): Promise<void> {
+    async function callApi(request: MaskRequestCall): Promise<unknown> {
+        if (request.kind === 'card') return request.send();
         if (request.kind === 'update') {
             return api.update(resolveId(request.annotationId), request.mask, HISTORY_REQUEST);
         }
-        if (request.kind === 'remove') {
-            const annotationId = resolveId(request.annotationId);
-            return api.remove(annotationId, AnnotationType.SEGMENTATION_MASK, HISTORY_REQUEST);
-        }
+        if (request.kind === 'remove') return removeAnnotation(resolveId(request.annotationId));
         const created = await api.create(request.origin, request.mask, HISTORY_REQUEST);
         if (request.kind === 'create') handleCreated(request.annotationId, created);
         else renameAnnotation(resolveId(request.annotationId), created.sample_id);
+    }
+
+    async function removeAnnotation(annotationId: string): Promise<void> {
+        // Its create was sent before and returned no ID, so the server has nothing to delete.
+        if (isPlaceholderId(annotationId)) return;
+        return api.remove(annotationId, AnnotationType.SEGMENTATION_MASK, HISTORY_REQUEST);
     }
 
     /** The current ID: a placeholder follows its create, and other undo entries can re-create an
@@ -182,11 +194,18 @@ export function createMaskEditStore({
         edits.set(withRenamedKey(get(edits), previousId, annotationId));
     }
 
-    function handleFailure(request: MaskRequest, error: unknown): void {
-        if (request.kind === 'create') pendingCreates.remove(request.annotationId);
-        // An undo or a redo reports the failure through the promise of its callback.
-        if (request.historyStep === null) toast.error(SAVE_FAILED_MESSAGE);
-        else request.historyStep.reject(error);
+    /** The queue is empty afterwards, so `onEmpty` follows at once and reloads. */
+    function handleFailure(failed: MaskRequest, error: unknown): void {
+        const dropped = queue.dropPending();
+        for (const request of [failed, ...dropped]) request.caller?.reject(error);
+        // The strokes before the failed one are saved, and none after it reached the server.
+        history.removeEntries(strokeEntryIdsAfter(failed, dropped));
+        pendingCreates.clear();
+        loadState.markFailed();
+        // An undo, a redo or a card action shows its own toast.
+        if (failed.caller === null) {
+            toast.error(getCreateLabelErrorMessage(error, SAVE_FAILED_MESSAGE));
+        }
     }
 
     function isIdle(): boolean {
@@ -233,32 +252,6 @@ export function createMaskEditStore({
         return editable;
     }
 
-    function toEdit(mask: PixelMask | null, origin: AnnotationOrigin): MaskEdit {
-        if (mask === null) return { kind: 'deleted', origin };
-        const encoded = {
-            rle: encodeBinaryMaskToRLE(mask),
-            boundingBox: computeBoundingBoxFromMask(mask, size.width, size.height)
-        };
-        return { kind: 'mask', pixels: mask, encoded, origin };
-    }
-
-    /** The edit of each changed annotation, in the safe order. */
-    function toOrderedEdits(
-        after: Map<string, PixelMask | null>,
-        editable: Map<string, EditableAnnotation>,
-        target: StrokeTarget
-    ): [string, MaskEdit][] {
-        const changes = [...after].map(([id, mask]) => ({
-            id,
-            before: editable.get(id)?.mask ?? null,
-            after: mask
-        }));
-        return orderMaskChanges(changes).map((change) => [
-            change.id,
-            toEdit(change.after, originOf(editable, target, change.id))
-        ]);
-    }
-
     /** Writes the edits into `edits` and queues the requests. */
     function queueEdits(orderedEdits: [string, MaskEdit][], requests: MaskRequest[]): void {
         loadState.markQueued();
@@ -271,11 +264,15 @@ export function createMaskEditStore({
     }
 
     /** Queues one request for each edit, in the given order. A new target gets a create. */
-    function queueStrokeEdits(orderedEdits: [string, MaskEdit][], target: StrokeTarget): void {
+    function queueStrokeEdits(
+        orderedEdits: [string, MaskEdit][],
+        target: StrokeTarget,
+        entryId: string
+    ): void {
         const createdId = target.newOrigin === null ? null : target.id;
         queueEdits(
             orderedEdits,
-            orderedEdits.map(([id, edit]) => toStrokeRequest(id, edit, createdId))
+            orderedEdits.map(([id, edit]) => toStrokeRequest(id, edit, createdId, entryId))
         );
         if (target.newOrigin !== null) pendingCreates.add(target.newOrigin, target.id);
     }
@@ -307,9 +304,9 @@ export function createMaskEditStore({
             return result;
         }
 
-        const orderedEdits = toOrderedEdits(result.after, editable, target);
-        queueStrokeEdits(orderedEdits, target);
-        history.addEntry(toStrokeChanges(orderedEdits, editable));
+        const orderedEdits = toOrderedEdits({ size, after: result.after, editable, target });
+        const entryId = history.addEntry(toStrokeChanges(orderedEdits, editable));
+        queueStrokeEdits(orderedEdits, target, entryId);
         const isTargetDeleted = result.after.get(target.id) === null;
         return { kind: isTargetDeleted ? 'deleted' : 'applied', annotationId: target.id };
     }
@@ -317,11 +314,25 @@ export function createMaskEditStore({
     function strokeOutcome(input: StrokeInput): StrokeOutcome {
         if (input.open?.isClosed) return NONE;
         if (isDestroyed) return REFUSED;
-        if (!loadState.isLoaded()) {
+        if (!loadState.acceptsStrokes()) {
             loadState.reloadForRefusal();
             return REFUSED;
         }
         return applyAndQueue(input);
+    }
+
+    function queueRequests<T extends unknown[]>(requests: CardRequests<T>): CardResults<T> {
+        const cardRequests: CardRequest<unknown>[] = requests;
+        if (isDestroyed || !loadState.acceptsCardRequests()) {
+            const refusal = () => Promise.reject(new Error(CARD_REFUSED_MESSAGE));
+            return cardRequests.map(refusal) as CardResults<T>;
+        }
+        const called = cardRequests.map(({ send }) => toCalledRequest({ kind: 'card', send }));
+        queueEdits(
+            toCardDeleteEdits(cardRequests, get(edits), cache.annotations()),
+            called.map(({ request }) => request)
+        );
+        return called.map(({ done }) => done) as CardResults<T>;
     }
 
     function openStroke(): OpenStroke {
@@ -348,6 +359,7 @@ export function createMaskEditStore({
         currentMask,
         beginStroke: () => pendingCreates.returnCount(),
         openStroke,
+        queueRequests,
         stroke(input) {
             try {
                 return strokeOutcome(input);
@@ -361,18 +373,6 @@ export function createMaskEditStore({
             loadState.stop();
         }
     };
-}
-
-function originOf(
-    editable: Map<string, EditableAnnotation>,
-    target: StrokeTarget,
-    annotationId: string
-): AnnotationOrigin {
-    if (annotationId === target.id && target.newOrigin !== null) return target.newOrigin;
-    const annotation = editable.get(annotationId);
-    // applyStroke changes only annotations that it got a mask for.
-    if (annotation === undefined) throw new Error(`No current mask for ${annotationId}`);
-    return annotation.origin;
 }
 
 /** Keeps the entry order, so `edits` keeps its order too. */

@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import { decodeRLEToBinaryMask } from '$lib/components/SampleAnnotation/utils';
 import { useReversibleActions } from '$lib/hooks';
-import { toHistoryRequest, type MaskRequest, type MaskRequestCall } from './maskRequests';
+import { toCalledRequest, type MaskRequest, type MaskRequestCall } from './maskRequests';
 import {
     isEraseDelete,
     redoRestores,
@@ -19,13 +19,16 @@ interface CreateStrokeHistoryParams {
     currentMask: (annotationId: string) => PixelMask | null;
     /** Writes the edits into the store's edits and queues the requests, in one step. */
     queueEdits: (orderedEdits: [string, MaskEdit][], requests: MaskRequest[]) => void;
-    /** False while the store refuses undo and redo: before its first load and after destroy. */
+    /** False while the store refuses undo and redo: before its first load, after a failure until
+     *  its reload, and after destroy. */
     acceptsUndo: () => boolean;
 }
 
 export interface StrokeHistory {
-    /** Clears redo and adds the undo entry of a stroke. */
-    addEntry(changes: StrokeChange[]): void;
+    /** Clears redo and adds the undo entry of a stroke. Returns the entry's ID. */
+    addEntry(changes: StrokeChange[]): string;
+    /** Removes the entries with these IDs from the undo and the redo stack. */
+    removeEntries(entryIds: string[]): void;
 }
 
 const UNDO_GROUP_ID = 'mask-edit';
@@ -39,19 +42,21 @@ export function createStrokeHistory({
     queueEdits,
     acceptsUndo
 }: CreateStrokeHistoryParams): StrokeHistory {
-    const { addReversibleAction, invalidateRedo } = useReversibleActions();
+    const { addReversibleAction, invalidateRedo, removeReversibleActions } = useReversibleActions();
 
-    function addEntry(changes: StrokeChange[]): void {
+    function addEntry(changes: StrokeChange[]): string {
+        const id = `${UNDO_GROUP_ID}-${uuidv4()}`;
         // The entry appears before the save, so a redo must not run between the stroke and its save.
         invalidateRedo();
         addReversibleAction({
-            id: `${UNDO_GROUP_ID}-${uuidv4()}`,
+            id,
             description: strokeDescription(changes),
             execute: () => restore(undoRestores(changes)),
             redo: isEraseDelete(changes) ? () => restore(redoRestores(changes)) : undefined,
             timestamp: new Date(),
             groupId: UNDO_GROUP_ID
         });
+        return id;
     }
 
     /**
@@ -65,7 +70,9 @@ export function createStrokeHistory({
             id: resolveId(maskRestore.id)
         }));
         // The kind of each request is fixed now, before the edits change. Later strokes never change it.
-        const steps = current.map((maskRestore) => toHistoryRequest(restoreRequest(maskRestore)));
+        const steps = current.map((maskRestore) =>
+            toCalledRequest<void>(restoreRequest(maskRestore))
+        );
         queueEdits(
             current.map((maskRestore) => [maskRestore.id, restoredEdit(maskRestore)]),
             steps.map((step) => step.request)
@@ -88,5 +95,5 @@ export function createStrokeHistory({
         return { kind: 'mask', pixels, encoded: mask, origin };
     }
 
-    return { addEntry };
+    return { addEntry, removeEntries: removeReversibleActions };
 }

@@ -482,6 +482,25 @@ describe('useReversibleActions', () => {
             expect(get(storage.redoableActions)).toEqual([keptOnUndo]);
         });
 
+        it('removes the given entries from both stacks', async () => {
+            const undoneKept = createAction('undone-kept');
+            const undoneRemoved = createAction('undone-removed');
+            const keptOnUndo = createAction('kept-on-undo');
+            const removedOnUndo = createAction('removed-on-undo');
+            storage.addReversibleAction(undoneKept);
+            storage.addReversibleAction(undoneRemoved);
+            storage.addReversibleAction(keptOnUndo);
+            storage.addReversibleAction(removedOnUndo);
+            // The redo stack gets the last two entries, the undo stack keeps the first two.
+            await storage.undo();
+            await storage.undo();
+
+            storage.removeReversibleActions(['undone-removed', 'removed-on-undo', 'unknown']);
+
+            expect(get(storage.reversibleActions)).toEqual([undoneKept]);
+            expect(get(storage.redoableActions)).toEqual([keptOnUndo]);
+        });
+
         describe('history changes while a callback runs', () => {
             it('an entry added during an undo stays on the undo stack and is not redoable', async () => {
                 const added = createAction('added');
