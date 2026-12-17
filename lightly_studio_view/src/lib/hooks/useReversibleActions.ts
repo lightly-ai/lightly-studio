@@ -142,6 +142,13 @@ function clearReversibleActionsByGroupId(groupId: string) {
     redoStack.update((actions) => actions.filter((action) => action.groupId !== groupId));
 }
 
+/** Removes the entries with these IDs from the undo and the redo stack. */
+function removeReversibleActions(ids: string[]) {
+    const removedIds = new Set(ids);
+    undoStack.update((actions) => actions.filter((action) => !removedIds.has(action.id)));
+    redoStack.update((actions) => actions.filter((action) => !removedIds.has(action.id)));
+}
+
 function hasReversibleActions() {
     return get(undoStack).length > 0;
 }
@@ -159,6 +166,7 @@ export const useReversibleActions = () => ({
     invalidateRedo,
     clearReversibleActions,
     clearReversibleActionsByGroupId,
+    removeReversibleActions,
     hasReversibleActions,
     getHistoryGeneration
 });

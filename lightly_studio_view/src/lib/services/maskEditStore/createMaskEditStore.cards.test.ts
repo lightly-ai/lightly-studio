@@ -1,0 +1,221 @@
+import { get } from 'svelte/store';
+import { toast } from 'svelte-sonner';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { encodeBinaryMaskToRLE } from '$lib/components/SampleAnnotation/utils';
+import { useReversibleActions } from '$lib/hooks';
+import { annotationIds } from '$lib/services/annotationIdMap';
+import {
+    createTestStore,
+    createUnloadedTestStore,
+    flushPromises,
+    maskFromBits,
+    segmentation
+} from './tests/helpers';
+
+vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
+
+const { undo, clearReversibleActions } = useReversibleActions();
+
+type FakeApi = ReturnType<typeof createTestStore>['api'];
+
+/** A card request that deletes `annotationId` through the fake API, so it shows in `api.calls`. */
+const cardDelete = (api: FakeApi, annotationId: string) => ({
+    send: () => api.api.remove(annotationId, 'segmentation_mask', {}),
+    deletes: annotationId
+});
+
+describe('createMaskEditStore card requests', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        clearReversibleActions();
+    });
+
+    it('sends a card delete after the requests queued before it', async () => {
+        const { store, api, brush } = createTestStore([
+            segmentation('a', '1000'),
+            segmentation('b', '0110')
+        ]);
+        store.stroke(brush('a', '0100'));
+
+        const [deletion] = store.queueRequests([cardDelete(api, 'b')]);
+        await api.respond();
+        await api.respond();
+        await api.respond();
+
+        await expect(deletion).resolves.toBeUndefined();
+        expect(api.calls).toMatchObject([
+            { kind: 'update', id: 'a', bits: '1100' },
+            { kind: 'update', id: 'b', bits: '0010' },
+            { kind: 'remove', id: 'b' }
+        ]);
+    });
+
+    it('neither trims nor updates an annotation with a queued card delete', async () => {
+        const { store, api, brush } = createTestStore([
+            segmentation('a', '1000'),
+            segmentation('b', '0110')
+        ]);
+
+        void store.queueRequests([cardDelete(api, 'b')]);
+        store.stroke(brush('a', '0110'));
+
+        expect(store.stroke(brush('b', '0001'))).toEqual({ kind: 'none' });
+        expect(store.currentMask('b')).toBeNull();
+        await api.respond();
+        await api.respond();
+        expect(api.calls).toMatchObject([
+            { kind: 'remove', id: 'b' },
+            { kind: 'update', id: 'a', bits: '1110' }
+        ]);
+        expect(api.calls).toHaveLength(2);
+    });
+
+    it('keeps one mask per annotation when a stroke is undone after a card delete and its undo', async () => {
+        const { store, api, brush } = createTestStore([
+            segmentation('a', '1100'),
+            segmentation('b', '0001')
+        ]);
+        store.stroke(brush('a', '0010'));
+        await api.respond();
+        void store.queueRequests([cardDelete(api, 'a')]);
+        await api.respond();
+        // The card undo re-creates the annotation as a2.
+        void store.queueRequests([{ send: () => Promise.resolve() }]);
+        await flushPromises();
+        annotationIds.replace('a', 'a2');
+
+        const undoing = undo();
+        await api.respond();
+        await undoing;
+        expect(get(store.edits).get('a')?.kind).toBe('deleted');
+        expect(store.currentMask('a2')).toEqual(maskFromBits('1100'));
+
+        store.stroke(brush('b', '0100'));
+        await api.respond();
+        await api.respond();
+        const strokeCalls = api.calls.slice(3);
+        expect(strokeCalls).toMatchObject([
+            { kind: 'update', id: 'b', bits: '0101' },
+            { kind: 'update', id: 'a2', bits: '1000' }
+        ]);
+        expect(strokeCalls).toHaveLength(2);
+    });
+
+    it('queues the requests of a move in one step and drops the delete when the copy fails', async () => {
+        const { store, api } = createTestStore([segmentation('a', '1000')]);
+        const copyMask = { rle: encodeBinaryMaskToRLE(maskFromBits('1000')), boundingBox: null };
+        const deleteOriginal = vi.fn(() => Promise.resolve());
+
+        const [copy, deletion] = store.queueRequests([
+            {
+                send: () =>
+                    api.api.create(
+                        {
+                            kind: 'new',
+                            parentSampleId: 'sample',
+                            labelName: 'dog',
+                            annotationSource: null
+                        },
+                        copyMask,
+                        {}
+                    )
+            },
+            { send: deleteOriginal, deletes: 'a' }
+        ]);
+        const copyRejection = expect(copy).rejects.toThrow('copy failed');
+        const deleteRejection = expect(deletion).rejects.toThrow('copy failed');
+        expect(store.currentMask('a')).toBeNull();
+        await api.fail(new Error('copy failed'));
+
+        await copyRejection;
+        await deleteRejection;
+        expect(deleteOriginal).not.toHaveBeenCalled();
+        expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('takes the failure path without its toast when a card delete fails', async () => {
+        const { store, api, cache, brush } = createTestStore([
+            segmentation('a', '1000'),
+            segmentation('b', '0001')
+        ]);
+        const [deletion] = store.queueRequests([cardDelete(api, 'b')]);
+        const rejection = expect(deletion).rejects.toThrow('server error');
+        store.stroke(brush('a', '0100'));
+        const reloadsBefore = cache.reloads;
+
+        await api.fail(new Error('server error'));
+
+        await rejection;
+        expect(api.calls).toHaveLength(1);
+        expect(cache.reloads).toBe(reloadsBefore + 1);
+        expect(toast.error).not.toHaveBeenCalled();
+        cache.emitLoaded();
+        expect(store.currentMask('b')).toEqual(maskFromBits('0001'));
+    });
+
+    it('rejects a card delete queued behind a failing update', async () => {
+        const { store, api, brush } = createTestStore([
+            segmentation('a', '1000'),
+            segmentation('b', '0001')
+        ]);
+        store.stroke(brush('a', '0100'));
+        const sendDelete = vi.fn(() => Promise.resolve());
+        const [deletion] = store.queueRequests([{ send: sendDelete, deletes: 'b' }]);
+        const rejection = expect(deletion).rejects.toThrow('server error');
+
+        await api.fail(new Error('server error'));
+
+        await rejection;
+        expect(sendDelete).not.toHaveBeenCalled();
+    });
+
+    it('refuses card requests and card undo between a failure and its reload', async () => {
+        const { store, api, brush } = createTestStore([segmentation('a', '1000')]);
+        store.stroke(brush('a', '0100'));
+        await api.fail(new Error('server error'));
+        const send = vi.fn(() => Promise.resolve());
+
+        const [deletion, cardUndo] = store.queueRequests([{ send, deletes: 'a' }, { send }]);
+
+        await expect(deletion).rejects.toThrow();
+        await expect(cardUndo).rejects.toThrow();
+        expect(send).not.toHaveBeenCalled();
+        expect(store.currentMask('a')).toEqual(maskFromBits('1100'));
+    });
+
+    it('accepts card requests before the first load', async () => {
+        const { store } = createUnloadedTestStore();
+        const send = vi.fn(() => Promise.resolve('sent'));
+
+        const [request] = store.queueRequests([{ send }]);
+
+        await expect(request).resolves.toBe('sent');
+        expect(send).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the deleted mark until the cache has caught up', async () => {
+        const { store, api, cache } = createTestStore([segmentation('a', '1000')]);
+        void store.queueRequests([cardDelete(api, 'a')]);
+
+        cache.emitLoaded();
+        expect(store.currentMask('a')).toBeNull();
+        await api.respond();
+        expect(store.currentMask('a')).toBeNull();
+
+        cache.annotations = [];
+        cache.emitLoaded();
+        expect(get(store.edits).size).toBe(0);
+        expect(store.currentMask('a')).toBeNull();
+    });
+
+    it('rejects card requests at once after destroy', async () => {
+        const { store } = createTestStore([segmentation('a', '1000')]);
+        const send = vi.fn(() => Promise.resolve());
+        store.destroy();
+
+        const [request] = store.queueRequests([{ send, deletes: 'a' }]);
+
+        await expect(request).rejects.toThrow();
+        expect(send).not.toHaveBeenCalled();
+    });
+});
