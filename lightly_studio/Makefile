@@ -440,7 +440,7 @@ test-postgres-coverage: mock-webapp-dist
 	uv run pytest --postgres -n 3 --cov=src/lightly_studio \
 	  --cov-report=json:coverage.json \
 	  --cov-report=term-missing:skip-covered
-	$(CHECK_COVERAGE) --report coverage.json --allowlist coverage_allowlist.toml $(COVERAGE_CHECK_ARGS)
+	$(CHECK_COVERAGE) --report coverage.json
 
 # The app does not start without dist_lightly_studio_view_app/index.html. The tests and Alembic
 # need only this mock.
