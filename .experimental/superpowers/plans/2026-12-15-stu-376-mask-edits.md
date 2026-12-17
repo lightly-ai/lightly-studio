@@ -483,8 +483,8 @@ it('resolves the undo callback when its requests finish', ...);
 ### Task 7.1: First load, and back to the cache
 
 **Files:**
-- Modify: `.../maskEditStore/createMaskEditStore.ts`
-- Test: `.../maskEditStore/createMaskEditStore.cache.test.ts`
+- Modify: `.../maskEditStore/createMaskEditStore.ts`, `.../maskEditStore/createStrokeHistory.ts` (`acceptsUndo`), `.../maskEditStore/tests/helpers.ts` (`createUnloadedTestStore`)
+- Test: `.../maskEditStore/createMaskEditStore.cache.test.ts`; in `createMaskEditStore.test.ts`, remove the stale-reload test (the store's reload cancels older loads, so its scenario can't happen) and the destroy test (moved to the cache tests, which also check that undo rejects)
 
 - [ ] **Step 1: Write the failing tests**
 
