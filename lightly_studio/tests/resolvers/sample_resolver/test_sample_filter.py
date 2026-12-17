@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from uuid import UUID, uuid4
 
 import pytest
@@ -829,8 +829,12 @@ class TestSampleFilterNamedFilters:
     ) -> None:
         ids = _create_image_ids(session=db_session, count=4)
         filters = {
-            "parity": _value_filter({"even": [ids[0], ids[2]], "odd": [ids[1], ids[3]]}),
-            "half": _value_filter({"first": [ids[0], ids[1]], "second": [ids[2], ids[3]]}),
+            "parity": _value_filter(
+                sample_ids_by_value={"even": [ids[0], ids[2]], "odd": [ids[1], ids[3]]}
+            ),
+            "half": _value_filter(
+                sample_ids_by_value={"first": [ids[0], ids[1]], "second": [ids[2], ids[3]]}
+            ),
         }
 
         with named_filters.activate(filters=filters):
@@ -851,7 +855,7 @@ class TestSampleFilterNamedFilters:
         tag_resolver.add_sample_ids_to_tag_id(
             session=db_session, tag_id=tag.tag_id, sample_ids=[ids[0], ids[1]]
         )
-        parity = _value_filter({"even": [ids[0], ids[2]], "odd": [ids[1]]})
+        parity = _value_filter(sample_ids_by_value={"even": [ids[0], ids[2]], "odd": [ids[1]]})
 
         with named_filters.activate(filters={"parity": parity}):
             query = SampleFilter(tag_ids=[tag.tag_id], named_filters={"parity": ["even"]}).apply(
@@ -867,7 +871,9 @@ class TestSampleFilterNamedFilters:
     ) -> None:
         query = select(SampleTable)
 
-        with named_filters.activate(filters={"parity": _value_filter({"even": []})}):
+        with named_filters.activate(
+            filters={"parity": _value_filter(sample_ids_by_value={"even": []})}
+        ):
             filtered_query = SampleFilter(named_filters=chosen_filters).apply(query=query)
 
         # count_image_annotations_by_collection uses the identity to find a filter without
@@ -885,7 +891,9 @@ class TestSampleFilterNamedFilters:
         sample_filter = SampleFilter(named_filters={"parity": ["blue"]})
 
         with (
-            named_filters.activate(filters={"parity": _value_filter({"even": []})}),
+            named_filters.activate(
+                filters={"parity": _value_filter(sample_ids_by_value={"even": []})}
+            ),
             pytest.raises(NamedFilterError, match="Unknown value 'blue'"),
         ):
             sample_filter.apply(query=select(SampleTable))
@@ -897,7 +905,9 @@ class TestSampleFilterNamedFilters:
             collection_id=collection.collection_id,
             images=[ImageStub(path="0.png"), ImageStub(path="1.png")],
         )
-        parity = _value_filter({"even": [images[0].sample_id], "odd": [images[1].sample_id]})
+        parity = _value_filter(
+            sample_ids_by_value={"even": [images[0].sample_id], "odd": [images[1].sample_id]}
+        )
 
         with named_filters.activate(filters={"parity": parity}):
             result = image_resolver.get_all_by_collection_id(
@@ -946,7 +956,9 @@ class TestSampleFilterNamedFilters:
     def test_mcap_sequence_filter__named_filters(self, db_session: Session) -> None:
         first = mcap_helpers.create_mcap_sequence(session=db_session)
         second = mcap_helpers.add_mcap_sequence(session=db_session, fixture=first)
-        parity = _value_filter({"even": [first.sample_id], "odd": [second.sample_id]})
+        parity = _value_filter(
+            sample_ids_by_value={"even": [first.sample_id], "odd": [second.sample_id]}
+        )
 
         with named_filters.activate(filters={"parity": parity}):
             result = mcap_group_sequence_resolver.get_all_by_collection_id(
@@ -972,7 +984,7 @@ def _create_image_ids(session: Session, count: int) -> list[UUID]:
     return [image.sample_id for image in images]
 
 
-def _value_filter(sample_ids_by_value: dict[str, list[UUID]]) -> NamedFilter:
+def _value_filter(sample_ids_by_value: Mapping[str, Sequence[UUID]]) -> NamedFilter:
     """Creates a named filter that matches the listed samples of each chosen value."""
 
     def _build(values: Sequence[str]) -> ColumnElement[bool]:

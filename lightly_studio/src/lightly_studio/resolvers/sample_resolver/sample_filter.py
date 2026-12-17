@@ -56,7 +56,7 @@ class SampleFilter(RegionSampleIdsFilter):
         query = self._apply_confusion_cell_filter(query)
         query = self._apply_metadata_filters(query)
         query = self._apply_captions_filter(query)
-        query = self._apply_named_filters(query)
+        query = self._apply_named_filters(query=query)
         query = self._apply_region_sample_ids_filter(
             query, sample_id_column=col(SampleTable.sample_id)
         )
