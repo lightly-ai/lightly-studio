@@ -36,8 +36,8 @@ export const useMaskEditApi = (): ((scope: MaskEditScope) => MaskEditApi) => {
     const { updateAnnotations } = useUpdateAnnotationsMutation(hookParams);
     const { deleteAnnotation } = useDeleteAnnotation(hookParams);
 
-    // One lookup per collection outlives each store, so overlapping creates in one new class
-    // create it once.
+    // One lookup per dataset and collection outlives each store, so overlapping creates in one
+    // new class create it once.
     const labelIdLookups = new Map<string, LabelIdLookup>();
     const getLabelIdLookup = ({ collectionId, datasetId }: MaskEditScope): LabelIdLookup => {
         const lookupKey = `${datasetId}\n${collectionId}`;

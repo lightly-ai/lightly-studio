@@ -59,7 +59,7 @@ describe('useCreateLabel', () => {
         expect(canCreateLabel).toBe(true);
     });
 
-    it('settles after the component that called it unmounts', async () => {
+    it('rejects with the request error and passes no per-call callbacks', async () => {
         // TanStack drops per-call callbacks when the observer unmounts, so the hook must not
         // pass any.
         vi.mocked(useCanCreateAnnotationClass).mockReturnValue(true);
