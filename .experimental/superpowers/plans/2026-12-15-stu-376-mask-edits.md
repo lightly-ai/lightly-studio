@@ -376,7 +376,7 @@ it('does nothing for a stroke on a target without a current mask', ...); // targ
 
 **Files:**
 - Modify: `.../maskEditStore/createMaskEditStore.ts`
-- Test: `.../maskEditStore/createMaskEditStore.test.ts`
+- Test: `.../maskEditStore/createMaskEditStore.creates.test.ts`
 
 **Interfaces:**
 - Consumes: `StrokeInput.newAnnotation`, `api.create`, `params.onCreated`, `annotationIds` from `$lib/services/annotationIdMap`.
