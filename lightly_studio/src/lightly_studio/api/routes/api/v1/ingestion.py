@@ -12,15 +12,18 @@ from lightly_studio.api.routes.api.status import HTTP_STATUS_ACCEPTED
 from lightly_studio.api.routes.api.v1 import collections
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.jobs import ingestion_jobs
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.ingestion_job import (
     AddImagesBody,
     AddImagesFromPathBody,
     AddMcapsFromPathBody,
     AddVideosBody,
     AddVideosFromPathBody,
+    EmbedAnnotationsBody,
     EmbedSamplesBody,
 )
 from lightly_studio.models.job import JobStartedView
+from lightly_studio.resolvers import collection_resolver
 
 ingestion_router = APIRouter()
 
@@ -151,4 +154,29 @@ def v1_embed_videos(
     )
     return jobs.start_job(
         runner=runner, job_name=ingestion_jobs.EMBED_VIDEOS, collection_id=collection_id, body=body
+    )
+
+
+@ingestion_router.post(
+    "/collections/{collection_id}/samples:embedAnnotations",
+    status_code=HTTP_STATUS_ACCEPTED,
+    dependencies=[Depends(jobs.require_job_action(job_name=ingestion_jobs.EMBED_ANNOTATIONS))],
+)
+def v1_embed_annotations(
+    session: SessionDep, collection_id: UUID, body: EmbedAnnotationsBody, runner: JobRunnerDep
+) -> JobStartedView:
+    """Start a job that computes embeddings for the annotations of an annotation source.
+
+    The collection is the annotation source. Only the annotations without an embedding get one.
+    The job result is None. A collection that does not exist or is not an annotation source gives
+    status 400.
+    """
+    collection_resolver.check_collection_type(
+        session=session, collection_id=collection_id, expected_type=SampleType.ANNOTATION
+    )
+    return jobs.start_job(
+        runner=runner,
+        job_name=ingestion_jobs.EMBED_ANNOTATIONS,
+        collection_id=collection_id,
+        body=body,
     )

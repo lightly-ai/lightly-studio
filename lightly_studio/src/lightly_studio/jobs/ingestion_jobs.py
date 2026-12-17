@@ -28,6 +28,7 @@ ADD_IMAGES = "add_images"
 ADD_VIDEOS = "add_videos"
 EMBED_IMAGES = "embed_images"
 EMBED_VIDEOS = "embed_videos"
+EMBED_ANNOTATIONS = "embed_annotations"
 
 
 def add_images_from_path(job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
@@ -175,6 +176,18 @@ def embed_videos(job_input: JobInput, _report_progress: ProgressCallback) -> Jso
         LocalIngestionTransport(session=session).embed_videos(
             collection_id=job_function.get_collection_id(job_input=job_input),
             sample_ids=body.sample_ids,
+        )
+    return None
+
+
+def embed_annotations(job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
+    """Compute embeddings for the annotations of an annotation source without one.
+
+    Return None.
+    """
+    with db_manager.session() as session:
+        LocalIngestionTransport(session=session).embed_annotations(
+            collection_id=job_function.get_collection_id(job_input=job_input)
         )
     return None
 

@@ -196,6 +196,12 @@ class LocalIngestionTransport:
             sample_ids=list(dict.fromkeys(sample_ids)),
         )
 
+    def embed_annotations(self, collection_id: UUID) -> None:
+        """Compute embeddings for the annotations of an annotation source without one."""
+        embed_samples.embed_annotation_collection(
+            session=self._get_session(), annotation_collection_id=collection_id
+        )
+
     def add_group_samples(
         self, collection_id: UUID, groups: Sequence[Mapping[str, CreateSample]]
     ) -> list[UUID]:
