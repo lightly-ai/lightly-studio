@@ -561,8 +561,8 @@ def test_serve_video_preview_by_sample_id__redirects_to_original(
 
     assert first_response.status_code == 307
     assert first_response.headers["location"] == f"../{sample_id}"
-    # A client must ask again soon, because a later request can get the clip.
-    assert first_response.headers["cache-control"] == "public, max-age=60"
+    # A later request can get the clip.
+    assert first_response.headers["cache-control"] == "no-store"
     assert second_response.url.path == f"/videos/media/{sample_id}"
     assert second_response.content == VIDEO_BYTES
     assert generate_spy.call_count == 1

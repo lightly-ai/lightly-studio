@@ -38,8 +38,8 @@ MAX_OPEN_RANGE_BYTES = 8 * STREAM_CHUNK_BYTES
 # The workers wait for storage, not for the CPU, so the pool is larger than the CPU count.
 STREAM_WORKER_COUNT = 32
 CACHE_CONTROL = "public, max-age=3600"
-# A client must ask again after this time, because the clip can then be available.
-PREVIEW_REDIRECT_CACHE_CONTROL = f"public, max-age={preview_cache.RETRY_DELAY_SECONDS}"
+# The clip can be available at the next request, for example when the queue is no longer full.
+PREVIEW_REDIRECT_CACHE_CONTROL = "no-store"
 
 
 @dataclass(frozen=True)

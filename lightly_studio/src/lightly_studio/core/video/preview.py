@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import itertools
 import os
+import uuid
 from collections.abc import Iterable, Iterator
 from contextlib import ExitStack
 from fractions import Fraction
 from pathlib import Path
-from uuid import uuid4
 
 import av
 import numpy as np
@@ -103,7 +103,7 @@ def generate_preview(video_path: str, output_path: Path) -> None:
         av.FFmpegError: If the video cannot be decoded or the clip cannot be encoded.
         OSError: If the video cannot be read or the clip cannot be written.
     """
-    temp_path = output_path.with_name(f".{output_path.name}.{uuid4().hex}.tmp")
+    temp_path = output_path.with_name(f".{output_path.name}.{uuid.uuid4().hex}.tmp")
     try:
         with ExitStack() as resources:
             source = frame_decoding.open_container(video_path=video_path, resources=resources)
@@ -149,13 +149,28 @@ def _encode_preview(source: InputContainer, output_path: Path) -> None:
         last_packet = _mux_all_but_last_packet(
             output=output, output_stream=output_stream, frames=preview_frames
         )
-        # The encoder does not know when the last frame ends and uses a default duration.
-        duration_s = selection.get_duration_s()
-        if duration_s is not None and last_packet.pts is not None:
-            end_pts = first_frame.pts + round(duration_s / source_stream.time_base)
-            if end_pts > last_packet.pts:
-                last_packet.duration = end_pts - last_packet.pts
+        _extend_last_packet(
+            last_packet=last_packet,
+            first_pts=first_frame.pts,
+            duration_s=selection.get_duration_s(),
+            time_base=source_stream.time_base,
+        )
         output.mux(last_packet)
+
+
+def _extend_last_packet(
+    last_packet: Packet[VideoStream],
+    first_pts: int,
+    duration_s: float | None,
+    time_base: Fraction,
+) -> None:
+    """Keep the last frame visible until the end of the clip."""
+    # The encoder does not know when the last frame ends and uses a default duration.
+    if duration_s is None or last_packet.pts is None:
+        return
+    end_pts = first_pts + round(duration_s / time_base)
+    if end_pts > last_packet.pts:
+        last_packet.duration = end_pts - last_packet.pts
 
 
 def _mux_all_but_last_packet(
