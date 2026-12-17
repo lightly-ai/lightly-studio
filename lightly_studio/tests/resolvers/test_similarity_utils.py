@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-from sqlmodel import Session
+from sqlmodel import Session, select
 
+from lightly_studio.models.image import ImageTable
+from lightly_studio.resolvers import similarity_utils
 from lightly_studio.resolvers.similarity_utils import (
     distance_to_similarity,
     get_distance_expression,
@@ -9,6 +11,8 @@ from lightly_studio.resolvers.similarity_utils import (
 from tests.helpers_resolvers import (
     create_collection,
     create_embedding_model,
+    create_image,
+    create_sample_embedding,
 )
 
 
@@ -121,3 +125,52 @@ class TestGetDistanceExpression:
 
         assert embedding_model_id == default_model.embedding_model_id
         assert distance_expr is not None
+
+
+class TestApplySimilarityJoin:
+    def test_apply_similarity_join(self, db_session: Session) -> None:
+        collection_id = create_collection(session=db_session).collection_id
+        model_a = create_embedding_model(
+            session=db_session,
+            collection_id=collection_id,
+            embedding_model_name="model_a",
+            embedding_dimension=2,
+        )
+        model_b = create_embedding_model(
+            session=db_session,
+            collection_id=collection_id,
+            embedding_model_name="model_b",
+            embedding_dimension=2,
+        )
+        image_a = create_image(
+            session=db_session, collection_id=collection_id, file_path_abs="/path/a.png"
+        )
+        image_b = create_image(
+            session=db_session, collection_id=collection_id, file_path_abs="/path/b.png"
+        )
+        create_image(session=db_session, collection_id=collection_id, file_path_abs="/path/c.png")
+        for image, model in [(image_a, model_a), (image_b, model_b)]:
+            create_sample_embedding(
+                session=db_session,
+                sample_id=image.sample_id,
+                embedding_model_id=model.embedding_model_id,
+                embedding=[1.0, 0.0],
+            )
+
+        query = similarity_utils.apply_similarity_join(
+            query=select(ImageTable),
+            sample_id_column=ImageTable.sample_id,
+            embedding_model_id=model_a.embedding_model_id,
+        )
+
+        images = db_session.exec(query).all()
+        assert [image.sample_id for image in images] == [image_a.sample_id]
+
+    def test_apply_similarity_join__no_embedding_model(self) -> None:
+        query = select(ImageTable)
+
+        result = similarity_utils.apply_similarity_join(
+            query=query, sample_id_column=ImageTable.sample_id, embedding_model_id=None
+        )
+
+        assert result is query
