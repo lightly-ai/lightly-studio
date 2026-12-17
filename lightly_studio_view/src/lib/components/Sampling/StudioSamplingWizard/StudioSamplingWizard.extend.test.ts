@@ -330,6 +330,31 @@ it('drops the previous tag minimum while checking a different tag', async () => 
     expect(preview()).toBeEnabled();
 });
 
+it.each(['1', '5'])('suspends tag limits while rechecking a maximum of %s', async (value) => {
+    const retained = 2;
+    const counts = { available: retained, outside_filter: 0, retained };
+    countSamplingPreselection.mockResolvedValueOnce({ data: counts });
+    await extend();
+    await screen.findByText(`${retained} images kept.`);
+    await fireEvent.click(screen.getByRole('button', { name: /Change goal/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Remove near-duplicates/ }));
+    const cap = screen.getByRole('spinbutton', { name: 'Maximum images to keep' });
+    await fireEvent.input(cap, { target: { value } });
+    expect(cap).toHaveAttribute('aria-invalid', 'true');
+    const pending = Promise.withResolvers<{ data: PreselectionCounts }>();
+    countSamplingPreselection.mockReturnValueOnce(pending.promise);
+    await fireEvent.click(screen.getByRole('button', { name: 'Refresh count' }));
+    await screen.findByText('Checking selected samples…');
+    expect(cap).toHaveAccessibleDescription(/Loading…/);
+    expect(cap).not.toHaveAccessibleDescription(/Enter a maximum/);
+    expect(cap).not.toHaveAttribute('aria-invalid');
+    expect(cap).not.toHaveAttribute('max');
+    expect(cap).toHaveAttribute('min', '1');
+    pending.resolve({ data: counts });
+    await waitFor(() => expect(cap).toHaveAttribute('aria-invalid', 'true'));
+    expect(cap).toHaveAccessibleDescription(/Enter a maximum/);
+});
+
 it('refreshes a stale retained count and recalculates the additions before retry', async () => {
     countSamplingPreselection.mockResolvedValueOnce({
         data: { available: 2, outside_filter: 0, retained: 2 }

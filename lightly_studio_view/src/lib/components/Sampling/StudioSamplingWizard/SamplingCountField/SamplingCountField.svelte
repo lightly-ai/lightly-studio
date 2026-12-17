@@ -28,15 +28,17 @@
     const availableId = inputId + '-available';
     const statusId = inputId + '-status';
     const limit = $derived(checkingTag || additional === undefined ? available : additional);
+    const minimum = $derived(checkingTag ? undefined : kept);
+    const maximum = $derived(checkingTag && isMaximum ? undefined : (limit ?? available));
     const exceedsAdditional = $derived(
         !checkingTag && additional != null && count != null && count > additional
     );
     const loadFailed = $derived(available === undefined && isError);
     const showHint = $derived(isMaximum || exceedsAdditional || loadFailed);
     const loading = $derived(checkingTag || (available === undefined && !isError));
-    const belowKept = $derived(kept !== undefined && count != null && count < kept);
+    const belowKept = $derived(minimum !== undefined && count != null && count < minimum);
     const exceedsMaximum = $derived(
-        isMaximum && count != null && available !== undefined && available > 0 && count > available
+        isMaximum && count != null && maximum !== undefined && maximum > 0 && count > maximum
     );
 </script>
 
@@ -62,8 +64,8 @@
         type="number"
         aria-describedby={showHint ? `${availableId} ${statusId}` : availableId}
         aria-invalid={belowKept || exceedsMaximum || exceedsAdditional || undefined}
-        min={Math.max(1, kept ?? 0)}
-        max={limit ?? available}
+        min={Math.max(1, minimum ?? 0)}
+        max={maximum}
         {disabled}
         placeholder={isMaximum ? 'No maximum' : undefined}
         value={Number.isNaN(count) ? null : count}
@@ -74,11 +76,11 @@
         <p id={statusId} class="text-muted-foreground">
             {#if kept !== undefined}The maximum includes the kept {sampleType}s.{/if}
             {#if belowKept}
-                Enter a maximum of at least {kept}, or leave it blank.
+                Enter a maximum of at least {minimum}, or leave it blank.
             {:else if exceedsAdditional}
                 Enter {additional} or fewer additional {sampleType}s.
             {:else if exceedsMaximum}
-                Enter a maximum of {available} or less, or leave it blank.
+                Enter a maximum of {maximum} or less, or leave it blank.
             {:else if isMaximum}Leave blank to keep all {sampleType}s that meet the distance
                 threshold. The result can be smaller than the maximum.{/if}
             {#if loadFailed}Could not load the current view.{/if}
