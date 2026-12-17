@@ -12,7 +12,7 @@
 
 ## PR Overview
 
-Twelve stacked PRs. Each branch is based on the one above it. The sizes count added non-test lines, as the Fast Track guardrail does: imports, blank lines and comments count, `tests/` folders don't.
+Thirteen stacked PRs. Each branch is based on the one above it. The sizes count added non-test lines, as the Fast Track guardrail does: imports, blank lines and comments count, `tests/` folders don't.
 
 | PR | Branch | Tasks | Content | Non-test LOC |
 |----|--------|-------|---------|-------|
@@ -21,7 +21,8 @@ Twelve stacked PRs. Each branch is based on the one above it. The sizes count ad
 | 3 | `michal-stu-376-3-mask-save-order` | 3.1–3.2 | `orderMaskChanges`, request queue | ~100 |
 | 4 | `michal-stu-376-4-mask-edit-store` | 4.1 | Store: strokes on existing annotations | ~200 |
 | 5 | `michal-stu-376-5-mask-edit-creates` | 5.1 | Store: creates and joins | ~110 |
-| 6 | `michal-stu-376-6-mask-edit-undo` | 6.1 | Undo and redo | ~150 |
+| 6a | `michal-stu-376-6a-mask-edit-store-modules` | 6.0 | Refactor: cached masks and requests move out of the store | ~95 |
+| 6b | `michal-stu-376-6b-mask-edit-undo` | 6.1 | Undo and redo | ~290 |
 | 7 | `michal-stu-376-7-mask-edit-recovery` | 7.1–7.3 | First load, back to the cache, errors, card requests, randomized test | ~150 |
 | 8 | `michal-stu-376-8-mask-edit-adapters` | 8.1–8.2 | Server API hook, query cache adapter | ~160 |
 | 9 | `michal-stu-376-9-mask-edit-store-panel` | 9.1–9.3 | Context, panel wiring, navigation guard, card deletes and moves through the store, busy | ~210 |
@@ -419,7 +420,23 @@ it('follows an ID that another undo entry replaced', ...); // annotationIds.repl
 
 ---
 
-## PR 6: Undo and redo
+## PR 6a: Store modules
+
+### Task 6.0: Move the cached masks and the requests out of the store
+
+A refactor with no behaviour change, so PR 6b holds only undo and redo. The store passed the 400-line file limit when undo was added; the moved code is PR 5's.
+
+**Files:**
+- Create: `.../maskEditStore/createCachedMasks.ts`: reads and decodes the segmentation masks in the cache (`mask(id)`, `editable()`).
+- Create: `.../maskEditStore/maskRequests.ts`: the `MaskRequest` type and `toStrokeRequest`.
+- Modify: `.../maskEditStore/createMaskEditStore.ts`: uses both.
+
+- [ ] **Step 1: Move the code.** The existing store tests pass unchanged.
+- [ ] **Step 2: Commit** — `refactor: move the cached masks and the requests out of the mask edit store`
+
+---
+
+## PR 6b: Undo and redo
 
 ### Task 6.1: Undo and redo
 
