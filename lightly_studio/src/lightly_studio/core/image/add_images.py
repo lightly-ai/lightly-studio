@@ -279,8 +279,7 @@ def load_into_dataset_from_labelformat(  # noqa: PLR0913
     _record_outcomes(report=report, images=images, outcomes=result.outcomes)
     created_sample_ids = list(result.sample_ids.values())
 
-    # Phase 2: Annotation creation. An interrupted earlier run can leave images without
-    # annotations, so also annotate the existing images that have none in this source.
+    # Phase 2: Annotate also existing images without annotations, e.g. after an interrupted run.
     path_to_sample_id = _get_sample_ids_of_input(
         root_collection_id=root_collection_id, images=images, result=result
     )

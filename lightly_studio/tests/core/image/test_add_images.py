@@ -514,6 +514,32 @@ def test_load_into_dataset_from_labelformat__annotates_existing_images(
     assert len(samples[0].sample.annotations) == 1
 
 
+def test_load_into_dataset_from_labelformat__second_run_adds_no_duplicates(
+    persistent_session: Session,
+) -> None:
+    collection = helpers_resolvers.create_collection(persistent_session)
+    helpers_resolvers.create_images(
+        persistent_session,
+        collection.collection_id,
+        [ImageStub(path="/images/image.jpg", width=100, height=200)],
+    )
+    label_input = _get_labelformat_input_obj_det(filename="image.jpg")
+
+    for _ in range(2):
+        add_images.load_into_dataset_from_labelformat(
+            ingestion=LocalIngestionTransport(),
+            root_collection_id=collection.collection_id,
+            input_labels=label_input,
+            images_path="/images",
+        )
+
+    samples = image_resolver.get_all_by_collection_id(
+        session=persistent_session, collection_id=collection.collection_id
+    ).samples
+    assert len(samples) == 1
+    assert len(samples[0].sample.annotations) == 1
+
+
 def test_load_into_collection_from_coco_captions(
     persistent_session: Session, tmp_path: Path
 ) -> None:
