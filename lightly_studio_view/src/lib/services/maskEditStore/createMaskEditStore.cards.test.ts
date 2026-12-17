@@ -18,9 +18,10 @@ const { undo, clearReversibleActions } = useReversibleActions();
 
 type FakeApi = ReturnType<typeof createTestStore>['api'];
 
-/** A card request that deletes `annotationId` through the fake API, so it shows in `api.calls`. */
+/** A card request that deletes `annotationId` through the fake API, so it shows in `api.calls`.
+ *  It resolves the ID when it is sent, as the cards do. */
 const cardDelete = (api: FakeApi, annotationId: string) => ({
-    send: () => api.api.remove(annotationId, 'segmentation_mask', {}),
+    send: () => api.api.remove(annotationIds.resolve(annotationId), 'segmentation_mask', {}),
     deletes: annotationId
 });
 
@@ -68,6 +69,68 @@ describe('createMaskEditStore card requests', () => {
             { kind: 'update', id: 'a', bits: '1100' }
         ]);
         expect(api.calls).toHaveLength(2);
+    });
+
+    it('hides the new ID of an annotation that a card undo queued before the delete re-created', async () => {
+        const { store, api, cache, brush } = createTestStore([
+            segmentation('a', '1100'),
+            segmentation('b', '0001')
+        ]);
+        let finishRecreate = () => {};
+        // The card undo re-creates a as a2.
+        void store.queueRequests([
+            { send: () => new Promise<void>((resolve) => (finishRecreate = resolve)) }
+        ]);
+        const [deletion] = store.queueRequests([cardDelete(api, 'a')]);
+        annotationIds.replace('a', 'a2');
+        cache.annotations = [segmentation('a2', '1100'), segmentation('b', '0001')];
+        cache.emitLoaded();
+
+        expect(store.currentMask('a2')).toBeNull();
+        store.stroke(brush('b', '0100'));
+        finishRecreate();
+        await flushPromises();
+        await api.respond();
+        await api.respond();
+
+        await expect(deletion).resolves.toBeUndefined();
+        expect(store.currentMask('a2')).toBeNull();
+        expect(api.calls).toMatchObject([
+            { kind: 'remove', id: 'a2' },
+            { kind: 'update', id: 'b', bits: '0101' }
+        ]);
+        expect(api.calls).toHaveLength(2);
+    });
+
+    it('hides the new ID until the redo of a card delete is sent', async () => {
+        const { store, api, cache, brush } = createTestStore([
+            segmentation('a', '1100'),
+            segmentation('b', '0001')
+        ]);
+        let finishRecreate = () => {};
+        // Keeps the card requests queued, so both deletes of a wait unsent.
+        store.stroke(brush('b', '0010'));
+        void store.queueRequests([cardDelete(api, 'a')]);
+        // The card undo re-creates a as a2, and the card redo deletes it again.
+        void store.queueRequests([
+            { send: () => new Promise<void>((resolve) => (finishRecreate = resolve)) }
+        ]);
+        void store.queueRequests([cardDelete(api, 'a')]);
+        await api.respond();
+        await api.respond();
+        annotationIds.replace('a', 'a2');
+        cache.annotations = [segmentation('a2', '1100'), segmentation('b', '0011')];
+        cache.emitLoaded();
+
+        expect(store.currentMask('a2')).toBeNull();
+        finishRecreate();
+        await flushPromises();
+        await api.respond();
+        expect(api.calls).toMatchObject([
+            { kind: 'update', id: 'b', bits: '0011' },
+            { kind: 'remove', id: 'a' },
+            { kind: 'remove', id: 'a2' }
+        ]);
     });
 
     it('still drops the edits after an empty card action', async () => {

@@ -10,6 +10,7 @@ import {
     type CardRequests,
     type CardResults
 } from './cardRequests';
+import { createBusyState, type OpenStroke } from './createBusyState';
 import { createCachedMasks, type EditableAnnotation } from './createCachedMasks';
 import { createLoadState } from './createLoadState';
 import { createRequestQueue } from './createRequestQueue';
@@ -24,6 +25,7 @@ import {
 import { createPendingCreates, isPlaceholderId, newPlaceholderId } from './pendingCreates';
 import { toOrderedEdits, type StrokeTarget } from './strokeEdits';
 import { toStrokeChanges } from './strokeHistoryEntry';
+import { createUnsentCardDeletes } from './unsentCardDeletes';
 import type {
     AnnotationsCache,
     MaskEdit,
@@ -37,13 +39,6 @@ import type {
 
 /** Opaque; from `beginStroke`. */
 export type StrokeStart = number;
-
-/** A stroke that has ended but waits for its class. The store is busy until it closes. */
-export interface OpenStroke {
-    /** Ends the wait: the tool cancelled or unmounted. Safe to call twice. */
-    close(): void;
-    readonly isClosed: boolean;
-}
 
 interface StrokeInputBase {
     stroke: MaskStroke;
@@ -121,7 +116,6 @@ export function createMaskEditStore({
     onCreated
 }: CreateMaskEditStoreParams): MaskEditStore {
     const edits = writable<Map<string, MaskEdit>>(new Map());
-    const isBusy = writable(false);
     const queue = createRequestQueue<MaskRequest>({
         send: sendRequest,
         onFailure: handleFailure,
@@ -136,8 +130,8 @@ export function createMaskEditStore({
         isReplaced: (annotationId) => ownIds.resolve(annotationId) !== annotationId
     });
     const pendingCreates = createPendingCreates();
-    let idleWaiters: (() => void)[] = [];
-    let openStrokeCount = 0;
+    const unsentCardDeletes = createUnsentCardDeletes(resolveId);
+    const busyState = createBusyState(() => queue.isEmpty());
     let isDestroyed = false;
     const history = createStrokeHistory({
         size,
@@ -150,7 +144,10 @@ export function createMaskEditStore({
     const loadState = createLoadState({
         cache,
         isQueueEmpty: () => queue.isEmpty(),
-        dropEdits: () => edits.set(new Map())
+        dropEdits: () => {
+            edits.set(new Map());
+            unsentCardDeletes.clear();
+        }
     });
 
     async function sendRequest(request: MaskRequest): Promise<void> {
@@ -159,7 +156,7 @@ export function createMaskEditStore({
     }
 
     async function callApi(request: MaskRequestCall): Promise<unknown> {
-        if (request.kind === 'card') return request.send();
+        if (request.kind === 'card') return sendCardRequest(request.send, request.deletes);
         if (request.kind === 'update') {
             return api.update(resolveId(request.annotationId), request.mask, HISTORY_REQUEST);
         }
@@ -167,6 +164,15 @@ export function createMaskEditStore({
         const created = await api.create(request.origin, request.mask, HISTORY_REQUEST);
         if (request.kind === 'create') handleCreated(request.annotationId, created);
         else renameAnnotation(resolveId(request.annotationId), created.sample_id);
+    }
+
+    /** The delete mark moves to the ID that the delete removes, so a later re-create keeps its new ID. */
+    function sendCardRequest(send: () => Promise<unknown>, deletes?: string): Promise<unknown> {
+        if (deletes !== undefined) {
+            const deletedId = unsentCardDeletes.markSent(deletes);
+            edits.set(new Map([...get(edits), [deletedId, { kind: 'deleted', origin: null }]]));
+        }
+        return send();
     }
 
     async function removeAnnotation(annotationId: string): Promise<void> {
@@ -210,32 +216,13 @@ export function createMaskEditStore({
         }
     }
 
-    function isIdle(): boolean {
-        return openStrokeCount === 0 && queue.isEmpty();
-    }
-
-    function refreshBusy(): void {
-        const idle = isIdle();
-        if (idle) {
-            // Before `isBusy.set`, so a subscriber that throws can't leave a waiter unresolved.
-            const waiters = idleWaiters;
-            idleWaiters = [];
-            for (const resolve of waiters) resolve();
-        }
-        isBusy.set(!idle);
-    }
-
     function handleQueueEmpty(): void {
         loadState.markQueueEmpty();
-        refreshBusy();
-    }
-
-    function whenIdle(): Promise<void> {
-        if (isIdle()) return Promise.resolve();
-        return new Promise((resolve) => idleWaiters.push(resolve));
+        busyState.refresh();
     }
 
     function currentMask(annotationId: string): PixelMask | null {
+        if (unsentCardDeletes.deletes(annotationId)) return null;
         const edit = get(edits).get(annotationId);
         if (edit !== undefined) return edit.kind === 'mask' ? edit.pixels : null;
         return cachedMasks.mask(annotationId);
@@ -251,6 +238,7 @@ export function createMaskEditStore({
             }
             editable.set(id, { mask: edit.pixels, encoded: edit.encoded, origin: edit.origin });
         }
+        for (const id of unsentCardDeletes.currentIds()) editable.delete(id);
         return editable;
     }
 
@@ -262,7 +250,7 @@ export function createMaskEditStore({
             if (edit.kind === 'deleted') pendingCreates.remove(id);
         }
         queue.push(requests);
-        refreshBusy();
+        busyState.refresh();
     }
 
     /** Queues one request for each edit, in the given order. A new target gets a create. */
@@ -335,9 +323,12 @@ export function createMaskEditStore({
             const refusal = () => Promise.reject(new Error(CARD_REFUSED_MESSAGE));
             return cardRequests.map(refusal) as CardResults<T>;
         }
-        const called = cardRequests.map(({ send }) => toCalledRequest({ kind: 'card', send }));
+        const called = cardRequests.map(({ send, deletes }) =>
+            toCalledRequest({ kind: 'card', send, deletes })
+        );
         // Nothing queued means no `onEmpty`, which would keep the edits for good.
         if (called.length > 0) {
+            unsentCardDeletes.add(cardRequests.flatMap(({ deletes }) => deletes ?? []));
             queueEdits(
                 toCardDeleteEdits(cardRequests),
                 called.map(({ request }) => request)
@@ -346,30 +337,13 @@ export function createMaskEditStore({
         return called.map(({ done }) => done) as CardResults<T>;
     }
 
-    function openStroke(): OpenStroke {
-        let isClosed = false;
-        openStrokeCount += 1;
-        refreshBusy();
-        return {
-            close() {
-                if (isClosed) return;
-                isClosed = true;
-                openStrokeCount -= 1;
-                refreshBusy();
-            },
-            get isClosed() {
-                return isClosed;
-            }
-        };
-    }
-
     return {
         edits: readonly(edits),
-        isBusy: readonly(isBusy),
-        whenIdle,
+        isBusy: busyState.isBusy,
+        whenIdle: busyState.whenIdle,
         currentMask,
         beginStroke: () => pendingCreates.returnCount(),
-        openStroke,
+        openStroke: busyState.openStroke,
         queueRequests,
         stroke(input) {
             try {

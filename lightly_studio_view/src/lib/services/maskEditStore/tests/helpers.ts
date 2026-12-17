@@ -19,13 +19,11 @@ export const PARENT_SAMPLE_ID = 'sample';
 
 export const maskFromBits = (bits: string): PixelMask => Uint8Array.from(bits, Number);
 
-/** The bits of a mask one row high; `width` is its length. */
-export const bitsFromRle = (rle: number[], width = SIZE.width): string =>
-    Array.from(decodeRLEToBinaryMask(rle, width, SIZE.height)).join('');
+const bitsFromRle = (rle: number[]): string =>
+    Array.from(decodeRLEToBinaryMask(rle, SIZE.width, SIZE.height)).join('');
 
 export const flushPromises = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-/** A segmentation annotation one row high, as wide as `bits`. */
 export function segmentation(id: string, bits: string, labelName = 'cat'): AnnotationView {
     return {
         parent_sample_id: PARENT_SAMPLE_ID,
@@ -37,7 +35,7 @@ export function segmentation(id: string, bits: string, labelName = 'cat'): Annot
         segmentation_details: {
             x: 0,
             y: 0,
-            width: bits.length,
+            width: SIZE.width,
             height: SIZE.height,
             segmentation_mask: encodeBinaryMaskToRLE(maskFromBits(bits))
         }
