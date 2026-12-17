@@ -516,8 +516,10 @@ it('orders an undo by what its stroke did, also once the edits were dropped', ..
 ### Task 7.2: Errors and card requests
 
 **Files:**
-- Modify: `.../maskEditStore/createMaskEditStore.ts`, `lightly_studio_view/src/lib/hooks/useReversibleActions.ts`
-- Test: `.../maskEditStore/createMaskEditStore.errors.test.ts`, `lightly_studio_view/src/lib/hooks/useReversibleActions.test.ts`
+- Refactor first (own commit): move the load state (first load, awaiting load, refused-stroke reload) into `.../maskEditStore/createLoadState.ts`. The store is near the 400-line limit.
+- Create: `.../maskEditStore/cardRequests.ts` (`CardRequest`, the deleted marks of card deletes), `.../maskEditStore/strokeEdits.ts` (`toOrderedEdits` and `StrokeTarget`, moved from the store)
+- Modify: `.../maskEditStore/createMaskEditStore.ts`, `.../maskEditStore/createLoadState.ts` (failure state), `.../maskEditStore/maskRequests.ts` (card requests; `caller` replaces `historyStep`; `strokeEntryId`), `.../maskEditStore/createStrokeHistory.ts` (`addEntry` returns the entry ID; `removeEntries`), `.../maskEditStore/pendingCreates.ts` (`clear`, `isPlaceholderId`), `.../maskEditStore/index.ts`, `lightly_studio_view/src/lib/hooks/useReversibleActions.ts`
+- Test: `.../maskEditStore/createMaskEditStore.errors.test.ts`, `.../maskEditStore/createMaskEditStore.cards.test.ts` (the card request tests, so each file stays under 400 lines), `lightly_studio_view/src/lib/hooks/useReversibleActions.test.ts`. Adapt two earlier tests to the failure path: `creates again after a create failed` loads before the second stroke, and `updates a trimmed annotation that the cache no longer has, and fails when it is gone` no longer sends the dropped update.
 
 **Interfaces:**
 - Produces: `removeReversibleActions(ids: string[]): void` in `useReversibleActions` (removes from the undo and the redo stack), and on the store:
@@ -542,7 +544,7 @@ queueRequests<T extends unknown[]>(requests: { [K in keyof T]: CardRequest<T[K]>
 // useReversibleActions.test.ts
 it('removes the given entries from both stacks', ...);
 
-// createMaskEditStore.errors.test.ts
+// createMaskEditStore.errors.test.ts (the card request tests are in createMaskEditStore.cards.test.ts)
 it('on a failure drops what is not sent, reloads and shows one toast', ...);
 it('drops the undo entries of the strokes after the failed one and keeps older ones', ...);
 it('keeps the entry of the failed stroke', ...);
@@ -550,7 +552,7 @@ it('undo after the reload restores every mask from before a stroke whose trim fa
 it('undo removes the pixels of a request that the server committed but the browser saw fail', ...);
 it('undo of a create that failed restores only the trimmed annotations', ...); // placeholder has no real ID → no delete
 it('keeps the entry of an undo whose request fails, and shows no store toast', ...); // execute rejects
-it('refuses strokes and undo between a failure and its reload', ...); // stroke → { kind: 'refused' }, execute rejects, nothing sent
+it('refuses strokes and undo between a failure and its reload', ...); // stroke → { kind: 'refused' }, undo rejects and its entry stays, nothing sent
 it('reloads on a refused stroke after the recovery reload failed', ...);
 it('takes the failure path when an update finds no annotation, from a stroke or an undo, without a re-create', ...); // the server answers 400
 it('shows the message of AnnotationClassNotAvailableError and never sends the trims', ...);
@@ -570,7 +572,7 @@ it('updates instead of re-creating after an erase whose delete failed', ...); //
 ```
 
 - [ ] **Step 2: Run them to see them fail.**
-- [ ] **Step 3: Implement** — `onFailure`: `dropPending()`; reject the promise of every dropped request that carries one (undo and card requests), and of a failed undo request; `removeReversibleActions` for the entries of strokes with a dropped request, except the failed request's stroke; clear pending creates; set `failed`; `cache.reload()`; toast unless an undo or redo sent the failed request. `failed` blocks `stroke` (`refused`), every undo and redo (reject) and `queueRequests` (reject) until the next load, which clears `failed` and `edits` together, unconditionally: nothing was queued meanwhile. `queueRequests` is not blocked by the first load. In one step it sets the edit of each `deletes` to `{ kind: 'deleted', origin }`, clears `awaitingLoad` like a stroke, and pushes one request per item that calls its `send` and is marked as a card request (no store toast on failure, like undo requests). It adds no undo entry: the card adds its own. The usual `onEmpty` reload then drops the marks once the cache has caught up, as for strokes.
+- [ ] **Step 3: Implement** — Each request carries `caller` (the promise of the undo, redo or card action that queued it, else null) and `strokeEntryId` (the undo entry of the stroke that queued it, else null); `addEntry` runs before the stroke's requests are queued, so it can return the ID. `onFailure`: `dropPending()`; reject with the failure's error the promise of the failed request and of every dropped request that carries one; `removeReversibleActions` for the entries of strokes with a dropped request, except the failed request's stroke; clear pending creates; set `failed`; toast (`getCreateLabelErrorMessage(error, ...)`) unless the failed request has a `caller`. The queue is then empty, so `onEmpty` follows at once and makes the one reload. A remove whose ID is still a placeholder when it is sent sends nothing: its create failed. `failed` blocks `stroke` (`refused`), every undo and redo (reject) and `queueRequests` (reject) until the next load, which clears `failed` and `edits` together, unconditionally: nothing was queued meanwhile. `queueRequests` is not blocked by the first load. In one step it sets the edit of each `deletes` to `{ kind: 'deleted', origin }` (origin from `edits`, else the cache; an annotation that neither has gets no mark), clears `awaitingLoad` like a stroke, and pushes one request per item that calls its `send` and is marked as a card request (no store toast on failure, like undo requests). It adds no undo entry: the card adds its own. The usual `onEmpty` reload then drops the marks once the cache has caught up, as for strokes.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: keep undo usable after a failed mask save`
 
