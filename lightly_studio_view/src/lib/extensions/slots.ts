@@ -29,7 +29,8 @@ export interface SlotProps {
         setNamedFilter: (name: string, values: string[]) => void;
     };
 
-    // The sample.details slots are in the image screen and in the MCAP sequence screen.
+    // The sample.details slots are in the image screen and in the MCAP sequence screen. The video
+    // frame screen has only sample.details.side-panel.
 
     // Wrap. Header row, left side. The component replaces the breadcrumb. Keep it to one line
     // that is not taller than the default breadcrumb.
