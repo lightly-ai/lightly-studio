@@ -16,6 +16,7 @@
     import { isWholeVideoClassificationAnnotation } from '$lib/utils';
     import VideoFrameAnnotationItem from '../VideoFrameAnnotationItem/VideoFrameAnnotationItem.svelte';
     import Video from '../Video/Video.svelte';
+    import { isLargeTile } from './VideoItem.helpers';
     import { page } from '$app/state';
 
     let {
@@ -44,8 +45,12 @@
     // Start it with the initial frame
     let frames = $state<FrameView[]>(untrack(() => (video.frame == null ? [] : [video.frame])));
 
-    // The grid tile plays a small preview clip, not the original video.
-    const videoSrc = $derived(`${PUBLIC_VIDEOS_MEDIA_URL}/${video.sample_id}/preview`);
+    // A grid tile plays a small preview clip, and a large tile plays the original video.
+    const videoSrc = $derived.by(() => {
+        const originalUrl = `${PUBLIC_VIDEOS_MEDIA_URL}/${video.sample_id}`;
+        const devicePixelRatio = globalThis.window?.devicePixelRatio || 1;
+        return isLargeTile({ size, devicePixelRatio }) ? originalUrl : `${originalUrl}/preview`;
+    });
 
     async function handleMouseEnter() {
         isHovering = true;

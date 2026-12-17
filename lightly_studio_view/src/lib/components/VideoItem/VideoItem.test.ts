@@ -123,6 +123,15 @@ describe('VideoItem', () => {
             );
         });
 
+        it('plays the original video in a large tile', async () => {
+            vi.mocked(getAllFrames).mockReturnValueOnce(new Promise<never>(() => {}));
+            render(VideoItem, { props: { video: videoWithFrame, size: 600 } });
+
+            await hoverVideo();
+
+            expect(screen.getByTestId('video')).toHaveAttribute('src', '/videos/media/video-1');
+        });
+
         it('does not load frames for a video without a first frame', async () => {
             render(VideoItem, { props: { video: baseVideo, size: 100 } });
 
