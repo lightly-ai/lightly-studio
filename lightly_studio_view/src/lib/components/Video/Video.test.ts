@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FrameView, VideoView } from '$lib/api/lightly_studio_local';
 import type { ComponentProps } from 'svelte';
@@ -55,6 +55,8 @@ describe('Video', () => {
     });
 
     afterEach(() => {
+        // Unmount before the mocks go away, because the unmount cancels the frame callback.
+        cleanup();
         const prototype: Partial<HTMLVideoElement> = HTMLVideoElement.prototype;
         delete prototype.requestVideoFrameCallback;
         delete prototype.cancelVideoFrameCallback;
