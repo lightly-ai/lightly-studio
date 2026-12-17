@@ -81,6 +81,7 @@
     import EmbeddingSelectionFilterItem from '$lib/components/EmbeddingSelectionFilterItem/EmbeddingSelectionFilterItem.svelte';
     import ConfusionCellFilterItem from '$lib/components/ConfusionCellFilterItem';
     import ClearAllFiltersButton from '$lib/components/ClearAllFiltersButton';
+    import { NamedFiltersSlot } from '$lib/extensions';
     import {
         useSelectionSummary,
         useImageAnnotationCounts,
@@ -770,6 +771,9 @@
                                     allowAssign={!isCaptions}
                                 />
                             </div>
+                            {#if isImages || isPointClouds}
+                                <NamedFiltersSlot {collectionId} isMcapSequences={isPointClouds} />
+                            {/if}
 
                             <EmbeddingSelectionFilterItem
                                 {collectionIdStore}

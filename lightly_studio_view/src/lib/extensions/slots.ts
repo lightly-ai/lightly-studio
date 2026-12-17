@@ -16,6 +16,18 @@ export interface SlotProps {
     // order for each card of the page, also after more pages load. Use them as the query key and
     // set a staleTime, so that a page costs one request.
     'sample.grid.item': { sampleId: string; pageSampleIds: string[]; width: number };
+    // Add. Filter panel of the image grid and of the MCAP sequence grid, below the tags. Each
+    // component is a block of the panel width and scrolls with the panel. namedFilters has the
+    // chosen values by filter name. The screen keeps the values, sends them with the grid filter
+    // and clears them with the other filters, so the component only draws them. setNamedFilter
+    // replaces the values of one filter, and an empty list removes the filter. Call it on a user
+    // action: a call before the grid is mounted has no effect. Register each name on the server,
+    // or the grid requests fail.
+    'grid.filter-panel': {
+        collectionId: string;
+        namedFilters: Record<string, string[]>;
+        setNamedFilter: (name: string, values: string[]) => void;
+    };
 
     // The sample.details slots are in the image screen and in the MCAP sequence screen.
 
