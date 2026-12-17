@@ -381,7 +381,7 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
 
     Writes through the active transport. An error for the annotations of a video keeps the videos
     and the annotations that are already added. A video that is already in the dataset gets its
-    annotations only if its frames have no annotations in the default annotation collection, so
+    annotations only if its frames have no annotations in the default annotation source, so
     a second run completes an interrupted run.
 
     Important: due to the missing file extension for the video file names in YouTube-VIS,
@@ -744,7 +744,7 @@ def _get_frame_number_to_id(frames_collection_id: UUID, video_path: str) -> dict
 
 
 def _has_annotations(frame_ids: Sequence[UUID], annotation_collection_id: UUID | None) -> bool:
-    """Return True if the annotation collection has an annotation on one of the frames."""
+    """Return True if the annotation source has an annotation on one of the frames."""
     if annotation_collection_id is None:
         return False
     return bool(

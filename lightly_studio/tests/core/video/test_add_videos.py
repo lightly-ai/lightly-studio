@@ -43,6 +43,16 @@ from lightly_studio.resolvers import (
 from tests.helpers_resolvers import create_collection, create_embedding_model
 from tests.resolvers.video.helpers import VideoStub, create_video_file, create_videos
 
+# Boxes per object and frame of the videos of `_create_two_annotated_videos`.
+VIDEO_1_BOXES: list[list[list[float] | None]] = [
+    [[1.0, 2.0, 3.0, 4.0], None],
+    [None, [5.0, 6.0, 7.0, 8.0]],
+]
+VIDEO_2_BOXES: list[list[list[float] | None]] = [
+    [[1.0, 2.0, 3.0, 4.0], [1.0, 2.0, 3.0, 4.0]],
+    [[5.0, 6.0, 7.0, 8.0], None],
+]
+
 
 def test_collect_video_file_paths__allowed_extensions(tmp_path: Path) -> None:
     for name in ["a.mp4", "b.MOV", "c.avi"]:
@@ -977,7 +987,7 @@ def test_load_video_annotations_from_labelformat__second_run_adds_missing_annota
 ) -> None:
     # Arrange: the first run adds both videos and stops before their annotations.
     input_labels = _create_two_annotated_videos(tmp_path=tmp_path)
-    collection = create_collection(persistent_session, sample_type=SampleType.VIDEO)
+    collection = create_collection(session=persistent_session, sample_type=SampleType.VIDEO)
     interruption = mocker.patch.object(
         labelformat_helpers, "create_label_map", side_effect=RuntimeError("interrupted")
     )
@@ -992,18 +1002,18 @@ def test_load_video_annotations_from_labelformat__second_run_adds_missing_annota
         collection=collection, input_labels=input_labels, tmp_path=tmp_path
     )
 
-    # Assert: 2 annotations from video_1 and 3 from video_2.
+    # Assert: 2 boxes in VIDEO_1_BOXES and 3 boxes in VIDEO_2_BOXES.
     assert created_sample_ids == []
-    assert len(annotation_resolver.get_all(persistent_session).annotations) == 5
+    assert len(annotation_resolver.get_all(session=persistent_session).annotations) == 5
 
 
 @pytest.mark.usefixtures("both_transports")
 def test_load_video_annotations_from_labelformat__runs_again_without_duplicates(
     persistent_session: Session, tmp_path: Path, mocker: MockerFixture
 ) -> None:
-    # Arrange: the first run stops after the annotations of video_1.
+    # Arrange: the first run stops after the 2 annotations of VIDEO_1_BOXES.
     input_labels = _create_two_annotated_videos(tmp_path=tmp_path)
-    collection = create_collection(persistent_session, sample_type=SampleType.VIDEO)
+    collection = create_collection(session=persistent_session, sample_type=SampleType.VIDEO)
     interruption = mocker.patch.object(
         add_videos, "_create_object_tracks", side_effect=[{}, RuntimeError("interrupted")]
     )
@@ -1012,22 +1022,23 @@ def test_load_video_annotations_from_labelformat__runs_again_without_duplicates(
             collection=collection, input_labels=input_labels, tmp_path=tmp_path
         )
     mocker.stop(interruption)
-    assert len(annotation_resolver.get_all(persistent_session).annotations) == 2
+    assert len(annotation_resolver.get_all(session=persistent_session).annotations) == 2
 
     # Act
     _load_two_annotated_videos(collection=collection, input_labels=input_labels, tmp_path=tmp_path)
     _load_two_annotated_videos(collection=collection, input_labels=input_labels, tmp_path=tmp_path)
 
-    # Assert: 2 annotations from video_1 and 3 from video_2.
-    assert len(annotation_resolver.get_all(persistent_session).annotations) == 5
+    # Assert: 2 boxes in VIDEO_1_BOXES and 3 boxes in VIDEO_2_BOXES.
+    assert len(annotation_resolver.get_all(session=persistent_session).annotations) == 5
 
 
+@pytest.mark.usefixtures("both_transports")
 def test_load_video_annotations_from_labelformat__skips_existing_video_on_frame_mismatch(
-    persistent_session: Session, tmp_path: Path
+    persistent_session: Session, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     # Arrange: an earlier import adds 1 of the 2 frames of each video.
     input_labels = _create_two_annotated_videos(tmp_path=tmp_path)
-    collection = create_collection(persistent_session, sample_type=SampleType.VIDEO)
+    collection = create_collection(session=persistent_session, sample_type=SampleType.VIDEO)
     add_videos.load_into_collection_from_paths(
         session=persistent_session,
         collection_id=collection.collection_id,
@@ -1036,10 +1047,14 @@ def test_load_video_annotations_from_labelformat__skips_existing_video_on_frame_
     )
 
     # Act
-    _load_two_annotated_videos(collection=collection, input_labels=input_labels, tmp_path=tmp_path)
+    with caplog.at_level("WARNING"):
+        _load_two_annotated_videos(
+            collection=collection, input_labels=input_labels, tmp_path=tmp_path
+        )
 
     # Assert
-    assert annotation_resolver.get_all(persistent_session).annotations == []
+    assert annotation_resolver.get_all(session=persistent_session).annotations == []
+    assert "Skipping annotations: Number of frames in annotation (2)" in caplog.text
 
 
 def test_process_video_annotations_object_detection() -> None:
@@ -1171,16 +1186,13 @@ def _create_two_annotated_videos(tmp_path: Path) -> _ObjectDetectionTrackInput:
                 filename="video_1.mp4",
                 number_of_frames=2,
                 categories=categories,
-                boxes_by_object=[[[1.0, 2.0, 3.0, 4.0], None], [None, [5.0, 6.0, 7.0, 8.0]]],
+                boxes_by_object=VIDEO_1_BOXES,
             ),
             _get_object_detection_track(
                 filename="video_2.mp4",
                 number_of_frames=2,
                 categories=categories,
-                boxes_by_object=[
-                    [[1.0, 2.0, 3.0, 4.0], [1.0, 2.0, 3.0, 4.0]],
-                    [[5.0, 6.0, 7.0, 8.0], None],
-                ],
+                boxes_by_object=VIDEO_2_BOXES,
             ),
         ],
     )
