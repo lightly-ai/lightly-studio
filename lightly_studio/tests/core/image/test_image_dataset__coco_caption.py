@@ -187,6 +187,8 @@ class TestDataset:
 
         file_paths = sorted(sample.file_path_abs for sample in dataset)
         assert file_paths == [f"{root}/images/image1.jpg", f"{root}/images/image2.jpg"]
+        captions = sorted(caption for sample in dataset for caption in sample.captions)
+        assert captions == ["Caption 1 of image 1", "Caption 1 of image 2", "Caption 2 of image 1"]
 
 
 def _create_sample_images(image_paths: list[Path]) -> None:
