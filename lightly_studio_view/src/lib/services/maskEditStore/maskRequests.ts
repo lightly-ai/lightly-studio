@@ -32,8 +32,12 @@ export function toStrokeRequest(
 }
 
 export function toHistoryRequest(call: MaskRequestCall): HistoryRequest {
-    const { promise, resolve, reject } = Promise.withResolvers<void>();
-    return { request: { ...call, historyStep: { resolve, reject } }, done: promise };
+    // Not Promise.withResolvers: Safari has it only from 17.4. The executor runs at once.
+    let request!: MaskRequest;
+    const done = new Promise<void>((resolve, reject) => {
+        request = { ...call, historyStep: { resolve, reject } };
+    });
+    return { request, done };
 }
 
 function toStrokeRequestCall(

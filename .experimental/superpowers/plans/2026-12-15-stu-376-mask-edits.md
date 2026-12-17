@@ -441,7 +441,7 @@ A refactor with no behaviour change, so PR 6b holds only undo and redo. The stor
 ### Task 6.1: Undo and redo
 
 **Files:**
-- Modify: `.../maskEditStore/createMaskEditStore.ts`, `.../maskEditStore/maskRequests.ts` (requests of an undo or a redo) and `.../maskEditStore/createCachedMasks.ts` (stored encodings; hides the IDs an undo re-created).
+- Modify: `.../maskEditStore/createMaskEditStore.ts`, `.../maskEditStore/maskRequests.ts` (requests of an undo or a redo), `.../maskEditStore/createCachedMasks.ts` (stored encodings; hides the IDs an undo re-created) and `lightly_studio_view/src/lib/hooks/index.ts` (exports `useReversibleActions`).
 - Create: `.../maskEditStore/strokeHistoryEntry.ts` (entry and restore order) and `.../maskEditStore/createStrokeHistory.ts` (undo entries and their requests), so the store stays under 400 lines.
 - Test: `.../maskEditStore/createMaskEditStore.undo.test.ts`
 
@@ -550,6 +550,7 @@ it('takes the failure path when an update finds no annotation, from a stroke or 
 it('shows the message of AnnotationClassNotAvailableError and never sends the trims', ...);
 it('sends a card delete after the requests queued before it', ...); // stroke trims b; queueRequests([{ send, deletes: 'b' }]) → update b, then send
 it('neither trims nor updates an annotation with a queued card delete', ...); // deletes 'b'; brush over b → no request for b; currentMask('b') null
+it('keeps one mask per annotation when a stroke is undone after a card delete and its undo', ...); // brush a; card deletes 'a'; its undo re-creates it as 'a2'; undo the brush → edits has 'a' deleted and 'a2'; a stroke that trims a2 sends one update
 it('queues the requests of a move in one step and drops the delete when the copy fails', ...); // [create, delete]; fail the create → the delete's promise rejects, never sent
 it('takes the failure path without its toast when a card delete fails', ...); // its promise rejects; later requests dropped; reload
 it('rejects a card delete queued behind a failing update', ...); // stroke; queueRequests([{ deletes: 'b' }]); fail the update → the card's promise rejects

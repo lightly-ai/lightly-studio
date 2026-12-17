@@ -314,7 +314,9 @@ describe('createMaskEditStore undo', () => {
 
         void undoNewest();
         void get(reversibleActions)[1].execute();
-        for (let index = 0; index < 6; index++) await api.respond();
+        // The strokes send 3 updates, the undos 3 more.
+        const requestCount = 6;
+        for (let index = 0; index < requestCount; index++) await api.respond();
 
         expect(store.currentMask('b')).toEqual(maskFromBits('0011'));
         expect(api.calls.at(-2)).toMatchObject({ kind: 'update', id: 'b', bits: '0011' });
