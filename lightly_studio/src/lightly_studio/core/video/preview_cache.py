@@ -34,7 +34,8 @@ STALE_TEMP_FILE_SECONDS = 3600
 _BYTES_PER_MB = 2**20
 # The cleanup deletes only the files of the cache. The directory can contain other files.
 # The names come from `_get_preview_path` and `preview.generate_preview`.
-_CLIP_NAME_REGEX = r"[0-9a-f-]{36}-[0-9a-f]{16}\.mp4"
+_UUID_REGEX = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+_CLIP_NAME_REGEX = rf"{_UUID_REGEX}-[0-9a-f]{{16}}\.mp4"
 _CLIP_NAME_PATTERN = re.compile(_CLIP_NAME_REGEX)
 _TEMP_FILE_NAME_PATTERN = re.compile(rf"\.{_CLIP_NAME_REGEX}\.[0-9a-f]{{32}}\.tmp")
 
@@ -60,9 +61,8 @@ async def get_or_create_preview(sample_id: UUID, video_path: str) -> Path | None
         ready after `MAX_WAIT_SECONDS`, or if the cleanup of another job deleted it.
     """
     preview_path = _get_preview_path(sample_id=sample_id, video_path=video_path)
-    # The cleanup deletes the least recently used clips first.
     with contextlib.suppress(FileNotFoundError):
-        os.utime(preview_path)
+        _mark_as_used(clip=preview_path)
         return preview_path
     job = _jobs.get(preview_path)
     if job is None:
@@ -80,6 +80,21 @@ async def get_or_create_preview(sample_id: UUID, video_path: str) -> Path | None
 def _get_preview_path(sample_id: UUID, video_path: str) -> Path:
     path_digest = hashlib.sha256(video_path.encode()).hexdigest()[:16]
     return env.LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_DIR / f"{sample_id}-{path_digest}.mp4"
+
+
+def _mark_as_used(clip: Path) -> None:
+    """Set the access time of the clip. The cleanup deletes the least recently used clips first.
+
+    The modification time stays. The ETag of the response comes from it, and a changed ETag
+    makes the `If-Range` requests of the browser download the full clip.
+
+    Raises:
+        FileNotFoundError: If the clip does not exist.
+    """
+    modified_ns = clip.stat().st_mtime_ns
+    # On Windows, a clip that another response serves cannot be changed. It can still be served.
+    with contextlib.suppress(OSError):
+        os.utime(clip, ns=(time.time_ns(), modified_ns))
 
 
 def _start_job(video_path: str, preview_path: Path) -> asyncio.Future[None]:
@@ -145,8 +160,9 @@ def _stat_files(cache_dir: Path) -> list[tuple[os.DirEntry[str], os.stat_result]
         # The stat of a file of another program can fail, for example on a symlink loop.
         if not _is_cache_file(name=entry.name):
             continue
-        # The other worker can rename or delete its temporary file during the scan.
-        with contextlib.suppress(FileNotFoundError):
+        # The other worker can rename or delete its temporary file during the scan. One entry
+        # that cannot be read, for example a symlink loop, must not stop the cleanup.
+        with contextlib.suppress(OSError):
             entries.append((entry, entry.stat()))
     return entries
 
@@ -162,7 +178,7 @@ def _remove_least_recently_used(
     clips: Sequence[tuple[str, os.stat_result]], max_bytes: int, new_clip: str
 ) -> None:
     total_bytes = sum(stat.st_size for _, stat in clips)
-    for path, stat in sorted(clips, key=lambda clip: clip[1].st_mtime):
+    for path, stat in sorted(clips, key=lambda clip: clip[1].st_atime):
         if total_bytes <= max_bytes:
             return
         # The request that waits for the new clip serves it next.

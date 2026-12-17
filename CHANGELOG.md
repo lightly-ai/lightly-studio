@@ -41,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - You can set a sampling strategy’s strength to zero. An empty strength field now prevents sampling.
-- Hovering a video in the grid plays a low-resolution preview clip, so it loads less data. The clips are kept in `~/.cache/lightly-studio/video-previews`, up to 500 MB; set `LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_DIR` and `LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_MAX_MB` to change this.
+- Hovering a video in the grid plays a low-resolution preview clip, so it loads less data. The clips use about 500 MB in `~/.cache/lightly-studio/video-previews`; set `LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_MAX_MB` to change the size, or `LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_DIR` to a folder that only the cache uses.
 
 - Rename the **Smart select** tool to **Select object** and **Find all instances** to **Find objects**. Their pop-ups show clearer instructions and save buttons.
 

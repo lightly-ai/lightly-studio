@@ -185,6 +185,30 @@ def test_get_or_create_preview__removes_least_recently_used_clips(
     assert sorted(cache_dir.glob("*.mp4")) == sorted([first_path, third_path])
 
 
+def test_get_or_create_preview__cache_hit_keeps_modification_time(mocker: MockerFixture) -> None:
+    mocker.patch.object(preview, "generate_preview", side_effect=_write_clip)
+    sample_id = uuid.uuid4()
+    path = _get_preview(sample_id=sample_id)
+    assert path is not None
+    os.utime(path, (1000, 1000))
+
+    assert _get_preview(sample_id=sample_id) == path
+
+    # The ETag of the response comes from the modification time.
+    assert path.stat().st_mtime == 1000
+    assert path.stat().st_atime > 1000
+
+
+def test_get_or_create_preview__serves_clip_when_marking_fails(mocker: MockerFixture) -> None:
+    mock_generate = mocker.patch.object(preview, "generate_preview", side_effect=_write_clip)
+    sample_id = uuid.uuid4()
+    path = _get_preview(sample_id=sample_id)
+    mocker.patch.object(os, "utime", side_effect=PermissionError("The clip is open."))
+
+    assert _get_preview(sample_id=sample_id) == path
+    mock_generate.assert_called_once()
+
+
 def test_get_or_create_preview__removes_stale_temp_files(
     cache_dir: Path, mocker: MockerFixture
 ) -> None:
@@ -210,8 +234,11 @@ def test_get_or_create_preview__keeps_files_of_other_programs(
     mocker.patch.object(preview, "generate_preview", side_effect=_write_clip)
     cache_dir.mkdir()
     other_video_path = cache_dir / "holiday.mp4"
+    # 36 hexadecimal characters, but not a UUID
+    other_clip_like_path = cache_dir / "0123456789abcdef0123456789abcdef0123-0123456789abcdef.mp4"
     other_temp_path = cache_dir / "notes.tmp"
     other_video_path.write_bytes(bytes(CLIP_BYTES))
+    other_clip_like_path.write_bytes(bytes(CLIP_BYTES))
     other_temp_path.write_bytes(b"")
     stale_time = time.time() - STALE_TEMP_FILE_AGE_SECONDS
     os.utime(other_temp_path, (stale_time, stale_time))
@@ -219,6 +246,7 @@ def test_get_or_create_preview__keeps_files_of_other_programs(
     _get_preview(sample_id=uuid.uuid4())
 
     assert other_video_path.exists()
+    assert other_clip_like_path.exists()
     assert other_temp_path.exists()
 
 
@@ -276,6 +304,25 @@ def test_get_or_create_preview__ignores_unreadable_files_of_other_programs(
     assert old_path is not None
     assert new_path is not None
     assert list(cache_dir.glob("*.mp4")) == [new_path]
+
+
+def test_get_or_create_preview__ignores_unreadable_clips(
+    cache_dir: Path, mocker: MockerFixture
+) -> None:
+    mocker.patch.object(env, "LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_MAX_MB", 0)
+    mocker.patch.object(preview, "generate_preview", side_effect=_write_clip)
+    cache_dir.mkdir()
+    # The stat of a symlink to itself raises an error.
+    unreadable_clip_name = f"{uuid.uuid4()}-{'0' * 16}.mp4"
+    (cache_dir / unreadable_clip_name).symlink_to(unreadable_clip_name)
+
+    old_path = _get_preview(sample_id=uuid.uuid4())
+    new_path = _get_preview(sample_id=uuid.uuid4())
+
+    assert old_path is not None
+    assert new_path is not None
+    assert not old_path.exists()
+    assert new_path.exists()
 
 
 def test_get_or_create_preview__keeps_clip_when_cleanup_fails(mocker: MockerFixture) -> None:
