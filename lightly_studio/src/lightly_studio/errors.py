@@ -86,3 +86,10 @@ class SamplingFilterError(ValueError):
 
 class SampleFieldError(ValueError):
     """A sample type cannot set a field. It is a ValueError, so the routes give status 400."""
+
+
+class NamedFilterError(ValueError):
+    """A named filter is not registered, or it refuses a value.
+
+    It is a ValueError, so the routes give status 400.
+    """
