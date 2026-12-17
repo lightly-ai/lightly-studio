@@ -17,6 +17,7 @@ from lightly_studio.core.dataset_query import transport_query
 from lightly_studio.core.video import add_videos, video_reader
 from lightly_studio.core.video.video_dataset import VideoDataset
 from lightly_studio.database import db_manager
+from lightly_studio.dataset import media_path
 from lightly_studio.embed import embedder_registry
 from lightly_studio.embed.embedder_registry import EmbedderRegistry
 from lightly_studio.embed.random_embedder import RandomEmbedder
@@ -653,7 +654,6 @@ class TestDataset:
         assert len(annotation_resolver.get_all(db_session).annotations) == 2
 
     @pytest.mark.usefixtures("both_transports")
-    @pytest.mark.local_only
     def test_add_videos_from_youtube_vis__cloud_path(
         self,
         db_session: Session,
@@ -669,6 +669,9 @@ class TestDataset:
         _write_boxes(path=tmp_path / "annotations.json", video_name="video_001", x_by_frame=[1, 2])
         # The memory filesystem lists paths without the protocol, a cloud filesystem keeps it.
         mocker.patch.object(add_videos, "collect_video_file_paths", return_value=[video_path])
+        mocker.patch.object(
+            media_path, "_ALLOWED_PROTOCOLS", {*media_path._ALLOWED_PROTOCOLS, "memory"}
+        )
 
         dataset = VideoDataset.create(name="test_dataset")
         dataset.add_videos_from_youtube_vis(

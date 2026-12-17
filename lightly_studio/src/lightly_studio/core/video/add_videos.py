@@ -663,7 +663,7 @@ def _resolve_video_paths_from_labelformat(
     # Construct mappings between path without suffix and actual file path.
     video_path_without_suffix_to_path: dict[str, str] = {}
     for video_file in video_paths:
-        file_path_without_suffix = _without_suffix(path=video_file)
+        file_path_without_suffix = _without_suffix(path=path_utils.normalize_path_root(video_file))
         if file_path_without_suffix in video_path_without_suffix_to_path:
             raise ValueError(
                 f"Duplicate video path '{file_path_without_suffix}' found: "
