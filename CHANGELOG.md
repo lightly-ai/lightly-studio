@@ -61,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: `add_videos_from_youtube_vis` accepts a cloud bucket path for the videos.
 - Python SDK: `add_samples_from_labelformat`, `add_samples_from_yolo`, `add_samples_from_coco`, `add_samples_from_pascal_voc_segmentations` and `add_samples_from_lightly` add annotations to images that are already in the dataset if their annotation source has none. Run them again after an interrupted ingestion to add the missing annotations without duplicates.
 - Python SDK: Run `add_samples_from_coco_caption` again after an interrupted ingestion to add the missing captions. A second run does not add captions twice.
+- Python SDK: Run `add_samples_from_*` again after an interrupted ingestion to add the split tag and the directory tags to the input images that are already in the dataset.
 - Video previews in the grid start to play sooner when you hover over them, and a grid of paused videos uses less CPU.
 - The video grid loads faster on PostgreSQL for datasets with many videos.
 - The image and annotation details pages now step only through the points selected in the embedding plot, and count only those.

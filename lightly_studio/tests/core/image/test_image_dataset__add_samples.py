@@ -110,7 +110,7 @@ def test_add_samples__without_annotation_embeddings(
 
 @pytest.mark.usefixtures("both_transports")
 @pytest.mark.parametrize("add_samples", ADD_SAMPLES_FUNCTIONS)
-def test_add_samples__adds_missing_annotations_after_interrupted_run(
+def test_add_samples__adds_missing_annotations_and_tag_after_interrupted_run(
     mocker: MockerFixture, add_samples: Callable[..., None], tmp_path: Path
 ) -> None:
     _create_image(tmp_path=tmp_path)
@@ -125,6 +125,7 @@ def test_add_samples__adds_missing_annotations_after_interrupted_run(
     add_samples(dataset=dataset, tmp_path=tmp_path, embed_annotations=False)
 
     (sample,) = list(dataset)
+    assert sample.tags == {"train"}
     (annotation,) = sample.annotations
     assert annotation.class_name == "cat"
     assert annotation.annotation_source == "gt"

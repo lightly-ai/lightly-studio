@@ -143,15 +143,22 @@ class TestDataset:
         )
         with pytest.raises(RuntimeError):
             dataset.add_samples_from_coco_caption(
-                annotations_json=annotations_path, images_path=images_path, embed=False
+                annotations_json=annotations_path,
+                images_path=images_path,
+                split="train",
+                embed=False,
             )
         mocker.stop(failing_captions)
 
         for _ in range(2):
             dataset.add_samples_from_coco_caption(
-                annotations_json=annotations_path, images_path=images_path, embed=False
+                annotations_json=annotations_path,
+                images_path=images_path,
+                split="train",
+                embed=False,
             )
 
+        assert [s.tags for s in dataset] == [{"train"}, {"train"}]
         captions_map = {s.file_name: sorted(s.captions) for s in dataset}
         assert captions_map == {
             "image1.jpg": ["Caption 1 of image 1", "Caption 2 of image 1"],
