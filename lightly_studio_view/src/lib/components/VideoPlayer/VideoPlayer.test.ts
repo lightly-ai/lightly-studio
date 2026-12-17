@@ -132,7 +132,7 @@ describe('VideoPlayer', () => {
         const { getByRole, getByLabelText } = render(VideoPlayer, {
             props: { src: 'test-video.mp4' }
         });
-        expect(getByRole('slider')).toBeTruthy();
+        expect(getByRole('slider', { name: 'Seek' })).toBeTruthy();
         expect(getByLabelText('Play')).toBeTruthy();
     });
 

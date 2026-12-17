@@ -13,6 +13,7 @@
     let durationS = $state(120);
     let isPlaying = $state(false);
     let isMuted = $state(true);
+    let volume = $state(1);
     let isFullscreen = $state(false);
     let playbackRate = $state(1);
 
@@ -34,12 +35,17 @@
             {currentTimeS}
             {durationS}
             {isPlaying}
+            {volume}
             {isMuted}
             {isFullscreen}
             {playbackRate}
             {bufferedRanges}
             onPlayPause={() => (isPlaying = !isPlaying)}
             onSeek={(timeS) => (currentTimeS = timeS)}
+            onVolumeChange={(nextVolume) => {
+                volume = nextVolume;
+                isMuted = nextVolume === 0;
+            }}
             onToggleMute={() => (isMuted = !isMuted)}
             onToggleFullscreen={() => (isFullscreen = !isFullscreen)}
             onPlaybackRateChange={(rate) => (playbackRate = rate)}
@@ -53,12 +59,14 @@
             currentTimeS={15}
             durationS={120}
             isPlaying={false}
+            volume={1}
             isMuted={true}
             isFullscreen={false}
             playbackRate={1}
             {bufferedRanges}
             onPlayPause={() => {}}
             onSeek={() => {}}
+            onVolumeChange={() => {}}
             onToggleMute={() => {}}
             onToggleFullscreen={() => {}}
             onPlaybackRateChange={() => {}}
@@ -77,11 +85,13 @@
             currentTimeS={shortCurrentTimeS}
             durationS={4}
             isPlaying={false}
+            volume={1}
             isMuted={true}
             isFullscreen={false}
             playbackRate={1}
             onPlayPause={() => {}}
             onSeek={(timeS) => (shortCurrentTimeS = timeS)}
+            onVolumeChange={() => {}}
             onToggleMute={() => {}}
             onToggleFullscreen={() => {}}
             onPlaybackRateChange={() => {}}
@@ -95,11 +105,13 @@
             currentTimeS={118}
             durationS={120}
             isPlaying={true}
+            volume={1}
             isMuted={false}
             isFullscreen={true}
             playbackRate={1}
             onPlayPause={() => {}}
             onSeek={() => {}}
+            onVolumeChange={() => {}}
             onToggleMute={() => {}}
             onToggleFullscreen={() => {}}
             onPlaybackRateChange={() => {}}
