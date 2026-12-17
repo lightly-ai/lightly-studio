@@ -168,10 +168,8 @@ class TestDataset:
             for sample in samples
         )
 
-    def test_add_samples_from_coco_caption__cloud_paths(
-        self,
-        patch_collection: None,  # noqa: ARG002
-    ) -> None:
+    @pytest.mark.usefixtures("patch_collection")
+    def test_add_samples_from_coco_caption__cloud_paths(self) -> None:
         root = f"memory://coco_caption_{uuid.uuid4().hex}"
         _get_captions_input(annotations_path=f"{root}/annotations.json")
         for file_name in ["image1.jpg", "image2.jpg"]:

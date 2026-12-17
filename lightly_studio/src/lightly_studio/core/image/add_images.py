@@ -331,7 +331,7 @@ def load_into_dataset_from_coco_captions(
         annotations=coco_payload.get("annotations", [])
     )
 
-    images_root_abs = path_utils.normalize_path_root(images_path)
+    images_root_abs = path_utils.normalize_path_root(path=images_path)
     images_to_add: list[ImageCreate] = []
     path_to_captions: dict[str, list[str]] = {}
     for image_info in images:

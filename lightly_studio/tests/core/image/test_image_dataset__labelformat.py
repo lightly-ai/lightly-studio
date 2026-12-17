@@ -100,10 +100,9 @@ class TestDataset:
         assert cat_annotation.confidence == (pytest.approx(0.8) if with_confidence else None)
 
     @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection", "assume_referenced_files_exist")
     def test_from_labelformat__cloud_images_path(
         self,
-        patch_collection: None,  # noqa: ARG002
-        assume_referenced_files_exist: None,  # noqa: ARG002
         connect_transport: Callable[[], None],
     ) -> None:
         dataset = ImageDataset.create(name="test_dataset")
