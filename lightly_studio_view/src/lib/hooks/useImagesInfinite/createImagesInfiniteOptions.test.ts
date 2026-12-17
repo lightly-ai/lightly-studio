@@ -56,6 +56,16 @@ describe('createImagesInfiniteOptions', () => {
             expect(options.queryKey[3]).toBe(filters);
         });
 
+        it('keys different named filter values separately', () => {
+            const keyFor = (values: string[]) =>
+                createImagesInfiniteOptions({
+                    collection_id: 'col-1',
+                    mode: 'normal',
+                    filters: { named_filters: { parity: values } }
+                }).queryKey;
+            expect(keyFor(['even'])).not.toEqual(keyFor(['odd']));
+        });
+
         it('puts classifierSamples in query key for classifier mode', () => {
             const classifierSamples = { positiveSampleIds: ['s1'], negativeSampleIds: [] };
             const options = createImagesInfiniteOptions({
