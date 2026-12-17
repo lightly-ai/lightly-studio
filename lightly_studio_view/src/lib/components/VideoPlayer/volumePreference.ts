@@ -6,7 +6,8 @@ export interface VolumePreference {
 
 const STORAGE_KEY = 'lightlyStudio_videoVolume';
 
-// The last preference that storage did not accept. It lasts until the page reloads.
+// The last preference that storage did not accept. It lasts until storage accepts a write or
+// the page reloads.
 let unsavedPreference: VolumePreference | null = null;
 
 const clampVolume = (volume: number) => Math.min(1, Math.max(0, volume));

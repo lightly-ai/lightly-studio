@@ -27,6 +27,9 @@ describe('volumePreference', () => {
     it('clamps a stored volume to the range 0 to 1', () => {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ volume: 4, isMuted: false }));
         expect(readVolumePreference(FALLBACK)).toEqual({ volume: 1, isMuted: false });
+
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ volume: -2, isMuted: false }));
+        expect(readVolumePreference(FALLBACK)).toEqual({ volume: 0, isMuted: false });
     });
 
     it('keeps a preference in memory when storage does not accept it', () => {
