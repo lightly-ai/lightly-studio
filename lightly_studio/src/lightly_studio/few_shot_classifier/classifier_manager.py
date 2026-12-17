@@ -632,7 +632,7 @@ def _create_annotation_labels_for_classifier(
     """
     collection = collection_resolver.get_by_id(session=session, collection_id=collection_id)
     if collection is None:
-        raise ValueError("Collection {collection_id} doesn't exist")
+        raise ValueError(f"Collection {collection_id} doesn't exist")
     # Check if the annotation label with the classifier name and class
     # names exists and if not create it.
     if classifier.annotation_label_ids is None:

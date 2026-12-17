@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import subprocess
+import sys
 from importlib import metadata
 from pathlib import Path
 
@@ -53,6 +55,19 @@ def test_get_version_info__no_tag(mocker: MockerFixture) -> None:
     _git("tag", "--annotate", "v1.2.2", "--message", "Release v1.2.2")
 
     assert export_version.get_version_info()["is_tagged_commit"] is False
+
+
+@pytest.mark.usefixtures("git_repo")
+def test_main(tmp_path: Path, mocker: MockerFixture) -> None:
+    mocker.patch.object(metadata, "version", return_value="1.2.3")
+    output_path = tmp_path / "version.json"
+    mocker.patch.object(sys, "argv", ["export_version.py", "--output", str(output_path)])
+
+    export_version.main()
+
+    version_info = json.loads(output_path.read_text())
+    assert version_info["version"] == "1.2.3"
+    assert version_info["git_sha"] == _git("rev-parse", "--short", "HEAD")
 
 
 def _git(*args: str) -> str:
