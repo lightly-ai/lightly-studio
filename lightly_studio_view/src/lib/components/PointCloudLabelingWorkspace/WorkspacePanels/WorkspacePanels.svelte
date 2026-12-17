@@ -72,6 +72,7 @@
                         <PointCloudRightSidePanel
                             cuboids={editing.annotations}
                             egoRange={controller.egoRange.range}
+                            pointBatch={data.snapshot?.frame.batch}
                             annotationClasses={data.annotationClasses}
                             annotationSources={data.annotationSources}
                             bind:selectedCuboidId={editing.selectedCuboidId}

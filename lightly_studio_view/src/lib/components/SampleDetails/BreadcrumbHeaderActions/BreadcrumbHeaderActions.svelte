@@ -1,7 +1,7 @@
 <script lang="ts">
     import { Button } from '$lib/components';
     import { Tooltip } from '$lib/components/ui/tooltip';
-    import { useEditModeControls } from '$lib/components/EditModeControls';
+    import { EDIT_LOCKED_REASON, useEditModeControls } from '$lib/components/EditModeControls';
     import { useOperatorsDialog, useSettings } from '$lib/hooks';
     import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
     import { useSettingsDialog } from '$lib/hooks/useSettingsDialog/useSettingsDialog';
@@ -33,6 +33,7 @@
         reversibleActions,
         redoableActions,
         isBusy,
+        isEditLocked,
         runningStep,
         setEditMode,
         undo,
@@ -131,11 +132,16 @@
                 />
             </Tooltip>
         {:else}
-            <Tooltip content="Edit annotations" position="bottom" noTriggerRole>
+            <Tooltip
+                content={$isEditLocked ? '' : 'Edit annotations'}
+                position="bottom"
+                noTriggerRole
+            >
                 <Button
                     icon={Pencil}
                     variant="ghost"
                     ariaLabel="Edit annotations"
+                    disabledReason={$isEditLocked ? EDIT_LOCKED_REASON : undefined}
                     buttonProps={{
                         onclick: () => setEditMode(true, 'click'),
                         'data-testid': 'breadcrumb-edit-button',

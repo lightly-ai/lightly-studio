@@ -21,6 +21,7 @@
         handleMouseLeave?: (event: MouseEvent) => void;
         onplay?: () => void;
         onseeked?: (event: Event) => void;
+        onerror?: () => void;
     }
 
     let {
@@ -38,7 +39,8 @@
         handleMouseEnter = () => {},
         handleMouseLeave = () => {},
         onplay = () => {},
-        onseeked = () => {}
+        onseeked = () => {},
+        onerror = () => {}
     }: VideoProps = $props();
 
     let previousIndex: number | null = null;
@@ -125,6 +127,7 @@
         sourceLoadError =
             (errorCode != null ? MEDIA_ERROR_MESSAGES[errorCode] : null) ??
             'Failed to load video source.';
+        onerror();
     }
 
     function handleVideoLoadedData() {

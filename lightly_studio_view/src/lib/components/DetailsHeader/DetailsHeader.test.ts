@@ -16,7 +16,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('$lib/hooks', async () => {
     const { writable } = await import('svelte/store');
+    const { useEditLock } = await import('$lib/hooks/useEditLock/useEditLock');
     return {
+        useEditLock,
         useGlobalStorage: () => ({
             isEditingMode: mocks.isEditingMode,
             setIsEditingMode: (value: boolean) => mocks.isEditingMode.set(value),

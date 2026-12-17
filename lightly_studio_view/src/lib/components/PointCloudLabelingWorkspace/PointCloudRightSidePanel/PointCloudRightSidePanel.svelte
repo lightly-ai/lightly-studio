@@ -9,6 +9,7 @@
     import { Segment, SegmentTags } from '$lib/components';
     import type { EgoRange } from '$lib/components/PointCloudLabelingWorkspace/EgoRange';
     import { ExtensionSlot } from '$lib/extensions';
+    import type { PointBatch } from '$lib/components/PointCloudViewer';
 
     interface Props {
         /** Cuboid annotations to display in the list. */
@@ -71,6 +72,8 @@
         onToggleSourceVisibility?: (sourceId: string) => void;
         /** Range around the ego; annotation rows show their distance while it is set. */
         egoRange?: EgoRange | null;
+        /** Point cloud of the tick; the selected annotation shows its points inside the cuboid. */
+        pointBatch?: PointBatch;
     }
 
     let {
@@ -96,7 +99,8 @@
         pendingSourceName,
         needsPick,
         onPickSource,
-        egoRange = null
+        egoRange = null,
+        pointBatch
     }: Props = $props();
 </script>
 
@@ -158,6 +162,7 @@
                 {isSourceHidden}
                 {onToggleTrackVisibility}
                 {egoRange}
+                {pointBatch}
                 {onToggleSourceVisibility}
             />
         </Segment>

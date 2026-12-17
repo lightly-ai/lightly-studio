@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { useTags, useAddTagToSample, useRemoveTagFromSample } from '$lib/hooks';
+    import { useEditLock, useTags, useAddTagToSample, useRemoveTagFromSample } from '$lib/hooks';
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
     import { useWorkflowFileContext } from '$lib/contexts/WorkflowFile.svelte';
@@ -36,8 +36,9 @@
     const { user } = useAuth();
     // A batch file's tags are locked like its annotations when it is not the user's turn.
     const workflow = useWorkflowFileContext();
+    const { isEditLocked } = useEditLock();
     const canManageTags = $derived(
-        hasMinimumRole(user?.role, 'labeler') && (workflow?.canEdit ?? true)
+        hasMinimumRole(user?.role, 'labeler') && (workflow?.canEdit ?? true) && !$isEditLocked
     );
 
     const { removeTagFromSample } = useRemoveTagFromSample({ getCollectionId: () => collectionId });

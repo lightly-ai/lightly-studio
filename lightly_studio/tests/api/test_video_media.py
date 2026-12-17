@@ -6,10 +6,12 @@ import asyncio
 import threading
 from collections.abc import Generator, Mapping
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
+import av
 import boto3
 import fsspec
 import pytest
@@ -21,10 +23,13 @@ from sqlmodel import Session
 
 from lightly_studio.analytics import tracking
 from lightly_studio.api.routes import video_media
+from lightly_studio.core.video import preview, preview_cache
+from lightly_studio.dataset import env
 from lightly_studio.errors import RangeNotSatisfiableError
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.video import VideoTable
 from tests.helpers_resolvers import create_collection
-from tests.resolvers.video.helpers import VideoStub, create_video
+from tests.resolvers.video.helpers import VideoStub, create_video, create_video_file
 
 VIDEO_BYTES = bytes(range(32))
 
@@ -169,6 +174,13 @@ def http_range_server() -> Generator[ThreadingHTTPServer, None, None]:
         yield server
         server.shutdown()
         thread.join()
+
+
+@pytest.fixture
+def preview_cache_dir(tmp_path: Path, mocker: MockerFixture) -> Path:
+    cache_dir = tmp_path / "previews"
+    mocker.patch.object(env, "LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_DIR", cache_dir)
+    return cache_dir
 
 
 def test_serve_video_by_sample_id__local_range(
@@ -508,6 +520,163 @@ def test_serve_video_by_sample_id__access_error_without_strerror(
     mock_track_exception.assert_not_called()
 
 
+def test_serve_video_preview_by_sample_id(
+    media_test_client: TestClient,
+    db_session: Session,
+    tmp_path: Path,
+    preview_cache_dir: Path,
+    mocker: MockerFixture,
+) -> None:
+    video_path = create_video_file(output_path=tmp_path / "video.mp4", width=640, height=480)
+    sample_id = _create_video(session=db_session, path=str(video_path))
+    generate_spy = mocker.spy(preview, "generate_preview")
+
+    first_response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+    second_response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+
+    (cached_path,) = preview_cache_dir.iterdir()
+    cached_preview = cached_path.read_bytes()
+    assert first_response.status_code == 200
+    assert first_response.headers["content-type"] == "video/mp4"
+    assert first_response.headers["cache-control"] == "public, max-age=3600"
+    assert first_response.content == cached_preview
+    assert second_response.content == cached_preview
+    assert generate_spy.call_count == 1
+
+
+def test_serve_video_preview_by_sample_id__redirects_to_original(
+    media_test_client: TestClient,
+    db_session: Session,
+    local_video_path: Path,
+    preview_cache_dir: Path,
+    mocker: MockerFixture,
+) -> None:
+    sample_id = _create_video(session=db_session, path=str(local_video_path))
+    generate_spy = mocker.spy(preview, "generate_preview")
+
+    first_response = media_test_client.get(
+        f"/videos/media/{sample_id}/preview", follow_redirects=False
+    )
+    second_response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+
+    assert first_response.status_code == 307
+    assert first_response.headers["location"] == f"../{sample_id}"
+    # A later request can get the clip.
+    assert first_response.headers["cache-control"] == "no-store"
+    assert second_response.url.path == f"/videos/media/{sample_id}"
+    assert second_response.content == VIDEO_BYTES
+    assert generate_spy.call_count == 1
+    assert list(preview_cache_dir.iterdir()) == []
+
+
+@pytest.mark.usefixtures("preview_cache_dir")
+def test_serve_video_preview_by_sample_id__cloud_redirect_keeps_range(
+    media_test_client: TestClient, db_session: Session, cloud_video_path: str
+) -> None:
+    sample_id = _create_video(session=db_session, path=cloud_video_path)
+
+    response = media_test_client.get(
+        f"/videos/media/{sample_id}/preview", headers={"Range": "bytes=10-19"}
+    )
+
+    assert response.status_code == 206
+    assert response.url.path == f"/videos/media/{sample_id}"
+    assert response.content == VIDEO_BYTES[10:20]
+
+
+@pytest.mark.usefixtures("preview_cache_dir")
+def test_serve_video_preview_by_sample_id__pending_limit_ends_during_playback(
+    media_test_client: TestClient, db_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    video_path = create_video_file(output_path=tmp_path / "video.mp4", width=640, height=480)
+    original_size = video_path.stat().st_size
+    sample_id = _create_video(session=db_session, path=str(video_path))
+    mocker.patch.object(preview_cache, "MAX_PENDING_JOBS", 0)
+    first_range = media_test_client.get(
+        f"/videos/media/{sample_id}/preview", headers={"Range": "bytes=0-1"}
+    )
+    mocker.patch.object(preview_cache, "MAX_PENDING_JOBS", 1)
+
+    clip = media_test_client.get(f"/videos/media/{sample_id}/preview")
+    next_range = media_test_client.get(first_range.url, headers={"Range": "bytes=2-3"})
+
+    assert first_range.headers["content-range"] == f"bytes 0-1/{original_size}"
+    assert next_range.headers["content-range"] == f"bytes 2-3/{original_size}"
+    assert clip.url.path == f"/videos/media/{sample_id}/preview"
+    assert _get_video_width(content=clip.content) == 480
+
+
+@pytest.mark.usefixtures("preview_cache_dir")
+def test_serve_video_preview_by_sample_id__retry_succeeds_during_playback(
+    media_test_client: TestClient, db_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    video_path = create_video_file(output_path=tmp_path / "video.mp4", width=640, height=480)
+    original_size = video_path.stat().st_size
+    sample_id = _create_video(session=db_session, path=str(video_path))
+    mocker.patch.object(preview_cache, "RETRY_DELAY_SECONDS", 0)
+    failing_generate = mocker.patch.object(
+        preview, "generate_preview", side_effect=OSError("Storage is not available")
+    )
+    first_range = media_test_client.get(
+        f"/videos/media/{sample_id}/preview", headers={"Range": "bytes=0-1"}
+    )
+    mocker.stop(failing_generate)
+
+    clip = media_test_client.get(f"/videos/media/{sample_id}/preview")
+    next_range = media_test_client.get(first_range.url, headers={"Range": "bytes=2-3"})
+
+    assert first_range.headers["content-range"] == f"bytes 0-1/{original_size}"
+    assert next_range.headers["content-range"] == f"bytes 2-3/{original_size}"
+    assert _get_video_width(content=clip.content) == 480
+
+
+@pytest.mark.usefixtures("preview_cache_dir")
+def test_serve_video_preview_by_sample_id__video_path_changes(
+    media_test_client: TestClient, db_session: Session, tmp_path: Path
+) -> None:
+    old_path = create_video_file(output_path=tmp_path / "old.mp4", width=640, height=480)
+    new_path = create_video_file(output_path=tmp_path / "new.mp4", width=320, height=240)
+    sample_id = _create_video(session=db_session, path=str(old_path))
+    old_response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+    sample = db_session.get_one(VideoTable, UUID(sample_id))
+    sample.file_path_abs = str(new_path)
+    db_session.commit()
+
+    new_response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+
+    assert _get_video_width(content=old_response.content) == 480
+    assert _get_video_width(content=new_response.content) == 320
+
+
+@pytest.mark.parametrize("http_server", [HTTP_LENGTH_HEADER], indirect=True)
+def test_serve_video_preview_by_sample_id__http_server_denies_access(
+    media_test_client: TestClient,
+    db_session: Session,
+    http_server: _HttpServerWithoutRanges,
+    preview_cache_dir: Path,
+    mocker: MockerFixture,
+) -> None:
+    mock_track_exception = mocker.patch.object(tracking, "track_exception")
+    http_server.get_status = 403
+    sample_id = _create_video(session=db_session, path=http_server.video_url)
+
+    response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+
+    assert response.status_code == 404
+    assert response.json()["error"] == f"Error accessing file {http_server.video_url}: OSError"
+    assert list(preview_cache_dir.iterdir()) == []
+    mock_track_exception.assert_not_called()
+
+
+def test_serve_video_preview_by_sample_id__unknown_sample(media_test_client: TestClient) -> None:
+    sample_id = uuid4()
+
+    response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+
+    assert response.status_code == 404
+    assert response.json()["error"] == f"Video sample not found: {sample_id}"
+
+
 @pytest.mark.parametrize(
     ("range_header", "expected"),
     [
@@ -593,3 +762,8 @@ def _create_video(session: Session, path: str) -> str:
         session=session, collection_id=collection.collection_id, video=VideoStub(path=path)
     )
     return str(video.sample_id)
+
+
+def _get_video_width(content: bytes) -> int:
+    with av.open(BytesIO(content)) as container:
+        return container.streams.video[0].width

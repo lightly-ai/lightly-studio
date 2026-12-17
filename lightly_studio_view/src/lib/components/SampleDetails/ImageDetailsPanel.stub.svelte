@@ -5,12 +5,13 @@
 
     type Props = Pick<
         ComponentProps<typeof SampleDetailsPanel>,
-        'breadcrumb' | 'children' | 'sidePanelHeader'
+        'breadcrumb' | 'children' | 'notice' | 'sidePanelHeader'
     >;
 
-    let { breadcrumb, children, sidePanelHeader }: Props = $props();
+    let { breadcrumb, children, notice, sidePanelHeader }: Props = $props();
 </script>
 
 {@render breadcrumb({ collection: { name: 'Root' } as CollectionViewWithCount })}
+{@render notice?.()}
 {@render children?.()}
 {@render sidePanelHeader?.()}

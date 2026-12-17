@@ -92,16 +92,19 @@ describe('useDeleteSelectedCuboidShortcut', () => {
         expect(deleteCuboid).not.toHaveBeenCalled();
     });
 
-    it('does nothing inside a dialog', () => {
-        const { deleteCuboid } = setup();
-        const dialog = document.createElement('div');
-        dialog.setAttribute('role', 'dialog');
-        const button = document.createElement('button');
-        dialog.append(button);
-        document.body.append(dialog);
+    it.each(['role', 'data-ignore-shortcuts'])(
+        'does nothing inside a dialog or a notice: %s',
+        (attribute) => {
+            const { deleteCuboid } = setup();
+            const region = document.createElement('div');
+            region.setAttribute(attribute, attribute === 'role' ? 'dialog' : '');
+            const button = document.createElement('button');
+            region.append(button);
+            document.body.append(region);
 
-        pressKey('Delete', button);
+            pressKey('Delete', button);
 
-        expect(deleteCuboid).not.toHaveBeenCalled();
-    });
+            expect(deleteCuboid).not.toHaveBeenCalled();
+        }
+    );
 });

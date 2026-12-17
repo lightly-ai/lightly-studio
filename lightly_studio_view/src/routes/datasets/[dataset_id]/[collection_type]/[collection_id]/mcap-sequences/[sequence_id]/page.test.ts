@@ -126,9 +126,11 @@ vi.mock('$lib/components/PointCloudLabelingWorkspace/useCreateCuboidAnnotation',
 vi.mock('$lib/hooks', async () => {
     const { readonly, writable } = await import('svelte/store');
     const { useSettings } = await import('$lib/hooks/useSettings');
+    const { useEditLock } = await import('$lib/hooks/useEditLock/useEditLock');
     const featureFlags = writable<string[]>([]);
     return {
         useSettings,
+        useEditLock,
         useFeatureFlags: () => ({ featureFlags: readonly(featureFlags) }),
         useGlobalStorage: () => ({
             isEditingMode: writable(false),
