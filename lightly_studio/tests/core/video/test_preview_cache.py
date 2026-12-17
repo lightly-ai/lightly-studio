@@ -190,8 +190,8 @@ def test_get_or_create_preview__removes_stale_temp_files(
 ) -> None:
     mocker.patch.object(preview, "generate_preview", side_effect=_write_clip)
     cache_dir.mkdir()
-    stale_temp_path = cache_dir / ".stale.mp4.0.tmp"
-    running_temp_path = cache_dir / ".running.mp4.1.tmp"
+    stale_temp_path = _temp_file_path(cache_dir=cache_dir)
+    running_temp_path = _temp_file_path(cache_dir=cache_dir)
     stale_temp_path.write_bytes(b"")
     running_temp_path.write_bytes(b"")
     stale_time = time.time() - STALE_TEMP_FILE_AGE_SECONDS
@@ -201,6 +201,64 @@ def test_get_or_create_preview__removes_stale_temp_files(
 
     assert not stale_temp_path.exists()
     assert running_temp_path.exists()
+
+
+def test_get_or_create_preview__keeps_files_of_other_programs(
+    cache_dir: Path, mocker: MockerFixture
+) -> None:
+    mocker.patch.object(env, "LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_MAX_MB", 0)
+    mocker.patch.object(preview, "generate_preview", side_effect=_write_clip)
+    cache_dir.mkdir()
+    other_video_path = cache_dir / "holiday.mp4"
+    other_temp_path = cache_dir / "notes.tmp"
+    other_video_path.write_bytes(bytes(CLIP_BYTES))
+    other_temp_path.write_bytes(b"")
+    stale_time = time.time() - STALE_TEMP_FILE_AGE_SECONDS
+    os.utime(other_temp_path, (stale_time, stale_time))
+
+    _get_preview(sample_id=uuid.uuid4())
+
+    assert other_video_path.exists()
+    assert other_temp_path.exists()
+
+
+def test_get_or_create_preview__keeps_new_clip_above_limit(
+    cache_dir: Path, mocker: MockerFixture
+) -> None:
+    mocker.patch.object(env, "LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_MAX_MB", 0)
+    mocker.patch.object(preview, "generate_preview", side_effect=_write_clip)
+
+    _get_preview(sample_id=uuid.uuid4())
+    new_path = _get_preview(sample_id=uuid.uuid4())
+
+    assert new_path is not None
+    assert list(cache_dir.glob("*.mp4")) == [new_path]
+
+
+def test_get_or_create_preview__continues_after_failed_removal(
+    cache_dir: Path, mocker: MockerFixture
+) -> None:
+    mocker.patch.object(env, "LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_MAX_MB", MAX_CACHE_MB)
+    mocker.patch.object(preview, "generate_preview", side_effect=_write_clip)
+    first_path = _get_preview(sample_id=uuid.uuid4())
+    second_path = _get_preview(sample_id=uuid.uuid4())
+    assert first_path is not None
+    assert second_path is not None
+    os.utime(first_path, (1000, 1000))
+    os.utime(second_path, (2000, 2000))
+    unlink = Path.unlink
+
+    def unlink_except_first_clip(path: Path, missing_ok: bool = False) -> None:
+        if path == first_path:
+            raise PermissionError("The clip is open in another process.")
+        unlink(path, missing_ok=missing_ok)
+
+    mocker.patch.object(Path, "unlink", autospec=True, side_effect=unlink_except_first_clip)
+
+    third_path = _get_preview(sample_id=uuid.uuid4())
+
+    assert third_path is not None
+    assert sorted(cache_dir.glob("*.mp4")) == sorted([first_path, third_path])
 
 
 def _get_preview(sample_id: UUID) -> Path | None:
@@ -213,6 +271,11 @@ def _start_request(sample_id: UUID) -> asyncio.Task[Path | None]:
     return asyncio.create_task(
         preview_cache.get_or_create_preview(sample_id=sample_id, video_path=VIDEO_PATH)
     )
+
+
+def _temp_file_path(cache_dir: Path) -> Path:
+    clip_name = f"{uuid.uuid4()}-{'0' * 16}.mp4"
+    return cache_dir / f".{clip_name}.{uuid.uuid4().hex}.tmp"
 
 
 def _write_clip(video_path: str, output_path: Path) -> None:
