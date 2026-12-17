@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
 import { useCustomSourceColors } from '$lib/hooks/useCustomSourceColors';
-import ColorDot from './ColorDot.svelte';
+import { ColorDot } from '$lib/extensions';
 
 const RED = '#ff0000';
 const BLUE = '#0000ff';
@@ -30,6 +30,15 @@ describe('ColorDot', () => {
         render(ColorDot, { props: { label: 'gt', kind: 'source', testId: 'dot' } });
 
         expect(dotColor()).toBe('rgb(255, 0, 0)');
+    });
+
+    it('shows the color as the outline of a box', () => {
+        useCustomLabelColors().setCustomColor('gt', BLUE);
+
+        render(ColorDot, { props: { label: 'gt', shape: 'box', testId: 'dot' } });
+
+        expect(screen.getByTestId('dot').style.borderColor).toBe('rgb(0, 0, 255)');
+        expect(dotColor()).toBe('');
     });
 
     it('keeps the custom alpha, like the canvas', () => {
