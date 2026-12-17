@@ -24,6 +24,8 @@
         onerror?: () => void;
     }
 
+    type VideoFrameCallback = Parameters<HTMLVideoElement['requestVideoFrameCallback']>[0];
+
     let {
         video,
         src,
@@ -104,7 +106,7 @@
 
         // `mediaTime` is the time of the frame on screen. `currentTime` runs ahead between
         // the frames of a preview clip, which has fewer frames than the source.
-        const onVideoFrame = (_now: number, { mediaTime }: { mediaTime: number }): void => {
+        const onVideoFrame: VideoFrameCallback = (_now, { mediaTime }) => {
             syncFrameAt(mediaTime);
             frameCallback = { el, id: el.requestVideoFrameCallback(onVideoFrame) };
         };
