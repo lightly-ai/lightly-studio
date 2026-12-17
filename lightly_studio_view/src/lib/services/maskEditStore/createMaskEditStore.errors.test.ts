@@ -160,6 +160,17 @@ describe('createMaskEditStore errors', () => {
         expect(cache.reloads).toBe(reloadsAfterFailure + 1);
     });
 
+    it('reloads on a refused undo after the recovery reload failed', async () => {
+        const { store, api, cache, brush } = createTestStore([segmentation('a', '1000')]);
+        store.stroke(brush('a', '0100'));
+        await api.fail(new Error('server error'));
+        const reloadsAfterFailure = cache.reloads;
+
+        await expect(undo()).rejects.toThrow('refuses undo and redo');
+
+        expect(cache.reloads).toBe(reloadsAfterFailure + 1);
+    });
+
     it('takes the failure path when an update finds no annotation, from a stroke or an undo, without a re-create', async () => {
         const { store, api, cache, brush } = createTestStore([
             segmentation('a', '1000'),

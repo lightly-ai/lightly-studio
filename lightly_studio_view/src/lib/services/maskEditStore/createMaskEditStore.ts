@@ -144,7 +144,8 @@ export function createMaskEditStore({
         resolveId,
         currentMask,
         queueEdits,
-        acceptsUndo: () => loadState.acceptsStrokes() && !isDestroyed
+        acceptsUndo: () => loadState.acceptsStrokes() && !isDestroyed,
+        onUndoRefused: reloadUnlessDestroyed
     });
     const loadState = createLoadState({
         cache,
@@ -322,19 +323,26 @@ export function createMaskEditStore({
         return applyAndQueue(input);
     }
 
+    /** A failed reload must not refuse edits for good. A destroyed store never accepts them again. */
+    function reloadUnlessDestroyed(): void {
+        if (!isDestroyed) loadState.reloadForRefusal();
+    }
+
     function queueRequests<T extends unknown[]>(requests: CardRequests<T>): CardResults<T> {
         const cardRequests: CardRequest<unknown>[] = requests;
         if (isDestroyed || !loadState.acceptsCardRequests()) {
+            reloadUnlessDestroyed();
             const refusal = () => Promise.reject(new Error(CARD_REFUSED_MESSAGE));
             return cardRequests.map(refusal) as CardResults<T>;
         }
-        // Nothing queued means no `onEmpty`, which would keep the edits for good.
-        if (cardRequests.length === 0) return [] as unknown as CardResults<T>;
         const called = cardRequests.map(({ send }) => toCalledRequest({ kind: 'card', send }));
-        queueEdits(
-            toCardDeleteEdits(cardRequests),
-            called.map(({ request }) => request)
-        );
+        // Nothing queued means no `onEmpty`, which would keep the edits for good.
+        if (called.length > 0) {
+            queueEdits(
+                toCardDeleteEdits(cardRequests),
+                called.map(({ request }) => request)
+            );
+        }
         return called.map(({ done }) => done) as CardResults<T>;
     }
 

@@ -207,6 +207,7 @@ describe('createMaskEditStore card requests', () => {
         await api.fail(new Error('server error'));
         const send = vi.fn(() => Promise.resolve());
 
+        // A card undo is one more `queueRequests` call.
         const [deletion, cardUndo] = store.queueRequests([{ send, deletes: 'a' }, { send }]);
 
         await expect(deletion).rejects.toThrow('refuses card requests');
@@ -238,6 +239,35 @@ describe('createMaskEditStore card requests', () => {
         cache.emitLoaded();
         expect(get(store.edits).size).toBe(0);
         expect(store.currentMask('a')).toBeNull();
+    });
+
+    it('reloads on a refused card request after the recovery reload failed', async () => {
+        const { store, api, cache, brush } = createTestStore([segmentation('a', '1000')]);
+        store.stroke(brush('a', '0100'));
+        await api.fail(new Error('server error'));
+        const reloadsAfterFailure = cache.reloads;
+
+        const [request] = store.queueRequests([{ send: () => Promise.resolve() }]);
+
+        await expect(request).rejects.toThrow('refuses card requests');
+        expect(cache.reloads).toBe(reloadsAfterFailure + 1);
+    });
+
+    it('drops the mark of a card delete on the load that ends a failure', async () => {
+        const { store, api, cache, brush } = createTestStore([
+            segmentation('a', '1000'),
+            segmentation('b', '0001')
+        ]);
+        void store.queueRequests([cardDelete(api, 'b')]);
+        store.stroke(brush('a', '0100'));
+        await api.respond();
+        await api.fail(new Error('server error'));
+        expect(get(store.edits).get('b')?.kind).toBe('deleted');
+
+        cache.annotations = [segmentation('a', '1000')];
+        cache.emitLoaded();
+
+        expect(get(store.edits).size).toBe(0);
     });
 
     it('rejects card requests at once after destroy', async () => {
