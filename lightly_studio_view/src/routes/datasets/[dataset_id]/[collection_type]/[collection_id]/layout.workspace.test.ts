@@ -13,7 +13,8 @@ import {
     useImageAnnotationCountsBySampleTags,
     useMcapSequenceAnnotationCounts,
     useMcapSequenceFilters,
-    useMetadataDistributionsBySampleTags
+    useMetadataDistributionsBySampleTags,
+    useNamedFilters
 } from '$lib/hooks';
 import { useAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
 import { EMPTY_PLOT_SELECTION } from '$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection';
@@ -21,6 +22,10 @@ import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
 import { useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
 import { useSelectAll } from '$lib/hooks/useSelectAll/useSelectAll';
 import { SampleType } from '$lib/api/lightly_studio_local';
+import ClearAllFiltersButton from '$lib/components/ClearAllFiltersButton';
+import type { SlotRegistry } from '$lib/extensions';
+import FakeNamedFilter from '$lib/extensions/NamedFiltersSlot/FakeNamedFilter.test.svelte';
+import { registry } from '$lib/extensions/registry';
 import type { LayoutLoadResult } from './+layout';
 import LayoutWorkspaceTestWrapper from './LayoutWorkspaceTestWrapper.test.svelte';
 
@@ -106,9 +111,8 @@ vi.mock(
     '$lib/components/EmbeddingSelectionFilterItem/EmbeddingSelectionFilterItem.svelte',
     async () => ({ default: (await import('./LayoutStub.test.svelte')).default })
 );
-vi.mock('$lib/components/ClearAllFiltersButton', async () => ({
-    default: (await import('./LayoutStub.test.svelte')).default
-}));
+vi.mock('$lib/components/ClearAllFiltersButton', () => ({ default: vi.fn() }));
+vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
 vi.mock('$lib/components/ConfusionCellFilterItem', async () => ({
     default: (await import('./LayoutStub.test.svelte')).default
 }));
@@ -201,6 +205,7 @@ vi.mock('$lib/hooks', async () => ({
     ...(await import('$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter')),
     ...(await import('$lib/hooks/useVideoAnnotationsCount/useVideoAnnotationsCount.js')),
     ...(await import('$lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters')),
+    useNamedFilters: vi.fn(() => ({ namedFilters: writable({}), setNamedFilter: vi.fn() })),
     useSelectionSummary: vi.fn(() => ({
         selectedCount: writable(0),
         clearSelection: vi.fn()
@@ -300,6 +305,7 @@ function setPageRoute(routeId: string | null): void {
 beforeEach(() => {
     vi.clearAllMocks();
     environment.isBrowser = false;
+    delete registry['grid.filter-panel'];
 
     mockActivePanel = writable<PanelType>('none');
     mockFilterPanelCollapsed = writable(false);
@@ -613,6 +619,41 @@ describe('+layout.svelte collection-grid workspace', () => {
         await tick();
 
         expect(screen.getByTestId('layout-test-child')).toBeInTheDocument();
+    });
+});
+
+// Slot in the filter panel
+
+describe('filter panel slot', () => {
+    it.each([
+        { route: APP_ROUTES.images, isMcapSequences: false },
+        { route: APP_ROUTES.mcapSequences, isMcapSequences: true }
+    ])('renders the registered component on $route', async ({ route, isMcapSequences }) => {
+        registry['grid.filter-panel'] = [FakeNamedFilter];
+        setPageRoute(route);
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        expect(screen.getByTestId('filter-panel-body')).toContainElement(
+            screen.getByTestId('fake-named-filter')
+        );
+        expect(useNamedFilters).toHaveBeenLastCalledWith({
+            collectionId: 'test-collection-id',
+            isMcapSequences
+        });
+        // The clear button must clear the named filters of the same grid.
+        const [, clearButtonProps] = vi.mocked(ClearAllFiltersButton).mock.lastCall!;
+        expect(clearButtonProps.isMcapSequences).toBe(isMcapSequences);
+    });
+
+    it.each([APP_ROUTES.videos, APP_ROUTES.captions])('is not on %s', async (route) => {
+        registry['grid.filter-panel'] = [FakeNamedFilter];
+        setPageRoute(route);
+        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
+        await tick();
+
+        expect(screen.getByTestId('filter-panel-body')).toBeInTheDocument();
+        expect(screen.queryByTestId('fake-named-filter')).not.toBeInTheDocument();
     });
 });
 
