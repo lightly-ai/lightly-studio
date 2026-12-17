@@ -6,7 +6,7 @@ vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
 
 const { clearReversibleActions } = useReversibleActions();
 
-const SEED_COUNT = 300;
+const SEED_COUNT = 1000;
 /** Set `MASK_EDIT_SEED` to replay one seed. */
 const replaySeed = Number(process.env.MASK_EDIT_SEED);
 const seeds = Number.isInteger(replaySeed)

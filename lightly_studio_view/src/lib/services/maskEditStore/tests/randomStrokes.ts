@@ -59,7 +59,7 @@ export function strokeOn(state: RunState, record: StoreRecord, input: StrokeInpu
         );
     }
     if (outcome.kind === 'applied' || outcome.kind === 'deleted') {
-        recordAcceptedStroke(state, record.store, input.stroke);
+        recordAcceptedStroke(state, record, input.stroke, outcome.annotationId);
     }
     return `store ${record.storeIndex}: ${describeStroke(input)} -> ${outcome.kind}`;
 }
@@ -97,9 +97,14 @@ function expectedOutcomeKind(
     return record.isDestroyed ? 'refused' : null;
 }
 
-function recordAcceptedStroke(state: RunState, store: MaskEditStore, stroke: MaskStroke): void {
+function recordAcceptedStroke(
+    state: RunState,
+    record: StoreRecord,
+    stroke: MaskStroke,
+    targetId: string
+): void {
     const strokePixels = setIndices(bitsOf(stroke.pixels));
-    state.entryStrokes.set(get(reversibleActions)[0].id, { store, strokePixels });
+    state.entryStrokes.set(get(reversibleActions)[0].id, { record, targetId, strokePixels });
     if (stroke.mode === 'remove') addRemovedPixels(state, strokePixels);
 }
 
