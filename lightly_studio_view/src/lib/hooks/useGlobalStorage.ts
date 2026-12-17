@@ -4,6 +4,7 @@ import type { GridType } from '$lib/types';
 import { derived, get, writable } from 'svelte/store';
 import type { TagView as Tag } from '$lib/services/types';
 import type { ClassifierInfo } from '$lib/services/types';
+import { useEditLock } from './useEditLock/useEditLock';
 import { useSessionStorage } from './useSessionStorage/useSessionStorage';
 import { useLocalStorage } from './useLocalStorage/useLocalStorage';
 import { removeForCollection, renameForCollection } from '$lib/utils/namePerCollection';
@@ -100,9 +101,18 @@ const classifiers = writable<ClassifierInfo[]>([]);
 // Cache collection versions for more efficient image cache busting
 const collectionVersions = writable<Record<string, string>>({});
 
-const isEditingMode = writable<boolean>(false);
+const { editLock, isEditLocked } = useEditLock();
+const isEditingRequested = writable<boolean>(false);
+// Each edit tool reads this store, so the lock turns all of them off.
+const isEditingMode = derived(
+    [isEditingRequested, isEditLocked],
+    ([isRequested, isLocked]) => isRequested && !isLocked
+);
+editLock.subscribe((lock) => {
+    if (lock === 'locked') isEditingRequested.set(false);
+});
 const setIsEditingMode = (isEditing: boolean) => {
-    isEditingMode.set(isEditing);
+    isEditingRequested.set(isEditing && !get(isEditLocked));
 };
 
 const imageBrightness = writable<number>(IMAGE_ADJUSTMENT_DEFAULTS.brightness);

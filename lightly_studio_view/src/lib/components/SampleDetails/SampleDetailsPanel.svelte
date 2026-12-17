@@ -47,6 +47,7 @@
         handleEscape,
         sample,
         metadataValue,
+        notice,
         sidePanelHeader,
         breadcrumb,
         sidePanelItem,
@@ -69,6 +70,8 @@
         handleEscape: () => void;
         children?: Snippet;
         metadataValue?: Snippet;
+        /** Between the header and the sample. */
+        notice?: Snippet;
         sidePanelHeader?: Snippet;
         sidePanelItem?: Snippet;
         breadcrumb: Snippet<[{ collection: CollectionViewWithCount }]>;
@@ -131,7 +134,7 @@
     let previousAnnotationType: AnnotationType | null | undefined;
     // Handle keyboard events
     const handleKeyDownEvent = (event: KeyboardEvent) => {
-        // Typing in a field or in an overlay must not trigger the shortcuts behind it.
+        // Typing in a field, an overlay or the notice must not trigger the shortcuts behind it.
         if (isTextInputTarget(event.target) || isOverlayTarget(event.target)) return;
 
         switch (event.key) {
@@ -332,6 +335,12 @@
             </div>
         </div>
         <Separator class="bg-border-hard" />
+        {#if notice}
+            <!-- Hidden when the slot renders nothing, so it adds no gap. -->
+            <div class="empty:hidden" data-ignore-shortcuts>
+                {@render notice()}
+            </div>
+        {/if}
 
         <div class="flex min-h-0 flex-1 gap-4">
             <div class="flex-1">

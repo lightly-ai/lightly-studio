@@ -1,14 +1,17 @@
 import { get, writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
 import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
 import { useEditModeControls } from './useEditModeControls';
+import { TEST_EDIT_LOCK_HOLDER } from '$lib/hooks/useEditLock/testEditLockHolder';
 
 vi.mock('svelte-sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 
 const mocks = vi.hoisted(() => ({
     undo: vi.fn(),
     redo: vi.fn(),
+    setIsEditingMode: vi.fn(),
     trackEvent: vi.fn()
 }));
 
@@ -18,7 +21,7 @@ const redoableActions = writable<ReversibleAction[]>([]);
 vi.mock('$lib/hooks/useGlobalStorage', () => ({
     useGlobalStorage: () => ({
         isEditingMode: writable(true),
-        setIsEditingMode: vi.fn(),
+        setIsEditingMode: mocks.setIsEditingMode,
         reversibleActions,
         redoableActions,
         undo: mocks.undo,
@@ -41,6 +44,7 @@ const createAction = (id: string): ReversibleAction => ({
 describe('useEditModeControls', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        useEditLock().setEditLock('open', TEST_EDIT_LOCK_HOLDER);
         mocks.undo.mockResolvedValue(undefined);
         mocks.redo.mockResolvedValue(undefined);
         reversibleActions.set([createAction('undoable')]);
@@ -164,4 +168,21 @@ describe('useEditModeControls', () => {
         finishUndo();
         await firstUndo;
     });
+
+    it.each(['pending', 'locked'] as const)(
+        'ignores undo, redo and the start of edit mode while the edit lock is %s',
+        async (lock) => {
+            useEditLock().setEditLock(lock, TEST_EDIT_LOCK_HOLDER);
+            const { undo, redo, setEditMode } = useEditModeControls(() => 'collection-1');
+
+            await undo('keyboard_shortcut');
+            await redo('keyboard_shortcut');
+            setEditMode(true, 'keyboard_shortcut');
+
+            expect(mocks.undo).not.toHaveBeenCalled();
+            expect(mocks.redo).not.toHaveBeenCalled();
+            expect(mocks.setIsEditingMode).not.toHaveBeenCalled();
+            expect(mocks.trackEvent).not.toHaveBeenCalled();
+        }
+    );
 });
