@@ -1,7 +1,6 @@
 import { derived, get, type Readable } from 'svelte/store';
 import type { SampleFilter } from '$lib/api/lightly_studio_local';
-import { useImageFilters } from '$lib/hooks';
-import { useMcapSequenceFilters } from '$lib/hooks';
+import { useImageFilters, useMcapSequenceFilters } from '$lib/hooks';
 
 interface UseNamedFiltersParams {
     collectionId: string;
