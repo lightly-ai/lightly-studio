@@ -18,6 +18,7 @@ from lightly_studio.models.metadata import SampleMetadataTable
 from lightly_studio.models.query_expr import QueryExpr
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.tag import TagTable
+from lightly_studio.resolvers import named_filters
 from lightly_studio.resolvers.annotations.annotations_filter import AnnotationsFilter
 from lightly_studio.resolvers.metadata_resolver import metadata_filter
 from lightly_studio.resolvers.metadata_resolver.metadata_filter import MetadataFilter
@@ -35,6 +36,8 @@ class SampleFilter(RegionSampleIdsFilter):
     has_captions: bool | None = None
     annotations_filter: AnnotationsFilter | None = None
     confusion_cell: ConfusionCell | None = None
+    named_filters: dict[str, list[str]] | None = None
+    """Chosen values by filter name. A sample must match all filters that have values."""
 
     # Query expression filter
     #
@@ -53,6 +56,7 @@ class SampleFilter(RegionSampleIdsFilter):
         query = self._apply_confusion_cell_filter(query)
         query = self._apply_metadata_filters(query)
         query = self._apply_captions_filter(query)
+        query = self._apply_named_filters(query=query)
         query = self._apply_region_sample_ids_filter(
             query, sample_id_column=col(SampleTable.sample_id)
         )
@@ -163,6 +167,13 @@ class SampleFilter(RegionSampleIdsFilter):
         if self.has_captions:
             return query.where(col(SampleTable.captions).any())
         return query.where(~col(SampleTable.captions).any())
+
+    def _apply_named_filters(self, query: QueryType) -> QueryType:
+        for name, values in (self.named_filters or {}).items():
+            condition = named_filters.build_condition(name=name, values=values)
+            if condition is not None:
+                query = query.where(condition)
+        return query
 
     def _apply_query_expr_filter(
         self, query: QueryType, sample_type: SampleType | None = None
