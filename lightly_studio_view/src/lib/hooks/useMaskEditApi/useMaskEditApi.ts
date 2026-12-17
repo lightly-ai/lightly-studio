@@ -81,15 +81,18 @@ export const useMaskEditApi = (): ((scope: MaskEditScope) => MaskEditApi) => {
         const { annotation } = origin;
         const [labelId, sources] = await Promise.all([
             getLabelId(annotation.annotation_label.annotation_label_name),
-            // Not the cached list: without a new source, the annotation goes to the default one.
+            // Not the cached list: it lacks a source that another component created.
             queryClient.fetchQuery(
                 readAnnotationCollectionsOptions({ path: { collection_id: scope.collectionId } })
             )
         ]);
-        return {
-            ...buildAnnotationRestoreInput(annotation, labelId, sources),
-            ...buildMaskShapeInput(mask)
-        };
+        const restoreInput = buildAnnotationRestoreInput(annotation, labelId, sources);
+        // A list that started before the source was created lacks it. Without a source name, the
+        // server uses the default source, so fail and let the store reload instead.
+        if (restoreInput.annotation_collection_name === undefined) {
+            throw new Error('The source of the annotation is not in the list of sources.');
+        }
+        return { ...restoreInput, ...buildMaskShapeInput(mask) };
     };
 
     return (scope) => ({

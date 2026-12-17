@@ -249,6 +249,17 @@ describe('useMaskEditApi', () => {
         expect(mocks.createAnnotation.mock.calls[0][0].annotation_collection_name).toBe('model-b');
     });
 
+    it('fails the re-create of an existing annotation whose source is not in the list', async () => {
+        mocks.readAnnotationCollections.mockResolvedValue(serverResponse([]));
+        const api = useMaskEditApi()(scope);
+
+        await expect(
+            api.create({ kind: 'existing', annotation: existingAnnotation }, mask, {})
+        ).rejects.toThrow();
+
+        expect(mocks.createAnnotation).not.toHaveBeenCalled();
+    });
+
     it('updates with the mask and bounding box', async () => {
         const api = useMaskEditApi()(scope);
 
