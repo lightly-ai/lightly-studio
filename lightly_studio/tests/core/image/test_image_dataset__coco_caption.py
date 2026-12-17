@@ -143,7 +143,10 @@ class TestDataset:
         )
         with pytest.raises(RuntimeError):
             dataset.add_samples_from_coco_caption(
-                annotations_json=annotations_path, images_path=images_path, embed=False
+                annotations_json=annotations_path,
+                images_path=images_path,
+                split="train",
+                embed=False,
             )
         mocker.stop(failing_captions)
 

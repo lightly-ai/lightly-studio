@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from uuid import UUID
 
@@ -827,8 +827,8 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
 
 def _postprocess_images(
     collection_id: UUID,
-    sample_ids: list[UUID],
-    created_sample_ids: list[UUID],
+    sample_ids: Sequence[UUID],
+    created_sample_ids: Sequence[UUID],
     tag: str | None,
     embed: bool,
 ) -> None:
