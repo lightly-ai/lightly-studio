@@ -396,8 +396,9 @@ describe('createMaskEditStore card requests', () => {
         ]);
         store.stroke(brush('a', '0100'));
         const [deletion] = store.queueRequests([cardDelete(api, 'b')]);
+        const rejection = expect(deletion).rejects.toThrow('server error');
         await api.fail(new Error('server error'));
-        await expect(deletion).rejects.toThrow('server error');
+        await rejection;
         const masksOfB: (Uint8Array | null)[] = [];
         const unsubscribe = store.edits.subscribe(() => masksOfB.push(store.currentMask('b')));
 
