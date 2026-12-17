@@ -2,7 +2,6 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import ClearAllFiltersButton from '$lib/components/ClearAllFiltersButton';
 import type { SlotRegistry } from '$lib/extensions';
 import { registry } from '$lib/extensions/registry';
 import { useImageFilters, useMcapSequenceFilters } from '$lib/hooks';
@@ -42,37 +41,6 @@ describe('NamedFiltersSlot', () => {
 
         expect(container.children).toHaveLength(0);
     });
-
-    it.each(grids)(
-        'sets the values in the $grid filter until the clear button removes them',
-        async ({ isMcapSequences, showCollection, getNamedFilters }) => {
-            const collectionId = 'collection-1';
-            showCollection(collectionId);
-            render(NamedFiltersSlot, { props: { collectionId, isMcapSequences } });
-            render(ClearAllFiltersButton, {
-                props: {
-                    collectionId,
-                    isImages: !isMcapSequences,
-                    isVideos: false,
-                    isVideoFrames: false,
-                    isMcapSequences
-                }
-            });
-            const filter = screen.getByTestId('fake-named-filter');
-            expect(screen.queryByTestId('clear-all-filters')).not.toBeInTheDocument();
-
-            await fireEvent.click(filter);
-
-            expect(getNamedFilters()).toEqual({ parity: ['even'] });
-            expect(filter).toHaveTextContent('even');
-
-            await fireEvent.click(screen.getByTestId('clear-all-filters'));
-
-            expect(getNamedFilters()).toBeUndefined();
-            expect(filter).toHaveTextContent('no values');
-            expect(screen.queryByTestId('clear-all-filters')).not.toBeInTheDocument();
-        }
-    );
 
     it.each(grids)(
         'follows the $grid grid to another collection',

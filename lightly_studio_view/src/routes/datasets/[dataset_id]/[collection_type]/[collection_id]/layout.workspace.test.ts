@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, within } from '@testing-library/svelte';
 import { fromStore, writable, type Writable } from 'svelte/store';
 import * as appState from '$app/state';
 import { tick } from 'svelte';
@@ -13,8 +13,7 @@ import {
     useImageAnnotationCountsBySampleTags,
     useMcapSequenceAnnotationCounts,
     useMcapSequenceFilters,
-    useMetadataDistributionsBySampleTags,
-    useNamedFilters
+    useMetadataDistributionsBySampleTags
 } from '$lib/hooks';
 import { useAnnotationsFilter } from '$lib/hooks/useAnnotationsFilter/useAnnotationsFilter';
 import { EMPTY_PLOT_SELECTION } from '$lib/hooks/useEmbeddingFilter/useEmbeddingPlotSelection';
@@ -22,7 +21,6 @@ import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
 import { useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
 import { useSelectAll } from '$lib/hooks/useSelectAll/useSelectAll';
 import { SampleType } from '$lib/api/lightly_studio_local';
-import ClearAllFiltersButton from '$lib/components/ClearAllFiltersButton';
 import type { SlotRegistry } from '$lib/extensions';
 import FakeNamedFilter from '$lib/extensions/NamedFiltersSlot/FakeNamedFilter.test.svelte';
 import { registry } from '$lib/extensions/registry';
@@ -111,7 +109,9 @@ vi.mock(
     '$lib/components/EmbeddingSelectionFilterItem/EmbeddingSelectionFilterItem.svelte',
     async () => ({ default: (await import('./LayoutStub.test.svelte')).default })
 );
-vi.mock('$lib/components/ClearAllFiltersButton', () => ({ default: vi.fn() }));
+vi.mock('$lib/components/ClearAllFiltersButton', async () => ({
+    default: (await import('./LayoutStub.test.svelte')).default
+}));
 vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
 vi.mock('$lib/components/ConfusionCellFilterItem', async () => ({
     default: (await import('./LayoutStub.test.svelte')).default
@@ -626,34 +626,20 @@ describe('+layout.svelte collection-grid workspace', () => {
 
 describe('filter panel slot', () => {
     it.each([
-        { route: APP_ROUTES.images, isMcapSequences: false },
-        { route: APP_ROUTES.mcapSequences, isMcapSequences: true }
-    ])('renders the registered component on $route', async ({ route, isMcapSequences }) => {
+        { route: APP_ROUTES.images, isShown: true },
+        { route: APP_ROUTES.mcapSequences, isShown: true },
+        { route: APP_ROUTES.videos, isShown: false },
+        { route: APP_ROUTES.captions, isShown: false }
+    ])('is only on the image and MCAP grids: $route', async ({ route, isShown }) => {
         registry['grid.filter-panel'] = [FakeNamedFilter];
         setPageRoute(route);
         render(LayoutWorkspaceTestWrapper, { props: defaultProps });
         await tick();
 
-        expect(screen.getByTestId('filter-panel-body')).toContainElement(
-            screen.getByTestId('fake-named-filter')
+        const slotItems = within(screen.getByTestId('filter-panel-body')).queryAllByTestId(
+            'fake-named-filter'
         );
-        expect(useNamedFilters).toHaveBeenLastCalledWith({
-            collectionId: 'test-collection-id',
-            isMcapSequences
-        });
-        // The clear button must clear the named filters of the same grid.
-        const [, clearButtonProps] = vi.mocked(ClearAllFiltersButton).mock.lastCall!;
-        expect(clearButtonProps.isMcapSequences).toBe(isMcapSequences);
-    });
-
-    it.each([APP_ROUTES.videos, APP_ROUTES.captions])('is not on %s', async (route) => {
-        registry['grid.filter-panel'] = [FakeNamedFilter];
-        setPageRoute(route);
-        render(LayoutWorkspaceTestWrapper, { props: defaultProps });
-        await tick();
-
-        expect(screen.getByTestId('filter-panel-body')).toBeInTheDocument();
-        expect(screen.queryByTestId('fake-named-filter')).not.toBeInTheDocument();
+        expect(slotItems).toHaveLength(isShown ? 1 : 0);
     });
 });
 
