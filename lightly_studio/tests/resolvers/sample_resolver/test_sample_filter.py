@@ -953,6 +953,37 @@ class TestSampleFilterNamedFilters:
         assert result.total_count == 1
         assert [image.sample_id for image in result.samples] == [images[1].sample_id]
 
+    def test_image_filter__named_filters__exists_on_image_table(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session)
+        images = create_images(
+            db_session=db_session,
+            collection_id=collection.collection_id,
+            images=[ImageStub(path="0.png"), ImageStub(path="1.png")],
+        )
+
+        def _has_file_name(values: Sequence[str]) -> ColumnElement[bool]:
+            # The grid query also reads the image table, so the correlation must be explicit.
+            return (
+                exists()
+                .where(
+                    col(ImageTable.sample_id) == col(SampleTable.sample_id),
+                    col(ImageTable.file_name).in_(values),
+                )
+                .correlate(SampleTable)
+            )
+
+        with named_filters.activate(filters={"file_name": _has_file_name}):
+            result = image_resolver.get_all_by_collection_id(
+                session=db_session,
+                collection_id=collection.collection_id,
+                filters=ImageFilter(
+                    sample_filter=SampleFilter(named_filters={"file_name": ["1.png"]})
+                ),
+            )
+
+        assert result.total_count == 1
+        assert [image.sample_id for image in result.samples] == [images[1].sample_id]
+
     def test_mcap_sequence_filter__named_filters(self, db_session: Session) -> None:
         first = mcap_helpers.create_mcap_sequence(session=db_session)
         second = mcap_helpers.add_mcap_sequence(session=db_session, fixture=first)

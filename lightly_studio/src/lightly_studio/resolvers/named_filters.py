@@ -21,6 +21,9 @@ NamedFilter = Callable[[Sequence[str]], ColumnElement[bool]]
 
 It raises `NamedFilterError` to refuse a value. The condition runs inside the grid queries, so a
 slow condition makes the grid slow. Use `EXISTS`, not `NOT IN`.
+
+An `EXISTS` on a table that the grid query also reads, for example the image table, must name its
+correlation with `.correlate(SampleTable)`. Without it, SQLAlchemy raises `InvalidRequestError`.
 """
 
 _active_filters: ContextVar[Mapping[str, NamedFilter]] = ContextVar(
