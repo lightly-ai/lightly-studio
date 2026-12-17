@@ -23,14 +23,16 @@ export function createQueryAnnotationsCache<TQueryFnData, TError, TQueryKey exte
     const queryHash = hashKey(queryKey);
     const filters = { queryKey, exact: true };
 
-    /**
-     * Cancels before its first await, so no load that started earlier reports after the call.
-     * Known limit: TanStack marks a load as done one microtask before it writes the data. A call in
-     * that gap can't cancel the load, which then still reports. Only a call from a microtask can
-     * fall in the gap. The store calls from other tasks, such as user events and request responses.
-     */
+    /** Loads that end while a reload cancels started before it, so they don't report. */
+    let cancelingReloads = 0;
+
     async function forceLoad(): Promise<void> {
-        await queryClient.cancelQueries(filters);
+        cancelingReloads++;
+        try {
+            await queryClient.cancelQueries(filters);
+        } finally {
+            cancelingReloads--;
+        }
         await queryClient.fetchQuery({ ...query, staleTime: 0 });
     }
 
@@ -47,7 +49,7 @@ export function createQueryAnnotationsCache<TQueryFnData, TError, TQueryKey exte
             return queryClient.getQueryCache().subscribe((event) => {
                 if (event.type !== 'updated' || event.query.queryHash !== queryHash) return;
                 const isLoad = event.action.type === 'success' && !event.action.manual;
-                if (isLoad) listener();
+                if (isLoad && cancelingReloads === 0) listener();
             });
         }
     };

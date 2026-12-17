@@ -99,6 +99,22 @@ describe('createQueryAnnotationsCache', () => {
         expect(loadedAnnotations).toEqual([NEW.annotations]);
     });
 
+    it('cancels a load that ends while the reload cancels, so only the newer one reports', async () => {
+        const { queryClient, fetches, cache, loadedAnnotations, startOtherLoad } = setUpCache();
+        queryClient.setQueryData(QUERY_KEY, OLD);
+        startOtherLoad();
+
+        // A save response calls the reload from a microtask. This one runs after the older
+        // fetch has returned but before its load ends.
+        fetches[0].resolve(OLD);
+        void Promise.resolve().then(() => cache.reload());
+        await flushPromises();
+        fetches[1].resolve(NEW);
+        await flushPromises();
+
+        expect(loadedAnnotations).toEqual([NEW.annotations]);
+    });
+
     it('cancels also a first load without data', async () => {
         const { fetches, cache, loadedAnnotations, startOtherLoad } = setUpCache();
         startOtherLoad();
