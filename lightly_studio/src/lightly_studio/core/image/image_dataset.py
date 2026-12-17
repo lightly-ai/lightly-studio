@@ -360,7 +360,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         _check_annotation_embedding(embed=embed_annotations)
         source = ingest_tracking.get_source(path=images_path)
         fsspec_lister.validate_limit(limit)
-        images_path = Path(images_path).absolute()
+        images_path = _normalize_input_path(path=images_path)
 
         created_sample_ids = add_images.load_into_dataset_from_labelformat(
             ingestion=active_transport.get_transport().ingestion,
@@ -740,10 +740,10 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         """
         source = ingest_tracking.get_source(path=images_path)
         fsspec_lister.validate_limit(limit)
-        annotations_json = Path(annotations_json).absolute()
-        images_path = Path(images_path).absolute()
-
-        if not annotations_json.is_file() or annotations_json.suffix != ".json":
+        annotations_json = _normalize_input_path(path=annotations_json)
+        images_path = _normalize_input_path(path=images_path)
+        fs, fs_path = fsspec.core.url_to_fs(url=str(annotations_json))
+        if not str(annotations_json).endswith(".json") or not _is_file(fs=fs, path=fs_path):
             raise FileNotFoundError(f"COCO caption json file not found: '{annotations_json}'")
 
         created_sample_ids = add_images.load_into_dataset_from_coco_captions(

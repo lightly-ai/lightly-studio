@@ -57,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Python SDK: `add_samples_from_labelformat` and `add_samples_from_coco_caption` accept a cloud bucket path for the images. `add_samples_from_coco_caption` also accepts one for the captions file.
 - Video previews in the grid start to play sooner when you hover over them, and a grid of paused videos uses less CPU.
 - The video grid loads faster on PostgreSQL for datasets with many videos.
 - The image and annotation details pages now step only through the points selected in the embedding plot, and count only those.
