@@ -43,6 +43,14 @@ export interface PendingStroke {
     start: StrokeStart;
 }
 
+/** The stroke of an undo entry: its store, its target and its pixels. */
+export interface EntryStroke {
+    record: StoreRecord;
+    /** The ID when the stroke ran; a placeholder for a create. */
+    targetId: string;
+    strokePixels: number[];
+}
+
 export interface TrackedPromise {
     label: string;
     isSettled: boolean;
@@ -67,8 +75,7 @@ export interface RunState {
     violations: string[];
     /** Card requests that a closed store refused but still sent. */
     lateCardSends: string[];
-    /** The store and the stroke pixels of each undo entry. */
-    entryStrokes: Map<string, { store: MaskEditStore; strokePixels: number[] }>;
+    entryStrokes: Map<string, EntryStroke>;
     /** Each pixel that a remove covered since the last reset of the pixel history. */
     removedPixels: Set<number>;
     isHistoryStepRunning: boolean;
@@ -82,13 +89,12 @@ export function createRunState(seed: number): RunState {
     const width = pick(random, WIDTHS);
     const stepCount = randomInt(random, MIN_STEPS, MAX_STEPS);
     const server = createFakeServer(width, randomAnnotations(random, width));
-    const state = {
+    const storeSetup = { width, server, loadingCache: createLoadingCache(server), records: [] };
+    const state: RunState = {
+        ...storeSetup,
         random,
-        width,
         stepCount,
-        server,
-        loadingCache: createLoadingCache(server),
-        records: [],
+        current: createStore(storeSetup),
         isNewStorePending: false,
         openStrokes: [],
         drags: [],
@@ -100,8 +106,7 @@ export function createRunState(seed: number): RunState {
         isHistoryStepRunning: false,
         isFailedSinceLoad: false,
         trace: [`width ${width}, server ${JSON.stringify(server.masks())}`]
-    } as Omit<RunState, 'current'> as RunState;
-    state.current = createStore(state);
+    };
     state.loadingCache.cache.onLoaded(() => {
         if (state.current.isDestroyed) return;
         state.current.hasLoaded = true;
@@ -171,7 +176,10 @@ export function randomMask(state: RunState) {
     return randomPixels(state.random, state.width, PIXEL_PROBABILITY);
 }
 
-function createStore(state: Omit<RunState, 'current'>): StoreRecord {
+/** What a new store needs from the run. */
+type StoreSetup = Pick<RunState, 'width' | 'server' | 'loadingCache' | 'records'>;
+
+function createStore(state: StoreSetup): StoreRecord {
     const record = { storeIndex: state.records.length, isDestroyed: false, hasLoaded: false };
     const isDrained = () => record.isDestroyed && !get(store.isBusy);
     const api = state.server.apiFor({ storeIndex: record.storeIndex, isDrained });

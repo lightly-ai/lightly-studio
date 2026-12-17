@@ -1,6 +1,7 @@
 import { get } from 'svelte/store';
 import { encodeBinaryMaskToRLE } from '$lib/components/SampleAnnotation/utils';
 import { useReversibleActions } from '$lib/hooks';
+import { annotationIds } from '$lib/services/annotationIdMap';
 import type { MaskEditStore } from '../createMaskEditStore';
 import type { CardRequest } from '../cardRequests';
 import type { PixelMask } from '../types';
@@ -17,6 +18,8 @@ import {
     noteCallResult,
     shownPixels,
     track,
+    visibleIds,
+    type EntryStroke,
     type RunState,
     type StoreRecord
 } from './runState';
@@ -71,28 +74,54 @@ function closeOpenStrokeStep(state: RunState): string | null {
     return `store ${record.storeIndex}: close an open stroke`;
 }
 
-/** Runs an undo or a redo, as `useEditModeControls` does: one at a time. It may remove the
- *  `candidates` that the store shows in no annotation once the step has written its edits. */
-function runHistoryStep(
+/** Runs an undo or a redo, as `useEditModeControls` does: one at a time. Returns the promise
+ *  of the step, and the masks that the store shows before it, by annotation. */
+function startHistoryStep(
     state: RunState,
     label: string,
     store: MaskEditStore,
-    candidates: number[],
     step: () => Promise<void>
-): string {
+): { done: Promise<void>; masksBefore: Map<string, number[]> } {
+    const masksBefore = new Map(
+        visibleIds(state, store).map((id) => [id, setIndices(bitsOf(store.currentMask(id)))])
+    );
     state.isHistoryStepRunning = true;
     // The step writes its edits and queues its requests before its first await.
     const done = step().finally(() => {
         state.isHistoryStepRunning = false;
     });
     track(state, label, done);
+    return { done, masksBefore };
+}
+
+/** A closed store refuses an undo or a redo of its entries: the step rejects and changes no
+ *  edits, so it sends nothing. */
+function runRefusedHistoryStep(
+    state: RunState,
+    label: string,
+    record: StoreRecord,
+    step: () => Promise<void>
+): string {
+    const editsBefore = get(record.store.edits);
+    const { done } = startHistoryStep(state, label, record.store, step);
+    const violation = `store ${record.storeIndex}: ${label} accepted after destroy`;
+    if (get(record.store.edits) !== editsBefore) state.violations.push(violation);
+    done.then(
+        () => state.violations.push(violation),
+        () => undefined
+    );
+    return `store ${record.storeIndex}: stale ${label}`;
+}
+
+/** Records the `candidates` that the store shows in no annotation after the step as removed. */
+function addFreedPixels(state: RunState, store: MaskEditStore, candidates: number[]): number[] {
     const shownAfter = shownPixels(state, store);
     const freed = candidates.filter((index) => !shownAfter.has(index));
     addRemovedPixels(state, freed);
-    return `${label}, may remove [${freed.join(',')}]`;
+    return freed;
 }
 
-function entryStroke(state: RunState, entryId: string) {
+function entryStroke(state: RunState, entryId: string): EntryStroke {
     const stroke = state.entryStrokes.get(entryId);
     if (stroke === undefined) throw new Error(`No stroke for the entry ${entryId}`);
     return stroke;
@@ -103,17 +132,30 @@ function entryStroke(state: RunState, entryId: string) {
 function undoStep(state: RunState): string | null {
     const entry = get(reversibleActions)[0];
     if (state.isHistoryStepRunning || entry === undefined) return null;
-    const { store, strokePixels } = entryStroke(state, entry.id);
-    return runHistoryStep(state, 'undo', store, strokePixels, undo);
+    const { record, strokePixels } = entryStroke(state, entry.id);
+    if (record.isDestroyed) return runRefusedHistoryStep(state, 'undo', record, undo);
+    startHistoryStep(state, 'undo', record.store, undo);
+    const freed = addFreedPixels(state, record.store, strokePixels);
+    return `undo, may remove [${freed.join(',')}]`;
 }
 
-/** A redo deletes again what an erase deleted: the annotation, whole, as the store shows it.
- *  A failed undo can have given it pixels since. */
+/**
+ * A redo deletes again what an erase deleted: the stroke's pixels, and its target whole, as the
+ * store shows it, since a failed undo can have given the target pixels since. The target
+ * follows the ID changes of its create or of an undo that re-created it.
+ */
 function redoStep(state: RunState): string | null {
     const entry = get(redoableActions)[0];
     if (state.isHistoryStepRunning || entry === undefined) return null;
-    const { store } = entryStroke(state, entry.id);
-    return runHistoryStep(state, 'redo', store, [...shownPixels(state, store)], redo);
+    const { record, targetId, strokePixels } = entryStroke(state, entry.id);
+    if (record.isDestroyed) return runRefusedHistoryStep(state, 'redo', record, redo);
+    const { store } = record;
+    const currentTargetId = annotationIds.resolve(targetId);
+    const { masksBefore } = startHistoryStep(state, 'redo', store, redo);
+    const isTargetDeleted = store.currentMask(currentTargetId) === null;
+    const targetPixels = isTargetDeleted ? (masksBefore.get(currentTargetId) ?? []) : [];
+    const freed = addFreedPixels(state, store, [...strokePixels, ...targetPixels]);
+    return `redo, may remove [${freed.join(',')}]`;
 }
 
 function cardDelete(state: RunState, record: StoreRecord, annotationId: string): CardRequest<void> {
