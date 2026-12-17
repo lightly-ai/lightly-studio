@@ -51,6 +51,8 @@ Use the layers with the following intent:
 - Routes translate HTTP input into typed models, wire dependencies, and map failures to HTTP responses.
 - Services coordinate multiple resolvers or enforce workflow-specific rules.
 - Resolvers own database access and reusable queries.
+- When a bulk update permits repeated IDs, reuse one row per ID and apply every update
+  according to the API's ordering and conflict rules.
 
 Thin endpoints may call resolvers directly. Services are mainly for cross-entity operations, not as a mandatory wrapper around every route.
 
