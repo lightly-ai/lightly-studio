@@ -25,11 +25,12 @@ from labelformat.model.video import Video
 from pytest_mock import MockerFixture
 from sqlmodel import Session, select
 
+from lightly_studio.core import labelformat_helpers
 from lightly_studio.core.video import add_videos
 from lightly_studio.core.video.add_videos import FrameExtractionContext
 from lightly_studio.core.video.video_reader import VideoReader
 from lightly_studio.models.annotation.object_track import ObjectTrackTable
-from lightly_studio.models.collection import SampleType
+from lightly_studio.models.collection import CollectionTable, SampleType
 from lightly_studio.models.video import VideoCreate, VideoFrameCreate
 from lightly_studio.resolvers import (
     annotation_resolver,
@@ -970,6 +971,77 @@ def test_load_video_annotations_from_labelformat__skips_annotations_for_broken_v
     assert annotations[0].annotation_label.annotation_label_name == "cat"
 
 
+@pytest.mark.usefixtures("both_transports")
+def test_load_video_annotations_from_labelformat__second_run_adds_missing_annotations(
+    persistent_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    # Arrange: the first run adds both videos and stops before their annotations.
+    input_labels = _create_two_annotated_videos(tmp_path=tmp_path)
+    collection = create_collection(persistent_session, sample_type=SampleType.VIDEO)
+    interruption = mocker.patch.object(
+        labelformat_helpers, "create_label_map", side_effect=RuntimeError("interrupted")
+    )
+    with pytest.raises(RuntimeError, match="interrupted"):
+        _load_two_annotated_videos(
+            collection=collection, input_labels=input_labels, tmp_path=tmp_path
+        )
+    mocker.stop(interruption)
+
+    # Act
+    created_sample_ids = _load_two_annotated_videos(
+        collection=collection, input_labels=input_labels, tmp_path=tmp_path
+    )
+
+    # Assert: 2 annotations from video_1 and 3 from video_2.
+    assert created_sample_ids == []
+    assert len(annotation_resolver.get_all(persistent_session).annotations) == 5
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_load_video_annotations_from_labelformat__runs_again_without_duplicates(
+    persistent_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    # Arrange: the first run stops after the annotations of video_1.
+    input_labels = _create_two_annotated_videos(tmp_path=tmp_path)
+    collection = create_collection(persistent_session, sample_type=SampleType.VIDEO)
+    interruption = mocker.patch.object(
+        add_videos, "_create_object_tracks", side_effect=[{}, RuntimeError("interrupted")]
+    )
+    with pytest.raises(RuntimeError, match="interrupted"):
+        _load_two_annotated_videos(
+            collection=collection, input_labels=input_labels, tmp_path=tmp_path
+        )
+    mocker.stop(interruption)
+    assert len(annotation_resolver.get_all(persistent_session).annotations) == 2
+
+    # Act
+    _load_two_annotated_videos(collection=collection, input_labels=input_labels, tmp_path=tmp_path)
+    _load_two_annotated_videos(collection=collection, input_labels=input_labels, tmp_path=tmp_path)
+
+    # Assert: 2 annotations from video_1 and 3 from video_2.
+    assert len(annotation_resolver.get_all(persistent_session).annotations) == 5
+
+
+def test_load_video_annotations_from_labelformat__skips_existing_video_on_frame_mismatch(
+    persistent_session: Session, tmp_path: Path
+) -> None:
+    # Arrange: an earlier import adds 1 of the 2 frames of each video.
+    input_labels = _create_two_annotated_videos(tmp_path=tmp_path)
+    collection = create_collection(persistent_session, sample_type=SampleType.VIDEO)
+    add_videos.load_into_collection_from_paths(
+        session=persistent_session,
+        collection_id=collection.collection_id,
+        video_paths=[str(tmp_path / "video_1.mp4"), str(tmp_path / "video_2.mp4")],
+        target_fps=1,
+    )
+
+    # Act
+    _load_two_annotated_videos(collection=collection, input_labels=input_labels, tmp_path=tmp_path)
+
+    # Assert
+    assert annotation_resolver.get_all(persistent_session).annotations == []
+
+
 def test_process_video_annotations_object_detection() -> None:
     # Arrange
     frame_number_to_id = {0: uuid4(), 1: uuid4()}
@@ -1086,6 +1158,44 @@ class _ObjectDetectionTrackInput(ObjectDetectionTrackInput):
 
     def get_videos(self) -> list[Video]:
         return list({annotation.video for annotation in self._video_annotations})
+
+
+def _create_two_annotated_videos(tmp_path: Path) -> _ObjectDetectionTrackInput:
+    for name in ("video_1.mp4", "video_2.mp4"):
+        create_video_file(output_path=tmp_path / name, width=640, height=480, num_frames=2, fps=2)
+    categories = [Category(id=0, name="cat"), Category(id=1, name="dog")]
+    return _ObjectDetectionTrackInput(
+        categories=categories,
+        video_annotations=[
+            _get_object_detection_track(
+                filename="video_1.mp4",
+                number_of_frames=2,
+                categories=categories,
+                boxes_by_object=[[[1.0, 2.0, 3.0, 4.0], None], [None, [5.0, 6.0, 7.0, 8.0]]],
+            ),
+            _get_object_detection_track(
+                filename="video_2.mp4",
+                number_of_frames=2,
+                categories=categories,
+                boxes_by_object=[
+                    [[1.0, 2.0, 3.0, 4.0], [1.0, 2.0, 3.0, 4.0]],
+                    [[5.0, 6.0, 7.0, 8.0], None],
+                ],
+            ),
+        ],
+    )
+
+
+def _load_two_annotated_videos(
+    collection: CollectionTable, input_labels: _ObjectDetectionTrackInput, tmp_path: Path
+) -> list[UUID]:
+    return add_videos.load_video_annotations_from_labelformat(
+        collection_id=collection.collection_id,
+        dataset_id=collection.dataset_id,
+        video_paths=[str(tmp_path / "video_1.mp4"), str(tmp_path / "video_2.mp4")],
+        input_labels=input_labels,
+        input_labels_paths_root=tmp_path,
+    )
 
 
 def _get_object_detection_track(
