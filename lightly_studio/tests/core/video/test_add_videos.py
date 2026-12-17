@@ -767,7 +767,7 @@ def test_resolve_video_paths_from_labelformat__same_name_in_different_folders(
 
     resolved_paths = add_videos._resolve_video_paths_from_labelformat(
         input_labels=input_labels,
-        root_path=tmp_path,
+        root_path=tmp_path.as_posix(),
         video_paths=video_paths,
     )
 
@@ -797,7 +797,7 @@ def test_resolve_video_paths_from_labelformat__raises_on_duplicate_path_without_
     with pytest.raises(ValueError, match="Duplicate video path"):
         add_videos._resolve_video_paths_from_labelformat(
             input_labels=input_labels,
-            root_path=tmp_path,
+            root_path=tmp_path.as_posix(),
             video_paths=[
                 str(tmp_path / "dir_1" / "video.mp4"),
                 str(tmp_path / "dir_1" / "video.mov"),
@@ -823,7 +823,7 @@ def test_resolve_video_paths_from_labelformat__prefers_explicit_extension(
 
     resolved_paths = add_videos._resolve_video_paths_from_labelformat(
         input_labels=input_labels,
-        root_path=tmp_path,
+        root_path=tmp_path.as_posix(),
         video_paths=[
             str(tmp_path / "dir_1" / "video.mov"),
         ],
