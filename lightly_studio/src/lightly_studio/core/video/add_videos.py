@@ -380,7 +380,9 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
     """Add videos and their frame annotations from a labelformat input to the dataset.
 
     Writes through the active transport. An error for the annotations of a video keeps the videos
-    and the annotations that are already added.
+    and the annotations that are already added. A video that is already in the dataset gets its
+    annotations only if its frames have no annotations in the default annotation source, so
+    a second run completes an interrupted run.
 
     Important: due to the missing file extension for the video file names in YouTube-VIS,
     this method assumes that "full path w/o suffix" of the videos in the dataset are unique!
@@ -422,13 +424,20 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
     # without suffix. This method is assuming that we have no files with same path without suffix in
     # the dataset. E.g. /root/my_video.mp4 and /root/my_video.mov will not be present in the dataset
     # at the same time.
-    # The returned paths are the stored `file_path_abs` values of the videos.
+    # The keys are the stored `file_path_abs` values, also of videos that an earlier run added.
     path_without_suffix_to_video_path = {
-        _without_suffix(path=video_path): video_path for video_path in created_video_path_to_id
+        _without_suffix(path=video_path): video_path
+        for video_path in map(path_utils.normalize_path_root, video_paths_labelformat)
     }
     # The annotation collection is a child of the frames collection.
     frames_collection_id = transport.collections.get_or_create_child(
         collection_id=collection_id, sample_type=SampleType.VIDEO_FRAME, name=None
+    )
+    annotation_collection = transport.collections.get_by_name(
+        name=SampleType.ANNOTATION.value.lower(), parent_collection_id=frames_collection_id
+    )
+    annotation_collection_id = (
+        None if annotation_collection is None else annotation_collection.collection_id
     )
 
     label_map = labelformat_helpers.create_label_map(
@@ -453,24 +462,40 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
         )
         video_path = path_without_suffix_to_video_path.get(video_path_without_suffix)
         if video_path is None:
-            # The video was not created: it is beyond the limit, or the per-run report
-            # already recorded it as missing/broken/already-present. Skip its annotations
-            # rather than crashing the run, in line with tolerate-don't-crash handling.
+            logger.warning(
+                f"Skipping annotations for video '{video_annotation_filename}': "
+                "the video is beyond the limit."
+            )
+            continue
+        frame_number_to_id = _get_frame_number_to_id(
+            frames_collection_id=frames_collection_id, video_path=video_path
+        )
+        if not frame_number_to_id:
+            # The per-run report records the video as missing or broken.
             logger.warning(
                 f"Skipping annotations for video '{video_annotation_filename}': "
                 "no matching loaded video found."
             )
             continue
 
-        frame_number_to_id = _get_frame_number_to_id(
-            frames_collection_id=frames_collection_id, video_path=video_path
-        )
+        is_created = video_path in created_video_path_to_id
+        if not is_created and _has_annotations(
+            frame_ids=list(frame_number_to_id.values()),
+            annotation_collection_id=annotation_collection_id,
+        ):
+            logger.info(f"Skipping video '{video_annotation_filename}': it has annotations.")
+            continue
         if video_annotation.video.number_of_frames != len(frame_number_to_id):
-            raise ValueError(
+            message = (
                 f"Number of frames in annotation ({video_annotation.video.number_of_frames}) "
                 f"does not match number of frames in video ({len(frame_number_to_id)}) "
                 f"for video {Path(video_path).name}"
             )
+            if is_created:
+                raise ValueError(message)
+            # An earlier import can add the video with a different frame rate.
+            logger.warning(f"Skipping annotations: {message}")
+            continue
 
         object_track_map = _create_object_tracks(
             video_annotation=video_annotation, dataset_id=dataset_id
@@ -716,6 +741,17 @@ def _get_frame_number_to_id(frames_collection_id: UUID, video_path: str) -> dict
         for page in pages
         for frame in cast(list[VideoFrameSampleRecord], page)
     }
+
+
+def _has_annotations(frame_ids: Sequence[UUID], annotation_collection_id: UUID | None) -> bool:
+    """Return True if the annotation source has an annotation on one of the frames."""
+    if annotation_collection_id is None:
+        return False
+    return bool(
+        active_transport.get_transport().annotations.get_by_sample_ids_and_collection(
+            sample_ids=frame_ids, annotation_collection_id=annotation_collection_id
+        )
+    )
 
 
 def _create_object_tracks(
