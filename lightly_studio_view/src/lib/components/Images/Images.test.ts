@@ -253,6 +253,23 @@ describe('Images', () => {
         expect(grid).toHaveAttribute('data-initial-scroll-position', '120');
     });
 
+    it('resets the grid scroll key when a named filter changes', async () => {
+        await renderReadyImages();
+        const grid = screen.getByTestId('images-grid');
+        const originalKey = grid.getAttribute('data-scroll-reset-key');
+
+        mocks.filterParams.set({
+            mode: 'normal',
+            filters: { named_filters: { parity: ['even'] } }
+        });
+        await tick();
+        expect(grid.getAttribute('data-scroll-reset-key')).not.toBe(originalKey);
+
+        mocks.filterParams.set({ mode: 'normal', filters: {} });
+        await tick();
+        expect(grid).toHaveAttribute('data-scroll-reset-key', originalKey);
+    });
+
     it('shows each image in the stored fit and size', async () => {
         await renderReadyImages();
 

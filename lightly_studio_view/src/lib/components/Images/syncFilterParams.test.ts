@@ -10,6 +10,8 @@ const confusionCell = {
     pred_label: 'dog'
 };
 
+const namedFilters = { parity: ['even'] };
+
 const embeddingRegion = {
     polygon: [
         { x: 0, y: 0 },
@@ -38,13 +40,14 @@ describe('paramsWithoutExternalFilters', () => {
         expect(paramsWithoutExternalFilters(params).filters).toEqual({ tag_ids: ['tag-1'] });
     });
 
-    it('treats params that differ only in sample_ids/embedding_region/confusion_cell as equal', () => {
+    it('treats params that differ only in external filters as equal', () => {
         const base = baseNormalParams();
         const withExternal = normalParams('col-1', {
             tag_ids: ['tag-1'],
             sample_ids: ['s1'],
             embedding_region: embeddingRegion,
-            confusion_cell: confusionCell
+            confusion_cell: confusionCell,
+            named_filters: namedFilters
         });
 
         expect(
@@ -111,12 +114,25 @@ describe('mergeExternalFilters', () => {
         }
     });
 
+    it('keeps the named filters when another filter changes', () => {
+        const baseParams = normalParams('col-1', { tag_ids: ['tag-2'] });
+        const currentParams = normalParams('col-1', {
+            tag_ids: ['tag-1'],
+            named_filters: namedFilters
+        });
+
+        expect(mergeExternalFilters(baseParams, currentParams)).toMatchObject({
+            filters: { tag_ids: ['tag-2'], named_filters: namedFilters }
+        });
+    });
+
     it('does not carry external filters to a different collection', () => {
         const baseParams = baseNormalParams('col-2');
         const currentParams = normalParams('col-1', {
             sample_ids: ['s1'],
             embedding_region: embeddingRegion,
-            confusion_cell: confusionCell
+            confusion_cell: confusionCell,
+            named_filters: namedFilters
         });
 
         const result = mergeExternalFilters(baseParams, currentParams);

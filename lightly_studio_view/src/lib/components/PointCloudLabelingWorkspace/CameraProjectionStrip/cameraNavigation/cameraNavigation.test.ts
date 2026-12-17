@@ -74,3 +74,15 @@ describe('getCameraForDigit', () => {
         expect(getCameraForDigit(keyEvent('1', {}, input), ['A'])).toBeUndefined();
     });
 });
+
+describe('camera shortcuts in a region that ignores shortcuts', () => {
+    it('ignores the switch keys and the digits', () => {
+        const region = document.createElement('div');
+        region.setAttribute('data-ignore-shortcuts', '');
+        const button = document.createElement('button');
+        region.append(button);
+
+        expect(getCameraKeyAction(keyEvent(']', {}, button), KEYS)).toBeUndefined();
+        expect(getCameraForDigit(keyEvent('1', {}, button), ['A', 'B'])).toBeUndefined();
+    });
+});

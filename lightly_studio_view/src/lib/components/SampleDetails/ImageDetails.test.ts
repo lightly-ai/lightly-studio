@@ -54,6 +54,7 @@ describe('ImageDetails extension slots', () => {
         delete registry['sample.details.breadcrumb'];
         delete registry['sample.details.navigation'];
         delete registry['sample.details.side-panel'];
+        delete registry['sample.details.notice'];
         resetFakeSlotWrapper();
         gotoMock.mockReset();
     });
@@ -80,6 +81,25 @@ describe('ImageDetails extension slots', () => {
         render(ImageDetails, { props: defaultProps });
 
         expect(screen.getByTestId('fake-slot-item')).toHaveTextContent('sample-1');
+    });
+
+    it('renders the components registered in the notice slot', () => {
+        registry['sample.details.notice'] = [FakeSlotItem];
+        render(ImageDetails, { props: defaultProps });
+
+        expect(screen.getByTestId('fake-slot-item')).toHaveTextContent('sample-1');
+    });
+
+    it('mounts the notice again for another sample', async () => {
+        registry['sample.details.notice'] = [FakeSlotItem];
+        const { rerender } = render(ImageDetails, { props: defaultProps });
+        const firstNotice = screen.getByTestId('fake-slot-item');
+
+        await rerender({ ...defaultProps, sampleId: 'sample-2' });
+
+        const secondNotice = screen.getByTestId('fake-slot-item');
+        expect(secondNotice).toHaveTextContent('sample-2');
+        expect(secondNotice).not.toBe(firstNotice);
     });
 
     it('sends previous and next to the hrefs of a registered navigation component', async () => {

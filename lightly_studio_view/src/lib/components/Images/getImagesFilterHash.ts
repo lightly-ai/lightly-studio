@@ -10,6 +10,7 @@ export interface ImagesFilterHashParams {
     metadataFilters: MetadataFilter[];
     textQuery: string | undefined;
     confusionCell: ConfusionCell | null | undefined;
+    namedFilters: Record<string, string[]> | null | undefined;
     /** The selected annotation sources, or undefined when the "No annotations" filter is off. */
     unannotatedSourceIds: string[] | undefined;
     sortBy: ImageSortExpr[] | null;
@@ -28,6 +29,7 @@ export function getImagesFilterHash(params: ImagesFilterHashParams): string {
         JSON.stringify(params.metadataFilters),
         params.textQuery,
         params.confusionCell ? JSON.stringify(params.confusionCell) : undefined,
+        params.namedFilters ? JSON.stringify(params.namedFilters) : undefined,
         params.unannotatedSourceIds && `unannotated:${params.unannotatedSourceIds.join(',')}`,
         JSON.stringify(params.sortBy),
         params.samplingPreview ? 'sampling-preview' : undefined

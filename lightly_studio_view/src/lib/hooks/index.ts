@@ -3,6 +3,8 @@ export { useDimensions } from '$lib/hooks/useDimensions/useDimensions';
 export { useVideoBounds } from '$lib/hooks/useVideosBounds/useVideosBounds';
 export { useVideoFrameAnnotations } from '$lib/hooks/useVideoFrameAnnotations/useVideoFrameAnnotations';
 export { useSamplesInfinite } from '$lib/hooks/useSamplesInfinite/useSamplesInfinite.svelte';
+export { holdEditLock } from '$lib/hooks/holdEditLock/holdEditLock.svelte';
+export { useEditLock, type EditLock } from '$lib/hooks/useEditLock/useEditLock';
 export { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
 export { useHasEmbeddings } from '$lib/hooks/useHasEmbeddings/useHasEmbeddings';
 export {
@@ -132,6 +134,7 @@ export {
     useImageAnnotationCountsQueryKey
 } from '$lib/hooks/useImageAnnotationCounts/useImageAnnotationCounts';
 export { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
+export { useNamedFilters } from '$lib/hooks/useNamedFilters/useNamedFilters';
 export { buildVideoFilter, useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
 export { useVideoAnnotationCounts } from '$lib/hooks/useVideoAnnotationsCount/useVideoAnnotationsCount';
 export { useMcapSequenceAnnotationCounts } from '$lib/hooks/useMcapSequenceAnnotationCounts/useMcapSequenceAnnotationCounts';

@@ -330,19 +330,24 @@ def _no_progress(current: int, total: int) -> None:
     pass
 
 
-def test_add_images__not_an_image(job_session: Session, tmp_path: Path) -> None:
+@pytest.mark.parametrize("suffix", ["", "::a.png"])
+def test_add_images__not_an_image(job_session: Session, tmp_path: Path, suffix: str) -> None:
     collection_id = create_collection(session=job_session).collection_id
     secret_path = tmp_path / "secret.txt"
     secret_path.write_text("secret")
 
-    with pytest.raises(ValueError, match=r"^File is not an image: .*secret\.txt$"):
+    # The error has no path, because a path can contain credentials.
+    with pytest.raises(
+        ValueError,
+        match=r"^The file at index 0 is not an image on the server or in a cloud bucket\.$",
+    ):
         ingestion_jobs.add_images(
             job_input={
                 "collection_id": str(collection_id),
                 "images": [
                     {
                         "file_name": "secret.txt",
-                        "file_path_abs": str(secret_path),
+                        "file_path_abs": f"{secret_path}{suffix}",
                         "width": 1,
                         "height": 1,
                     }

@@ -10,6 +10,7 @@ describe('getImagesFilterHash', () => {
         metadataFilters: [],
         textQuery: undefined,
         confusionCell: undefined,
+        namedFilters: undefined,
         unannotatedSourceIds: undefined,
         sortBy: null,
         samplingPreview: false
@@ -30,6 +31,7 @@ describe('getImagesFilterHash', () => {
             metadataFilters: [],
             textQuery: 'a dog',
             confusionCell: { evaluation_run_id: 'run-1', gt_label: 'cat', pred_label: 'dog' },
+            namedFilters: { parity: ['even'] },
             unannotatedSourceIds: ['source-1'],
             sortBy: null,
             samplingPreview: true
@@ -45,6 +47,7 @@ describe('getImagesFilterHash', () => {
                 '[]',
                 'a dog',
                 '{"evaluation_run_id":"run-1","gt_label":"cat","pred_label":"dog"}',
+                '{"parity":["even"]}',
                 'unannotated:source-1',
                 'null',
                 'sampling-preview'

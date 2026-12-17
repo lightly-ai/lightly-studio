@@ -7,7 +7,9 @@ export async function fetchSampleIdsForImages(
 ): Promise<string[]> {
     const { data } = await getImageSampleIds({
         path: { collection_id: collectionId },
-        body: { filters: filter }
+        body: { filters: filter },
+        // A failed request must reach the error toast, not select no images.
+        throwOnError: true
     });
     return data ?? [];
 }

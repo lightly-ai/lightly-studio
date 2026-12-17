@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from typing import Annotated
 
@@ -67,6 +67,8 @@ from lightly_studio.dataset.env import (
     LIGHTLY_STUDIO_REQUEST_TIMING_FAIL_ON_ERROR,
 )
 from lightly_studio.plugins.operator_registry import operator_registry
+from lightly_studio.resolvers import named_filters as named_filters_module
+from lightly_studio.resolvers.named_filters import NamedFilter
 
 SessionDep = Annotated[Session, Depends(db_manager.session)]
 # Each built-in route under `/api` gets these.
@@ -108,6 +110,7 @@ def create_app(
     routers: Sequence[APIRouter] = (),
     replace: Replaceable | None = None,
     actions: Sequence[type[ActionBase]] = (),
+    named_filters: Mapping[str, NamedFilter] | None = None,
 ) -> FastAPI:
     """Create the FastAPI app.
 
@@ -121,8 +124,14 @@ def create_app(
             the default in every route of this app. `None` keeps all defaults.
         actions: Extra action enums, for example of another deployment. `GET /api/capabilities`
             lists their allowed members after the ones of `Action`.
+        named_filters: The filters that `SampleFilter.named_filters` can use, by name. All routes
+            of this app get them, also the ones of the extra routers. Code that runs outside a
+            request uses `named_filters.activate` instead. `None` registers no filter.
     """
-    app = FastAPI(lifespan=lifespan)
+    app = FastAPI(
+        lifespan=lifespan,
+        dependencies=[Depends(_create_named_filters_dependency(filters=named_filters or {}))],
+    )
     if replace is not None:
         _set_replacements(app=app, replace=replace)
     app.add_middleware(
@@ -195,6 +204,18 @@ def _set_replacements(app: FastAPI, replace: Replaceable) -> None:
         replacement = getattr(replace, field.name)
         if replacement is not default:
             app.dependency_overrides[default] = replacement
+
+
+def _create_named_filters_dependency(
+    filters: Mapping[str, NamedFilter],
+) -> Callable[[], Awaitable[None]]:
+    """Create the dependency that sets the named filters for each request."""
+
+    # FastAPI runs a sync dependency in a copy of the context, where the filters would be lost.
+    async def _set_named_filters() -> None:
+        named_filters_module.set_active(filters=filters)
+
+    return _set_named_filters
 
 
 def _create_api_router(actions: Sequence[type[ActionBase]]) -> APIRouter:

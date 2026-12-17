@@ -81,6 +81,7 @@
     import EmbeddingSelectionFilterItem from '$lib/components/EmbeddingSelectionFilterItem/EmbeddingSelectionFilterItem.svelte';
     import ConfusionCellFilterItem from '$lib/components/ConfusionCellFilterItem';
     import ClearAllFiltersButton from '$lib/components/ClearAllFiltersButton';
+    import { NamedFiltersSlot } from '$lib/extensions';
     import {
         useSelectionSummary,
         useImageAnnotationCounts,
@@ -726,6 +727,7 @@
                                     {isImages}
                                     {isVideos}
                                     {isVideoFrames}
+                                    isMcapSequences={isPointClouds}
                                 />
                                 <Tooltip content="Hide filters" position="bottom" class="w-max">
                                     <Button
@@ -769,6 +771,9 @@
                                     allowAssign={!isCaptions}
                                 />
                             </div>
+                            {#if isImages || isPointClouds}
+                                <NamedFiltersSlot {collectionId} isMcapSequences={isPointClouds} />
+                            {/if}
 
                             <EmbeddingSelectionFilterItem
                                 {collectionIdStore}

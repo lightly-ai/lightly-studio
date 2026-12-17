@@ -32,9 +32,10 @@
     import { GridContainer } from '../GridContainer';
     import { Grid } from '../Grid';
     import { GridItem } from '../GridItem';
-    import { getGridImageURL, TILE_FIELD_FILENAME } from '$lib/utils';
+    import { getGridImageURL, getLoadedPageItems, TILE_FIELD_FILENAME } from '$lib/utils';
     import { selectRangeByAnchor } from '$lib/utils/selectRangeByAnchor';
     import { page } from '$app/state';
+    import { SampleGridItemSlot } from '$lib/extensions';
     import SampleImageGridItem from '../SampleImageGridItem/SampleImageGridItem.svelte';
     import { IMAGE_TILE_FIELD_GRID } from '$lib/components/TileFieldsMenu';
     import BulkClassificationPanelContainer from '../BulkClassificationPanel/BulkClassificationPanelContainer.svelte';
@@ -189,6 +190,9 @@
     const confusionCell = $derived(
         $filterParams.mode === 'normal' ? $filterParams.filters?.confusion_cell : undefined
     );
+    const namedFilters = $derived(
+        $filterParams.mode === 'normal' ? $filterParams.filters?.named_filters : undefined
+    );
 
     const filterHash = $derived(
         getImagesFilterHash({
@@ -202,6 +206,7 @@
             metadataFilters: createMetadataFilters($metadataValues, $categoricalMetadataValues),
             textQuery: $textEmbedding?.queryText,
             confusionCell,
+            namedFilters,
             unannotatedSourceIds: filtersUnannotatedImages
                 ? $selectedAnnotationSourceIds
                 : undefined,
@@ -353,6 +358,13 @@
                                         tileHeight={height}
                                         {displayTextOnImage}
                                         {tileFields}
+                                    />
+                                    <SampleGridItemSlot
+                                        sampleId={samples[index].sample_id}
+                                        pageSampleIds={getLoadedPageItems(samples, index).map(
+                                            (sample) => sample.sample_id
+                                        )}
+                                        {width}
                                     />
                                 </GridItem>
                             {/key}
