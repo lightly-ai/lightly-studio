@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import os
 import threading
+import time
 import uuid
 from pathlib import Path
 from uuid import UUID
@@ -17,6 +19,11 @@ VIDEO_PATH = "video.mp4"
 # A broken cache then fails the test. Without a timeout, the test does not stop.
 WORKER_TIMEOUT_SECONDS = 5
 SHORT_WAIT_SECONDS = 0.01
+# Two clips fit in the cache, three do not.
+MAX_CACHE_MB = 1
+CLIP_BYTES = 400 * 1024
+# A temporary file of an encode that stopped two hours ago
+STALE_TEMP_FILE_AGE_SECONDS = 2 * 3600
 
 
 @pytest.fixture(autouse=True)
@@ -157,6 +164,51 @@ def test_get_or_create_preview__retries_after_delay(
     assert mock_generate.call_count == expected_call_count
 
 
+def test_get_or_create_preview__removes_least_recently_used_clips(
+    cache_dir: Path, mocker: MockerFixture
+) -> None:
+    mocker.patch.object(env, "LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_MAX_MB", MAX_CACHE_MB)
+    mocker.patch.object(preview, "generate_preview", side_effect=_write_clip)
+    first_id, second_id, third_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    first_path = _get_preview(sample_id=first_id)
+    second_path = _get_preview(sample_id=second_id)
+    assert first_path is not None
+    assert second_path is not None
+    os.utime(first_path, (1000, 1000))
+    os.utime(second_path, (2000, 2000))
+
+    # The first clip is used again, so the second clip is the least recently used.
+    assert _get_preview(sample_id=first_id) == first_path
+    third_path = _get_preview(sample_id=third_id)
+
+    assert third_path is not None
+    assert sorted(cache_dir.glob("*.mp4")) == sorted([first_path, third_path])
+
+
+def test_get_or_create_preview__removes_stale_temp_files(
+    cache_dir: Path, mocker: MockerFixture
+) -> None:
+    mocker.patch.object(preview, "generate_preview", side_effect=_write_clip)
+    cache_dir.mkdir()
+    stale_temp_path = cache_dir / ".stale.mp4.0.tmp"
+    running_temp_path = cache_dir / ".running.mp4.1.tmp"
+    stale_temp_path.write_bytes(b"")
+    running_temp_path.write_bytes(b"")
+    stale_time = time.time() - STALE_TEMP_FILE_AGE_SECONDS
+    os.utime(stale_temp_path, (stale_time, stale_time))
+
+    _get_preview(sample_id=uuid.uuid4())
+
+    assert not stale_temp_path.exists()
+    assert running_temp_path.exists()
+
+
+def _get_preview(sample_id: UUID) -> Path | None:
+    return asyncio.run(
+        preview_cache.get_or_create_preview(sample_id=sample_id, video_path=VIDEO_PATH)
+    )
+
+
 def _start_request(sample_id: UUID) -> asyncio.Task[Path | None]:
     return asyncio.create_task(
         preview_cache.get_or_create_preview(sample_id=sample_id, video_path=VIDEO_PATH)
@@ -165,7 +217,7 @@ def _start_request(sample_id: UUID) -> asyncio.Task[Path | None]:
 
 def _write_clip(video_path: str, output_path: Path) -> None:
     assert video_path == VIDEO_PATH
-    output_path.write_bytes(b"clip")
+    output_path.write_bytes(bytes(CLIP_BYTES))
 
 
 def _write_clip_when_released(
