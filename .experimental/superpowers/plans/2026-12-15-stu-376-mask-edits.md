@@ -12,7 +12,7 @@
 
 ## PR Overview
 
-Thirteen stacked PRs. Each branch is based on the one above it. The sizes count added non-test lines, as the Fast Track guardrail does: imports, blank lines and comments count, `tests/` folders don't.
+Fourteen stacked PRs. Each branch is based on the one above it. The sizes count added non-test lines, as the Fast Track guardrail does: imports, blank lines and comments count, `tests/` folders don't.
 
 | PR | Branch | Tasks | Content | Non-test LOC |
 |----|--------|-------|---------|-------|
@@ -23,7 +23,8 @@ Thirteen stacked PRs. Each branch is based on the one above it. The sizes count 
 | 5 | `michal-stu-376-5-mask-edit-creates` | 5.1 | Store: creates and joins | ~110 |
 | 6a | `michal-stu-376-6a-mask-edit-store-modules` | 6.0 | Refactor: cached masks and requests move out of the store | ~95 |
 | 6b | `michal-stu-376-6b-mask-edit-undo` | 6.1 | Undo and redo | ~290 |
-| 7 | `michal-stu-376-7-mask-edit-recovery` | 7.1–7.3 | First load, back to the cache, errors, card requests, randomized test | ~150 |
+| 7a | `michal-stu-376-7a-mask-edit-first-load` | 7.1 | First load, back to the cache; the load state moves into its own module | ~110 |
+| 7b | `michal-stu-376-7b-mask-edit-errors` | 7.2–7.3 | Errors, card requests, randomized test | ~280 |
 | 8 | `michal-stu-376-8-mask-edit-adapters` | 8.1–8.2 | Server API hook, query cache adapter | ~160 |
 | 9 | `michal-stu-376-9-mask-edit-store-panel` | 9.1–9.3 | Context, panel wiring, navigation guard, card deletes and moves through the store, busy | ~210 |
 | 10 | `michal-stu-376-10-brush-slic-store` | 10.1–10.4 | Brush and SLIC go through the store; old brush paths removed | ~220 |
@@ -478,13 +479,14 @@ it('resolves the undo callback when its requests finish', ...);
 
 ---
 
-## PR 7: First load, back to the cache, errors
+## PR 7a: First load, and back to the cache
 
 ### Task 7.1: First load, and back to the cache
 
 **Files:**
-- Modify: `.../maskEditStore/createMaskEditStore.ts`
-- Test: `.../maskEditStore/createMaskEditStore.cache.test.ts`
+- Modify: `.../maskEditStore/createMaskEditStore.ts`, `.../maskEditStore/createStrokeHistory.ts` (`acceptsUndo`), `.../maskEditStore/tests/helpers.ts` (`createUnloadedTestStore`)
+- Create (own `refactor:` commit, after the feature): `.../maskEditStore/createLoadState.ts`: the first load, the awaiting load and the refused-stroke reload. The store is near the 400-line limit, and Task 7.2 adds the failure state there.
+- Test: `.../maskEditStore/createMaskEditStore.cache.test.ts`; in `createMaskEditStore.test.ts`, remove the stale-reload test (the store's reload cancels older loads, so its scenario can't happen) and the destroy test (moved to the cache tests, which also check that undo rejects)
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -505,7 +507,11 @@ it('orders an undo by what its stroke did, also once the edits were dropped', ..
 - [ ] **Step 2: Run them to see them fail.**
 - [ ] **Step 3: Implement** — On creation: set `loaded = false` and call `cache.reload()`; it cancels the loads that started earlier, so the first `onLoaded` after it has data from after the last store's saves. No wait for an earlier store: the navigation waited until it was idle (Task 9.2). `destroy` sets `destroyed`, which refuses strokes and undo. Until the first `onLoaded`, `stroke` returns `refused` and undo rejects (spec §1). A refused stroke calls `cache.reload()` unless `cache.isLoading()`, so a failed load doesn't block strokes for good; Task 7.2 reuses this after a failure. `onEmpty`: set `awaitingLoad`, call `cache.reload()`. A new stroke or undo clears `awaitingLoad`. In the `onLoaded` listener: set `loaded`; if `awaitingLoad` and the queue is empty, clear `edits`. `cache.annotations()` already returns the load's data then, so `currentMask` moves from the edits to the loaded masks in one step. Correctness relies on `reload` cancelling earlier fetches (Task 8.2), so the first load reported after creation started after it.
 - [ ] **Step 4: Run the tests to see them pass.**
-- [ ] **Step 5: Commit** — `feat: load first and drop mask edits once the cache has caught up`
+- [ ] **Step 5: Commit** — `feat: load first and drop mask edits once the cache has caught up`, then `refactor: move the load state of the mask edit store into its own module`
+
+---
+
+## PR 7b: Errors, card requests, randomized test
 
 ### Task 7.2: Errors and card requests
 

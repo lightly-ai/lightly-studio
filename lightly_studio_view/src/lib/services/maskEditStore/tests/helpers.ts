@@ -133,7 +133,8 @@ export function createFakeCache(): FakeCache {
     return fake;
 }
 
-export function createTestStore(cached: AnnotationView[] = []) {
+/** A store whose first load has not arrived yet. */
+export function createUnloadedTestStore() {
     const api = createFakeApi();
     const cache = createFakeCache();
     const onCreated =
@@ -145,9 +146,15 @@ export function createTestStore(cached: AnnotationView[] = []) {
         cache: cache.cache,
         onCreated
     });
-    cache.annotations = cached;
-    cache.emitLoaded();
     return { store, api, cache, onCreated, ...createStrokeBuilders(store) };
+}
+
+/** A store after its first load, which brought `cached`. */
+export function createTestStore(cached: AnnotationView[] = []) {
+    const testStore = createUnloadedTestStore();
+    testStore.cache.annotations = cached;
+    testStore.cache.emitLoaded();
+    return testStore;
 }
 
 type NewAnnotationStrokeInput = Extract<StrokeInput, { targetId: null }>;

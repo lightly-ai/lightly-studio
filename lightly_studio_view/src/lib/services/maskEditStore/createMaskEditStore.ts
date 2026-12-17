@@ -9,6 +9,7 @@ import { HISTORY_REQUEST } from '$lib/hooks';
 import { annotationIds, createAnnotationIdMap } from '$lib/services/annotationIdMap';
 import { applyStroke } from './applyStroke';
 import { createCachedMasks, type EditableAnnotation } from './createCachedMasks';
+import { createLoadState } from './createLoadState';
 import { createRequestQueue } from './createRequestQueue';
 import { createStrokeHistory } from './createStrokeHistory';
 import { toStrokeRequest, type MaskRequest, type MaskRequestCall } from './maskRequests';
@@ -76,7 +77,7 @@ export interface MaskEditStore {
     /** Called by a tool at pointer up when the hand-over waits for the class list or the picker. */
     openStroke(): OpenStroke;
     stroke(input: StrokeInput): StrokeOutcome;
-    /** Refuses strokes. Queued requests still go out. */
+    /** Refuses strokes and undo. Queued requests still go out. */
     destroy(): void;
 }
 
@@ -99,6 +100,7 @@ interface StrokeTarget {
 }
 
 const NONE: StrokeOutcome = { kind: 'none' };
+const REFUSED: StrokeOutcome = { kind: 'refused' };
 const INVALID_MASK_MESSAGE = 'Invalid segmentation mask';
 const SAVE_FAILED_MESSAGE = 'Failed to save the segmentation mask. Please try again.';
 
@@ -114,7 +116,7 @@ export function createMaskEditStore({
     const queue = createRequestQueue<MaskRequest>({
         send: sendRequest,
         onFailure: handleFailure,
-        onEmpty: refreshBusy
+        onEmpty: handleQueueEmpty
     });
     /** The new ID of each annotation that this store created or re-created: a placeholder whose
      *  create returned, or an annotation that an undo re-created. */
@@ -125,10 +127,21 @@ export function createMaskEditStore({
         isReplaced: (annotationId) => ownIds.resolve(annotationId) !== annotationId
     });
     const pendingCreates = createPendingCreates();
-    const history = createStrokeHistory({ size, resolveId, currentMask, queueEdits });
     let idleWaiters: (() => void)[] = [];
     let openStrokeCount = 0;
     let isDestroyed = false;
+    const history = createStrokeHistory({
+        size,
+        resolveId,
+        currentMask,
+        queueEdits,
+        acceptsUndo: () => loadState.isLoaded() && !isDestroyed
+    });
+    const loadState = createLoadState({
+        cache,
+        isQueueEmpty: () => queue.isEmpty(),
+        dropEdits: () => edits.set(new Map())
+    });
 
     async function sendRequest(request: MaskRequest): Promise<void> {
         await callApi(request);
@@ -191,6 +204,11 @@ export function createMaskEditStore({
         isBusy.set(!idle);
     }
 
+    function handleQueueEmpty(): void {
+        loadState.markQueueEmpty();
+        refreshBusy();
+    }
+
     function whenIdle(): Promise<void> {
         if (isIdle()) return Promise.resolve();
         return new Promise((resolve) => idleWaiters.push(resolve));
@@ -243,6 +261,7 @@ export function createMaskEditStore({
 
     /** Writes the edits into `edits` and queues the requests. */
     function queueEdits(orderedEdits: [string, MaskEdit][], requests: MaskRequest[]): void {
+        loadState.markQueued();
         edits.set(new Map([...get(edits), ...orderedEdits]));
         for (const [id, edit] of orderedEdits) {
             if (edit.kind === 'deleted') pendingCreates.remove(id);
@@ -297,7 +316,11 @@ export function createMaskEditStore({
 
     function strokeOutcome(input: StrokeInput): StrokeOutcome {
         if (input.open?.isClosed) return NONE;
-        if (isDestroyed) return { kind: 'refused' };
+        if (isDestroyed) return REFUSED;
+        if (!loadState.isLoaded()) {
+            loadState.reloadForRefusal();
+            return REFUSED;
+        }
         return applyAndQueue(input);
     }
 
@@ -335,6 +358,7 @@ export function createMaskEditStore({
         },
         destroy() {
             isDestroyed = true;
+            loadState.stop();
         }
     };
 }
