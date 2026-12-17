@@ -4,10 +4,12 @@ import {
     readAnnotationCollectionsOptions,
     readAnnotationLabelsOptions
 } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { useCreateAnnotation } from '$lib/hooks/useCreateAnnotation/useCreateAnnotation';
-import { useCreateLabel } from '$lib/hooks/useCreateLabel/useCreateLabel';
-import { useDeleteAnnotation } from '$lib/hooks/useDeleteAnnotation/useDeleteAnnotation';
-import { useUpdateAnnotationsMutation } from '$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
+import {
+    useCreateAnnotation,
+    useCreateLabel,
+    useDeleteAnnotation,
+    useUpdateAnnotationsMutation
+} from '$lib/hooks';
 import { createLabelIdLookup } from '$lib/services';
 import { buildAnnotationRestoreInput } from '$lib/services/buildAnnotationRestoreInput';
 import type { AnnotationOrigin, EncodedMask, MaskEditApi } from '$lib/services/maskEditStore';
