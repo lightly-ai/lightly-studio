@@ -37,12 +37,10 @@ from lightly_studio.core.image.transport_image_dataset_evaluate import Transport
 from lightly_studio.core.transport_dataset_export import TransportImageDatasetExport
 from lightly_studio.database import db_manager
 from lightly_studio.dataset import fsspec_lister
-from lightly_studio.embed import embed_samples
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.validation_report import ValidationReport
-from lightly_studio.resolvers import collection_resolver
 from lightly_studio.transport import active_transport
 from lightly_studio.type_definitions import PathLike
 from lightly_studio.validation import run_validation
@@ -171,11 +169,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             images_root: Root path used to construct absolute image paths for matching.
             annotation_source: Name of the annotation source.
             embed_annotations: If True, generate embeddings for the annotation crops.
-
-        Raises:
-            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
-        _check_annotation_embedding(embed=embed_annotations)
         missing = add_annotations.add_annotations_from_labelformat(
             root_collection_id=self.collection_id,
             input_labels=input_labels,
@@ -211,7 +205,6 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
 
         Raises:
             ValueError: If both `annotation_task` and `annotation_type` are set.
-            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
         task = annotation_file_task.resolve_annotation_task(
             annotation_task=annotation_task, annotation_type=annotation_type
@@ -240,11 +233,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             embed_annotations: If True, generate embeddings for the annotation crops.
             annotation_task: What to read from the label files. `OBJECT_DETECTION` (default)
                 reads boxes. `INSTANCE_SEGMENTATION` reads polygons, one per line.
-
-        Raises:
-            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
-        _check_annotation_embedding(embed=embed_annotations)
         task = annotation_file_task.resolve_annotation_task(
             annotation_task=annotation_task, annotation_type=None
         )
@@ -355,9 +344,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
 
         Raises:
             ValueError: If limit is not None and not greater than 0.
-            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
-        _check_annotation_embedding(embed=embed_annotations)
         source = ingest_tracking.get_source(path=images_path)
         fsspec_lister.validate_limit(limit)
         images_path = _normalize_input_path(path=images_path)
@@ -422,9 +409,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         Raises:
             ValueError: If tag_depth is negative, or if limit is not None and not greater
                 than 0.
-            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
-        _check_annotation_embedding(embed=embed_annotations)
         task = annotation_file_task.resolve_annotation_task(
             annotation_task=annotation_task, annotation_type=None
         )
@@ -537,9 +522,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         Raises:
             ValueError: If tag_depth is negative, or if limit is not None and not greater
                 than 0, or if both `annotation_task` and `annotation_type` are set.
-            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
-        _check_annotation_embedding(embed=embed_annotations)
         task = annotation_file_task.resolve_annotation_task(
             annotation_task=annotation_task, annotation_type=annotation_type
         )
@@ -684,9 +667,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
 
         Raises:
             ValueError: If limit is not None and not greater than 0.
-            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
-        _check_annotation_embedding(embed=embed_annotations)
         source = ingest_tracking.get_source(path=input_folder)
         fsspec_lister.validate_limit(limit)
         input_folder = Path(input_folder).absolute()
@@ -859,15 +840,6 @@ def _normalize_input_path(path: PathLike) -> PathLike:
     return str(path)
 
 
-def _check_annotation_embedding(embed: bool) -> None:
-    # Check before the import, so that a remote import does not stop after the annotations.
-    if embed and active_transport.is_remote():
-        raise NotImplementedError(
-            "Annotation embeddings are not supported with a remote connection yet. "
-            "Pass embed_annotations=False."
-        )
-
-
 def _generate_embeddings_annotations(
     root_collection_id: UUID,
     annotation_collection_name: str | None,
@@ -886,19 +858,15 @@ def _generate_embeddings_annotations(
     """
     if not embed:
         return
-    session = db_manager.persistent_session()
+    transport = active_transport.get_transport()
     # Get annotation collection if it exists. Otherwise skip embedding generation.
     child_collection_name = annotation_collection_name or SampleType.ANNOTATION.value.lower()
-    annotation_collection_id = collection_resolver.get_by_name(
-        session=session,
-        name=child_collection_name,
-        parent_collection_id=root_collection_id,
+    annotation_collection = transport.collections.get_by_name(
+        name=child_collection_name, parent_collection_id=root_collection_id
     )
-    if annotation_collection_id is None:
+    if annotation_collection is None:
         return
-    embed_samples.embed_annotation_collection(
-        session=session, annotation_collection_id=annotation_collection_id
-    )
+    transport.ingestion.embed_annotations(collection_id=annotation_collection.collection_id)
 
 
 def _is_file(fs: fsspec.AbstractFileSystem, path: str) -> bool:
