@@ -238,8 +238,8 @@ export interface RequestQueue<T> {
 }
 export function createRequestQueue<T>(params: {
     send: (item: T) => Promise<void>;
-    onFailure: (item: T, error: unknown) => void;
-    onEmpty: () => void;
+    onFailure: (item: T, error: unknown) => void; // must not throw
+    onEmpty: () => void; // must not throw
 }): RequestQueue<T>;
 ```
 
@@ -269,7 +269,7 @@ it('is not empty while an item is in flight', ...);
 - Test: `.../maskEditStore/createMaskEditStore.test.ts`
 
 **Interfaces:**
-- Consumes: `applyStroke`, `orderMaskChanges`, `createRequestQueue`; `encodeBinaryMaskToRLE`, `decodeRLEToBinaryMask`, `computeBoundingBoxFromMask` from `$lib/components/SampleAnnotation/utils`.
+- Consumes: `applyStroke`, `orderMaskChanges`, `createRequestQueue` (the last two are internal: import them by relative path, not through `index.ts`); `encodeBinaryMaskToRLE`, `decodeRLEToBinaryMask`, `computeBoundingBoxFromMask` from `$lib/components/SampleAnnotation/utils`.
 - Produces:
 
 ```ts
@@ -327,7 +327,7 @@ export function createMaskEditStore(params: {
 }): MaskEditStore;
 ```
 
-Test helpers (`maskEditStore/tests/helpers.ts`; a `tests/` folder, as in `StudioSamplingWizard/tests/setupTests.ts`, so the size guardrail skips them): `SIZE = { width: 4, height: 1 }`; `maskFromBits(bits)`, which `applyStroke.test.ts` and `orderMaskChanges.test.ts` import from here in place of their own copies; `segmentation(id, bits, labelName = 'cat')` builds an `AnnotationView` with the RLE; `createFakeApi()` records each call as `{ kind, id, bits, options, resolve, reject }` (bits decoded from the RLE) and has `respond()` / `fail(error)` for the oldest open call; `createFakeCache()` counts `reloads`, has `emitLoaded()`, a settable `annotations` list for `annotations()` and a settable `loading` for `isLoading()`; `createTestStore(cached = [])` wires them, sets `cache.annotations = cached` and emits the first load, so the store accepts strokes (Task 7.1); `brush(targetId, bits)`, `eraser(...)`, `slic(...)` build a `StrokeInput` with a fresh `beginStroke()` (no locks, `trimsOthers: true`); `flush()` awaits pending promises.
+Test helpers (`maskEditStore/tests/helpers.ts`; a `tests/` folder, as in `StudioSamplingWizard/tests/setupTests.ts`, so the size guardrail skips them): `SIZE = { width: 4, height: 1 }`; `maskFromBits(bits)`, which `applyStroke.test.ts` and `orderMaskChanges.test.ts` import from here in place of their own copies; `segmentation(id, bits, labelName = 'cat')` builds an `AnnotationView` with the RLE; `createFakeApi()` records each call as `{ kind, id, bits, options, resolve, reject }` (bits decoded from the RLE) and has `respond()` / `fail(error)` for the oldest open call; `createFakeCache()` counts `reloads`, has `emitLoaded()`, a settable `annotations` list for `annotations()` and a settable `loading` for `isLoading()`; `createTestStore(cached = [])` wires them, sets `cache.annotations = cached` and emits the first load, so the store accepts strokes (Task 7.1); `brush(targetId, bits)`, `eraser(...)`, `slic(...)` build a `StrokeInput` with a fresh `beginStroke()` (no locks, `trimsOthers: true`); `flushPromises()` awaits pending promises.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -567,7 +567,7 @@ A small seeded random generator in the test file (no new dependency); each run l
 - the fake cache: emit a load of the fake server's masks, or of an older list;
 - `destroy` once `whenIdle` resolved, then a new store on the same fake server, as the panel does after a navigation; now and then `destroy` while requests are queued, as on an unmount.
 
-At the end: respond to every open call and `flush()`, then check; then emit a load and check again:
+At the end: respond to every open call and `flushPromises()`, then check; then emit a load and check again:
 
 ```ts
 expect(unsettled(promises)).toEqual([]);             // every stroke, undo, open stroke and card promise settled
