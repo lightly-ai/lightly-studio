@@ -11,6 +11,7 @@ import os
 import re
 import threading
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from uuid import UUID
 
@@ -55,8 +56,8 @@ async def get_or_create_preview(sample_id: UUID, video_path: str) -> Path | None
 
     Returns:
         The path of the clip. `None` if the clip cannot be made, if it failed less than
-        `RETRY_DELAY_SECONDS` ago, if too many other clips are pending, or if it is not
-        ready after `MAX_WAIT_SECONDS`.
+        `RETRY_DELAY_SECONDS` ago, if too many other clips are pending, if it is not
+        ready after `MAX_WAIT_SECONDS`, or if the cleanup of another job deleted it.
     """
     preview_path = _get_preview_path(sample_id=sample_id, video_path=video_path)
     # The cleanup deletes the least recently used clips first.
@@ -71,7 +72,8 @@ async def get_or_create_preview(sample_id: UUID, video_path: str) -> Path | None
         job = _start_job(video_path=video_path, preview_path=preview_path)
     # Unlike `asyncio.wait_for`, `asyncio.wait` does not cancel the job.
     done, _ = await asyncio.wait({job}, timeout=MAX_WAIT_SECONDS)
-    is_clip_ready = job in done and job.exception() is None
+    # The cleanup of another job can delete the clip when the limit is smaller than two clips.
+    is_clip_ready = job in done and job.exception() is None and preview_path.is_file()
     return preview_path if is_clip_ready else None
 
 
@@ -107,8 +109,12 @@ def _end_job(job: asyncio.Future[None], video_path: str, preview_path: Path) -> 
 def _create_preview(video_path: str, preview_path: Path) -> None:
     preview_path.parent.mkdir(parents=True, exist_ok=True)
     preview.generate_preview(video_path=video_path, output_path=preview_path)
-    with _cleanup_lock:
-        _remove_old_files(cache_dir=preview_path.parent, new_clip=preview_path)
+    # The clip is ready, so a failed cleanup must not fail the job. A later job tries again.
+    try:
+        with _cleanup_lock:
+            _remove_old_files(cache_dir=preview_path.parent, new_clip=preview_path)
+    except OSError as error:
+        logger.warning("Cannot clean up the preview cache %s: %s", preview_path.parent, error)
 
 
 def _remove_old_files(cache_dir: Path, new_clip: Path) -> None:
@@ -136,13 +142,16 @@ def _remove_old_files(cache_dir: Path, new_clip: Path) -> None:
 def _stat_files(cache_dir: Path) -> list[tuple[os.DirEntry[str], os.stat_result]]:
     entries = []
     for entry in os.scandir(cache_dir):
+        # The stat of a file of another program can fail, for example on a symlink loop.
+        if not _is_cache_file(name=entry.name):
+            continue
         # The other worker can rename or delete its temporary file during the scan.
         with contextlib.suppress(FileNotFoundError):
             entries.append((entry, entry.stat()))
     return entries
 
 
-def _remove_stale_temp_files(temp_files: list[tuple[str, os.stat_result]]) -> None:
+def _remove_stale_temp_files(temp_files: Sequence[tuple[str, os.stat_result]]) -> None:
     stale_before = time.time() - STALE_TEMP_FILE_SECONDS
     for path, stat in temp_files:
         if stat.st_mtime < stale_before:
@@ -150,7 +159,7 @@ def _remove_stale_temp_files(temp_files: list[tuple[str, os.stat_result]]) -> No
 
 
 def _remove_least_recently_used(
-    clips: list[tuple[str, os.stat_result]], max_bytes: int, new_clip: str
+    clips: Sequence[tuple[str, os.stat_result]], max_bytes: int, new_clip: str
 ) -> None:
     total_bytes = sum(stat.st_size for _, stat in clips)
     for path, stat in sorted(clips, key=lambda clip: clip[1].st_mtime):
@@ -171,3 +180,9 @@ def _remove_file(path: str) -> bool:
         # On Windows, a clip that is served cannot be deleted. A later cleanup tries again.
         return False
     return True
+
+
+def _is_cache_file(name: str) -> bool:
+    is_clip = _CLIP_NAME_PATTERN.fullmatch(name) is not None
+    is_temp_file = _TEMP_FILE_NAME_PATTERN.fullmatch(name) is not None
+    return is_clip or is_temp_file

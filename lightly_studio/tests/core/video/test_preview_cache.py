@@ -261,6 +261,44 @@ def test_get_or_create_preview__continues_after_failed_removal(
     assert sorted(cache_dir.glob("*.mp4")) == sorted([first_path, third_path])
 
 
+def test_get_or_create_preview__ignores_unreadable_files_of_other_programs(
+    cache_dir: Path, mocker: MockerFixture
+) -> None:
+    mocker.patch.object(env, "LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_MAX_MB", 0)
+    mocker.patch.object(preview, "generate_preview", side_effect=_write_clip)
+    cache_dir.mkdir()
+    # The stat of a symlink to itself raises an error.
+    (cache_dir / "notes").symlink_to("notes")
+
+    old_path = _get_preview(sample_id=uuid.uuid4())
+    new_path = _get_preview(sample_id=uuid.uuid4())
+
+    assert old_path is not None
+    assert new_path is not None
+    assert list(cache_dir.glob("*.mp4")) == [new_path]
+
+
+def test_get_or_create_preview__keeps_clip_when_cleanup_fails(mocker: MockerFixture) -> None:
+    mocker.patch.object(preview, "generate_preview", side_effect=_write_clip)
+    mocker.patch.object(os, "scandir", side_effect=PermissionError("No access to the cache."))
+
+    path = _get_preview(sample_id=uuid.uuid4())
+
+    assert path is not None
+    assert path.exists()
+
+
+def test_get_or_create_preview__clip_removed_by_other_cleanup(mocker: MockerFixture) -> None:
+    mocker.patch.object(preview, "generate_preview", side_effect=_write_clip)
+
+    def remove_new_clip(new_clip: Path, **_: object) -> None:
+        new_clip.unlink()
+
+    mocker.patch.object(preview_cache, "_remove_old_files", side_effect=remove_new_clip)
+
+    assert _get_preview(sample_id=uuid.uuid4()) is None
+
+
 def _get_preview(sample_id: UUID) -> Path | None:
     return asyncio.run(
         preview_cache.get_or_create_preview(sample_id=sample_id, video_path=VIDEO_PATH)
