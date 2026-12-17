@@ -24,7 +24,7 @@ Fourteen stacked PRs. Each branch is based on the one above it. The sizes count 
 | 6a | `michal-stu-376-6a-mask-edit-store-modules` | 6.0 | Refactor: cached masks and requests move out of the store | ~95 |
 | 6b | `michal-stu-376-6b-mask-edit-undo` | 6.1 | Undo and redo | ~290 |
 | 7a | `michal-stu-376-7a-mask-edit-first-load` | 7.1 | First load, back to the cache; the load state moves into its own module | ~110 |
-| 7b | `michal-stu-376-7b-mask-edit-errors` | 7.2–7.3 | Errors, card requests, randomized test | ~280 |
+| 7b | `michal-stu-376-7b-mask-edit-errors` | 7.2 | Errors and card requests | ~280 |
 | 8 | `michal-stu-376-8-mask-edit-adapters` | 8.1–8.2 | Server API hook, query cache adapter | ~160 |
 | 9 | `michal-stu-376-9-mask-edit-store-panel` | 9.1–9.3 | Context, panel wiring, navigation guard, card deletes and moves through the store, busy | ~210 |
 | 10 | `michal-stu-376-10-brush-slic-store` | 10.1–10.4 | Brush and SLIC go through the store; old brush paths removed | ~220 |
@@ -511,7 +511,7 @@ it('orders an undo by what its stroke did, also once the edits were dropped', ..
 
 ---
 
-## PR 7b: Errors, card requests, randomized test
+## PR 7b: Errors and card requests
 
 ### Task 7.2: Errors and card requests
 
@@ -579,53 +579,6 @@ it('updates instead of re-creating after an erase whose delete failed', ...); //
 - [ ] **Step 3: Implement** — Each request carries `caller` (the promise of the undo, redo or card action that queued it, else null) and `strokeEntryId` (the undo entry of the stroke that queued it, else null); `addEntry` runs before the stroke's requests are queued, so it can return the ID. `onFailure`: `dropPending()`; reject with the failure's error the promise of the failed request and of every dropped request that carries one; `removeReversibleActions` for the entries of strokes with a dropped request, except the failed request's stroke; clear pending creates; set `failed`; toast (`getCreateLabelErrorMessage(error, ...)`) unless the failed request has a `caller`. The queue is then empty, so `onEmpty` follows at once and makes the one reload. A remove whose ID is still a placeholder when it is sent sends nothing: its create failed. `failed` blocks `stroke` (`refused`), every undo and redo (reject) and `queueRequests` (reject) until the next load; each refusal reloads unless a load is in flight or the store is destroyed, so a failed reload doesn't block editing for good. The next load clears `failed` and `edits` together, unconditionally: nothing was queued meanwhile. `queueRequests` is not blocked by the first load. In one step it sets the edit of each `deletes` to `{ kind: 'deleted', origin: null }` (a card delete's mark needs no origin, since the store may not know the annotation yet; `StrokeEdit` keeps the origin required for stroke edits), clears `awaitingLoad` like a stroke (an empty list queues nothing and keeps it), and pushes one request per item that calls its `send` and is marked as a card request (no store toast on failure, like undo requests). It adds no undo entry: the card adds its own. The usual `onEmpty` reload then drops the marks once the cache has caught up, as for strokes.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: keep undo usable after a failed mask save`
-
-### Task 7.3: Randomized store test
-
-Checks the spec's Invariants (§1) on many orders of events. Test files only, so the PR size doesn't change.
-
-**Files:**
-- Modify: `.../maskEditStore/tests/helpers.ts` (`segmentation` takes its width from the bits; `bitsFromRle` takes a width)
-- Create: `.../maskEditStore/tests/fakeServer.ts` (a fake server that keeps the masks the fake APIs saved, and a cache with one load in flight that `reload` cancels)
-- Create: `.../maskEditStore/tests/random.ts`, `runState.ts`, `randomStrokes.ts`, `randomSteps.ts`, `randomRun.ts` (the run, split to keep each file under 400 lines)
-- Test: `.../maskEditStore/createMaskEditStore.random.test.ts`
-
-- [ ] **Step 1: Write the test**
-
-A small seeded generator (Mulberry32, no new dependency). Seeds 1 to 1000 run in about two seconds; a failing seed is logged with its trace, and `MASK_EDIT_SEED=<seed>` replays it. Each seed runs 30 to 50 random steps on a store with 4×1 or 8×1 masks and two or three annotations on the fake server:
-
-- strokes: brush, eraser and SLIC on a random, maskless or no target, with random pixels (now and then a remove covers the whole target), locks and trimming; a stroke that begins in one step and ends in a later one; an open stroke that is handed over, closed, or handed over after `close`;
-- undo and redo of the newest entry, one at a time, as `useEditModeControls` runs them;
-- card requests: a delete, or a move (create and delete in one call); a move only after the store's first load (Known limits);
-- the fake server: answer or fail the oldest open call; a failed call commits or not; a call on a missing annotation fails;
-- the fake cache: another caller starts a load; the load in flight lands with the data from its start (an older list) or the newest data, or fails. `reload` cancels the load in flight, as the cache contract says;
-- navigate: `destroy` once the store is idle, clear the undo history, a new store on the same server and cache; unmount: `destroy` while requests are queued, the tools close their open strokes, and the new store waits until the closed one is idle (one store at a time);
-- a stroke, card request, undo or redo on a closed store.
-
-Whenever no call is open, and at the end after the tools close their open strokes and the server answers every call:
-
-```ts
-expect(run.lostPixels()).toEqual([]);           // since the last check
-if (run.isRuleOneApplicable()) expect(edited).toEqual(run.serverMasksOf(Object.keys(edited))); // rule 1 on the edits
-```
-
-At the end also:
-
-```ts
-expect(run.unsettled()).toEqual([]);             // every undo, redo, card and whenIdle promise settled
-await expect(run.store().whenIdle()).resolves.toBeUndefined();
-expect(run.callsQueuedAfterDestroy()).toEqual([]); // one store: a closed store sends only what it queued before
-expect(run.violations).toEqual([]);              // a closed store refuses strokes, undo and redo; a hand-over after close returns none
-run.emitServerLoad();
-if (run.isRuleOneApplicable()) expect(run.currentMasks()).toEqual(run.serverMasks());
-```
-
-- Rule 1 is skipped from a failure of the current store until the next load, which ends the failure. Before the final load it compares only the edits: the cache can still lack the saves of the previous store or a move's copy.
-- `lostPixels` lists each pixel that some annotation on the fake server held since the last check, that no remove covered, and that no annotation holds. The removes: an eraser or SLIC remove; a card delete (the current mask, and before the first load also the stored mask); an undo, for the stroke's pixels that the store shows in no annotation once the undo has written its edits; a redo, for the stroke's pixels and the whole of its target (the ID that the create or a re-create gave it), if the redo deletes it. A move removes nothing. Every remove is sent once no call is open, so each check starts a new history.
-- Known limits: a failed call commits at once or never, so it never commits after the reload (§6 Limit). A lost create response leaves a second copy, which adds pixels and breaks no check.
-
-- [ ] **Step 2: Run it** — `npx vitest run src/lib/services/maskEditStore/createMaskEditStore.random.test.ts`. 100,000 seeds passed; no store bug found. Each of these breaks fails a seed under 1000: reversed safe order, no first-load guard, edits dropped on any load, a closed store that accepts strokes, a failure that keeps the queue, a dropped request whose promise doesn't reject, undo in stroke order, a create that doesn't rename its edit, kept entries after a failure, an unmarked card delete, a redo that drops a trimmed annotation, a closed store that accepts undo. Only a missing join of creates passes: it is no invariant, and plain tests cover it. The run found a hook bug, fixed with `fix: keep the redo invalidation when an undo or a redo fails`.
-- [ ] **Step 3: Commit** — `test: check the mask edit store on random orders of events`
 
 ---
 
@@ -999,12 +952,12 @@ it('hides the pending mask being drawn, and all of them when annotations are hid
 | Spec | Tasks |
 |---|---|
 | §1 store, current mask, one store per sample, first load | 4.1, 7.1, 8.2, 9.1, 12.1 |
-| §1 invariants | 7.2, 7.3, 9.3, 10.2 |
+| §1 invariants | 7.2, 9.3, 10.2 |
 | §2 stroke rules, safe order, outcomes, open strokes | 2.1, 3.1, 4.1, 10.2, 11.1 |
 | §3 creates and joins | 5.1, 8.1, 9.1 |
 | §4 undo and redo | 6.1 |
 | §5 back to the cache, card deletes and moves with their undo and redo | 7.1, 7.2, 8.2, 9.3, 12.1 |
-| §6 errors, reload on a refused stroke, card requests during the reload | 7.1, 7.2, 7.3, 8.2 |
+| §6 errors, reload on a refused stroke, card requests during the reload | 7.1, 7.2, 8.2 |
 | §7 busy | 4.1, 9.1 |
 | §8 navigation | 4.1, 7.1, 7.2, 9.2, 10.2 |
 | Tools hand only the stroke; unmount sends nothing | 10.1–10.4, 11.1 |
