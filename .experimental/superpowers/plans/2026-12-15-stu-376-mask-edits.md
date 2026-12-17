@@ -39,7 +39,8 @@ Release PRs 10–12 together. Between them, the eraser and moves behave as today
 
 - Frontend only. No backend or API client change.
 - Load `frontend-guide` and `clean-code` before editing any `.ts` or `.svelte` file; `changelog` for Task 11.1; `glossary` for user-facing text; `pull-requests` before opening each PR.
-- Validation, from `lightly_studio_view/` after `nvm use`: `npx vitest run <changed test files>`, then `make static-checks`. Never run the full suite.
+- Validation, from `lightly_studio_view/` after `nvm use`: `npx vitest run <changed test files>`, then `make static-checks`. Never run the full suite. If `svelte-check` errors point to the generated client in `src/lib/api/lightly_studio_local/`, run `make export-schema` in `lightly_studio/`, then `npm run generate-api-client`; otherwise investigate the reported files.
+- ESLint caps a function's complexity at 10. Split the store into small helpers from the start.
 - Commit only when the user asks. The commit steps mark where a commit belongs.
 - New module: `lightly_studio_view/src/lib/services/maskEditStore/`, public API through its `index.ts`. Plain `.ts`, svelte/store for reactive state.
 - User-facing text, exactly:
@@ -75,8 +76,10 @@ Defined in Task 2.1 (`services/maskEditStore/types.ts`) unless noted:
 ```ts
 export type PixelMask = Uint8Array; // width * height, 1 = set
 export interface EncodedMask { rle: number[]; boundingBox: BoundingBox | null }
-export type StrokeTool = 'brush' | 'eraser' | 'slic';
-export interface MaskStroke { tool: StrokeTool; mode: 'add' | 'remove'; pixels: PixelMask }
+export type MaskStroke =
+    | { tool: 'brush'; mode: 'add'; pixels: PixelMask }
+    | { tool: 'eraser'; mode: 'remove'; pixels: PixelMask }
+    | { tool: 'slic'; mode: 'add' | 'remove'; pixels: PixelMask };
 export type AnnotationOrigin =
     | { kind: 'new'; parentSampleId: string; labelName: string; annotationSource: string | null }
     | { kind: 'existing'; annotation: AnnotationView };
@@ -138,7 +141,7 @@ export function applyStroke(params: ApplyStrokeParams): StrokeResult;
 
 - [ ] **Step 1: Write the failing tests**
 
-Use 4×1 masks written as strings (`m('0110')`). One `it` per rule:
+Use 4×1 masks written as strings (`maskFromBits('0110')`). One `it` per rule:
 
 ```ts
 it('sets the stroke in the target and clears it in unlocked others', () => {
@@ -324,7 +327,7 @@ export function createMaskEditStore(params: {
 }): MaskEditStore;
 ```
 
-Test helpers (`maskEditStore/tests/helpers.ts`; a `tests/` folder, as in `StudioSamplingWizard/tests/setupTests.ts`, so the size guardrail skips them): `SIZE = { width: 4, height: 1 }`; `m(bits)`; `segmentation(id, bits, labelName = 'cat')` builds an `AnnotationView` with the RLE; `createFakeApi()` records each call as `{ kind, id, bits, options, resolve, reject }` (bits decoded from the RLE) and has `respond()` / `fail(error)` for the oldest open call; `createFakeCache()` counts `reloads`, has `emitLoaded()`, a settable `annotations` list for `annotations()` and a settable `loading` for `isLoading()`; `createTestStore(cached = [])` wires them, sets `cache.annotations = cached` and emits the first load, so the store accepts strokes (Task 7.1); `brush(targetId, bits)`, `eraser(...)`, `slic(...)` build a `StrokeInput` with a fresh `beginStroke()` (no locks, `trimsOthers: true`); `flush()` awaits pending promises.
+Test helpers (`maskEditStore/tests/helpers.ts`; a `tests/` folder, as in `StudioSamplingWizard/tests/setupTests.ts`, so the size guardrail skips them): `SIZE = { width: 4, height: 1 }`; `maskFromBits(bits)`, which `applyStroke.test.ts` and `orderMaskChanges.test.ts` import from here in place of their own copies; `segmentation(id, bits, labelName = 'cat')` builds an `AnnotationView` with the RLE; `createFakeApi()` records each call as `{ kind, id, bits, options, resolve, reject }` (bits decoded from the RLE) and has `respond()` / `fail(error)` for the oldest open call; `createFakeCache()` counts `reloads`, has `emitLoaded()`, a settable `annotations` list for `annotations()` and a settable `loading` for `isLoading()`; `createTestStore(cached = [])` wires them, sets `cache.annotations = cached` and emits the first load, so the store accepts strokes (Task 7.1); `brush(targetId, bits)`, `eraser(...)`, `slic(...)` build a `StrokeInput` with a fresh `beginStroke()` (no locks, `trimsOthers: true`); `flush()` awaits pending promises.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -332,7 +335,7 @@ Test helpers (`maskEditStore/tests/helpers.ts`; a `tests/` folder, as in `Studio
 it('applies a stroke at once and sends the whole mask', () => {
     const { store, api } = createTestStore([segmentation('a', '1000')]);
     expect(store.stroke(brush('a', '0100'))).toEqual({ kind: 'applied', annotationId: 'a' });
-    expect(store.currentMask('a')).toEqual(m('1100'));
+    expect(store.currentMask('a')).toEqual(maskFromBits('1100'));
     expect(api.calls).toMatchObject([{ kind: 'update', id: 'a', bits: '1100', options: { fromHistory: true } }]);
 });
 it('sends the target before the trimmed annotations', async () => {
@@ -361,7 +364,7 @@ it('does nothing for a stroke on a target without a current mask', ...); // targ
 ```
 
 - [ ] **Step 2: Run them to see them fail** — `npx vitest run src/lib/services/maskEditStore/createMaskEditStore.test.ts`.
-- [ ] **Step 3: Implement `createMaskEditStore`** for strokes with a target. `stroke` is synchronous: build `masks` for `applyStroke` from `currentMask` of every annotation in `cache.annotations()` of type `segmentation_mask` plus every `edits` entry not in the cache, minus deleted ones; write the results into `edits`; encode each changed mask once; push one request per change in `orderMaskChanges` order. Memoize decoded cached masks in a `WeakMap` keyed by the RLE array. Never keep a copy of `cache.annotations()`: read it on each use, so the store can't see a load's event before its data. `openStroke` returns a handle and counts it as open; `close` and `stroke({ open })` drop it from the count once. `isBusy` and `whenIdle` are true or wait while the count is above zero or the queue isn't empty. `stroke` with a closed `open` returns `none` before it reads anything; so does a stroke whose target has no current mask (spec §2). On `invalid`, `toast.error('Invalid segmentation mask')`. Every request passes `{ fromHistory: true }` (see Global Constraints). The store keeps its own `createAnnotationIdMap()` for placeholders and resolves every ID, when a request is sent and in undo, as `annotationIds.resolve(ownIds.resolve(id))`, so it also follows IDs that other undo entries changed, such as the undo of a card delete.
+- [ ] **Step 3: Implement `createMaskEditStore`** for strokes with a target. `stroke` is synchronous: build `masks` for `applyStroke` from `currentMask` of every annotation in `cache.annotations()` of type `segmentation_mask` plus every `edits` entry not in the cache, minus deleted ones (`applyStroke` returns `none` for a target that isn't new and isn't in `masks`); write the results into `edits`; encode each changed mask once; push one request per change in `orderMaskChanges` order. Memoize decoded cached masks in a `WeakMap` keyed by the RLE array. Never keep a copy of `cache.annotations()`: read it on each use, so the store can't see a load's event before its data. `openStroke` returns a handle and counts it as open; `close` and `stroke({ open })` drop it from the count once. `isBusy` and `whenIdle` are true or wait while the count is above zero or the queue isn't empty. `stroke` with a closed `open` returns `none` before it reads anything; so does a stroke whose target has no current mask (spec §2). On `invalid`, `toast.error('Invalid segmentation mask')`. Every request passes `{ fromHistory: true }` (see Global Constraints). The store keeps its own `createAnnotationIdMap()` for placeholders and resolves every ID, when a request is sent and in undo, as `annotationIds.resolve(ownIds.resolve(id))`, so it also follows IDs that other undo entries changed, such as the undo of a card delete.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: apply mask strokes in the mask edit store`
 
@@ -410,7 +413,7 @@ it('follows an ID that another undo entry replaced', ...); // annotationIds.repl
 ```
 
 - [ ] **Step 2: Run them to see them fail.**
-- [ ] **Step 3: Implement** — keep the newest create per `labelName` + `annotationSource`, with `returnedAt`: the counter value when its response arrived, unset while it is queued or sent. `beginStroke` returns the counter; each create response advances it. A stroke without a target joins that create when `returnedAt` is unset or greater than the stroke's `start`. A create leaves the map when it fails or when the store marks its annotation deleted: an undo, an erase or a card delete. On success: replace the ID in the store's map, rekey `edits` and `annotationIds.replace(placeholder, real)`, always; then call `onCreated` only when the store isn't destroyed and the edit isn't `deleted` (an undo before the create returned), so a late create never moves the selection.
+- [ ] **Step 3: Implement** — keep the newest create per `labelName` + `annotationSource`, with `returnedAt`: the counter value when its response arrived, unset while it is queued or sent. `beginStroke` returns the counter; each create response advances it. A stroke without a target joins that create when `returnedAt` is unset or greater than the stroke's `start`; it passes the create's ID to `applyStroke` with `isNew: false`, since its mask is in `edits`. A create leaves the map when it fails or when the store marks its annotation deleted: an undo, an erase or a card delete. On success: replace the ID in the store's map, rekey `edits` and `annotationIds.replace(placeholder, real)`, always; then call `onCreated` only when the store isn't destroyed and the edit isn't `deleted` (an undo before the create returned), so a late create never moves the selection.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: create and join new annotations in the mask edit store`
 
