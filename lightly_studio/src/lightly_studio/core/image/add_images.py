@@ -8,6 +8,7 @@ import logging
 import posixpath
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
 
@@ -51,6 +52,19 @@ SAMPLE_BATCH_SIZE = 32  # Number of samples to process in a single batch
 COCO_CAPTION_BATCH_SIZE = 200
 # Cloud backends read ahead 5-50 MiB by default. Use 256 KiB chunks for image probes.
 _IMAGE_PROBE_BLOCK_SIZE = 256 * 1024
+
+
+@dataclass(frozen=True)
+class LoadedImages:
+    """The input images of an ingestion that are in the collection.
+
+    Attributes:
+        created_sample_ids: The IDs of the samples that the ingestion created.
+        sample_ids: The IDs of all input images in the collection, also from an earlier run.
+    """
+
+    created_sample_ids: list[UUID]
+    sample_ids: list[UUID]
 
 
 class BrokenImageCollector:
@@ -225,7 +239,7 @@ def load_into_dataset_from_labelformat(  # noqa: PLR0913
     collection_name: str | None = None,
     limit: int | None = None,
     broken_image_collector: BrokenImageCollector | None = None,
-) -> list[UUID]:
+) -> LoadedImages:
     """Load samples and their annotations from a labelformat input into the dataset.
 
     Args:
@@ -239,7 +253,7 @@ def load_into_dataset_from_labelformat(  # noqa: PLR0913
             so its broken images share this run's report. When ``None``, one is created here.
 
     Returns:
-        A list of UUIDs of the created samples.
+        The created samples and all input images in the collection.
 
     Raises:
         AllInputFilesFailedError: If at least one file was attempted and every
@@ -300,7 +314,9 @@ def load_into_dataset_from_labelformat(  # noqa: PLR0913
 
     report.log_summary()
     report.raise_if_all_failed()
-    return created_sample_ids
+    return LoadedImages(
+        created_sample_ids=created_sample_ids, sample_ids=list(path_to_sample_id.values())
+    )
 
 
 def load_into_dataset_from_coco_captions(
@@ -309,7 +325,7 @@ def load_into_dataset_from_coco_captions(
     annotations_json: PathLike,
     images_path: PathLike,
     limit: int | None = None,
-) -> list[UUID]:
+) -> LoadedImages:
     """Load samples and captions from a COCO captions file into the dataset.
 
     Args:
@@ -320,7 +336,7 @@ def load_into_dataset_from_coco_captions(
         limit: Maximum number of samples to load. By default, all samples are loaded.
 
     Returns:
-        The list of newly created sample identifiers.
+        The created samples and all input images in the collection.
 
     Raises:
         AllInputFilesFailedError: If at least one file was attempted and every
@@ -362,6 +378,7 @@ def load_into_dataset_from_coco_captions(
 
     report = FileOutcomeReport()
     created_sample_ids: list[UUID] = []
+    input_path_to_sample_id: dict[str, UUID] = {}
     # Write captions per batch; a rerun adds captions to existing images that have none.
     with tqdm(total=len(images_to_add), desc="Processing images", unit=" images") as progress:
         for batch_start in range(0, len(images_to_add), COCO_CAPTION_BATCH_SIZE):
@@ -385,11 +402,15 @@ def load_into_dataset_from_coco_captions(
                 path_to_captions=path_to_captions,
             )
             created_sample_ids.extend(result.sample_ids.values())
+            input_path_to_sample_id.update(path_to_sample_id)
             progress.update(len(batch))
 
     report.log_summary()
     report.raise_if_all_failed()
-    return created_sample_ids
+    return LoadedImages(
+        created_sample_ids=created_sample_ids,
+        sample_ids=list(input_path_to_sample_id.values()),
+    )
 
 
 def tag_samples_by_directory(
