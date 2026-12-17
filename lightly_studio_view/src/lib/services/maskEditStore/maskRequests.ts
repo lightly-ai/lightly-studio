@@ -7,8 +7,8 @@ export type MaskRequestCall =
     | { kind: 'recreate'; annotationId: string; origin: AnnotationOrigin; mask: EncodedMask }
     | { kind: 'update'; annotationId: string; mask: EncodedMask }
     | { kind: 'remove'; annotationId: string }
-    /** A request of a card action, of any annotation type. */
-    | { kind: 'card'; send: () => Promise<unknown> };
+    /** A request of a card action, of any annotation type. `deletes` as in `CardRequest`. */
+    | { kind: 'card'; send: () => Promise<unknown>; deletes?: string };
 
 /** Settles the promise that the undo, redo or card action which queued a request waits for. */
 interface RequestCaller {
