@@ -22,6 +22,8 @@ interface CreateStrokeHistoryParams {
     /** False while the store refuses undo and redo: before its first load, after a failure until
      *  its reload, and after destroy. */
     acceptsUndo: () => boolean;
+    /** Called when the store refuses an undo or a redo. */
+    onUndoRefused: () => void;
 }
 
 export interface StrokeHistory {
@@ -40,7 +42,8 @@ export function createStrokeHistory({
     resolveId,
     currentMask,
     queueEdits,
-    acceptsUndo
+    acceptsUndo,
+    onUndoRefused
 }: CreateStrokeHistoryParams): StrokeHistory {
     const { addReversibleAction, invalidateRedo, removeReversibleActions } = useReversibleActions();
 
@@ -64,7 +67,10 @@ export function createStrokeHistory({
      * order. Resolves when the requests are done; rejects when one fails or the store refuses undo.
      */
     async function restore(restores: MaskRestore[]): Promise<void> {
-        if (!acceptsUndo()) throw new Error(UNDO_REFUSED_MESSAGE);
+        if (!acceptsUndo()) {
+            onUndoRefused();
+            throw new Error(UNDO_REFUSED_MESSAGE);
+        }
         const current = restores.map((maskRestore) => ({
             ...maskRestore,
             id: resolveId(maskRestore.id)
