@@ -19,6 +19,8 @@ interface CreateStrokeHistoryParams {
     currentMask: (annotationId: string) => PixelMask | null;
     /** Writes the edits into the store's edits and queues the requests, in one step. */
     queueEdits: (orderedEdits: [string, MaskEdit][], requests: MaskRequest[]) => void;
+    /** False while the store refuses undo and redo: before its first load and after destroy. */
+    acceptsUndo: () => boolean;
 }
 
 export interface StrokeHistory {
@@ -27,13 +29,15 @@ export interface StrokeHistory {
 }
 
 const UNDO_GROUP_ID = 'mask-edit';
+const UNDO_REFUSED_MESSAGE = 'The mask edit store refuses undo and redo now.';
 
 /** The undo entries of the strokes of one store. Their undo and redo go through the store. */
 export function createStrokeHistory({
     size,
     resolveId,
     currentMask,
-    queueEdits
+    queueEdits,
+    acceptsUndo
 }: CreateStrokeHistoryParams): StrokeHistory {
     const { addReversibleAction, invalidateRedo } = useReversibleActions();
 
@@ -52,9 +56,10 @@ export function createStrokeHistory({
 
     /**
      * Writes the restored masks into the edits at once and queues their requests in the given
-     * order. Resolves when the requests are done; rejects when one fails.
+     * order. Resolves when the requests are done; rejects when one fails or the store refuses undo.
      */
     async function restore(restores: MaskRestore[]): Promise<void> {
+        if (!acceptsUndo()) throw new Error(UNDO_REFUSED_MESSAGE);
         const current = restores.map((maskRestore) => ({
             ...maskRestore,
             id: resolveId(maskRestore.id)
