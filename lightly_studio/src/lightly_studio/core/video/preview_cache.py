@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import functools
 import hashlib
 import logging
 import time
@@ -21,6 +22,8 @@ WORKER_COUNT = 2
 MAX_PENDING_JOBS = 8
 # A failure can be temporary, for example when the video storage is not available.
 RETRY_DELAY_SECONDS = 60
+# A request that waits longer gets the original video. The job continues for a later request.
+MAX_WAIT_SECONDS = 2
 
 _jobs: dict[Path, asyncio.Future[None]] = {}
 _retry_times: dict[Path, float] = {}
@@ -29,7 +32,8 @@ _retry_times: dict[Path, float] = {}
 async def get_or_create_preview(sample_id: UUID, video_path: str) -> Path | None:
     """Return the path of the cached preview clip, and make the clip first if necessary.
 
-    Requests for the same clip that arrive while it is made wait for the same job.
+    Requests for the same clip that arrive while it is made wait for the same job. A
+    request that stops waiting does not stop the job.
 
     Args:
         sample_id: The ID of the video sample.
@@ -37,7 +41,8 @@ async def get_or_create_preview(sample_id: UUID, video_path: str) -> Path | None
 
     Returns:
         The path of the clip. `None` if the clip cannot be made, if it failed less than
-        `RETRY_DELAY_SECONDS` ago, or if too many other clips are pending.
+        `RETRY_DELAY_SECONDS` ago, if too many other clips are pending, or if it is not
+        ready after `MAX_WAIT_SECONDS`.
     """
     preview_path = _get_preview_path(sample_id=sample_id, video_path=video_path)
     if preview_path.exists():
@@ -48,15 +53,10 @@ async def get_or_create_preview(sample_id: UUID, video_path: str) -> Path | None
         if is_retry_too_early or len(_jobs) >= MAX_PENDING_JOBS:
             return None
         job = _start_job(video_path=video_path, preview_path=preview_path)
-    try:
-        # A request that is cancelled must not cancel the job of the other requests.
-        await asyncio.shield(job)
-    # Each file system has its own error types, and none of them may reach error tracking.
-    except Exception as exc:
-        logger.warning("Cannot create a preview of %s: %s", video_path, exc)
-        _retry_times[preview_path] = time.monotonic() + RETRY_DELAY_SECONDS
-        return None
-    return preview_path
+    # Unlike `asyncio.wait_for`, `asyncio.wait` does not cancel the job.
+    done, _ = await asyncio.wait({job}, timeout=MAX_WAIT_SECONDS)
+    is_clip_ready = job in done and job.exception() is None
+    return preview_path if is_clip_ready else None
 
 
 def _get_preview_path(sample_id: UUID, video_path: str) -> Path:
@@ -72,8 +72,20 @@ def _start_job(video_path: str, preview_path: Path) -> asyncio.Future[None]:
         preview_path,
     )
     _jobs[preview_path] = job
-    job.add_done_callback(lambda _: _jobs.pop(preview_path, None))
+    # The callback runs also when no request waits for the job any more.
+    job.add_done_callback(
+        functools.partial(_end_job, video_path=video_path, preview_path=preview_path)
+    )
     return job
+
+
+def _end_job(job: asyncio.Future[None], video_path: str, preview_path: Path) -> None:
+    _jobs.pop(preview_path, None)
+    # Each file system has its own error types, and none of them may reach error tracking.
+    error = job.exception()
+    if error is not None:
+        logger.warning("Cannot create a preview of %s: %s", video_path, error)
+        _retry_times[preview_path] = time.monotonic() + RETRY_DELAY_SECONDS
 
 
 def _create_preview(video_path: str, preview_path: Path) -> None:
