@@ -726,6 +726,7 @@
                                     {isImages}
                                     {isVideos}
                                     {isVideoFrames}
+                                    isMcapSequences={isPointClouds}
                                 />
                                 <Tooltip content="Hide filters" position="bottom" class="w-max">
                                     <Button
