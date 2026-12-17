@@ -1,13 +1,13 @@
-"""Sets the change log action context for each API request."""
+"""Sets the action context for each API request."""
 
 from __future__ import annotations
 
 from fastapi import Request
 from fastapi.routing import APIRoute
 
+from lightly_studio import action_context
+from lightly_studio.action_context import ActionContext, ChangeSource
 from lightly_studio.api.dependencies.identity import Identity, IdentityDep
-from lightly_studio.change_log import action_context
-from lightly_studio.change_log.action_context import ActionContext, ChangeSource
 from lightly_studio.plugins.operator_registry import operator_registry
 
 _SOURCE_HEADER = "X-Action-Source"

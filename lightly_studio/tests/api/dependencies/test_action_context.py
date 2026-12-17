@@ -7,9 +7,9 @@ from fastapi import APIRouter, Depends, FastAPI
 from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
 
+from lightly_studio import action_context as lightly_studio_action_context
 from lightly_studio.api.dependencies import action_context, identity
 from lightly_studio.api.dependencies.identity import Identity, Role
-from lightly_studio.change_log import action_context as change_log_action_context
 from lightly_studio.plugins.operator_registry import operator_registry
 
 _USER_ID = UUID("0b6f3c1e-8f2a-4d4b-9a51-3c2e7d9f1a6b")
@@ -144,7 +144,7 @@ def test_set_operator_action_context__unknown_operator(app: FastAPI) -> None:
 
 
 def _context_json() -> dict[str, str | None]:
-    context = change_log_action_context.current_action_context()
+    context = lightly_studio_action_context.current_action_context()
     assert context is not None
     return {
         "name": context.name,

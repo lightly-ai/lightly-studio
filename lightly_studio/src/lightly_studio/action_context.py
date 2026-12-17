@@ -54,9 +54,7 @@ class ActionContext:
     operator_name: str | None = None
 
 
-_current_context: ContextVar[ActionContext | None] = ContextVar(
-    "change_log_action_context", default=None
-)
+_current_context: ContextVar[ActionContext | None] = ContextVar("action_context", default=None)
 
 
 def current_action_context() -> ActionContext | None:
