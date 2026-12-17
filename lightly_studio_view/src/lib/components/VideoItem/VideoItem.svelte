@@ -44,7 +44,8 @@
     // Start it with the initial frame
     let frames = $state<FrameView[]>(untrack(() => (video.frame == null ? [] : [video.frame])));
 
-    const videoSrc = $derived(`${PUBLIC_VIDEOS_MEDIA_URL}/${video.sample_id}`);
+    // The grid tile plays a small preview clip, not the original video.
+    const videoSrc = $derived(`${PUBLIC_VIDEOS_MEDIA_URL}/${video.sample_id}/preview`);
 
     async function handleMouseEnter() {
         isHovering = true;

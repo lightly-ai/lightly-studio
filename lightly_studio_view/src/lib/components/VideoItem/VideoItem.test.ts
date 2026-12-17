@@ -117,7 +117,10 @@ describe('VideoItem', () => {
 
             expect(getAllFrames).toHaveBeenCalledTimes(1);
             expect(HTMLMediaElement.prototype.load).toHaveBeenCalledTimes(1);
-            expect(screen.getByTestId('video')).toHaveAttribute('src', '/videos/media/video-1');
+            expect(screen.getByTestId('video')).toHaveAttribute(
+                'src',
+                '/videos/media/video-1/preview'
+            );
         });
 
         it('does not load frames for a video without a first frame', async () => {

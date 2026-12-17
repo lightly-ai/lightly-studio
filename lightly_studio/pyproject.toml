@@ -60,7 +60,7 @@ dependencies = [
     "lightly-mundig==0.1.17",
     "pyarrow>=26.0.0",
     # PyAV 19 requires Python 3.12 and higher.
-    "av>=10.0.0; python_version < '3.12'",
+    "av>=12.1.0; python_version < '3.12'",
     "av>=19.0.2; python_version >= '3.12'",
     "requests>=2.32.3",
     "einops>=0.6.0",

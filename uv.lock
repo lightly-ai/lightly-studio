@@ -2470,7 +2470,7 @@ requires-dist = [
     { name = "adlfs", marker = "extra == 'cloud-storage'", specifier = ">=2023.1.0" },
     { name = "alembic", specifier = ">=1.14.0,<2.0" },
     { name = "alembic-postgresql-enum", specifier = ">=1.10.0" },
-    { name = "av", marker = "python_full_version < '3.12'", specifier = ">=10.0.0" },
+    { name = "av", marker = "python_full_version < '3.12'", specifier = ">=12.1.0" },
     { name = "av", marker = "python_full_version >= '3.12'", specifier = ">=19.0.2" },
     { name = "brotli-asgi", specifier = ">=1.4.0" },
     { name = "certifi", marker = "extra == 'cloud-storage'", specifier = ">=2026.10.19" },
