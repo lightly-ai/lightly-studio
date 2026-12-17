@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import json
+import uuid
 from collections.abc import Sequence
 from pathlib import Path
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import av
 import fsspec
@@ -662,10 +663,10 @@ class TestDataset:
     ) -> None:
         local_video_path = tmp_path / "video_001.mp4"
         create_video_file(output_path=local_video_path, num_frames=2, fps=1)
-        videos_path = f"memory://videos_{uuid4().hex}"
+        videos_path = f"memory://videos_{uuid.uuid4().hex}"
         video_path = f"{videos_path}/video_001.mp4"
         filesystem, filesystem_path = fsspec.core.url_to_fs(url=video_path)
-        filesystem.pipe_file(filesystem_path, local_video_path.read_bytes())
+        filesystem.pipe_file(path=filesystem_path, value=local_video_path.read_bytes())
         _write_boxes(path=tmp_path / "annotations.json", video_name="video_001", x_by_frame=[1, 2])
         # The memory filesystem lists paths without the protocol, a cloud filesystem keeps it.
         mocker.patch.object(add_videos, "collect_video_file_paths", return_value=[video_path])
