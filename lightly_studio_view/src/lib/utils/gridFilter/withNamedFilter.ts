@@ -1,6 +1,6 @@
 import type { SampleFilter } from '$lib/api/lightly_studio_local';
 
-type NamedFilters = NonNullable<SampleFilter['named_filters']>;
+export type NamedFilters = NonNullable<SampleFilter['named_filters']>;
 
 /**
  * Copies `namedFilters` with the values of one name replaced. An empty list removes the name.

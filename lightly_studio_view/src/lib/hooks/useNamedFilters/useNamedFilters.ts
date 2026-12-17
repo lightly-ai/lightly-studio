@@ -1,6 +1,7 @@
 import { derived, get, type Readable } from 'svelte/store';
 import type { SampleFilter } from '$lib/api/lightly_studio_local';
 import { useImageFilters, useMcapSequenceFilters } from '$lib/hooks';
+import type { NamedFilters } from '$lib/utils/gridFilter';
 
 interface UseNamedFiltersParams {
     collectionId: string;
@@ -8,7 +9,7 @@ interface UseNamedFiltersParams {
 }
 
 interface UseNamedFiltersReturn {
-    namedFilters: Readable<Record<string, string[]>>;
+    namedFilters: Readable<NamedFilters>;
     setNamedFilter: (name: string, values: string[]) => void;
     clearNamedFilters: () => void;
 }
