@@ -3,9 +3,15 @@ import { describe, it, expect, onTestFinished, vi } from 'vitest';
 import { render, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import VideoPlayer from './VideoPlayer.svelte';
+import { VideoPlayer as ExportedVideoPlayer } from '.';
 import VideoPlayerPortalHarness from './VideoPlayerPortalHarness.svelte';
 
 describe('VideoPlayer', () => {
+    it('is exported for use outside this folder', () => {
+        const { container } = render(ExportedVideoPlayer, { props: { src: 'a.mp4' } });
+        expect(container.querySelector('video')).toBeTruthy();
+    });
+
     it('should render video element', () => {
         const { container } = render(VideoPlayer, { props: { src: 'test-video.mp4' } });
         const video = container.querySelector('video');
@@ -106,11 +112,12 @@ describe('VideoPlayer', () => {
     });
 
     it('should support unmuted video', () => {
-        const { container } = render(VideoPlayer, {
+        const { container, getByRole } = render(VideoPlayer, {
             props: { src: 'test-video.mp4', videoProps: { muted: false } }
         });
         const video = container.querySelector('video') as HTMLVideoElement;
         expect(video?.muted).toBe(false);
+        expect(getByRole('button', { name: /^mute/i })).toBeInTheDocument();
     });
 
     it('should support different preload options', () => {
