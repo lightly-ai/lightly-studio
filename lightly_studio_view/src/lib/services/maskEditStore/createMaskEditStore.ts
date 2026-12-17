@@ -9,6 +9,7 @@ import { HISTORY_REQUEST } from '$lib/hooks';
 import { annotationIds, createAnnotationIdMap } from '$lib/services/annotationIdMap';
 import { applyStroke } from './applyStroke';
 import { createCachedMasks, type EditableAnnotation } from './createCachedMasks';
+import { createLoadState } from './createLoadState';
 import { createRequestQueue } from './createRequestQueue';
 import { createStrokeHistory } from './createStrokeHistory';
 import { toStrokeRequest, type MaskRequest, type MaskRequestCall } from './maskRequests';
@@ -129,21 +130,18 @@ export function createMaskEditStore({
     let idleWaiters: (() => void)[] = [];
     let openStrokeCount = 0;
     let isDestroyed = false;
-    /** False until the first load after the creation reload: the cache may predate the saves of
-     *  the previous store. */
-    let isLoaded = false;
-    /** True from the moment the queue becomes empty until a load or a new edit. */
-    let isAwaitingLoad = false;
     const history = createStrokeHistory({
         size,
         resolveId,
         currentMask,
         queueEdits,
-        acceptsUndo: () => isLoaded && !isDestroyed
+        acceptsUndo: () => loadState.isLoaded() && !isDestroyed
     });
-    const unsubscribeLoaded = cache.onLoaded(handleLoaded);
-    // Cancels the loads that started earlier, so the first load after it has the previous saves.
-    cache.reload();
+    const loadState = createLoadState({
+        cache,
+        isQueueEmpty: () => queue.isEmpty(),
+        dropEdits: () => edits.set(new Map())
+    });
 
     async function sendRequest(request: MaskRequest): Promise<void> {
         await callApi(request);
@@ -207,17 +205,8 @@ export function createMaskEditStore({
     }
 
     function handleQueueEmpty(): void {
-        isAwaitingLoad = true;
-        cache.reload();
+        loadState.markQueueEmpty();
         refreshBusy();
-    }
-
-    /** A load that started after the queue became empty has every save, so the edits can go. */
-    function handleLoaded(): void {
-        isLoaded = true;
-        if (!isAwaitingLoad || !queue.isEmpty()) return;
-        isAwaitingLoad = false;
-        edits.set(new Map());
     }
 
     function whenIdle(): Promise<void> {
@@ -272,7 +261,7 @@ export function createMaskEditStore({
 
     /** Writes the edits into `edits` and queues the requests. */
     function queueEdits(orderedEdits: [string, MaskEdit][], requests: MaskRequest[]): void {
-        isAwaitingLoad = false;
+        loadState.markQueued();
         edits.set(new Map([...get(edits), ...orderedEdits]));
         for (const [id, edit] of orderedEdits) {
             if (edit.kind === 'deleted') pendingCreates.remove(id);
@@ -328,14 +317,11 @@ export function createMaskEditStore({
     function strokeOutcome(input: StrokeInput): StrokeOutcome {
         if (input.open?.isClosed) return NONE;
         if (isDestroyed) return REFUSED;
-        if (!isLoaded) return refuseUntilLoaded();
+        if (!loadState.isLoaded()) {
+            loadState.reloadForRefusal();
+            return REFUSED;
+        }
         return applyAndQueue(input);
-    }
-
-    /** Reloads unless a load is in flight, so a failed load doesn't refuse strokes for good. */
-    function refuseUntilLoaded(): StrokeOutcome {
-        if (!cache.isLoading()) cache.reload();
-        return REFUSED;
     }
 
     function openStroke(): OpenStroke {
@@ -372,7 +358,7 @@ export function createMaskEditStore({
         },
         destroy() {
             isDestroyed = true;
-            unsubscribeLoaded();
+            loadState.stop();
         }
     };
 }
