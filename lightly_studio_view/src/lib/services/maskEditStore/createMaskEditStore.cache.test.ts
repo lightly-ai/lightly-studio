@@ -1,6 +1,7 @@
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useReversibleActions } from '$lib/hooks';
+import { annotationIds } from '$lib/services/annotationIdMap';
 import {
     createTestStore,
     createUnloadedTestStore,
@@ -153,7 +154,7 @@ describe('createMaskEditStore cache', () => {
         store.destroy();
 
         expect(store.stroke(brush('a', '0001'))).toEqual({ kind: 'refused' });
-        await expect(undoNewest()).rejects.toThrow();
+        await expect(undoNewest()).rejects.toThrow('refuses undo and redo');
         await api.respond();
         expect(api.calls).toMatchObject([
             { kind: 'update', id: 'a', bits: '1110' },
@@ -172,13 +173,16 @@ describe('createMaskEditStore cache', () => {
         cache.annotations = [segmentation('a', '1110'), segmentation('b', '0001')];
         cache.emitLoaded();
         expect(get(store.edits).size).toBe(0);
+        // A card undo re-created the target; neither the store nor the cache has its mask, so
+        // ordering by the current masks would send the target first.
+        annotationIds.replace('a', 'a2');
 
         void undoNewest();
         await api.respond();
 
         expect(api.calls.slice(2)).toMatchObject([
             { kind: 'update', id: 'b', bits: '0011' },
-            { kind: 'update', id: 'a', bits: '1000' }
+            { kind: 'update', id: 'a2', bits: '1000' }
         ]);
     });
 });
