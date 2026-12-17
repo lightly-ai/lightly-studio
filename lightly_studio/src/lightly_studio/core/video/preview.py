@@ -130,7 +130,7 @@ def _encode_preview(source: InputContainer, output_path: Path) -> None:
     rotation_deg = frame_decoding.get_frame_rotation_deg(frame=first_frame)
     codec_context = source_stream.codec_context
     # The clip has square pixels. An unknown aspect ratio is `None` or 0.
-    pixel_aspect_ratio = codec_context.sample_aspect_ratio or 1
+    pixel_aspect_ratio = source_stream.sample_aspect_ratio or 1
     scaled_width, scaled_height = _scaled_size(
         width=float(codec_context.width * pixel_aspect_ratio), height=codec_context.height
     )

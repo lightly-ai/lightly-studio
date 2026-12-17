@@ -25,6 +25,18 @@ MARKER_WIDTH = 200
 LIMITED_BLACK_Y = 16
 LIMITED_WHITE_Y = 235
 LUMA_TOLERANCE = 3
+# Percentiles inside the black half and the white half of a frame
+BLACK_PERCENTILE = 25
+WHITE_PERCENTILE = 75
+RGB_WHITE = 255
+FULL_RANGE_WIDTH = 320
+FULL_RANGE_HEIGHT = 240
+# Square frames with wide pixels show as a 16:9 video.
+ANAMORPHIC_SIDE = 360
+ANAMORPHIC_PIXEL_ASPECT_RATIO = Fraction(16, 9)
+ANAMORPHIC_PREVIEW_MAX_SIDE_PX = 480
+ANAMORPHIC_PREVIEW_HEIGHT = 270
+TEST_FPS = 10
 
 
 @pytest.fixture
@@ -99,14 +111,13 @@ def test_generate_preview__rotated(
 
 
 def test_generate_preview__non_square_pixels(tmp_path: Path, mocker: MockerFixture) -> None:
-    mocker.patch.object(preview, "PREVIEW_MAX_SIDE_PX", 480)
+    mocker.patch.object(preview, "PREVIEW_MAX_SIDE_PX", ANAMORPHIC_PREVIEW_MAX_SIDE_PX)
     source_path = tmp_path / "source.mp4"
-    # 360x360 pixels with a 16:9 pixel aspect ratio show as 640x360.
     with av.open(str(source_path), mode="w") as container:
-        stream = container.add_stream("libx264", rate=10)
-        stream.width, stream.height, stream.pix_fmt = 360, 360, "yuv420p"
-        stream.codec_context.sample_aspect_ratio = Fraction(16, 9)
-        pixels = np.zeros((360, 360, 3), dtype=np.uint8)
+        stream = container.add_stream("libx264", rate=TEST_FPS)
+        stream.width, stream.height, stream.pix_fmt = ANAMORPHIC_SIDE, ANAMORPHIC_SIDE, "yuv420p"
+        stream.codec_context.sample_aspect_ratio = ANAMORPHIC_PIXEL_ASPECT_RATIO
+        pixels = np.zeros((ANAMORPHIC_SIDE, ANAMORPHIC_SIDE, 3), dtype=np.uint8)
         container.mux(stream.encode(av.VideoFrame.from_ndarray(pixels, format="rgb24")))
         container.mux(stream.encode(None))
     output_path = tmp_path / "preview.mp4"
@@ -115,18 +126,30 @@ def test_generate_preview__non_square_pixels(tmp_path: Path, mocker: MockerFixtu
 
     with av.open(str(output_path)) as container:
         codec_context = container.streams.video[0].codec_context
-        assert (codec_context.width, codec_context.height) == (480, 270)
+        assert (codec_context.width, codec_context.height) == (
+            ANAMORPHIC_PREVIEW_MAX_SIDE_PX,
+            ANAMORPHIC_PREVIEW_HEIGHT,
+        )
 
 
-def test_generate_preview__full_range(tmp_path: Path) -> None:
+# A rotated frame is converted through RGB, an upright frame directly.
+@pytest.mark.parametrize("rotation_deg", [0, 90])
+def test_generate_preview__full_range(
+    tmp_path: Path, mocker: MockerFixture, rotation_deg: int
+) -> None:
+    mocker.patch.object(frame_decoding, "get_frame_rotation_deg", return_value=rotation_deg)
     source_path = tmp_path / "source.avi"
     # Motion JPEG stores full-range luma: 0 for black and 255 for white.
     with av.open(str(source_path), mode="w") as container:
-        stream = container.add_stream("mjpeg", rate=10)
+        stream = container.add_stream("mjpeg", rate=TEST_FPS)
         assert isinstance(stream, VideoStream)
-        stream.width, stream.height, stream.pix_fmt = 320, 240, "yuvj420p"
-        pixels = np.zeros((240, 320, 3), dtype=np.uint8)
-        pixels[:, 160:] = 255
+        stream.width, stream.height, stream.pix_fmt = (
+            FULL_RANGE_WIDTH,
+            FULL_RANGE_HEIGHT,
+            "yuvj420p",
+        )
+        pixels = np.zeros((FULL_RANGE_HEIGHT, FULL_RANGE_WIDTH, 3), dtype=np.uint8)
+        pixels[:, FULL_RANGE_WIDTH // 2 :] = RGB_WHITE
         frame = av.VideoFrame.from_ndarray(pixels, format="rgb24").reformat(
             format="yuvj420p", dst_color_range="JPEG"
         )
@@ -139,10 +162,11 @@ def test_generate_preview__full_range(tmp_path: Path) -> None:
     with av.open(str(output_path)) as container:
         first_frame = next(container.decode(video=0))
     luma = first_frame.to_ndarray()[: first_frame.height]
-    left_y = float(luma[:, : first_frame.width // 4].mean())
-    right_y = float(luma[:, -first_frame.width // 4 :].mean())
-    assert left_y == pytest.approx(LIMITED_BLACK_Y, abs=LUMA_TOLERANCE)
-    assert right_y == pytest.approx(LIMITED_WHITE_Y, abs=LUMA_TOLERANCE)
+    # Half of the frame is black and half is white, in any rotation.
+    black_y = float(np.percentile(luma, BLACK_PERCENTILE))
+    white_y = float(np.percentile(luma, WHITE_PERCENTILE))
+    assert black_y == pytest.approx(LIMITED_BLACK_Y, abs=LUMA_TOLERANCE)
+    assert white_y == pytest.approx(LIMITED_WHITE_Y, abs=LUMA_TOLERANCE)
 
 
 @pytest.mark.parametrize("fps", [1, 2, 25])
