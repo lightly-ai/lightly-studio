@@ -5,7 +5,10 @@ import type {
     AnnotationLabelTable,
     AnnotationView
 } from '$lib/api/lightly_studio_local';
-import { readAnnotationLabelsQueryKey } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import {
+    readAnnotationCollectionsQueryKey,
+    readAnnotationLabelsQueryKey
+} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
 import { AnnotationClassNotAvailableError } from '$lib/hooks/useCreateLabel/useCreateLabel';
 import { HISTORY_REQUEST } from '$lib/hooks/useReversibleActions';
 import type { EncodedMask } from '$lib/services/maskEditStore';
@@ -71,7 +74,26 @@ const sources = [
     { collection_id: 'source-col', name: 'model-b' }
 ] as unknown as AnnotationCollectionView[];
 
+const existingAnnotation = {
+    sample_id: 'a1',
+    parent_sample_id: 'sample-1',
+    annotation_type: 'segmentation_mask',
+    annotation_collection_id: 'source-col',
+    annotation_label: { annotation_label_name: 'cat' },
+    segmentation_details: {
+        x: 0,
+        y: 0,
+        width: 9,
+        height: 9,
+        segmentation_mask: [0, 81]
+    },
+    object_track_id: null
+} as unknown as AnnotationView;
+
 const serverResponse = <T>(data: T) => ({ data });
+
+// Lets every settled promise run its callbacks.
+const flushPromises = () => new Promise((resolve) => setTimeout(resolve));
 
 const deferred = <T>() => {
     let resolve: (value: T) => void = () => {};
@@ -150,7 +172,8 @@ describe('useMaskEditApi', () => {
         const api = useMaskEditApi()(scope);
 
         const created = api.create(newOrigin, mask, {});
-        await Promise.resolve();
+        await vi.waitFor(() => expect(mocks.readAnnotationLabels).toHaveBeenCalled());
+        await flushPromises();
         expect(mocks.createAnnotation).not.toHaveBeenCalled();
         labels.resolve(serverResponse([catLabel]));
         await created;
@@ -169,7 +192,10 @@ describe('useMaskEditApi', () => {
         ]);
 
         expect(mocks.createLabel).toHaveBeenCalledOnce();
-        expect(mocks.createAnnotation).toHaveBeenCalledTimes(2);
+        const labelIds = mocks.createAnnotation.mock.calls.map(
+            ([input]) => input.annotation_label_id
+        );
+        expect(labelIds).toEqual(['label-dog', 'label-dog']);
     });
 
     it('finds a class that an earlier hook instance created', async () => {
@@ -190,24 +216,13 @@ describe('useMaskEditApi', () => {
     });
 
     it('re-creates an existing annotation in its class and source', async () => {
-        const annotation = {
-            sample_id: 'a1',
-            parent_sample_id: 'sample-1',
-            annotation_type: 'segmentation_mask',
-            annotation_collection_id: 'source-col',
-            annotation_label: { annotation_label_name: 'cat' },
-            segmentation_details: {
-                x: 0,
-                y: 0,
-                width: 9,
-                height: 9,
-                segmentation_mask: [0, 81]
-            },
-            object_track_id: null
-        } as unknown as AnnotationView;
         const api = useMaskEditApi()(scope);
 
-        await api.create({ kind: 'existing', annotation }, mask, HISTORY_REQUEST);
+        await api.create(
+            { kind: 'existing', annotation: existingAnnotation },
+            mask,
+            HISTORY_REQUEST
+        );
 
         expect(mocks.createAnnotation).toHaveBeenCalledExactlyOnceWith(
             expect.objectContaining({
@@ -223,6 +238,16 @@ describe('useMaskEditApi', () => {
             }),
             { ...HISTORY_REQUEST, collectionId: 'col-1' }
         );
+    });
+
+    it('re-creates an existing annotation in a source that an earlier hook instance created', async () => {
+        const sourcesKey = readAnnotationCollectionsQueryKey({ path: { collection_id: 'col-1' } });
+        mocks.queryClient.setQueryData(sourcesKey, []);
+        const api = useMaskEditApi()(scope);
+
+        await api.create({ kind: 'existing', annotation: existingAnnotation }, mask, {});
+
+        expect(mocks.createAnnotation.mock.calls[0][0].annotation_collection_name).toBe('model-b');
     });
 
     it('updates with the mask and bounding box', async () => {

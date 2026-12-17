@@ -40,7 +40,8 @@ export const useMaskEditApi = (): ((scope: MaskEditScope) => MaskEditApi) => {
     // create it once.
     const labelIdLookups = new Map<string, LabelIdLookup>();
     const getLabelIdLookup = ({ collectionId, datasetId }: MaskEditScope): LabelIdLookup => {
-        const existing = labelIdLookups.get(collectionId);
+        const lookupKey = `${datasetId}\n${collectionId}`;
+        const existing = labelIdLookups.get(lookupKey);
         if (existing) return existing;
         const lookup = createLabelIdLookup({
             // Not the cached list: it lacks a class that another component created.
@@ -57,7 +58,7 @@ export const useMaskEditApi = (): ((scope: MaskEditScope) => MaskEditApi) => {
             },
             getDatasetId: () => datasetId
         });
-        labelIdLookups.set(collectionId, lookup);
+        labelIdLookups.set(lookupKey, lookup);
         return lookup;
     };
 
@@ -79,7 +80,8 @@ export const useMaskEditApi = (): ((scope: MaskEditScope) => MaskEditApi) => {
         const { annotation } = origin;
         const [labelId, sources] = await Promise.all([
             getLabelId(annotation.annotation_label.annotation_label_name),
-            queryClient.ensureQueryData(
+            // Not the cached list: without a new source, the annotation goes to the default one.
+            queryClient.fetchQuery(
                 readAnnotationCollectionsOptions({ path: { collection_id: scope.collectionId } })
             )
         ]);
