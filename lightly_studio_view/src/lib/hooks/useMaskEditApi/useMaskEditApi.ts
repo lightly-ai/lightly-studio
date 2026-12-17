@@ -10,8 +10,7 @@ import {
     useDeleteAnnotation,
     useUpdateAnnotationsMutation
 } from '$lib/hooks';
-import { createLabelIdLookup } from '$lib/services';
-import { buildAnnotationRestoreInput } from '$lib/services/buildAnnotationRestoreInput';
+import { buildAnnotationRestoreInput, createLabelIdLookup } from '$lib/services';
 import type { AnnotationOrigin, EncodedMask, MaskEditApi } from '$lib/services/maskEditStore';
 
 interface MaskEditScope {

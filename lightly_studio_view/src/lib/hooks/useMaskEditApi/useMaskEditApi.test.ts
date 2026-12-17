@@ -9,8 +9,7 @@ import {
     readAnnotationCollectionsQueryKey,
     readAnnotationLabelsQueryKey
 } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { AnnotationClassNotAvailableError } from '$lib/hooks/useCreateLabel/useCreateLabel';
-import { HISTORY_REQUEST } from '$lib/hooks/useReversibleActions';
+import { AnnotationClassNotAvailableError, HISTORY_REQUEST } from '$lib/hooks';
 import type { EncodedMask } from '$lib/services/maskEditStore';
 import { useMaskEditApi } from './useMaskEditApi';
 
