@@ -14,7 +14,8 @@ import {
 
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
 
-const { undo, clearReversibleActions } = useReversibleActions();
+const { reversibleActions, redoableActions, undo, redo, clearReversibleActions } =
+    useReversibleActions();
 
 type FakeApi = ReturnType<typeof createTestStore>['api'];
 
@@ -194,6 +195,61 @@ describe('createMaskEditStore card requests', () => {
             { kind: 'update', id: 'a2', bits: '1000' }
         ]);
         expect(strokeCalls).toHaveLength(2);
+    });
+
+    it('refuses the undo of a stroke on an annotation with a queued card delete, and sends nothing', async () => {
+        const { store, api, brush } = createTestStore([
+            segmentation('a', '1000'),
+            segmentation('b', '0001')
+        ]);
+        // The stroke's update keeps the card delete queued.
+        store.stroke(brush('a', '0100'));
+        void store.queueRequests([cardDelete(api, 'a')]);
+
+        await expect(undo()).rejects.toThrow('A card deletes');
+        store.stroke(brush('b', '0010'));
+        await api.respond();
+        await api.respond();
+        await api.respond();
+
+        expect(api.calls).toMatchObject([
+            { kind: 'update', id: 'a', bits: '1100' },
+            { kind: 'remove', id: 'a' },
+            { kind: 'update', id: 'b', bits: '0011' }
+        ]);
+        expect(api.calls).toHaveLength(3);
+        expect(get(reversibleActions)).toHaveLength(2);
+    });
+
+    it('refuses the undo of a stroke on an annotation whose card delete is sent', async () => {
+        const { store, api, brush } = createTestStore([segmentation('a', '1000')]);
+        store.stroke(brush('a', '0100'));
+        await api.respond();
+        void store.queueRequests([cardDelete(api, 'a')]);
+
+        await expect(undo()).rejects.toThrow('A card deletes');
+        await api.respond();
+
+        expect(api.calls.slice(1)).toMatchObject([{ kind: 'remove', id: 'a' }]);
+        expect(api.calls).toHaveLength(2);
+        expect(get(reversibleActions)).toHaveLength(1);
+    });
+
+    it('refuses the redo of an erase whose re-created annotation a card deletes', async () => {
+        const { store, api, eraser } = createTestStore([segmentation('a', '1000')]);
+        store.stroke(eraser('a', '1000'));
+        await api.respond();
+        const undoing = undo();
+        await api.respond(segmentation('a2', '1000'));
+        await undoing;
+        void store.queueRequests([cardDelete(api, 'a2')]);
+
+        await expect(redo()).rejects.toThrow('A card deletes');
+        await api.respond();
+
+        expect(api.calls.slice(2)).toMatchObject([{ kind: 'remove', id: 'a2' }]);
+        expect(api.calls).toHaveLength(3);
+        expect(get(redoableActions)).toHaveLength(1);
     });
 
     it('queues the requests of a move in one step and drops the delete when the copy fails', async () => {
