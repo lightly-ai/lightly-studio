@@ -50,6 +50,38 @@ describe('createMaskEditStore card requests', () => {
         ]);
     });
 
+    it('marks a card delete of an annotation that the store does not know yet', async () => {
+        const { store, api, cache, brush } = createTestStore([segmentation('a', '1000')]);
+        // A card undo re-created a2, which neither the edits nor the cache has yet.
+        const [deletion] = store.queueRequests([cardDelete(api, 'a2')]);
+        cache.annotations = [segmentation('a', '1000'), segmentation('a2', '0110')];
+        cache.emitLoaded();
+
+        expect(store.currentMask('a2')).toBeNull();
+        store.stroke(brush('a', '0100'));
+        await api.respond();
+        await api.respond();
+
+        await expect(deletion).resolves.toBeUndefined();
+        expect(api.calls).toMatchObject([
+            { kind: 'remove', id: 'a2' },
+            { kind: 'update', id: 'a', bits: '1100' }
+        ]);
+        expect(api.calls).toHaveLength(2);
+    });
+
+    it('still drops the edits after an empty card action', async () => {
+        const { store, api, cache, brush } = createTestStore([segmentation('a', '1000')]);
+        store.stroke(brush('a', '0100'));
+        await api.respond();
+
+        expect(store.queueRequests([])).toEqual([]);
+        cache.annotations = [segmentation('a', '1100')];
+        cache.emitLoaded();
+
+        expect(get(store.edits).size).toBe(0);
+    });
+
     it('neither trims nor updates an annotation with a queued card delete', async () => {
         const { store, api, brush } = createTestStore([
             segmentation('a', '1000'),
@@ -177,8 +209,8 @@ describe('createMaskEditStore card requests', () => {
 
         const [deletion, cardUndo] = store.queueRequests([{ send, deletes: 'a' }, { send }]);
 
-        await expect(deletion).rejects.toThrow();
-        await expect(cardUndo).rejects.toThrow();
+        await expect(deletion).rejects.toThrow('refuses card requests');
+        await expect(cardUndo).rejects.toThrow('refuses card requests');
         expect(send).not.toHaveBeenCalled();
         expect(store.currentMask('a')).toEqual(maskFromBits('1100'));
     });
@@ -215,7 +247,7 @@ describe('createMaskEditStore card requests', () => {
 
         const [request] = store.queueRequests([{ send, deletes: 'a' }]);
 
-        await expect(request).rejects.toThrow();
+        await expect(request).rejects.toThrow('refuses card requests');
         expect(send).not.toHaveBeenCalled();
     });
 });
