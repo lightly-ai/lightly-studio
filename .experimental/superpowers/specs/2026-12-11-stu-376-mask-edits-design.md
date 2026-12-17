@@ -165,7 +165,7 @@ them is a reason to rethink the change.
 3. **One failure path.** Anything the server does that the store didn't predict goes through
    section 6: no retried request, no re-create, no repair.
 
-**Invariants.** The design must keep these. The randomized store test checks them (Testing).
+**Invariants.** The design must keep these. The store tests check them (Testing).
 
 - **Liveness:** every wait settles: `whenIdle`, open strokes, and the promises of queued
   requests, also after a failure, a closed store or an unmount.
@@ -480,10 +480,6 @@ Left out on purpose:
   its class.
 - Open strokes: a tool that unmounts while its stroke waits for its class ends the wait, and a
   hand-over that finishes after that sends nothing.
-- A randomized test runs sequences of strokes, undos, card requests, reloads, failures and
-  `destroy`, and checks the Invariants (section 1): every promise settles and the store becomes
-  idle; with no failure the server ends with the current masks; no pixel disappears that no stroke or delete
-  removed.
 
 **Tools:** brush, eraser and SLIC hand only the stroke; an unmount mid-stroke sends nothing.
 
