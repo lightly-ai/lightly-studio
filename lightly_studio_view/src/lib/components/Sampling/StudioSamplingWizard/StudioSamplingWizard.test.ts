@@ -185,6 +185,8 @@ it('preserves a typed count and a valid in-flight preview on a grid count refres
 });
 
 it('shows the original preview size when a wider view increases the default count', async () => {
+    const widerViewCount = 10;
+    const defaultPreviewCount = 8;
     const ids = ['a', 'b', 'c', 'd'];
     previewSampling.mockResolvedValue({ data: ids });
     publishCount({ ...props.viewParams, priority_sample_ids: ids }, ids.length);
@@ -193,10 +195,10 @@ it('shows the original preview size when a wider view increases the default coun
     await screen.findByText('Preview ready');
     const viewParams = { ...props.viewParams, filters: { tag_ids: ['larger'] } };
     readImages.mockResolvedValue({ data: { total_count: ids.length } });
-    publishCount({ ...viewParams, priority_sample_ids: ids }, 10);
+    publishCount({ ...viewParams, priority_sample_ids: ids }, widerViewCount);
     await rerender({ ...props, viewParams });
-    await screen.findByText('4 images in preview');
-    expect(screen.getByRole('spinbutton')).toHaveValue(8);
+    await screen.findByText(`${ids.length} images in preview`);
+    expect(screen.getByRole('spinbutton')).toHaveValue(defaultPreviewCount);
 });
 
 it('saves the completed preview after the view and grid selection change', async () => {

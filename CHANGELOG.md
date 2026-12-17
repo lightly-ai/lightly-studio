@@ -40,7 +40,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The sampling panel shows how many images or videos are available next to the count field. A single message shows the preview or save status.
 - You can set a sampling strategy’s strength to zero. An empty strength field now prevents sampling.
 - Hovering a video in the grid plays a low-resolution preview clip, so it loads less data. The clips are kept in `~/.cache/lightly-studio/video-previews`; set `LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_DIR` to use another folder.
 
