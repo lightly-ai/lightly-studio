@@ -516,7 +516,6 @@ it('orders an undo by what its stroke did, also once the edits were dropped', ..
 ### Task 7.2: Errors and card requests
 
 **Files:**
-- Refactor first (own commit): move the load state (first load, awaiting load, refused-stroke reload) into `.../maskEditStore/createLoadState.ts`. The store is near the 400-line limit.
 - Create: `.../maskEditStore/cardRequests.ts` (`CardRequest`, the deleted marks of card deletes). Modify `types.ts`: a deleted edit's `origin` may be null; new `StrokeEdit`, `.../maskEditStore/strokeEdits.ts` (`toOrderedEdits` and `StrokeTarget`, moved from the store)
 - Modify: `.../maskEditStore/createMaskEditStore.ts`, `.../maskEditStore/createLoadState.ts` (failure state), `.../maskEditStore/maskRequests.ts` (card requests; `caller` replaces `historyStep`; `strokeEntryId`), `.../maskEditStore/createStrokeHistory.ts` (`addEntry` returns the entry ID; `removeEntries`), `.../maskEditStore/pendingCreates.ts` (`clear`, `isPlaceholderId`), `.../maskEditStore/index.ts`, `lightly_studio_view/src/lib/hooks/useReversibleActions.ts`
 - Test: `.../maskEditStore/createMaskEditStore.errors.test.ts`, `.../maskEditStore/createMaskEditStore.cards.test.ts` (the card request tests, so each file stays under 400 lines), `lightly_studio_view/src/lib/hooks/useReversibleActions.test.ts`. Adapt two earlier tests to the failure path: `creates again after a create failed` loads before the second stroke, and `updates a trimmed annotation that the cache no longer has, and fails when it is gone` no longer sends the dropped update.
