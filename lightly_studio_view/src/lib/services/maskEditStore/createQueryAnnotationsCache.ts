@@ -23,7 +23,12 @@ export function createQueryAnnotationsCache<TQueryFnData, TError, TQueryKey exte
     const queryHash = hashKey(queryKey);
     const filters = { queryKey, exact: true };
 
-    /** Cancels before its first await, so no load that started earlier reports after the call. */
+    /**
+     * Cancels before its first await, so no load that started earlier reports after the call.
+     * Known limit: TanStack marks a load as done one microtask before it writes the data. A call in
+     * that gap can't cancel the load, which then still reports. Only a call from a microtask can
+     * fall in the gap. The store calls from other tasks, such as user events and request responses.
+     */
     async function forceLoad(): Promise<void> {
         await queryClient.cancelQueries(filters);
         await queryClient.fetchQuery({ ...query, staleTime: 0 });

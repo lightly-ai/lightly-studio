@@ -137,6 +137,32 @@ describe('createQueryAnnotationsCache', () => {
         expect(cache.isLoading()).toBe(false);
     });
 
+    it('is loading while a load that it started is in flight', async () => {
+        const { fetches, cache } = setUpCache();
+
+        cache.reload();
+        await flushPromises();
+        expect(cache.isLoading()).toBe(true);
+
+        fetches[0].resolve(NEW);
+        await flushPromises();
+        expect(cache.isLoading()).toBe(false);
+    });
+
+    it('stops reporting loads to an unsubscribed listener', async () => {
+        const { fetches, cache } = setUpCache();
+        const listener = vi.fn();
+        const unsubscribe = cache.onLoaded(listener);
+
+        unsubscribe();
+        cache.reload();
+        await flushPromises();
+        fetches[0].resolve(NEW);
+        await flushPromises();
+
+        expect(listener).not.toHaveBeenCalled();
+    });
+
     it('accepts the options of the three sample queries', () => {
         const queryClient = new QueryClient();
         const path = { sample_id: 'sample' };
