@@ -13,6 +13,8 @@ interface CreateAnnotationOptions extends EditRequestOptions {
     skipRefetch?: boolean;
     /** Tool that created the annotation, sent with the analytics event. */
     tool?: string;
+    /** The collection to create in. Defaults to `getCollectionId()`. */
+    collectionId?: string;
 }
 
 export const useCreateAnnotation = ({ getCollectionId }: { getCollectionId: () => string }) => {
@@ -24,9 +26,13 @@ export const useCreateAnnotation = ({ getCollectionId }: { getCollectionId: () =
     // Pass `skipRefetch` to create many annotations and call `refetch` once at the end.
     const createAnnotation = async (
         inputs: AnnotationCreateInput,
-        { skipRefetch = false, fromHistory = false, tool }: CreateAnnotationOptions = {}
+        {
+            skipRefetch = false,
+            fromHistory = false,
+            tool,
+            collectionId = getCollectionId()
+        }: CreateAnnotationOptions = {}
     ): Promise<CreateAnnotationResponse> => {
-        const collectionId = getCollectionId();
         // No per-call callbacks: TanStack drops them when the observer unmounts.
         const data = await mutation.mutateAsync({
             path: {
