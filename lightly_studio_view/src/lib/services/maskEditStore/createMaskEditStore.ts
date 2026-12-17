@@ -10,9 +10,11 @@ import { annotationIds, createAnnotationIdMap } from '$lib/services/annotationId
 import { applyStroke } from './applyStroke';
 import { createCachedMasks, type EditableAnnotation } from './createCachedMasks';
 import { createRequestQueue } from './createRequestQueue';
-import { toStrokeRequest, type MaskRequest } from './maskRequests';
+import { createStrokeHistory } from './createStrokeHistory';
+import { toStrokeRequest, type MaskRequest, type MaskRequestCall } from './maskRequests';
 import { orderMaskChanges } from './orderMaskChanges';
 import { createPendingCreates, newPlaceholderId } from './pendingCreates';
+import { toStrokeChanges } from './strokeHistoryEntry';
 import type {
     AnnotationOrigin,
     AnnotationsCache,
@@ -109,47 +111,69 @@ export function createMaskEditStore({
 }: CreateMaskEditStoreParams): MaskEditStore {
     const edits = writable<Map<string, MaskEdit>>(new Map());
     const isBusy = writable(false);
-    const cachedMasks = createCachedMasks({ cache, size });
     const queue = createRequestQueue<MaskRequest>({
         send: sendRequest,
         onFailure: handleFailure,
         onEmpty: refreshBusy
     });
-    /** The real ID of each placeholder whose create returned. */
+    /** The new ID of each annotation that this store created or re-created: a placeholder whose
+     *  create returned, or an annotation that an undo re-created. */
     const ownIds = createAnnotationIdMap();
+    const cachedMasks = createCachedMasks({
+        cache,
+        size,
+        isReplaced: (annotationId) => ownIds.resolve(annotationId) !== annotationId
+    });
     const pendingCreates = createPendingCreates();
+    const history = createStrokeHistory({ size, resolveId, currentMask, queueEdits });
     let idleWaiters: (() => void)[] = [];
     let openStrokeCount = 0;
     let isDestroyed = false;
 
     async function sendRequest(request: MaskRequest): Promise<void> {
-        if (request.kind === 'create') {
-            const created = await api.create(request.origin, request.mask, HISTORY_REQUEST);
-            handleCreated(request.annotationId, created);
-            return;
-        }
-        // Other undo entries can re-create an annotation with a new ID.
-        const annotationId = annotationIds.resolve(ownIds.resolve(request.annotationId));
+        await callApi(request);
+        request.historyStep?.resolve();
+    }
+
+    async function callApi(request: MaskRequestCall): Promise<void> {
         if (request.kind === 'update') {
-            return api.update(annotationId, request.mask, HISTORY_REQUEST);
+            return api.update(resolveId(request.annotationId), request.mask, HISTORY_REQUEST);
         }
-        return api.remove(annotationId, AnnotationType.SEGMENTATION_MASK, HISTORY_REQUEST);
+        if (request.kind === 'remove') {
+            const annotationId = resolveId(request.annotationId);
+            return api.remove(annotationId, AnnotationType.SEGMENTATION_MASK, HISTORY_REQUEST);
+        }
+        const created = await api.create(request.origin, request.mask, HISTORY_REQUEST);
+        if (request.kind === 'create') handleCreated(request.annotationId, created);
+        else renameAnnotation(resolveId(request.annotationId), created.sample_id);
+    }
+
+    /** The current ID: a placeholder follows its create, and other undo entries can re-create an
+     *  annotation with a new ID. */
+    function resolveId(annotationId: string): string {
+        return annotationIds.resolve(ownIds.resolve(annotationId));
     }
 
     function handleCreated(placeholderId: string, created: CreateAnnotationResponse): void {
         const annotationId = created.sample_id;
         pendingCreates.markReturned(placeholderId, annotationId);
-        ownIds.replace(placeholderId, annotationId);
-        annotationIds.replace(placeholderId, annotationId);
-        edits.set(withRenamedKey(get(edits), placeholderId, annotationId));
+        renameAnnotation(placeholderId, annotationId);
         // A late create must not move the selection.
         const isDeleted = get(edits).get(annotationId)?.kind === 'deleted';
         if (!isDestroyed && !isDeleted) onCreated(placeholderId, created);
     }
 
-    function handleFailure(request: MaskRequest): void {
+    function renameAnnotation(previousId: string, annotationId: string): void {
+        ownIds.replace(previousId, annotationId);
+        annotationIds.replace(previousId, annotationId);
+        edits.set(withRenamedKey(get(edits), previousId, annotationId));
+    }
+
+    function handleFailure(request: MaskRequest, error: unknown): void {
         if (request.kind === 'create') pendingCreates.remove(request.annotationId);
-        toast.error(SAVE_FAILED_MESSAGE);
+        // An undo or a redo reports the failure through the promise of its callback.
+        if (request.historyStep === null) toast.error(SAVE_FAILED_MESSAGE);
+        else request.historyStep.reject(error);
     }
 
     function isIdle(): boolean {
@@ -178,12 +202,15 @@ export function createMaskEditStore({
         return cachedMasks.mask(annotationId);
     }
 
-    /** Each segmentation annotation that has a current mask, with its mask and origin. */
+    /** Each segmentation annotation that has a current mask, with its mask, encoding and origin. */
     function editableAnnotations(): Map<string, EditableAnnotation> {
         const editable = cachedMasks.editable();
         for (const [id, edit] of get(edits)) {
-            if (edit.kind === 'mask') editable.set(id, { mask: edit.pixels, origin: edit.origin });
-            else editable.delete(id);
+            if (edit.kind === 'deleted') {
+                editable.delete(id);
+                continue;
+            }
+            editable.set(id, { mask: edit.pixels, encoded: edit.encoded, origin: edit.origin });
         }
         return editable;
     }
@@ -214,17 +241,24 @@ export function createMaskEditStore({
         ]);
     }
 
-    /**
-     * Writes the edits into `edits` and queues one request for each, in the given order. The
-     * request for `createdId` is a create.
-     */
-    function queueEdits(orderedEdits: [string, MaskEdit][], createdId: string | null): void {
+    /** Writes the edits into `edits` and queues the requests. */
+    function queueEdits(orderedEdits: [string, MaskEdit][], requests: MaskRequest[]): void {
         edits.set(new Map([...get(edits), ...orderedEdits]));
         for (const [id, edit] of orderedEdits) {
             if (edit.kind === 'deleted') pendingCreates.remove(id);
         }
-        queue.push(orderedEdits.map(([id, edit]) => toStrokeRequest(id, edit, createdId)));
+        queue.push(requests);
         refreshBusy();
+    }
+
+    /** Queues one request for each edit, in the given order. A new target gets a create. */
+    function queueStrokeEdits(orderedEdits: [string, MaskEdit][], target: StrokeTarget): void {
+        const createdId = target.newOrigin === null ? null : target.id;
+        queueEdits(
+            orderedEdits,
+            orderedEdits.map(([id, edit]) => toStrokeRequest(id, edit, createdId))
+        );
+        if (target.newOrigin !== null) pendingCreates.add(target.newOrigin, target.id);
     }
 
     /** The selected annotation, else the create that the stroke joins, else a new annotation. */
@@ -254,9 +288,9 @@ export function createMaskEditStore({
             return result;
         }
 
-        const createdId = target.newOrigin === null ? null : target.id;
-        queueEdits(toOrderedEdits(result.after, editable, target), createdId);
-        if (target.newOrigin !== null) pendingCreates.add(target.newOrigin, target.id);
+        const orderedEdits = toOrderedEdits(result.after, editable, target);
+        queueStrokeEdits(orderedEdits, target);
+        history.addEntry(toStrokeChanges(orderedEdits, editable));
         const isTargetDeleted = result.after.get(target.id) === null;
         return { kind: isTargetDeleted ? 'deleted' : 'applied', annotationId: target.id };
     }
