@@ -7,6 +7,7 @@
         annotation,
         annotationSourceName,
         editable,
+        pointCount,
         occupiedTrackIds,
         onAnnotationChange,
         onTrackChange
@@ -18,6 +19,7 @@
         {annotation}
         {annotationSourceName}
         {editable}
+        {pointCount}
         {occupiedTrackIds}
         {onAnnotationChange}
         {onTrackChange}
