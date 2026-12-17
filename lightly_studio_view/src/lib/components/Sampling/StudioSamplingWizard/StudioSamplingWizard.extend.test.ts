@@ -118,21 +118,30 @@ it('blocks extension while checking the tag, on error, and when a kept image is 
 });
 
 it('rechecks the retained tag against a new filter before it allows a request', async () => {
+    const originalCount = 18;
+    const filteredCount = 4;
+    const retained = 2;
+    const available = originalCount - retained;
+    publishCount(props.viewParams, originalCount);
     countSamplingPreselection.mockResolvedValueOnce({
-        data: { available: 2, outside_filter: 0, retained: 2 }
+        data: { available, outside_filter: 0, retained }
     });
     const panel = await extend();
     await screen.findByText('2 images kept.');
+    const count = screen.getByRole('spinbutton', { name: 'Additional images' });
+    expect(count).toHaveAccessibleDescription(`${available} available`);
     const pending = Promise.withResolvers<{
         data: PreselectionCounts;
     }>();
     countSamplingPreselection.mockReturnValue(pending.promise);
     const viewParams = { ...props.viewParams, filters: { tag_ids: ['filtered'] } };
-    publishCount(viewParams, 4);
+    publishCount(viewParams, filteredCount);
     await panel.rerender({ ...props, viewParams });
     await screen.findByText('Checking selected samples…');
+    expect(count).toHaveAccessibleDescription('Loading…');
+    expect(count).toHaveAttribute('max', String(filteredCount));
     expect(preview()).toBeDisabled();
-    pending.resolve({ data: { available: 4, outside_filter: 2, retained: 2 } });
+    pending.resolve({ data: { available: filteredCount, outside_filter: retained, retained } });
     await screen.findByText(/outside the current filters/);
     expect(preview()).toBeDisabled();
 });

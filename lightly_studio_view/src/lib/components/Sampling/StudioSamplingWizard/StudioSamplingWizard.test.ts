@@ -353,6 +353,22 @@ it('ignores a second submit while the first save is pending', async () => {
     expect(createTagWithSamples).toHaveBeenCalledTimes(1);
 });
 
+it('explains which images a retry saves after the grid selection changes', async () => {
+    await previewTwo();
+    createTagWithSamples.mockRejectedValueOnce(new Error('Offline.'));
+    await nameTag('Batch 1');
+    await fireEvent.click(saveButton());
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/^Offline\.$/);
+    selectedSampleIdsByCollection.set({});
+    await tick();
+    expect(alert).toHaveTextContent('Offline. Save will use the original 2 previewed images.');
+    await fireEvent.click(saveButton());
+    await screen.findByText('Saved 2 images to Batch 1.');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(createTagWithSamples.mock.lastCall![0].body.sample_ids).toEqual(['a', 'b']);
+});
+
 it('keeps the form available after tag creation fails', async () => {
     const { rerender } = await previewTwo();
     createTagWithSamples.mockResolvedValueOnce({ response: { status: 500 } });

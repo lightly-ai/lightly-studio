@@ -29,23 +29,17 @@
     const save = useSaveSamplingTag(collectionId, ids, sampleType);
     const matches = usePreviewMatchCount(snapshot, () => viewParams);
     let submitting = $state(false);
-    export function clearSaveFeedback() {
-        save.reset();
-    }
-    export function isSaveLocked() {
-        return submitting;
-    }
+    export const clearSaveFeedback = () => save.reset();
+    export const isSaveLocked = () => submitting;
     const saveHint = snapshot ? 'Save the preview as a new tag.' : 'Sample the current view.';
     const tagName = $derived(name.trim());
     const submitted = $derived(save.variables?.name === tagName || (save.isSuccess && !tagName));
+    const saveError = $derived(getErrorMessage(save.error, 'Could not save the tag.'));
     const savedCount = $derived(save.data?.n_samples_selected ?? 0);
     const skipped = $derived(save.data?.n_samples_without_embedding ?? 0);
     const ready = $derived((result || direct) && !preview.busy && !submitting);
     const canSave = $derived(ready && tagName && !(submitted && savedCount > 0));
     const status = $derived.by(() => {
-        if (submitted && savedCount) {
-            return `Saved ${savedCount} ${quantityFor(savedCount)} to ${save.variables?.name}.`;
-        }
         if (!snapshot) return;
         return previewStatus({
             ids,
@@ -55,6 +49,11 @@
             visible: matches.isEnabled ? matches.data : ids.length
         });
     });
+    const message = $derived(
+        submitted && savedCount
+            ? `Saved ${savedCount} ${quantityFor(savedCount)} to ${save.variables?.name}.`
+            : (status?.warning ?? status?.summary)
+    );
     function submit(event: SubmitEvent) {
         event.preventDefault();
         if (!canSave) return;
@@ -72,13 +71,13 @@
 
 <form class="flex flex-col gap-2" onsubmit={submit}>
     {#if submitted && save.isError}
-        <p role="alert">{getErrorMessage(save.error, 'Could not save the tag.')}</p>
+        <p role="alert">{saveError} {status?.warning}</p>
     {:else if submitted && save.isSuccess && !savedCount}
         <p role="alert">No {sampleType}s selected. No tag was created.</p>
-    {:else if status}
+    {:else if message}
         <p role="status" class="flex items-start gap-2 text-sm">
             <Check class="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-            <span class="min-w-0 break-words">{status}</span>
+            <span class="min-w-0 break-words">{message}</span>
         </p>
     {/if}
     {#if submitted && skipped}

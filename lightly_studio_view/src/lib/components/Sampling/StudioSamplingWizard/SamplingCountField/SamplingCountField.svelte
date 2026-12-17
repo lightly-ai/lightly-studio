@@ -27,13 +27,13 @@
     const inputId = $props.id();
     const availableId = inputId + '-available';
     const statusId = inputId + '-status';
-    const limit = $derived(additional === undefined ? available : additional);
-    const exceedsAdditional = $derived(additional != null && count != null && count > additional);
+    const limit = $derived(checkingTag || additional === undefined ? available : additional);
+    const exceedsAdditional = $derived(
+        !checkingTag && additional != null && count != null && count > additional
+    );
     const loadFailed = $derived(available === undefined && isError);
     const showHint = $derived(isMaximum || exceedsAdditional || loadFailed);
-    const loading = $derived(
-        (available === undefined && !isError) || (additional === null && checkingTag)
-    );
+    const loading = $derived(checkingTag || (available === undefined && !isError));
     const belowKept = $derived(kept !== undefined && count != null && count < kept);
     const exceedsMaximum = $derived(
         isMaximum && count != null && available !== undefined && available > 0 && count > available
@@ -50,10 +50,10 @@
                   : `Number of ${sampleType}s`}
         </label>
         <span id={availableId} class="text-muted-foreground">
-            {#if limit != null}
-                {limit} available
-            {:else if loading}
+            {#if loading}
                 Loading…
+            {:else if limit != null}
+                {limit} available
             {/if}
         </span>
     </div>
