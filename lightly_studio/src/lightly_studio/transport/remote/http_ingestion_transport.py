@@ -215,7 +215,7 @@ class HttpIngestionTransport:
         )
 
     def embed_annotations(self, collection_id: UUID) -> None:
-        """Compute embeddings for the annotations of an annotation source without an embedding.
+        """Compute embeddings for the annotations of an annotation source that have no embedding.
 
         Raises:
             ValueError: If the collection is not an annotation source.
