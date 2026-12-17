@@ -24,6 +24,7 @@ import {
 import { createPendingCreates, isPlaceholderId, newPlaceholderId } from './pendingCreates';
 import { toOrderedEdits, type StrokeTarget } from './strokeEdits';
 import { toStrokeChanges } from './strokeHistoryEntry';
+import { createUnsentCardDeletes } from './unsentCardDeletes';
 import type {
     AnnotationsCache,
     MaskEdit,
@@ -136,6 +137,7 @@ export function createMaskEditStore({
         isReplaced: (annotationId) => ownIds.resolve(annotationId) !== annotationId
     });
     const pendingCreates = createPendingCreates();
+    const unsentCardDeletes = createUnsentCardDeletes(resolveId);
     let idleWaiters: (() => void)[] = [];
     let openStrokeCount = 0;
     let isDestroyed = false;
@@ -150,7 +152,10 @@ export function createMaskEditStore({
     const loadState = createLoadState({
         cache,
         isQueueEmpty: () => queue.isEmpty(),
-        dropEdits: () => edits.set(new Map())
+        dropEdits: () => {
+            edits.set(new Map());
+            unsentCardDeletes.clear();
+        }
     });
 
     async function sendRequest(request: MaskRequest): Promise<void> {
@@ -159,7 +164,7 @@ export function createMaskEditStore({
     }
 
     async function callApi(request: MaskRequestCall): Promise<unknown> {
-        if (request.kind === 'card') return request.send();
+        if (request.kind === 'card') return sendCardRequest(request.send, request.deletes);
         if (request.kind === 'update') {
             return api.update(resolveId(request.annotationId), request.mask, HISTORY_REQUEST);
         }
@@ -167,6 +172,15 @@ export function createMaskEditStore({
         const created = await api.create(request.origin, request.mask, HISTORY_REQUEST);
         if (request.kind === 'create') handleCreated(request.annotationId, created);
         else renameAnnotation(resolveId(request.annotationId), created.sample_id);
+    }
+
+    /** The delete mark moves to the ID that the delete removes, so a later re-create keeps its new ID. */
+    function sendCardRequest(send: () => Promise<unknown>, deletes?: string): Promise<unknown> {
+        if (deletes !== undefined) {
+            const deletedId = unsentCardDeletes.markSent(deletes);
+            edits.set(new Map([...get(edits), [deletedId, { kind: 'deleted', origin: null }]]));
+        }
+        return send();
     }
 
     async function removeAnnotation(annotationId: string): Promise<void> {
@@ -236,6 +250,7 @@ export function createMaskEditStore({
     }
 
     function currentMask(annotationId: string): PixelMask | null {
+        if (unsentCardDeletes.deletes(annotationId)) return null;
         const edit = get(edits).get(annotationId);
         if (edit !== undefined) return edit.kind === 'mask' ? edit.pixels : null;
         return cachedMasks.mask(annotationId);
@@ -251,6 +266,7 @@ export function createMaskEditStore({
             }
             editable.set(id, { mask: edit.pixels, encoded: edit.encoded, origin: edit.origin });
         }
+        for (const id of unsentCardDeletes.currentIds()) editable.delete(id);
         return editable;
     }
 
@@ -335,9 +351,12 @@ export function createMaskEditStore({
             const refusal = () => Promise.reject(new Error(CARD_REFUSED_MESSAGE));
             return cardRequests.map(refusal) as CardResults<T>;
         }
-        const called = cardRequests.map(({ send }) => toCalledRequest({ kind: 'card', send }));
+        const called = cardRequests.map(({ send, deletes }) =>
+            toCalledRequest({ kind: 'card', send, deletes })
+        );
         // Nothing queued means no `onEmpty`, which would keep the edits for good.
         if (called.length > 0) {
+            unsentCardDeletes.add(cardRequests.flatMap(({ deletes }) => deletes ?? []));
             queueEdits(
                 toCardDeleteEdits(cardRequests),
                 called.map(({ request }) => request)
