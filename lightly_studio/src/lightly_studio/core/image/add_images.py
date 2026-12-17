@@ -31,6 +31,7 @@ from lightly_studio.core.file_outcome_report import (
 from lightly_studio.core.image import add_annotations
 from lightly_studio.dataset import remote_storage
 from lightly_studio.models.caption import CaptionCreate
+from lightly_studio.models.collection import SampleType
 from lightly_studio.models.image import AddImagesResult, ImageCreate
 from lightly_studio.resolvers import (
     image_resolver,
@@ -278,14 +279,24 @@ def load_into_dataset_from_labelformat(  # noqa: PLR0913
     _record_outcomes(report=report, images=images, outcomes=result.outcomes)
     created_sample_ids = list(result.sample_ids.values())
 
-    # Phase 2: Annotation creation (only if samples were created)
-    if created_sample_ids:
+    # Phase 2: Annotation creation. An interrupted earlier run can leave images without
+    # annotations, so also annotate the existing images that have none in this source.
+    path_to_sample_id = _get_sample_ids_of_input(
+        root_collection_id=root_collection_id, images=images, result=result
+    )
+    existing_sample_ids = set(path_to_sample_id.values()) - set(created_sample_ids)
+    sample_ids_to_annotate = set(path_to_sample_id.values()) - _get_annotated_sample_ids(
+        root_collection_id=root_collection_id,
+        annotation_source=collection_name or SampleType.ANNOTATION.value.lower(),
+        sample_ids=existing_sample_ids,
+    )
+    if sample_ids_to_annotate:
         add_annotations.add_annotations_from_labelformat(
             root_collection_id=root_collection_id,
             input_labels=input_labels,
             images_root=images_root_abs,
             collection_name=collection_name,
-            restrict_to_sample_ids=set(created_sample_ids),
+            restrict_to_sample_ids=sample_ids_to_annotate,
         )
 
     report.log_summary()
@@ -461,6 +472,44 @@ def _group_captions_by_image_id(
             continue
         captions_by_image_id[image_id].append(caption_text)
     return captions_by_image_id
+
+
+def _get_sample_ids_of_input(
+    root_collection_id: UUID, images: Sequence[ImageCreate], result: AddImagesResult
+) -> dict[str, UUID]:
+    """Return the sample ID of each input image that is in the collection, by its path."""
+    present_paths = [
+        image.file_path_abs
+        for image, outcome in zip(images, result.outcomes, strict=True)
+        if outcome == FileOutcome.ALREADY_PRESENT
+    ]
+    existing_path_to_id = (
+        active_transport.get_transport().samples.get_image_ids_by_paths(
+            collection_id=root_collection_id, file_paths=present_paths
+        )
+        if present_paths
+        else {}
+    )
+    return {**existing_path_to_id, **result.sample_ids}
+
+
+def _get_annotated_sample_ids(
+    root_collection_id: UUID, annotation_source: str, sample_ids: set[UUID]
+) -> set[UUID]:
+    """Return the samples that have at least one annotation in the annotation source."""
+    if not sample_ids:
+        return set()
+    transport = active_transport.get_transport()
+    annotation_collection = transport.collections.get_by_name(
+        name=annotation_source, parent_collection_id=root_collection_id
+    )
+    if annotation_collection is None:
+        return set()
+    annotations = transport.annotations.get_by_sample_ids_and_collection(
+        sample_ids=list(sample_ids),
+        annotation_collection_id=annotation_collection.collection_id,
+    )
+    return {annotation.parent_sample_id for annotation in annotations}
 
 
 def _probe_images(

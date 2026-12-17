@@ -485,7 +485,7 @@ def test_load_into_collection_from_labelformat__ins_seg(
     assert anns[0].segmentation_details.height == 5.0
 
 
-def test_load_into_dataset_from_labelformat__does_not_annotate_existing_images(
+def test_load_into_dataset_from_labelformat__annotates_existing_images(
     persistent_session: Session,
 ) -> None:
     collection = helpers_resolvers.create_collection(persistent_session)
@@ -511,7 +511,7 @@ def test_load_into_dataset_from_labelformat__does_not_annotate_existing_images(
     ).samples
     assert len(samples) == 1
     assert samples[0].sample_id == images[0].sample_id
-    assert len(samples[0].sample.annotations) == 0
+    assert len(samples[0].sample.annotations) == 1
 
 
 def test_load_into_collection_from_coco_captions(
