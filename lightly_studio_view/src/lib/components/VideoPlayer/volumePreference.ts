@@ -6,10 +6,14 @@ export interface VolumePreference {
 
 const STORAGE_KEY = 'lightlyStudio_videoVolume';
 
+// The last preference that storage did not accept. It lasts until the page reloads.
+let unsavedPreference: VolumePreference | null = null;
+
 const clampVolume = (volume: number) => Math.min(1, Math.max(0, volume));
 
 /** The volume and mute state that the user chose last, or `fallback` if there is none. */
 export function readVolumePreference(fallback: VolumePreference): VolumePreference {
+    if (unsavedPreference) return unsavedPreference;
     try {
         const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
         const hasValidShape =
@@ -27,7 +31,8 @@ export function readVolumePreference(fallback: VolumePreference): VolumePreferen
 export function writeVolumePreference(preference: VolumePreference) {
     try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(preference));
+        unsavedPreference = null;
     } catch {
-        // Storage can be unavailable; the preference then lasts until the page reloads.
+        unsavedPreference = preference;
     }
 }
