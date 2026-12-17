@@ -123,6 +123,55 @@ describe('VideoItem', () => {
             );
         });
 
+        it('plays the original video in a large tile', async () => {
+            vi.mocked(getAllFrames).mockReturnValueOnce(new Promise<never>(() => {}));
+            render(VideoItem, { props: { video: videoWithFrame, size: 600 } });
+
+            await hoverVideo();
+
+            expect(screen.getByTestId('video')).toHaveAttribute('src', '/videos/media/video-1');
+        });
+
+        it('plays the new source when the tile becomes large during a hover', async () => {
+            vi.mocked(getAllFrames).mockReturnValueOnce(new Promise<never>(() => {}));
+            const { rerender } = render(VideoItem, { props: { video: videoWithFrame, size: 100 } });
+            await hoverVideo();
+
+            await rerender({ size: 600 });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(screen.getByTestId('video')).toHaveAttribute('src', '/videos/media/video-1');
+            expect(HTMLMediaElement.prototype.load).toHaveBeenCalledTimes(2);
+        });
+
+        it('does not play the new source after the hover ends', async () => {
+            vi.mocked(getAllFrames).mockReturnValueOnce(new Promise<never>(() => {}));
+            const { rerender } = render(VideoItem, { props: { video: videoWithFrame, size: 100 } });
+            await hoverVideo();
+            await fireEvent.mouseLeave(screen.getByTestId('video'));
+            vi.mocked(HTMLMediaElement.prototype.load).mockClear();
+
+            await rerender({ size: 600 });
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(HTMLMediaElement.prototype.load).not.toHaveBeenCalled();
+        });
+
+        it('plays the preview when the original video fails in a large tile', async () => {
+            vi.mocked(getAllFrames).mockReturnValueOnce(new Promise<never>(() => {}));
+            render(VideoItem, { props: { video: videoWithFrame, size: 600 } });
+            await hoverVideo();
+
+            await fireEvent.error(screen.getByTestId('video'));
+            await vi.advanceTimersByTimeAsync(0);
+
+            expect(screen.getByTestId('video')).toHaveAttribute(
+                'src',
+                '/videos/media/video-1/preview'
+            );
+            expect(HTMLMediaElement.prototype.load).toHaveBeenCalledTimes(2);
+        });
+
         it('does not load frames for a video without a first frame', async () => {
             render(VideoItem, { props: { video: baseVideo, size: 100 } });
 
