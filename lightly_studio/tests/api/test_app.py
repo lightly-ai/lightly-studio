@@ -272,7 +272,7 @@ def test_create_app__named_filters__per_app(db_session: Session) -> None:
     ids = _create_images(session=db_session, collection_id=collection_id, texts=["even", "odd"])
     client = _create_client(session=db_session, named_filters={"parity": _parity})
     inverted_client = _create_client(
-        session=db_session, named_filters={"parity": lambda values: ~_parity(values)}
+        session=db_session, named_filters={"parity": lambda values: ~_parity(values=values)}
     )
 
     url = f"/api/collections/{collection_id}/images/sample_ids"
