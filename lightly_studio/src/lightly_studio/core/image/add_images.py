@@ -362,8 +362,7 @@ def load_into_dataset_from_coco_captions(
 
     report = FileOutcomeReport()
     created_sample_ids: list[UUID] = []
-    # Write the captions of each batch before the next batch. A rerun adds the captions of
-    # existing images that have none, so an interrupted run loses no captions.
+    # Write captions per batch; a rerun adds captions to existing images that have none.
     with tqdm(total=len(images_to_add), desc="Processing images", unit=" images") as progress:
         for batch_start in range(0, len(images_to_add), COCO_CAPTION_BATCH_SIZE):
             batch = images_to_add[batch_start : batch_start + COCO_CAPTION_BATCH_SIZE]
@@ -375,13 +374,14 @@ def load_into_dataset_from_coco_captions(
             captioned_sample_ids = _get_captioned_sample_ids(
                 sample_ids=set(path_to_sample_id.values()) - set(result.sample_ids.values())
             )
+            path_to_uncaptioned_sample_id = {
+                path: sample_id
+                for path, sample_id in path_to_sample_id.items()
+                if sample_id not in captioned_sample_ids
+            }
             _process_batch_captions(
                 collection_id=root_collection_id,
-                path_to_sample_id={
-                    path: sample_id
-                    for path, sample_id in path_to_sample_id.items()
-                    if sample_id not in captioned_sample_ids
-                },
+                path_to_sample_id=path_to_uncaptioned_sample_id,
                 path_to_captions=path_to_captions,
             )
             created_sample_ids.extend(result.sample_ids.values())

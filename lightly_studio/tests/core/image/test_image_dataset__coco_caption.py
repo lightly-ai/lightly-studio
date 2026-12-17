@@ -134,7 +134,7 @@ class TestDataset:
     ) -> None:
         annotations_path = tmp_path / "annotations.json"
         _get_captions_input(annotations_path=annotations_path)
-        images_path = _create_valid_samples(tmp_path)
+        images_path = _create_valid_samples(path=tmp_path)
         dataset = ImageDataset.create(name="test_dataset")
         mocker.patch.object(add_images, "COCO_CAPTION_BATCH_SIZE", 1)
         # The first batch gets no captions and the second batch stops the run.
