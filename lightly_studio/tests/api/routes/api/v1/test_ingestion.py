@@ -381,6 +381,22 @@ def test_v1_embed_annotations__not_an_annotation_collection(
     runner.submit.assert_not_called()
 
 
+def test_v1_embed_annotations__unknown_collection(
+    test_client: TestClient, mocker: MockerFixture
+) -> None:
+    collection_id = uuid.uuid4()
+    runner = mocker.MagicMock()
+    app.dependency_overrides[job_runner.get_job_runner] = lambda: runner
+
+    response = test_client.post(
+        f"/api/v1/collections/{collection_id}/samples:embedAnnotations", json={}
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": f"Collection with id {collection_id} not found."}
+    runner.submit.assert_not_called()
+
+
 def test_v1_embed_annotations__forbidden(test_client: TestClient) -> None:
     app.dependency_overrides[authorization.get_policy] = helpers.get_deny_all_policy
 
