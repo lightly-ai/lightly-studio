@@ -46,7 +46,12 @@
                 volume = nextVolume;
                 isMuted = nextVolume === 0;
             }}
-            onToggleMute={() => (isMuted = !isMuted)}
+            onToggleMute={() => {
+                // Same as the player: unmuting at volume 0 restores half volume.
+                const isSilent = isMuted || volume === 0;
+                if (volume === 0) volume = 0.5;
+                isMuted = !isSilent;
+            }}
             onToggleFullscreen={() => (isFullscreen = !isFullscreen)}
             onPlaybackRateChange={(rate) => (playbackRate = rate)}
         />
