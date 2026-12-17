@@ -199,6 +199,11 @@
                     (name) => (tagDraft = { collectionId, name })
                 }
                 direct={inputs.direct}
+                countField={{
+                    count: inputs.field.count,
+                    extending: inputs.extension.value !== undefined,
+                    isMaximum: inputs.isMaximum
+                }}
                 {result}
                 {viewParams}
                 preview={{

@@ -40,6 +40,7 @@ it('previews and saves the kept images together with the requested additional im
     await screen.findByText('2 images kept.');
     const count = screen.getByRole('spinbutton', { name: 'Additional images' });
     expect(count).toHaveValue(3);
+    expect(count).toHaveAccessibleDescription('3 available');
     await fireEvent.input(count, { target: { value: '4' } });
     expect(preview()).toBeDisabled();
     expect(count).toHaveAttribute('aria-invalid', 'true');
@@ -66,7 +67,7 @@ it('previews and saves the kept images together with the requested additional im
     expect(countSamplingPreselection.mock.lastCall![0].body.filter).toEqual(body.filter);
     previewSampling.mockResolvedValue({ data: ['keep-a', 'keep-b', 'new'] });
     await fireEvent.click(preview());
-    await screen.findByText('Save all 3 previewed images.');
+    await screen.findByText('3 images in total');
     expect(previewSampling.mock.lastCall![0].body).toEqual(body);
     for (const event of ['sampling_submitted', 'sampling_triggered', 'sampling_preview_created']) {
         expect(trackEvent).toHaveBeenCalledWith(
@@ -165,16 +166,16 @@ it.each([
             selection.resolve(result);
             await waitFor(() => expect(props.client.isMutating()).toBe(0));
             await tick();
-            expect(screen.queryByText('Save all 6 previewed images.')).toBeNull();
+            expect(screen.queryByText('6 images in total')).toBeNull();
             expect(setAllSelectedSampleIds).not.toHaveBeenCalled();
         }
         check.resolve({ data: { available: remaining, outside_filter: 0, retained: 2 } });
-        await screen.findByText(`Additional samples available: ${remaining}`);
+        await screen.findByText(`${remaining} available`);
         expect(signal.aborted).toBe(remaining < 4);
         if (!previewFirst) selection.resolve(result);
         await waitFor(() => expect(props.client.isMutating()).toBe(0));
         await waitFor(() =>
-            expect(Boolean(screen.queryByText('Save all 6 previewed images.'))).toBe(remaining >= 4)
+            expect(Boolean(screen.queryByText('6 images in total'))).toBe(remaining >= 4)
         );
         expect(previewSampling).toHaveBeenCalledTimes(1);
     }
@@ -189,7 +190,7 @@ it('can save a completed preview after a later availability check fails', async 
     const ids = ['kept-a', 'kept-b', 'new-a', 'new-b'];
     previewSampling.mockResolvedValueOnce({ data: ids });
     await fireEvent.click(preview());
-    await screen.findByText('Save all 4 previewed images.');
+    await screen.findByText('4 images in total');
     countSamplingPreselection.mockResolvedValueOnce({
         data: { available: 1, outside_filter: 1, retained: 2 }
     });
@@ -208,7 +209,7 @@ it('shows the retained tag size when the grid still has the previous total', asy
         data: { available: 6, outside_filter: 0, retained: 3 }
     });
     await extend();
-    await screen.findByText('Additional samples available: 6');
+    await screen.findByText('6 available');
     expect(screen.getByText('3 images kept.')).toBeVisible();
 });
 
@@ -250,7 +251,7 @@ it.each([
     });
     previewSampling.mockResolvedValue({ data: ['a', 'b'] });
     await fireEvent.click(preview());
-    await screen.findByText('Save all 2 previewed images.');
+    await screen.findByText('2 images in total');
     expect(previewSampling.mock.lastCall![0].body).toEqual(body);
 });
 
@@ -340,7 +341,7 @@ it('refreshes a stale retained count and recalculates the additions before retry
     await screen.findByText('3 images kept.');
     previewSampling.mockResolvedValueOnce({ data: ['a', 'b', 'c', 'd'] });
     await fireEvent.click(preview());
-    await screen.findByText('Save all 4 previewed images.');
+    await screen.findByText('4 images in total');
     expect(previewSampling.mock.lastCall![0].body).toMatchObject({
         expected_preselected_count: 3,
         n_samples_to_select: 1

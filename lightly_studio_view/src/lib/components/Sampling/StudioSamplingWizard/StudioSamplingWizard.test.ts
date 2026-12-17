@@ -57,6 +57,8 @@ it('selects the returned images in the grid and tracks the successful preview', 
     ).toBeVisible();
     const input = screen.getByRole('spinbutton', { name: 'Number of images' });
     expect(input).toHaveValue(4);
+    expect(input).toHaveAccessibleDescription('4 available');
+    expect(screen.queryByRole('status')).toBeNull();
     expect(preview().nextElementSibling).toBe(saveButton());
     expect(saveButton()).toBeDisabled();
     await fireEvent.input(input, { target: { value: '2' } });
@@ -91,11 +93,14 @@ it('selects the returned images in the grid and tracks the successful preview', 
         strategies: ['diversity'],
         sample_count: 2
     });
-    expect(screen.getByRole('status')).toHaveTextContent('2 images selected in the grid.');
-    selectedSampleIdsByCollection.set({ [collectionId]: new Set(['b']) });
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('1 image selected'));
+    expect(screen.getByRole('status')).toHaveTextContent('Preview ready');
+    selectedSampleIdsByCollection.set({ [collectionId]: new Set(['b', 'c']) });
+    const warning = 'Save will use the original 2 previewed images.';
+    await screen.findByText(warning);
+    selectedSampleIdsByCollection.set({ [collectionId]: new Set(['b', 'a']) });
+    await screen.findByText('Preview ready');
     selectedSampleIdsByCollection.set({});
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('0 images selected'));
+    await screen.findByText(warning);
     await fireEvent.click(screen.getByRole('button', { name: 'Close sampling wizard' }));
     expect(props.onClose).toHaveBeenCalledTimes(1);
 });
@@ -138,7 +143,7 @@ it('ignores a pending preview when the grid filters change', async () => {
     await rerender({ ...props, viewParams: filteredView });
     finish({ data: ['old-id'] });
     expect(preview()).toBeDisabled();
-    expect(screen.getByText('Waiting for the current view…')).toBeInTheDocument();
+    expect(screen.getByRole('spinbutton')).toHaveAccessibleDescription('Loading…');
     publishCount(filteredView, 3);
     await waitFor(() => expect(preview()).toBeEnabled());
     expect(screen.getByRole('spinbutton')).toHaveValue(3);
@@ -161,7 +166,7 @@ it('preserves a typed count and a valid in-flight preview on a grid count refres
     await fireEvent.click(preview());
     await screen.findByRole('button', { name: 'Previewing…' });
     publishCount(props.viewParams, 12);
-    await screen.findByText('12 images in the current view.');
+    await screen.findByText('12 available');
     expect(input).toHaveValue(4);
     finish({ data: ['a', 'b', 'c', 'd'] });
     await screen.findByRole('status');
@@ -174,9 +179,24 @@ it('preserves a typed count and a valid in-flight preview on a grid count refres
     expect(input).toHaveValue(4);
     await fireEvent.input(input, { target: { value: '' } });
     publishCount(props.viewParams, 18);
-    await screen.findByText('18 images in the current view.');
+    await screen.findByText('18 available');
     expect(input).toHaveValue(null);
     expect(preview()).toBeDisabled();
+});
+
+it('shows the original preview size when a wider view increases the default count', async () => {
+    const ids = ['a', 'b', 'c', 'd'];
+    previewSampling.mockResolvedValue({ data: ids });
+    publishCount({ ...props.viewParams, priority_sample_ids: ids }, ids.length);
+    const { rerender } = render(StudioSamplingWizard, props);
+    await fireEvent.click(preview());
+    await screen.findByText('Preview ready');
+    const viewParams = { ...props.viewParams, filters: { tag_ids: ['larger'] } };
+    readImages.mockResolvedValue({ data: { total_count: ids.length } });
+    publishCount({ ...viewParams, priority_sample_ids: ids }, 10);
+    await rerender({ ...props, viewParams });
+    await screen.findByText('4 images in preview');
+    expect(screen.getByRole('spinbutton')).toHaveValue(8);
 });
 
 it('saves the completed preview after the view and grid selection change', async () => {
@@ -194,7 +214,7 @@ it('saves the completed preview after the view and grid selection change', async
     readImages.mockResolvedValue({ data: { total_count: 1 } });
     await rerender({ ...props, viewParams: filtered });
     expect(
-        await screen.findByText('1 of 2 previewed images match the current view.')
+        await screen.findByText('1 of 2 previewed images visible. All will be saved.')
     ).toBeVisible();
     expect(readImages).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -245,7 +265,7 @@ it.each(['loaded', 'pending'] as const)(
         };
         await rerender({ ...props, viewParams });
         if (initialCount === 'loaded') {
-            await screen.findByText('0 of 2 previewed images match the current view.');
+            await screen.findByText('0 of 2 previewed images visible. All will be saved.');
         } else {
             await waitFor(() => expect(readImages).toHaveBeenCalledTimes(1));
         }
@@ -253,7 +273,9 @@ it.each(['loaded', 'pending'] as const)(
         await fireEvent.click(saveButton());
         await screen.findByText('Saved 2 images to Batch 1.');
         firstCount.resolve({ data: { total_count: 0 } });
-        await screen.findByText('2 of 2 previewed images match the current view.');
+        expect(screen.getByRole('status')).toHaveTextContent('Saved 2 images to Batch 1.');
+        await nameTag('Another batch');
+        await screen.findByText('Preview ready');
         expect([...tagged]).toEqual(['a', 'b']);
     }
 );
@@ -302,11 +324,11 @@ it('restricts the match count to the overlap with classifier membership', async 
         classifierSamples: { positiveSampleIds, negativeSampleIds: [] }
     });
     await rerender({ ...props, viewParams: membership(['outside']) });
-    await screen.findByText('0 of 2 previewed images match the current view.');
+    await screen.findByText('0 of 2 previewed images visible. All will be saved.');
     expect(readImages).not.toHaveBeenCalled();
     readImages.mockResolvedValue({ data: { total_count: 1 } });
     await rerender({ ...props, viewParams: membership(['outside', 'b']) });
-    await screen.findByText('1 of 2 previewed images match the current view.');
+    await screen.findByText('1 of 2 previewed images visible. All will be saved.');
     expect(readImages).toHaveBeenCalledWith(
         expect.objectContaining({
             body: expect.objectContaining({ sample_ids: ['b'] })
@@ -337,7 +359,6 @@ it('keeps the form available after tag creation fails', async () => {
         viewParams: { collection_id: 'other', mode: 'normal' }
     });
     expect(screen.getByLabelText('Result tag')).toHaveValue('');
-    expect(screen.queryByText('Save all 2 previewed images.')).not.toBeInTheDocument();
-    expect(screen.getByText('Save a new tag by sampling the current view.')).toBeVisible();
+    expect(screen.queryByRole('status')).toBeNull();
     expect(saveButton()).toBeDisabled();
 });

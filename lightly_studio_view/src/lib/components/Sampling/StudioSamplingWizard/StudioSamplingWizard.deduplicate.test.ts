@@ -48,14 +48,14 @@ it('uses the entire filtered view for a blank maximum and reports the number act
     ]);
     previewSampling.mockResolvedValue({ data: ['a', 'b'] });
     await fireEvent.click(preview());
-    await screen.findByText('Save all 2 previewed images.');
+    await screen.findByText('2 images remaining');
     expect(previewSampling.mock.lastCall![0].body).toEqual(request);
     expect(trackEvent).toHaveBeenCalledWith(
         'sampling_preview_created',
         expect.objectContaining({ goal: 'deduplicate', sample_count: 2 })
     );
     await edit(distance(), '0.0001');
-    expect(screen.queryByText('Save all 2 previewed images.')).toBeNull();
+    expect(screen.queryByText('2 images remaining')).toBeNull();
     await edit(maximum(), '3');
     await nameTag('Fine distance');
     await fireEvent.click(saveButton());
@@ -104,7 +104,7 @@ it('keeps the normal count independent from the maximum and discards a pending o
     expect(previewSampling.mock.lastCall![0].signal.aborted).toBe(true);
     pending.resolve({ data: ['obsolete'] });
     await waitFor(() => expect(props.client.isMutating()).toBe(0));
-    expect(screen.queryByText(/Save all .* previewed/)).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
     await choose('Select a diverse subset');
     expect(screen.getByRole('spinbutton', { name: 'Number of images' })).toHaveValue(2);
     await choose('Remove near-duplicates');
