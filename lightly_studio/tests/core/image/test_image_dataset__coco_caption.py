@@ -7,9 +7,11 @@ from pathlib import Path
 import fsspec
 import pytest
 from PIL import Image
+from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio import ImageDataset
+from lightly_studio.core.image import add_images
 from lightly_studio.type_definitions import PathLike
 from tests.helpers_resolvers import count_sample_embeddings
 
@@ -123,6 +125,38 @@ class TestDataset:
         samples = list(dataset)
         assert len(samples) == 1
         assert samples[0].file_name == "image1.jpg"
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_add_samples_from_coco_caption__adds_missing_captions_after_interrupted_run(
+        self,
+        mocker: MockerFixture,
+        tmp_path: Path,
+    ) -> None:
+        annotations_path = tmp_path / "annotations.json"
+        _get_captions_input(annotations_path=annotations_path)
+        images_path = _create_valid_samples(tmp_path)
+        dataset = ImageDataset.create(name="test_dataset")
+        mocker.patch.object(add_images, "COCO_CAPTION_BATCH_SIZE", 1)
+        # The first batch gets no captions and the second batch stops the run.
+        failing_captions = mocker.patch.object(
+            add_images, "_process_batch_captions", side_effect=[None, RuntimeError]
+        )
+        with pytest.raises(RuntimeError):
+            dataset.add_samples_from_coco_caption(
+                annotations_json=annotations_path, images_path=images_path, embed=False
+            )
+        mocker.stop(failing_captions)
+
+        for _ in range(2):
+            dataset.add_samples_from_coco_caption(
+                annotations_json=annotations_path, images_path=images_path, embed=False
+            )
+
+        captions_map = {s.file_name: sorted(s.captions) for s in dataset}
+        assert captions_map == {
+            "image1.jpg": ["Caption 1 of image 1", "Caption 2 of image 1"],
+            "image2.jpg": ["Caption 1 of image 2"],
+        }
 
     @pytest.mark.parametrize("limit", [0, -1])
     def test_add_samples_from_coco_caption__invalid_limit(

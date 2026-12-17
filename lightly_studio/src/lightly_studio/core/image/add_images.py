@@ -362,16 +362,26 @@ def load_into_dataset_from_coco_captions(
 
     report = FileOutcomeReport()
     created_sample_ids: list[UUID] = []
-    # A rerun skips the images that exist, so an interrupted run must not leave many images
-    # without captions. Write the captions of each batch before the next batch.
+    # Write the captions of each batch before the next batch. A rerun adds the captions of
+    # existing images that have none, so an interrupted run loses no captions.
     with tqdm(total=len(images_to_add), desc="Processing images", unit=" images") as progress:
         for batch_start in range(0, len(images_to_add), COCO_CAPTION_BATCH_SIZE):
             batch = images_to_add[batch_start : batch_start + COCO_CAPTION_BATCH_SIZE]
             result = ingestion.add_images(collection_id=root_collection_id, images=batch)
             _record_outcomes(report=report, images=batch, outcomes=result.outcomes)
+            path_to_sample_id = _get_sample_ids_of_input(
+                root_collection_id=root_collection_id, images=batch, result=result
+            )
+            captioned_sample_ids = _get_captioned_sample_ids(
+                sample_ids=set(path_to_sample_id.values()) - set(result.sample_ids.values())
+            )
             _process_batch_captions(
                 collection_id=root_collection_id,
-                created_path_to_id=result.sample_ids,
+                path_to_sample_id={
+                    path: sample_id
+                    for path, sample_id in path_to_sample_id.items()
+                    if sample_id not in captioned_sample_ids
+                },
                 path_to_captions=path_to_captions,
             )
             created_sample_ids.extend(result.sample_ids.values())
@@ -511,6 +521,14 @@ def _get_annotated_sample_ids(
     return {annotation.parent_sample_id for annotation in annotations}
 
 
+def _get_captioned_sample_ids(sample_ids: set[UUID]) -> set[UUID]:
+    """Return the samples that have at least one caption."""
+    if not sample_ids:
+        return set()
+    captions = active_transport.get_transport().captions.get(parent_sample_ids=list(sample_ids))
+    return {caption.parent_sample_id for caption in captions}
+
+
 def _probe_images(
     paths: list[str],
 ) -> Iterable[tuple[str, tuple[int, int] | FileOutcome]]:
@@ -644,16 +662,16 @@ def _create_batch_samples(
 
 def _process_batch_captions(
     collection_id: UUID,
-    created_path_to_id: Mapping[str, UUID],
+    path_to_sample_id: Mapping[str, UUID],
     path_to_captions: Mapping[str, list[str]],
 ) -> None:
     """Process captions for a batch of samples."""
-    if len(created_path_to_id) == 0:
+    if len(path_to_sample_id) == 0:
         return
 
     captions_to_create: list[CaptionCreate] = []
 
-    for sample_path, sample_id in created_path_to_id.items():
+    for sample_path, sample_id in path_to_sample_id.items():
         captions = path_to_captions[sample_path]
         if not captions:
             continue
