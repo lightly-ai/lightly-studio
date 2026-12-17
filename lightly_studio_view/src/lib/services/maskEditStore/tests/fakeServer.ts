@@ -30,7 +30,7 @@ interface OpenCall {
     reject: (error: unknown) => void;
 }
 
-/** What `respondOldest` and `failOldest` did. */
+/** What `respondOldest`, `failOldest` and `failOldestAfterCommit` did. */
 export interface CallResult {
     storeIndex: number;
     isFailed: boolean;
@@ -103,6 +103,11 @@ export function createFakeServer(width: number, initial: Map<string, StoredAnnot
         return open;
     }
 
+    function rejectCall({ call, reject }: OpenCall): CallResult {
+        reject(new Error('server error'));
+        return { storeIndex: call.storeIndex, isFailed: true };
+    }
+
     function apiFor({ storeIndex, isDrained }: ServerClient): MaskEditApi {
         const send = <T>(call: Omit<ServerCall, 'storeIndex' | 'isAfterDrain'>) =>
             record<T>({ ...call, storeIndex, isAfterDrain: isDrained() });
@@ -146,18 +151,19 @@ export function createFakeServer(width: number, initial: Map<string, StoredAnnot
                 return { storeIndex: call.storeIndex, isFailed: true };
             }
         },
-        /** Fails the oldest open call, after it committed when `commits` is true. */
-        failOldest(commits: boolean): CallResult {
-            const { call, reject } = oldestOpenCall();
-            if (commits) {
-                try {
-                    commit(call);
-                } catch (error) {
-                    if (!(error instanceof MissingAnnotationError)) throw error;
-                }
+        /** Fails the oldest open call before it commits. */
+        failOldest(): CallResult {
+            return rejectCall(oldestOpenCall());
+        },
+        /** Commits the oldest open call, then fails it: the browser never sees the commit. */
+        failOldestAfterCommit(): CallResult {
+            const open = oldestOpenCall();
+            try {
+                commit(open.call);
+            } catch (error) {
+                if (!(error instanceof MissingAnnotationError)) throw error;
             }
-            reject(new Error('server error'));
-            return { storeIndex: call.storeIndex, isFailed: true };
+            return rejectCall(open);
         }
     };
 }
@@ -200,13 +206,13 @@ export function createLoadingCache(server: FakeServer) {
         startExternalLoad(): void {
             if (inFlight === null) startLoad();
         },
-        /**
-         * Lands the load in flight. The server read its data at some time while it was in
-         * flight: when it started (an older list) or now.
-         */
-        completeLoad(readsAtEnd: boolean): void {
-            if (inFlight === null) return;
-            emit(readsAtEnd ? server.annotations() : inFlight);
+        /** Lands the load in flight with the data from when it started: an older list. */
+        completeLoadWithStartData(): void {
+            if (inFlight !== null) emit(inFlight);
+        },
+        /** Lands the load in flight with the server's data now. */
+        completeLoadWithNewestData(): void {
+            if (inFlight !== null) emit(server.annotations());
         },
         failLoad(): void {
             inFlight = null;
