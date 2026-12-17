@@ -134,6 +134,7 @@ export {
     useImageAnnotationCountsQueryKey
 } from '$lib/hooks/useImageAnnotationCounts/useImageAnnotationCounts';
 export { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
+export { useNamedFilters } from '$lib/hooks/useNamedFilters/useNamedFilters';
 export { buildVideoFilter, useVideoFilters } from '$lib/hooks/useVideoFilters/useVideoFilters';
 export { useVideoAnnotationCounts } from '$lib/hooks/useVideoAnnotationsCount/useVideoAnnotationsCount';
 export { useMcapSequenceAnnotationCounts } from '$lib/hooks/useMcapSequenceAnnotationCounts/useMcapSequenceAnnotationCounts';
