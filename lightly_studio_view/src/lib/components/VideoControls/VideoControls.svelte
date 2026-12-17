@@ -7,8 +7,6 @@
     import type { Snippet } from 'svelte';
     import Play from '@lucide/svelte/icons/play';
     import Pause from '@lucide/svelte/icons/pause';
-    import Volume2 from '@lucide/svelte/icons/volume-2';
-    import VolumeX from '@lucide/svelte/icons/volume-x';
     import Maximize from '@lucide/svelte/icons/maximize';
     import Minimize from '@lucide/svelte/icons/minimize';
     import { cn } from '$lib/utils/shadcn.js';
@@ -16,11 +14,14 @@
     import { timeFromClientX, toTrackPercent, type BufferedRange } from './VideoControls.helpers';
     import { PlaybackRateSelect } from './PlaybackRateSelect';
     import { BufferedRanges } from './BufferedRanges';
+    import { VolumeControl } from './VolumeControl';
 
     interface VideoControlsProps {
         currentTimeS: number;
         durationS: number;
         isPlaying: boolean;
+        /** Volume from 0 to 1. */
+        volume: number;
         isMuted: boolean;
         isFullscreen: boolean;
         playbackRate: number;
@@ -28,6 +29,7 @@
         bufferedRanges?: BufferedRange[];
         onPlayPause: () => void;
         onSeek: (timeS: number) => void;
+        onVolumeChange: (volume: number) => void;
         onToggleMute: () => void;
         onToggleFullscreen: () => void;
         onPlaybackRateChange: (rate: number) => void;
@@ -44,12 +46,14 @@
         currentTimeS,
         durationS,
         isPlaying,
+        volume,
         isMuted,
         isFullscreen,
         playbackRate,
         bufferedRanges = [],
         onPlayPause,
         onSeek,
+        onVolumeChange,
         onToggleMute,
         onToggleFullscreen,
         onPlaybackRateChange,
@@ -160,18 +164,7 @@
 
         <PlaybackRateSelect {playbackRate} {onPlaybackRateChange} />
 
-        <button
-            type="button"
-            class={buttonClass}
-            aria-label={isMuted ? 'Unmute' : 'Mute'}
-            onclick={onToggleMute}
-        >
-            {#if isMuted}
-                <VolumeX class="size-4" />
-            {:else}
-                <Volume2 class="size-4" />
-            {/if}
-        </button>
+        <VolumeControl {volume} {isMuted} {onVolumeChange} {onToggleMute} {buttonClass} />
 
         <button
             type="button"
