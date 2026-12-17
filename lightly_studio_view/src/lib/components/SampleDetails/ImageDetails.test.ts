@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SlotRegistry } from '$lib/extensions';
 import type { Collection } from '$lib/services/types';
 import { registry } from '$lib/extensions/registry';
+import FakeHeaderActionsItem from '$lib/extensions/ExtensionSlot/FakeHeaderActionsItem.test.svelte';
 import FakeSlotItem from '$lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
 import FakeSlotWrapper, {
     resetFakeSlotWrapper,
@@ -55,6 +56,7 @@ describe('ImageDetails extension slots', () => {
         delete registry['sample.details.navigation'];
         delete registry['sample.details.side-panel'];
         delete registry['sample.details.notice'];
+        delete registry['sample.details.header-actions'];
         resetFakeSlotWrapper();
         gotoMock.mockReset();
     });
@@ -100,6 +102,18 @@ describe('ImageDetails extension slots', () => {
         const secondNotice = screen.getByTestId('fake-slot-item');
         expect(secondNotice).toHaveTextContent('sample-2');
         expect(secondNotice).not.toBe(firstNotice);
+    });
+
+    it('renders the components registered in the header actions slot with the sample href', () => {
+        registry['sample.details.header-actions'] = [FakeHeaderActionsItem];
+        render(ImageDetails, { props: defaultProps });
+
+        const item = screen.getByTestId('fake-header-actions-item');
+        expect(item).toHaveTextContent('sample-1');
+        expect(item).toHaveAttribute(
+            'data-href',
+            '/datasets/dataset-1/images/collection-1/images/x'
+        );
     });
 
     it('sends previous and next to the hrefs of a registered navigation component', async () => {
