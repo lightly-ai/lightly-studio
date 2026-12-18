@@ -253,6 +253,22 @@ describe('useCommitMaskStroke', () => {
         expect(get(store.edits).size).toBe(0);
     });
 
+    it('opens no class picker when the tool unmounts while the class list loads', async () => {
+        const labelsLoad = deferred<{ data: LabelList | undefined }>();
+        const requestLabel = vi.fn(async () => ({ label: 'cat' }));
+        const { api, commitStroke } = setup({ requestLabel });
+        mocks.labels.data = undefined;
+        mocks.labels.refetch = () => labelsLoad.promise;
+        const committing = commitStroke.commit(brushStroke('0110'), commitStroke.begin(), null);
+
+        unmount();
+        labelsLoad.resolve({ data: [{ annotation_label_name: 'cat' }] });
+
+        expect(await committing).toBeNull();
+        expect(requestLabel).not.toHaveBeenCalled();
+        expect(api.calls).toHaveLength(0);
+    });
+
     it('hands a stroke to the store of pointer down, also after the sample changed', async () => {
         const { store, commitStroke } = setup();
         useGlobalStorage().lastAnnotationLabel.set({ [COLLECTION_ID]: 'cat' });
