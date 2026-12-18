@@ -11,7 +11,7 @@ const BUSY_CURSOR_DELAY_MS = 150;
  * cancelled. Call it during component init.
  */
 export function useWaitForMaskEdits(getStore: () => MaskEditStore | undefined): void {
-    let clearBusyCursor: (() => void) | undefined;
+    const pendingCleanups = new Set<() => void>();
 
     function showBusyCursorAfterDelay(): () => void {
         const timer = setTimeout(() => {
@@ -24,12 +24,13 @@ export function useWaitForMaskEdits(getStore: () => MaskEditStore | undefined): 
     }
 
     async function waitFor(store: MaskEditStore): Promise<void> {
-        clearBusyCursor = showBusyCursorAfterDelay();
+        const clearBusyCursor = showBusyCursorAfterDelay();
+        pendingCleanups.add(clearBusyCursor);
         try {
             await store.whenIdle();
         } finally {
             clearBusyCursor();
-            clearBusyCursor = undefined;
+            pendingCleanups.delete(clearBusyCursor);
         }
     }
 
@@ -38,5 +39,5 @@ export function useWaitForMaskEdits(getStore: () => MaskEditStore | undefined): 
         if (store === undefined || !get(store.isBusy)) return;
         return waitFor(store);
     });
-    onDestroy(() => clearBusyCursor?.());
+    onDestroy(() => pendingCleanups.forEach((clear) => clear()));
 }

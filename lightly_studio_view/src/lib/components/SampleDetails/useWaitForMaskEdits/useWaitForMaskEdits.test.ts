@@ -128,6 +128,22 @@ describe('useWaitForMaskEdits', () => {
         expect(document.body.style.cursor).toBe('');
     });
 
+    it('clears the busy cursor of every navigation that waited during one save', async () => {
+        vi.useFakeTimers();
+        const { store, brush, api, navigate } = setup();
+        store.stroke(brush('a', '0011'));
+        void navigate();
+        await vi.advanceTimersByTimeAsync(100);
+        void navigate();
+
+        api.calls[0].resolve();
+        await vi.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(document.body.style.cursor).toBe('');
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
     it('removes the busy cursor when the panel unmounts during the wait', async () => {
         vi.useFakeTimers();
         const { store, brush, navigate } = setup();
