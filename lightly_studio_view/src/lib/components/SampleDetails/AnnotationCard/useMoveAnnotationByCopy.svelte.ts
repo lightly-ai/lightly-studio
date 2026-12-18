@@ -90,7 +90,8 @@ export const useMoveAnnotationByCopy = (getCollectionId: () => string) => {
             annotation,
             copyInput
         });
-        // The delete rejects too when the copy fails, so its outcome is read before the copy's.
+        // The delete rejects too when the copy fails. Its handler is attached before the copy is
+        // awaited, so that rejection is never unhandled.
         const originalDeletion = originalDeleted.then(
             () => true,
             () => false

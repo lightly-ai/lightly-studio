@@ -13,7 +13,9 @@ export function sendCardRequests<T extends unknown[]>(
     if (store) return store.queueRequests(requests);
     const cardRequests: CardRequest<unknown>[] = requests;
     let previous: Promise<unknown> = Promise.resolve();
-    return cardRequests.map(({ send }) => (previous = previous.then(send))) as CardResults<T>;
+    return cardRequests.map(
+        ({ send }) => (previous = previous.then(() => send()))
+    ) as CardResults<T>;
 }
 
 /** Sends the one request of a card action, or of its undo or redo, as `sendCardRequests` does. */
