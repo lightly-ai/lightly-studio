@@ -170,7 +170,7 @@ def embed_images(job_input: JobInput, _report_progress: ProgressCallback) -> Jso
 
 
 def embed_videos(job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
-    """Compute embeddings for videos and for the videos of the collection without one.
+    """Compute embeddings for videos and for the videos without one of the default model.
 
     Return None.
     """

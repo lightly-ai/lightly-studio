@@ -266,7 +266,7 @@ class TestDataset:
         create_video_file(output_path=tmp_path / "a.mp4", width=16, height=16, num_frames=2)
         create_video_file(output_path=tmp_path / "b.mp4", width=16, height=16, num_frames=2)
         dataset = VideoDataset.create(name="test_dataset")
-        # A run with embed=False leaves the videos as an import interrupted before embedding
+        # A run with embed=False leaves the videos as an ingestion interrupted before embedding
         dataset.add_videos_from_path(path=tmp_path, embed=False, embed_frames=False)
 
         dataset.add_videos_from_path(path=tmp_path, embed=True, embed_frames=False)
@@ -882,7 +882,7 @@ class TestDataset:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(json.dumps(annotations))
         dataset = VideoDataset.create(name="test_dataset")
-        # A run with embed=False leaves the video as an import interrupted before embedding
+        # A run with embed=False leaves the video as an ingestion interrupted before embedding
         for embed in [False, True, True]:
             dataset.add_videos_from_youtube_vis(
                 annotations_json=annotations_path,

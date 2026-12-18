@@ -34,8 +34,13 @@ def get_unembedded_sample_ids(
         .order_by(col(VideoTable.file_path_abs))
     )
     if embedding_model_id is not None:
-        embedded_ids_subquery = select(col(SampleEmbeddingTable.sample_id)).where(
-            col(SampleEmbeddingTable.embedding_model_id) == embedding_model_id
+        has_embedding = (
+            select(col(SampleEmbeddingTable.sample_id))
+            .where(
+                col(SampleEmbeddingTable.sample_id) == col(VideoTable.sample_id),
+                col(SampleEmbeddingTable.embedding_model_id) == embedding_model_id,
+            )
+            .exists()
         )
-        query = query.where(col(VideoTable.sample_id).notin_(embedded_ids_subquery))
+        query = query.where(~has_embedding)
     return list(session.exec(query).all())
