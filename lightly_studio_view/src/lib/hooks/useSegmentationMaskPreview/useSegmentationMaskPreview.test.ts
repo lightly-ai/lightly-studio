@@ -123,6 +123,7 @@ describe('useSegmentationMaskPreview', () => {
                 return previewContext as unknown as CanvasRenderingContext2D;
             }
 
+            // Depends on creation order: the hook creates the source canvas before the stroke canvas.
             // The source canvas is created first. Later canvases, like the stroke canvas, get a spare context.
             if (!maskContexts.has(this)) {
                 maskContexts.set(this, maskContexts.size === 0 ? sourceContext : strokeContext);
