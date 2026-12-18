@@ -11,7 +11,11 @@ from fastapi.params import Body
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
-from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies import annotation_listener, authorization
+from lightly_studio.api.dependencies.annotation_listener import (
+    AnnotationListener,
+    AnnotationListenerDep,
+)
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.database.db_manager import SessionDep
@@ -63,6 +67,7 @@ def bulk_relabel_annotations(
     ],
     session: SessionDep,
     body: Annotated[BulkRelabelAnnotationsInput, Body()],
+    listener: AnnotationListenerDep,
 ) -> BulkRelabelAnnotationsResult:
     """Assign an annotation class to the given annotations.
 
@@ -73,6 +78,7 @@ def bulk_relabel_annotations(
         collection_id=collection_id,
         annotation_ids=body.annotation_ids,
         label_name=body.label_name,
+        listener=listener,
     )
 
 
@@ -89,6 +95,7 @@ def bulk_relabel_annotations_by_filter(
     ],
     session: SessionDep,
     body: Annotated[BulkRelabelAnnotationsByFilterInput, Body()],
+    listener: AnnotationListenerDep,
 ) -> BulkRelabelAnnotationsResult:
     """Assign an annotation class to the annotations of an annotation source that match a filter."""
     annotation_ids_query = grid_filter_sample_ids.build_sample_ids_query(
@@ -101,13 +108,21 @@ def bulk_relabel_annotations_by_filter(
         collection_id=collection.collection_id,
         annotation_ids=session.exec(annotation_ids_query).all(),
         label_name=body.label_name,
+        listener=listener,
     )
 
 
 def _relabel_annotations(
-    session: Session, collection_id: UUID, annotation_ids: Sequence[UUID], label_name: str
+    session: Session,
+    collection_id: UUID,
+    annotation_ids: Sequence[UUID],
+    label_name: str,
+    listener: AnnotationListener,
 ) -> BulkRelabelAnnotationsResult:
-    """Relabel annotations and return their annotation classes from before the change."""
+    """Relabel annotations and return their annotation classes from before the change.
+
+    Tells `listener` about the samples of the relabeled annotations.
+    """
     annotations = annotation_resolver.get_by_ids(session=session, annotation_ids=annotation_ids)
     previous_labels = [
         PreviousAnnotationLabel(
@@ -116,6 +131,7 @@ def _relabel_annotations(
         )
         for annotation in annotations
     ]
+    parent_sample_ids = {annotation.parent_sample_id for annotation in annotations}
     annotations_service.update_annotations(
         session=session,
         annotation_updates=[
@@ -127,4 +143,5 @@ def _relabel_annotations(
             for previous_label in previous_labels
         ],
     )
+    annotation_listener.notify(listener=listener, session=session, sample_ids=parent_sample_ids)
     return BulkRelabelAnnotationsResult(previous_labels=previous_labels)

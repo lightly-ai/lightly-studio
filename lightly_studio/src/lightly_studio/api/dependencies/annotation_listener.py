@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from typing import Annotated, Protocol
 from uuid import UUID
 
@@ -35,3 +35,14 @@ def get_annotation_listener() -> AnnotationListener:
 
 
 AnnotationListenerDep = Annotated[AnnotationListener, Depends(get_annotation_listener)]
+
+
+def notify(listener: AnnotationListener, session: Session, sample_ids: Iterable[UUID]) -> None:
+    """Tell `listener` about a write to the annotations of `sample_ids`.
+
+    A route calls it after its write succeeds. It does not call `listener` if `sample_ids` is
+    empty.
+    """
+    unique_sample_ids = set(sample_ids)
+    if unique_sample_ids:
+        listener.annotations_changed(session=session, sample_ids=unique_sample_ids)

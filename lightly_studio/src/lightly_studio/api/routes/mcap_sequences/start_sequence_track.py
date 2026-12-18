@@ -8,11 +8,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel
 
-from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies import annotation_listener, authorization
+from lightly_studio.api.dependencies.annotation_listener import AnnotationListenerDep
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.annotation.object_track import ObjectTrackView
+from lightly_studio.resolvers import annotation_resolver
 from lightly_studio.services import recording_service
 
 start_sequence_track_router = APIRouter()
@@ -34,6 +36,7 @@ def start_sequence_track(
     dataset_id: Annotated[UUID, Path(title="Dataset ID")],
     sequence_id: Annotated[UUID, Path(title="Sequence ID")],
     body: StartSequenceTrackInput,
+    listener: AnnotationListenerDep,
 ) -> ObjectTrackView:
     """Create an object track from an untracked cuboid of the sequence.
 
@@ -48,4 +51,11 @@ def start_sequence_track(
     )
     if track is None:
         raise NotFoundError(f"MCAP sequence {sequence_id} not found in dataset {dataset_id}.")
+    annotation_listener.notify(
+        listener=listener,
+        session=session,
+        sample_ids=annotation_resolver.get_parent_sample_ids(
+            session=session, annotation_ids=[body.annotation_id]
+        ),
+    )
     return ObjectTrackView.model_validate(track)

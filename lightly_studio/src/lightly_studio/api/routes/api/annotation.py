@@ -10,7 +10,8 @@ from fastapi.params import Query
 from pydantic import BaseModel, Field
 from sqlmodel import col
 
-from lightly_studio.api.dependencies import authorization
+from lightly_studio.api.dependencies import annotation_listener, authorization
+from lightly_studio.api.dependencies.annotation_listener import AnnotationListenerDep
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api import annotations as annotations_module
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
@@ -320,9 +321,14 @@ def update_annotations(
         Path(title="collection Id"),
     ],
     annotation_update_inputs: Annotated[list[AnnotationUpdateInput], Body()],
+    listener: AnnotationListenerDep,
 ) -> list[AnnotationBaseTable]:
     """Update multiple annotations in the database."""
-    return annotations_service.update_annotations(
+    parent_sample_ids = annotation_resolver.get_parent_sample_ids(
+        session=session,
+        annotation_ids=[update_input.annotation_id for update_input in annotation_update_inputs],
+    )
+    updated_annotations = annotations_service.update_annotations(
         session=session,
         annotation_updates=[
             AnnotationUpdate(
@@ -343,6 +349,8 @@ def update_annotations(
             for annotation_update_input in annotation_update_inputs
         ],
     )
+    annotation_listener.notify(listener=listener, session=session, sample_ids=parent_sample_ids)
+    return updated_annotations
 
 
 @annotations_router.get("/annotations/{annotation_id}", response_model=AnnotationView)
@@ -381,16 +389,21 @@ def delete_annotation(
     annotation_id: Annotated[
         UUID, Path(title="Annotation ID", description="ID of the annotation to delete")
     ],
+    listener: AnnotationListenerDep,
 ) -> dict[str, str]:
     """Delete an annotation from the database."""
+    parent_sample_ids = annotation_resolver.get_parent_sample_ids(
+        session=session, annotation_ids=[annotation_id]
+    )
     try:
         annotations_service.delete_annotation(session=session, annotation_id=annotation_id)
-        return {"status": "deleted"}
     except ValueError as e:
         raise HTTPException(
             status_code=HTTP_STATUS_NOT_FOUND,
             detail="Annotation not found",
         ) from e
+    annotation_listener.notify(listener=listener, session=session, sample_ids=parent_sample_ids)
+    return {"status": "deleted"}
 
 
 @annotations_router.get("/annotations/payload/{sample_id}")
