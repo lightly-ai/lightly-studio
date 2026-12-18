@@ -170,7 +170,10 @@ def embed_images(job_input: JobInput, _report_progress: ProgressCallback) -> Jso
 
 
 def embed_videos(job_input: JobInput, _report_progress: ProgressCallback) -> JsonValue:
-    """Compute embeddings for videos. Return None."""
+    """Compute embeddings for videos and for the videos of the collection without one.
+
+    Return None.
+    """
     body = EmbedSamplesBody.model_validate(job_input)
     with db_manager.session() as session:
         LocalIngestionTransport(session=session).embed_videos(

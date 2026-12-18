@@ -147,7 +147,8 @@ def v1_embed_videos(
 ) -> JobStartedView:
     """Start a job that computes embeddings for videos. The job result is None.
 
-    A sample of a different collection gives status 400.
+    The videos of the collection without an embedding of the default model get one too. A sample
+    of a different collection gives status 400.
     """
     collections.validate_samples_in_collection(
         session=session, collection_id=collection_id, sample_ids=body.sample_ids

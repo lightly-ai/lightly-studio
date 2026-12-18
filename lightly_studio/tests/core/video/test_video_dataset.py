@@ -258,6 +258,28 @@ class TestDataset:
         )
 
     @pytest.mark.usefixtures("both_transports")
+    def test_dataset_add_videos_from_path__rerun_embeds_videos_without_embedding(
+        self,
+        db_session: Session,
+        tmp_path: Path,
+    ) -> None:
+        create_video_file(output_path=tmp_path / "a.mp4", width=16, height=16, num_frames=2)
+        create_video_file(output_path=tmp_path / "b.mp4", width=16, height=16, num_frames=2)
+        dataset = VideoDataset.create(name="test_dataset")
+        # A run with embed=False leaves the videos as an import interrupted before embedding
+        dataset.add_videos_from_path(path=tmp_path, embed=False, embed_frames=False)
+
+        dataset.add_videos_from_path(path=tmp_path, embed=True, embed_frames=False)
+        dataset.add_videos_from_path(path=tmp_path, embed=True, embed_frames=False)
+
+        videos = video_resolver.get_all_by_collection_id(
+            session=db_session, collection_id=dataset.collection_id
+        ).samples
+        assert len(videos) == 2
+        for video in videos:
+            assert count_sample_embeddings(session=db_session, sample_id=video.sample_id) == 1
+
+    @pytest.mark.usefixtures("both_transports")
     def test_dataset_add_videos_from_path__frames_added_later_use_the_video_space(
         self,
         db_session: Session,
@@ -809,6 +831,45 @@ class TestDataset:
         )
 
         # Verify embeddings were created
+        [video] = video_resolver.get_all_by_collection_id(
+            session=db_session, collection_id=dataset.collection_id
+        ).samples
+        assert count_sample_embeddings(session=db_session, sample_id=video.sample_id) == 1
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_add_videos_from_youtube_vis__rerun_embeds_videos_without_embedding(
+        self,
+        db_session: Session,
+        tmp_path: Path,
+    ) -> None:
+        create_video_file(
+            output_path=tmp_path / "video_001.mp4", width=16, height=16, num_frames=2, fps=1
+        )
+        annotations = {
+            "categories": [{"id": 1, "name": "cat"}],
+            "videos": [
+                {
+                    "id": 1,
+                    "file_names": ["video_001/00000.jpg", "video_001/00001.jpg"],
+                    "width": 16,
+                    "height": 16,
+                    "length": 2,
+                }
+            ],
+            "annotations": [],
+        }
+        annotations_path = tmp_path / "annotations.json"
+        annotations_path.write_text(json.dumps(annotations))
+        dataset = VideoDataset.create(name="test_dataset")
+        # A run with embed=False leaves the video as an import interrupted before embedding
+        for embed in [False, True, True]:
+            dataset.add_videos_from_youtube_vis(
+                annotations_json=annotations_path,
+                videos_path=tmp_path,
+                embed=embed,
+                embed_frames=False,
+            )
+
         [video] = video_resolver.get_all_by_collection_id(
             session=db_session, collection_id=dataset.collection_id
         ).samples
