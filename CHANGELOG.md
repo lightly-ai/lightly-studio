@@ -84,6 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Database errors from the server no longer show the SQL statement. The server log still has it.
 - The server log and the error reports no longer show the body and the input values of a request that is not valid, for example an API key. The error response also does not repeat the input values.
+- BREAKING: Loading a classifier file can no longer run code on the server. Classifiers are now saved as `.json` files, and `.pkl` files from older versions do not load. Train the classifier again and save it.
 
 ## \[1.6.0\] - 2026-12-09
 

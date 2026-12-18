@@ -7,6 +7,7 @@ import { useGlobalStorage } from '../useGlobalStorage';
 import { useClassifierState } from './useClassifierState';
 import * as utils from '$lib/utils';
 import * as sdk from '$lib/api/lightly_studio_local';
+import { ApiError } from '$lib/api/ApiError';
 
 type ApiResult<T extends (...args: never[]) => Promise<unknown>> = Awaited<ReturnType<T>>;
 
@@ -120,7 +121,7 @@ describe('useClassifiers Hook', () => {
                     headers: {
                         get: (name: string) => {
                             if (name === 'content-disposition') {
-                                return 'attachment; filename="test_classifier.pkl"';
+                                return 'attachment; filename="test_classifier.json"';
                             }
                             return null;
                         }
@@ -144,7 +145,7 @@ describe('useClassifiers Hook', () => {
             });
 
             // Verify download triggered
-            expect(downloadSpy).toHaveBeenCalledWith('test_classifier.pkl', mockBlob);
+            expect(downloadSpy).toHaveBeenCalledWith('test_classifier.json', mockBlob);
             expect(get(error)).toBeNull();
         });
 
@@ -161,13 +162,13 @@ describe('useClassifiers Hook', () => {
 
         it('should load classifier successfully', async () => {
             // Mock file and event
-            const mockFile = new File(['test data'], 'test_classifier.pkl', {
+            const mockFile = new File(['test data'], 'test_classifier.json', {
                 type: 'application/octet-stream'
             });
             const mockEvent = {
                 target: {
                     files: [mockFile],
-                    value: 'test_classifier.pkl'
+                    value: 'test_classifier.json'
                 }
             } as unknown as Event;
 
@@ -187,7 +188,8 @@ describe('useClassifiers Hook', () => {
             // Verify loadClassifierFromBuffer call
             expect(loadFromBufferSpy).toHaveBeenCalledWith({
                 query: { collection_id: 'test-collection-id' },
-                body: { file: mockFile }
+                body: { file: mockFile },
+                throwOnError: true
             });
 
             // Verify classifiers were reloaded
@@ -202,13 +204,13 @@ describe('useClassifiers Hook', () => {
 
         it('should handle load classifier error', async () => {
             // Mock file and event
-            const mockFile = new File(['test data'], 'test_classifier.pkl', {
+            const mockFile = new File(['test data'], 'test_classifier.json', {
                 type: 'application/octet-stream'
             });
             const mockEvent = {
                 target: {
                     files: [mockFile],
-                    value: 'test_classifier.pkl'
+                    value: 'test_classifier.json'
                 }
             } as unknown as Event;
 
@@ -224,6 +226,29 @@ describe('useClassifiers Hook', () => {
             }
 
             expect(get(error)).toEqual(testError);
+        });
+        it('should set the error when the server rejects the file', async () => {
+            const mockFile = new File(['test data'], 'test_classifier.json', {
+                type: 'application/json'
+            });
+            const mockEvent = {
+                target: { files: [mockFile], value: 'test_classifier.json' }
+            } as unknown as Event;
+            const serverError = ApiError.fromResponseBody(
+                { error: 'The classifier file has the old format of LightlyStudio.' },
+                400
+            );
+            // The client rejects on an HTTP error only with `throwOnError`.
+            vi.spyOn(sdk, 'loadClassifierFromBuffer').mockImplementationOnce(async (options) => {
+                if (options.throwOnError) throw serverError;
+                return { error: serverError } as unknown as ApiResult<
+                    typeof sdk.loadClassifierFromBuffer
+                >;
+            });
+            const { loadClassifier, error } = useClassifiers();
+
+            await expect(loadClassifier(mockEvent, 'test-collection-id')).rejects.toBe(serverError);
+            expect(get(error)).toBe(serverError);
         });
     });
     describe('Classifier Creation and Preparation', () => {
