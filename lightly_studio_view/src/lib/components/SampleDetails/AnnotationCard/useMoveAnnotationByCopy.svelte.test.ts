@@ -1,7 +1,9 @@
+import { writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
 import { annotationIds } from '$lib/services/annotationIdMap';
+import type { CardRequest, MaskEditStore } from '$lib/services/maskEditStore';
 import { useMoveAnnotationByCopy } from './useMoveAnnotationByCopy.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -12,7 +14,8 @@ const mocks = vi.hoisted(() => ({
         | { annotation_label_name: string; annotation_label_id: string }[]
         | undefined,
     sources: undefined as { collection_id: string; name: string }[] | undefined,
-    undoActions: [] as ReversibleAction[]
+    undoActions: [] as ReversibleAction[],
+    maskEditStore: undefined as unknown
 }));
 vi.mock('$lib/hooks', () => ({
     useAnnotationLabels: () => ({
@@ -31,6 +34,9 @@ vi.mock('$lib/hooks', () => ({
         addReversibleAction: (action: ReversibleAction) => mocks.undoActions.push(action)
     })
 }));
+vi.mock('$lib/contexts/maskEditStore', () => ({
+    useMaskEditStore: () => mocks.maskEditStore
+}));
 vi.mock('svelte-sonner', () => ({ toast: { error: mocks.error } }));
 
 const bounds = { x: 1, y: 2, width: 3, height: 4 };
@@ -45,6 +51,20 @@ const box: AnnotationView = {
     created_at: new Date()
 };
 
+/** A store that sends the queued requests one after the other, and records the requests of each
+ *  call. */
+const provideStore = () => {
+    const queueRequests = vi.fn((requests: CardRequest<unknown>[]) => {
+        let previous: Promise<unknown> = Promise.resolve();
+        return requests.map(({ send }) => (previous = previous.then(send)));
+    });
+    mocks.maskEditStore = writable({ queueRequests } as unknown as MaskEditStore);
+    return { queueRequests };
+};
+
+const deletesOfEachCall = (queueRequests: ReturnType<typeof provideStore>['queueRequests']) =>
+    queueRequests.mock.calls.map(([requests]) => requests.map(({ deletes }) => deletes));
+
 describe('useMoveAnnotationByCopy', () => {
     beforeEach(() => {
         vi.resetAllMocks();
@@ -53,6 +73,7 @@ describe('useMoveAnnotationByCopy', () => {
         mocks.sources = [{ collection_id: 'predictions', name: 'predictions' }];
         mocks.undoActions = [];
         mocks.remove.mockResolvedValue(undefined);
+        mocks.maskEditStore = undefined;
     });
 
     const moves = useMoveAnnotationByCopy(() => 'images');
@@ -60,20 +81,118 @@ describe('useMoveAnnotationByCopy', () => {
     const moveByCopy = (annotation: AnnotationView, sourceName: string) =>
         moves.moveByCopy(annotation, sourceName, refetch);
     const isMoving = () => moves.isMoving;
+    /** A hook made after `provideStore`, as it reads the store's context at init. */
+    const createMovesWithStore = () => useMoveAnnotationByCopy(() => 'images');
+
+    it('queues the copy and the delete of the original in one step', async () => {
+        const store = provideStore();
+        mocks.create.mockResolvedValue({ sample_id: 'copy' });
+
+        expect(await createMovesWithStore().moveByCopy(box, 'gt', refetch)).toBe('copy');
+
+        expect(deletesOfEachCall(store.queueRequests)).toEqual([[undefined, 'original']]);
+        expect(mocks.create).toHaveBeenCalledOnce();
+        expect(mocks.remove).toHaveBeenCalledExactlyOnceWith(
+            'original',
+            'object_detection',
+            'images'
+        );
+    });
+
+    it('keeps the original when the copy fails', async () => {
+        provideStore();
+        mocks.create.mockRejectedValue(new Error('offline'));
+        const storeMoves = createMovesWithStore();
+
+        expect(await storeMoves.moveByCopy(box, 'gt', refetch)).toBeNull();
+
+        expect(mocks.remove).not.toHaveBeenCalled();
+        expect(mocks.error).toHaveBeenCalledExactlyOnceWith(
+            'Could not move the annotation. Please try again.'
+        );
+        expect(storeMoves.isMoving).toBe(false);
+        expect(mocks.undoActions).toEqual([]);
+    });
+
+    it('sends the creates and deletes of its undo and redo through the store', async () => {
+        const store = provideStore();
+        mocks.create
+            .mockResolvedValueOnce({ sample_id: 'copy', annotation_type: 'object_detection' })
+            .mockResolvedValueOnce({ sample_id: 'restored' })
+            .mockResolvedValueOnce({ sample_id: 'copy-again' });
+        await createMovesWithStore().moveByCopy(box, 'gt', refetch);
+        // A navigation shares the next sample's store; the entry keeps the store of its action.
+        const nextStore = provideStore();
+
+        await mocks.undoActions[0].execute();
+        await mocks.undoActions[0].redo?.();
+
+        expect(deletesOfEachCall(store.queueRequests)).toEqual([
+            [undefined, 'original'],
+            [undefined],
+            ['copy'],
+            [undefined],
+            ['restored']
+        ]);
+        expect(nextStore.queueRequests).not.toHaveBeenCalled();
+        expect(mocks.remove).toHaveBeenLastCalledWith(
+            'restored',
+            'object_detection',
+            'images',
+            HISTORY_REQUEST
+        );
+    });
+
+    it('sends the move, its undo and its redo to the collection of the action', async () => {
+        provideStore();
+        let collectionId = 'images';
+        const storeMoves = useMoveAnnotationByCopy(() => collectionId);
+        mocks.create
+            .mockResolvedValueOnce({ sample_id: 'copy', annotation_type: 'object_detection' })
+            .mockResolvedValueOnce({ sample_id: 'restored' })
+            .mockResolvedValueOnce({ sample_id: 'copy-again' });
+
+        const moved = storeMoves.moveByCopy(box, 'gt', refetch);
+        collectionId = 'other';
+        await moved;
+        await mocks.undoActions[0].execute();
+        await mocks.undoActions[0].redo?.();
+
+        const collectionIds = [
+            ...mocks.create.mock.calls.map((call) => call[1].collectionId),
+            ...mocks.remove.mock.calls.map((call) => call[2])
+        ];
+        expect(collectionIds).toEqual(Array(6).fill('images'));
+    });
+
+    it('moves directly without a mask edit store', async () => {
+        mocks.create.mockResolvedValue({ sample_id: 'copy' });
+
+        expect(await moveByCopy(box, 'gt')).toBe('copy');
+
+        expect(mocks.remove).toHaveBeenCalledExactlyOnceWith(
+            'original',
+            'object_detection',
+            'images'
+        );
+    });
 
     it('copies the box into the source, then deletes the original', async () => {
         mocks.create.mockResolvedValue({ sample_id: 'copy' });
 
         expect(await moveByCopy(box, 'gt')).toBe('copy');
 
-        expect(mocks.create).toHaveBeenCalledWith({
-            annotation_label_id: 'class',
-            annotation_type: 'object_detection',
-            annotation_collection_name: 'gt',
-            parent_sample_id: 'image',
-            ...bounds
-        });
-        expect(mocks.remove).toHaveBeenCalledWith('original', 'object_detection');
+        expect(mocks.create).toHaveBeenCalledWith(
+            {
+                annotation_label_id: 'class',
+                annotation_type: 'object_detection',
+                annotation_collection_name: 'gt',
+                parent_sample_id: 'image',
+                ...bounds
+            },
+            { collectionId: 'images' }
+        );
+        expect(mocks.remove).toHaveBeenCalledWith('original', 'object_detection', 'images');
         expect(mocks.create.mock.invocationCallOrder[0]).toBeLessThan(
             mocks.remove.mock.invocationCallOrder[0]
         );
@@ -95,7 +214,8 @@ describe('useMoveAnnotationByCopy', () => {
                 annotation_type: 'segmentation_mask',
                 ...bounds,
                 segmentation_mask: [0, 2, 3]
-            })
+            }),
+            { collectionId: 'images' }
         );
     });
 
@@ -121,7 +241,8 @@ describe('useMoveAnnotationByCopy', () => {
                 annotation_type: 'polygon',
                 annotation_collection_name: 'gt',
                 polygons
-            })
+            }),
+            { collectionId: 'images' }
         );
 
         await mocks.undoActions[0].execute();
@@ -131,7 +252,7 @@ describe('useMoveAnnotationByCopy', () => {
                 annotation_collection_name: 'predictions',
                 polygons
             }),
-            HISTORY_REQUEST
+            { ...HISTORY_REQUEST, collectionId: 'images' }
         );
     });
 
@@ -169,7 +290,7 @@ describe('useMoveAnnotationByCopy', () => {
                 cuboid_3d: cuboid.cuboid_3d_details,
                 object_track_id: 'track'
             }),
-            HISTORY_REQUEST
+            { ...HISTORY_REQUEST, collectionId: 'images' }
         );
     });
 
@@ -230,12 +351,12 @@ describe('useMoveAnnotationByCopy', () => {
 
         expect(mocks.create).toHaveBeenCalledExactlyOnceWith(
             expect.objectContaining({ annotation_collection_name: 'predictions', ...bounds }),
-            HISTORY_REQUEST
+            { ...HISTORY_REQUEST, collectionId: 'images' }
         );
         expect(mocks.remove).toHaveBeenCalledExactlyOnceWith(
             'copy',
             'object_detection',
-            undefined,
+            'images',
             HISTORY_REQUEST
         );
         expect(refetch).toHaveBeenCalled();
@@ -253,7 +374,7 @@ describe('useMoveAnnotationByCopy', () => {
         expect(mocks.remove).toHaveBeenLastCalledWith(
             'copy',
             'object_detection',
-            undefined,
+            'images',
             HISTORY_REQUEST
         );
     });

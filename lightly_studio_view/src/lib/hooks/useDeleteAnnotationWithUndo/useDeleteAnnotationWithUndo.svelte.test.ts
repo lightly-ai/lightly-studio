@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationCreateInput, AnnotationView } from '$lib/api/lightly_studio_local';
 import { HISTORY_REQUEST } from '$lib/hooks/useReversibleActions';
+import { annotationIds } from '$lib/services/annotationIdMap';
+import type { CardRequest, MaskEditStore } from '$lib/services/maskEditStore';
 import { useDeleteAnnotationWithUndo } from './useDeleteAnnotationWithUndo.svelte';
 
 const mocks = vi.hoisted(() => ({
     deleteAnnotation: vi.fn(),
+    createAnnotation: vi.fn(),
+    maskEditStore: undefined as unknown,
     addDeleteToUndoStack: vi.fn(),
     sources: [] as unknown[] | undefined
 }));
@@ -17,7 +22,7 @@ vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
     useAnnotationCollections: () => ({ data: mocks.sources })
 }));
 vi.mock('$lib/hooks/useCreateAnnotation/useCreateAnnotation', () => ({
-    useCreateAnnotation: () => ({ createAnnotation: vi.fn() })
+    useCreateAnnotation: () => ({ createAnnotation: mocks.createAnnotation })
 }));
 vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
     useDeleteAnnotation: () => ({ deleteAnnotation: mocks.deleteAnnotation })
@@ -28,14 +33,154 @@ vi.mock('$lib/hooks/useGlobalStorage', () => ({
 vi.mock('$lib/services/addAnnotationDeleteToUndoStack', () => ({
     addAnnotationDeleteToUndoStack: mocks.addDeleteToUndoStack
 }));
+vi.mock('$lib/contexts/maskEditStore', () => ({
+    useMaskEditStore: () => mocks.maskEditStore
+}));
 vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const annotation = { sample_id: 'a1', annotation_type: 'object_detection' } as AnnotationView;
+
+/** A store that sends each queued request at once, and records the requests of each call. */
+const createFakeStore = () => {
+    const queueRequests = vi.fn((requests: CardRequest<unknown>[]) =>
+        requests.map(({ send }) => send())
+    );
+    return { queueRequests } as unknown as MaskEditStore & { queueRequests: typeof queueRequests };
+};
+
+const provideStore = () => {
+    const store = createFakeStore();
+    mocks.maskEditStore = writable(store);
+    return store;
+};
+
+const undoCallbacks = () => mocks.addDeleteToUndoStack.mock.calls[0][0];
 
 describe('useDeleteAnnotationWithUndo', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         mocks.sources = [];
+        mocks.maskEditStore = undefined;
+        annotationIds.reset();
+    });
+
+    it('sends a card delete through the mask edit store', async () => {
+        const store = provideStore();
+        const refetch = vi.fn();
+        const { deleteWithUndo } = useDeleteAnnotationWithUndo(() => 'col-1');
+
+        expect(await deleteWithUndo(annotation, refetch)).toBe(true);
+
+        expect(store.queueRequests).toHaveBeenCalledExactlyOnceWith([
+            { send: expect.any(Function), deletes: 'a1' }
+        ]);
+        expect(mocks.deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
+            'a1',
+            'object_detection',
+            'col-1',
+            undefined
+        );
+        expect(mocks.addDeleteToUndoStack).toHaveBeenCalledOnce();
+        expect(toast.success).toHaveBeenCalledWith('Annotation deleted successfully');
+        expect(refetch).toHaveBeenCalled();
+    });
+
+    it('sends the create of its undo and the delete of its redo through the store', async () => {
+        const store = provideStore();
+        const { deleteWithUndo } = useDeleteAnnotationWithUndo(() => 'col-1');
+        await deleteWithUndo(annotation, vi.fn());
+        // A navigation shares the next sample's store; the entry keeps the store of its action.
+        const nextStore = provideStore();
+        const input = { annotation_type: 'object_detection' } as AnnotationCreateInput;
+
+        await undoCallbacks().createAnnotation(input, HISTORY_REQUEST);
+        await undoCallbacks().deleteAnnotation('a1', 'object_detection', HISTORY_REQUEST);
+
+        expect(store.queueRequests).toHaveBeenCalledTimes(3);
+        expect(store.queueRequests).toHaveBeenLastCalledWith([
+            { send: expect.any(Function), deletes: 'a1' }
+        ]);
+        expect(nextStore.queueRequests).not.toHaveBeenCalled();
+        expect(mocks.createAnnotation).toHaveBeenCalledExactlyOnceWith(input, {
+            ...HISTORY_REQUEST,
+            collectionId: 'col-1'
+        });
+        expect(mocks.deleteAnnotation).toHaveBeenLastCalledWith(
+            'a1',
+            'object_detection',
+            'col-1',
+            HISTORY_REQUEST
+        );
+    });
+
+    it('deletes directly without a mask edit store', async () => {
+        const { deleteWithUndo } = useDeleteAnnotationWithUndo(() => 'col-1');
+
+        expect(await deleteWithUndo(annotation, vi.fn())).toBe(true);
+
+        expect(mocks.deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
+            'a1',
+            'object_detection',
+            'col-1',
+            undefined
+        );
+    });
+
+    it('sends the delete with the ID that an undo queued before it re-created', async () => {
+        const store = provideStore();
+        const queued: CardRequest<unknown>[][] = [];
+        store.queueRequests.mockImplementationOnce((requests) => {
+            queued.push(requests);
+            return [Promise.resolve()];
+        });
+        const { deleteWithUndo } = useDeleteAnnotationWithUndo(() => 'col-1');
+        await deleteWithUndo(annotation, vi.fn());
+
+        annotationIds.replace('a1', 'a1-restored');
+        await queued[0][0].send();
+
+        expect(mocks.deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
+            'a1-restored',
+            'object_detection',
+            'col-1',
+            undefined
+        );
+    });
+
+    it('sends the delete, its undo and its redo to the collection of the action', async () => {
+        const store = provideStore();
+        const queued: CardRequest<unknown>[][] = [];
+        store.queueRequests.mockImplementationOnce((requests) => {
+            queued.push(requests);
+            return [Promise.resolve()];
+        });
+        let collectionId = 'col-1';
+        const { deleteWithUndo } = useDeleteAnnotationWithUndo(() => collectionId);
+        await deleteWithUndo(annotation, vi.fn());
+
+        collectionId = 'col-2';
+        await queued[0][0].send();
+        await undoCallbacks().createAnnotation({} as AnnotationCreateInput, HISTORY_REQUEST);
+        await undoCallbacks().deleteAnnotation('a1', 'object_detection', HISTORY_REQUEST);
+
+        expect(mocks.deleteAnnotation.mock.calls.map((call) => call[2])).toEqual([
+            'col-1',
+            'col-1'
+        ]);
+        expect(mocks.createAnnotation.mock.lastCall?.[1].collectionId).toBe('col-1');
+    });
+
+    it('shows only its own toast when the delete fails', async () => {
+        const store = provideStore();
+        store.queueRequests.mockReturnValueOnce([Promise.reject(new Error('store internal'))]);
+        const { deleteWithUndo } = useDeleteAnnotationWithUndo(() => 'col-1');
+
+        expect(await deleteWithUndo(annotation, vi.fn())).toBe(false);
+
+        expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+            'Failed to delete annotation. Please try again.'
+        );
+        expect(mocks.addDeleteToUndoStack).not.toHaveBeenCalled();
     });
 
     it('adds the undo after the delete succeeded', async () => {
@@ -59,7 +204,7 @@ describe('useDeleteAnnotationWithUndo', () => {
         expect(mocks.deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
             'a1',
             'object_detection',
-            undefined,
+            'col-1',
             HISTORY_REQUEST
         );
     });
