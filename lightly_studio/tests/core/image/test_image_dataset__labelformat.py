@@ -218,7 +218,7 @@ class TestDataset:
             embed_annotations=False,
         )
         session = db_manager.persistent_session()
-        run = _create_evaluation_run(session=session, dataset=dataset)
+        run = _create_evaluation_run(session=session, dataset=dataset, gt_collection_name="gt")
         connect_transport()
 
         dataset.add_samples_from_labelformat(
@@ -235,7 +235,7 @@ class TestDataset:
 
     @pytest.mark.parametrize("connect_transport", ["local", "remote"], indirect=True)
     @pytest.mark.usefixtures("patch_collection", "assume_referenced_files_exist")
-    def test_from_labelformat__second_run_with_annotations_marks_evaluation_run_stale(
+    def test_from_labelformat__second_run_with_new_annotated_image_marks_evaluation_run_stale(
         self,
         connect_transport: Callable[[], None],
     ) -> None:
@@ -250,7 +250,7 @@ class TestDataset:
             embed_annotations=False,
         )
         session = db_manager.persistent_session()
-        run = _create_evaluation_run(session=session, dataset=dataset)
+        run = _create_evaluation_run(session=session, dataset=dataset, gt_collection_name="gt")
         connect_transport()
 
         dataset.add_samples_from_labelformat(
@@ -434,9 +434,11 @@ def _get_input_with_unannotated(
     )
 
 
-def _create_evaluation_run(session: Session, dataset: ImageDataset) -> EvaluationRunTable:
+def _create_evaluation_run(
+    session: Session, dataset: ImageDataset, gt_collection_name: str
+) -> EvaluationRunTable:
     gt_collection_id = collection_resolver.get_by_name(
-        session=session, name="gt", parent_collection_id=dataset.collection_id
+        session=session, name=gt_collection_name, parent_collection_id=dataset.collection_id
     )
     assert gt_collection_id is not None
     pred_collection = create_collection(
