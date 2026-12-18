@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type { ApplyParams } from '$lib/components/PointCloudLabelingWorkspace/useApplyTrackDimensions';
     import type {
         AnnotationClass,
         AnnotationSource,
@@ -52,6 +53,8 @@
         ) => void;
         /** Called after the annotation's track assignment changes. */
         onTrackChange?: () => Promise<void>;
+        /** Gives every cuboid of the track the dimensions of a cuboid. */
+        onApplyDimensions?: (params: ApplyParams) => void;
         /** Deletes a cuboid annotation by ID. */
         onDeleteCuboid?: (cuboidId: string) => void;
         /** Picks the source for new cuboids. Without it, the list shows no source picker. */
@@ -79,6 +82,7 @@
         onCuboidTransform,
         onLabelChange,
         onTrackChange,
+        onApplyDimensions,
         onDeleteCuboid,
         isCuboidHidden = () => false,
         isSourceHidden = () => false,
@@ -142,6 +146,7 @@
         {onCuboidTransform}
         {onLabelChange}
         {onTrackChange}
+        {onApplyDimensions}
         onDelete={onDeleteCuboid}
         isHidden={isCuboidHidden(cuboid)}
         isVisibilityLocked={isSourceHidden(cuboid.annotationSourceId)}

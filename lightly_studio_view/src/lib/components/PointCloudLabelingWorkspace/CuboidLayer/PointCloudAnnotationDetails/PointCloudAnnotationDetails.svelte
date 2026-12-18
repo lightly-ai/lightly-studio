@@ -4,6 +4,7 @@
     import AnnotationGeometryGroup from './AnnotationGeometryGroup';
     import { Typography } from '$lib/components/Typography';
     import AnnotationTrackDetails from './AnnotationTrackDetails';
+    import { Button } from '$lib/components/ui/button';
 
     type AnnotationInput = Parameters<typeof createAnnotationDetails>[0]['annotation'] & {
         id: string;
@@ -29,6 +30,8 @@
         onAnnotationChange?: (annotation: AnnotationInput) => void;
         /** Called after the annotation's track assignment changes. */
         onTrackChange?: () => Promise<void>;
+        /** Gives every cuboid of the track the dimensions of this cuboid. */
+        onApplyDimensions?: () => void;
     }
 
     let {
@@ -38,9 +41,11 @@
         pointCount,
         occupiedTrackIds = new Set(),
         onAnnotationChange,
-        onTrackChange
+        onTrackChange,
+        onApplyDimensions
     }: Props = $props();
     const details = $derived(createAnnotationDetails({ annotation, annotationSourceName }));
+    const canApplyDimensions = $derived(editable && !!annotation.trackId && !!onApplyDimensions);
     const editing = useAnnotationDetailsEditing(
         () => annotation,
         (updated) => onAnnotationChange?.(updated as AnnotationInput)
@@ -68,7 +73,13 @@
         min={0.01}
         {editable}
         {editing}
+        action={canApplyDimensions ? applyAction : undefined}
     />
+    {#snippet applyAction()}
+        <Button variant="outline" size="sm" onclick={onApplyDimensions}>
+            Apply dimensions to track
+        </Button>
+    {/snippet}
     <AnnotationGeometryGroup
         title="Rotation:"
         group="rotation"

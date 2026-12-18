@@ -30,8 +30,13 @@ interface CuboidTransform extends Pick<
 
 interface UseUpdateCuboidAnnotationReturn {
     handleCuboidTransform: (transform: CuboidTransform) => Promise<boolean>;
-    /** Resolves when the saves of the cuboid that already started are complete. */
-    waitForSaves: (annotationId: string) => Promise<void>;
+    /**
+     * Resolves when the saves of the cuboid that are pending at the call are complete. The value
+     * is false if the last of them fails. A save that failed before the call does not count.
+     */
+    waitForSaves: (annotationId: string) => Promise<boolean>;
+    /** Like `waitForSaves`, for the pending saves of all cuboids. */
+    waitForAllSaves: () => Promise<boolean>;
 }
 
 function buildCuboidInput({ frameId, center, rotation, size }: CuboidTransform): Cuboid3dCreate {
@@ -55,7 +60,7 @@ export function useUpdateCuboidAnnotation({
     });
 
     // Serializes saves per cuboid so that rapid successive drags cannot persist out of order.
-    const saves = new Map<string, Promise<unknown>>();
+    const saves = new Map<string, Promise<boolean>>();
     // Saved geometry that the persisted annotations do not show yet, because a refresh failed.
     const unrefreshedCuboids = new Map<string, Cuboid3dCreate>();
 
@@ -107,11 +112,27 @@ export function useUpdateCuboidAnnotation({
         // Chain after previous save; absorb its error so this save always runs.
         const thisSave = previousSave.catch(() => {}).then(save);
         saves.set(annotationId, thisSave);
+        // An old failure must not block later callers of waitForSaves.
+        const forget = () => {
+            if (saves.get(annotationId) === thisSave) saves.delete(annotationId);
+        };
+        thisSave.then(forget, forget);
         return thisSave;
     }
 
-    async function waitForSaves(annotationId: string): Promise<void> {
-        await Promise.allSettled([saves.get(annotationId)]);
+    async function waitForSaves(annotationId: string): Promise<boolean> {
+        const pendingSave = saves.get(annotationId);
+        if (!pendingSave) return true;
+        try {
+            return await pendingSave;
+        } catch {
+            return false;
+        }
+    }
+
+    async function waitForAllSaves(): Promise<boolean> {
+        const results = await Promise.all([...saves.keys()].map(waitForSaves));
+        return results.every(Boolean);
     }
 
     function restoreGeometry(
@@ -149,5 +170,5 @@ export function useUpdateCuboidAnnotation({
         return enqueueSave(transform.annotationId, () => saveTransform(transform));
     }
 
-    return { handleCuboidTransform, waitForSaves };
+    return { handleCuboidTransform, waitForSaves, waitForAllSaves };
 }

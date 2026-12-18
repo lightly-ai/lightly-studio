@@ -84,6 +84,10 @@ vi.mock('./useExtendSequenceTrack', () => ({
     useExtendSequenceTrack: () => ({ handleExtendTrack: vi.fn() })
 }));
 
+vi.mock('./useApplyTrackDimensions', () => ({
+    useApplyTrackDimensions: () => ({ handleApplyDimensions: vi.fn() })
+}));
+
 vi.mock('./FrameTimeline/useSequenceTracks.svelte', () => ({
     useSequenceTracks: () => ({ query: { data: { tracks: [] } } })
 }));

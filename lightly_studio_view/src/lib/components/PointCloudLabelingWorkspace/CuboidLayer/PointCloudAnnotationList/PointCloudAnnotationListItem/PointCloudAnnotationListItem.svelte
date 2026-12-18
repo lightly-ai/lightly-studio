@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type { ApplyParams } from '$lib/components/PointCloudLabelingWorkspace/useApplyTrackDimensions';
     import type { CuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/domain';
     import type { useUpdateCuboidAnnotation } from '$lib/components/PointCloudLabelingWorkspace/useUpdateCuboidAnnotation';
     import PointCloudAnnotationDetails from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationDetails';
@@ -35,6 +36,8 @@
         ) => void;
         /** Called after the annotation's track assignment changes. */
         onTrackChange?: () => Promise<void>;
+        /** Gives every cuboid of the track the dimensions of a cuboid. */
+        onApplyDimensions?: (params: ApplyParams) => void;
         /** Deletes this cuboid annotation. */
         onDelete?: (cuboidId: string) => void;
         /** Whether the cuboid is hidden in the scene. */
@@ -61,6 +64,7 @@
         onCuboidTransform,
         onLabelChange,
         onTrackChange,
+        onApplyDimensions,
         onDelete,
         isHidden = false,
         isVisibilityLocked = false,
@@ -119,6 +123,14 @@
                 {occupiedTrackIds}
                 onAnnotationChange={handleAnnotationChange}
                 {onTrackChange}
+                onApplyDimensions={onApplyDimensions && cuboid.trackId
+                    ? () =>
+                          onApplyDimensions({
+                              annotationId: cuboid.id,
+                              trackId: cuboid.trackId!,
+                              annotationSourceId: cuboid.annotationSourceId
+                          })
+                    : undefined}
             />
             {#if distance}
                 <dl class="mt-3 text-diffuse-foreground">
