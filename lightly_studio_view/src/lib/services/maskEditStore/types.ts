@@ -27,7 +27,11 @@ export type NewAnnotation = Pick<
 
 export type MaskEdit =
     | { kind: 'mask'; pixels: PixelMask; encoded: EncodedMask; origin: AnnotationOrigin }
-    | { kind: 'deleted'; origin: AnnotationOrigin };
+    /** `origin` is null for a card delete: the store may not know the annotation. */
+    | { kind: 'deleted'; origin: AnnotationOrigin | null };
+
+/** The edit of a stroke, which always knows the origin, so its undo can re-create the annotation. */
+export type StrokeEdit = MaskEdit & { origin: AnnotationOrigin };
 
 export type MaskEdits = ReadonlyMap<string, MaskEdit>;
 

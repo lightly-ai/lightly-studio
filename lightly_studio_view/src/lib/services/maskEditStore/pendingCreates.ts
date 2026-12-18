@@ -1,6 +1,8 @@
 import { v4 as uuidv4 } from 'uuid';
 import type { NewAnnotation } from './types';
 
+const PLACEHOLDER_PREFIX = 'placeholder-';
+
 interface PendingCreate {
     /** The placeholder ID, then the real ID once the create returns. */
     annotationId: string;
@@ -18,6 +20,8 @@ export interface PendingCreates {
     markReturned(placeholderId: string, annotationId: string): void;
     /** Stops strokes from joining the create of this annotation. */
     remove(annotationId: string): void;
+    /** Stops strokes from joining any create. */
+    clear(): void;
 }
 
 /**
@@ -52,6 +56,9 @@ export function createPendingCreates(): PendingCreates {
             for (const [key, create] of creates) {
                 if (create.annotationId === annotationId) creates.delete(key);
             }
+        },
+        clear() {
+            creates.clear();
         }
     };
 }
@@ -62,5 +69,9 @@ function keyOf({ labelName, annotationSource }: NewAnnotation): string {
 
 /** Placeholder IDs are unique across stores, since every store replaces them in `annotationIds`. */
 export function newPlaceholderId(): string {
-    return `placeholder-${uuidv4()}`;
+    return `${PLACEHOLDER_PREFIX}${uuidv4()}`;
+}
+
+export function isPlaceholderId(annotationId: string): boolean {
+    return annotationId.startsWith(PLACEHOLDER_PREFIX);
 }
