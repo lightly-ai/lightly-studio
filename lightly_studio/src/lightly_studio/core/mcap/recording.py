@@ -5,13 +5,13 @@ from __future__ import annotations
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlmodel import Session
-
 from lightly_studio.core.mcap import recording_rows
 from lightly_studio.core.mcap.create_sensor_calibration import CreateSensorCalibration
 from lightly_studio.core.mcap.type_definitions import StaticTransform
-from lightly_studio.models.recording import RecordingFormat, RecordingTable
+from lightly_studio.models.recording import RecordingFormat, RecordingView
+from lightly_studio.resolvers import recording_resolver
 from lightly_studio.transport import active_transport
+from lightly_studio.transport.local import local_session
 
 
 class Recording:
@@ -23,14 +23,12 @@ class Recording:
     live on a sequence instead, which points at the recording it was indexed from.
     """
 
-    def __init__(self, session: Session, inner: RecordingTable) -> None:
+    def __init__(self, inner: RecordingView) -> None:
         """Initialize the recording.
 
         Args:
-            session: Database session for resolver operations.
-            inner: The recording row the object reads its fields from.
+            inner: The recording view the object reads its fields from.
         """
-        self._session = session
         self._inner = inner
 
     @property
@@ -133,8 +131,12 @@ class Recording:
 
         Args:
             frame_ids: The coordinate frame ids, in display order.
+
+        Raises:
+            NotImplementedError: If the Python client uses a remote transport.
         """
-        self._inner.reference_frame_ids = list(frame_ids)
-        self._session.add(self._inner)
-        self._session.commit()
-        self._session.refresh(self._inner)
+        session = local_session.persistent_session(feature="Setting reference frames")
+        recording_resolver.set_reference_frame_ids(
+            session=session, recording_id=self.recording_id, frame_ids=frame_ids
+        )
+        self._inner = self._inner.model_copy(update={"reference_frame_ids": list(frame_ids)})

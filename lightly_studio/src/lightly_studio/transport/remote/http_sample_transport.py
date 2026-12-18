@@ -12,6 +12,7 @@ import numpy as np
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.mcap_group_sequence import McapSequenceRecordingView
+from lightly_studio.models.recording import RecordingView
 from lightly_studio.models.sample_query import (
     GroupSampleRecord,
     ImageSampleRecord,
@@ -167,6 +168,11 @@ class HttpSampleTransport:
         if body is None:
             raise NotFoundError(f"Dataset with ID {dataset_id} not found.")
         return [McapSequenceRecordingView.model_validate(sequence) for sequence in body]
+
+    def get_recording(self, recording_id: UUID) -> RecordingView | None:
+        """Get an MCAP recording by ID, or None if it does not exist."""
+        body = http_requests.get(client=self._client, path=f"/recordings/{recording_id}")
+        return None if body is None else RecordingView.model_validate(obj=body)
 
     def get_sequence_samples(self, sequence_sample_id: UUID) -> list[SampleSequenceLinkView]:
         """Get the samples in the slots of a sequence, ordered by `seq_number`.

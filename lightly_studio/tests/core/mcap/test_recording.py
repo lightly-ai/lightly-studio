@@ -11,7 +11,7 @@ from lightly_studio.core.mcap.recording import Recording
 from lightly_studio.core.mcap.type_definitions import StaticTransform
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.mcap_group_component_definition import McapDataType
-from lightly_studio.models.recording import RecordingFormat
+from lightly_studio.models.recording import RecordingFormat, RecordingView
 from lightly_studio.resolvers import (
     collection_resolver,
     mcap_group_component_definition_resolver,
@@ -143,7 +143,7 @@ def _create_recording(session: Session, uri: str) -> Recording:
     )
     inner = recording_resolver.get_by_id(session=session, recording_id=recording_id)
     assert inner is not None
-    return Recording(session=session, inner=inner)
+    return Recording(inner=RecordingView.model_validate(obj=inner))
 
 
 def _create_component_collection_id(

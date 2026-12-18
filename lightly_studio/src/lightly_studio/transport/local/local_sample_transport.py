@@ -9,6 +9,7 @@ from uuid import UUID
 from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.mcap_group_sequence import McapSequenceRecordingView
+from lightly_studio.models.recording import RecordingView
 from lightly_studio.models.sample_query import (
     DEFAULT_PAGE_SIZE,
     SampleInclude,
@@ -20,6 +21,7 @@ from lightly_studio.models.sequence import SampleSequenceLinkView
 from lightly_studio.resolvers import (
     image_resolver,
     mcap_group_sequence_resolver,
+    recording_resolver,
     sample_resolver,
     sequence_resolver,
     video_resolver,
@@ -110,6 +112,13 @@ class LocalSampleTransport:
             session=db_manager.persistent_session(), dataset_id=dataset_id
         )
         return [McapSequenceRecordingView.model_validate(sequence) for sequence in sequences]
+
+    def get_recording(self, recording_id: UUID) -> RecordingView | None:
+        """Get an MCAP recording by ID, or None if it does not exist."""
+        recording = recording_resolver.get_by_id(
+            session=db_manager.persistent_session(), recording_id=recording_id
+        )
+        return None if recording is None else RecordingView.model_validate(obj=recording)
 
     def get_sequence_samples(self, sequence_sample_id: UUID) -> list[SampleSequenceLinkView]:
         """Get the samples in the slots of a sequence, ordered by `seq_number`."""
