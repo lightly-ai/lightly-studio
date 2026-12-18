@@ -9,6 +9,7 @@
             | 'showAnnotationTextLabels'
             | 'showBoundingBoxesForSegmentation'
             | 'enforceColoringByClass'
+            | 'showAnnotationCard'
             | 'isSaving'
         >;
     }
@@ -36,6 +37,13 @@
         label="Always color by class"
         description="Use class colors even when several annotation sources are visible."
         bind:checked={dialogState.enforceColoringByClass}
+        disabled={dialogState.isSaving}
+    />
+    <SettingsSwitchRow
+        id="show-annotation-card"
+        label="Show editor next to selected annotation"
+        description="Open a small editor on the canvas to change the class, move, or delete the selected annotation."
+        bind:checked={dialogState.showAnnotationCard}
         disabled={dialogState.isSaving}
     />
 </SettingsGroup>

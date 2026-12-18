@@ -15,6 +15,7 @@ import { usePolygonDraft } from '$lib/components/SampleDetails/PolygonDrawLayer'
 import SampleDetailsImageContainer from './SampleDetailsImageContainer.svelte';
 
 const enforceColoringByClassStore = writable(false);
+const showAnnotationCardStore = writable(true);
 const annotations: AnnotationView[] = ['reference', 'prediction'].map((source) => ({
     sample_id: source,
     parent_sample_id: 'image',
@@ -62,6 +63,7 @@ vi.mock('$lib/components/SampleDetails/AnnotationCard/useAnnotationCardActions.s
 vi.mock('$lib/hooks/useSettings', () => ({
     useSettings: () => ({
         enforceColoringByClassStore,
+        showAnnotationCardStore,
         settingsStore: writable({
             key_hide_annotations: 'v',
             key_toolbar_drag: 'd',
@@ -132,6 +134,7 @@ const defaultProps = {
 
 describe('SampleDetailsImageContainer', () => {
     beforeEach(() => {
+        showAnnotationCardStore.set(true);
         const sources = useAnnotationCollectionsFilter();
         sources.setCollectionIdToName({ reference: 'Reference', prediction: 'Prediction' });
         sources.setSelectedCollectionIds(['reference', 'prediction']);
@@ -310,6 +313,25 @@ describe('SampleDetailsImageContainer', () => {
             expect(getHandles()).toHaveLength(7);
             expect(screen.queryAllByTestId('annotation_polygon')).toHaveLength(0);
             expect(screen.getByTestId('annotation-card')).toBeInTheDocument();
+        });
+
+        it('keeps the selection without the card when the card setting is off', () => {
+            showAnnotationCardStore.set(false);
+            renderEditor(polygonProps('polygon-1'));
+
+            expect(getHandles()).toHaveLength(7);
+            expect(screen.queryByTestId('annotation-card')).not.toBeInTheDocument();
+        });
+
+        it('closes the open card when the card setting is turned off', () => {
+            renderEditor(polygonProps('polygon-1'));
+            expect(screen.getByTestId('annotation-card')).toBeInTheDocument();
+
+            showAnnotationCardStore.set(false);
+            flushSync();
+
+            expect(screen.queryByTestId('annotation-card')).not.toBeInTheDocument();
+            expect(getHandles()).toHaveLength(7);
         });
 
         it('a click on a vertex handle keeps the selection', async () => {
