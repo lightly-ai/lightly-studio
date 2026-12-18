@@ -16,6 +16,8 @@ from lightly_studio.resolvers import (
     export_job_resolver,
 )
 from lightly_studio.services import annotation_source_service
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 from tests.helpers_resolvers import (
     AnnotationDetails,
     create_annotation_label,
@@ -26,6 +28,7 @@ from tests.helpers_resolvers import (
     create_image,
     create_source_annotations,
 )
+from tests.write_recorder.helpers import ListRecorder
 
 
 def test_delete_annotation_source(db_session: Session) -> None:
@@ -64,6 +67,41 @@ def test_delete_annotation_source(db_session: Session) -> None:
         session=db_session, parent_sample_ids=[image.sample_id]
     )
     assert [annotation.sample_id for annotation in remaining] == [gt.sample_id]
+
+
+def test_delete_annotation_source__records_the_annotations_and_all_captions(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    create_source_annotations(session=db_session, image=image, source_name="ground_truth", count=1)
+    first, second = create_source_annotations(
+        session=db_session, image=image, source_name="predictions", count=2
+    )
+    source_id = first.annotation_collection_id
+    annotation_ids = {first.sample_id, second.sample_id}
+    caption = create_caption(
+        session=db_session, collection_id=source_id, parent_sample_id=first.sample_id
+    )
+    nested_caption = create_caption(
+        session=db_session,
+        collection_id=caption.sample.collection_id,
+        parent_sample_id=caption.sample_id,
+    )
+    caption_ids = {caption.sample_id, nested_caption.sample_id}
+
+    annotation_source_service.delete_annotation_source(
+        session=db_session,
+        dataset_collection_id=collection.collection_id,
+        annotation_source_id=source_id,
+    )
+
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_DELETE_SOURCE
+    assert action.changed_ids == {
+        EntityType.ANNOTATION: annotation_ids,
+        EntityType.CAPTION: caption_ids,
+    }
 
 
 def test_delete_annotation_source__empty_source(db_session: Session) -> None:
@@ -114,7 +152,9 @@ def test_delete_annotation_source__not_an_annotation_source(db_session: Session)
         )
 
 
-def test_delete_annotation_source__used_by_evaluation_run(db_session: Session) -> None:
+def test_delete_annotation_source__used_by_evaluation_run(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
     collection = create_collection(session=db_session)
     image = create_image(session=db_session, collection_id=collection.collection_id)
     (gt,) = create_source_annotations(
@@ -143,6 +183,7 @@ def test_delete_annotation_source__used_by_evaluation_run(db_session: Session) -
             dataset_collection_id=collection.collection_id,
             annotation_source_id=pred.annotation_collection_id,
         )
+    assert list_recorder.actions == []
     assert annotation_resolver.get_by_id(session=db_session, annotation_id=pred.sample_id)
 
 

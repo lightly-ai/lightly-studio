@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from uuid import UUID
 
 from sqlmodel import Session
@@ -12,11 +13,19 @@ from lightly_studio.resolvers import (
     collection_resolver,
     evaluation_run_resolver,
     export_job_resolver,
+    sample_resolver,
 )
+from lightly_studio.write_recorder import recorder
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 
 # The delete removes the samples of these types. It leaves the rows of the other sample type
 # tables, for example image or video, see ``collection_resolver.delete_subtree``.
-_DELETABLE_SAMPLE_TYPES = (SampleType.ANNOTATION, SampleType.CAPTION)
+# The recorded writes name the deleted objects as these entity types.
+_ENTITY_TYPE_BY_DELETABLE_SAMPLE_TYPE = {
+    SampleType.ANNOTATION: EntityType.ANNOTATION,
+    SampleType.CAPTION: EntityType.CAPTION,
+}
 
 
 def delete_annotation_source(
@@ -24,7 +33,8 @@ def delete_annotation_source(
 ) -> int:
     """Delete an annotation source, its annotations and the rows that point at it.
 
-    The delete is not atomic, see ``annotation_resolver.delete_annotations_by_ids``.
+    The delete is one write block, and the function commits it. It is not atomic,
+    see ``annotation_resolver.delete_annotations_by_ids``.
 
     Args:
         session: Database session.
@@ -44,8 +54,26 @@ def delete_annotation_source(
         dataset_collection_id=dataset_collection_id,
         annotation_source_id=annotation_source_id,
     )
-    _check_not_in_use(session=session, source=source)
-    return collection_resolver.delete_subtree(session=session, collection_id=source.collection_id)
+    subtree = collection_resolver.get_subtree(session=session, collection_id=source.collection_id)
+    _check_not_in_use(session=session, source=source, subtree=subtree)
+    with recorder.record_writes(
+        session=session, action_type=ActionType.ANNOTATION_DELETE_SOURCE
+    ) as writes:
+        for sample_type, entity_type in _ENTITY_TYPE_BY_DELETABLE_SAMPLE_TYPE.items():
+            writes.will_change(
+                entity_type=entity_type,
+                entity_ids=sample_resolver.get_ids_by_collection_ids(
+                    session=session,
+                    collection_ids=[
+                        collection.collection_id
+                        for collection in subtree
+                        if collection.sample_type == sample_type
+                    ],
+                ),
+            )
+        return collection_resolver.delete_subtree(
+            session=session, collection_id=source.collection_id
+        )
 
 
 def _get_annotation_source(
@@ -66,18 +94,19 @@ def _get_annotation_source(
     return source
 
 
-def _check_not_in_use(session: Session, source: CollectionTable) -> None:
+def _check_not_in_use(
+    session: Session, source: CollectionTable, subtree: Sequence[CollectionTable]
+) -> None:
     """Check that the annotation source and its descendant collections can be deleted.
 
     Raises:
         AnnotationSourceInUseError: If a collection of the subtree has samples of another type,
             or an evaluation run or an export job uses one of them.
     """
-    subtree = collection_resolver.get_subtree(session=session, collection_id=source.collection_id)
     other_data_names = sorted(
         collection.name
         for collection in subtree
-        if collection.sample_type not in _DELETABLE_SAMPLE_TYPES
+        if collection.sample_type not in _ENTITY_TYPE_BY_DELETABLE_SAMPLE_TYPE
     )
     if other_data_names:
         raise AnnotationSourceInUseError(
