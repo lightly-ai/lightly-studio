@@ -17,10 +17,13 @@ from lightly_studio.resolvers import (
     collection_resolver,
     evaluation_run_resolver,
 )
+from lightly_studio.resolvers.annotation_resolver.update_bounding_box import BoundingBoxCoordinates
 from lightly_studio.services import annotations_service
 from lightly_studio.services.annotations_service.update_annotation import (
     AnnotationUpdate,
 )
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 from tests.conftest import AnnotationsTestData
 from tests.helpers_resolvers import (
     create_annotation,
@@ -29,6 +32,7 @@ from tests.helpers_resolvers import (
     create_image,
 )
 from tests.services.object_track_service import helpers as track_helpers
+from tests.write_recorder.helpers import ListRecorder
 
 
 def test_update_annotation__calls_update_annotation_label(
@@ -291,3 +295,35 @@ def test_update_annotation__cuboid_3d_interpolates_track_around_cuboid(
 
     by_tick = track_helpers.cuboids_by_tick(session=db_session, track=track)
     assert track_helpers.px_of(by_tick[ticks[1]][0]) == pytest.approx(5.0)
+
+
+def test_update_annotation__class_and_box_are_one_block(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    collection_id = create_collection(session=db_session).collection_id
+    image = create_image(session=db_session, collection_id=collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection_id)
+    annotation = create_annotation(
+        session=db_session,
+        collection_id=collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.OBJECT_DETECTION,
+        annotation_data={"x": 0, "y": 0, "width": 1, "height": 1},
+    )
+
+    annotation_id = annotation.sample_id
+
+    annotations_service.update_annotation(
+        session=db_session,
+        annotation_update=AnnotationUpdate(
+            annotation_id=annotation_id,
+            collection_id=annotation.annotation_collection_id,
+            label_name="dog",
+            bounding_box=BoundingBoxCoordinates(x=1, y=2, width=3, height=4),
+        ),
+    )
+
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE
+    assert action.changed_ids == {EntityType.ANNOTATION: {annotation_id}}

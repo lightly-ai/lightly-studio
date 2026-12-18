@@ -56,7 +56,7 @@ from tests.helpers_resolvers import (
     create_tag,
 )
 from tests.write_recorder import helpers
-from tests.write_recorder.helpers import ListRecorder
+from tests.write_recorder.helpers import FailingRecorder, ListRecorder
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -728,3 +728,11 @@ def list_recorder() -> Generator[ListRecorder, None, None]:
     list_recorder = ListRecorder()
     with helpers.use_recorder(list_recorder):
         yield list_recorder
+
+
+@pytest.fixture
+def failing_recorder() -> Generator[FailingRecorder, None, None]:
+    """Sets a `FailingRecorder` as the recorder for the test."""
+    failing_recorder = FailingRecorder()
+    with helpers.use_recorder(failing_recorder):
+        yield failing_recorder

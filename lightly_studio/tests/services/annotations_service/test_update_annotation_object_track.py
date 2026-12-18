@@ -14,6 +14,8 @@ from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.resolvers import annotation_resolver, collection_resolver, object_track_resolver
 from lightly_studio.resolvers.annotation_resolver import annotation_helper
 from lightly_studio.services import annotations_service
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 from tests.helpers_resolvers import (
     create_annotation,
     create_annotation_label,
@@ -22,6 +24,7 @@ from tests.helpers_resolvers import (
     create_image,
     cuboid_create,
 )
+from tests.write_recorder.helpers import ListRecorder
 
 
 def test_update_annotation_object_track__reassign_to_existing_track(db_session: Session) -> None:
@@ -570,3 +573,33 @@ def test_update_annotation_object_track__track_deleted_during_reinsert(
     fetched = annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_id)
     assert fetched is not None
     assert fetched.object_track_id is None
+
+
+def test_update_annotation_object_track__records_update(
+    db_session: Session, list_recorder: ListRecorder
+) -> None:
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
+    [track_id] = object_track_resolver.create_many(
+        session=db_session,
+        tracks=[ObjectTrackCreate(object_track_number=1, dataset_id=collection.dataset_id)],
+    )
+    annotation_id = create_annotation(
+        session=db_session,
+        collection_id=collection.collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+        annotation_type=AnnotationType.OBJECT_DETECTION,
+    ).sample_id
+
+    annotations_service.update_annotation_object_track(
+        session=db_session,
+        annotation_id=annotation_id,
+        collection_id=collection.collection_id,
+        object_track_id=track_id,
+    )
+
+    [action] = list_recorder.actions
+    assert action.action_type == ActionType.ANNOTATION_UPDATE_TRACK
+    assert action.changed_ids == {EntityType.ANNOTATION: {annotation_id}}
