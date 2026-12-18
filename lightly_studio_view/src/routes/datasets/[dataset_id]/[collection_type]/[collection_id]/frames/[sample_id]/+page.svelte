@@ -2,6 +2,9 @@
     import { PUBLIC_VIDEOS_FRAMES_MEDIA_URL } from '$env/static/public';
     import type { PageData } from './$types';
     import { type SampleView } from '$lib/api/lightly_studio_local';
+    import { getFrameByIdOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+    import { useQueryClient } from '@tanstack/svelte-query';
+    import { createQueryAnnotationsCache } from '$lib/services/maskEditStore';
     import { goto } from '$app/navigation';
     import { routeHelpers } from '$lib/routes';
     import FrameDetailsBreadcrumb from '$lib/components/FrameDetailsBreadcrumb/FrameDetailsBreadcrumb.svelte';
@@ -22,6 +25,14 @@
 
     useTrackSampleInspected(() => collection_id, 'video_frame', isVideoFramesRoute);
     const { refetch, videoFrame } = useFrame(() => sampleId);
+    const queryClient = useQueryClient();
+    const annotationsCache = $derived(
+        createQueryAnnotationsCache(
+            queryClient,
+            getFrameByIdOptions({ path: { sample_id: sampleId } }),
+            (frame) => frame.sample.annotations ?? []
+        )
+    );
 
     const sample = $derived(videoFrame.data);
 
@@ -46,6 +57,7 @@
             {sampleId}
             sampleURL={`${PUBLIC_VIDEOS_FRAMES_MEDIA_URL}/${sample.sample_id}`}
             sample={sampleItem}
+            {annotationsCache}
             {refetch}
             {handleEscape}
         >
