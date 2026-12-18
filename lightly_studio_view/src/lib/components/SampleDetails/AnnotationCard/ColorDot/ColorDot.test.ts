@@ -7,6 +7,8 @@ import { ColorDot } from '$lib/extensions';
 const RED = '#ff0000';
 const BLUE = '#0000ff';
 
+const defaultProps = { label: 'gt', testId: 'dot' };
+
 const dotColor = () => screen.getByTestId('dot').style.backgroundColor;
 
 describe('ColorDot', () => {
@@ -18,7 +20,7 @@ describe('ColorDot', () => {
     it('shows the custom class color of a class', () => {
         useCustomLabelColors().setCustomColor('gt', BLUE);
 
-        render(ColorDot, { props: { label: 'gt', testId: 'dot' } });
+        render(ColorDot, { props: defaultProps });
 
         expect(dotColor()).toBe('rgb(0, 0, 255)');
     });
@@ -27,7 +29,7 @@ describe('ColorDot', () => {
         useCustomSourceColors().setCustomColor('gt', RED);
         useCustomLabelColors().setCustomColor('gt', BLUE);
 
-        render(ColorDot, { props: { label: 'gt', kind: 'source', testId: 'dot' } });
+        render(ColorDot, { props: { ...defaultProps, kind: 'source' } });
 
         expect(dotColor()).toBe('rgb(255, 0, 0)');
     });
@@ -35,7 +37,7 @@ describe('ColorDot', () => {
     it('shows the color as the outline of a box', () => {
         useCustomLabelColors().setCustomColor('gt', BLUE);
 
-        render(ColorDot, { props: { label: 'gt', shape: 'box', testId: 'dot' } });
+        render(ColorDot, { props: { ...defaultProps, shape: 'box' } });
 
         expect(screen.getByTestId('dot').style.borderColor).toBe('rgb(0, 0, 255)');
         expect(dotColor()).toBe('');
@@ -44,7 +46,7 @@ describe('ColorDot', () => {
     it('keeps the custom alpha, like the canvas', () => {
         useCustomLabelColors().setCustomColor('gt', BLUE, 0.5);
 
-        render(ColorDot, { props: { label: 'gt', testId: 'dot' } });
+        render(ColorDot, { props: defaultProps });
 
         expect(dotColor()).toBe('rgba(0, 0, 255, 0.5)');
     });
