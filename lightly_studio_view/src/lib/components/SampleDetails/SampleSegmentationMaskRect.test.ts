@@ -453,13 +453,18 @@ describe('SampleSegmentationMaskRect', () => {
 
     it('draws the current mask from the store on pointer down', async () => {
         const { container } = renderWithMask();
-        expect(commitStroke.currentMask).not.toHaveBeenCalled();
+        const changedPixel = ORIGINAL_PIXEL + 1;
+        const changedMask = new Uint8Array(MASK_SIZE * MASK_SIZE);
+        changedMask[changedPixel] = 1;
+        commitStroke.currentMask.mockReturnValue(changedMask);
 
         await fireEvent.pointerDown(getDrawingRect(container), { pointerId: 1 });
 
-        expect(commitStroke.currentMask).toHaveBeenCalledWith('annotation-1');
         const drawnMask = mockCanvasContext.putImageData.mock.calls[0][0] as ImageData;
-        expect(drawnMask.data[ORIGINAL_PIXEL * 4 + 3]).toBe(255);
+        expect([
+            drawnMask.data[ORIGINAL_PIXEL * 4 + 3],
+            drawnMask.data[changedPixel * 4 + 3]
+        ]).toEqual([0, 255]);
     });
 
     it('hands only the stroke pixels to the store on pointer up', async () => {
