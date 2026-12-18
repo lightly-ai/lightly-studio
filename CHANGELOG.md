@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: After `ls.connect()`, read the data type, the channel, and the frame of an MCAP dataset component with `get_component`.
 - Python SDK: After `ls.connect()`, load existing MCAP datasets with `McapDataset.load` and `McapDataset.load_or_create`.
 - Python SDK: After `ls.connect()`, get the sequences and recordings of an MCAP dataset with `get_sequences` and `get_recording`.
-- Python SDK: After `ls.connect()`, set the reference frames of an MCAP recording with `set_reference_frame_ids`.
+- Python SDK: After `ls.connect()`, add recordings and sequences to an MCAP dataset with `create_recording` and `create_sequence`, and set the reference frames of a recording with `set_reference_frame_ids`.
 - Python SDK: After `ls.connect()`, iterate over the group samples of a group or MCAP dataset, and filter them by tag.
 - Python SDK: After `ls.connect()`, download the embeddings of a group query with `query.to_embeddings()`, and the metadata of a video, video frame or group query with `query.to_metadata()`.
 - Python SDK: After `ls.connect()`, read the metadata of each sample with `sample.metadata`.

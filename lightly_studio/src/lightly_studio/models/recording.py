@@ -47,6 +47,10 @@ class RecordingTable(RecordingBase, table=True):
     )
 
 
+class RecordingCreateRequest(RecordingBase):
+    """Request body to add a recording to a dataset."""
+
+
 class RecordingView(BaseModel):
     """API view of a recording.
 
