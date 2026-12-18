@@ -296,14 +296,17 @@ class TestMcapDataset:
         self,
         connect_transport: Callable[[], None],
     ) -> None:
-        McapDataset.create(components=COMPONENTS, name="perception")
+        created = McapDataset.create(components=COMPONENTS, name="perception")
+        recording = created.create_recording(uri="/data/first.mcap")
+        sequence = created.create_sequence(recording_id=recording.recording_id)
         connect_transport()
         mcap_ds = McapDataset.load(name="perception")
 
-        with pytest.raises(
-            NotImplementedError, match="Getting MCAP sequences over HTTP is not supported yet"
-        ):
-            mcap_ds.get_sequences()
+        sequences = mcap_ds.get_sequences()
+
+        assert [(s.sample_id, s.recording_id) for s in sequences] == [
+            (sequence.sample_id, recording.recording_id)
+        ]
 
     def test_get_recording(
         self,

@@ -389,20 +389,12 @@ class McapDataset:
 
         Returns:
             The sequences, ordered by the time they were created at.
-
-        Raises:
-            NotImplementedError: If the Python client uses a remote transport.
         """
-        session = local_session.persistent_session(feature="Getting MCAP sequences")
-        views = mcap_group_sequence_resolver.get_all_by_collection_id(
-            session=session, collection_id=self.collection_id, pagination=None
+        views = active_transport.get_transport().samples.get_mcap_sequences(
+            dataset_id=self.dataset_id
         )
         return [
-            McapSequence(
-                sample_id=view.sample_id,
-                recording_id=view.recording_id,
-            )
-            for view in views.samples
+            McapSequence(sample_id=view.sample_id, recording_id=view.recording_id) for view in views
         ]
 
     def get_recording(self, recording_id: UUID) -> Recording:
