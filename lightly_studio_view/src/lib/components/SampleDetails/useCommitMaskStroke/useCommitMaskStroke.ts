@@ -97,10 +97,11 @@ export function useCommitMaskStroke({
         handle: StrokeHandle,
         annotationSource: string | null
     ): Promise<StrokeOutcome | null> {
+        const collectionId = getCollectionId();
         const open = handle.store.openStroke();
         openStrokes.add(open);
         try {
-            const labelName = await resolveLabelName();
+            const labelName = await resolveLabelName(collectionId);
             if (labelName === undefined) return null;
             // The tool unmounted while it waited.
             if (open.isClosed) return null;
@@ -119,10 +120,9 @@ export function useCommitMaskStroke({
     }
 
     /** The class of a new annotation. Undefined, after a toast if needed, when the stroke stops. */
-    async function resolveLabelName(): Promise<string | undefined> {
+    async function resolveLabelName(collectionId: string): Promise<string | undefined> {
         // Undefined when the class list failed to load: then the stored class is used as is.
         const loadedLabels = await loadLabels();
-        const collectionId = getCollectionId();
         const labelName =
             resolveStickyClass({
                 collectionId,

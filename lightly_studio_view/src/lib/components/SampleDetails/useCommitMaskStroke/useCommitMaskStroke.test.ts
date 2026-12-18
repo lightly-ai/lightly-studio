@@ -195,7 +195,7 @@ describe('useCommitMaskStroke', () => {
     it('keeps the store busy while the class list loads or the picker is open', async () => {
         const labelsLoad = deferred<{ data: LabelList | undefined }>();
         const pick = deferred<{ label: string } | null>();
-        const { store, commitStroke } = setup({ requestLabel: () => pick.promise });
+        const { store, api, commitStroke } = setup({ requestLabel: () => pick.promise });
         mocks.labels.data = undefined;
         mocks.labels.refetch = () => labelsLoad.promise;
 
@@ -207,8 +207,11 @@ describe('useCommitMaskStroke', () => {
         expect(get(store.isBusy)).toBe(true);
         pick.resolve({ label: 'cat' });
         expect(await committing).toMatchObject({ kind: 'applied' });
-        // The create is in flight now.
-        expect(get(store.isBusy)).toBe(true);
+        // The create, then the trim of `b`.
+        await api.respond({ sample_id: 'created' });
+        await api.respond();
+        // The hand-over left no stroke open.
+        expect(get(store.isBusy)).toBe(false);
     });
 
     it('closes the open stroke when the user cancels or a guard stops it', async () => {
