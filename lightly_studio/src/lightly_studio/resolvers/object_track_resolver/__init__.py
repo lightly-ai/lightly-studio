@@ -21,6 +21,7 @@ from lightly_studio.resolvers.object_track_resolver.get_by_id import get_by_id
 from lightly_studio.resolvers.object_track_resolver.get_by_ids import get_by_ids
 from lightly_studio.resolvers.object_track_resolver.get_descendant_ids import get_descendant_ids
 from lightly_studio.resolvers.object_track_resolver.get_free_numbers import get_free_numbers
+from lightly_studio.resolvers.object_track_resolver.get_subtree_ids import get_subtree_ids
 from lightly_studio.resolvers.object_track_resolver.get_with_class_name_by_id import (
     get_with_class_name_by_id,
 )
@@ -41,6 +42,7 @@ __all__ = [
     "get_by_ids",
     "get_descendant_ids",
     "get_free_numbers",
+    "get_subtree_ids",
     "get_with_class_name_by_id",
     "has_cuboid_on_parent_sample",
     "update_parent_track",

@@ -71,7 +71,7 @@ from lightly_studio.resolvers import named_filters as named_filters_module
 from lightly_studio.resolvers.named_filters import NamedFilter
 
 SessionDep = Annotated[Session, Depends(db_manager.session)]
-# Each built-in route under `/api` gets these.
+# Each built-in route under `/api`, and each MCAP sequence route, gets these.
 _API_DEPENDENCIES = [Depends(action_context.set_action_context)]
 # The frontend dev server (`npm run dev`) calls the API from this origin.
 DEV_FRONTEND_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
@@ -177,7 +177,7 @@ def create_app(
     app.include_router(images.app_router, prefix="/images")
     app.include_router(video_frames_media.frames_router)
     app.include_router(video_media.app_router)
-    app.include_router(mcap_sequences.mcap_sequences_router)
+    app.include_router(mcap_sequences.mcap_sequences_router, dependencies=_API_DEPENDENCIES)
     app.include_router(recordings.recordings_router)
 
     # health status check

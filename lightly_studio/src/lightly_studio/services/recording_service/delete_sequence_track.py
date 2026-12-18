@@ -6,7 +6,8 @@ from uuid import UUID
 
 from sqlmodel import Session
 
-from lightly_studio.resolvers import annotation_resolver, object_track_resolver
+from lightly_studio.resolvers import object_track_resolver
+from lightly_studio.services import annotations_service
 from lightly_studio.services.recording_service.extend_sequence_track import find_sequence_track
 from lightly_studio.services.recording_service.get_ticks import get_ticks
 
@@ -23,6 +24,7 @@ def delete_sequence_track(
     The track record itself is removed once no annotations or child tracks refer to it.
     A track that still has cuboids in another source or sequence is kept. Deleting
     annotations is not one database transaction, so a failure can leave some cuboids deleted.
+    The delete of the cuboids is one write block.
 
     Args:
         session: The database session.
@@ -47,7 +49,7 @@ def delete_sequence_track(
         track_id=track_id,
         annotation_source_id=annotation_source_id,
     )
-    deleted = annotation_resolver.delete_annotations_by_ids(
+    deleted = annotations_service.delete_existing_annotations(
         session=session,
         annotation_ids=[annotation.annotation_id for annotation in track.annotations],
     )
