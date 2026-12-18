@@ -73,7 +73,10 @@ vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', async () => {
     };
 });
 
-vi.mock('./useCommitMaskStroke', () => ({ useCommitMaskStroke: useCommitMaskStrokeMock }));
+vi.mock('./useCommitMaskStroke', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('./useCommitMaskStroke')>()),
+    useCommitMaskStroke: useCommitMaskStrokeMock
+}));
 
 vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
     useAnnotationLabels: () => ({

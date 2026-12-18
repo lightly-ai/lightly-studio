@@ -97,7 +97,10 @@ vi.mock('$lib/hooks', async (importOriginal) => ({
     useAnnotationLabels: () => ({ data: [] })
 }));
 
-vi.mock('../useCommitMaskStroke', () => ({ useCommitMaskStroke: useCommitMaskStrokeMock }));
+vi.mock('../useCommitMaskStroke', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../useCommitMaskStroke')>()),
+    useCommitMaskStroke: useCommitMaskStrokeMock
+}));
 
 vi.mock('$lib/utils/slic', () => ({
     loadSuperpixelsForImage: loadSuperpixelsForImageMock

@@ -9,7 +9,12 @@ import { useSlicPreview } from './useSlicPreview.svelte';
 import type { SuperpixelMaskEditor, SuperpixelStrokePreview } from '@lightly-ai/slic';
 import { createSlicMaskEditor } from './createSlicMaskEditor';
 import { createSlicStroke } from './createSlicStroke';
-import { useCommitMaskStroke, type StrokeHandle } from '../useCommitMaskStroke';
+import {
+    keepsStroke,
+    useCommitMaskStroke,
+    type SelectionState,
+    type StrokeHandle
+} from '../useCommitMaskStroke';
 
 interface SampleSlicRectProps {
     sample: {
@@ -21,11 +26,6 @@ interface SampleSlicRectProps {
     collectionId: string;
     drawerStrokeColor: string;
     imageUrl: string;
-}
-
-interface SelectionState {
-    annotationId: string | null;
-    lastCreatedAnnotationId: string | null | undefined;
 }
 
 export function useSlicInteraction(getProps: () => SampleSlicRectProps) {
@@ -144,21 +144,6 @@ export function useSlicInteraction(getProps: () => SampleSlicRectProps) {
         });
     });
 
-    // A create that selects its annotation mid-stroke keeps a stroke without a selection. A
-    // stroke on the selected annotation lasts while the store has its mask: the annotations may
-    // lack a created annotation until the next reload.
-    const keepsStroke = (
-        stroke: NonNullable<typeof activeStroke>,
-        { annotationId, lastCreatedAnnotationId }: SelectionState
-    ) => {
-        if (stroke.annotationId === null) {
-            return annotationId === null || annotationId === lastCreatedAnnotationId;
-        }
-        return (
-            annotationId === stroke.annotationId && commitStroke.currentMask(annotationId) !== null
-        );
-    };
-
     $effect(() => {
         // Each reload reruns the check, so a stroke on a deleted annotation ends.
         void sample.annotations;
@@ -170,7 +155,10 @@ export function useSlicInteraction(getProps: () => SampleSlicRectProps) {
             setAnnotationId(selection.annotationId);
         }
         untrack(() => {
-            if (activeStroke && !keepsStroke(activeStroke, selection)) cancelStroke();
+            if (!activeStroke) return;
+            if (!keepsStroke(activeStroke.annotationId, selection, commitStroke.currentMask)) {
+                cancelStroke();
+            }
         });
     });
 

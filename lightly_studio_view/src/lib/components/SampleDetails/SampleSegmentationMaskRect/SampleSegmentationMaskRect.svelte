@@ -15,7 +15,12 @@
     import { usePostHog } from '$lib/hooks';
     import SampleAnnotationRect from '../SampleAnnotationRect/SampleAnnotationRect.svelte';
     import SelectClassDialog from '$lib/components/SelectClassDialog/SelectClassDialog.svelte';
-    import { useCommitMaskStroke, type StrokeHandle } from '../useCommitMaskStroke';
+    import {
+        keepsStroke,
+        useCommitMaskStroke,
+        type SelectionState,
+        type StrokeHandle
+    } from '../useCommitMaskStroke';
 
     type SampleSegmentationMaskRectProps = {
         sample: {
@@ -122,26 +127,6 @@
         resetPreviewState();
     };
 
-    interface SelectionState {
-        annotationId: string | null;
-        lastCreatedAnnotationId: string | null | undefined;
-    }
-
-    // A create that selects its annotation mid-stroke keeps a stroke without a selection. A
-    // stroke on the selected annotation lasts while the store has its mask: the annotations may
-    // lack a created annotation until the next reload.
-    const keepsStroke = (
-        stroke: NonNullable<typeof activeStroke>,
-        { annotationId, lastCreatedAnnotationId }: SelectionState
-    ) => {
-        if (stroke.annotationId === null) {
-            return annotationId === null || annotationId === lastCreatedAnnotationId;
-        }
-        return (
-            annotationId === stroke.annotationId && commitStroke.currentMask(annotationId) !== null
-        );
-    };
-
     $effect(() => {
         // Each reload reruns the check, so a stroke on a deleted annotation ends.
         void sample.annotations;
@@ -152,7 +137,12 @@
         if (!annotationLabelContext.annotationId && selection.annotationId) {
             setAnnotationId(selection.annotationId);
         }
-        if (!activeStroke || !keepsStroke(activeStroke, selection)) cancelStroke();
+        if (
+            !activeStroke ||
+            !keepsStroke(activeStroke.annotationId, selection, commitStroke.currentMask)
+        ) {
+            cancelStroke();
+        }
     });
 
     const isLocked = (annotationId: string | null) =>
