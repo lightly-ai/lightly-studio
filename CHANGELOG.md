@@ -65,6 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: Run `add_samples_from_*` again after an interrupted ingestion to add the split tag and the directory tags to the input images that are already in the dataset.
 - Python SDK: Run `add_videos_from_youtube_vis` again after an interrupted ingestion to add the missing annotations. A second run does not add annotations twice. If adding the annotations of a video fails or you stop the ingestion with Ctrl+C, the ingestion tries to delete the empty object tracks of that video.
 - Python SDK: Running `add_samples_from_*` again after a complete ingestion no longer marks the evaluation runs as stale. A run that adds images or annotations still marks them as stale.
+- Python SDK: Run `add_videos_from_path` or `add_videos_from_youtube_vis` again after an interrupted ingestion to embed the videos that have no embedding of the default embedding model. A second run does not embed a video twice.
 - Video previews in the grid start to play sooner when you hover over them, and a grid of paused videos uses less CPU.
 - The video grid loads faster on PostgreSQL for datasets with many videos.
 - The image and annotation details pages now step only through the points selected in the embedding plot, and count only those.

@@ -204,6 +204,8 @@ class HttpIngestionTransport:
     def embed_videos(self, collection_id: UUID, sample_ids: Sequence[UUID]) -> None:
         """Compute embeddings for videos with the default video embedding model.
 
+        The videos of the collection without an embedding of the default model get one too.
+
         Raises:
             ValueError: If a sample is not in the collection.
             JobFailedError: If the job fails.
