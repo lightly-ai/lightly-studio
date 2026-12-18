@@ -14,9 +14,10 @@
 
     interface Props {
         collectionId: string;
+        isPending?: boolean;
     }
 
-    let { collectionId }: Props = $props();
+    let { collectionId, isPending = false }: Props = $props();
 
     const {
         context: sampleDetailsToolbarContext,
@@ -156,7 +157,7 @@
             </div>
         </div>
         <div class="px-2 pb-2">
-            <FinishAnnotationButton />
+            <FinishAnnotationButton {isPending} />
         </div>
     </div>
 </div>

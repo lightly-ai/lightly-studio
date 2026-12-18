@@ -99,11 +99,10 @@ moves, with their undo and redo. Frontend only.
 
 - The backend stays as it is: `PUT /annotations` overwrites whole masks; create and delete are
   separate requests.
-- The undo stack is global and awaits async callbacks. The panel clears it after each
-  navigation, but a navigation that unmounts the panel first leaves it as it is. So the panel
-  drops the undo entries bound to the store (groups `mask-edit`, `annotation-delete`,
-  `annotation-move` and `annotation-duplicate`) when it destroys the store. A duplicate that
-  returns after that adds no undo entry: a navigation doesn't wait for its create.
+- The undo stack is global and awaits async callbacks. A navigation that unmounts the panel
+  doesn't clear it, so the panel drops a destroyed store's entries (groups `mask-edit`,
+  `annotation-delete`, `annotation-move` and `annotation-duplicate`). A duplicate that returns
+  after that adds no undo entry: a navigation doesn't wait for its create.
 
 ## Approaches
 

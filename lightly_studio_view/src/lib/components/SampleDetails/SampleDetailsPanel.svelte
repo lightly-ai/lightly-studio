@@ -39,8 +39,8 @@
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
     import { isDeleteKey, isOverlayTarget, isTextInputTarget } from '$lib/utils';
     import type { AnnotationsCache } from '$lib/services/maskEditStore';
-    import { provideMaskEditStore } from './provideMaskEditStore/provideMaskEditStore.svelte';
-    import { useWaitForMaskEdits } from './useWaitForMaskEdits/useWaitForMaskEdits';
+    import { provideMaskEditStore } from './provideMaskEditStore';
+    import { useWaitForMaskEdits } from './useWaitForMaskEdits';
 
     const {
         sampleId,
