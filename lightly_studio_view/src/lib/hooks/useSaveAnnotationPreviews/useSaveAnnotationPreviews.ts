@@ -46,6 +46,10 @@ export const useSaveAnnotationPreviews = ({
             created,
             undoStackBefore,
             addReversibleAction,
+            // TODO(Michal, 12/2026): The undo deletes the saved annotations outside the mask edit
+            // store. A stroke before the next reload can trim a deleted mask, and the store then
+            // takes its failure path. To send the deletes through the store, queue all of them in
+            // one `sendCardRequests` call, so that a navigation cannot stop the undo part-way.
             deleteAnnotation: (annotationId, annotationType, options) =>
                 deleteAnnotation(annotationId, annotationType, undefined, {
                     ...options,

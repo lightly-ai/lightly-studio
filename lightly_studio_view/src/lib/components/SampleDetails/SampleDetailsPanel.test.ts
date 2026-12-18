@@ -672,7 +672,9 @@ describe('SampleDetailsPanel mask edit store', () => {
         const undoGroups = () => get(reversibleActions).map((action) => action.groupId);
         const { rerender, unmount } = render(SampleDetailsPanel, { props: defaultProps });
         const addStoreEntries = () =>
-            ['mask-edit', 'annotation-delete', 'annotation-move'].forEach(addEntry);
+            ['mask-edit', 'annotation-delete', 'annotation-move', 'annotation-duplicate'].forEach(
+                addEntry
+            );
         addStoreEntries();
         addEntry('annotation-edit');
 

@@ -10,6 +10,7 @@ import {
     type AnnotationsCache,
     type MaskEditStore
 } from '$lib/services/maskEditStore';
+import { ANNOTATION_DUPLICATE_GROUP_ID } from '$lib/services/addAnnotationCreateToUndoStack';
 import { ANNOTATION_DELETE_GROUP_ID } from '$lib/services/addAnnotationDeleteToUndoStack';
 import { ANNOTATION_MOVE_GROUP_ID } from '$lib/services/addAnnotationMoveToUndoStack';
 
@@ -17,7 +18,8 @@ import { ANNOTATION_MOVE_GROUP_ID } from '$lib/services/addAnnotationMoveToUndoS
 const STORE_UNDO_GROUP_IDS = [
     MASK_EDIT_UNDO_GROUP_ID,
     ANNOTATION_DELETE_GROUP_ID,
-    ANNOTATION_MOVE_GROUP_ID
+    ANNOTATION_MOVE_GROUP_ID,
+    ANNOTATION_DUPLICATE_GROUP_ID
 ];
 
 interface ProvideMaskEditStoreParams {
@@ -71,8 +73,8 @@ export function provideMaskEditStore({
 
     function destroyStore(store: MaskEditStore): void {
         store.destroy();
-        // A destroyed store refuses the undo of its strokes, card deletes and moves, and the undo
-        // stack can outlive it.
+        // A destroyed store refuses the undo of its strokes, card deletes, moves and duplicates,
+        // and the undo stack can outlive it.
         STORE_UNDO_GROUP_IDS.forEach(clearReversibleActionsByGroupId);
     }
 
