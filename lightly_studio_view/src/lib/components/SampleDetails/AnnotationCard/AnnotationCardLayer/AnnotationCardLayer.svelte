@@ -7,8 +7,7 @@
 
     // The cards over the canvas: the class picker of a drawn box, else the card of the selected
     // box, mask or polygon, for class, source and delete. The cards hide themselves while drawing.
-    // A setting turns off the card of the selected annotation. The class picker stays, because a
-    // drawn box needs a class.
+    // The setting hides only the card of the selected annotation: a drawn box still needs a class.
     interface Props {
         /** The collection that owns the annotation classes and sources. */
         collectionId: string;
