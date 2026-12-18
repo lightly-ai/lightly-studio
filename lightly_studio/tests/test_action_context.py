@@ -1,10 +1,10 @@
-"""Tests for the action context of the change log."""
+"""Tests for the action context."""
 
 import contextvars
 from uuid import UUID
 
-from lightly_studio.change_log import action_context
-from lightly_studio.change_log.action_context import ActionContext, ChangeSource
+from lightly_studio import action_context
+from lightly_studio.action_context import ActionContext, ChangeSource
 
 _USER_ID = UUID("0b6f3c1e-8f2a-4d4b-9a51-3c2e7d9f1a6b")
 

@@ -12,12 +12,12 @@ from sqlmodel import Session
 import lightly_studio.api.dependencies.action_context as action_context_dependency_module
 import lightly_studio.api.routes.api.operator as operator_routes_module
 import lightly_studio.plugins.operator_registry as operator_registry_module
+from lightly_studio import action_context
+from lightly_studio.action_context import ActionContext, ChangeSource
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_NOT_FOUND,
     HTTP_STATUS_OK,
 )
-from lightly_studio.change_log import action_context
-from lightly_studio.change_log.action_context import ActionContext, ChangeSource
 from lightly_studio.models.collection import SampleType
 from lightly_studio.plugins.base_operator import BaseOperator, OperatorResult, OperatorStatus
 from lightly_studio.plugins.operator_context import ExecutionContext, OperatorScope
@@ -550,7 +550,7 @@ class ImageScopeOperator(BaseOperator):
 
 @dataclass
 class ActionContextOperator(BaseOperator):
-    """Operator that keeps the change log action context of its run."""
+    """Operator that keeps the action context of its run."""
 
     name: str = "action-context"
     description: str = "keeps the action context"

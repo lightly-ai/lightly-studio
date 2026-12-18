@@ -3,6 +3,8 @@
 The API sets the context once per request, so the write functions need no actor parameter. A
 job of the in-process job runner keeps the context of the request that submits it. The SDK in
 process sets no context. Its writes through the public API get the context of the request.
+
+LightlyStudio sets this context but does not read it.
 """
 
 from __future__ import annotations
@@ -52,9 +54,7 @@ class ActionContext:
     operator_name: str | None = None
 
 
-_current_context: ContextVar[ActionContext | None] = ContextVar(
-    "change_log_action_context", default=None
-)
+_current_context: ContextVar[ActionContext | None] = ContextVar("action_context", default=None)
 
 
 def current_action_context() -> ActionContext | None:
