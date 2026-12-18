@@ -6,26 +6,30 @@ import {
     type SuperpixelMaskEditor,
     type SuperpixelStrokePreview
 } from '@lightly-ai/slic';
-import { decodeRLEToBinaryMask } from '$lib/components/SampleAnnotation/utils';
+import type { PixelMask } from '$lib/services/maskEditStore';
 import { traceSlicStroke } from './traceSlicStroke';
 
 interface SlicMaskEditorProps {
     segmentation: Segmentation;
     width: number;
     height: number;
-    segmentationMask?: number[] | null;
+    /** The current mask of the stroke's target; null for none. Read when a stroke begins. */
+    getMask: () => PixelMask | null;
 }
 
+/**
+ * Keeps the `SuperpixelMaskEditor` interface of the library, but `commitStroke` returns only the
+ * pixels of the touched superpixels. The mask edit store applies them to the current mask.
+ */
 export function createSlicMaskEditor({
     segmentation,
     width,
     height,
-    segmentationMask
+    getMask
 }: SlicMaskEditorProps) {
-    let mask = segmentationMask
-        ? decodeRLEToBinaryMask(segmentationMask, width, height)
-        : new Uint8Array(width * height);
+    const readMask = () => getMask()?.slice() ?? new Uint8Array(width * height);
     let strokeMask: Uint8Array | null = null;
+    let touchedPixels: Uint8Array | null = null;
     let mode: SuperpixelStrokePreview['mode'] = 'add';
     const touchedLabels = new Set<number>();
     let lastPoint: { x: number; y: number } | null = null;
@@ -58,9 +62,12 @@ export function createSlicMaskEditor({
         }
     }
     const paint = (label: number) => {
-        if (!strokeMask || touchedLabels.has(label)) return;
+        if (!strokeMask || !touchedPixels || touchedLabels.has(label)) return;
         touchedLabels.add(label);
-        for (const index of targetPixels(label)) strokeMask[index] = mode === 'add' ? 1 : 0;
+        for (const index of targetPixels(label)) {
+            strokeMask[index] = mode === 'add' ? 1 : 0;
+            touchedPixels[index] = 1;
+        }
     };
     const preview = (): SuperpixelStrokePreview => ({
         mode,
@@ -70,15 +77,17 @@ export function createSlicMaskEditor({
     });
     const cancelStroke = () => {
         strokeMask = null;
+        touchedPixels = null;
         lastPoint = null;
         touchedLabels.clear();
     };
     const editor: SuperpixelMaskEditor = {
-        getMask: () => mask.slice(),
+        getMask: readMask,
         getLabelAtPoint: labelAtPoint,
         getSegmentPreviewMask: (label) => createMaskForLabels(segmentation, [label]),
         beginStroke(point) {
             cancelStroke();
+            const mask = readMask();
             mode = 'add';
             for (const index of targetPixels(labelAtPoint(point))) {
                 if (mask[index]) {
@@ -86,7 +95,8 @@ export function createSlicMaskEditor({
                     break;
                 }
             }
-            strokeMask = mask.slice();
+            strokeMask = mask;
+            touchedPixels = new Uint8Array(width * height);
             paint(labelAtPoint(point));
             lastPoint = point;
             return preview();
@@ -101,10 +111,9 @@ export function createSlicMaskEditor({
             return touchedLabels.size === count ? null : preview();
         },
         commitStroke() {
-            if (!strokeMask) return null;
-            mask = strokeMask;
+            const pixels = touchedPixels;
             cancelStroke();
-            return mask.slice();
+            return pixels;
         },
         cancelStroke
     };

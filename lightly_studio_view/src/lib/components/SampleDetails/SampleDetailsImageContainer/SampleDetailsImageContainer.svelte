@@ -542,11 +542,9 @@
                 <SampleSlicRect
                     bind:interactionRect
                     {sample}
-                    {sampleId}
                     {collectionId}
                     {drawerStrokeColor}
                     {imageUrl}
-                    {refetch}
                 />
             {:else if sampleDetailsToolbarContext.status === 'bounding-box' && !annotationLabelContext.isOnAnnotationDetailsView && annotationTypeInCurrentView == AnnotationType.OBJECT_DETECTION}
                 <SampleObjectDetectionRect
