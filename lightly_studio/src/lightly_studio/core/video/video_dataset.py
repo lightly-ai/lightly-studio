@@ -113,7 +113,8 @@ class VideoDataset(BaseSampleDataset[VideoSample]):
                 uses default VIDEO_EXTENSIONS.
             num_decode_threads: Optional override for the number of CPU decode threads.
                 If omitted, the available CPU cores - 1 (max 16) are used.
-            embed: If True, generate embeddings for the newly added videos.
+            embed: If True, generate embeddings for the newly added videos and for the
+                videos of the dataset without an embedding of the default model.
             embed_frames: If True, generate image embeddings for the extracted video frames
                 during decoding.
             target_fps: Optional target frame rate for subsampling. When set below the source
@@ -164,7 +165,8 @@ class VideoDataset(BaseSampleDataset[VideoSample]):
                 Note: This is used when a path in YouTube-VIS does not contain the file extension.
             annotation_type: The type of annotation to be loaded (e.g., 'ObjectDetection',
                 'InstanceSegmentation').
-            embed: If True, generate embeddings for the newly added videos.
+            embed: If True, generate embeddings for the newly added videos and for the
+                videos of the dataset without an embedding of the default model.
             embed_frames: If True, generate image embeddings for the extracted video frames
                 during decoding.
             limit: Maximum number of samples to load. By default, all samples are loaded.

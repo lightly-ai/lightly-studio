@@ -40,6 +40,7 @@ from lightly_studio.resolvers import (
     video_frame_resolver,
     video_resolver,
 )
+from lightly_studio.transport import active_transport
 from tests.helpers_resolvers import create_collection, create_embedding_model
 from tests.resolvers.video.helpers import VideoStub, create_video_file, create_videos
 
@@ -1030,6 +1031,96 @@ def test_load_video_annotations_from_labelformat__runs_again_without_duplicates(
 
     # Assert: 2 boxes in VIDEO_1_BOXES and 3 boxes in VIDEO_2_BOXES.
     assert len(annotation_resolver.get_all(session=persistent_session).annotations) == 5
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_load_video_annotations_from_labelformat__second_run_leaves_no_empty_object_tracks(
+    persistent_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    # Arrange: the first run stops after it adds the object track of the video.
+    create_video_file(
+        output_path=tmp_path / "video.mp4", width=640, height=480, num_frames=2, fps=2
+    )
+    categories = [Category(id=0, name="cat")]
+    input_labels = _ObjectDetectionTrackInput(
+        categories=categories,
+        video_annotations=[
+            _get_object_detection_track(
+                filename="video.mp4",
+                number_of_frames=2,
+                categories=categories,
+                boxes_by_object=[[[1.0, 2.0, 3.0, 4.0], None]],
+                object_track_id=7,
+            )
+        ],
+    )
+    collection = create_collection(session=persistent_session, sample_type=SampleType.VIDEO)
+    interruption = mocker.patch.object(
+        add_videos, "_process_video_annotations_object_detection", side_effect=KeyboardInterrupt
+    )
+    with pytest.raises(KeyboardInterrupt):
+        add_videos.load_video_annotations_from_labelformat(
+            collection_id=collection.collection_id,
+            dataset_id=collection.dataset_id,
+            video_paths=[str(tmp_path / "video.mp4")],
+            input_labels=input_labels,
+            input_labels_paths_root=tmp_path,
+        )
+    mocker.stop(interruption)
+
+    # Act
+    add_videos.load_video_annotations_from_labelformat(
+        collection_id=collection.collection_id,
+        dataset_id=collection.dataset_id,
+        video_paths=[str(tmp_path / "video.mp4")],
+        input_labels=input_labels,
+        input_labels_paths_root=tmp_path,
+    )
+
+    # Assert
+    tracks = persistent_session.exec(select(ObjectTrackTable)).all()
+    annotations = annotation_resolver.get_all(session=persistent_session).annotations
+    assert len(tracks) == 1
+    assert [annotation.object_track_id for annotation in annotations] == [tracks[0].object_track_id]
+
+
+@pytest.mark.usefixtures("both_transports")
+def test_load_video_annotations_from_labelformat__failed_cleanup_keeps_original_error(
+    persistent_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    create_video_file(
+        output_path=tmp_path / "video.mp4", width=640, height=480, num_frames=2, fps=2
+    )
+    categories = [Category(id=0, name="cat")]
+    input_labels = _ObjectDetectionTrackInput(
+        categories=categories,
+        video_annotations=[
+            _get_object_detection_track(
+                filename="video.mp4",
+                number_of_frames=2,
+                categories=categories,
+                boxes_by_object=[[[1.0, 2.0, 3.0, 4.0], None]],
+                object_track_id=7,
+            )
+        ],
+    )
+    collection = create_collection(session=persistent_session, sample_type=SampleType.VIDEO)
+    mocker.patch.object(
+        add_videos, "_process_video_annotations_object_detection", side_effect=KeyboardInterrupt
+    )
+    annotations_transport = active_transport.get_transport().annotations
+    mocker.patch.object(
+        type(annotations_transport), "delete_empty_object_tracks", side_effect=RuntimeError
+    )
+
+    with pytest.raises(KeyboardInterrupt):
+        add_videos.load_video_annotations_from_labelformat(
+            collection_id=collection.collection_id,
+            dataset_id=collection.dataset_id,
+            video_paths=[str(tmp_path / "video.mp4")],
+            input_labels=input_labels,
+            input_labels_paths_root=tmp_path,
+        )
 
 
 @pytest.mark.usefixtures("both_transports")

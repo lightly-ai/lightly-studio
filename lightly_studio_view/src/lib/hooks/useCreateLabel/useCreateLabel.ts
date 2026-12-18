@@ -23,27 +23,19 @@ export const useCreateLabel = ({ getCollectionId }: { getCollectionId: () => str
     const canCreateLabel = useCanCreateAnnotationClass();
 
     // Below editor it sends no request and shows nothing. The caller shows the error.
-    const createLabel = (inputs: AnnotationLabelCreate) =>
-        new Promise<CreateAnnotationLabelResponse>((resolve, reject) => {
-            if (!canCreateLabel) {
-                reject(new AnnotationClassNotAvailableError(inputs.annotation_label_name));
-                return;
-            }
-            mutation.mutate(
-                {
-                    path: { collection_id: getCollectionId() },
-                    body: inputs
-                },
-                {
-                    onSuccess: (data) => {
-                        resolve(data);
-                    },
-                    onError: (error) => {
-                        reject(error);
-                    }
-                }
-            );
+    const createLabel = async (
+        inputs: AnnotationLabelCreate,
+        collectionId: string = getCollectionId()
+    ): Promise<CreateAnnotationLabelResponse> => {
+        if (!canCreateLabel) {
+            throw new AnnotationClassNotAvailableError(inputs.annotation_label_name);
+        }
+        // No per-call callbacks: TanStack drops them when the observer unmounts.
+        return mutation.mutateAsync({
+            path: { collection_id: collectionId },
+            body: inputs
         });
+    };
 
     return {
         createLabel,

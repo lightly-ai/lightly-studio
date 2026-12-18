@@ -73,11 +73,11 @@ async function undo() {
     const action = get(undoStack)[0];
     if (!action) return;
     const countBefore = addedActionCount;
-    await applyHistory(action.execute);
+    await applyHistoryStep(action.execute, countBefore);
     // A clear while the callback ran removed the entry.
     if (!get(undoStack).includes(action)) return;
     undoStack.update((actions) => actions.filter((entry) => entry !== action));
-    if (addedActionCount !== countBefore || isRedoInvalidatedDuringStep) {
+    if (isRedoInvalidatedSince(countBefore)) {
         // An edit made meanwhile invalidates every undone entry.
         redoStack.set([]);
         return;
@@ -91,7 +91,7 @@ async function redo() {
     if (!action?.redo) return;
     const countBefore = addedActionCount;
     const undoStackBefore = get(undoStack);
-    await applyHistory(action.redo);
+    await applyHistoryStep(action.redo, countBefore);
     // A clear while the callback ran removed the entry.
     if (!get(redoStack).includes(action)) return;
     redoStack.update((actions) => actions.filter((entry) => entry !== action));
@@ -103,9 +103,25 @@ async function redo() {
         undoStack.update((actions) => [action, ...actions].slice(0, MAX_ENTRIES));
     }
     // An edit made meanwhile invalidates the entries that are still undone.
-    if (isActionAdded || isRedoInvalidatedDuringStep) {
+    if (isRedoInvalidatedSince(countBefore)) {
         redoStack.set([]);
     }
+}
+
+/** Runs an undo or a redo callback. When it fails, the failed entry stays on its stack, but an
+ *  edit made meanwhile still clears the redo stack, a failed redo entry with it. */
+async function applyHistoryStep(callback: ReversibleActionCallback, countBefore: number) {
+    try {
+        await applyHistory(callback);
+    } catch (error) {
+        if (isRedoInvalidatedSince(countBefore)) redoStack.set([]);
+        throw error;
+    }
+}
+
+/** True when an edit was added or invalidated the redo stack since the step started. */
+function isRedoInvalidatedSince(countBefore: number): boolean {
+    return addedActionCount !== countBefore || isRedoInvalidatedDuringStep;
 }
 
 function insertBelowNewEntries(
@@ -142,6 +158,13 @@ function clearReversibleActionsByGroupId(groupId: string) {
     redoStack.update((actions) => actions.filter((action) => action.groupId !== groupId));
 }
 
+/** Removes the entries with these IDs from the undo and the redo stack. */
+function removeReversibleActions(ids: string[]) {
+    const removedIds = new Set(ids);
+    undoStack.update((actions) => actions.filter((action) => !removedIds.has(action.id)));
+    redoStack.update((actions) => actions.filter((action) => !removedIds.has(action.id)));
+}
+
 function hasReversibleActions() {
     return get(undoStack).length > 0;
 }
@@ -159,6 +182,7 @@ export const useReversibleActions = () => ({
     invalidateRedo,
     clearReversibleActions,
     clearReversibleActionsByGroupId,
+    removeReversibleActions,
     hasReversibleActions,
     getHistoryGeneration
 });
