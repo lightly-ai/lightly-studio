@@ -280,6 +280,27 @@ class TestDataset:
             assert count_sample_embeddings(session=db_session, sample_id=video.sample_id) == 1
 
     @pytest.mark.usefixtures("both_transports")
+    def test_dataset_add_videos_from_path__rerun_embeds_videos_with_existing_default_model(
+        self,
+        db_session: Session,
+        tmp_path: Path,
+    ) -> None:
+        create_video_file(output_path=tmp_path / "a.mp4", width=16, height=16, num_frames=2)
+        dataset = VideoDataset.create(name="test_dataset")
+        dataset.add_videos_from_path(path=tmp_path, embed=True, embed_frames=False)
+        create_video_file(output_path=tmp_path / "b.mp4", width=16, height=16, num_frames=2)
+        dataset.add_videos_from_path(path=tmp_path, embed=False, embed_frames=False)
+
+        dataset.add_videos_from_path(path=tmp_path, embed=True, embed_frames=False)
+
+        videos = video_resolver.get_all_by_collection_id(
+            session=db_session, collection_id=dataset.collection_id
+        ).samples
+        assert len(videos) == 2
+        for video in videos:
+            assert count_sample_embeddings(session=db_session, sample_id=video.sample_id) == 1
+
+    @pytest.mark.usefixtures("both_transports")
     def test_dataset_add_videos_from_path__frames_added_later_use_the_video_space(
         self,
         db_session: Session,
