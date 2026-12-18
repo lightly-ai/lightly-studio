@@ -1,0 +1,102 @@
+"""The listener of writes to annotations and its default.
+
+A deployment uses `AnnotationListener`, `get_annotation_listener` and `AnnotationListenerDep`:
+it replaces `get_annotation_listener` to hear about writes. The other functions here are helpers
+for the OSS routes that write annotations.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Collection, Iterable, Iterator
+from contextlib import contextmanager
+from typing import Annotated, Protocol
+from uuid import UUID
+
+from fastapi import Depends
+from sqlmodel import Session
+
+from lightly_studio.resolvers import annotation_resolver
+
+
+class AnnotationListener(Protocol):
+    """Hears about writes to annotations."""
+
+    def annotations_changed(self, session: Session, sample_ids: Collection[UUID]) -> None:
+        """Hear about a write to annotations.
+
+        `sample_ids` are the parent samples of the annotations that a write created, changed or
+        deleted, in no order. Called after the write succeeds, in the request of the write. A
+        listener that must not fail the write handles its own errors.
+        """
+
+
+class NoListener:
+    """The listener that does nothing."""
+
+    def annotations_changed(self, session: Session, sample_ids: Collection[UUID]) -> None:
+        """Do nothing."""
+
+
+def get_annotation_listener() -> AnnotationListener:
+    """Return the listener that does nothing."""
+    return NoListener()
+
+
+AnnotationListenerDep = Annotated[AnnotationListener, Depends(get_annotation_listener)]
+
+
+def listens(listener: AnnotationListener) -> bool:
+    """Return False for the listener that does nothing.
+
+    A route skips reading the samples of a write when it returns False.
+    """
+    return not isinstance(listener, NoListener)
+
+
+def notify(listener: AnnotationListener, session: Session, sample_ids: Iterable[UUID]) -> None:
+    """Tell `listener` about a write to the annotations of `sample_ids`.
+
+    A route calls it after its write succeeds. It does not call `listener` if `sample_ids` is
+    empty.
+    """
+    unique_sample_ids = set(sample_ids)
+    if unique_sample_ids:
+        listener.annotations_changed(session=session, sample_ids=unique_sample_ids)
+
+
+def notify_annotations(
+    listener: AnnotationListener, session: Session, annotation_ids: Collection[UUID]
+) -> None:
+    """Tell `listener` about a write to the annotations `annotation_ids`.
+
+    A route calls it after it creates or changes the annotations. IDs that do not exist are
+    ignored.
+    """
+    if not listens(listener=listener):
+        return
+    notify(
+        listener=listener,
+        session=session,
+        sample_ids=annotation_resolver.get_parent_sample_ids(
+            session=session, annotation_ids=annotation_ids
+        ),
+    )
+
+
+@contextmanager
+def notify_on_success(
+    listener: AnnotationListener, session: Session, annotation_ids: Collection[UUID]
+) -> Iterator[None]:
+    """Tell `listener` about a write to `annotation_ids` if the `with` block succeeds.
+
+    Reads the parent samples before the block, so a block that deletes the annotations still
+    reports them. An exception in the block skips the call.
+    """
+    if not listens(listener=listener):
+        yield
+        return
+    parent_sample_ids = annotation_resolver.get_parent_sample_ids(
+        session=session, annotation_ids=annotation_ids
+    )
+    yield
+    notify(listener=listener, session=session, sample_ids=parent_sample_ids)
