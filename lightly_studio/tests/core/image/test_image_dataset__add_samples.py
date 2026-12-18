@@ -14,7 +14,6 @@ from sqlmodel import Session
 
 from lightly_studio import ImageDataset
 from lightly_studio.core.image import add_annotations
-from lightly_studio.resolvers import collection_resolver
 from tests.helpers_resolvers import count_sample_embeddings
 
 IMAGE_SIZE = 10
@@ -147,26 +146,21 @@ def test_add_samples__second_run_adds_no_annotations(
     assert annotation.class_name == "cat"
 
 
-@pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+@pytest.mark.usefixtures("both_transports")
 @pytest.mark.parametrize("add_samples", ADD_SAMPLES_FUNCTIONS)
-def test_add_samples__remote_annotation_embeddings(
-    persistent_session: Session,
-    connect_transport: Callable[[], None],
-    add_samples: Callable[..., None],
-    tmp_path: Path,
+def test_add_samples__with_annotation_embeddings(
+    persistent_session: Session, add_samples: Callable[..., None], tmp_path: Path
 ) -> None:
     _create_image(tmp_path=tmp_path)
     dataset = ImageDataset.create(name="test_dataset")
-    connect_transport()
 
-    with pytest.raises(NotImplementedError, match="Pass embed_annotations=False"):
-        add_samples(dataset=dataset, tmp_path=tmp_path)
+    add_samples(dataset=dataset, tmp_path=tmp_path)
 
-    assert list(dataset) == []
-    source = collection_resolver.get_by_name(
-        session=persistent_session, name="gt", parent_collection_id=dataset.collection_id
+    (sample,) = list(dataset)
+    (annotation,) = sample.annotations
+    assert (
+        count_sample_embeddings(session=persistent_session, sample_id=annotation.annotation_id) == 1
     )
-    assert source is None
 
 
 def _create_image(tmp_path: Path) -> None:
