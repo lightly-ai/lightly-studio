@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get, writable, type Writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
+import type { AnnotationLabelTable } from '$lib/api/lightly_studio_local';
 import type { AnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
 import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
 import { resetPickedClassesForTests } from '$lib/hooks/useStickyClass/useStickyClass';
@@ -13,7 +14,7 @@ import {
 } from '$lib/services/maskEditStore/tests/helpers';
 import { useCommitMaskStroke } from './useCommitMaskStroke';
 
-type LabelList = { annotation_label_name?: string }[];
+type LabelList = Pick<AnnotationLabelTable, 'annotation_label_name'>[];
 
 const { mocks } = vi.hoisted(() => ({
     mocks: {

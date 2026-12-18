@@ -1,6 +1,7 @@
 import { onDestroy } from 'svelte';
 import { get, type Readable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
+import type { ReadAnnotationLabelsResponse } from '$lib/api/lightly_studio_local';
 import { useMaskEditStore } from '$lib/contexts/maskEditStore';
 import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
 import {
@@ -19,8 +20,6 @@ import type {
     StrokeOutcome,
     StrokeStart
 } from '$lib/services/maskEditStore';
-
-type LabelList = { annotation_label_name?: string }[];
 
 /** From `begin`: the store current at pointer down, and its stroke start. */
 export interface StrokeHandle {
@@ -137,7 +136,7 @@ export function useCommitMaskStroke({
             resolveStickyClass({
                 collectionId,
                 stickyClass: get(stickyClasses)[collectionId],
-                classNames: loadedLabels?.map((label) => label.annotation_label_name ?? '')
+                classNames: loadedLabels?.map((label) => label.annotation_label_name)
             }) ?? (await requestLabelName(collectionId));
         if (labelName === undefined) return undefined;
         if (!loadedLabels) {
@@ -147,7 +146,7 @@ export function useCommitMaskStroke({
         return labelName;
     }
 
-    function loadLabels(): Promise<LabelList | undefined> {
+    function loadLabels(): Promise<ReadAnnotationLabelsResponse | undefined> {
         if (labels.data) return Promise.resolve(labels.data);
         return labels.refetch().then((result) => result.data);
     }
