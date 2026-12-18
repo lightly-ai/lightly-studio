@@ -263,6 +263,41 @@ def test_v1_read_sequence_samples__sequence_not_found(test_client: TestClient) -
     assert response.json() == {"error": f"Sequence with ID {UNKNOWN_SEQUENCE_ID} not found."}
 
 
+def test_v1_read_recording(test_client: TestClient, db_session: Session) -> None:
+    collection = create_collection(session=db_session, sample_type=SampleType.SEQUENCE)
+    recording_id = recording_resolver.create(
+        session=db_session,
+        dataset_id=collection.dataset_id,
+        uri="/data/drive.mcap",
+        format_=RecordingFormat.MCAP,
+    )
+    recording_resolver.set_reference_frame_ids(
+        session=db_session, recording_id=recording_id, frame_ids=["map", "base_link"]
+    )
+    # This recording is not requested.
+    _create_recording_id(session=db_session)
+
+    response = test_client.get(f"/api/v1/recordings/{recording_id}")
+
+    assert response.status_code == HTTP_STATUS_OK
+    assert response.json() == {
+        "recording_id": str(recording_id),
+        "dataset_id": str(collection.dataset_id),
+        "format": "mcap",
+        "uri": "/data/drive.mcap",
+        "reference_frame_ids": ["map", "base_link"],
+    }
+
+
+def test_v1_read_recording__not_found(test_client: TestClient) -> None:
+    recording_id = uuid4()
+
+    response = test_client.get(f"/api/v1/recordings/{recording_id}")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert response.json() == {"error": f"Recording with ID {recording_id} not found."}
+
+
 @pytest.mark.parametrize(
     ("path", "body"),
     [
