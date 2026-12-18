@@ -64,7 +64,6 @@ export {
 export { useSelectClassDialog } from '$lib/hooks/useSelectClassDialog/useSelectClassDialog';
 export { useTracks } from '$lib/hooks/useTracks/useTracks.svelte';
 export { usePendingOperations } from '$lib/hooks/usePendingOperations/usePendingOperations';
-export { useSegmentationMaskBrush } from '$lib/hooks/useSegmentationMaskBrush';
 
 export { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
 export { useAnnotation } from '$lib/hooks/useAnnotation/useAnnotation';
