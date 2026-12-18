@@ -59,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Python SDK: `add_samples_from_labelformat` and `add_samples_from_coco_caption` accept a cloud bucket path for the images. `add_samples_from_coco_caption` also accepts one for the captions file.
 - Python SDK: `add_videos_from_youtube_vis` accepts a cloud bucket path for the videos.
+- Python SDK: `add_videos_from_youtube_vis` no longer leaves object tracks without annotations when you run it again after an interrupted import.
 - Python SDK: `add_samples_from_labelformat`, `add_samples_from_yolo`, `add_samples_from_coco`, `add_samples_from_pascal_voc_segmentations` and `add_samples_from_lightly` add annotations to images that are already in the dataset if their annotation source has none. Run them again after an interrupted ingestion to add the missing annotations without duplicates.
 - Python SDK: Run `add_samples_from_coco_caption` again after an interrupted ingestion to add the missing captions. A second run does not add captions twice.
 - Python SDK: Run `add_samples_from_*` again after an interrupted ingestion to add the split tag and the directory tags to the input images that are already in the dataset.

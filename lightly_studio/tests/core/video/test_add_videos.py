@@ -1033,6 +1033,57 @@ def test_load_video_annotations_from_labelformat__runs_again_without_duplicates(
 
 
 @pytest.mark.usefixtures("both_transports")
+def test_load_video_annotations_from_labelformat__second_run_leaves_no_empty_object_tracks(
+    persistent_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    # Arrange: the first run stops after it adds the object track of the video.
+    create_video_file(
+        output_path=tmp_path / "video.mp4", width=640, height=480, num_frames=2, fps=2
+    )
+    categories = [Category(id=0, name="cat")]
+    input_labels = _ObjectDetectionTrackInput(
+        categories=categories,
+        video_annotations=[
+            _get_object_detection_track(
+                filename="video.mp4",
+                number_of_frames=2,
+                categories=categories,
+                boxes_by_object=[[[1.0, 2.0, 3.0, 4.0], None]],
+                object_track_id=7,
+            )
+        ],
+    )
+    collection = create_collection(session=persistent_session, sample_type=SampleType.VIDEO)
+    interruption = mocker.patch.object(
+        add_videos, "_process_video_annotations_object_detection", side_effect=KeyboardInterrupt
+    )
+    with pytest.raises(KeyboardInterrupt):
+        add_videos.load_video_annotations_from_labelformat(
+            collection_id=collection.collection_id,
+            dataset_id=collection.dataset_id,
+            video_paths=[str(tmp_path / "video.mp4")],
+            input_labels=input_labels,
+            input_labels_paths_root=tmp_path,
+        )
+    mocker.stop(interruption)
+
+    # Act
+    add_videos.load_video_annotations_from_labelformat(
+        collection_id=collection.collection_id,
+        dataset_id=collection.dataset_id,
+        video_paths=[str(tmp_path / "video.mp4")],
+        input_labels=input_labels,
+        input_labels_paths_root=tmp_path,
+    )
+
+    # Assert
+    tracks = persistent_session.exec(select(ObjectTrackTable)).all()
+    annotations = annotation_resolver.get_all(session=persistent_session).annotations
+    assert len(tracks) == 1
+    assert [annotation.object_track_id for annotation in annotations] == [tracks[0].object_track_id]
+
+
+@pytest.mark.usefixtures("both_transports")
 def test_load_video_annotations_from_labelformat__skips_existing_video_on_frame_mismatch(
     persistent_session: Session, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
