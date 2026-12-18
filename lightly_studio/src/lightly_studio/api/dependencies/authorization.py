@@ -81,6 +81,7 @@ PolicyDep = Annotated[Policy, Depends(get_policy)]
 def require(action: ActionBase) -> Callable[[Identity, Policy], None]:
     """Returns a dependency that rejects a user who may not do `action`.
 
+    The dependency has the attribute `action`, so that a test can find the routes of an action.
     Usage: `@router.delete(..., dependencies=[Depends(require(action=Action.DATASET_DELETE))])`.
     """
 
@@ -88,6 +89,8 @@ def require(action: ActionBase) -> Callable[[Identity, Policy], None]:
         if not policy.allows(identity=identity, action=action):
             raise ForbiddenError(f"The action '{action.value}' is not allowed.")
 
+    # mypy rejects `_check_action.action = action`: a callable type has no attribute `action`.
+    vars(_check_action)["action"] = action
     return _check_action
 
 

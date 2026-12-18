@@ -4,9 +4,11 @@ from collections.abc import Collection
 from uuid import UUID, uuid4
 
 import pytest
+from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.api.dependencies import annotation_listener
+from lightly_studio.resolvers import annotation_resolver
 from tests.helpers_resolvers import (
     create_annotation,
     create_annotation_label,
@@ -23,6 +25,40 @@ def test_get_annotation_listener__does_nothing(db_session: Session) -> None:
     assert not db_session.new
     assert not db_session.dirty
     assert not db_session.deleted
+
+
+def test_listens() -> None:
+    assert not annotation_listener.listens(listener=annotation_listener.get_annotation_listener())
+    assert annotation_listener.listens(listener=_RecordingListener())
+
+
+def test_notify_annotations__default_listener_reads_no_samples(
+    db_session: Session, mocker: MockerFixture
+) -> None:
+    get_parent_sample_ids = mocker.spy(annotation_resolver, "get_parent_sample_ids")
+
+    annotation_listener.notify_annotations(
+        listener=annotation_listener.get_annotation_listener(),
+        session=db_session,
+        annotation_ids=[uuid4()],
+    )
+
+    get_parent_sample_ids.assert_not_called()
+
+
+def test_notify_on_success__default_listener_reads_no_samples(
+    db_session: Session, mocker: MockerFixture
+) -> None:
+    get_parent_sample_ids = mocker.spy(annotation_resolver, "get_parent_sample_ids")
+
+    with annotation_listener.notify_on_success(
+        listener=annotation_listener.get_annotation_listener(),
+        session=db_session,
+        annotation_ids=[uuid4()],
+    ):
+        pass
+
+    get_parent_sample_ids.assert_not_called()
 
 
 def test_notify(db_session: Session) -> None:

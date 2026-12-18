@@ -10,7 +10,10 @@ from pydantic import BaseModel
 from sqlmodel import Session
 
 from lightly_studio.api.dependencies import annotation_listener, authorization
-from lightly_studio.api.dependencies.annotation_listener import AnnotationListenerDep
+from lightly_studio.api.dependencies.annotation_listener import (
+    AnnotationListener,
+    AnnotationListenerDep,
+)
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
@@ -55,6 +58,7 @@ def extend_sequence_track(  # noqa: PLR0913
     # The ticks of the track before the change have the deleted cuboids.
     previous_tick_ids = _get_tick_ids(
         session=session,
+        listener=listener,
         sequence_id=sequence_id,
         track_id=track_id,
         annotation_source_id=body.annotation_source_id,
@@ -72,6 +76,7 @@ def extend_sequence_track(  # noqa: PLR0913
         raise NotFoundError(f"MCAP sequence {sequence_id} not found in dataset {dataset_id}.")
     tick_ids = _get_tick_ids(
         session=session,
+        listener=listener,
         sequence_id=sequence_id,
         track_id=track_id,
         annotation_source_id=body.annotation_source_id,
@@ -83,9 +88,18 @@ def extend_sequence_track(  # noqa: PLR0913
 
 
 def _get_tick_ids(
-    session: Session, sequence_id: UUID, track_id: UUID, annotation_source_id: UUID
+    session: Session,
+    listener: AnnotationListener,
+    sequence_id: UUID,
+    track_id: UUID,
+    annotation_source_id: UUID,
 ) -> set[UUID]:
-    """Get the ticks of the sequence that have a cuboid of the track in the source."""
+    """Get the ticks of the sequence that have a cuboid of the track in the source.
+
+    Returns an empty set without a query if `listener` does nothing.
+    """
+    if not annotation_listener.listens(listener=listener):
+        return set()
     return annotation_resolver.get_parent_sample_ids_by_object_track_id(
         session=session,
         object_track_id=track_id,

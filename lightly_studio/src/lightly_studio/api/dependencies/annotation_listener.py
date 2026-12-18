@@ -1,4 +1,9 @@
-"""The listener of writes to annotations and its default."""
+"""The listener of writes to annotations and its default.
+
+A deployment uses `AnnotationListener`, `get_annotation_listener` and `AnnotationListenerDep`:
+it replaces `get_annotation_listener` to hear about writes. The other functions here are helpers
+for the OSS routes that write annotations.
+"""
 
 from __future__ import annotations
 
@@ -40,6 +45,14 @@ def get_annotation_listener() -> AnnotationListener:
 AnnotationListenerDep = Annotated[AnnotationListener, Depends(get_annotation_listener)]
 
 
+def listens(listener: AnnotationListener) -> bool:
+    """Return False for the listener that does nothing.
+
+    A route skips reading the samples of a write when it returns False.
+    """
+    return not isinstance(listener, NoListener)
+
+
 def notify(listener: AnnotationListener, session: Session, sample_ids: Iterable[UUID]) -> None:
     """Tell `listener` about a write to the annotations of `sample_ids`.
 
@@ -59,6 +72,8 @@ def notify_annotations(
     A route calls it after it creates or changes the annotations. IDs that do not exist are
     ignored.
     """
+    if not listens(listener=listener):
+        return
     notify(
         listener=listener,
         session=session,
@@ -77,6 +92,9 @@ def notify_on_success(
     Reads the parent samples before the block, so a block that deletes the annotations still
     reports them. An exception in the block skips the call.
     """
+    if not listens(listener=listener):
+        yield
+        return
     parent_sample_ids = annotation_resolver.get_parent_sample_ids(
         session=session, annotation_ids=annotation_ids
     )

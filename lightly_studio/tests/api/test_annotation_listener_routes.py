@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import inspect
 from collections.abc import Callable, Collection
 from typing import Any
 from uuid import UUID, uuid4
@@ -11,6 +10,7 @@ import pytest
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
+from pytest_mock import MockerFixture
 from sqlmodel import Session, col, select
 
 from lightly_studio.api import app as app_module
@@ -405,6 +405,34 @@ def test_listener__delete_sequence_track(
     assert listener.calls == [{tick_ids[0], tick_ids[1]}]
 
 
+def test_default_listener__extend_and_delete_sequence_track_read_no_ticks(
+    db_session: Session, mocker: MockerFixture
+) -> None:
+    app = app_module.create_app()
+    app.dependency_overrides[db_manager._session_dependency] = lambda: db_session
+    client = TestClient(app)
+    setup = sequence_track_helpers.create_track(session=db_session, tick_count=3, covered=[0, 1])
+    get_tick_ids = mocker.spy(annotation_resolver, "get_parent_sample_ids_by_object_track_id")
+    track_url = (
+        f"/datasets/{setup.fixture.sequence_collection.dataset_id}/mcap-sequences/"
+        f"{setup.fixture.sample_id}/tracks/{setup.track_id}"
+    )
+
+    extended = client.post(
+        f"{track_url}/extend",
+        json={
+            "annotation_source_id": str(setup.source_id),
+            "start_seq_number": 1,
+            "end_seq_number": 2,
+        },
+    )
+    deleted = client.delete(track_url, params={"annotation_source_id": str(setup.source_id)})
+
+    assert extended.status_code == HTTP_STATUS_OK
+    assert deleted.status_code == HTTP_STATUS_OK
+    get_tick_ids.assert_not_called()
+
+
 def test_listener__not_called_on_failed_write(
     client: TestClient, db_session: Session, listener: FakeListener
 ) -> None:
@@ -478,7 +506,7 @@ def _checks_annotation_write(dependant: Dependant) -> bool:
             call is not None
             and getattr(call, "__module__", None) == authorization.__name__
             and call.__qualname__.startswith(f"{authorization.require.__name__}.<locals>.")
-            and inspect.getclosurevars(call).nonlocals.get("action") == Action.ANNOTATION_WRITE
+            and getattr(call, "action", None) == Action.ANNOTATION_WRITE
         ):
             return True
         if _checks_annotation_write(dependant=sub_dependant):

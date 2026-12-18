@@ -46,6 +46,12 @@ def test_require(client: TestClient) -> None:
     assert response.json() == {"status": "deleted"}
 
 
+def test_require__has_the_action() -> None:
+    check = authorization.require(action=Action.DATASET_DELETE)
+
+    assert getattr(check, "action", None) == Action.DATASET_DELETE
+
+
 def test_require__override_denies(app: FastAPI, client: TestClient) -> None:
     app.dependency_overrides[authorization.get_policy] = helpers.get_deny_all_policy
 

@@ -43,11 +43,15 @@ def delete_sequence_track(  # noqa: PLR0913
     Raises:
         NotFoundError: If the sequence does not belong to the dataset.
     """
-    tick_ids = annotation_resolver.get_parent_sample_ids_by_object_track_id(
-        session=session,
-        object_track_id=track_id,
-        annotation_collection_id=annotation_source_id,
-        sequence_id=sequence_id,
+    tick_ids = (
+        annotation_resolver.get_parent_sample_ids_by_object_track_id(
+            session=session,
+            object_track_id=track_id,
+            annotation_collection_id=annotation_source_id,
+            sequence_id=sequence_id,
+        )
+        if annotation_listener.listens(listener=listener)
+        else set()
     )
     deleted = recording_service.delete_sequence_track(
         session=session,

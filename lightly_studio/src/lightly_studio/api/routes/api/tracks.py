@@ -65,11 +65,12 @@ def update_parent_track(
     if track_view is None:
         raise NotFoundError(f"Track {track_id} not found.")
     # The track has a new ID: the update moves its annotations to a replacement track.
-    annotation_listener.notify(
-        listener=listener,
-        session=session,
-        sample_ids=annotation_resolver.get_parent_sample_ids_by_object_track_id(
-            session=session, object_track_id=track.object_track_id
-        ),
-    )
+    if annotation_listener.listens(listener=listener):
+        annotation_listener.notify(
+            listener=listener,
+            session=session,
+            sample_ids=annotation_resolver.get_parent_sample_ids_by_object_track_id(
+                session=session, object_track_id=track.object_track_id
+            ),
+        )
     return track_view
