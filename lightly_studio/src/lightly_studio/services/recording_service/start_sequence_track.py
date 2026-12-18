@@ -11,6 +11,9 @@ from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.models.annotation.object_track import ObjectTrackTable
 from lightly_studio.resolvers import annotation_resolver, object_track_resolver, sequence_resolver
 from lightly_studio.services.recording_service.get_ticks import get_ticks
+from lightly_studio.write_recorder import recorder
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
 
 _START_LOCK = threading.Lock()
 
@@ -22,6 +25,8 @@ def start_sequence_track(
 
     A row lock claims the cuboid while its track is created and attached in the same
     transaction, so concurrent requests cannot claim it or leave an empty track.
+
+    The change of the cuboid is one write block, and the function commits it.
 
     Args:
         session: The database session.
@@ -63,16 +68,22 @@ def start_sequence_track(
             raise ValueError(f"Annotation {annotation_id} already belongs to a track.")
 
         try:
-            track = object_track_resolver.create_with_next_number(
-                session=session, dataset_id=dataset_id, commit=False
-            )
-            object_track_resolver.add_annotation_to_object_track(
-                session=session,
-                annotation_id=annotation_id,
-                object_track_id=track.object_track_id,
-                commit=False,
-            )
-            session.commit()
+            with recorder.record_writes(
+                session=session, action_type=ActionType.ANNOTATION_UPDATE_TRACK
+            ) as writes:
+                writes.will_change(entity_type=EntityType.ANNOTATION, entity_ids=[annotation_id])
+                track = object_track_resolver.create_with_next_number(
+                    session=session, dataset_id=dataset_id, commit=False
+                )
+                object_track_resolver.add_annotation_to_object_track(
+                    session=session,
+                    annotation_id=annotation_id,
+                    object_track_id=track.object_track_id,
+                    commit=False,
+                )
+                # The resolver commits the delete of the cuboid, but not its new row. Commit the
+                # row before the recorder runs, or an error of the recorder loses the cuboid.
+                session.commit()
         except Exception:
             session.rollback()
             raise
