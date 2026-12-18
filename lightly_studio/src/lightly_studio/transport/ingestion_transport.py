@@ -156,6 +156,13 @@ class IngestionTransport(Protocol):
             sample_ids: The videos to embed.
         """
 
+    def embed_annotations(self, collection_id: UUID) -> None:
+        """Compute embeddings for the annotations of an annotation source that have no embedding.
+
+        Args:
+            collection_id: The ID of the collection of the annotation source.
+        """
+
     def add_group_samples(
         self, collection_id: UUID, groups: Sequence[Mapping[str, CreateSample]]
     ) -> list[UUID]:
