@@ -131,6 +131,29 @@ def test_create_annotations__covered_samples_without_annotations(db_session: Ses
     assert refreshed.stale_since is not None
 
 
+def test_create_annotations__already_covered_samples(db_session: Session) -> None:
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    run = _create_evaluation_run(session=db_session, collection=collection)
+    annotation_collection_coverage_resolver.add_many(
+        session=db_session,
+        annotation_collection_id=run.gt_annotation_collection_id,
+        parent_sample_ids=[image.sample_id],
+    )
+
+    annotations_service.create_annotations(
+        session=db_session,
+        parent_collection_id=collection.collection_id,
+        annotations=[],
+        collection_name="gt",
+        covered_sample_ids=[image.sample_id],
+    )
+
+    refreshed = evaluation_run_resolver.get_by_id(session=db_session, evaluation_id=run.id)
+    assert refreshed is not None
+    assert refreshed.stale_since is None
+
+
 def test_create_annotations__annotated_and_covered_samples(db_session: Session) -> None:
     collection = create_collection(session=db_session)
     annotated = create_image(session=db_session, collection_id=collection.collection_id)
