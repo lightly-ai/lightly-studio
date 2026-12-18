@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import type { MaskStroke } from '$lib/services/maskEditStore';
 import SampleSegmentationMaskRect from './SampleSegmentationMaskRect/SampleSegmentationMaskRect.svelte';
-import { usePixelCanvases } from './mockPixelCanvas';
+import { usePixelCanvases } from '$lib/testing';
 import type { useCommitMaskStroke } from './useCommitMaskStroke';
 import { mockAnnotationContext } from './maskToolTestFixtures.svelte';
 

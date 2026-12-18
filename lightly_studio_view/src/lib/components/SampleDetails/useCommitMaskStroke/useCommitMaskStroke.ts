@@ -94,6 +94,8 @@ export function useCommitMaskStroke({
             return handle.store.stroke({ ...strokeInputBase(stroke, handle), targetId });
         }
         if (isAnnotationSourceBlocked(context)) return null;
+        // A closed store refuses the stroke, so no class picker may open for it.
+        if (handle.store.isDestroyed) return null;
         return commitNewAnnotation(stroke, handle, context.annotationSource ?? null);
     }
 
@@ -128,22 +130,20 @@ export function useCommitMaskStroke({
         collectionId: string,
         open: OpenStroke
     ): Promise<string | undefined> {
-        // Undefined when the class list failed to load: then the stored class is used as is.
         const loadedLabels = await loadLabels();
         // The tool unmounted while the list loaded, so no class picker may open.
         if (open.isClosed) return undefined;
-        const labelName =
-            resolveStickyClass({
-                collectionId,
-                stickyClass: get(stickyClasses)[collectionId],
-                classNames: loadedLabels?.map((label) => label.annotation_label_name)
-            }) ?? (await requestLabelName(collectionId));
-        if (labelName === undefined) return undefined;
         if (!loadedLabels) {
             toast.error(LABELS_LOAD_FAILED_MESSAGE);
             return undefined;
         }
-        return labelName;
+        return (
+            resolveStickyClass({
+                collectionId,
+                stickyClass: get(stickyClasses)[collectionId],
+                classNames: loadedLabels.map((label) => label.annotation_label_name)
+            }) ?? (await requestLabelName(collectionId, open))
+        );
     }
 
     function loadLabels(): Promise<ReadAnnotationLabelsResponse | undefined> {
@@ -151,10 +151,14 @@ export function useCommitMaskStroke({
         return labels.refetch().then((result) => result.data);
     }
 
-    /** Asks the user for a class. Undefined when the user cancels. */
-    async function requestLabelName(collectionId: string): Promise<string | undefined> {
+    /** Asks the user for a class. Undefined when the user cancels or the stroke closed. */
+    async function requestLabelName(
+        collectionId: string,
+        open: OpenStroke
+    ): Promise<string | undefined> {
         const result = await requestLabel();
-        if (!result?.label) return undefined;
+        // A closed stroke sends nothing, so its class must not become the sticky class.
+        if (!result?.label || open.isClosed) return undefined;
         pickClass(collectionId, result.label);
         return result.label;
     }
