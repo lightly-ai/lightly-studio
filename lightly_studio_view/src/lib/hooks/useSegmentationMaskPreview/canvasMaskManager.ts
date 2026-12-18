@@ -12,7 +12,7 @@ export function createCanvasMaskManager(): CanvasMaskManager {
     let canvasMaskCanvas: HTMLCanvasElement | null = null;
     let canvasMaskContext: CanvasRenderingContext2D | null = null;
 
-    // Holds only the pixels painted since the last drawMaskToCanvas, apart from the base mask.
+    // Holds the full footprint painted since the last drawMaskToCanvas, also over the base mask.
     let strokeCanvas: HTMLCanvasElement | null = null;
     let strokeContext: CanvasRenderingContext2D | null = null;
 
