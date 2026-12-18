@@ -12,6 +12,7 @@
     import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
     import { useHideAnnotations } from '$lib/hooks/useHideAnnotations';
     import { untrack, type Snippet } from 'svelte';
+    import { get } from 'svelte/store';
 
     import { cn } from '$lib/utils/shadcn';
     import { getAnnotations } from '../SampleAnnotation/utils';
@@ -27,6 +28,7 @@
     import SampleDetailsImageContainer from './SampleDetailsImageContainer/SampleDetailsImageContainer.svelte';
     import { createAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
     import { DEFAULT_BRUSH_SIZE } from '$lib/contexts/brushSize';
+    import { useMaskEditStore } from '$lib/contexts/maskEditStore';
     import {
         createSampleDetailsToolbarContext,
         isAssistedLabelingStatus,
@@ -39,6 +41,7 @@
     import { isDeleteKey, isOverlayTarget, isTextInputTarget } from '$lib/utils';
     import type { AnnotationsCache } from '$lib/services/maskEditStore';
     import { provideMaskEditStore } from './provideMaskEditStore/provideMaskEditStore.svelte';
+    import { useWaitForMaskEdits } from './useWaitForMaskEdits/useWaitForMaskEdits.svelte';
 
     const {
         sampleId,
@@ -122,6 +125,8 @@
         getCollectionId: () => collectionId,
         getDatasetId: () => page.params.dataset_id!
     });
+    const maskEditStore = useMaskEditStore();
+    useWaitForMaskEdits(() => (maskEditStore ? get(maskEditStore) : undefined));
 
     const {
         context: sampleDetailsToolbarContext,

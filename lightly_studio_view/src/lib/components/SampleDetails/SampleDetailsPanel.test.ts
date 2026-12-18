@@ -128,7 +128,7 @@ vi.mock('$lib/hooks/useAuth/useAuth', () => ({
     default: () => ({ user: userRole ? { role: userRole } : undefined })
 }));
 
-vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn() }));
+vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn(), onNavigate: vi.fn() }));
 vi.mock('$app/state', () => ({ page: { data: {}, params: pageParams } }));
 
 vi.mock('$lib/components', async () => {

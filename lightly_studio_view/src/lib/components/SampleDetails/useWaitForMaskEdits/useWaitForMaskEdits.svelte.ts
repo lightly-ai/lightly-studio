@@ -1,0 +1,42 @@
+import { onDestroy } from 'svelte';
+import { get } from 'svelte/store';
+import { onNavigate } from '$app/navigation';
+import type { MaskEditStore } from '$lib/services/maskEditStore';
+
+const BUSY_CURSOR_DELAY_MS = 150;
+
+/**
+ * Makes every navigation wait until the mask edit store has sent its saves. SvelteKit runs
+ * `onNavigate` callbacks after the route loaded and before it swaps the page, so nothing is
+ * cancelled. Call it during component init.
+ */
+export function useWaitForMaskEdits(getStore: () => MaskEditStore | undefined): void {
+    let clearBusyCursor: (() => void) | undefined;
+
+    function showBusyCursorAfterDelay(): () => void {
+        const timer = setTimeout(() => {
+            document.body.style.cursor = 'progress';
+        }, BUSY_CURSOR_DELAY_MS);
+        return () => {
+            clearTimeout(timer);
+            document.body.style.cursor = '';
+        };
+    }
+
+    async function waitFor(store: MaskEditStore): Promise<void> {
+        clearBusyCursor = showBusyCursorAfterDelay();
+        try {
+            await store.whenIdle();
+        } finally {
+            clearBusyCursor();
+            clearBusyCursor = undefined;
+        }
+    }
+
+    onNavigate(() => {
+        const store = getStore();
+        if (store === undefined || !get(store.isBusy)) return;
+        return waitFor(store);
+    });
+    onDestroy(() => clearBusyCursor?.());
+}
