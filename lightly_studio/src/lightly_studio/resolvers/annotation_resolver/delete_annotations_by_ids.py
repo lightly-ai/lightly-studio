@@ -16,12 +16,15 @@ from lightly_studio.models.annotation.cuboid_3d import Cuboid3DAnnotationTable
 from lightly_studio.models.annotation.object_detection import ObjectDetectionAnnotationTable
 from lightly_studio.models.annotation.polygon import PolygonAnnotationTable
 from lightly_studio.models.annotation.segmentation import SegmentationAnnotationTable
-from lightly_studio.models.caption import CaptionTable
 from lightly_studio.models.evaluation_annotation_metric import EvaluationAnnotationMetricTable
 from lightly_studio.models.evaluation_sample_metric import EvaluationSampleMetricTable
 from lightly_studio.models.sample import SampleTable
 from lightly_studio.models.temporal_span import TemporalSpanTable
-from lightly_studio.resolvers import embedding_plot_resolver, evaluation_run_resolver
+from lightly_studio.resolvers import (
+    caption_resolver,
+    embedding_plot_resolver,
+    evaluation_run_resolver,
+)
 from lightly_studio.resolvers.sample_resolver import sample_dependent_tables
 from lightly_studio.utils import batching
 
@@ -66,7 +69,7 @@ def delete_annotations_by_ids(
 
     sample_ids: list[UUID] = []
     if delete_samples:
-        caption_sample_ids = _get_caption_sample_ids(
+        caption_sample_ids = caption_resolver.get_ids_by_parent_sample_ids(
             session=session, parent_sample_ids=existing_annotation_ids
         )
         sample_ids = existing_annotation_ids + caption_sample_ids
@@ -137,17 +140,6 @@ def _get_collection_ids(session: Session, sample_ids: Sequence[UUID]) -> set[UUI
             ).all()
         )
     return collection_ids
-
-
-def _get_caption_sample_ids(session: Session, parent_sample_ids: Sequence[UUID]) -> list[UUID]:
-    caption_sample_ids: list[UUID] = []
-    for batch in batching.batched(items=parent_sample_ids):
-        caption_sample_ids.extend(
-            session.exec(
-                select(CaptionTable.sample_id).where(col(CaptionTable.parent_sample_id).in_(batch))
-            ).all()
-        )
-    return caption_sample_ids
 
 
 def _delete_annotation_base_with_retry(session: Session, annotation_ids: Sequence[UUID]) -> None:

@@ -20,6 +20,7 @@ from lightly_studio.models.caption import (
     CaptionView,
 )
 from lightly_studio.resolvers import caption_resolver
+from lightly_studio.services import captions_service
 
 captions_router = APIRouter()
 
@@ -53,7 +54,7 @@ def v1_add_captions(
         collection_id=collection_id,
         sample_ids=[caption.parent_sample_id for caption in request.captions],
     )
-    caption_ids = caption_resolver.create_many(
+    caption_ids = captions_service.create_captions(
         session=session, parent_collection_id=collection_id, captions=request.captions
     )
     return CaptionAddResponse(caption_ids=caption_ids)
@@ -69,8 +70,4 @@ def v1_delete_captions(session: SessionDep, request: CaptionDeleteRequest) -> No
 
     A caption that does not exist gives status 400. Then no caption is deleted.
     """
-    captions = caption_resolver.get_by_ids(session=session, sample_ids=request.caption_ids)
-    existing_ids = {caption.sample_id for caption in captions}
-    if existing_ids != set(request.caption_ids):
-        raise ValueError("A caption does not exist.")
-    caption_resolver.delete_many(session=session, sample_ids=request.caption_ids)
+    captions_service.delete_captions(session=session, caption_ids=request.caption_ids)
