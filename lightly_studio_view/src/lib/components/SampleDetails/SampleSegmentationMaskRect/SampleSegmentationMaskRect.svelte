@@ -102,6 +102,8 @@
     });
 
     onDestroy(() => {
+        // An open picker resolves with null, so its stroke ends.
+        handleSelectClassDialogCancel();
         setIsDrawing(false);
         previewApi.destroy();
     });
@@ -122,29 +124,29 @@
 
     interface SelectionState {
         annotationId: string | null;
-        annotations: AnnotationView[];
         lastCreatedAnnotationId: string | null | undefined;
     }
 
-    // A create that selects its annotation mid-stroke keeps a stroke without a selection, and
-    // a refetch of the annotations keeps a stroke on the selected annotation.
+    // A create that selects its annotation mid-stroke keeps a stroke without a selection. A
+    // stroke on the selected annotation lasts while the store has its mask: the annotations may
+    // lack a created annotation until the next reload.
     const keepsStroke = (
         stroke: NonNullable<typeof activeStroke>,
-        { annotationId, annotations, lastCreatedAnnotationId }: SelectionState
+        { annotationId, lastCreatedAnnotationId }: SelectionState
     ) => {
         if (stroke.annotationId === null) {
             return annotationId === null || annotationId === lastCreatedAnnotationId;
         }
         return (
-            annotationId === stroke.annotationId &&
-            annotations.some((annotation) => annotation.sample_id === annotationId)
+            annotationId === stroke.annotationId && commitStroke.currentMask(annotationId) !== null
         );
     };
 
     $effect(() => {
+        // Each reload reruns the check, so a stroke on a deleted annotation ends.
+        void sample.annotations;
         const selection: SelectionState = {
             annotationId: activeAnnotationId,
-            annotations: sample.annotations,
             lastCreatedAnnotationId: annotationLabelContext.lastCreatedAnnotationId
         };
         if (!annotationLabelContext.annotationId && selection.annotationId) {

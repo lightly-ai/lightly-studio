@@ -532,6 +532,36 @@ describe('SampleSegmentationMaskRect', () => {
         expect(commitStroke.commit).not.toHaveBeenCalled();
     });
 
+    it('keeps a stroke on a created annotation that the annotations lack yet', async () => {
+        mockAnnotationContext.annotationId = 'created-1';
+        commitStroke.currentMask.mockReturnValue(ORIGINAL_MASK);
+        const { container, rerender } = render(SampleSegmentationMaskRect, {
+            props: { ...baseProps, sample: { width: 100, height: 100, annotations: [] } }
+        });
+        const drawingRect = getDrawingRect(container);
+
+        await fireEvent.pointerDown(drawingRect, { pointerId: 1 });
+        // A refetch that started before the create returned.
+        await rerender({
+            ...baseProps,
+            sample: { width: 100, height: 100, annotations: [createMaskAnnotation()] }
+        });
+        await fireEvent.pointerUp(drawingRect, { pointerId: 1 });
+
+        expect(handedStrokes()).toMatchObject([{ handle: { handle: 1 }, targetId: 'created-1' }]);
+    });
+
+    it('cancels an open class picker when it unmounts', async () => {
+        const { unmount } = render(SampleSegmentationMaskRect, {
+            props: { ...baseProps, sample: { width: 100, height: 100, annotations: [] } }
+        });
+        const picking = useCommitMaskStrokeMock.mock.calls[0][0].requestLabel();
+
+        unmount();
+
+        expect(await picking).toBeNull();
+    });
+
     it('sends nothing when it unmounts mid-stroke', async () => {
         const { container, unmount } = renderWithMask();
 
@@ -586,6 +616,7 @@ describe('SampleSegmentationMaskRect', () => {
 
         await fireEvent.pointerDown(drawingRect, { pointerId: 1 });
         // The annotation is gone, so the stroke is cancelled.
+        commitStroke.currentMask.mockReturnValue(null);
         await rerender({ ...props, sample: { ...props.sample, annotations: [] } });
         await fireEvent.pointerUp(drawingRect, { pointerId: 1 });
         await fireEvent.pointerDown(drawingRect, { pointerId: 1 });
