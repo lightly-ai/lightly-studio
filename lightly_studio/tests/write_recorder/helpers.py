@@ -1,0 +1,72 @@
+"""Recorders for tests, and a way to set one for a block."""
+
+from __future__ import annotations
+
+import contextlib
+from collections.abc import Collection, Iterator
+from dataclasses import dataclass, field
+from uuid import UUID
+
+from sqlmodel import Session
+from typing_extensions import override
+
+from lightly_studio.write_recorder import recorder
+from lightly_studio.write_recorder.action_type import ActionType
+from lightly_studio.write_recorder.entity_type import EntityType
+from lightly_studio.write_recorder.recorder import RecordedWrites, WriteRecorder
+
+
+@dataclass
+class ListedAction(RecordedWrites):
+    """One write block that `ListRecorder` recorded.
+
+    Attributes:
+        session: The session of the writes.
+        action_type: The kind of the write block.
+        changed_ids: The IDs that the block named in `will_change`, by type.
+        created_ids: The IDs that the block named in `did_create`, by type.
+    """
+
+    session: Session
+    action_type: ActionType
+    changed_ids: dict[EntityType, set[UUID]] = field(default_factory=dict)
+    created_ids: dict[EntityType, set[UUID]] = field(default_factory=dict)
+
+    @override
+    def will_change(self, entity_type: EntityType, entity_ids: Collection[UUID]) -> None:
+        if entity_ids:
+            self.changed_ids.setdefault(entity_type, set()).update(entity_ids)
+
+    @override
+    def did_create(self, entity_type: EntityType, entity_ids: Collection[UUID]) -> None:
+        if entity_ids:
+            self.created_ids.setdefault(entity_type, set()).update(entity_ids)
+
+
+class ListRecorder(WriteRecorder):
+    """Keeps each action whose block ends without an error.
+
+    Attributes:
+        actions: The recorded write blocks, in the order in which they ended.
+    """
+
+    def __init__(self) -> None:
+        self.actions: list[ListedAction] = []
+
+    @override
+    @contextlib.contextmanager
+    def record(self, session: Session, action_type: ActionType) -> Iterator[RecordedWrites]:
+        action = ListedAction(session=session, action_type=action_type)
+        yield action
+        self.actions.append(action)
+
+
+@contextlib.contextmanager
+def use_recorder(write_recorder: WriteRecorder) -> Iterator[None]:
+    """Sets the recorder of the process for the block, then restores the recorder before it."""
+    previous_recorder = recorder.get_recorder()
+    recorder.set_recorder(write_recorder)
+    try:
+        yield
+    finally:
+        recorder.set_recorder(previous_recorder)

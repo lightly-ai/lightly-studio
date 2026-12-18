@@ -55,6 +55,8 @@ from tests.helpers_resolvers import (
     create_images,
     create_tag,
 )
+from tests.write_recorder import helpers
+from tests.write_recorder.helpers import ListRecorder
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -718,3 +720,11 @@ def _delete_self_referential_table(session: Session, table: sqlalchemy.Table) ->
         # Check that the number of rows is decreasing.
         previous, remaining = remaining, session.execute(sqlalchemy.text(count_rows)).scalar_one()
         assert remaining < previous, f'"{table.name}" did not shrink; possible FK cycle'
+
+
+@pytest.fixture
+def list_recorder() -> Generator[ListRecorder, None, None]:
+    """Sets a `ListRecorder` as the recorder for the test."""
+    list_recorder = ListRecorder()
+    with helpers.use_recorder(list_recorder):
+        yield list_recorder
