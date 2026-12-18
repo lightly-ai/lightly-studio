@@ -7,8 +7,10 @@ import { getErrorMessage } from '$lib/api/ApiError';
 import { usePostHog } from '$lib/hooks/usePostHog';
 import { getTickDetailsSequenceQueryKey } from '$lib/hooks/useTickDetails/getTickDetailsOptions';
 import { useReversibleActions } from '$lib/hooks/useReversibleActions';
+import type { AnnotationIdMap } from '$lib/services/annotationIdMap';
 import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 import { toast } from 'svelte-sonner';
+import { get } from 'svelte/store';
 import { getSequenceTracksSequenceQueryKey } from '../FrameTimeline/sequenceTracksQueryKey';
 
 const TRACK_DIMENSIONS_GROUP_ID = 'track-dimensions-change';
@@ -16,8 +18,9 @@ const TRACK_DIMENSIONS_GROUP_ID = 'track-dimensions-change';
 interface Params {
     getDatasetId: () => string;
     getSequenceId: () => string;
-    /** Resolves to false when a pending save of the cuboid failed. */
-    waitForSaves: (annotationId: string) => Promise<boolean>;
+    /** Resolves to false when a pending save of a cuboid failed. */
+    waitForAllSaves: () => Promise<boolean>;
+    annotationIds: AnnotationIdMap;
     /** Refreshes the active tick. */
     onApplied: () => Promise<unknown>;
 }
@@ -32,13 +35,15 @@ export interface ApplyParams {
 export function useApplyTrackDimensions({
     getDatasetId,
     getSequenceId,
-    waitForSaves,
+    waitForAllSaves,
+    annotationIds,
     onApplied
 }: Params) {
     const applyMutation = createMutation(() => applyTrackDimensionsMutation());
     const restoreMutation = createMutation(() => restoreTrackCuboidsMutation());
     const queryClient = useQueryClient();
-    const { invalidateRedo, addReversibleAction, getHistoryGeneration } = useReversibleActions();
+    const { reversibleActions, invalidateRedo, addReversibleAction, getHistoryGeneration } =
+        useReversibleActions();
     const { trackEvent } = usePostHog();
     let isApplying = false;
 
@@ -68,9 +73,8 @@ export function useApplyTrackDimensions({
     }
 
     async function apply(params: ApplyParams): Promise<boolean> {
-        // A pending save of the cuboid must not be lost, or the old size would spread.
-        if (!(await waitForSaves(params.annotationId))) return false;
-        // The undo and the redo use the sequence of the request, also after the workspace moves.
+        // The request, the undo and the redo use the sequence of the click, also after the
+        // workspace moves.
         const path = {
             dataset_id: getDatasetId(),
             sequence_id: getSequenceId(),
@@ -78,6 +82,11 @@ export function useApplyTrackDimensions({
         };
         const sequence = { datasetId: path.dataset_id, sequenceId: path.sequence_id };
         const historyGeneration = getHistoryGeneration();
+        // Pending saves write the full geometry. If they complete after the apply, they put
+        // back the old size.
+        if (!(await waitForAllSaves())) return false;
+        // Edits can continue while the request runs. They are newer than the apply.
+        const undoStackBefore = get(reversibleActions);
         let view;
         try {
             view = await applyMutation.mutateAsync({
@@ -98,7 +107,12 @@ export function useApplyTrackDimensions({
             return true;
         }
         invalidateRedo();
-        const restore = async (cuboids: TrackCuboidSnapshot[]) => {
+        const restore = async (snapshots: TrackCuboidSnapshot[]) => {
+            // An undo of a delete gives the cuboid a new ID.
+            const cuboids = snapshots.map((snapshot) => ({
+                ...snapshot,
+                annotation_id: annotationIds.resolve(snapshot.annotation_id)
+            }));
             await restoreMutation.mutateAsync({
                 path,
                 body: { annotation_source_id: params.annotationSourceId, cuboids }
@@ -107,14 +121,17 @@ export function useApplyTrackDimensions({
         };
         // A clear of the history means that the user opened another view meanwhile.
         if (getHistoryGeneration() === historyGeneration) {
-            addReversibleAction({
-                id: `track-dimensions-${params.trackId}-${Date.now()}`,
-                description: 'Apply dimensions to track',
-                execute: () => restore(view.before),
-                redo: () => restore(view.after),
-                timestamp: new Date(),
-                groupId: TRACK_DIMENSIONS_GROUP_ID
-            });
+            addReversibleAction(
+                {
+                    id: `track-dimensions-${params.trackId}-${Date.now()}`,
+                    description: 'Apply dimensions to track',
+                    execute: () => restore(view.before),
+                    redo: () => restore(view.after),
+                    timestamp: new Date(),
+                    groupId: TRACK_DIMENSIONS_GROUP_ID
+                },
+                undoStackBefore
+            );
         }
         const count = view.changed_count;
         toast.success(`Dimensions applied to ${count} ${count === 1 ? 'cuboid' : 'cuboids'}.`);

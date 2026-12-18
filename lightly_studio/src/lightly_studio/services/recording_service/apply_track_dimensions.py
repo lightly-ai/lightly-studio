@@ -60,16 +60,14 @@ def apply_track_dimensions(  # noqa: PLR0913
         row.details.sy = source.details.sy
         row.details.sz = source.details.sz
     after = [track_cuboid_rows.snapshot_of(row=row) for row in rows]
-    try:
-        # This also commits the new sizes.
-        evaluation_run_resolver.mark_stale_by_collection_id(
-            session=session, collection_id=annotation_source_id
-        )
-    except Exception:
-        session.rollback()
-        raise
-    return TrackDimensionsView(
-        changed_count=sum(1 for old, new in zip(before, after) if old != new),
-        before=before,
-        after=after,
-    )
+    changed_count = sum(1 for old, new in zip(before, after) if old != new)
+    if changed_count > 0:
+        try:
+            # This also commits the new sizes.
+            evaluation_run_resolver.mark_stale_by_collection_id(
+                session=session, collection_id=annotation_source_id
+            )
+        except Exception:
+            session.rollback()
+            raise
+    return TrackDimensionsView(changed_count=changed_count, before=before, after=after)

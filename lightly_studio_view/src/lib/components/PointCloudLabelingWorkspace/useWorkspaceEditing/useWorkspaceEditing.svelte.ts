@@ -90,7 +90,7 @@ export function useWorkspaceEditing(
         }
     });
 
-    const { handleCuboidTransform, waitForSaves } = useUpdateCuboidAnnotation({
+    const { handleCuboidTransform, waitForSaves, waitForAllSaves } = useUpdateCuboidAnnotation({
         getCollectionId: () => getOptions().annotationSourceCollectionId,
         onUpdated: async () => {
             void refreshTracks();
@@ -131,7 +131,8 @@ export function useWorkspaceEditing(
     const { handleApplyDimensions } = useApplyTrackDimensions({
         getDatasetId: () => getOptions().datasetId,
         getSequenceId: () => getOptions().sequenceId,
-        waitForSaves,
+        waitForAllSaves,
+        annotationIds,
         onApplied: () => getWorkspace().tickDetails.refetch({ throwOnError: true })
     });
 

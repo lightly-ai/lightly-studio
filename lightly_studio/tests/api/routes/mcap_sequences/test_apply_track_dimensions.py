@@ -43,10 +43,11 @@ def _body(source_annotation_id: uuid.UUID, annotation_source_id: uuid.UUID) -> d
 def test_apply_track_dimensions(test_client: TestClient, mocker: MockerFixture) -> None:
     dataset_id, sequence_id, track_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     source_annotation_id, annotation_source_id = uuid.uuid4(), uuid.uuid4()
+    annotation_id = uuid.uuid4()
     view = TrackDimensionsView(
         changed_count=1,
-        before=[TrackCuboidSnapshot(seq_number=0, cuboid=_cuboid(size_x=4.0))],
-        after=[TrackCuboidSnapshot(seq_number=0, cuboid=_cuboid(size_x=6.0))],
+        before=[TrackCuboidSnapshot(annotation_id=annotation_id, cuboid=_cuboid(size_x=4.0))],
+        after=[TrackCuboidSnapshot(annotation_id=annotation_id, cuboid=_cuboid(size_x=6.0))],
     )
     service = mocker.patch.object(recording_service, "apply_track_dimensions", return_value=view)
 

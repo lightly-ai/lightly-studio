@@ -7,6 +7,7 @@ from sqlmodel import Session
 from lightly_studio.models.mcap_sequence_tracks import TrackCuboidSnapshot
 from lightly_studio.resolvers import annotation_resolver
 from lightly_studio.services import recording_service
+from tests.services.object_track_service import helpers
 from tests.services.recording_service import track_dimensions_helpers as track_helpers
 from tests.services.recording_service.track_dimensions_helpers import TrackSetup
 
@@ -43,6 +44,36 @@ def test_restore_track_cuboids__skips_ticks_without_a_cuboid(db_session: Session
     cuboids = track_helpers.cuboids_by_seq_number(session=db_session, setup=setup)
     assert set(cuboids) == {0, 1, 4}
     assert cuboids[0][1].sx == view.before[0].cuboid.sx
+
+
+def test_restore_track_cuboids__matches_cuboids_by_annotation_id(db_session: Session) -> None:
+    setup = track_helpers.create_track(session=db_session)
+    second_id = helpers.add_cuboid(
+        session=db_session,
+        scene=setup.scene,
+        tick_id=setup.ticks[0],
+        track=setup.track,
+        px=5.0,
+        size=(3.0, 1.0, 1.0),
+    )
+    view = track_helpers.apply(session=db_session, setup=setup)
+    assert view is not None
+    annotation_resolver.delete_annotations_by_ids(
+        session=db_session, annotation_ids=[setup.annotation_ids[0]]
+    )
+
+    restored = _restore(session=db_session, setup=setup, cuboids=view.before)
+
+    assert restored == 4
+    db_session.expire_all()
+    second = next(
+        annotation
+        for annotation in helpers.track_cuboids(session=db_session, track=setup.track)
+        if annotation.sample_id == second_id
+    )
+    assert second.cuboid_3d_details is not None
+    details = second.cuboid_3d_details
+    assert (details.px, details.sx, details.sy, details.sz) == (5.0, 3.0, 1.0, 1.0)
 
 
 def test_restore_track_cuboids__unknown_sequence(db_session: Session) -> None:

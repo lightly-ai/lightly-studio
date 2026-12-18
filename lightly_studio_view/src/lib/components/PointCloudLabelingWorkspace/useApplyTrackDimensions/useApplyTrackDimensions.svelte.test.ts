@@ -1,21 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'svelte-sonner';
+import { writable } from 'svelte/store';
 import { ApiError } from '$lib/api/ApiError';
 import type { TrackCuboidSnapshot, TrackDimensionsView } from '$lib/api/lightly_studio_local';
 import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { createAnnotationIdMap } from '$lib/services/annotationIdMap';
 import { getTickDetailsSequenceQueryKey } from '$lib/hooks/useTickDetails/getTickDetailsOptions';
 import { getSequenceTracksSequenceQueryKey } from '../FrameTimeline/sequenceTracksQueryKey';
 import { useApplyTrackDimensions } from './useApplyTrackDimensions.svelte';
 
 const {
-    mutateAsync,
+    applyMutateAsync,
+    restoreMutateAsync,
+    reversibleActions,
     invalidateQueries,
     invalidateRedo,
     addReversibleAction,
     getHistoryGeneration,
     trackEvent
 } = vi.hoisted(() => ({
-    mutateAsync: vi.fn(),
+    applyMutateAsync: vi.fn(),
+    restoreMutateAsync: vi.fn(),
+    reversibleActions: { current: undefined as unknown },
     invalidateQueries: vi.fn(),
     invalidateRedo: vi.fn(),
     addReversibleAction: vi.fn(),
@@ -24,24 +30,31 @@ const {
 }));
 
 vi.mock('@tanstack/svelte-query', () => ({
-    createMutation: () => ({ mutateAsync }),
+    createMutation: (getOptions: () => { endpoint: string }) => ({
+        mutateAsync: getOptions().endpoint === 'apply' ? applyMutateAsync : restoreMutateAsync
+    }),
     useQueryClient: () => ({ invalidateQueries })
 }));
 vi.mock('$lib/api/lightly_studio_local/@tanstack/svelte-query.gen', () => ({
-    applyTrackDimensionsMutation: () => ({}),
-    restoreTrackCuboidsMutation: () => ({})
+    applyTrackDimensionsMutation: () => ({ endpoint: 'apply' }),
+    restoreTrackCuboidsMutation: () => ({ endpoint: 'restore' })
 }));
 vi.mock('$lib/hooks/useReversibleActions', () => ({
-    useReversibleActions: () => ({ invalidateRedo, addReversibleAction, getHistoryGeneration })
+    useReversibleActions: () => ({
+        reversibleActions: reversibleActions.current,
+        invalidateRedo,
+        addReversibleAction,
+        getHistoryGeneration
+    })
 }));
 vi.mock('$lib/hooks/usePostHog', () => ({ usePostHog: () => ({ trackEvent }) }));
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }));
 
-const snapshot = (sx: number): TrackCuboidSnapshot => ({
-    seq_number: 0,
+const snapshot = (annotationId: string, px: number, sx: number): TrackCuboidSnapshot => ({
+    annotation_id: annotationId,
     cuboid: {
         frame_id: 'odom',
-        px: 0,
+        px,
         py: 0,
         pz: 0,
         qx: 0,
@@ -55,15 +68,20 @@ const snapshot = (sx: number): TrackCuboidSnapshot => ({
     }
 });
 
+// Two frames: the cuboid of the first frame changes, the source cuboid of the second does not.
+const BEFORE = [snapshot('annotation-0', 0, 4), snapshot('annotation-1', 5, 6)];
+const AFTER = [snapshot('annotation-0', 0, 6), snapshot('annotation-1', 5, 6)];
+
 const view = (changedCount: number): TrackDimensionsView => ({
     changed_count: changedCount,
-    before: [snapshot(4)],
-    after: [snapshot(6)]
+    before: BEFORE,
+    after: AFTER
 });
 
 describe('useApplyTrackDimensions', () => {
     const onApplied = vi.fn();
-    const waitForSaves = vi.fn();
+    const waitForAllSaves = vi.fn();
+    let annotationIds = createAnnotationIdMap();
     let datasetId: string;
     let sequenceId: string;
     const applyParams = {
@@ -76,17 +94,21 @@ describe('useApplyTrackDimensions', () => {
         useApplyTrackDimensions({
             getDatasetId: () => datasetId,
             getSequenceId: () => sequenceId,
-            waitForSaves,
+            waitForAllSaves,
+            annotationIds,
             onApplied
         });
 
     beforeEach(() => {
         vi.resetAllMocks();
+        reversibleActions.current = writable<ReversibleAction[]>([]);
+        annotationIds = createAnnotationIdMap();
         datasetId = 'dataset-1';
         sequenceId = 'sequence-1';
-        mutateAsync.mockResolvedValue(view(3));
+        applyMutateAsync.mockResolvedValue(view(1));
+        restoreMutateAsync.mockResolvedValue({ restored_count: 2 });
         onApplied.mockResolvedValue(undefined);
-        waitForSaves.mockResolvedValue(true);
+        waitForAllSaves.mockResolvedValue(true);
         getHistoryGeneration.mockReturnValue(0);
     });
 
@@ -94,14 +116,15 @@ describe('useApplyTrackDimensions', () => {
         const applied = await setup().handleApplyDimensions(applyParams);
 
         expect(applied).toBe(true);
-        expect(mutateAsync).toHaveBeenCalledExactlyOnceWith({
+        expect(applyMutateAsync).toHaveBeenCalledExactlyOnceWith({
             path: { dataset_id: 'dataset-1', sequence_id: 'sequence-1', track_id: 'track-1' },
             body: {
                 source_annotation_id: 'annotation-1',
                 annotation_source_id: 'source-1'
             }
         });
-        expect(waitForSaves).toHaveBeenCalledWith('annotation-1');
+        expect(waitForAllSaves).toHaveBeenCalledOnce();
+        expect(restoreMutateAsync).not.toHaveBeenCalled();
         expect(invalidateRedo).toHaveBeenCalledOnce();
         expect(onApplied).toHaveBeenCalledOnce();
         const sequence = { datasetId: 'dataset-1', sequenceId: 'sequence-1' };
@@ -111,28 +134,55 @@ describe('useApplyTrackDimensions', () => {
         expect(invalidateQueries).toHaveBeenCalledWith({
             queryKey: getSequenceTracksSequenceQueryKey(sequence)
         });
-        expect(toast.success).toHaveBeenCalledWith('Dimensions applied to 3 cuboids.');
-    });
-
-    it('uses the singular for one cuboid', async () => {
-        mutateAsync.mockResolvedValue(view(1));
-
-        await setup().handleApplyDimensions(applyParams);
-
         expect(toast.success).toHaveBeenCalledWith('Dimensions applied to 1 cuboid.');
     });
 
-    it('does not apply when the pending save fails', async () => {
-        waitForSaves.mockResolvedValue(false);
+    it('uses the plural for several cuboids', async () => {
+        applyMutateAsync.mockResolvedValue(view(3));
+
+        await setup().handleApplyDimensions(applyParams);
+
+        expect(toast.success).toHaveBeenCalledWith('Dimensions applied to 3 cuboids.');
+    });
+
+    it('does not apply when a pending save fails', async () => {
+        waitForAllSaves.mockResolvedValue(false);
 
         const applied = await setup().handleApplyDimensions(applyParams);
 
         expect(applied).toBe(false);
-        expect(mutateAsync).not.toHaveBeenCalled();
+        expect(applyMutateAsync).not.toHaveBeenCalled();
+    });
+
+    it('uses the sequence of the click when the workspace moves during a save', async () => {
+        waitForAllSaves.mockImplementation(async () => {
+            datasetId = 'dataset-2';
+            sequenceId = 'sequence-2';
+            return true;
+        });
+
+        await setup().handleApplyDimensions(applyParams);
+
+        expect(applyMutateAsync).toHaveBeenCalledWith(
+            expect.objectContaining({
+                path: { dataset_id: 'dataset-1', sequence_id: 'sequence-1', track_id: 'track-1' }
+            })
+        );
+    });
+
+    it('adds no undo when the history is cleared during a save', async () => {
+        waitForAllSaves.mockImplementation(async () => {
+            getHistoryGeneration.mockReturnValue(1);
+            return true;
+        });
+
+        await setup().handleApplyDimensions(applyParams);
+
+        expect(addReversibleAction).not.toHaveBeenCalled();
     });
 
     it('shows the server error', async () => {
-        mutateAsync.mockRejectedValue(
+        applyMutateAsync.mockRejectedValue(
             new ApiError('The source cuboid is not part of the track in this sequence.', 400)
         );
 
@@ -148,7 +198,7 @@ describe('useApplyTrackDimensions', () => {
     });
 
     it('shows a fallback text for an error without a message', async () => {
-        mutateAsync.mockRejectedValue('boom');
+        applyMutateAsync.mockRejectedValue('boom');
 
         await setup().handleApplyDimensions(applyParams);
 
@@ -159,7 +209,7 @@ describe('useApplyTrackDimensions', () => {
 
     it('ignores a second click while applying', async () => {
         let finish!: (value: TrackDimensionsView) => void;
-        mutateAsync.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+        applyMutateAsync.mockReturnValue(new Promise((resolve) => (finish = resolve)));
         const { handleApplyDimensions } = setup();
 
         const first = handleApplyDimensions(applyParams);
@@ -168,7 +218,7 @@ describe('useApplyTrackDimensions', () => {
 
         expect(second).toBe(false);
         expect(await first).toBe(true);
-        expect(mutateAsync).toHaveBeenCalledOnce();
+        expect(applyMutateAsync).toHaveBeenCalledOnce();
     });
 
     it('adds an undo entry for the change', async () => {
@@ -180,8 +230,17 @@ describe('useApplyTrackDimensions', () => {
         expect(action.groupId).toBe('track-dimensions-change');
     });
 
+    it('keeps edits that complete during the request above the undo entry', async () => {
+        const olderEdit = { id: 'older' } as ReversibleAction;
+        reversibleActions.current = writable([olderEdit]);
+
+        await setup().handleApplyDimensions(applyParams);
+
+        expect(addReversibleAction.mock.calls[0][1]).toEqual([olderEdit]);
+    });
+
     it('adds no undo when nothing changed', async () => {
-        mutateAsync.mockResolvedValue(view(0));
+        applyMutateAsync.mockResolvedValue(view(0));
 
         await setup().handleApplyDimensions(applyParams);
 
@@ -193,7 +252,7 @@ describe('useApplyTrackDimensions', () => {
     });
 
     it('adds no undo after the history was cleared', async () => {
-        mutateAsync.mockImplementation(async () => {
+        applyMutateAsync.mockImplementation(async () => {
             getHistoryGeneration.mockReturnValue(1);
             return view(3);
         });
@@ -206,11 +265,10 @@ describe('useApplyTrackDimensions', () => {
     describe('history', () => {
         async function applyAndGetAction(): Promise<ReversibleAction> {
             await setup().handleApplyDimensions(applyParams);
-            mutateAsync.mockClear();
+            applyMutateAsync.mockClear();
             invalidateQueries.mockClear();
             onApplied.mockClear();
             invalidateRedo.mockClear();
-            mutateAsync.mockResolvedValue({ restored_count: 1 });
             return addReversibleAction.mock.calls[0][0];
         }
 
@@ -221,10 +279,11 @@ describe('useApplyTrackDimensions', () => {
 
             await action.execute();
 
-            expect(mutateAsync).toHaveBeenCalledExactlyOnceWith({
+            expect(restoreMutateAsync).toHaveBeenCalledExactlyOnceWith({
                 path: { dataset_id: 'dataset-1', sequence_id: 'sequence-1', track_id: 'track-1' },
-                body: { annotation_source_id: 'source-1', cuboids: [snapshot(4)] }
+                body: { annotation_source_id: 'source-1', cuboids: BEFORE }
             });
+            expect(applyMutateAsync).not.toHaveBeenCalled();
             expect(onApplied).toHaveBeenCalledOnce();
             expect(invalidateQueries).toHaveBeenCalledTimes(2);
             expect(invalidateRedo).not.toHaveBeenCalled();
@@ -235,16 +294,33 @@ describe('useApplyTrackDimensions', () => {
 
             await action.redo?.();
 
-            expect(mutateAsync).toHaveBeenCalledExactlyOnceWith({
+            expect(restoreMutateAsync).toHaveBeenCalledExactlyOnceWith({
                 path: { dataset_id: 'dataset-1', sequence_id: 'sequence-1', track_id: 'track-1' },
-                body: { annotation_source_id: 'source-1', cuboids: [snapshot(6)] }
+                body: { annotation_source_id: 'source-1', cuboids: AFTER }
             });
+            expect(applyMutateAsync).not.toHaveBeenCalled();
             expect(invalidateRedo).not.toHaveBeenCalled();
+        });
+
+        it('undo uses the current ID of a re-created cuboid', async () => {
+            const action = await applyAndGetAction();
+            annotationIds.replace('annotation-0', 'annotation-0-new');
+
+            await action.execute();
+
+            expect(restoreMutateAsync).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    body: {
+                        annotation_source_id: 'source-1',
+                        cuboids: [snapshot('annotation-0-new', 0, 4), BEFORE[1]]
+                    }
+                })
+            );
         });
 
         it('rejects the undo when the restore fails', async () => {
             const action = await applyAndGetAction();
-            mutateAsync.mockRejectedValue(new Error('500'));
+            restoreMutateAsync.mockRejectedValue(new Error('500'));
 
             await expect(action.execute()).rejects.toThrow();
         });
@@ -256,7 +332,7 @@ describe('useApplyTrackDimensions', () => {
         expect(trackEvent).toHaveBeenCalledExactlyOnceWith('track_dimensions_applied', {
             dataset_id: 'dataset-1',
             sequence_id: 'sequence-1',
-            changed_count: 3
+            changed_count: 1
         });
     });
 });

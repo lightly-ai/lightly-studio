@@ -29,8 +29,9 @@ def test_apply_track_dimensions(db_session: Session) -> None:
         assert annotation.sample_id == setup.annotation_ids[seq_number]
     assert {seq_number for seq_number, (_, d) in cuboids.items() if d.interpolated} == {1}
     assert view.changed_count == 3
-    assert [snapshot.seq_number for snapshot in view.before] == [0, 1, 2, 4]
-    assert [snapshot.seq_number for snapshot in view.after] == [0, 1, 2, 4]
+    ids_by_tick = [setup.annotation_ids[seq_number] for seq_number in (0, 1, 2, 4)]
+    assert [snapshot.annotation_id for snapshot in view.before] == ids_by_tick
+    assert [snapshot.annotation_id for snapshot in view.after] == ids_by_tick
     assert view.before[0].cuboid.sx == OLD_SIZE[0]
     assert view.after[0].cuboid.sx == SOURCE_SIZE[0]
 
@@ -122,3 +123,17 @@ def test_apply_track_dimensions__marks_evaluations_stale(
     track_helpers.apply(session=db_session, setup=setup)
 
     spy.assert_called_once_with(session=db_session, collection_id=setup.source_id)
+
+
+def test_apply_track_dimensions__no_change_keeps_evaluations(
+    db_session: Session, mocker: MockerFixture
+) -> None:
+    setup = track_helpers.create_track(session=db_session)
+    track_helpers.apply(session=db_session, setup=setup)
+    spy = mocker.spy(evaluation_run_resolver, "mark_stale_by_collection_id")
+
+    view = track_helpers.apply(session=db_session, setup=setup)
+
+    assert view is not None
+    assert view.changed_count == 0
+    spy.assert_not_called()

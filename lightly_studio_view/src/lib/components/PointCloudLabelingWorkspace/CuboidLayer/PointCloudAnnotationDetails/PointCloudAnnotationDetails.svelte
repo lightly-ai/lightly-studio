@@ -71,9 +71,11 @@
         {editing}
     />
     {#if editable && annotation.trackId && onApplyDimensions}
-        <Button variant="outline" size="sm" onclick={onApplyDimensions}>
-            Apply dimensions to track
-        </Button>
+        <div>
+            <Button variant="outline" size="sm" onclick={onApplyDimensions}>
+                Apply dimensions to track
+            </Button>
+        </div>
     {/if}
     <AnnotationGeometryGroup
         title="Rotation:"

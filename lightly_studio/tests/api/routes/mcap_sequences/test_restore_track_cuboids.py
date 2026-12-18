@@ -13,7 +13,7 @@ from lightly_studio.models.mcap_sequence_tracks import TrackCuboidSnapshot
 from lightly_studio.services import recording_service
 
 _SNAPSHOT = TrackCuboidSnapshot(
-    seq_number=2,
+    annotation_id=uuid.UUID("6f1c7c52-35b4-4cc2-9d4e-0f3c1c2f1a10"),
     cuboid=Cuboid3DCreate(
         frame_id="odom",
         px=1.0,

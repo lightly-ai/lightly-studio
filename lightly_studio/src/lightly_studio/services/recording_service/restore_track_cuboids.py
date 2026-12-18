@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
 from collections.abc import Sequence
 from uuid import UUID
 
@@ -24,9 +23,8 @@ def restore_track_cuboids(  # noqa: PLR0913
 ) -> int | None:
     """Set the geometry and the interpolated flag of the track's cuboids from a snapshot.
 
-    A snapshot entry applies to the track's cuboid on the same tick. Entries on a tick without
-    a cuboid are skipped, and no cuboid is created or deleted. If a tick has several cuboids of
-    the track, the entries are matched in the order of the cuboids, sorted by annotation ID.
+    A snapshot entry applies to the track's cuboid with the same annotation ID. Entries of a
+    cuboid that is not in the track anymore are skipped, and no cuboid is created or deleted.
 
     Args:
         session: The database session.
@@ -43,26 +41,26 @@ def restore_track_cuboids(  # noqa: PLR0913
     tick_list = get_ticks(session=session, dataset_id=dataset_id, sequence_id=sequence_id)
     if tick_list is None:
         return None
-    rows_by_tick: dict[int, list[track_cuboid_rows.TrackCuboidRow]] = defaultdict(list)
-    for row in track_cuboid_rows.load_track_cuboid_rows(
-        session=session,
-        track_id=track_id,
-        sequence_id=sequence_id,
-        annotation_source_id=annotation_source_id,
-        seq_numbers=[tick.seq_number for tick in tick_list.ticks],
-    ):
-        rows_by_tick[row.seq_number].append(row)
-    snapshots_by_tick: dict[int, list[TrackCuboidSnapshot]] = defaultdict(list)
-    for snapshot in cuboids:
-        snapshots_by_tick[snapshot.seq_number].append(snapshot)
+    rows_by_annotation_id = {
+        row.annotation.sample_id: row
+        for row in track_cuboid_rows.load_track_cuboid_rows(
+            session=session,
+            track_id=track_id,
+            sequence_id=sequence_id,
+            annotation_source_id=annotation_source_id,
+            seq_numbers=[tick.seq_number for tick in tick_list.ticks],
+        )
+    }
     restored = 0
     try:
-        for seq_number, snapshots in snapshots_by_tick.items():
-            for row, snapshot in zip(rows_by_tick[seq_number], snapshots):
-                track_cuboid_rows.write_cuboid(
-                    session=session, details=row.details, cuboid=snapshot.cuboid
-                )
-                restored += 1
+        for snapshot in cuboids:
+            row = rows_by_annotation_id.get(snapshot.annotation_id)
+            if row is None:
+                continue
+            track_cuboid_rows.write_cuboid(
+                session=session, details=row.details, cuboid=snapshot.cuboid
+            )
+            restored += 1
         evaluation_run_resolver.mark_stale_by_collection_id(
             session=session, collection_id=annotation_source_id
         )

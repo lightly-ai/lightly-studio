@@ -350,4 +350,40 @@ describe('useUpdateCuboidAnnotation', () => {
 
         expect(await waitForSaves('annotation-1')).toBe(true);
     });
+
+    it('waitForAllSaves waits for the saves of every cuboid', async () => {
+        let finishSave!: () => void;
+        updateAnnotations
+            .mockResolvedValueOnce(undefined)
+            .mockReturnValueOnce(new Promise<void>((resolve) => (finishSave = resolve)));
+        const { handleCuboidTransform, waitForAllSaves } = useUpdateCuboidAnnotation(defaultParams);
+        void handleCuboidTransform(transform);
+        void handleCuboidTransform({ ...transform, annotationId: 'annotation-2' });
+        let isWaiting = true;
+
+        const waiting = waitForAllSaves().then((saved) => {
+            isWaiting = false;
+            return saved;
+        });
+        await Promise.resolve();
+        expect(isWaiting).toBe(true);
+        finishSave();
+
+        expect(await waiting).toBe(true);
+    });
+
+    it('waitForAllSaves resolves to false when one pending save fails', async () => {
+        let failSave!: (error: Error) => void;
+        updateAnnotations
+            .mockResolvedValueOnce(undefined)
+            .mockReturnValueOnce(new Promise<void>((_, reject) => (failSave = reject)));
+        const { handleCuboidTransform, waitForAllSaves } = useUpdateCuboidAnnotation(defaultParams);
+        void handleCuboidTransform(transform);
+        void handleCuboidTransform({ ...transform, annotationId: 'annotation-2' });
+
+        const waiting = waitForAllSaves();
+        failSave(new Error('500'));
+
+        expect(await waiting).toBe(false);
+    });
 });

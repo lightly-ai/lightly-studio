@@ -54,7 +54,7 @@ def snapshot_of(row: TrackCuboidRow) -> TrackCuboidSnapshot:
     """Return the geometry and the interpolated flag of a cuboid."""
     details = row.details
     return TrackCuboidSnapshot(
-        seq_number=row.seq_number,
+        annotation_id=row.annotation.sample_id,
         cuboid=Cuboid3DCreate(
             frame_id=details.frame_id,
             px=details.px,

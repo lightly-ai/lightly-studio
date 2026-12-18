@@ -35,9 +35,9 @@ class SequenceTrackListView(BaseModel):
 
 
 class TrackCuboidSnapshot(BaseModel):
-    """Geometry and interpolated flag of a track's cuboid at one tick."""
+    """Geometry and interpolated flag of one cuboid of a track."""
 
-    seq_number: int
+    annotation_id: UUID
     cuboid: Cuboid3DCreate
 
 

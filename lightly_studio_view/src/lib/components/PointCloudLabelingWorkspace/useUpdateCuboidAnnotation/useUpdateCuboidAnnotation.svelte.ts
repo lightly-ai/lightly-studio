@@ -31,10 +31,12 @@ interface CuboidTransform extends Pick<
 interface UseUpdateCuboidAnnotationReturn {
     handleCuboidTransform: (transform: CuboidTransform) => Promise<boolean>;
     /**
-     * Resolves when the saves of the cuboid that already started are complete. The value is
-     * false if the last of them failed.
+     * Resolves when the saves of the cuboid that are pending at the call are complete. The value
+     * is false if the last of them fails. A save that failed before the call does not count.
      */
     waitForSaves: (annotationId: string) => Promise<boolean>;
+    /** Like `waitForSaves`, for the pending saves of all cuboids. */
+    waitForAllSaves: () => Promise<boolean>;
 }
 
 function buildCuboidInput({ frameId, center, rotation, size }: CuboidTransform): Cuboid3dCreate {
@@ -128,6 +130,11 @@ export function useUpdateCuboidAnnotation({
         }
     }
 
+    async function waitForAllSaves(): Promise<boolean> {
+        const results = await Promise.all([...saves.keys()].map(waitForSaves));
+        return results.every(Boolean);
+    }
+
     function restoreGeometry(
         collectionId: string | undefined,
         annotationId: string,
@@ -163,5 +170,5 @@ export function useUpdateCuboidAnnotation({
         return enqueueSave(transform.annotationId, () => saveTransform(transform));
     }
 
-    return { handleCuboidTransform, waitForSaves };
+    return { handleCuboidTransform, waitForSaves, waitForAllSaves };
 }
