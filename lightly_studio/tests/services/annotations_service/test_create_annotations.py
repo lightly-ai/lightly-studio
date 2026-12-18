@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.models.annotation.annotation_base import AnnotationCreate, AnnotationType
@@ -75,6 +76,34 @@ def test_create_annotations__invalid_annotation(db_session: Session) -> None:
         session=db_session, parent_sample_ids=[image.sample_id]
     )
     assert annotations == []
+
+
+def test_create_annotations__interrupted(db_session: Session, mocker: MockerFixture) -> None:
+    collection = create_collection(session=db_session)
+    image = create_image(session=db_session, collection_id=collection.collection_id)
+    mocker.patch.object(annotation_resolver, "create_many", side_effect=KeyboardInterrupt)
+
+    with pytest.raises(KeyboardInterrupt):
+        annotations_service.create_annotations(
+            session=db_session,
+            parent_collection_id=collection.collection_id,
+            annotations=[],
+            collection_name="gt",
+            covered_sample_ids=[image.sample_id],
+        )
+    db_session.commit()
+
+    gt_collection_id = collection_resolver.get_by_name(
+        session=db_session, name="gt", parent_collection_id=collection.collection_id
+    )
+    covered_sample_ids = (
+        []
+        if gt_collection_id is None
+        else annotation_collection_coverage_resolver.list_by_collection_id(
+            session=db_session, annotation_collection_id=gt_collection_id
+        )
+    )
+    assert covered_sample_ids == []
 
 
 def test_create_annotations__marks_evaluation_run_stale(db_session: Session) -> None:

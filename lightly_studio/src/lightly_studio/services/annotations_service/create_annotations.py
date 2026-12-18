@@ -60,8 +60,9 @@ def create_annotations(
             annotations=list(annotations),
             collection_name=collection_name,
         )
-    except Exception:
-        # add_many and create_many flush rows before create_many validates them.
+    except BaseException:
+        # add_many and create_many flush rows before create_many validates them. A Ctrl+C
+        # must not leave them for the next commit on the persistent session.
         session.rollback()
         raise
     if annotation_ids or new_covered_count:
