@@ -31,6 +31,9 @@
         data-testid={testId}
     ></span>
 {:else}
-    <span class="size-2 shrink-0 rounded-full" style:background-color={color} data-testid={testId}
+    <span
+        class="inline-block size-2 shrink-0 rounded-full"
+        style:background-color={color}
+        data-testid={testId}
     ></span>
 {/if}
