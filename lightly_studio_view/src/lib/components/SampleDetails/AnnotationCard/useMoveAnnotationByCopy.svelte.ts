@@ -136,12 +136,7 @@ export const useMoveAnnotationByCopy = (getCollectionId: () => string) => {
         collectionId,
         annotation,
         copyInput
-    }: {
-        store: MaskEditStore | undefined;
-        collectionId: string;
-        annotation: AnnotationView;
-        copyInput: AnnotationCreateInput;
-    }) =>
+    }: SendCopyAndDeleteParams) =>
         sendCardRequests(store, [
             { send: () => createAnnotation(copyInput, { collectionId }) },
             {
@@ -162,3 +157,10 @@ export const useMoveAnnotationByCopy = (getCollectionId: () => string) => {
         }
     };
 };
+
+interface SendCopyAndDeleteParams {
+    store: MaskEditStore | undefined;
+    collectionId: string;
+    annotation: AnnotationView;
+    copyInput: AnnotationCreateInput;
+}
