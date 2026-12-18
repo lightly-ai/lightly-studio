@@ -34,7 +34,7 @@ If a layer on the path already fires an event for the action, do not add another
 
 ## Fire it
 
-Frontend: `usePostHog` from `$lib/hooks`. The model is
+Frontend: `usePostHog` from `#lib/hooks/index.ts`. The model is
 `lightly_studio_view/src/lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts`:
 
 ```ts
@@ -67,11 +67,11 @@ name as a constant in `lightly_studio/src/lightly_studio/analytics/tracking.py`,
 
 Assert the event name and properties.
 
-- **vitest:** mock `usePostHog` and keep the rest of `$lib/hooks`:
+- **vitest:** mock `usePostHog` and keep the rest of `#lib/hooks/index.ts`:
 
   ```ts
   const { trackEvent } = vi.hoisted(() => ({ trackEvent: vi.fn() }));
-  vi.mock('$lib/hooks', async (importOriginal) => ({
+  vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
       ...((await importOriginal()) as object),
       usePostHog: () => ({ trackEvent })
   }));

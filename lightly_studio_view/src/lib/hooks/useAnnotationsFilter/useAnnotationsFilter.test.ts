@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get, writable } from 'svelte/store';
-import type { AnnotationLabel } from '$lib/services/types';
+import type { AnnotationLabel } from '#lib/services/types.ts';
 
 const { trackEvent } = vi.hoisted(() => ({ trackEvent: vi.fn() }));
-vi.mock('$lib/hooks', async () => {
+vi.mock('#lib/hooks/index.ts', async () => {
     const { useUnannotatedSamplesFilter } =
         await import('../useUnannotatedSamplesFilter/useUnannotatedSamplesFilter');
     return { usePostHog: () => ({ trackEvent }), useUnannotatedSamplesFilter };
@@ -45,7 +45,7 @@ vi.mock('../useTags/useTags', () => ({
 }));
 
 import { useSelectedAnnotationsFilter, useAnnotationsFilter } from './useAnnotationsFilter';
-import { useUnannotatedSamplesFilter } from '$lib/hooks';
+import { useUnannotatedSamplesFilter } from '#lib/hooks/index.ts';
 
 const { setIncludeUnannotatedSamples } = useUnannotatedSamplesFilter();
 

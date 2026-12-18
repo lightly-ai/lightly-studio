@@ -2,8 +2,8 @@ import { render, screen } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { get } from 'svelte/store';
 import { describe, expect, it, vi } from 'vitest';
-import type { AnnotationDetailsWithPayloadView } from '$lib/api/lightly_studio_local';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+import type { AnnotationDetailsWithPayloadView } from '#lib/api/lightly_studio_local/index.ts';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 import AnnotationDetails from './AnnotationDetails.svelte';
 
 vi.mock('$app/state', () => ({ page: { params: { dataset_id: 'dataset-1' } } }));

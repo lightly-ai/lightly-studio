@@ -1,4 +1,4 @@
-import type { AnnotationUpdateInput, AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationUpdateInput, AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 
 export type CommonParams = {
     lockedAnnotationIds?: Set<string>;

@@ -2,13 +2,13 @@
     import type { PageData } from './$types';
     import { goto } from '$app/navigation';
     import { page } from '$app/state';
-    import { useMcapSequenceSummary } from '$lib/hooks';
-    import { LayoutCard } from '$lib/components';
-    import PointCloudLabelingWorkspace from '$lib/components/PointCloudLabelingWorkspace/PointCloudLabelingWorkspace.svelte';
+    import { useMcapSequenceSummary } from '#lib/hooks/index.ts';
+    import { LayoutCard } from '#lib/components/index.ts';
+    import PointCloudLabelingWorkspace from '#lib/components/PointCloudLabelingWorkspace/PointCloudLabelingWorkspace.svelte';
     import { useSequenceHashState } from './useSequenceHashState.svelte';
-    import { routeHelpers } from '$lib/routes';
-    import { useAdjacentMcapSequences } from '$lib/hooks/useAdjacentMcapSequences/useAdjacentMcapSequences';
-    import { ExtensionSlot, type NavigationHrefs } from '$lib/extensions';
+    import { routeHelpers } from '#lib/routes.ts';
+    import { useAdjacentMcapSequences } from '#lib/hooks/useAdjacentMcapSequences/useAdjacentMcapSequences.ts';
+    import { ExtensionSlot, type NavigationHrefs } from '#lib/extensions/index.ts';
 
     const { data }: { data: PageData } = $props();
     const {

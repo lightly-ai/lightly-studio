@@ -1,4 +1,4 @@
-import type { WorkspaceTool } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type { WorkspaceTool } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 
 interface CuboidIntersection {
     annotationId: string;

@@ -1,4 +1,4 @@
-import { getAdjacentSamplesOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { getAdjacentSamplesOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { createQuery, useQueryClient, type QueryClient } from '@tanstack/svelte-query';
 
 import type {
@@ -10,7 +10,7 @@ import type {
     VideoFilter,
     VideoFrameAdjacentFilter,
     VideoSortFieldExpr
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import type { ImageSortExpr } from '../useImagesInfinite/types';
 
 export type AdjacentSamplesRequestBody =

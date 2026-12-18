@@ -2,13 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import ErrorPage from './+error.svelte';
 import '@testing-library/jest-dom';
-// eslint-disable-next-line no-restricted-imports -- Legacy. Convert to $app/state.
-import * as appStores from '$app/stores';
-import * as clientModule from '$lib/api/lightly_studio_local/client.gen';
-import { readable } from 'svelte/store';
+import * as clientModule from '#lib/api/lightly_studio_local/client.gen.ts';
 
-vi.mock('$app/stores');
-vi.mock('$lib/api/lightly_studio_local/client.gen');
+const { page } = vi.hoisted(() => ({
+    page: { error: null as { message: string } | null, status: 200 }
+}));
+vi.mock('$app/state', () => ({ page }));
+vi.mock('#lib/api/lightly_studio_local/client.gen.ts');
 
 describe('+error.svelte', () => {
     const mockReload = vi.fn();
@@ -27,12 +27,7 @@ describe('+error.svelte', () => {
 
     describe('API Connection Error', () => {
         it('should display API error message when error message includes "fetch"', () => {
-            vi.spyOn(appStores, 'page', 'get').mockReturnValue(
-                readable({
-                    error: { message: 'fetch failed' },
-                    status: 503
-                })
-            );
+            Object.assign(page, { error: { message: 'fetch failed' }, status: 503 });
 
             render(ErrorPage);
 
@@ -43,12 +38,7 @@ describe('+error.svelte', () => {
         });
 
         it('should display API error message when error message includes "connection"', () => {
-            vi.spyOn(appStores, 'page', 'get').mockReturnValue(
-                readable({
-                    error: { message: 'connection refused' },
-                    status: 500
-                })
-            );
+            Object.assign(page, { error: { message: 'connection refused' }, status: 500 });
 
             render(ErrorPage);
 
@@ -56,12 +46,7 @@ describe('+error.svelte', () => {
         });
 
         it('should display API error message when error message includes "ECONNREFUSED"', () => {
-            vi.spyOn(appStores, 'page', 'get').mockReturnValue(
-                readable({
-                    error: { message: 'ECONNREFUSED' },
-                    status: 500
-                })
-            );
+            Object.assign(page, { error: { message: 'ECONNREFUSED' }, status: 500 });
 
             render(ErrorPage);
 
@@ -69,12 +54,7 @@ describe('+error.svelte', () => {
         });
 
         it('should display API error message when status is 500', () => {
-            vi.spyOn(appStores, 'page', 'get').mockReturnValue(
-                readable({
-                    error: { message: 'Internal server error' },
-                    status: 500
-                })
-            );
+            Object.assign(page, { error: { message: 'Internal server error' }, status: 500 });
 
             render(ErrorPage);
 
@@ -82,12 +62,7 @@ describe('+error.svelte', () => {
         });
 
         it('should display API error message when status is 503', () => {
-            vi.spyOn(appStores, 'page', 'get').mockReturnValue(
-                readable({
-                    error: { message: 'Service unavailable' },
-                    status: 503
-                })
-            );
+            Object.assign(page, { error: { message: 'Service unavailable' }, status: 503 });
 
             render(ErrorPage);
 
@@ -99,12 +74,7 @@ describe('+error.svelte', () => {
                 baseUrl: 'http://example.com:9000/'
             });
 
-            vi.spyOn(appStores, 'page', 'get').mockReturnValue(
-                readable({
-                    error: { message: 'fetch failed' },
-                    status: 503
-                })
-            );
+            Object.assign(page, { error: { message: 'fetch failed' }, status: 503 });
 
             render(ErrorPage);
 
@@ -117,12 +87,7 @@ describe('+error.svelte', () => {
                 baseUrl: ''
             });
 
-            vi.spyOn(appStores, 'page', 'get').mockReturnValue(
-                readable({
-                    error: { message: 'fetch failed' },
-                    status: 503
-                })
-            );
+            Object.assign(page, { error: { message: 'fetch failed' }, status: 503 });
 
             render(ErrorPage);
 
@@ -131,12 +96,7 @@ describe('+error.svelte', () => {
         });
 
         it('should display instructions to start the API server', () => {
-            vi.spyOn(appStores, 'page', 'get').mockReturnValue(
-                readable({
-                    error: { message: 'fetch failed' },
-                    status: 503
-                })
-            );
+            Object.assign(page, { error: { message: 'fetch failed' }, status: 503 });
 
             render(ErrorPage);
 
@@ -155,12 +115,7 @@ describe('+error.svelte', () => {
 
     describe('Generic Error', () => {
         it('should display generic error message for non-API errors', () => {
-            vi.spyOn(appStores, 'page', 'get').mockReturnValue(
-                readable({
-                    error: { message: 'Page not found' },
-                    status: 404
-                })
-            );
+            Object.assign(page, { error: { message: 'Page not found' }, status: 404 });
 
             render(ErrorPage);
 
@@ -169,12 +124,7 @@ describe('+error.svelte', () => {
         });
 
         it('should display error status in title', () => {
-            vi.spyOn(appStores, 'page', 'get').mockReturnValue(
-                readable({
-                    error: { message: 'Bad request' },
-                    status: 400
-                })
-            );
+            Object.assign(page, { error: { message: 'Bad request' }, status: 400 });
 
             render(ErrorPage);
 
@@ -182,12 +132,7 @@ describe('+error.svelte', () => {
         });
 
         it('should display default error message when error message is undefined', () => {
-            vi.spyOn(appStores, 'page', 'get').mockReturnValue(
-                readable({
-                    error: null,
-                    status: 400
-                })
-            );
+            Object.assign(page, { error: null, status: 400 });
 
             render(ErrorPage);
 
@@ -195,12 +140,7 @@ describe('+error.svelte', () => {
         });
 
         it('should not display API-specific instructions for generic errors', () => {
-            vi.spyOn(appStores, 'page', 'get').mockReturnValue(
-                readable({
-                    error: { message: 'Not found' },
-                    status: 404
-                })
-            );
+            Object.assign(page, { error: { message: 'Not found' }, status: 404 });
 
             render(ErrorPage);
 
@@ -211,12 +151,7 @@ describe('+error.svelte', () => {
 
     describe('Refresh Button', () => {
         it('should render refresh button', () => {
-            vi.spyOn(appStores, 'page', 'get').mockReturnValue(
-                readable({
-                    error: { message: 'Error' },
-                    status: 500
-                })
-            );
+            Object.assign(page, { error: { message: 'Error' }, status: 500 });
 
             render(ErrorPage);
 
@@ -224,12 +159,7 @@ describe('+error.svelte', () => {
         });
 
         it('should reload the page when refresh button is clicked', async () => {
-            vi.spyOn(appStores, 'page', 'get').mockReturnValue(
-                readable({
-                    error: { message: 'Error' },
-                    status: 500
-                })
-            );
+            Object.assign(page, { error: { message: 'Error' }, status: 500 });
 
             render(ErrorPage);
             const button = screen.getByRole('button', { name: 'Refresh Page' });

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { findNavigationPath, buildBreadcrumbLevels, getMenuItem } from './utils';
-import { SampleType, type CollectionView } from '$lib/api/lightly_studio_local';
+import { SampleType, type CollectionView } from '#lib/api/lightly_studio_local/index.ts';
 
 const makeCollection = (
     id: string,

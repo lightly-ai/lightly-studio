@@ -1,7 +1,7 @@
-import { readCollectionOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { readCollectionHierarchyOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { readCollectionOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { readCollectionHierarchyOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-import type { CollectionView } from '$lib/api/lightly_studio_local';
+import type { CollectionView } from '#lib/api/lightly_studio_local/index.ts';
 
 /**
  * Hook to fetch a single collection without children.

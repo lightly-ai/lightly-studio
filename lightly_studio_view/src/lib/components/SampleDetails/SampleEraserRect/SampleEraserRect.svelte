@@ -1,25 +1,28 @@
 <script lang="ts">
     import { page } from '$app/state';
     import { onDestroy } from 'svelte';
-    import type { AnnotationUpdateInput, AnnotationView } from '$lib/api/lightly_studio_local';
+    import type {
+        AnnotationUpdateInput,
+        AnnotationView
+    } from '#lib/api/lightly_studio_local/index.ts';
     import {
         decodeRLEToBinaryMask,
         getImageCoordsFromMouse
-    } from '$lib/components/SampleAnnotation/utils';
-    import parseColor from '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor';
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-    import { useAnnotation } from '$lib/hooks/useAnnotation/useAnnotation';
-    import { useAnnotationDeleteNavigation } from '$lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation';
-    import { useAnnotationCollections } from '$lib/hooks';
-    import { useAnnotationLabels } from '$lib/hooks/useAnnotationLabels/useAnnotationLabels';
-    import { useCreateAnnotation } from '$lib/hooks/useCreateAnnotation/useCreateAnnotation';
-    import { useDeleteAnnotation } from '$lib/hooks/useDeleteAnnotation/useDeleteAnnotation';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
-    import { getBrushCursor, useSegmentationMaskPreview } from '$lib/hooks';
-    import { usePendingOperations } from '$lib/hooks/usePendingOperations/usePendingOperations';
-    import { useSegmentationMaskEraser } from '$lib/hooks/useSegmentationMaskEraser';
-    import { addAnnotationDeleteToUndoStack } from '$lib/services/addAnnotationDeleteToUndoStack';
+    } from '#lib/components/SampleAnnotation/utils.ts';
+    import parseColor from '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor.ts';
+    import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+    import { useAnnotation } from '#lib/hooks/useAnnotation/useAnnotation.ts';
+    import { useAnnotationDeleteNavigation } from '#lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation.ts';
+    import { useAnnotationCollections } from '#lib/hooks/index.ts';
+    import { useAnnotationLabels } from '#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts';
+    import { useCreateAnnotation } from '#lib/hooks/useCreateAnnotation/useCreateAnnotation.ts';
+    import { useDeleteAnnotation } from '#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import type { EditRequestOptions } from '#lib/hooks/useReversibleActions.ts';
+    import { getBrushCursor, useSegmentationMaskPreview } from '#lib/hooks/index.ts';
+    import { usePendingOperations } from '#lib/hooks/usePendingOperations/usePendingOperations.ts';
+    import { useSegmentationMaskEraser } from '#lib/hooks/useSegmentationMaskEraser.ts';
+    import { addAnnotationDeleteToUndoStack } from '#lib/services/addAnnotationDeleteToUndoStack.ts';
     import type { PendingChange } from '../pendingChange';
     import SampleAnnotationRect from '../SampleAnnotationRect/SampleAnnotationRect.svelte';
     import { toast } from 'svelte-sonner';

@@ -1,12 +1,12 @@
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
 import {
     useAnnotation,
     useGlobalStorage,
     useStickyClass,
     useUpdateAnnotationsMutation
-} from '$lib/hooks';
-import { addAnnotationLabelChangeToUndoStack } from '$lib/services/addAnnotationLabelChangeToUndoStack';
+} from '#lib/hooks/index.ts';
+import { addAnnotationLabelChangeToUndoStack } from '#lib/services/addAnnotationLabelChangeToUndoStack.ts';
 import { toast } from 'svelte-sonner';
 
 interface Params {

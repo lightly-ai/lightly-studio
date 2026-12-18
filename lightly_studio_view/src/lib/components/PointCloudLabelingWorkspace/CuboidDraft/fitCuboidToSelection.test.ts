@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Vector3 } from '$lib/components/PointCloudLabelingWorkspace/domain';
+import type { Vector3 } from '#lib/components/PointCloudLabelingWorkspace/domain/index.ts';
 import { MIN_CUBOID_EXTENT, type CuboidBox } from './cuboidDraft';
 import { fitCuboidToSelection, type SelectionFitView } from './fitCuboidToSelection';
 

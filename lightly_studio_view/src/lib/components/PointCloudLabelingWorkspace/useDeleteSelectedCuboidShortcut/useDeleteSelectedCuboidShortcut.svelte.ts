@@ -1,5 +1,5 @@
 import { toast } from 'svelte-sonner';
-import { isOverlayTarget, isTextInputTarget } from '$lib/utils';
+import { isOverlayTarget, isTextInputTarget } from '#lib/utils/index.ts';
 
 const DELETE_KEYS = new Set(['Delete', 'Backspace']);
 

@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { ComponentProps } from 'svelte';
-    import type { TickView } from '$lib/api/lightly_studio_local/types.gen';
+    import type { TickView } from '#lib/api/lightly_studio_local/types.gen.ts';
     import TimelineTransport from './TimelineTransport.svelte';
     import TimelineBufferStatus from '../TimelineBufferStatus/TimelineBufferStatus.svelte';
 

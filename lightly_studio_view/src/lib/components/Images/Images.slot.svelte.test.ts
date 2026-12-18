@@ -3,11 +3,11 @@ import { flushSync } from 'svelte';
 import { get, readable, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { goto } from '$app/navigation';
-import { GRID_PAGE_SIZE } from '$lib/constants';
-import type { SlotRegistry } from '$lib/extensions';
-import { registry } from '$lib/extensions/registry';
-import FakeGridItem from '$lib/extensions/SampleGridItemSlot/FakeGridItem.test.svelte';
-import { useGlobalStorage } from '$lib/hooks';
+import { GRID_PAGE_SIZE } from '#lib/constants.ts';
+import type { SlotRegistry } from '#lib/extensions/index.ts';
+import { registry } from '#lib/extensions/registry.ts';
+import FakeGridItem from '#lib/extensions/SampleGridItemSlot/FakeGridItem.test.svelte';
+import { useGlobalStorage } from '#lib/hooks/index.ts';
 import Images from './Images.svelte';
 
 const createPage = (pageIndex: number) => ({
@@ -27,34 +27,34 @@ const infiniteSamples = $state({
     isFetchingNextPage: false
 });
 
-vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
-vi.mock('$lib/hooks/useImagesInfinite/useImagesInfinite', () => ({
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
+vi.mock('#lib/hooks/useImagesInfinite/useImagesInfinite.ts', () => ({
     useImagesInfinite: () => ({ samples: infiniteSamples })
 }));
-vi.mock('$lib/hooks/useSettings', () => ({
+vi.mock('#lib/hooks/useSettings.ts', () => ({
     useSettings: () => ({ gridViewSampleRenderingStore: readable('contain') })
 }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/state', () => ({
     page: { params: { dataset_id: 'dataset-1', collection_type: 'image' } }
 }));
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/api/lightly_studio_local/sdk.gen')>()),
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/api/lightly_studio_local/sdk.gen.ts')>()),
     readCollection: vi.fn().mockResolvedValue({ data: { updated_at: new Date() } })
 }));
-vi.mock('$lib/components/GridContainer', async () => ({
-    GridContainer: (await import('$lib/components/GridContainer/GridContainer.mock.svelte')).default
+vi.mock('#lib/components/GridContainer/index.ts', async () => ({
+    GridContainer: (await import('#lib/components/GridContainer/GridContainer.mock.svelte')).default
 }));
-vi.mock('$lib/components/Grid', async () => ({
-    Grid: (await import('$lib/components/Grid/Grid.mock.svelte')).default
+vi.mock('#lib/components/Grid/index.ts', async () => ({
+    Grid: (await import('#lib/components/Grid/Grid.mock.svelte')).default
 }));
-vi.mock('$lib/components/SampleImageGridItem/SampleImageGridItem.svelte', async () => ({
+vi.mock('#lib/components/SampleImageGridItem/SampleImageGridItem.svelte', async () => ({
     default: (await import('./SampleImageGridItemStub.test.svelte')).default
 }));
 vi.mock(
-    '$lib/components/BulkClassificationPanel/BulkClassificationPanelContainer.svelte',
+    '#lib/components/BulkClassificationPanel/BulkClassificationPanelContainer.svelte',
     async () => ({
-        default: (await import('$lib/components/SampleImageGridItem/Empty.mock.svelte')).default
+        default: (await import('#lib/components/SampleImageGridItem/Empty.mock.svelte')).default
     })
 );
 

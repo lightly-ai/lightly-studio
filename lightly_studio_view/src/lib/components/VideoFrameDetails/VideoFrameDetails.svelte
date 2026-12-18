@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { type FrameView } from '$lib/api/lightly_studio_local';
-    import { Button, Segment } from '$lib/components';
+    import { type FrameView } from '#lib/api/lightly_studio_local/index.ts';
+    import { Button, Segment } from '#lib/components/index.ts';
 
     let {
         frame,

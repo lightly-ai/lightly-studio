@@ -5,7 +5,7 @@ import type {
     EqualityComparisonOperator,
     OrdinalComparisonOperator,
     QueryExpr
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import {
     isBooleanExpression,
     isBooleanLiteral,

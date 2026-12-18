@@ -1,9 +1,9 @@
-import { useSessionStorage } from '$lib/hooks/useSessionStorage/useSessionStorage';
+import { useSessionStorage } from '#lib/hooks/useSessionStorage/useSessionStorage.ts';
 import { get, writable } from 'svelte/store';
 import {
     getVideoFramesFieldsBounds,
     type VideoFrameFieldsBoundsView
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 
 const videoFramesBoundsValues = useSessionStorage<VideoFrameFieldsBoundsView | null>(
     'lightlyStudio_video_frames_bounds_values',

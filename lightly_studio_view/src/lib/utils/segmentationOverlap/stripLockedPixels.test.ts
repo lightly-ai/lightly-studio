@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import { stripLockedPixels } from './stripLockedPixels';
 
-vi.mock('$lib/components/SampleAnnotation/utils', () => ({
+vi.mock('#lib/components/SampleAnnotation/utils.ts', () => ({
     decodeRLEToBinaryMask: vi.fn((mask: number[], width: number, height: number) =>
         Uint8Array.from(mask).slice(0, width * height)
     )

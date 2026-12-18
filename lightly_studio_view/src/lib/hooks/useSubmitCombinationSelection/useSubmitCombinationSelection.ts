@@ -1,11 +1,11 @@
-import { createSampling } from '$lib/api/lightly_studio_local/sdk.gen';
-import type { SamplingResponse } from '$lib/api/lightly_studio_local/types.gen';
+import { createSampling } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+import type { SamplingResponse } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { get, readonly, writable, type Readable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import type { TagView } from '$lib/services/types';
-import { usePostHog } from '$lib/hooks';
+import type { TagView } from '#lib/services/types.ts';
+import { usePostHog } from '#lib/hooks/index.ts';
 import { buildSamplingRequest, type SamplingRequestParams } from './buildSamplingRequest';
-import { getErrorMessage } from '$lib/api/ApiError';
+import { getErrorMessage } from '#lib/api/ApiError.ts';
 
 interface UseSubmitCombinationSelectionParams {
     tags: Readable<TagView[]>;

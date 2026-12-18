@@ -67,15 +67,15 @@ src/
 - Use barrel exports (`index.ts`) to define a module's public API. Import from module level, not deep paths:
 
 ```typescript
-// ✅ from "$lib/hooks"  - not "$lib/hooks/useData/useData"
-import { useData, useAuth } from "$lib/hooks";
+// ✅ from "#lib/hooks/index.ts"  - not "#lib/hooks/useData/useData.ts"
+import { useData, useAuth } from "#lib/hooks/index.ts";
 ```
 
 Older code has many deep imports. Do not copy them, and do not convert them in an unrelated PR.
 
 ## Imports
 
-- **Absolute imports** for shared modules: `from "$lib/hooks"`, `from "$lib/components/ui/button"`.
+- **Absolute imports** for shared modules: `from "#lib/hooks/index.ts"`, `from "#lib/components/ui/button/index.ts"`. `#lib` is `src/lib`. The path names the file, with its extension.
 - **Relative imports** only within the same module folder: `from "../UserDashboard.helpers"`.
 
 ## TypeScript
@@ -99,7 +99,7 @@ export function useData(params: UseDataParams): UseDataReturn {
 }
 ```
 
-- Import API types from the generated client in `$lib/api/lightly_studio_local`. Do not edit that folder by hand.
+- Import API types from the generated client in `#lib/api/lightly_studio_local`. Do not edit that folder by hand.
 - Do not declare a type that repeats one that exists. Derive it from source code using utility types:
 
 ```typescript
@@ -111,11 +111,11 @@ type WithoutTitle = Omit<UseDataParams, "title">;
 
 ## UI and Styling
 
-- **[Shadcn](https://next.shadcn-svelte.com/)** components from `$lib/components/ui` for standard UI elements (buttons, inputs, cards, tabs, alerts, tables).
-- **Project-specific components** from `$lib/components` when combining multiple Shadcn components, adding business logic, or needing custom behavior.
+- **[Shadcn](https://next.shadcn-svelte.com/)** components from `#lib/components/ui` for standard UI elements (buttons, inputs, cards, tabs, alerts, tables).
+- **Project-specific components** from `#lib/components` when combining multiple Shadcn components, adding business logic, or needing custom behavior.
 - **[Bits-UI](https://www.bits-ui.com/)** as the base component library underlying Shadcn.
 - **[Lucide Icons](https://lucide.dev/icons/)** for all icons - import each icon from its own file, `import Box from '@lucide/svelte/icons/box'`. Do not import icons from `@lucide/svelte`: that entry loads every icon and slows down tests. Type imports such as `IconProps` from `@lucide/svelte` are fine.
-- Use `cn()` from `$lib/utils` for conditional Tailwind class composition.
+- Use `cn()` from `#lib/utils/index.ts` for conditional Tailwind class composition.
 - Prefer explicit props over object spreading - components should receive only the specific props they need. Exception: forwarding HTML attributes via `...rest`, or intentional wrapper/proxy components.
 
 ## Performance
@@ -124,7 +124,7 @@ Keep JS chunk sizes **below 500KB**. Use dynamic imports for heavy components:
 
 ```svelte
 {#if isChartOpen}
-  {#await import('$lib/components/HeavyChart/HeavyChart.svelte') then { default: HeavyChart }}
+  {#await import('#lib/components/HeavyChart/HeavyChart.svelte') then { default: HeavyChart }}
     <HeavyChart />
   {/await}
 {/if}
@@ -164,7 +164,7 @@ Use Svelte 5 patterns in all new code:
 
 **Reactive declarations** - use `$derived` or `derived()` stores, not `$:`. Do not mix the two approaches - pick one per file/module.
 
-**Page state** - use `$app/state`, not `$app/stores`:
+**Page state** - use `$app/state`:
 
 ```typescript
 import { page } from "$app/state";

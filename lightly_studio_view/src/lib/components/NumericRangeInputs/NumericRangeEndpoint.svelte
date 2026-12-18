@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { Input } from '$lib/components/ui/input';
+    import { Input } from '#lib/components/ui/input/index.ts';
     // Storybook loads this component before the API client and version.json are generated.
-    import { formatFloat } from '$lib/utils/formatter';
+    import { formatFloat } from '#lib/utils/formatter/index.ts';
 
     interface Props {
         id: string;

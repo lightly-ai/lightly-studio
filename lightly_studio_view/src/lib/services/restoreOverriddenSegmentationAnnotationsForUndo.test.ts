@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { ApiError } from '$lib/api/ApiError';
-import { HISTORY_REQUEST } from '$lib/hooks/useReversibleActions';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { ApiError } from '#lib/api/ApiError.ts';
+import { HISTORY_REQUEST } from '#lib/hooks/useReversibleActions.ts';
 import { restoreOverriddenSegmentationAnnotationsForUndo } from './restoreOverriddenSegmentationAnnotationsForUndo';
 
-vi.mock('$lib/components/SampleAnnotation/utils', () => ({
+vi.mock('#lib/components/SampleAnnotation/utils.ts', () => ({
     getBoundingBox: vi.fn(() => ({ x: 3, y: 4, width: 5, height: 6 }))
 }));
 

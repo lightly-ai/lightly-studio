@@ -2,13 +2,13 @@ import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
 import { render } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { writable, get, type Writable } from 'svelte/store';
-import type { FrameView, VideoView } from '$lib/api/lightly_studio_local';
-import { useVideoFrames } from '$lib/hooks/useVideoFrames/useVideoFrames';
+import type { FrameView, VideoView } from '#lib/api/lightly_studio_local/index.ts';
+import { useVideoFrames } from '#lib/hooks/useVideoFrames/useVideoFrames.ts';
 import { capturedProps, resetCapturedProps } from './VideoDetails.stub.svelte';
 
 // VideoDetails wires many heavy children together; stub them all so the test
 // exercises only the frame-loading and deep-link handoff logic it owns.
-vi.mock('$lib/components', async () => {
+vi.mock('#lib/components/index.ts', async () => {
     const stub = (await import('./VideoDetails.stub.svelte')).default;
     const playerStub = (await import('./VideoDetails.player.stub.svelte')).default;
     return {
@@ -42,31 +42,31 @@ vi.mock('../VideoFrameAnnotationItem/VideoFrameAnnotationItem.svelte', async () 
 }));
 
 // The resolved media URL is irrelevant here; avoid the env dependency it needs.
-vi.mock('$lib/utils', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/utils')>()),
+vi.mock('#lib/utils/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/utils/index.ts')>()),
     getVideoURLById: () => 'http://mock-url.com/video.mp4'
 }));
 
-vi.mock('$lib/hooks/useVideoFrames/useVideoFrames', () => ({ useVideoFrames: vi.fn() }));
-vi.mock('$lib/hooks/useVideoFrameAnnotations/useVideoFrameAnnotations', () => ({
+vi.mock('#lib/hooks/useVideoFrames/useVideoFrames.ts', () => ({ useVideoFrames: vi.fn() }));
+vi.mock('#lib/hooks/useVideoFrameAnnotations/useVideoFrameAnnotations.ts', () => ({
     useVideoFrameAnnotations: vi.fn(() => new Map())
 }));
 // Event editing/adding needs a QueryClient; stub the annotation hooks so the
 // test runs without a QueryClientProvider.
-vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
+vi.mock('#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts', () => ({
     useUpdateAnnotationsMutation: vi.fn(() => ({ updateAnnotations: vi.fn() }))
 }));
-vi.mock('$lib/hooks/useCreateAnnotation/useCreateAnnotation', () => ({
+vi.mock('#lib/hooks/useCreateAnnotation/useCreateAnnotation.ts', () => ({
     useCreateAnnotation: vi.fn(() => ({ createAnnotation: vi.fn() }))
 }));
-vi.mock('$lib/hooks/useCreateLabel/useCreateLabel', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks/useCreateLabel/useCreateLabel')>()),
+vi.mock('#lib/hooks/useCreateLabel/useCreateLabel.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/useCreateLabel/useCreateLabel.ts')>()),
     useCreateLabel: vi.fn(() => ({ createLabel: vi.fn() }))
 }));
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: vi.fn(() => ({ data: [] }))
 }));
-vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts', () => ({
     useDeleteAnnotation: vi.fn(() => ({ deleteAnnotation: vi.fn() }))
 }));
 

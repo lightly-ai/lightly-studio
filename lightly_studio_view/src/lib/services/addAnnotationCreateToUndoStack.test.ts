@@ -5,8 +5,8 @@ import type {
     AnnotationCreateInput,
     AnnotationView,
     CreateAnnotationResponse
-} from '$lib/api/lightly_studio_local';
-import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { HISTORY_REQUEST, type ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
 
 describe('addAnnotationCreateToUndoStack', () => {
     beforeEach(() => annotationIds.reset());

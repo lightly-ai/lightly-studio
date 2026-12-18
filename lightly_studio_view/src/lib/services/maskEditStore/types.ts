@@ -1,6 +1,9 @@
-import type { AnnotationView, CreateAnnotationResponse } from '$lib/api/lightly_studio_local';
-import type { EditRequestOptions } from '$lib/hooks';
-import type { BoundingBox } from '$lib/types';
+import type {
+    AnnotationView,
+    CreateAnnotationResponse
+} from '#lib/api/lightly_studio_local/index.ts';
+import type { EditRequestOptions } from '#lib/hooks/index.ts';
+import type { BoundingBox } from '#lib/types.ts';
 
 /** One byte per pixel, width * height, 1 = set. */
 export type PixelMask = Uint8Array;

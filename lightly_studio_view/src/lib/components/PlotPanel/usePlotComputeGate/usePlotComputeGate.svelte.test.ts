@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
     statusQueries: {} as Record<string, StatusQueryStub>
 }));
 
-vi.mock('$lib/hooks/useEmbeddingPlotStatus/useEmbeddingPlotStatus', () => ({
+vi.mock('#lib/hooks/useEmbeddingPlotStatus/useEmbeddingPlotStatus.ts', () => ({
     useEmbeddingPlotStatus: (getCollectionId: () => string) => {
         return mocks.statusQueries[getCollectionId()];
     },

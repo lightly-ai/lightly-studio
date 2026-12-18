@@ -1,5 +1,5 @@
-import { AnnotationType, type AnnotationView } from '$lib/api/lightly_studio_local';
-import { getColorByLabel } from '$lib/utils/getColorByLabel';
+import { AnnotationType, type AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { getColorByLabel } from '#lib/utils/getColorByLabel.ts';
 
 /**
  * A time-bounded "event" on a video timeline.

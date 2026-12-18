@@ -11,9 +11,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@tanstack/svelte-query', () => ({
     createMutation: () => ({ mutateAsync: mocks.mutateAsync })
 }));
-vi.mock('$lib/hooks', async () => ({
+vi.mock('#lib/hooks/index.ts', async () => ({
     isAnnotationSourceBlocked: (
-        await import('$lib/hooks/useAnnotationTarget/annotationSourceGuard')
+        await import('#lib/hooks/useAnnotationTarget/annotationSourceGuard.ts')
     ).isAnnotationSourceBlocked,
     useSaveAnnotationPreviews: () => ({ saveAnnotationPreviews: mocks.saveAnnotationPreviews })
 }));

@@ -1,24 +1,24 @@
 <script lang="ts">
-    import { AnnotationType, type AnnotationView } from '$lib/api/lightly_studio_local';
-    import { Segment } from '$lib/components';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+    import { AnnotationType, type AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+    import { Segment } from '#lib/components/index.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
     import SampleDetailsSidePanelAnnotation from '../SampleDetailsSidePanel/SampleDetailsSidePanelAnnotation/SampleDetailsSidePanelAnnotation.svelte';
     import {
         DEFAULT_SOURCE_NAME,
         useAnnotationCollections,
         useSetTargetSource,
         useSettings
-    } from '$lib/hooks';
-    import { NewAnnotationSourceInput } from '$lib/components/AnnotationSource';
-    import useAuth from '$lib/hooks/useAuth/useAuth';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
-    import { useEditLock } from '$lib/hooks';
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+    } from '#lib/hooks/index.ts';
+    import { NewAnnotationSourceInput } from '#lib/components/AnnotationSource/index.ts';
+    import useAuth from '#lib/hooks/useAuth/useAuth.ts';
+    import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
+    import { useEditLock } from '#lib/hooks/index.ts';
+    import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
     import {
         countVisibleSources,
         listLockableIds,
         resolveEffectiveColorBySource
-    } from '$lib/utils';
+    } from '#lib/utils/index.ts';
     import {
         groupAnnotationsBySource,
         listAllSourceGroups
@@ -26,7 +26,7 @@
     import { useAnnotationPanelVisibility } from './useAnnotationPanelVisibility.svelte';
     import { useAnnotationRowActions } from './useAnnotationRowActions.svelte';
     import { useAnnotationLocks } from './useAnnotationLocks';
-    import { AnnotationLockToggle } from '$lib/components/SampleDetails/AnnotationLockToggle';
+    import { AnnotationLockToggle } from '#lib/components/SampleDetails/AnnotationLockToggle/index.ts';
     import AnnotationSourceGroupList from './AnnotationSourceGroupList/AnnotationSourceGroupList.svelte';
 
     type SampleDetailsAnnotationSegmentProps = {

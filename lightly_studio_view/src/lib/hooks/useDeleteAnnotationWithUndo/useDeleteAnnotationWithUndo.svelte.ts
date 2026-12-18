@@ -1,11 +1,11 @@
 import { toast } from 'svelte-sonner';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { useAnnotationCollections } from '$lib/hooks/useAnnotationCollections/useAnnotationCollections';
-import { useAnnotationLabels } from '$lib/hooks/useAnnotationLabels/useAnnotationLabels';
-import { useCreateAnnotation } from '$lib/hooks/useCreateAnnotation/useCreateAnnotation';
-import { useDeleteAnnotation } from '$lib/hooks/useDeleteAnnotation/useDeleteAnnotation';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-import { addAnnotationDeleteToUndoStack } from '$lib/services/addAnnotationDeleteToUndoStack';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { useAnnotationCollections } from '#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts';
+import { useAnnotationLabels } from '#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts';
+import { useCreateAnnotation } from '#lib/hooks/useCreateAnnotation/useCreateAnnotation.ts';
+import { useDeleteAnnotation } from '#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+import { addAnnotationDeleteToUndoStack } from '#lib/services/addAnnotationDeleteToUndoStack.ts';
 
 /**
  * Returns the action that deletes an annotation and, once the delete succeeded, adds the undo

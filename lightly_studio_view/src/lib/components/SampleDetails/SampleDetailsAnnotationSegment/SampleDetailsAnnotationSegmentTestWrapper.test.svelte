@@ -3,8 +3,8 @@
     import {
         createAnnotationLabelContext,
         type AnnotationLabelContext
-    } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-    import { useAnnotationTarget } from '$lib/hooks/useAnnotationTarget/useAnnotationTarget.svelte';
+    } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+    import { useAnnotationTarget } from '#lib/hooks/useAnnotationTarget/useAnnotationTarget.svelte.ts';
     import SampleDetailsAnnotationSegment from './SampleDetailsAnnotationSegment.svelte';
 
     // Renders the segment with a real, reactive annotation label context and the target that

@@ -1,9 +1,9 @@
 <script lang="ts">
     import Palette from '@lucide/svelte/icons/palette';
-    import { Select, SelectMenuItem } from '$lib/components/Select';
-    import { useMetadataFilters } from '$lib/hooks/useMetadataFilters/useMetadataFilters';
+    import { Select, SelectMenuItem } from '#lib/components/Select/index.ts';
+    import { useMetadataFilters } from '#lib/hooks/useMetadataFilters/useMetadataFilters.ts';
     import { usePlotColorByType } from './usePlotColorByType/usePlotColorByType';
-    import { usePostHog } from '$lib/hooks';
+    import { usePostHog } from '#lib/hooks/index.ts';
 
     interface Props {
         collectionId: string;

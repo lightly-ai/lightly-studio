@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { annotationIds } from '$lib/services/annotationIdMap';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
 import type { StrokeOutcome } from './createMaskEditStore';
 import { createTestStore, maskFromBits, PARENT_SAMPLE_ID, segmentation } from './tests/helpers';
 

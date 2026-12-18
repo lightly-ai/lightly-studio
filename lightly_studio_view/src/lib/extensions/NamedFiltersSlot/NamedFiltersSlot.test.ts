@@ -2,13 +2,13 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SlotRegistry } from '$lib/extensions';
-import { registry } from '$lib/extensions/registry';
-import { useImageFilters, useMcapSequenceFilters } from '$lib/hooks';
+import type { SlotRegistry } from '#lib/extensions/index.ts';
+import { registry } from '#lib/extensions/registry.ts';
+import { useImageFilters, useMcapSequenceFilters } from '#lib/hooks/index.ts';
 import FakeNamedFilter from './FakeNamedFilter.test.svelte';
 import NamedFiltersSlot from './NamedFiltersSlot.svelte';
 
-vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
 
 const { imageFilter, updateFilterParams } = useImageFilters();
 const { mcapSequenceFilter, setCollectionId } = useMcapSequenceFilters();

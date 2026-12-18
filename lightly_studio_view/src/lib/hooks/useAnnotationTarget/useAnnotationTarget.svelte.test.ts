@@ -2,9 +2,9 @@ import { render, screen } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { get, type Writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { AnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { AnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 import { LOADING_SOURCES_MESSAGE, PICK_SOURCE_MESSAGE } from './messages';
 import Wrapper from './useAnnotationTargetTestWrapper.test.svelte';
 
@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
     sources: null as unknown as Writable<Source[] | undefined>
 }));
 
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', async () => {
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', async () => {
     const { writable, fromStore } = await import('svelte/store');
     mocks.sources = writable(undefined);
     const sources = fromStore(mocks.sources);

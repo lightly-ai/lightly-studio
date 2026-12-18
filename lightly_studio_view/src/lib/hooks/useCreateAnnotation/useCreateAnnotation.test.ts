@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createMutation, useQueryClient } from '@tanstack/svelte-query';
-import { readAnnotationCollectionsQueryKey } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { useImageAnnotationCountsQueryKey } from '$lib/hooks/useImageAnnotationCounts/useImageAnnotationCounts';
-import type { AnnotationCreateInput } from '$lib/api/lightly_studio_local';
+import { readAnnotationCollectionsQueryKey } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { useImageAnnotationCountsQueryKey } from '#lib/hooks/useImageAnnotationCounts/useImageAnnotationCounts.ts';
+import type { AnnotationCreateInput } from '#lib/api/lightly_studio_local/index.ts';
 import { useCreateAnnotation } from './useCreateAnnotation';
 
 // Keep the generated query-key helpers real; only swap the query/mutation runtime so the
@@ -13,7 +13,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => {
 });
 
 const { trackEvent } = vi.hoisted(() => ({ trackEvent: vi.fn() }));
-vi.mock('$lib/hooks/usePostHog', () => ({
+vi.mock('#lib/hooks/usePostHog.ts', () => ({
     usePostHog: () => ({ trackEvent })
 }));
 
@@ -25,12 +25,12 @@ const { invalidateAnnotationGridQueries, useInvalidateAnnotationGridQueries } = 
     invalidateAnnotationGridQueries: vi.fn(),
     useInvalidateAnnotationGridQueries: vi.fn()
 }));
-vi.mock('$lib/hooks/useInvalidateAnnotationGridQueries', () => ({
+vi.mock('#lib/hooks/useInvalidateAnnotationGridQueries/index.ts', () => ({
     useInvalidateAnnotationGridQueries
 }));
 
 const { invalidateRedo } = vi.hoisted(() => ({ invalidateRedo: vi.fn() }));
-vi.mock('$lib/hooks/useReversibleActions', () => ({
+vi.mock('#lib/hooks/useReversibleActions.ts', () => ({
     useReversibleActions: () => ({ invalidateRedo })
 }));
 

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
-import { annotationIds } from '$lib/services/annotationIdMap';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { HISTORY_REQUEST, type ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
 import { useMoveAnnotationByCopy } from './useMoveAnnotationByCopy.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
     sources: undefined as { collection_id: string; name: string }[] | undefined,
     undoActions: [] as ReversibleAction[]
 }));
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useAnnotationLabels: () => ({
         get data() {
             return mocks.labels;

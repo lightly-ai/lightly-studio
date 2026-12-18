@@ -1,6 +1,6 @@
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import { useEmbeddingPlotStatus, useRefetchEmbeddingPlotStatus } from '$lib/hooks';
+import { useEmbeddingPlotStatus, useRefetchEmbeddingPlotStatus } from '#lib/hooks/index.ts';
 import { getPlotComputeView, isPlotRequestEnabled, type PlotComputeView } from '../plotComputeGate';
 
 interface UsePlotComputeGateParams {

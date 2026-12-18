@@ -1,6 +1,6 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ModelAnnotationPreview } from '$lib/api/lightly_studio_local';
+import type { ModelAnnotationPreview } from '#lib/api/lightly_studio_local/index.ts';
 import LabelWithModelOverlay from './LabelWithModelOverlay.svelte';
 
 const cat: ModelAnnotationPreview = {

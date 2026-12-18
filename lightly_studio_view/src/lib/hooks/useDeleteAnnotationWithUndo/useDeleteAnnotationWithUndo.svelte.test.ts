@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'svelte-sonner';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { HISTORY_REQUEST } from '$lib/hooks/useReversibleActions';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { HISTORY_REQUEST } from '#lib/hooks/useReversibleActions.ts';
 import { useDeleteAnnotationWithUndo } from './useDeleteAnnotationWithUndo.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -10,22 +10,22 @@ const mocks = vi.hoisted(() => ({
     sources: [] as unknown[] | undefined
 }));
 
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: () => ({ data: [{ annotation_label_id: 'l1' }] })
 }));
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () => ({
     useAnnotationCollections: () => ({ data: mocks.sources })
 }));
-vi.mock('$lib/hooks/useCreateAnnotation/useCreateAnnotation', () => ({
+vi.mock('#lib/hooks/useCreateAnnotation/useCreateAnnotation.ts', () => ({
     useCreateAnnotation: () => ({ createAnnotation: vi.fn() })
 }));
-vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts', () => ({
     useDeleteAnnotation: () => ({ deleteAnnotation: mocks.deleteAnnotation })
 }));
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({ addReversibleAction: vi.fn() })
 }));
-vi.mock('$lib/services/addAnnotationDeleteToUndoStack', () => ({
+vi.mock('#lib/services/addAnnotationDeleteToUndoStack.ts', () => ({
     addAnnotationDeleteToUndoStack: mocks.addDeleteToUndoStack
 }));
 vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

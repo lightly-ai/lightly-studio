@@ -1,11 +1,11 @@
-import { readCollection, readCollectionHierarchy } from '$lib/api/lightly_studio_local/sdk.gen';
+import { readCollection, readCollectionHierarchy } from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LayoutLoadEvent } from './$types';
 import { load } from './+layout';
-import { routeHelpers } from '$lib/routes';
-import { SampleType } from '$lib/api/lightly_studio_local';
+import { routeHelpers } from '#lib/routes.ts';
+import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
 
-vi.mock('$lib/api/lightly_studio_local/sdk.gen');
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts');
 vi.mock('@sveltejs/kit', () => ({
     redirect: vi.fn((status: number, location: string) => {
         const error = new Error('Redirect') as Error & { status: number; location: string };

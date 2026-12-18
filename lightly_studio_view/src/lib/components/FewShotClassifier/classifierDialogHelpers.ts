@@ -1,8 +1,8 @@
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-import { useClassifierState } from '$lib/hooks/useClassifiers/useClassifierState';
-import { useSessionStorage } from '$lib/hooks/useSessionStorage/useSessionStorage';
-import { useCreateClassifiersPanel } from '$lib/hooks/useClassifiers/useCreateClassifiersPanel';
-import { useRefineClassifiersPanel } from '$lib/hooks/useClassifiers/useRefineClassifiersPanel';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+import { useClassifierState } from '#lib/hooks/useClassifiers/useClassifierState.ts';
+import { useSessionStorage } from '#lib/hooks/useSessionStorage/useSessionStorage.ts';
+import { useCreateClassifiersPanel } from '#lib/hooks/useClassifiers/useCreateClassifiersPanel.ts';
+import { useRefineClassifiersPanel } from '#lib/hooks/useClassifiers/useRefineClassifiersPanel.ts';
 
 /**
  * Helper function to handle cleanup when closing create classifier dialog

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { LOADING_SOURCES_MESSAGE, useAnnotationCollections } from '$lib/hooks';
+    import { LOADING_SOURCES_MESSAGE, useAnnotationCollections } from '#lib/hooks/index.ts';
     import SearchList from '../SearchList.svelte';
     import { listSourceRows } from './listSourceRows';
 

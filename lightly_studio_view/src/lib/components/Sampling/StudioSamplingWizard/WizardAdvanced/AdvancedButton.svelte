@@ -1,8 +1,8 @@
 <script lang="ts">
     import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
     import type { ComponentProps } from 'svelte';
-    import { usePostHog } from '$lib/hooks';
-    import { Button } from '$lib/components/ui/button';
+    import { usePostHog } from '#lib/hooks/index.ts';
+    import { Button } from '#lib/components/ui/button/index.ts';
     import WizardAdvanced from './WizardAdvanced.svelte';
 
     interface Props extends Omit<ComponentProps<typeof WizardAdvanced>, 'onclose'> {

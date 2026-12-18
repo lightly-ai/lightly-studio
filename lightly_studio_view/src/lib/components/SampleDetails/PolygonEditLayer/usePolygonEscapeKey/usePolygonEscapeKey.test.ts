@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ANNOTATION_LEVEL, type PolygonSelection } from '$lib/utils';
+import { ANNOTATION_LEVEL, type PolygonSelection } from '#lib/utils/index.ts';
 import { usePolygonEscapeKey } from './usePolygonEscapeKey';
 
 const { labelContext } = vi.hoisted(() => ({
     labelContext: { isOnAnnotationDetailsView: false }
 }));
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({ context: labelContext })
 }));
 

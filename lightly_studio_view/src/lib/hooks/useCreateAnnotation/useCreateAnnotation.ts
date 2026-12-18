@@ -1,12 +1,12 @@
 import {
     type AnnotationCreateInput,
     type CreateAnnotationResponse
-} from '$lib/api/lightly_studio_local';
-import { createAnnotationMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { createAnnotationMutation } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { createMutation } from '@tanstack/svelte-query';
-import { usePostHog } from '$lib/hooks';
-import { useInvalidateAnnotationQueries } from '$lib/hooks/useInvalidateAnnotationQueries';
-import { useReversibleActions, type EditRequestOptions } from '$lib/hooks/useReversibleActions';
+import { usePostHog } from '#lib/hooks/index.ts';
+import { useInvalidateAnnotationQueries } from '#lib/hooks/useInvalidateAnnotationQueries/index.ts';
+import { useReversibleActions, type EditRequestOptions } from '#lib/hooks/useReversibleActions.ts';
 import { page } from '$app/state';
 
 interface CreateAnnotationOptions extends EditRequestOptions {

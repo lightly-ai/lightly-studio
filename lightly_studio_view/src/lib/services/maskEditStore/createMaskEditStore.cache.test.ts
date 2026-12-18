@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useReversibleActions } from '$lib/hooks';
-import { annotationIds } from '$lib/services/annotationIdMap';
+import { useReversibleActions } from '#lib/hooks/index.ts';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
 import {
     createTestStore,
     createUnloadedTestStore,

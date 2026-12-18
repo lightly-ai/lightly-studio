@@ -1,12 +1,15 @@
 import { get, readonly, writable, type Readable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import { AnnotationType, type CreateAnnotationResponse } from '$lib/api/lightly_studio_local';
+import {
+    AnnotationType,
+    type CreateAnnotationResponse
+} from '#lib/api/lightly_studio_local/index.ts';
 import {
     computeBoundingBoxFromMask,
     encodeBinaryMaskToRLE
-} from '$lib/components/SampleAnnotation/utils';
-import { HISTORY_REQUEST } from '$lib/hooks';
-import { annotationIds, createAnnotationIdMap } from '$lib/services/annotationIdMap';
+} from '#lib/components/SampleAnnotation/utils.ts';
+import { HISTORY_REQUEST } from '#lib/hooks/index.ts';
+import { annotationIds, createAnnotationIdMap } from '#lib/services/annotationIdMap.ts';
 import { applyStroke } from './applyStroke';
 import { createCachedMasks, type EditableAnnotation } from './createCachedMasks';
 import { createLoadState } from './createLoadState';

@@ -1,7 +1,7 @@
 <script module lang="ts">
     import { defineMeta } from '@storybook/addon-svelte-csf';
     import { fn } from 'storybook/test';
-    import type { ChannelSummaryView } from '$lib/api/lightly_studio_local/types.gen';
+    import type { ChannelSummaryView } from '#lib/api/lightly_studio_local/types.gen.ts';
     import WorkspaceChannelSelect from './WorkspaceChannelSelect.svelte';
 
     const cameraChannels: ChannelSummaryView[] = [

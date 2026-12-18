@@ -4,7 +4,7 @@
         SequenceTrackView,
         TickTagView,
         TickView
-    } from '$lib/api/lightly_studio_local/types.gen';
+    } from '#lib/api/lightly_studio_local/types.gen.ts';
     import TimelineContent from './TimelineContent/TimelineContent.svelte';
     import TimelineTransportControls from './TimelineTransport/TimelineTransportControls.svelte';
     import TimelineBufferStatus from './TimelineBufferStatus/TimelineBufferStatus.svelte';

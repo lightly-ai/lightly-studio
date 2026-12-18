@@ -1,12 +1,12 @@
 <script lang="ts">
     import type { ComponentProps } from 'svelte';
     import Loader2 from '@lucide/svelte/icons/loader-2';
-    import { AnnotationClassSelect } from '$lib/components/SampleDetails/AnnotationClassSelect';
+    import { AnnotationClassSelect } from '#lib/components/SampleDetails/AnnotationClassSelect/index.ts';
     import {
         AnnotationToolPopUp,
         SaveAsToggle,
         SaveButtons
-    } from '$lib/components/SampleDetails/AnnotationToolPopUp';
+    } from '#lib/components/SampleDetails/AnnotationToolPopUp/index.ts';
 
     type SaveAs = ComponentProps<typeof SaveAsToggle>['saveAs'];
 

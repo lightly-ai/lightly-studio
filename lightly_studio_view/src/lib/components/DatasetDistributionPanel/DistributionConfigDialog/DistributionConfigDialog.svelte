@@ -1,13 +1,13 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import { ClassSetConfigDialog } from '$lib/components/ClassSetConfig';
-    import { Select, type SelectItem } from '$lib/components/Select';
+    import { ClassSetConfigDialog } from '#lib/components/ClassSetConfig/index.ts';
+    import { Select, type SelectItem } from '#lib/components/Select/index.ts';
     import {
         DISTRIBUTION_SORT_LABELS,
         type DistributionConfig,
         type DistributionSortOption
     } from '../types';
-    import { AnnotationCountMode } from '$lib/api/lightly_studio_local/types.gen';
+    import { AnnotationCountMode } from '#lib/api/lightly_studio_local/types.gen.ts';
 
     interface Props {
         /** Two-way bound flag controlling dialog visibility. */

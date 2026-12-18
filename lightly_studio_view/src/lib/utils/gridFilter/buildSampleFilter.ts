@@ -4,9 +4,9 @@ import type {
     MetadataFilter,
     QueryExpr,
     SampleFilter
-} from '$lib/api/lightly_studio_local';
-import { createMetadataFilters } from '$lib/hooks/useMetadataFilters/useMetadataFilters';
-import type { CategoricalMetadataValues, MetadataValues } from '$lib/services/types';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { createMetadataFilters } from '#lib/hooks/useMetadataFilters/useMetadataFilters.ts';
+import type { CategoricalMetadataValues, MetadataValues } from '#lib/services/types.ts';
 import { getAnnotationsFilter } from './getAnnotationsFilter';
 import { withoutUndefined } from './withoutUndefined';
 

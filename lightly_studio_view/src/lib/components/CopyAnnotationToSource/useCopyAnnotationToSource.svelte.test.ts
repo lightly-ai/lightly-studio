@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { HISTORY_REQUEST } from '$lib/hooks/useReversibleActions';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { HISTORY_REQUEST } from '#lib/hooks/useReversibleActions.ts';
 import { useCopyAnnotationToSource } from './useCopyAnnotationToSource.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
     undo: vi.fn(),
     error: vi.fn()
 }));
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useAnnotationCollections: () => ({ data: [] }),
     useAnnotationLabels: () => ({
         data: [{ annotation_label_name: 'car', annotation_label_id: 'class' }]
@@ -17,7 +17,7 @@ vi.mock('$lib/hooks', () => ({
     useCreateAnnotation: () => ({ createAnnotation: mocks.create }),
     useDeleteAnnotation: () => ({ deleteAnnotation: mocks.remove })
 }));
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({ addReversibleAction: mocks.undo })
 }));
 vi.mock('svelte-sonner', () => ({ toast: { error: mocks.error } }));

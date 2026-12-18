@@ -2,17 +2,17 @@
     import { untrack } from 'svelte';
     import { page } from '$app/state';
     import { toStore } from 'svelte/store';
-    import { Button } from '$lib/components';
-    import * as Dialog from '$lib/components/ui/dialog';
+    import { Button } from '#lib/components/index.ts';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
     import Loader2 from '@lucide/svelte/icons/loader-circle';
     import {
         executeOperator,
         getOperatorParameters,
         type OperatorResult,
         type RegisteredOperatorMetadata
-    } from '$lib/api/lightly_studio_local';
+    } from '#lib/api/lightly_studio_local/index.ts';
     import { toast } from 'svelte-sonner';
-    import { createOperatorFromMetadata, type Operator } from '$lib/hooks';
+    import { createOperatorFromMetadata, type Operator } from '#lib/hooks/index.ts';
     import {
         type ParameterValue,
         type ParameterValues,
@@ -23,13 +23,13 @@
     import {
         useOperatorContext,
         type PageContext
-    } from '$lib/hooks/useOperatorContext/useOperatorContext';
-    import type { SampleType } from '$lib/api/lightly_studio_local';
-    import { useTags } from '$lib/hooks/useTags/useTags';
-    import { useClearAllFilters } from '$lib/components/ClearAllFiltersButton';
-    import { isImagesRoute, isVideoFramesRoute, isVideosRoute } from '$lib/routes';
+    } from '#lib/hooks/useOperatorContext/useOperatorContext.ts';
+    import type { SampleType } from '#lib/api/lightly_studio_local/index.ts';
+    import { useTags } from '#lib/hooks/useTags/useTags.ts';
+    import { useClearAllFilters } from '#lib/components/ClearAllFiltersButton/index.ts';
+    import { isImagesRoute, isVideoFramesRoute, isVideosRoute } from '#lib/routes.ts';
     import { useQueryClient } from '@tanstack/svelte-query';
-    import { useOperatorsDialog } from '$lib/hooks/useOperatorsDialog/useOperatorsDialog';
+    import { useOperatorsDialog } from '#lib/hooks/useOperatorsDialog/useOperatorsDialog.ts';
 
     interface Props {
         operatorMetadata: RegisteredOperatorMetadata | null;

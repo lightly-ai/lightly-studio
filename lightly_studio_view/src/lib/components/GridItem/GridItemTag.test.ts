@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import GridItemTag from './GridItemTag.svelte';
-import * as useAuthModule from '$lib/hooks/useAuth/useAuth';
+import * as useAuthModule from '#lib/hooks/useAuth/useAuth.ts';
 
-vi.mock('$lib/hooks/useAuth/useAuth');
+vi.mock('#lib/hooks/useAuth/useAuth.ts');
 
 const defaultProps = { isSelected: false };
 

@@ -1,5 +1,5 @@
 import { readonly, writable, type Readable } from 'svelte/store';
-import type { PolygonPoint } from '$lib/utils';
+import type { PolygonPoint } from '#lib/utils/index.ts';
 
 export interface PolygonDraft {
     sampleId: string;

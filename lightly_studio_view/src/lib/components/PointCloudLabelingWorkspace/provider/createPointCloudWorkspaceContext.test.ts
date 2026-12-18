@@ -5,24 +5,24 @@ import ProviderHarness from './PointCloudWorkspaceProviderHarness.svelte';
 import type { PointCloudWorkspaceContext } from './types';
 
 // Constructing the context calls useMcapSequenceSummary; stub it so no TanStack client is needed.
-vi.mock('$lib/hooks/useMcapSequenceSummary/useMcapSequenceSummary', () => ({
+vi.mock('#lib/hooks/useMcapSequenceSummary/useMcapSequenceSummary.ts', () => ({
     useMcapSequenceSummary: () => ({
         summary: { data: undefined, isLoading: false, isError: false },
         refetch: vi.fn()
     })
 }));
-vi.mock('$lib/hooks/useTickDetails/useTickDetails', () => ({
+vi.mock('#lib/hooks/useTickDetails/useTickDetails.ts', () => ({
     useTickDetails: () => ({
         tickDetails: { data: undefined, isLoading: false, isError: false, refetch: vi.fn() }
     })
 }));
-vi.mock('$lib/hooks/useMcapSequenceTicks/useMcapSequenceTicks.svelte', () => ({
+vi.mock('#lib/hooks/useMcapSequenceTicks/useMcapSequenceTicks.svelte.ts', () => ({
     useMcapSequenceTicks: () => ({
         ticks: { data: { ticks: [] }, isLoading: false, isError: false },
         refetch: vi.fn()
     })
 }));
-vi.mock('$lib/hooks/useCloudPointFrame/useCloudPointFrame.svelte', () => ({
+vi.mock('#lib/hooks/useCloudPointFrame/useCloudPointFrame.svelte.ts', () => ({
     useCloudPointFrame: () => ({
         query: { data: undefined, isLoading: false, isError: false, refetch: vi.fn() }
     })

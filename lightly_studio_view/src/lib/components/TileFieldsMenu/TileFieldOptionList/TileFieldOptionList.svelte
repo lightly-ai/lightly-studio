@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { TileFieldMarker } from '$lib/components/TileFieldMarker';
-    import { Checkbox } from '$lib/components/ui/checkbox';
-    import * as Command from '$lib/components/ui/command';
-    import type { TileFieldId } from '$lib/utils';
+    import { TileFieldMarker } from '#lib/components/TileFieldMarker/index.ts';
+    import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
+    import * as Command from '#lib/components/ui/command/index.ts';
+    import type { TileFieldId } from '#lib/utils/index.ts';
     import { tileFieldRowId, type TileFieldGroup } from '../tileFieldGroups';
 
     interface Props {

@@ -1,9 +1,9 @@
 <script lang="ts">
     import { QueryClient, setQueryClientContext } from '@tanstack/svelte-query';
     import { onDestroy, type Snippet } from 'svelte';
-    import { createWorkspaceController } from '$lib/components/PointCloudLabelingWorkspace/createWorkspaceController.svelte';
-    import { providePointCloudWorkspaceLayoutContext } from '$lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte';
-    import { getSummaryOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+    import { createWorkspaceController } from '#lib/components/PointCloudLabelingWorkspace/createWorkspaceController.svelte.ts';
+    import { providePointCloudWorkspaceLayoutContext } from '#lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte.ts';
+    import { getSummaryOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 
     interface Props {
         children: Snippet;

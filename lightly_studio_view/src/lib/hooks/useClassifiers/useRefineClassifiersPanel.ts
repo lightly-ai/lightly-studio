@@ -1,5 +1,5 @@
 import { writable, type Readable } from 'svelte/store';
-import type { RefineMode } from '$lib/services/types';
+import type { RefineMode } from '#lib/services/types.ts';
 
 // Create a single instance of the store that will be shared across components
 interface UseRefineClassifiersReturn {

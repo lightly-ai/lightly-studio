@@ -7,11 +7,11 @@ import {
     useGlobalStorage,
     useSelectClassDialog,
     useTracks
-} from '$lib/hooks';
+} from '#lib/hooks/index.ts';
 import { get } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import type { AnnotationCreateInput } from '$lib/api/lightly_studio_local';
-import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+import type { AnnotationCreateInput } from '#lib/api/lightly_studio_local/index.ts';
+import type { CuboidBox } from '#lib/components/PointCloudLabelingWorkspace/CuboidDraft/index.ts';
 import { CUBOID_SOURCE_MESSAGES, type CuboidTarget } from '../useCuboidTargetSource';
 import type { WorkspaceTool } from '../domain';
 

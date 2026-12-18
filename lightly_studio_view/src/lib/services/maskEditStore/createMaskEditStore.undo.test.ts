@@ -1,8 +1,8 @@
 import { get } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useReversibleActions } from '$lib/hooks';
-import { annotationIds } from '$lib/services/annotationIdMap';
+import { useReversibleActions } from '#lib/hooks/index.ts';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
 import type { StrokeOutcome } from './createMaskEditStore';
 import { createTestStore, maskFromBits, segmentation } from './tests/helpers';
 

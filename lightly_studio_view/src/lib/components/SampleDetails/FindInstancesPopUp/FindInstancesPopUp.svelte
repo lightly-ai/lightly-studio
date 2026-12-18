@@ -1,13 +1,13 @@
 <script lang="ts">
-    import { Button } from '$lib/components/ui/button';
+    import { Button } from '#lib/components/ui/button/index.ts';
     import type { ComponentProps } from 'svelte';
-    import { AnnotationClassSelect } from '$lib/components/SampleDetails/AnnotationClassSelect';
+    import { AnnotationClassSelect } from '#lib/components/SampleDetails/AnnotationClassSelect/index.ts';
     import {
         AnnotationToolPopUp,
         SaveAsToggle,
         SaveButtons
-    } from '$lib/components/SampleDetails/AnnotationToolPopUp';
-    import type { useFindInstances } from '$lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte';
+    } from '#lib/components/SampleDetails/AnnotationToolPopUp/index.ts';
+    import type { useFindInstances } from '#lib/components/SampleDetails/FindInstancesOverlay/useFindInstances.svelte.ts';
     import InstancePromptInput from './InstancePromptInput/InstancePromptInput.svelte';
 
     type SaveAs = ComponentProps<typeof SaveAsToggle>['saveAs'];

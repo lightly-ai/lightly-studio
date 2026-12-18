@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
-import type { AnnotationCreateInput } from '$lib/api/lightly_studio_local';
-import { useCreateAnnotation, useDeleteAnnotation, useGlobalStorage } from '$lib/hooks';
-import { addAnnotationsCreateToUndoStack } from '$lib/services';
+import type { AnnotationCreateInput } from '#lib/api/lightly_studio_local/index.ts';
+import { useCreateAnnotation, useDeleteAnnotation, useGlobalStorage } from '#lib/hooks/index.ts';
+import { addAnnotationsCreateToUndoStack } from '#lib/services/index.ts';
 import { useLabelIds } from './useLabelIds';
 import { previewToCreateInput } from './useSaveAnnotationPreviews.helpers';
 

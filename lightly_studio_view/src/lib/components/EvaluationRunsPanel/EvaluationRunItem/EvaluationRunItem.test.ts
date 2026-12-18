@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import type { EvaluationRunView } from '$lib/api/lightly_studio_local/types.gen';
+import type { EvaluationRunView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { get } from 'svelte/store';
-import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
-import { useAnnotationSortBy } from '$lib/hooks/useAnnotationSortBy/useAnnotationSortBy';
-import { formatDate } from '$lib/utils';
+import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
+import { useAnnotationSortBy } from '#lib/hooks/useAnnotationSortBy/useAnnotationSortBy.ts';
+import { formatDate } from '#lib/utils/index.ts';
 import EvaluationRunItem from './EvaluationRunItem.svelte';
 import EvaluationRunConfiguration from './EvaluationRunConfiguration/EvaluationRunConfiguration.svelte';
 
@@ -28,7 +28,7 @@ vi.mock('@tanstack/svelte-query', async (original) => ({
     }
 }));
 const auth = vi.hoisted(() => ({ role: undefined as string | undefined }));
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: () => ({
         user: auth.role ? { role: auth.role, email: `${auth.role}@example.com` } : undefined,
         isAuthenticated: !!auth.role
@@ -40,7 +40,7 @@ beforeEach(() => {
     state.pending = false;
     auth.role = undefined;
 });
-vi.mock('$lib/hooks/useRecomputeEvaluationRun/useRecomputeEvaluationRun.svelte', () => ({
+vi.mock('#lib/hooks/useRecomputeEvaluationRun/useRecomputeEvaluationRun.svelte.ts', () => ({
     useRecomputeEvaluationRun: (getParams: () => unknown) => {
         state.params.mockImplementation(getParams);
         return {

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import type { TickView } from '$lib/api/lightly_studio_local/types.gen';
+import type { TickView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import FrameTimeline from './FrameTimeline.svelte';
 
 const createTicks = (timestamps: Array<number | null>): TickView[] =>

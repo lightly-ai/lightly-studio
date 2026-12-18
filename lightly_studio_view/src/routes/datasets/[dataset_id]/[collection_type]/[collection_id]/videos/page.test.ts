@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/svelte';
-import { getAllVideos, type QueryExpr } from '$lib/api/lightly_studio_local';
-import { useVideoFilters } from '$lib/hooks';
+import { getAllVideos, type QueryExpr } from '#lib/api/lightly_studio_local/index.ts';
+import { useVideoFilters } from '#lib/hooks/index.ts';
 import VideoPageTestWrapper from './VideoPageTestWrapper.test.svelte';
 
 const { collectionId } = await vi.hoisted(async () => {
@@ -19,21 +19,21 @@ vi.mock('$app/state', async () => {
         }
     };
 });
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/api/lightly_studio_local/sdk.gen')>()),
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/api/lightly_studio_local/sdk.gen.ts')>()),
     getAllVideos: vi.fn(async () => ({
         data: { data: [{ sample_id: 'clip', file_name: 'clip.mp4' }], total_count: 1 }
     }))
 }));
-vi.mock('$lib/hooks/useTags/useTags', async () => {
+vi.mock('#lib/hooks/useTags/useTags.ts', async () => {
     const { writable } = await import('svelte/store');
     return { useTags: () => ({ tagsSelected: writable(new Set(['reviewed'])) }) };
 });
-vi.mock('$lib/hooks/useVideosBounds/useVideosBounds', async () => {
+vi.mock('#lib/hooks/useVideosBounds/useVideosBounds.ts', async () => {
     const { writable } = await import('svelte/store');
     return { useVideoBounds: () => ({ videoBoundsValues: writable(null) }) };
 });
-vi.mock('$lib/components/VideoItem/VideoItem.svelte', () => ({ default: vi.fn() }));
+vi.mock('#lib/components/VideoItem/VideoItem.svelte', () => ({ default: vi.fn() }));
 
 const queryExpr: QueryExpr = {
     match_expr: {

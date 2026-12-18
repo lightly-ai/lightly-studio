@@ -21,7 +21,7 @@
 
 <script lang="ts">
     import type { ComponentProps } from 'svelte';
-    import { MultiSelectList } from '$lib/components/MultiSelectList';
+    import { MultiSelectList } from '#lib/components/MultiSelectList/index.ts';
     type MultiSelectItem = ComponentProps<typeof MultiSelectList>['items'][number];
 
     const MANY_ITEMS: MultiSelectItem[] = Array.from({ length: 20 }, (_, i) => ({

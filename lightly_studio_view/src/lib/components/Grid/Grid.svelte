@@ -2,7 +2,7 @@
     import VirtualGrid from 'svelte-virtual/grid';
     import { untrack, type ComponentProps, type Snippet } from 'svelte';
     import type { HTMLAttributes } from 'svelte/elements';
-    import { cn } from '$lib/utils';
+    import { cn } from '#lib/utils/index.ts';
 
     const GRID_SCROLL_CLASS = 'grid-scroll';
     const GRID_GAP = 16;

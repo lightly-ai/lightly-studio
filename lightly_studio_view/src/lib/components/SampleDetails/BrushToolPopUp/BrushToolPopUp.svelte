@@ -1,10 +1,10 @@
 <script lang="ts">
-    import { clampBrushSize } from '$lib/contexts/brushSize';
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-    import { useSampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
-    import { useGlobalStorage } from '$lib/hooks';
-    import { useSettings } from '$lib/hooks/useSettings';
-    import { isInputElement } from '$lib/utils/isInputElement';
+    import { clampBrushSize } from '#lib/contexts/brushSize.ts';
+    import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+    import { useSampleDetailsToolbarContext } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
+    import { useGlobalStorage } from '#lib/hooks/index.ts';
+    import { useSettings } from '#lib/hooks/useSettings.ts';
+    import { isInputElement } from '#lib/utils/isInputElement.ts';
     import Brush from '@lucide/svelte/icons/brush';
     import Eraser from '@lucide/svelte/icons/eraser';
     import { onDestroy, onMount } from 'svelte';

@@ -3,14 +3,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PointCloudWorkspaceContext } from '../provider/types';
 import type { WorkspaceOptions } from '../workspaceOptions';
 import type { useWorkspaceSceneData } from '../useWorkspaceSceneData/useWorkspaceSceneData.svelte';
-import { getTickDetailsSequenceQueryKey } from '$lib/hooks';
-import type { PointBatch } from '$lib/components/PointCloudViewer';
+import { getTickDetailsSequenceQueryKey } from '#lib/hooks/index.ts';
+import type { PointBatch } from '#lib/components/PointCloudViewer/index.ts';
 import type { CuboidBox } from '../CuboidDraft';
 import { useWorkspaceEditing } from './useWorkspaceEditing.svelte';
 
 const { invalidateQueries } = vi.hoisted(() => ({ invalidateQueries: vi.fn() }));
 vi.mock('@tanstack/svelte-query', () => ({ useQueryClient: () => ({ invalidateQueries }) }));
-vi.mock('$lib/hooks', async () => {
+vi.mock('#lib/hooks/index.ts', async () => {
     const { writable } = await import('svelte/store');
     return {
         useGlobalStorage: () => ({ addReversibleAction: vi.fn() }),

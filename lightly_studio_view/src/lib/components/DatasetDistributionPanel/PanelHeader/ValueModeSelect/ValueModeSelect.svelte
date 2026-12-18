@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Select } from '$lib/components/Select';
+    import { Select } from '#lib/components/Select/index.ts';
     import type { ValueMode } from './types';
 
     const VALUE_MODE_ITEMS: { value: ValueMode; label: string }[] = [

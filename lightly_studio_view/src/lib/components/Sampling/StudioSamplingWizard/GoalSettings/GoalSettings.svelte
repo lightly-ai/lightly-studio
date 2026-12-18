@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { Select } from '$lib/components/Select';
+    import { Select } from '#lib/components/Select/index.ts';
     import type { PanelGoal } from '../../samplingGoals';
-    import { MinimumDistanceField } from '$lib/components/Sampling/forms/MinimumDistanceField';
+    import { MinimumDistanceField } from '#lib/components/Sampling/forms/MinimumDistanceField/index.ts';
     import GoalPicker from '../GoalPicker/GoalPicker.svelte';
 
     interface Props {

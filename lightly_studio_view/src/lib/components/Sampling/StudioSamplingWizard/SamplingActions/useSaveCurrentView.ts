@@ -1,6 +1,9 @@
-import { ApiError } from '$lib/api/ApiError';
-import { createSampling, type SamplingPreviewRequest } from '$lib/api/lightly_studio_local';
-import { usePostHog } from '$lib/hooks';
+import { ApiError } from '#lib/api/ApiError.ts';
+import {
+    createSampling,
+    type SamplingPreviewRequest
+} from '#lib/api/lightly_studio_local/index.ts';
+import { usePostHog } from '#lib/hooks/index.ts';
 import type { SamplingGoalSelection } from '../../samplingGoals';
 
 export interface CurrentViewRequest {

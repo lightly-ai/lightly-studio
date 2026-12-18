@@ -1,7 +1,7 @@
 import { render } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TickView } from '$lib/api/lightly_studio_local/types.gen';
+import type { TickView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import Harness from './UseMcapTickPrefetchSchedulerHarness.svelte';
 import type { useMcapTickPrefetchScheduler } from './useMcapTickPrefetchScheduler.svelte';
 

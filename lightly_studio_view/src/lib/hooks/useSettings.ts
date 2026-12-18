@@ -1,7 +1,10 @@
-import type { GridViewSampleRenderingType, SettingView } from '$lib/api/lightly_studio_local';
+import type {
+    GridViewSampleRenderingType,
+    SettingView
+} from '#lib/api/lightly_studio_local/index.ts';
 import { derived, get, writable } from 'svelte/store';
-import { getSettings, setSettings } from '$lib/api/lightly_studio_local';
-import { getErrorMessage } from '$lib/api/ApiError';
+import { getSettings, setSettings } from '#lib/api/lightly_studio_local/index.ts';
+import { getErrorMessage } from '#lib/api/ApiError.ts';
 
 type UpdateSettingsResult = { success: boolean; error?: string };
 

@@ -10,5 +10,6 @@
         isActive: () => params.isActive(),
         isPointerDragging: () => params.isPointerDragging()
     });
+    // svelte-ignore state_referenced_locally
     params.onReady?.(keyboardMove);
 </script>

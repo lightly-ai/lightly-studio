@@ -1,7 +1,7 @@
 import { untrack } from 'svelte';
 import { afterNavigate, goto } from '$app/navigation';
 import { navigating, page } from '$app/state';
-import type { HistoryMode } from '$lib/components/PointCloudLabelingWorkspace/workspaceOptions';
+import type { HistoryMode } from '#lib/components/PointCloudLabelingWorkspace/workspaceOptions.d.ts';
 import { buildSequenceHash, getCameraFromHash, getTickNumberFromHash } from './sequenceHash';
 
 interface UseSequenceHashStateParams {
@@ -33,12 +33,11 @@ export function useSequenceHashState({ getSequenceId }: UseSequenceHashStatePara
 
     // `state` defaults to the state of the current entry, so replace writes keep its marker.
     const writeHash = (historyMode: HistoryMode, state: App.PageState = page.state) => {
-        const url = new URL(page.url);
+        const url = new URL(page.url.href);
         url.hash = buildSequenceHash({ tick: currentTick, camera: openCamera });
         void goto(url, {
-            replaceState: historyMode === 'replace',
-            noScroll: true,
-            keepFocus: true,
+            replace: historyMode === 'replace',
+            reset: false,
             state
         });
     };

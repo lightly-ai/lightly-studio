@@ -1,6 +1,6 @@
 import { createQuery, useQueryClient, type CreateQueryResult } from '@tanstack/svelte-query';
-import { getTickDataOptions } from '$lib/hooks/useTickData/getTickDataOptions';
-import type { TickData } from '$lib/hooks/useTickData/fetchTickData';
+import { getTickDataOptions } from '#lib/hooks/useTickData/getTickDataOptions.ts';
+import type { TickData } from '#lib/hooks/useTickData/fetchTickData.ts';
 import { createAccumulatedFrameSelector } from './createAccumulatedFrameSelector';
 import type { CloudPointFrame, CloudPointFrameParams } from './types';
 

@@ -6,9 +6,9 @@ import type {
     AnnotationEvaluationMetricSortExpr,
     EvaluationRunAnnotationMetricsInfoView,
     EvaluationRunView
-} from '$lib/api/lightly_studio_local/types.gen';
-import type { TextEmbedding } from '$lib/hooks/useGlobalStorage';
-import { useAnnotationSortBy } from '$lib/hooks/useAnnotationSortBy/useAnnotationSortBy';
+} from '#lib/api/lightly_studio_local/types.gen.ts';
+import type { TextEmbedding } from '#lib/hooks/useGlobalStorage.ts';
+import { useAnnotationSortBy } from '#lib/hooks/useAnnotationSortBy/useAnnotationSortBy.ts';
 import AnnotationOrderBy from './AnnotationOrderBy.svelte';
 
 const RUN: EvaluationRunAnnotationMetricsInfoView = {
@@ -28,31 +28,31 @@ const mocks = vi.hoisted(() => ({
     recomputeMutation: { isPending: false }
 }));
 
-// Mocked at the source modules rather than at the `$lib/hooks` barrel, so both the component and
+// Mocked at the source modules rather than at the `#lib/hooks/index.ts` barrel, so both the component and
 // the hook it uses see the mocks when importing through the barrel.
-vi.mock('$lib/hooks/usePostHog', () => ({
+vi.mock('#lib/hooks/usePostHog.ts', () => ({
     usePostHog: () => ({ trackEvent: mocks.trackEvent })
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({ textEmbedding: readable(mocks.textEmbeddingValue) })
 }));
 
-vi.mock('$lib/hooks/useHasEmbeddings/useHasEmbeddings', () => ({
+vi.mock('#lib/hooks/useHasEmbeddings/useHasEmbeddings.ts', () => ({
     useHasEmbeddings: () => mocks.hasEmbeddingsProxy
 }));
 
 vi.mock(
-    '$lib/hooks/useAnnotationEvaluationMetricsInfo/useAnnotationEvaluationMetricsInfo.svelte',
+    '#lib/hooks/useAnnotationEvaluationMetricsInfo/useAnnotationEvaluationMetricsInfo.svelte.ts',
     () => ({ useAnnotationEvaluationMetricsInfo: () => mocks.metricsProxy })
 );
 
-vi.mock('$lib/hooks/useEvaluationRuns/useEvaluationRuns', () => ({
+vi.mock('#lib/hooks/useEvaluationRuns/useEvaluationRuns.ts', () => ({
     useEvaluationRuns: () => mocks.runsProxy,
     useInvalidateEvaluationRunsQueries: () => vi.fn()
 }));
 
-vi.mock('$lib/hooks/useRecomputeEvaluationRun/useRecomputeEvaluationRun.svelte', () => ({
+vi.mock('#lib/hooks/useRecomputeEvaluationRun/useRecomputeEvaluationRun.svelte.ts', () => ({
     useRecomputeEvaluationRun: (getParams: () => { runId: string }) => ({
         mutation: mocks.recomputeMutation,
         recompute: () => mocks.recompute(getParams())

@@ -1,19 +1,19 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SlotRegistry } from '$lib/extensions';
-import type { Collection } from '$lib/services/types';
-import { registry } from '$lib/extensions/registry';
-import FakeSlotItem from '$lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
+import type { SlotRegistry } from '#lib/extensions/index.ts';
+import type { Collection } from '#lib/services/types.ts';
+import { registry } from '#lib/extensions/registry.ts';
+import FakeSlotItem from '#lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
 import FakeSlotWrapper, {
     resetFakeSlotWrapper,
     setFakeSlotWrapper
-} from '$lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
+} from '#lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
 import ImageDetails from './ImageDetails.svelte';
 
 const { gotoMock } = vi.hoisted(() => ({ gotoMock: vi.fn() }));
 
-vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
 vi.mock('$app/navigation', () => ({ goto: gotoMock, preloadData: vi.fn() }));
 vi.mock('$app/state', () => ({
     page: {
@@ -28,18 +28,18 @@ vi.mock('$app/state', () => ({
 vi.mock('./SampleDetailsPanel.svelte', async () => ({
     default: (await import('./ImageDetailsPanel.stub.svelte')).default
 }));
-vi.mock('$lib/hooks/useImage/useImage', () => ({
+vi.mock('#lib/hooks/useImage/useImage.ts', () => ({
     useImage: () => ({
         image: { data: { sample: { sample_id: 'sample-1' }, width: 1, height: 1 } },
         refetch: vi.fn()
     })
 }));
-vi.mock('$lib/hooks/useAdjacentImages/useAdjacentImages', () => ({
+vi.mock('#lib/hooks/useAdjacentImages/useAdjacentImages.ts', () => ({
     useAdjacentImages: () => ({
         query: { data: { previous_sample_id: 'sample-0', next_sample_id: 'sample-2' } }
     })
 }));
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({ context: { isDrawing: false } })
 }));
 

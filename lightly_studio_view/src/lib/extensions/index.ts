@@ -3,4 +3,4 @@ export { default as NamedFiltersSlot } from './NamedFiltersSlot/NamedFiltersSlot
 export { default as SampleGridItemSlot } from './SampleGridItemSlot/SampleGridItemSlot.svelte';
 export type { NavigationHrefs, SlotProps, SlotRegistry, WrapSlotComponentProps } from './slots';
 // Turns the edit tools of the open sample off and on, for a component in a slot.
-export { holdEditLock, type EditLock } from '$lib/hooks';
+export { holdEditLock, type EditLock } from '#lib/hooks/index.ts';

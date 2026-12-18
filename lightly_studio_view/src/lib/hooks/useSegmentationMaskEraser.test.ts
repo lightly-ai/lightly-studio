@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useSegmentationMaskEraser } from './useSegmentationMaskEraser';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { AnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { AnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
 
 import {
     computeBoundingBoxFromMask,
     encodeBinaryMaskToRLE
-} from '$lib/components/SampleAnnotation/utils';
+} from '#lib/components/SampleAnnotation/utils.ts';
 
 const annotationLabelContext: AnnotationLabelContext = {
     isDrawing: true,
@@ -15,17 +15,17 @@ const annotationLabelContext: AnnotationLabelContext = {
 
 const deleteAnnotation = vi.fn();
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({ context: annotationLabelContext })
 }));
 
-vi.mock('$lib/components/SampleAnnotation/utils', () => ({
+vi.mock('#lib/components/SampleAnnotation/utils.ts', () => ({
     computeBoundingBoxFromMask: vi.fn(),
     encodeBinaryMaskToRLE: vi.fn(),
     getBoundingBox: vi.fn()
 }));
 
-vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts', () => ({
     useDeleteAnnotation: () => ({ deleteAnnotation })
 }));
 

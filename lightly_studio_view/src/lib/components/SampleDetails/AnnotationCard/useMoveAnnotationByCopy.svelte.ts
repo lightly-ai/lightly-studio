@@ -1,13 +1,13 @@
-import type { AnnotationCreateInput, AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationCreateInput, AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import {
     useAnnotationCollections,
     useAnnotationLabels,
     useCreateAnnotation,
     useDeleteAnnotation,
     useGlobalStorage
-} from '$lib/hooks';
-import { addAnnotationMoveToUndoStack } from '$lib/services/addAnnotationMoveToUndoStack';
-import { buildAnnotationShapeInput } from '$lib/services/buildAnnotationShapeInput';
+} from '#lib/hooks/index.ts';
+import { addAnnotationMoveToUndoStack } from '#lib/services/addAnnotationMoveToUndoStack.ts';
+import { buildAnnotationShapeInput } from '#lib/services/buildAnnotationShapeInput.ts';
 import { toast } from 'svelte-sonner';
 
 /**

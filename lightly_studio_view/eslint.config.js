@@ -6,7 +6,9 @@ import js from '@eslint/js';
 import svelte from 'eslint-plugin-svelte';
 import globals from 'globals';
 import ts from 'typescript-eslint';
-import svelteConfig from './svelte.config.js';
+import { loadConfig } from '@sveltejs/load-config';
+
+const svelteConfig = (await loadConfig('./', { traverse: false }))?.config;
 
 export default ts.config(
     js.configs.recommended,
@@ -66,11 +68,7 @@ export default ts.config(
     {
         rules: {
             complexity: ['error', { max: 10 }],
-            'no-console': ['error', { allow: ['warn', 'error'] }],
-            'no-restricted-imports': [
-                'error',
-                { paths: [{ name: '$app/stores', message: 'Use $app/state.' }] }
-            ]
+            'no-console': ['error', { allow: ['warn', 'error'] }]
         }
     },
     {

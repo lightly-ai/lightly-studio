@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { isEqual } from 'lodash-es';
 import { mergeExternalFilters, paramsWithoutExternalFilters } from './syncFilterParams';
-import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite/useImagesInfinite';
-import type { NormalModeFilters } from '$lib/hooks/useImagesInfinite/types';
+import type { ImagesInfiniteParams } from '#lib/hooks/useImagesInfinite/useImagesInfinite.ts';
+import type { NormalModeFilters } from '#lib/hooks/useImagesInfinite/types.d.ts';
 
 const confusionCell = {
     evaluation_run_id: 'run-1',

@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
     sources: undefined as { collection_id: string; name: string }[] | undefined
 }));
 
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () => ({
     useAnnotationCollections: () => ({ data: mocks.sources, isPending: !mocks.sources })
 }));
 

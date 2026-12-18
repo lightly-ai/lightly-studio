@@ -1,51 +1,51 @@
 <script lang="ts">
-    import { AnnotationTargetCaption } from '$lib/components/SampleDetails/AnnotationTargetCaption';
-    import { useCanCreateAnnotationClass } from '$lib/hooks';
-    import { CopyAnnotationToSource } from '$lib/components/CopyAnnotationToSource';
+    import { AnnotationTargetCaption } from '#lib/components/SampleDetails/AnnotationTargetCaption/index.ts';
+    import { useCanCreateAnnotationClass } from '#lib/hooks/index.ts';
+    import { CopyAnnotationToSource } from '#lib/components/CopyAnnotationToSource/index.ts';
     // TODO (Mihnea, 06/2026): Refactor this component, as it is way past the 100-line guideline.
     import {
         AnnotationType,
         type AnnotationCreateInput,
         type AnnotationView
-    } from '$lib/api/lightly_studio_local';
-    import { Button, SampleDetailsAnnotationSourceGroup, Segment } from '$lib/components';
-    import LabelNotFound from '$lib/components/LabelNotFound/LabelNotFound.svelte';
-    import SelectList from '$lib/components/SelectList/SelectList.svelte';
-    import { getSelectionItems } from '$lib/components/SelectList/getSelectionItems';
+    } from '#lib/api/lightly_studio_local/index.ts';
+    import { Button, SampleDetailsAnnotationSourceGroup, Segment } from '#lib/components/index.ts';
+    import LabelNotFound from '#lib/components/LabelNotFound/LabelNotFound.svelte';
+    import SelectList from '#lib/components/SelectList/SelectList.svelte';
+    import { getSelectionItems } from '#lib/components/SelectList/getSelectionItems.ts';
     import {
         cn,
         countVisibleSources,
         formatConfidence,
         resolveEffectiveColorBySource,
         trackClassCreatedInPicker
-    } from '$lib/utils';
-    import { addAnnotationCreateToUndoStack } from '$lib/services/addAnnotationCreateToUndoStack';
-    import { addAnnotationDeleteToUndoStack } from '$lib/services/addAnnotationDeleteToUndoStack';
-    import { addAnnotationLabelChangeToUndoStack } from '$lib/services/addAnnotationLabelChangeToUndoStack';
+    } from '#lib/utils/index.ts';
+    import { addAnnotationCreateToUndoStack } from '#lib/services/addAnnotationCreateToUndoStack.ts';
+    import { addAnnotationDeleteToUndoStack } from '#lib/services/addAnnotationDeleteToUndoStack.ts';
+    import { addAnnotationLabelChangeToUndoStack } from '#lib/services/addAnnotationLabelChangeToUndoStack.ts';
     import {
         isAnnotationSourceBlocked,
         useAnnotationCollections,
         useAnnotationCollectionsFilter
-    } from '$lib/hooks';
+    } from '#lib/hooks/index.ts';
     import {
         computeSeededHiddenIds,
         groupAnnotationsBySource,
         isSourceGroupInitiallyOpen
     } from '../SampleDetailsAnnotationSegment/SampleDetailsAnnotationSegment.helpers';
-    import { useAnnotationLabels } from '$lib/hooks/useAnnotationLabels/useAnnotationLabels';
-    import { useCreateAnnotation } from '$lib/hooks/useCreateAnnotation/useCreateAnnotation';
-    import { getCreateLabelErrorMessage, useCreateLabel } from '$lib/hooks';
-    import { useDeleteAnnotation } from '$lib/hooks/useDeleteAnnotation/useDeleteAnnotation';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
-    import { useUpdateAnnotationsMutation } from '$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
-    import useAuth from '$lib/hooks/useAuth/useAuth';
-    import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
-    import { useEditLock } from '$lib/hooks';
-    import { useCollectionWithChildren } from '$lib/hooks/useCollection/useCollection';
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-    import { useSettings } from '$lib/hooks';
-    import AnnotationColorLegend from '$lib/components/AnnotationColorLegend/AnnotationColorLegend.svelte';
+    import { useAnnotationLabels } from '#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts';
+    import { useCreateAnnotation } from '#lib/hooks/useCreateAnnotation/useCreateAnnotation.ts';
+    import { getCreateLabelErrorMessage, useCreateLabel } from '#lib/hooks/index.ts';
+    import { useDeleteAnnotation } from '#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import type { EditRequestOptions } from '#lib/hooks/useReversibleActions.ts';
+    import { useUpdateAnnotationsMutation } from '#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts';
+    import useAuth from '#lib/hooks/useAuth/useAuth.ts';
+    import { hasMinimumRole } from '#lib/hooks/useAuth/hasMinimumRole.ts';
+    import { useEditLock } from '#lib/hooks/index.ts';
+    import { useCollectionWithChildren } from '#lib/hooks/useCollection/useCollection.ts';
+    import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+    import { useSettings } from '#lib/hooks/index.ts';
+    import AnnotationColorLegend from '#lib/components/AnnotationColorLegend/AnnotationColorLegend.svelte';
     import { page } from '$app/state';
     import Trash2 from '@lucide/svelte/icons/trash-2';
     import { toast } from 'svelte-sonner';

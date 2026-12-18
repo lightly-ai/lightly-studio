@@ -1,6 +1,6 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import { SelectClassDialog } from '$lib/components';
+    import { SelectClassDialog } from '#lib/components/index.ts';
     import { useWorkspaceControllerContext } from '../pointCloudWorkspaceLayoutContext.svelte';
     import { CuboidSourceSection } from './CuboidSourceSection';
 

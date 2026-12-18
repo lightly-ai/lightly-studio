@@ -1,7 +1,10 @@
-import type { CollectionView, CollectionViewWithCount } from '$lib/api/lightly_studio_local';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-import { routeHelpers } from '$lib/routes';
-import { fetchCollection, fetchCollectionHierarchy } from '$lib/utils';
+import type {
+    CollectionView,
+    CollectionViewWithCount
+} from '#lib/api/lightly_studio_local/index.ts';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+import { routeHelpers } from '#lib/routes.ts';
+import { fetchCollection, fetchCollectionHierarchy } from '#lib/utils/index.ts';
 import { redirect } from '@sveltejs/kit';
 import { validate as validateUUID } from 'uuid';
 

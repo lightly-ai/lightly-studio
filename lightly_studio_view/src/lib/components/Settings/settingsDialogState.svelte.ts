@@ -2,7 +2,7 @@ import type {
     GridViewSampleRenderingType,
     GridViewThumbnailQualityType,
     SettingView
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import type { ShortcutSettingKey } from './settingsDialogConfig';
 
 type RenderingMode = GridViewSampleRenderingType;

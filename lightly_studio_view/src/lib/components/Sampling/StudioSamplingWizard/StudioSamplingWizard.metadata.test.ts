@@ -17,9 +17,9 @@ import {
 import {
     getMetadataInfoOptions,
     readAnnotationLabelsOptions
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 
-import { getSamplingViewCountKey } from '$lib/hooks/useInvalidateAnnotationGridQueries';
+import { getSamplingViewCountKey } from '#lib/hooks/useInvalidateAnnotationGridQueries/index.ts';
 
 const balance = () => screen.getByRole('button', { name: /^Balance my subset/ });
 const numeric = () => screen.getByRole('button', { name: /^Select by a numeric value/ });

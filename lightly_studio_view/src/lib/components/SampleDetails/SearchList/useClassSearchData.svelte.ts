@@ -1,5 +1,5 @@
 import { fromStore } from 'svelte/store';
-import { useAnnotationLabels, useRecentClasses } from '$lib/hooks';
+import { useAnnotationLabels, useRecentClasses } from '#lib/hooks/index.ts';
 
 /**
  * The class names and the recent classes of a collection, for `ClassSearchList`. Call during

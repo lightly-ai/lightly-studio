@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { getFrameFilter } from './frameFilter';
-import { createMetadataFilters } from '$lib/hooks';
+import { createMetadataFilters } from '#lib/hooks/index.ts';
 
-vi.mock('$lib/hooks/useMetadataFilters/useMetadataFilters', () => ({
+vi.mock('#lib/hooks/useMetadataFilters/useMetadataFilters.ts', () => ({
     createMetadataFilters: vi.fn(() => [])
 }));
 
@@ -127,8 +127,8 @@ describe('getFrameFilter', () => {
 
         it('passes categorical-only metadata', async () => {
             const actual = await vi.importActual<
-                typeof import('$lib/hooks/useMetadataFilters/useMetadataFilters')
-            >('$lib/hooks/useMetadataFilters/useMetadataFilters');
+                typeof import('#lib/hooks/useMetadataFilters/useMetadataFilters.ts')
+            >('#lib/hooks/useMetadataFilters/useMetadataFilters.ts');
             vi.mocked(createMetadataFilters).mockImplementationOnce(actual.createMetadataFilters);
             const colorFilters = { color: ['red'] };
 

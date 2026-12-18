@@ -6,7 +6,7 @@ import {
     getGridThumbnailRequestSize
 } from './getGridThumbnailURL';
 
-vi.mock('$env/static/public', () => ({
+vi.mock('$app/env/public', () => ({
     PUBLIC_SAMPLES_URL: 'https://example.com/images',
     PUBLIC_VIDEOS_FRAMES_MEDIA_URL: 'https://example.com/frames'
 }));

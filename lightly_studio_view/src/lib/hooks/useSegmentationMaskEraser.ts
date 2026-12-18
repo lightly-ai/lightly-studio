@@ -1,14 +1,14 @@
-import type { AnnotationUpdateInput, AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationUpdateInput, AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import {
     computeBoundingBoxFromMask,
     encodeBinaryMaskToRLE
-} from '$lib/components/SampleAnnotation/utils';
-import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-import type { BoundingBox } from '$lib/types';
+} from '#lib/components/SampleAnnotation/utils.ts';
+import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+import type { BoundingBox } from '#lib/types.ts';
 import { toast } from 'svelte-sonner';
 import { useGlobalStorage } from './useGlobalStorage';
-import { addAnnotationUpdateToUndoStack } from '$lib/services/addAnnotationUpdateToUndoStack';
-import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
+import { addAnnotationUpdateToUndoStack } from '#lib/services/addAnnotationUpdateToUndoStack.ts';
+import type { EditRequestOptions } from '#lib/hooks/useReversibleActions.ts';
 
 interface UpdateSegmentationMaskParams {
     workingMask: Uint8Array;

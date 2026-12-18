@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { configure } from '@testing-library/dom';
 import { vi } from 'vitest';
-import { registerApiErrorInterceptor } from '$lib/api/registerApiErrorInterceptor';
+import { registerApiErrorInterceptor } from '#lib/api/registerApiErrorInterceptor.ts';
 
 // `waitFor`/`findBy*` default to a 1s timeout, independent of vitest's testTimeout.
 // Heavy tests (e.g. the point-cloud workspace lazy-loading a Three.js module ~1s)
@@ -22,7 +22,7 @@ Object.defineProperty(window, 'matchMedia', {
     }))
 });
 
-vi.mock('$env/static/public', () => ({
+vi.mock('$app/env/public', () => ({
     PUBLIC_SAMPLES_URL: 'http://mock-url.com',
     PUBLIC_LIGHTLY_STUDIO_API_URL: 'http://mock-url.com/api'
 }));

@@ -5,7 +5,7 @@ import { writable } from 'svelte/store';
 import GridHeaderTest from './GridHeaderTest.test.svelte';
 import '@testing-library/jest-dom';
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         updateSampleSize: vi.fn(),
         sampleSize: writable({ width: 4 })

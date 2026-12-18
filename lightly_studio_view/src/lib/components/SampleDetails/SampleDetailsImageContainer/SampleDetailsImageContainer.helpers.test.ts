@@ -7,8 +7,8 @@ import {
     isPanEnabled,
     reuseUnchangedAnnotations
 } from './SampleDetailsImageContainer.helpers';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import type { ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { ToolbarStatus } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
 
 const params = {
     status: 'cursor' as ToolbarStatus,
