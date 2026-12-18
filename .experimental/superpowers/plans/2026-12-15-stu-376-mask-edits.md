@@ -598,7 +598,7 @@ it('updates instead of re-creating after an erase whose delete failed', ...); //
 - Test: `lightly_studio_view/src/lib/hooks/useMaskEditApi/useMaskEditApi.test.ts`, `hooks/useCreateLabel/useCreateLabel.test.ts`, `hooks/useCreateAnnotation/useCreateAnnotation.test.ts`
 
 **Interfaces:**
-- Consumes: `useCreateAnnotation`, `useUpdateAnnotationsMutation` (`collectionId` per call already), `useDeleteAnnotation` (same), `useCreateLabel`, `createLabelIdLookup` from `$lib/services`, `useQueryClient().fetchQuery` with `readAnnotationLabelsOptions`, `ensureQueryData` with `readAnnotationCollectionsOptions`, `buildAnnotationRestoreInput`.
+- Consumes: `useCreateAnnotation`, `useUpdateAnnotationsMutation` (`collectionId` per call already), `useDeleteAnnotation` (same), `useCreateLabel`, `createLabelIdLookup` from `$lib/services`, `useQueryClient().fetchQuery` with `readAnnotationLabelsOptions` and `readAnnotationCollectionsOptions`, `buildAnnotationRestoreInput`.
 - Produces: `useMaskEditApi(): (scope: { collectionId: string; datasetId: string }) => MaskEditApi`. Call the hook during component init; call the returned function once per store with the store's sample's IDs.
 
 - [ ] **Step 1: Write the failing tests** (mock the hooks, as `useDeleteAnnotationWithUndo` tests do)
@@ -625,7 +625,7 @@ it('sends every request to the collection of its scope, also when the route chan
 ```
 
 - [ ] **Step 2: Run them to see them fail.**
-- [ ] **Step 3: Implement `useMaskEditApi`** — class resolution through `createLabelIdLookup`, as boxes and polygons do, so overlapping creates share one class creation. Keep one lookup per collection in a map inside the hook, so it outlives each store: `getLabels` is `fetchQuery` for that collection's class list, `createLabel` calls `useCreateLabel`'s `createLabel` with it, `getDatasetId` returns the scope's. `fetchQuery`, not `ensureQueryData`: nothing refreshes the cached class list after a class is created, and the lookup is lost when the panel remounts, so the cache can lack a class that exists. One class list request per create is cheap. Every call passes the scope's `collectionId`; class list and sources come from the query client for that collection, not from a component's query. `useCreateLabel` keeps its `canCreateLabel` check and awaits `mutation.mutateAsync`.
+- [ ] **Step 3: Implement `useMaskEditApi`** — class resolution through `createLabelIdLookup`, as boxes and polygons do, so overlapping creates share one class creation. Keep one lookup per dataset and collection in a map inside the hook, so it outlives each store: `getLabels` is `fetchQuery` for that collection's class list, `createLabel` calls `useCreateLabel`'s `createLabel` with it, `getDatasetId` returns the scope's. `fetchQuery`, not `ensureQueryData`: nothing refreshes the cached class list after a class is created, and the lookup is lost when the panel remounts, so the cache can lack a class that exists. One class list request per create is cheap. The re-create of an existing annotation reads the sources with `fetchQuery` too: a cached list without the annotation's source makes `buildAnnotationRestoreInput` re-create it in the default source. Every call passes the scope's `collectionId`; class list and sources come from the query client for that collection, not from a component's query. `useCreateLabel` keeps its `canCreateLabel` check and awaits `mutation.mutateAsync`.
 - [ ] **Step 4: Run the tests to see them pass.**
 - [ ] **Step 5: Commit** — `feat: add the server API of the mask edit store`
 

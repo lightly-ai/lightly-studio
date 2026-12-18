@@ -128,6 +128,24 @@ describe('useCreateAnnotation', () => {
         expect(trackEvent).toHaveBeenCalledTimes(1);
     });
 
+    it('creates in the collection given in the options', async () => {
+        mockMutateAsync.mockResolvedValue(created);
+        const inputs = { parent_sample_id: 's1' } as AnnotationCreateInput;
+
+        const { createAnnotation } = useCreateAnnotation({ getCollectionId: () => 'col-1' });
+        await createAnnotation(inputs, { collectionId: 'col-2' });
+
+        expect(mockMutateAsync).toHaveBeenCalledExactlyOnceWith({
+            path: { collection_id: 'col-2' },
+            body: inputs
+        });
+        expect(invalidateAnnotationGridQueries).toHaveBeenCalledWith('col-2');
+        expect(trackEvent).toHaveBeenCalledWith(
+            'annotation_created',
+            expect.objectContaining({ collection_id: 'col-2' })
+        );
+    });
+
     it('clears the redo history after a successful create', async () => {
         mockMutateAsync.mockResolvedValue(created);
 

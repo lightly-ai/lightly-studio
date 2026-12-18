@@ -23,15 +23,13 @@ vi.mock('svelte-sonner', () => ({
 
 describe('useCreateLabel', () => {
     const label = { annotation_label_id: 'l1', annotation_label_name: 'cat' };
-    const mutate = vi.fn();
+    const mutateAsync = vi.fn();
 
     beforeEach(() => {
         vi.clearAllMocks();
-        mutate.mockImplementation((_vars: unknown, opts: { onSuccess: (data: unknown) => void }) =>
-            opts.onSuccess(label)
-        );
+        mutateAsync.mockResolvedValue(label);
         vi.mocked(createMutation).mockReturnValue({
-            mutate
+            mutateAsync
         } as unknown as ReturnType<typeof createMutation>);
     });
 
@@ -45,7 +43,7 @@ describe('useCreateLabel', () => {
         await expect(result).rejects.toThrow(
             'Class "cat" is no longer available. Choose another class.'
         );
-        expect(mutate).not.toHaveBeenCalled();
+        expect(mutateAsync).not.toHaveBeenCalled();
         expect(toast.error).not.toHaveBeenCalled();
         expect(canCreateLabel).toBe(false);
     });
@@ -57,11 +55,36 @@ describe('useCreateLabel', () => {
         const { createLabel, canCreateLabel } = useCreateLabel({ getCollectionId: () => 'c1' });
 
         await expect(createLabel(body)).resolves.toEqual(label);
-        expect(mutate).toHaveBeenCalledWith(
-            { path: { collection_id: 'c1' }, body },
-            expect.anything()
-        );
+        expect(mutateAsync).toHaveBeenCalledWith({ path: { collection_id: 'c1' }, body });
         expect(canCreateLabel).toBe(true);
+    });
+
+    it('rejects with the request error and passes no per-call callbacks', async () => {
+        // TanStack drops per-call callbacks when the observer unmounts, so the hook must not
+        // pass any.
+        vi.mocked(useCanCreateAnnotationClass).mockReturnValue(true);
+        const error = new Error('offline');
+        mutateAsync.mockRejectedValueOnce(error);
+
+        const { createLabel } = useCreateLabel({ getCollectionId: () => 'c1' });
+
+        await expect(createLabel({ dataset_id: 'd', annotation_label_name: 'cat' })).rejects.toBe(
+            error
+        );
+        expect(mutateAsync.mock.calls[0]).toHaveLength(1);
+    });
+
+    it('creates the class in the collection it is given', async () => {
+        vi.mocked(useCanCreateAnnotationClass).mockReturnValue(true);
+        const body = { dataset_id: 'd', annotation_label_name: 'cat' };
+
+        const { createLabel } = useCreateLabel({ getCollectionId: () => 'c1' });
+        await createLabel(body, 'c2');
+
+        expect(mutateAsync).toHaveBeenCalledExactlyOnceWith({
+            path: { collection_id: 'c2' },
+            body
+        });
     });
 });
 

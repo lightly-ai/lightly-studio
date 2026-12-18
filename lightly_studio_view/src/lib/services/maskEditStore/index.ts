@@ -4,4 +4,5 @@ export type { CardRequest } from './cardRequests';
 export type { OpenStroke } from './createBusyState';
 export { createMaskEditStore } from './createMaskEditStore';
 export type { MaskEditStore, StrokeInput, StrokeOutcome, StrokeStart } from './createMaskEditStore';
+export { createQueryAnnotationsCache } from './createQueryAnnotationsCache';
 export type * from './types';
