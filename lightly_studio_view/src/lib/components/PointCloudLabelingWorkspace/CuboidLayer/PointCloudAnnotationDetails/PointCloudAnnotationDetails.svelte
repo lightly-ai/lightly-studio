@@ -22,6 +22,8 @@
         annotationSourceName?: string;
         /** When true, numeric fields become editable inputs. */
         editable?: boolean;
+        /** Number of points of the cloud inside the cuboid; hidden when omitted. */
+        pointCount?: number;
         /** Track IDs already assigned to other annotations on the same frame. */
         occupiedTrackIds?: ReadonlySet<string>;
         /** Called with the full updated annotation when a field is committed. */
@@ -36,6 +38,7 @@
         annotation,
         annotationSourceName,
         editable = false,
+        pointCount,
         occupiedTrackIds = new Set(),
         onAnnotationChange,
         onTrackChange,
@@ -88,6 +91,17 @@
         {editable}
         {editing}
     />
+
+    {#if pointCount !== undefined}
+        <div class="grid grid-cols-[5rem_1fr] gap-x-2">
+            <Typography component="dt" variant="body2">Point count:</Typography>
+            <Typography component="dd" variant="body2">
+                <span data-testid="point-cloud-annotation-point-count">
+                    {pointCount.toLocaleString()}
+                </span>
+            </Typography>
+        </div>
+    {/if}
 
     {#if details.annotationSourceName}
         <div class="grid grid-cols-[5rem_1fr] gap-x-2">

@@ -42,7 +42,6 @@
             {disabled}
             onValueChange={(id) => onchange(id ?? null)}
             status={availability.status}
-            available={availability.count}
         />
         {#if kept !== undefined}
             <div class="flex items-center justify-between">

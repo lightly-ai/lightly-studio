@@ -35,15 +35,15 @@ it('counts video matches within a new selection and saves the original preview o
     previewSampling.mockResolvedValue({ data: ['a', 'b'] });
     createTagWithSamples.mockResolvedValue({ data: { tag_id: 'saved' } });
     const panel = renderVideos();
-    expect(screen.getByText('45 videos in the current view.')).toBeVisible();
+    expect(screen.getByText('45 available')).toBeVisible();
     await fireEvent.input(screen.getByLabelText('Number of videos'), { target: { value: '2' } });
     await fireEvent.click(preview());
-    await screen.findByText('2 videos selected in the grid.');
+    await screen.findByText('Preview ready');
     expect(getAllVideos).not.toHaveBeenCalled();
     getAllVideos.mockResolvedValue({ data: { total_count: 1 } });
     const filter = { sample_filter: { sample_ids: ['a', 'c'] } };
     await panel.rerender({ ...props, viewParams: { ...viewParams, filter } });
-    await screen.findByText('1 of 2 previewed videos match the current view.');
+    await screen.findByText('1 of 2 previewed videos visible. All will be saved.');
     expect(getAllVideos.mock.lastCall![0].body).toEqual({
         filter: { sample_filter: { sample_ids: ['a'] } },
         text_embedding: [1, 0]
@@ -75,7 +75,7 @@ it('uses a tagged video example to rank the filtered videos', async () => {
     await screen.findByText(/Videos with this tag/);
     await waitFor(() => expect(preview()).toBeEnabled());
     await fireEvent.click(preview());
-    await screen.findByText('1 video selected in the grid.');
+    await screen.findByText('1 video in preview');
     expect(previewSampling.mock.lastCall![0].body).toMatchObject({
         filter: { filter_type: 'video', ...viewParams.filter },
         metadata_computations: [{ kind: 'similarity', query_tag_id: 'keepers' }]
@@ -134,10 +134,10 @@ it('drops an image preview when the grid switches to a video collection', async 
         pageParams: [0]
     });
     await panel.rerender({ ...props, collectionId: 'videos', viewParams: videos });
-    expect(screen.queryByText(/Save all .* previewed/)).toBeNull();
-    expect(screen.getByText('7 videos in the current view.')).toBeVisible();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByText('7 available')).toBeVisible();
     await fireEvent.click(preview());
-    await screen.findByText('2 videos selected in the grid.');
+    await screen.findByText('Preview ready');
     expect(previewSampling.mock.lastCall![0]).toMatchObject({
         path: { collection_id: 'videos' },
         body: { filter: { filter_type: 'video', ...videos.filter }, similarity_search: true }

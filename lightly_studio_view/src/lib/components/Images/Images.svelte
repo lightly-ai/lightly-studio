@@ -190,6 +190,9 @@
     const confusionCell = $derived(
         $filterParams.mode === 'normal' ? $filterParams.filters?.confusion_cell : undefined
     );
+    const namedFilters = $derived(
+        $filterParams.mode === 'normal' ? $filterParams.filters?.named_filters : undefined
+    );
 
     const filterHash = $derived.by(() => {
         const parts = [
@@ -203,6 +206,7 @@
             JSON.stringify(createMetadataFilters($metadataValues, $categoricalMetadataValues)),
             $textEmbedding?.queryText,
             confusionCell ? JSON.stringify(confusionCell) : '',
+            namedFilters ? JSON.stringify(namedFilters) : '',
             filtersUnannotatedImages ? `unannotated:${$selectedAnnotationSourceIds.join(',')}` : '',
             JSON.stringify($imageSortBy),
             priorityIds ? 'sampling-preview' : ''

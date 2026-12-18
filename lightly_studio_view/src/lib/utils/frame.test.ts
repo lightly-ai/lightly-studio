@@ -33,6 +33,14 @@ describe('findFrame', () => {
         expect(result).toEqual({ frame: frames[1], index: 1 });
     });
 
+    it('returns the frame whose timestamp equals the current time', () => {
+        const frames = [createFrame(0, 'a'), createFrame(1, 'b'), createFrame(2, 'c')];
+
+        const result = findFrame({ frames, currentTime: 1 });
+
+        expect(result).toEqual({ frame: frames[1], index: 1 });
+    });
+
     it('returns final frame when current time exceeds last timestamp', () => {
         const frames = [createFrame(0, 'a'), createFrame(1, 'b'), createFrame(3, 'c')];
 

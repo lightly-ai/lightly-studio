@@ -11,7 +11,8 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from sqlalchemy import Select, insert
+import sqlalchemy
+from sqlalchemy import Insert, Select, insert
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlmodel import Session, SQLModel
 
@@ -22,23 +23,32 @@ def insert_ignoring_conflicts(
     session: Session,
     table: type[SQLModel],
     rows: Sequence[Mapping[str, Any]],
-) -> None:
+) -> int:
     """Bulk-insert ``rows`` (column-to-value mappings) into ``table`` in batches.
 
     Skips rows colliding with a unique or primary-key constraint, so deduplicate in the
     caller where needed. Does not commit or flush; the caller owns the transaction.
     No-op for empty ``rows``.
+
+    Returns:
+        The number of inserted rows, without the skipped rows.
     """
     if not rows:
-        return
+        return 0
 
     bind = session.get_bind()
     dialect_name = bind.dialect.name if bind is not None else None
+    primary_key = sqlalchemy.inspect(table, raiseerr=True).primary_key
+    inserted_count = 0
     for batch in batching.batched(items=rows):
+        statement: Insert
         if dialect_name == "postgresql":
-            session.exec(pg_insert(table).values(batch).on_conflict_do_nothing())
+            statement = pg_insert(table).values(batch).on_conflict_do_nothing()
         else:  # DuckDB and SQLite
-            session.exec(insert(table).values(batch).prefix_with("OR IGNORE"))
+            statement = insert(table).values(batch).prefix_with("OR IGNORE")
+        # PostgreSQL reports no row count for this statement, so count the returned keys.
+        inserted_count += len(session.exec(statement.returning(*primary_key)).all())
+    return inserted_count
 
 
 def insert_from_select_ignoring_conflicts(

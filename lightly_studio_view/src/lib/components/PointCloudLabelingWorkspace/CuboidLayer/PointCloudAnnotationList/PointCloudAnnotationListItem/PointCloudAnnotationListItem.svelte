@@ -7,6 +7,7 @@
     import PointCloudAnnotationHeader from './PointCloudAnnotationHeader';
     import { cn } from '$lib/utils';
     import type { ComponentProps } from 'svelte';
+    import { countPointsInsideCuboid, type PointBatch } from '$lib/components/PointCloudViewer';
 
     interface Props {
         /** Cuboid displayed by this row. */
@@ -47,6 +48,8 @@
         onToggleVisibility?: (cuboid: CuboidAnnotation) => void;
         /** Flat distance from the ego; omitted while the ego range is off. */
         distance?: ComponentProps<typeof AnnotationEgoDistance>;
+        /** Point cloud of the tick; the details show how many points lie inside the cuboid. */
+        pointBatch?: PointBatch;
     }
 
     let {
@@ -66,8 +69,14 @@
         isHidden = false,
         isVisibilityLocked = false,
         onToggleVisibility,
-        distance
+        distance,
+        pointBatch
     }: Props = $props();
+
+    // Only the expanded row counts, because the count visits every point.
+    const pointCount = $derived(
+        isSelected && pointBatch ? countPointsInsideCuboid(pointBatch, cuboid) : undefined
+    );
 
     function handleAnnotationChange(
         updated: Pick<CuboidAnnotation, 'center' | 'size' | 'rotation'>
@@ -110,6 +119,7 @@
                 {annotationSourceName}
                 annotation={{ ...cuboid, annotationClassName: className }}
                 {editable}
+                {pointCount}
                 {occupiedTrackIds}
                 onAnnotationChange={handleAnnotationChange}
                 {onTrackChange}

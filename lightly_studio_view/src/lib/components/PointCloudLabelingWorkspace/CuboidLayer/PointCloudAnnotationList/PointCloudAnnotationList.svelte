@@ -22,6 +22,7 @@
     import PointCloudAnnotationListItem from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationList/PointCloudAnnotationListItem';
     import PointCloudAnnotationParentGroup from '$lib/components/PointCloudLabelingWorkspace/CuboidLayer/PointCloudAnnotationList/PointCloudAnnotationParentGroup';
     import { Typography } from '$lib/components/Typography';
+    import type { PointBatch } from '$lib/components/PointCloudViewer';
     import PointCloudSourcePicker from './PointCloudSourcePicker';
     import {
         getFlatDistance,
@@ -68,6 +69,8 @@
         onToggleSourceVisibility?: (sourceId: string) => void;
         /** Range around the ego; rows show their distance while it is set. */
         egoRange?: EgoRange | null;
+        /** Point cloud of the tick; the selected row shows its points inside the cuboid. */
+        pointBatch?: PointBatch;
     }
 
     let {
@@ -86,7 +89,8 @@
         onToggleTrackVisibility,
         onToggleSourceVisibility,
         sourcePicker,
-        egoRange = null
+        egoRange = null,
+        pointBatch
     }: Props = $props();
 
     function getDistance(cuboid: CuboidAnnotation) {
@@ -148,6 +152,7 @@
         isVisibilityLocked={isSourceHidden(cuboid.annotationSourceId)}
         onToggleVisibility={onToggleTrackVisibility}
         distance={getDistance(cuboid)}
+        {pointBatch}
     />
 {/snippet}
 

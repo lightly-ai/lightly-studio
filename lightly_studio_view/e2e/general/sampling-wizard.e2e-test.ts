@@ -38,7 +38,7 @@ test('saves filtered images beyond the first grid page without previewing', asyn
     const { collectionUrl, firstIds, eligible, laterOffsets } = await filterByPerson(samplesPage);
     const count = firstIds.size + 1;
     const { panel, samplingRequests } = await openSampling(page, count);
-    await expect(panel.getByText(`${eligible.length} images in the current view.`)).toBeVisible();
+    await expect(panel.getByText(`${eligible.length} available`)).toBeVisible();
     const ids = await saveDirectly(panel, collectionUrl, count);
 
     expect(samplingRequests).toEqual([`${collectionUrl}/sampling`]);
@@ -78,14 +78,14 @@ test('saves the filtered preview across grid pages after changing the filter', a
 
     await samplesPage.clickLabel(cocoDataset.labels.person.name);
     await samplesPage.clickLabel(cocoDataset.labels.bear.name);
-    await expect(
-        panel.getByText(`${cocoDataset.labels.bear.sampleCount} images in the current view.`)
-    ).toBeVisible();
+    await expect(panel.getByText(`${cocoDataset.labels.bear.sampleCount} available`)).toBeVisible();
     await page.getByRole('button', { name: 'Clear selection', exact: true }).click();
+    await expect(panel.getByRole('status')).toContainText('All will be saved.');
     const name = `snapshot-${randomUUID()}`;
     await panel.getByLabel('Result tag').fill(name);
     await panel.getByRole('button', { name: 'Save tag' }).click();
     await expect(panel.getByText(`Saved ${ids.length} images to ${name}.`)).toBeVisible();
+    await expect(panel.getByRole('status')).toHaveCount(1);
     expect(createdTags).toHaveLength(1);
     const tag: TagView = await createdTags[0].json();
     expect(
@@ -107,7 +107,9 @@ test('keeps the preview when the server does not support saving it', async ({
     await panel.getByRole('button', { name: 'Save tag' }).click();
     await expect(panel.getByRole('alert')).toContainText('Could not create the tag');
     await expect(panel.getByLabel('Result tag')).toHaveValue(name);
-    await expect(panel.getByText('Save all 2 previewed images.')).toBeVisible();
+    await expect(panel.getByRole('status')).toHaveCount(0);
+    await panel.getByLabel('Result tag').fill(name + '-retry');
+    await expect(panel.getByRole('status')).toHaveText('Preview ready');
     expect(createdTags).toHaveLength(0);
 });
 
@@ -288,7 +290,7 @@ test('applies an advanced combination to a preview and saves its exact images', 
     expect(body.metadata_computations).toEqual([
         { kind: 'typicality', metadata_name: body.strategies[1].metadata_key }
     ]);
-    await expect(panel.getByText('Save all 3 previewed images.')).toBeVisible();
+    await expect(panel.getByText('Preview ready')).toBeVisible();
     const name = 'combined-' + randomUUID();
     await panel.getByLabel('Result tag').fill(name);
     await panel.getByRole('button', { name: 'Save tag' }).click();
@@ -313,7 +315,7 @@ test('samples a tag within the current annotation filter using the keyboard', as
     await page.getByRole('button', { name: 'Filter to this tag and sample' }).press('Enter');
 
     const panel = page.getByRole('region', { name: 'Sampling wizard' });
-    await expect(panel.getByText('1 image in the current view.')).toBeVisible();
+    await expect(panel.getByText('1 available')).toBeVisible();
     await expect(
         panel.getByRole('checkbox', { name: 'Extend an existing selection' })
     ).not.toBeChecked();
