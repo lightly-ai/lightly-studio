@@ -172,10 +172,13 @@ them is a reason to rethink the change.
 
 - **Liveness:** every wait settles: `whenIdle`, open strokes, and the promises of queued
   requests, also after a failure, a closed store or an unmount.
-- **Single writer:** in a workspace with a store, every create or delete that a mask tool or a
-  card sends from this tab goes through the store's queue, also from undo and redo. Only class
-  changes stay outside, and the tools of other annotation types, which never touch a mask. A
-  workspace without a store, such as the point cloud workspace, has no masks to protect.
+- **Single writer:** in a workspace with a store, every delete that a mask tool or a card sends
+  from this tab goes through the store's queue, also from undo and redo. A create may skip it,
+  since a new annotation can't make a queued request fail. A move still queues its create with
+  its delete, so both go out in one step. Class changes stay outside, and so do the tools of
+  other annotation types, which never touch a mask. The undo of saved previews is an exception
+  (Known limits). A workspace without a store, such as the point cloud workspace, has no masks
+  to protect.
 - **No lost pixels:** a failure at any point leaves overlaps, never gaps.
 - **One store:** no work started on one store reaches another.
 
@@ -411,6 +414,8 @@ Left out on purpose:
 - **An annotation a card action creates** is new to the store until the reload: a move's copy,
   or the annotation that the undo of a card delete or move re-creates. A stroke in that time
   doesn't trim it, so they can overlap, as today.
+- **The undo of saved assisted-labeling previews** deletes outside the store. A stroke made
+  before the next reload can trim a deleted mask and take section 6's path.
 
 ## Follow-ups
 
