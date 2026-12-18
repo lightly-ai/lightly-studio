@@ -42,7 +42,7 @@
     <SettingsSwitchRow
         id="show-annotation-card"
         label="Show editor next to selected annotation"
-        description="Open a small editor on the canvas to change the class, move, or delete the selected annotation."
+        description="Open a small editor on the canvas to change the annotation class, move, or delete the selected annotation."
         bind:checked={dialogState.showAnnotationCard}
         disabled={dialogState.isSaving}
     />

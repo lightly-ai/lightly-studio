@@ -79,7 +79,6 @@ def set_settings(session: Session, settings: SettingView) -> SettingView:
     # Update annotation coloring enforcement
     current_settings.enforce_coloring_by_class = settings.enforce_coloring_by_class
 
-    # Update visibility of the editor next to the selected annotation
     current_settings.show_annotation_card = settings.show_annotation_card
 
     session.commit()
