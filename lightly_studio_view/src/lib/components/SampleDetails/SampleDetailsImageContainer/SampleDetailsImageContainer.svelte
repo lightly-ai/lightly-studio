@@ -531,15 +531,12 @@
                 <SampleSegmentationMaskRect
                     bind:interactionRect
                     {mousePosition}
-                    {sampleId}
                     {collectionId}
                     {brushSize}
-                    {refetch}
                     {drawerStrokeColor}
                     previewOpacity={previewMaskOpacity}
                     {sample}
                     annotationType={annotationTypeInCurrentView}
-                    onFinishBrushPendingChange={handlePendingChange}
                 />
             {:else if sampleDetailsToolbarContext.status === 'slic' && shouldShowSlicToolPopup}
                 <SampleSlicRect
@@ -550,7 +547,6 @@
                     {drawerStrokeColor}
                     {imageUrl}
                     {refetch}
-                    onFinishBrushPendingChange={handlePendingChange}
                 />
             {:else if sampleDetailsToolbarContext.status === 'bounding-box' && !annotationLabelContext.isOnAnnotationDetailsView && annotationTypeInCurrentView == AnnotationType.OBJECT_DETECTION}
                 <SampleObjectDetectionRect

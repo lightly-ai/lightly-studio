@@ -174,17 +174,12 @@ describe('SampleSlicRect', () => {
         const error = new Error('Save failed');
         const log = vi.spyOn(console, 'error').mockImplementation(() => {});
         const notification = vi.spyOn(toast, 'error').mockImplementation(() => 'error-toast');
-        const onFinishBrushPendingChange = vi.fn();
         finishBrushMock.mockRejectedValueOnce(error);
-        const { rect } = await renderReady({ onFinishBrushPendingChange });
+        const { rect } = await renderReady();
         await stroke(rect);
         await waitFor(() => {
             expect(log).toHaveBeenCalledWith('AI-assisted labeling save failed', error);
             expect(notification).toHaveBeenCalledWith('Could not save the segmentation annotation');
-            expect(onFinishBrushPendingChange).toHaveBeenLastCalledWith({
-                operation: expect.any(String),
-                isPending: false
-            });
         });
         await stroke(rect);
         expect(finishBrushMock).toHaveBeenCalledTimes(2);

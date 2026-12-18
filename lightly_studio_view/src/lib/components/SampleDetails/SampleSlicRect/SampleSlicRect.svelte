@@ -10,8 +10,7 @@
         collectionId,
         drawerStrokeColor,
         imageUrl,
-        refetch,
-        onFinishBrushPendingChange
+        refetch
     }: ReturnType<Parameters<typeof useSlicInteraction>[0]> = $props();
     const interaction = useSlicInteraction(() => ({
         sample,
@@ -20,7 +19,6 @@
         drawerStrokeColor,
         imageUrl,
         refetch,
-        onFinishBrushPendingChange,
         interactionRect
     }));
     const { selectClassDialogOpen } = interaction;

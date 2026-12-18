@@ -9,7 +9,6 @@ import {
     useAnnotationLabels,
     useCollectionWithChildren,
     useDeleteAnnotation,
-    usePendingOperations,
     useSegmentationMaskBrush,
     useSelectClassDialog
 } from '$lib/hooks';
@@ -20,7 +19,6 @@ import { createSlicMaskEditor } from './createSlicMaskEditor';
 import { createSlicStroke } from './createSlicStroke';
 import { page } from '$app/state';
 import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
-import type { PendingChange } from '../pendingChange';
 
 interface SampleSlicRectProps {
     sample: {
@@ -34,7 +32,6 @@ interface SampleSlicRectProps {
     drawerStrokeColor: string;
     imageUrl: string;
     refetch: () => void;
-    onFinishBrushPendingChange?: (pendingChange: PendingChange) => void;
 }
 
 export function useSlicInteraction(getProps: () => SampleSlicRectProps) {
@@ -45,8 +42,7 @@ export function useSlicInteraction(getProps: () => SampleSlicRectProps) {
         collectionId,
         drawerStrokeColor,
         imageUrl,
-        refetch,
-        onFinishBrushPendingChange
+        refetch
     } = $derived(getProps());
 
     const labels = useAnnotationLabels(() => ({ collectionId }));
@@ -97,15 +93,6 @@ export function useSlicInteraction(getProps: () => SampleSlicRectProps) {
         })
     );
 
-    const {
-        startPending: startFinishBrushPending,
-        endPending: endFinishBrushPending,
-        resetPending: resetFinishBrushPending
-    } = usePendingOperations({
-        operationPrefix: 'slic',
-        onPendingChange: (pendingChange) => onFinishBrushPendingChange?.(pendingChange)
-    });
-
     const slic = useSlicResult(() => ({
         imageUrl,
         level: toolbarContext.slic.level,
@@ -155,7 +142,6 @@ export function useSlicInteraction(getProps: () => SampleSlicRectProps) {
             return;
         }
 
-        const pendingOperation = startFinishBrushPending();
         isPersisting = true;
         void (async () => {
             try {
@@ -174,14 +160,12 @@ export function useSlicInteraction(getProps: () => SampleSlicRectProps) {
                 toast.error('Could not save the segmentation annotation');
             } finally {
                 isPersisting = false;
-                endFinishBrushPending(pendingOperation);
             }
         })();
     };
 
     onDestroy(() => {
         handleSelectClassDialogCancel();
-        resetFinishBrushPending();
         setIsDrawing(false);
     });
 
