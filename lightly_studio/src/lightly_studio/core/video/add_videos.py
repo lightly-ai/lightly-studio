@@ -7,7 +7,7 @@ import logging
 import math
 import os
 import posixpath
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
@@ -58,6 +58,7 @@ from lightly_studio.resolvers import (
     video_resolver,
 )
 from lightly_studio.transport import active_transport
+from lightly_studio.transport.studio_transport import StudioTransport
 from lightly_studio.utils import parallelize
 
 logger = logging.getLogger(__name__)
@@ -497,32 +498,28 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
             logger.warning(f"Skipping annotations: {message}")
             continue
 
-        object_track_map = _create_object_tracks(
-            video_annotation=video_annotation, dataset_id=dataset_id
-        )
-
-        if isinstance(video_annotation, VideoInstanceSegmentationTrack):
-            annotations_to_create = _process_video_annotations_segmentation_mask(
-                frame_number_to_id=frame_number_to_id,
-                video_annotation=video_annotation,
-                label_map=label_map,
-                object_track_map=object_track_map,
+        object_track_map: dict[int, UUID] = {}
+        try:
+            object_track_map = _create_object_tracks(
+                transport=transport, video_annotation=video_annotation, dataset_id=dataset_id
             )
-        elif isinstance(video_annotation, VideoObjectDetectionTrack):
-            annotations_to_create = _process_video_annotations_object_detection(
-                frame_number_to_id=frame_number_to_id,
-                video_annotation=video_annotation,
-                label_map=label_map,
-                object_track_map=object_track_map,
+            transport.annotations.create(
+                parent_collection_id=frames_collection_id,
+                annotations=_get_video_annotations_to_create(
+                    frame_number_to_id=frame_number_to_id,
+                    video_annotation=video_annotation,
+                    label_map=label_map,
+                    object_track_map=object_track_map,
+                ),
+                collection_name=None,
+                covered_sample_ids=[],
             )
-        else:
-            raise ValueError(f"Unsupported annotation type: {type(video_annotation)}")
-        transport.annotations.create(
-            parent_collection_id=frames_collection_id,
-            annotations=annotations_to_create,
-            collection_name=None,
-            covered_sample_ids=[],
-        )
+        except BaseException:
+            # A second run creates new object tracks, so these tracks would stay empty.
+            _try_delete_empty_object_tracks(
+                transport=transport, object_track_ids=list(object_track_map.values())
+            )
+            raise
 
     return created_sample_ids
 
@@ -755,12 +752,14 @@ def _has_annotations(frame_ids: Sequence[UUID], annotation_collection_id: UUID |
 
 
 def _create_object_tracks(
+    transport: StudioTransport,
     video_annotation: VideoInstanceSegmentationTrack | VideoObjectDetectionTrack,
     dataset_id: UUID,
 ) -> dict[int, UUID]:
     """Create an object track for each tracked object in the video.
 
     Args:
+        transport: The transport that writes the object tracks.
         video_annotation: The labelformat video annotation containing objects.
         dataset_id: UUID of the dataset.
 
@@ -778,7 +777,7 @@ def _create_object_tracks(
         for index, obj in enumerate(objects)
         if obj.object_track_id is not None
     }
-    track_ids = active_transport.get_transport().annotations.create_object_tracks(
+    track_ids = transport.annotations.create_object_tracks(
         tracks=[
             ObjectTrackCreate(object_track_number=number, dataset_id=dataset_id)
             for number in track_numbers.values()
@@ -787,11 +786,45 @@ def _create_object_tracks(
     return dict(zip(track_numbers, track_ids, strict=True))
 
 
+def _get_video_annotations_to_create(
+    frame_number_to_id: Mapping[int, UUID],
+    video_annotation: VideoInstanceSegmentationTrack | VideoObjectDetectionTrack,
+    label_map: Mapping[int, UUID],
+    object_track_map: Mapping[int, UUID],
+) -> list[AnnotationCreate]:
+    """Get the annotations of a video for its frames."""
+    if isinstance(video_annotation, VideoInstanceSegmentationTrack):
+        return _process_video_annotations_segmentation_mask(
+            frame_number_to_id=frame_number_to_id,
+            video_annotation=video_annotation,
+            label_map=label_map,
+            object_track_map=object_track_map,
+        )
+    if isinstance(video_annotation, VideoObjectDetectionTrack):
+        return _process_video_annotations_object_detection(
+            frame_number_to_id=frame_number_to_id,
+            video_annotation=video_annotation,
+            label_map=label_map,
+            object_track_map=object_track_map,
+        )
+    raise ValueError(f"Unsupported annotation type: {type(video_annotation)}")
+
+
+def _try_delete_empty_object_tracks(
+    transport: StudioTransport, object_track_ids: Sequence[UUID]
+) -> None:
+    """Delete the empty object tracks. Log a warning if this fails."""
+    try:
+        transport.annotations.delete_empty_object_tracks(object_track_ids=object_track_ids)
+    except Exception:
+        logger.warning("Could not delete the empty object tracks.", exc_info=True)
+
+
 def _process_video_annotations_segmentation_mask(
-    frame_number_to_id: dict[int, UUID],
+    frame_number_to_id: Mapping[int, UUID],
     video_annotation: VideoInstanceSegmentationTrack,
-    label_map: dict[int, UUID],
-    object_track_map: dict[int, UUID],
+    label_map: Mapping[int, UUID],
+    object_track_map: Mapping[int, UUID],
 ) -> list[AnnotationCreate]:
     """Process segmentation mask annotations for a single video."""
     annotations = []
@@ -810,10 +843,10 @@ def _process_video_annotations_segmentation_mask(
 
 
 def _process_video_annotations_object_detection(
-    frame_number_to_id: dict[int, UUID],
+    frame_number_to_id: Mapping[int, UUID],
     video_annotation: VideoObjectDetectionTrack,
-    label_map: dict[int, UUID],
-    object_track_map: dict[int, UUID],
+    label_map: Mapping[int, UUID],
+    object_track_map: Mapping[int, UUID],
 ) -> list[AnnotationCreate]:
     """Process object detection annotations for a single video."""
     annotations = []
