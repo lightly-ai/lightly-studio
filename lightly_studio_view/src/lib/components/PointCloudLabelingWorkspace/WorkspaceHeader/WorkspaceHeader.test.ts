@@ -6,6 +6,7 @@ import Grid2x2 from '@lucide/svelte/icons/grid-2x2';
 import type { SlotRegistry } from '#lib/extensions/index.ts';
 import { registry } from '#lib/extensions/registry.ts';
 import FakeSlotItem from '#lib/extensions/ExtensionSlot/FakeSlotItem.test.svelte';
+import FakeHeaderActionsItem from '#lib/extensions/ExtensionSlot/FakeHeaderActionsItem.test.svelte';
 import FakeSlotWrapper, {
     resetFakeSlotWrapper,
     setFakeSlotWrapper
@@ -112,5 +113,36 @@ describe('WorkspaceHeader slots', () => {
         const secondNotice = screen.getByTestId('fake-slot-item');
         expect(secondNotice).toHaveTextContent('seq-2');
         expect(secondNotice).not.toBe(firstNotice);
+    });
+});
+
+describe('WorkspaceHeader header actions slot', () => {
+    beforeEach(() => {
+        delete registry['sample.details.header-actions'];
+    });
+
+    it('renders registered components with the sequence id and href builder', () => {
+        registry['sample.details.header-actions'] = [FakeHeaderActionsItem];
+        render(WorkspaceHeader, {
+            sequenceId: 'seq',
+            isFullscreen: false,
+            onToggleFullscreen: vi.fn(),
+            toSampleHref: (id: string) => `/mcap-sequences/${id}`
+        });
+
+        const item = screen.getByTestId('fake-header-actions-item');
+        expect(item).toHaveTextContent('seq');
+        expect(item).toHaveAttribute('data-href', '/mcap-sequences/x');
+    });
+
+    it('renders nothing without a href builder', () => {
+        registry['sample.details.header-actions'] = [FakeHeaderActionsItem];
+        render(WorkspaceHeader, {
+            sequenceId: 'seq',
+            isFullscreen: false,
+            onToggleFullscreen: vi.fn()
+        });
+
+        expect(screen.queryByTestId('fake-header-actions-item')).not.toBeInTheDocument();
     });
 });

@@ -50,6 +50,7 @@
         notice,
         sidePanelHeader,
         breadcrumb,
+        headerActions,
         sidePanelItem,
         isOnAnnotationDetailsView = false,
         selectableBox,
@@ -75,6 +76,7 @@
         sidePanelHeader?: Snippet;
         sidePanelItem?: Snippet;
         breadcrumb: Snippet<[{ collection: CollectionViewWithCount }]>;
+        headerActions?: Snippet;
         selectableBox?: Snippet;
         dataTestId?: string;
         isOnAnnotationDetailsView?: boolean;
@@ -330,6 +332,7 @@
                 {@render breadcrumb({ collection: datasetCollection })}
             {/if}
             <div class="flex items-center gap-1">
+                {@render headerActions?.()}
                 <BreadcrumbHeaderActions {collectionId} />
                 <SidePanelToggleButton />
             </div>

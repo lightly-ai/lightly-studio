@@ -21,6 +21,8 @@
         layoutToggles?: readonly LayoutToggle[];
         /** Shows or hides the panel with the given toggle id. */
         onToggleLayout?: (id: string) => void;
+        /** Href of a sequence in this screen. Without it, the header actions slot does not render. */
+        toSampleHref?: (sampleId: string) => string;
     }
 
     let {
@@ -29,7 +31,8 @@
         isFullscreen,
         onToggleFullscreen,
         layoutToggles = [],
-        onToggleLayout = () => {}
+        onToggleLayout = () => {},
+        toSampleHref
     }: Props = $props();
 </script>
 
@@ -41,6 +44,12 @@
         <WorkspaceBreadcrumb {sequenceId} {sourcePath} />
     </ExtensionSlot>
     <div class="flex shrink-0 items-center gap-1">
+        {#if toSampleHref}
+            <ExtensionSlot
+                name="sample.details.header-actions"
+                props={{ sampleId: sequenceId, toSampleHref }}
+            />
+        {/if}
         {#if layoutToggles.length > 0}
             <WorkspaceLayoutToggles toggles={layoutToggles} onToggle={onToggleLayout} />
             <div class="mx-1 h-5 w-px bg-border"></div>

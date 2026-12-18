@@ -84,6 +84,12 @@
                 <ExtensionSlot name="sample.details.notice" props={{ sampleId }} />
             {/key}
         {/snippet}
+        {#snippet headerActions()}
+            <ExtensionSlot
+                name="sample.details.header-actions"
+                props={{ sampleId, toSampleHref }}
+            />
+        {/snippet}
         {#snippet sidePanelHeader()}
             <ExtensionSlot name="sample.details.side-panel" props={{ sampleId }} />
         {/snippet}

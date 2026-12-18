@@ -94,6 +94,7 @@
                     {annotationSourceCollectionId}
                     {sequenceId}
                     {sourcePath}
+                    toSampleHref={toSequenceHref}
                     tickNumber={hashState.tick}
                     openCamera={hashState.openCamera}
                     onOpenCameraChange={hashState.setOpenCamera}
