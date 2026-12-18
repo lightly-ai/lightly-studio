@@ -109,7 +109,7 @@ export function useCreateCuboidAnnotation({
     });
     const labels = useAnnotationLabels(() => ({ collectionId: getCollectionId() ?? '' }));
     const tracks = useTracks(() => getDatasetId());
-    const { lastAnnotationLabel, updateLastAnnotationLabel } = useGlobalStorage();
+    const { lastAnnotationLabel, updateLastAnnotationLabel, isEditingMode } = useGlobalStorage();
 
     async function selectAnnotationLabel(
         collectionId: string,
@@ -130,20 +130,26 @@ export function useCreateCuboidAnnotation({
         });
     }
 
+    /** Returns the classes of the collection, or null when they cannot load. */
+    async function loadLabels(): Promise<NonNullable<typeof labels.data> | null> {
+        if (labels.data !== undefined) return labels.data;
+        const result = await labels.refetch();
+        return result.isError || result.data === undefined ? null : result.data;
+    }
+
     async function findOrCreateLabelId(
         collectionId: string,
-        labelName: string
+        labelName: string,
+        hasEditingEnded: () => boolean
     ): Promise<string | null> {
-        let currentData = labels.data;
-        if (currentData === undefined) {
-            const result = await labels.refetch();
-            if (result.isError || result.data === undefined) return null;
-            currentData = result.data;
-        }
-        const existingLabel = currentData?.find(
+        const currentData = await loadLabels();
+        if (currentData === null) return null;
+        const existingLabel = currentData.find(
             (label) => label.annotation_label_name === labelName
         );
         if (existingLabel?.annotation_label_id) return existingLabel.annotation_label_id;
+        // The edit lock can close while the labels load. A new class is an edit too.
+        if (hasEditingEnded()) return null;
         try {
             const label = await createLabel({
                 dataset_id: getDatasetId(),
@@ -192,23 +198,42 @@ export function useCreateCuboidAnnotation({
     }
 
     /**
+     * Watches edit mode from now on. Editing that ends and starts again still counts as ended, so
+     * a cuboid of the earlier edit session is not saved in the new one.
+     */
+    function watchEditingEnd(): { hasEnded: () => boolean; stop: () => void } {
+        let hasEnded = false;
+        let isInitialValue = true;
+        const stop = isEditingMode.subscribe((isEditing) => {
+            if (!isInitialValue && !isEditing) hasEnded = true;
+            isInitialValue = false;
+        });
+        return { hasEnded: () => hasEnded, stop };
+    }
+
+    /**
      * Asks for the class and the track when needed and returns the class ID and the track, or
      * null when the cuboid is cancelled.
      */
     async function selectLabelAndTrack(
         collectionId: string,
         sampleId: string,
-        selectClass: boolean
+        selectClass: boolean,
+        hasEditingEnded: () => boolean
     ): Promise<{ labelId: string; track?: TrackSelection } | null> {
         // The dialog also asks for the source when none is picked.
         const askInDialog = selectClass || getTarget().needsPick;
         const selection = await selectAnnotationLabel(collectionId, askInDialog);
-        // Cancel if the active tick changed while the class dialog was open.
-        if (!selection || getTickSampleId() !== sampleId) return null;
-        const labelId = await findOrCreateLabelId(collectionId, selection.label);
-        // Cancel if the active sample or collection changed while finding or creating the label.
+        // Cancel if the active tick changed or editing ended, for example by the edit lock, while
+        // the class dialog was open.
+        if (!selection || getTickSampleId() !== sampleId || hasEditingEnded()) return null;
+        const labelId = await findOrCreateLabelId(collectionId, selection.label, hasEditingEnded);
+        // Cancel if the active sample or collection changed or editing ended while finding or
+        // creating the label.
         const isSameScene = getTickSampleId() === sampleId && getCollectionId() === collectionId;
-        return labelId && isSameScene ? { labelId, track: selection.track } : null;
+        return labelId && isSameScene && !hasEditingEnded()
+            ? { labelId, track: selection.track }
+            : null;
     }
 
     async function trySaveCuboid(
@@ -246,7 +271,18 @@ export function useCreateCuboidAnnotation({
         const sampleId = getTickSampleId();
         const frame = getSceneFrame();
         if (!collectionId || !sampleId || isBlocked()) return;
-        const selection = await selectLabelAndTrack(collectionId, sampleId, selectClass);
+        const editingEnd = watchEditingEnd();
+        let selection: Awaited<ReturnType<typeof selectLabelAndTrack>>;
+        try {
+            selection = await selectLabelAndTrack(
+                collectionId,
+                sampleId,
+                selectClass,
+                editingEnd.hasEnded
+            );
+        } finally {
+            editingEnd.stop();
+        }
         if (!selection) return;
         // The user can change the source while the class dialog is open.
         const sourceName = getTargetSourceOrExplain();

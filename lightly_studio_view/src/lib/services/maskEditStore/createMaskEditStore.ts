@@ -137,6 +137,7 @@ export function createMaskEditStore({
         size,
         resolveId,
         currentMask,
+        isDeletedByCard,
         queueEdits,
         acceptsUndo: () => loadState.acceptsStrokes() && !isDestroyed,
         onUndoRefused: reloadUnlessDestroyed
@@ -145,8 +146,10 @@ export function createMaskEditStore({
         cache,
         isQueueEmpty: () => queue.isEmpty(),
         dropEdits: () => {
-            edits.set(new Map());
+            // Before `edits.set`: the clear notifies no one, so the subscribers of `edits` would
+            // read a stale mark.
             unsentCardDeletes.clear();
+            edits.set(new Map());
         }
     });
 
@@ -226,6 +229,14 @@ export function createMaskEditStore({
         const edit = get(edits).get(annotationId);
         if (edit !== undefined) return edit.kind === 'mask' ? edit.pixels : null;
         return cachedMasks.mask(annotationId);
+    }
+
+    /** A card delete is queued for it, or sent and not replaced by a reload yet. Only the mark of
+     *  a card delete has no origin. */
+    function isDeletedByCard(annotationId: string): boolean {
+        if (unsentCardDeletes.deletes(annotationId)) return true;
+        const edit = get(edits).get(annotationId);
+        return edit?.kind === 'deleted' && edit.origin === null;
     }
 
     /** Each segmentation annotation that has a current mask, with its mask, encoding and origin. */

@@ -17,6 +17,8 @@ interface CreateStrokeHistoryParams {
     /** The current ID of an annotation that had this ID. */
     resolveId: (annotationId: string) => string;
     currentMask: (annotationId: string) => PixelMask | null;
+    /** True while a card deletes the annotation: an undo or a redo on it would fail. */
+    isDeletedByCard: (annotationId: string) => boolean;
     /** Writes the edits into the store's edits and queues the requests, in one step. */
     queueEdits: (orderedEdits: [string, MaskEdit][], requests: MaskRequest[]) => void;
     /** False while the store refuses undo and redo: before its first load, after a failure until
@@ -35,12 +37,14 @@ export interface StrokeHistory {
 
 const UNDO_GROUP_ID = 'mask-edit';
 const UNDO_REFUSED_MESSAGE = 'The mask edit store refuses undo and redo now.';
+const DELETED_BY_CARD_MESSAGE = 'A card deletes an annotation that this undo or redo changes.';
 
 /** The undo entries of the strokes of one store. Their undo and redo go through the store. */
 export function createStrokeHistory({
     size,
     resolveId,
     currentMask,
+    isDeletedByCard,
     queueEdits,
     acceptsUndo,
     onUndoRefused
@@ -65,6 +69,7 @@ export function createStrokeHistory({
     /**
      * Writes the restored masks into the edits at once and queues their requests in the given
      * order. Resolves when the requests are done; rejects when one fails or the store refuses undo.
+     * Sends nothing when a card deletes one of the annotations: the entry stays for a later try.
      */
     async function restore(restores: MaskRestore[]): Promise<void> {
         if (!acceptsUndo()) {
@@ -75,6 +80,7 @@ export function createStrokeHistory({
             ...maskRestore,
             id: resolveId(maskRestore.id)
         }));
+        if (current.some(({ id }) => isDeletedByCard(id))) throw new Error(DELETED_BY_CARD_MESSAGE);
         // The kind of each request is fixed now, before the edits change. Later strokes never change it.
         const steps = current.map((maskRestore) =>
             toCalledRequest<void>(restoreRequest(maskRestore))

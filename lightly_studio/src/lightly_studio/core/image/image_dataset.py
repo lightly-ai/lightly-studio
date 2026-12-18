@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from uuid import UUID
 
@@ -360,9 +360,9 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         _check_annotation_embedding(embed=embed_annotations)
         source = ingest_tracking.get_source(path=images_path)
         fsspec_lister.validate_limit(limit)
-        images_path = Path(images_path).absolute()
+        images_path = _normalize_input_path(path=images_path)
 
-        created_sample_ids = add_images.load_into_dataset_from_labelformat(
+        loaded = add_images.load_into_dataset_from_labelformat(
             ingestion=active_transport.get_transport().ingestion,
             root_collection_id=self.collection_id,
             input_labels=input_labels,
@@ -371,9 +371,10 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             limit=limit,
         )
 
-        _postprocess_created_images(
+        _postprocess_images(
             collection_id=self.collection_id,
-            sample_ids=created_sample_ids,
+            sample_ids=loaded.sample_ids,
+            created_sample_ids=loaded.created_sample_ids,
             tag=split,
             embed=embed,
         )
@@ -452,7 +453,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             label_input = _create_yolo_input(data_yaml=data_yaml, split=split, task=task)
             images_path = label_input._images_dir()  # noqa: SLF001
 
-            created_sample_ids = add_images.load_into_dataset_from_labelformat(
+            loaded = add_images.load_into_dataset_from_labelformat(
                 ingestion=active_transport.get_transport().ingestion,
                 root_collection_id=self.collection_id,
                 input_labels=label_input,
@@ -462,9 +463,10 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             )
 
             # Tag samples with split name
-            _postprocess_created_images(
+            _postprocess_images(
                 collection_id=self.collection_id,
-                sample_ids=created_sample_ids,
+                sample_ids=loaded.sample_ids,
+                created_sample_ids=[],
                 tag=split,
                 embed=False,
             )
@@ -472,18 +474,19 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             active_transport.get_transport().ingestion.add_directory_tags(
                 collection_id=self.collection_id,
                 path=str(images_path),
-                sample_ids=created_sample_ids,
+                sample_ids=loaded.sample_ids,
                 tag_depth=tag_depth,
             )
 
-            all_created_sample_ids.extend(created_sample_ids)
+            all_created_sample_ids.extend(loaded.created_sample_ids)
             if remaining is not None:
-                remaining -= len(created_sample_ids)
+                remaining -= len(loaded.sample_ids)
 
         # Generate embeddings for all samples at once
-        _postprocess_created_images(
+        _postprocess_images(
             collection_id=self.collection_id,
-            sample_ids=all_created_sample_ids,
+            sample_ids=[],
+            created_sample_ids=all_created_sample_ids,
             tag=None,
             embed=embed,
         )
@@ -551,7 +554,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
 
         label_input = _create_coco_input(annotations_json=annotations_json, task=task)
 
-        created_sample_ids = add_images.load_into_dataset_from_labelformat(
+        loaded = add_images.load_into_dataset_from_labelformat(
             ingestion=active_transport.get_transport().ingestion,
             root_collection_id=self.collection_id,
             input_labels=label_input,
@@ -560,9 +563,10 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             limit=limit,
         )
 
-        _postprocess_created_images(
+        _postprocess_images(
             collection_id=self.collection_id,
-            sample_ids=created_sample_ids,
+            sample_ids=loaded.sample_ids,
+            created_sample_ids=loaded.created_sample_ids,
             tag=split,
             embed=embed,
         )
@@ -570,7 +574,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         active_transport.get_transport().ingestion.add_directory_tags(
             collection_id=self.collection_id,
             path=str(images_path),
-            sample_ids=created_sample_ids,
+            sample_ids=loaded.sample_ids,
             tag_depth=tag_depth,
         )
         _generate_embeddings_annotations(
@@ -632,7 +636,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             on_error=broken_image_collector,
         )
 
-        created_sample_ids = add_images.load_into_dataset_from_labelformat(
+        loaded = add_images.load_into_dataset_from_labelformat(
             ingestion=active_transport.get_transport().ingestion,
             root_collection_id=self.collection_id,
             input_labels=label_input,
@@ -642,9 +646,10 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             broken_image_collector=broken_image_collector,
         )
 
-        _postprocess_created_images(
+        _postprocess_images(
             collection_id=self.collection_id,
-            sample_ids=created_sample_ids,
+            sample_ids=loaded.sample_ids,
+            created_sample_ids=loaded.created_sample_ids,
             tag=split,
             embed=embed,
         )
@@ -692,7 +697,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         )
         images_path = input_folder / images_rel_path
 
-        created_sample_ids = add_images.load_into_dataset_from_labelformat(
+        loaded = add_images.load_into_dataset_from_labelformat(
             ingestion=active_transport.get_transport().ingestion,
             root_collection_id=self.collection_id,
             input_labels=label_input,
@@ -701,9 +706,10 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             limit=limit,
         )
 
-        _postprocess_created_images(
+        _postprocess_images(
             collection_id=self.collection_id,
-            sample_ids=created_sample_ids,
+            sample_ids=loaded.sample_ids,
+            created_sample_ids=loaded.created_sample_ids,
             tag=split,
             embed=embed,
         )
@@ -740,13 +746,13 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         """
         source = ingest_tracking.get_source(path=images_path)
         fsspec_lister.validate_limit(limit)
-        annotations_json = Path(annotations_json).absolute()
-        images_path = Path(images_path).absolute()
-
-        if not annotations_json.is_file() or annotations_json.suffix != ".json":
+        annotations_json = _normalize_input_path(path=annotations_json)
+        images_path = _normalize_input_path(path=images_path)
+        fs, fs_path = fsspec.core.url_to_fs(url=str(annotations_json))
+        if not str(annotations_json).endswith(".json") or not _is_file(fs=fs, path=fs_path):
             raise FileNotFoundError(f"COCO caption json file not found: '{annotations_json}'")
 
-        created_sample_ids = add_images.load_into_dataset_from_coco_captions(
+        loaded = add_images.load_into_dataset_from_coco_captions(
             ingestion=active_transport.get_transport().ingestion,
             root_collection_id=self.collection_id,
             annotations_json=annotations_json,
@@ -754,9 +760,10 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             limit=limit,
         )
 
-        _postprocess_created_images(
+        _postprocess_images(
             collection_id=self.collection_id,
-            sample_ids=created_sample_ids,
+            sample_ids=loaded.sample_ids,
+            created_sample_ids=loaded.created_sample_ids,
             tag=split,
             embed=embed,
         )
@@ -818,18 +825,20 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         )
 
 
-def _postprocess_created_images(
+def _postprocess_images(
     collection_id: UUID,
-    sample_ids: list[UUID],
+    sample_ids: Sequence[UUID],
+    created_sample_ids: Sequence[UUID],
     tag: str | None,
     embed: bool,
 ) -> None:
-    """Post-process newly created images by generating embeddings and tagging.
+    """Tag the ingested images and generate embeddings for the created images.
 
     Args:
         collection_id: The ID of the collection to associate with the embedding model.
-        sample_ids: List of sample IDs to process.
-        embed: If True, generate embeddings for the samples.
+        sample_ids: The sample IDs to tag.
+        created_sample_ids: The sample IDs to embed.
+        embed: If True, generate embeddings for the created samples.
         tag: Optional tag name to assign to the samples.
     """
     transport = active_transport.get_transport()
@@ -839,7 +848,7 @@ def _postprocess_created_images(
         )
 
     if embed:
-        transport.ingestion.embed_images(collection_id=collection_id, sample_ids=sample_ids)
+        transport.ingestion.embed_images(collection_id=collection_id, sample_ids=created_sample_ids)
 
 
 def _normalize_input_path(path: PathLike) -> PathLike:

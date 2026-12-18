@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import json
+import uuid
 from collections.abc import Sequence
 from pathlib import Path
 from uuid import UUID
 
 import av
+import fsspec
 import pytest
 from lightly_studio_serve.embedder import Capability
 from pytest_mock import MockerFixture
@@ -16,6 +18,7 @@ from lightly_studio.core.dataset_query import transport_query
 from lightly_studio.core.video import add_videos, video_reader
 from lightly_studio.core.video.video_dataset import VideoDataset
 from lightly_studio.database import db_manager
+from lightly_studio.dataset import media_path
 from lightly_studio.embed import embedder_registry
 from lightly_studio.embed.embedder_registry import EmbedderRegistry
 from lightly_studio.embed.random_embedder import RandomEmbedder
@@ -650,6 +653,43 @@ class TestDataset:
         ).samples
         assert add_videos_spy.spy_return == {video.file_path_abs: video.sample_id}
         assert len(annotation_resolver.get_all(db_session).annotations) == 2
+
+    @pytest.mark.usefixtures("both_transports")
+    def test_add_videos_from_youtube_vis__cloud_path(
+        self,
+        db_session: Session,
+        tmp_path: Path,
+        mocker: MockerFixture,
+    ) -> None:
+        local_video_path = tmp_path / "video_001.mp4"
+        create_video_file(output_path=local_video_path, num_frames=2, fps=1)
+        videos_path = f"memory://videos_{uuid.uuid4().hex}"
+        video_path = f"{videos_path}/video_001.mp4"
+        filesystem, filesystem_path = fsspec.core.url_to_fs(url=video_path)
+        filesystem.pipe_file(path=filesystem_path, value=local_video_path.read_bytes())
+        _write_boxes(path=tmp_path / "annotations.json", video_name="video_001", x_by_frame=[1, 2])
+        # The memory filesystem lists paths without the protocol, a cloud filesystem keeps it.
+        mocker.patch.object(add_videos, "collect_video_file_paths", return_value=[video_path])
+        mocker.patch.object(
+            media_path, "_ALLOWED_PROTOCOLS", {*media_path._ALLOWED_PROTOCOLS, "memory"}
+        )
+
+        dataset = VideoDataset.create(name="test_dataset")
+        dataset.add_videos_from_youtube_vis(
+            annotations_json=tmp_path / "annotations.json",
+            videos_path=videos_path,
+            embed=False,
+            embed_frames=False,
+        )
+
+        [video] = video_resolver.get_all_by_collection_id(
+            session=db_session, collection_id=dataset.collection_id
+        ).samples
+        assert video.file_path_abs == video_path
+        all_annotations = annotation_resolver.get_all(db_session).annotations
+        assert sorted(
+            d.x for a in all_annotations if (d := a.object_detection_details) is not None
+        ) == [1, 2]
 
     def test_add_videos_from_youtube_vis__multiple_videos_same_stem(
         self,

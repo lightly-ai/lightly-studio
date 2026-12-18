@@ -233,7 +233,7 @@ describe('SampleDetailsImageContainer', () => {
             selectedAnnotationId
         });
 
-        const { isEditingMode, undo, clearReversibleActions } = useGlobalStorage();
+        const { setIsEditingMode, undo, clearReversibleActions } = useGlobalStorage();
         const { selection } = usePolygonSelection();
 
         // d3-drag reads `event.view`, which jsdom does not fill in for dispatched events.
@@ -292,12 +292,12 @@ describe('SampleDetailsImageContainer', () => {
         };
 
         beforeEach(() => {
-            isEditingMode.set(true);
+            setIsEditingMode(true);
             updateAnnotations.mockReset();
             updateAnnotations.mockResolvedValue(undefined);
         });
         afterEach(() => {
-            isEditingMode.set(false);
+            setIsEditingMode(false);
             clearReversibleActions();
             useCustomLabelColors().clearCustomColors();
             Reflect.deleteProperty(SVGElement.prototype, 'getScreenCTM');
@@ -579,7 +579,7 @@ describe('SampleDetailsImageContainer', () => {
                 renderPolygonTool();
                 startDraft([60, 60], [80, 60]);
 
-                isEditingMode.set(false);
+                setIsEditingMode(false);
                 flushSync();
 
                 expect(get(draft)).toBeNull();

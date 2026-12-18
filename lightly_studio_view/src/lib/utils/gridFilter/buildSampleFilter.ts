@@ -19,6 +19,7 @@ export interface SampleFilterParts {
     embedding_region?: EmbeddingRegion | null;
     confusion_cell?: ConfusionCell | null;
     metadata_filters?: MetadataFilter[] | null;
+    named_filters?: SampleFilter['named_filters'];
     query_expr?: QueryExpr | null;
 }
 
@@ -41,6 +42,7 @@ export function buildSampleFilter(parts: SampleFilterParts): SampleFilter | unde
         embedding_region: parts.embedding_region ?? undefined,
         confusion_cell: parts.confusion_cell ?? undefined,
         metadata_filters: nonEmpty(parts.metadata_filters),
+        named_filters: parts.named_filters ?? undefined,
         query_expr: parts.query_expr ?? undefined
     };
     const result = withoutUndefined(entries) as SampleFilter;

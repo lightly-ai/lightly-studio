@@ -16,6 +16,7 @@ import {
 import { tick } from 'svelte';
 import { usePlotColorByType } from './PlotColorByPopover/usePlotColorByType/usePlotColorByType';
 import { EXCLUDED_BY_FILTERS_CATEGORY } from './plotCategories';
+import { useMcapSequenceFilters } from '$lib/hooks';
 import { clearPlotLayout } from './usePlotLayout/usePlotLayout';
 import { clearPlotViewState, usePlotViewState } from './usePlotViewState/usePlotViewState';
 
@@ -1290,6 +1291,22 @@ describe('PlotPanel.svelte', () => {
             expect(useEmbeddings).toHaveBeenCalledTimes(1);
             expect(lastEmbeddingsParams().filters).toEqual({
                 sample_filter: { tag_ids: ['tag-b'] }
+            });
+        });
+
+        it('sends the filter of the sequence grid, also before it is set', async () => {
+            routeState.id = SEQUENCES_ROUTE;
+            render(PlotPanel, { props: { collectionId: 'test-collection-id' } });
+            expect(lastEmbeddingsParams().filters).toEqual({ filter_type: 'mcap_sequence' });
+
+            const { setCollectionId, updateNamedFilter } = useMcapSequenceFilters();
+            setCollectionId('test-collection-id');
+            updateNamedFilter('parity', ['even']);
+            await tick();
+
+            expect(lastEmbeddingsParams().filters).toEqual({
+                filter_type: 'mcap_sequence',
+                sample_filter: { named_filters: { parity: ['even'] } }
             });
         });
     });

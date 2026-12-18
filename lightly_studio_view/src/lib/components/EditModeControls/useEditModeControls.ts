@@ -1,9 +1,13 @@
 import { derived, get, writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
+import { useEditLock } from '$lib/hooks';
 import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
 import { usePostHog } from '$lib/hooks/usePostHog';
 
 export type EditModeTrigger = 'click' | 'keyboard_shortcut';
+/** Why the edit button is disabled while the edit lock is not open. */
+export const EDIT_LOCKED_REASON = 'Editing is locked for this sample';
+
 export type HistoryStep = 'undo' | 'redo';
 
 // Both headers undo and redo through the same history.
@@ -21,9 +25,11 @@ export function useEditModeControls(getCollectionId: () => string) {
         undo: undoLatestAction,
         redo: redoLatestAction
     } = useGlobalStorage();
+    const { isEditLocked } = useEditLock();
     const { trackEvent } = usePostHog();
 
     const setEditMode = (active: boolean, triggeredBy: EditModeTrigger) => {
+        if (active && get(isEditLocked)) return;
         if (active) {
             trackEvent('edit_mode_started', {
                 collection_id: getCollectionId(),
@@ -58,7 +64,7 @@ export function useEditModeControls(getCollectionId: () => string) {
 
     const undo = async (triggeredBy: EditModeTrigger) => {
         const latestAction = get(reversibleActions)[0];
-        if (!latestAction || get(isBusy)) return;
+        if (!latestAction || get(isBusy) || get(isEditLocked)) return;
         await runHistoryStep(
             'undo',
             undoLatestAction,
@@ -71,7 +77,7 @@ export function useEditModeControls(getCollectionId: () => string) {
 
     const redo = async (triggeredBy: EditModeTrigger) => {
         const latestAction = get(redoableActions)[0];
-        if (!latestAction || get(isBusy)) return;
+        if (!latestAction || get(isBusy) || get(isEditLocked)) return;
         await runHistoryStep(
             'redo',
             redoLatestAction,
@@ -87,6 +93,7 @@ export function useEditModeControls(getCollectionId: () => string) {
         reversibleActions,
         redoableActions,
         isBusy,
+        isEditLocked,
         runningStep,
         setEditMode,
         undo,

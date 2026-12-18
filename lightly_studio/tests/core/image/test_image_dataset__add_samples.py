@@ -9,9 +9,11 @@ import pytest
 import yaml
 from labelformat.formats import COCOObjectDetectionInput
 from PIL import Image
+from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio import ImageDataset
+from lightly_studio.core.image import add_annotations
 from lightly_studio.resolvers import collection_resolver
 from tests.helpers_resolvers import count_sample_embeddings
 
@@ -34,7 +36,7 @@ def _add_samples_from_yolo(dataset: ImageDataset, tmp_path: Path, **options: Any
     yaml_path = tmp_path / "data.yaml"
     yaml_path.write_text(yaml.dump({"train": "images", "nc": 1, "names": ["cat"]}))
     labels_path = tmp_path / "labels"
-    labels_path.mkdir()
+    labels_path.mkdir(exist_ok=True)
     (labels_path / "image1.txt").write_text("0 0.5 0.5 0.4 0.4\n")
     dataset.add_samples_from_yolo(
         data_yaml=yaml_path,
@@ -56,7 +58,7 @@ def _add_samples_from_coco(dataset: ImageDataset, tmp_path: Path, **options: Any
 
 def _add_samples_from_lightly(dataset: ImageDataset, tmp_path: Path, **options: Any) -> None:
     input_folder = tmp_path / "predictions"
-    input_folder.mkdir()
+    input_folder.mkdir(exist_ok=True)
     (input_folder / "schema.json").write_text(
         json.dumps({"task_type": "object-detection", "categories": [{"id": 0, "name": "cat"}]})
     )
@@ -104,6 +106,45 @@ def test_add_samples__without_annotation_embeddings(
     assert (
         count_sample_embeddings(session=persistent_session, sample_id=annotation.annotation_id) == 0
     )
+
+
+@pytest.mark.usefixtures("both_transports")
+@pytest.mark.parametrize("add_samples", ADD_SAMPLES_FUNCTIONS)
+def test_add_samples__adds_missing_annotations_and_tag_after_interrupted_run(
+    mocker: MockerFixture, add_samples: Callable[..., None], tmp_path: Path
+) -> None:
+    _create_image(tmp_path=tmp_path)
+    dataset = ImageDataset.create(name="test_dataset")
+    failing_annotations = mocker.patch.object(
+        add_annotations, "add_annotations_from_labelformat", side_effect=RuntimeError
+    )
+    with pytest.raises(RuntimeError):
+        add_samples(dataset=dataset, tmp_path=tmp_path, embed_annotations=False)
+    mocker.stop(failing_annotations)
+
+    add_samples(dataset=dataset, tmp_path=tmp_path, embed_annotations=False)
+
+    (sample,) = list(dataset)
+    assert sample.tags == {"train"}
+    (annotation,) = sample.annotations
+    assert annotation.class_name == "cat"
+    assert annotation.annotation_source == "gt"
+
+
+@pytest.mark.usefixtures("both_transports")
+@pytest.mark.parametrize("add_samples", ADD_SAMPLES_FUNCTIONS)
+def test_add_samples__second_run_adds_no_annotations(
+    add_samples: Callable[..., None], tmp_path: Path
+) -> None:
+    _create_image(tmp_path=tmp_path)
+    dataset = ImageDataset.create(name="test_dataset")
+
+    add_samples(dataset=dataset, tmp_path=tmp_path, embed_annotations=False)
+    add_samples(dataset=dataset, tmp_path=tmp_path, embed_annotations=False)
+
+    (sample,) = list(dataset)
+    (annotation,) = sample.annotations
+    assert annotation.class_name == "cat"
 
 
 @pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)

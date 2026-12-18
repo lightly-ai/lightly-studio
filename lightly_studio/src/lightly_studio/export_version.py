@@ -23,6 +23,23 @@ class VersionInfo(TypedDict):
     """Documentation comment."""
 
 
+def main() -> None:
+    """Write the version information to the file given by `--output`."""
+    parser = argparse.ArgumentParser(description="Export LightlyStudio version to a file.")
+    parser.add_argument(
+        "--output",
+        type=str,
+        default="version.json",
+        help="The output file path for the version information (default: version.json).",
+    )
+    args = parser.parse_args()
+
+    version_info = get_version_info()
+    print(version_info)
+    with open(args.output, "w") as f:
+        json.dump(version_info, f, indent=2)
+
+
 def get_version_info() -> VersionInfo:
     """Retrieve version information of LightlyStudio."""
     version = metadata.version("lightly-studio")
@@ -55,16 +72,4 @@ def _get_commit_sha(rev: str) -> str:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Export LightlyStudio version to a file.")
-    parser.add_argument(
-        "--output",
-        type=str,
-        default="version.json",
-        help="The output file path for the OpenAPI schema (default: openapi.json).",
-    )
-    args = parser.parse_args()
-
-    version_info = get_version_info()
-    print(version_info)
-    with open(args.output, "w") as f:
-        json.dump(version_info, f, indent=2)
+    main()

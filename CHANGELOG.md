@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Set the volume of a video with the slider next to the speaker icon in the video player. Your browser remembers the volume and the mute state for the next videos.
+- In the point cloud labeling workspace, the details of the selected cuboid show its point count, the number of points inside the cuboid.
 - On the image or video grid, open **Sample** or **Menu > Sampling**, or choose **Filter to this tag and sample** from a tag’s menu. Choose a goal to sample from all images or videos matching your filters, including those on pages you haven't loaded.
 - Preview a selection and save exactly those samples to a new tag, or save directly. Extend an existing selection while keeping the original tag unchanged.
 - Find samples similar to tagged examples, remove near-duplicates or balance your subset. Combine strategies and adjust their strengths in **Advanced**.
@@ -39,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - You can set a sampling strategy’s strength to zero. An empty strength field now prevents sampling.
+- Hovering a video in the grid plays a low-resolution preview clip, so it loads less data. The clips are kept in `~/.cache/lightly-studio/video-previews`; set `LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_DIR` to use another folder.
 
 - Rename the **Smart select** tool to **Select object** and **Find all instances** to **Find objects**. Their pop-ups show clearer instructions and save buttons.
 
@@ -54,6 +57,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Python SDK: `add_samples_from_labelformat` and `add_samples_from_coco_caption` accept a cloud bucket path for the images. `add_samples_from_coco_caption` also accepts one for the captions file.
+- Python SDK: `add_videos_from_youtube_vis` accepts a cloud bucket path for the videos.
+- Python SDK: `add_samples_from_labelformat`, `add_samples_from_yolo`, `add_samples_from_coco`, `add_samples_from_pascal_voc_segmentations` and `add_samples_from_lightly` add annotations to images that are already in the dataset if their annotation source has none. Run them again after an interrupted ingestion to add the missing annotations without duplicates.
+- Python SDK: Run `add_samples_from_coco_caption` again after an interrupted ingestion to add the missing captions. A second run does not add captions twice.
+- Python SDK: Run `add_samples_from_*` again after an interrupted ingestion to add the split tag and the directory tags to the input images that are already in the dataset.
+- Python SDK: Run `add_videos_from_youtube_vis` again after an interrupted ingestion to add the missing annotations. A second run does not add annotations twice.
 - Video previews in the grid start to play sooner when you hover over them, and a grid of paused videos uses less CPU.
 - The video grid loads faster on PostgreSQL for datasets with many videos.
 - The image and annotation details pages now step only through the points selected in the embedding plot, and count only those.

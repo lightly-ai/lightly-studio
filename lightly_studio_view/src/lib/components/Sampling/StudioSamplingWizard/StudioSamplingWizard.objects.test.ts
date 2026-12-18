@@ -54,9 +54,9 @@ it('previews whole images across sources and saves directly with the chosen sour
     setSources([boxes, masks]);
     await previewTwo();
     await fireEvent.click(objects());
-    expect(screen.queryByText('Save all 2 previewed images.')).toBeNull();
+    expect(screen.queryByText('Preview ready')).toBeNull();
     await fireEvent.click(preview());
-    await screen.findByText('Save all 2 previewed images.');
+    await screen.findByText('Preview ready');
     const strategy = {
         strategy_name: 'subpart_diversity',
         annotation_source_id: null,
@@ -84,7 +84,7 @@ it('previews whole images across sources and saves directly with the chosen sour
         strategies: [{ ...strategy, annotation_source_id: boxes.collection_id }]
     });
     await fireEvent.click(preview());
-    await screen.findByText('Save all 2 previewed images.');
+    await screen.findByText('Preview ready');
     expect(previewSampling.mock.lastCall![0].body).toEqual(direct);
 });
 
@@ -120,7 +120,7 @@ it('saves the captured whole-image IDs after the preview source disappears', asy
     await chooseSource('Ground truth');
     previewSampling.mockResolvedValue({ data: ['image-1', 'image-2'] });
     await fireEvent.click(preview());
-    await screen.findByText('Save all 2 previewed images.');
+    await screen.findByText('2 images in preview');
     setSources([]);
     await waitFor(() => expect(sourcePicker()).toHaveTextContent('Annotation source unavailable'));
     expect(preview()).toBeDisabled();

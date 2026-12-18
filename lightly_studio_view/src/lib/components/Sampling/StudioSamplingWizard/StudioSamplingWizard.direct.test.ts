@@ -44,7 +44,7 @@ it('samples the new count directly when editing a completed preview', async () =
     await screen.findByText('Saved 3 images to Revised.');
     expect(screen.getByLabelText('Result tag')).toHaveValue('');
     await fireEvent.click(preview());
-    await screen.findByText('2 images selected in the grid.');
+    await screen.findByText('2 images in preview');
     expect(saveButton()).toBeDisabled();
     expect(createSampling.mock.calls[0][0].body.n_samples_to_select).toBe(3);
     expect(createTagWithSamples).not.toHaveBeenCalled();

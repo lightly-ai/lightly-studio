@@ -53,7 +53,7 @@ test('samples across video pages and saves the exact preview after a filter chan
     const count = youtubeVisVideosDataset.defaultPageSize + 1;
     await page.getByTestId('side-panel-tabs-sampling').click();
     await expect(
-        panel.getByText(`${youtubeVisVideosDataset.totalSamples} videos in the current view.`)
+        panel.getByText(`${youtubeVisVideosDataset.totalSamples} available`)
     ).toBeVisible();
     await panel.getByLabel('Number of videos').fill(String(count + 1));
     const source = await save(panel, collection, count + 1);
@@ -63,7 +63,7 @@ test('samples across video pages and saves the exact preview after a filter chan
     await panel.getByLabel('Close sampling wizard').click();
     await page.getByTestId('tag-actions-trigger-' + source.tag_id).press('Enter');
     await page.getByRole('button', { name: 'Filter to this tag and sample' }).press('Enter');
-    await expect(panel.getByText(`${count + 1} videos in the current view.`)).toBeVisible();
+    await expect(panel.getByText(`${count + 1} available`)).toBeVisible();
     await expect(videosPage.getVideos()).toHaveCount(youtubeVisVideosDataset.defaultPageSize);
     await panel.getByLabel('Number of videos').fill(String(count));
     const pending = page.waitForResponse('**/sampling/preview');
@@ -75,8 +75,9 @@ test('samples across video pages and saves the exact preview after a filter chan
     expect(ids.every((id) => eligible.includes(id))).toBe(true);
     await videosPage.pressTag(source.name);
     await expect(
-        panel.getByText(`${count} of ${count} previewed videos match the current view.`)
+        panel.getByText(`${youtubeVisVideosDataset.totalSamples} available`)
     ).toBeVisible();
+    await expect(panel.getByRole('status')).toHaveText('Preview ready');
     const snapshot = await save(panel, collection, count);
     savedTags.push(collection + '/tags/' + snapshot.tag_id);
     expect((await members(page, collection, snapshot.tag_id)).sort()).toEqual(ids.sort());
@@ -114,7 +115,7 @@ test('extends a filtered selection into a separate video tag', async ({
     expect(kept).toHaveLength(1);
     await page.getByTestId('side-panel-tabs-sampling').click();
     const panel = page.getByRole('region', { name: 'Sampling wizard' });
-    await expect(panel.getByText('2 videos in the current view.')).toBeVisible();
+    await expect(panel.getByText('2 available')).toBeVisible();
     await panel.getByLabel('Extend an existing selection').check();
     await panel.getByRole('button', { name: 'Selection to extend' }).click();
     await page.getByRole('option', { name: source.name }).click();

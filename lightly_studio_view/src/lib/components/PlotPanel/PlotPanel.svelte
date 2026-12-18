@@ -62,7 +62,6 @@
     import { openDetails, type DetailsItemType } from '$lib/utils/openDetails';
     import { isAnnotationsRoute, isMcapSequencesRoute, isVideosRoute } from '$lib/routes';
     import { useMcapSequenceFilters } from '$lib/hooks/useMcapSequenceFilters/useMcapSequenceFilters';
-    import { buildSequencePlotFilter } from './buildSequencePlotFilter/buildSequencePlotFilter';
     import { usePlotColorByType } from './PlotColorByPopover/usePlotColorByType/usePlotColorByType';
     import { useTags } from '$lib/hooks/useTags/useTags';
     import { usePlotColorBy } from './usePlotColorBy/usePlotColorBy';
@@ -132,7 +131,9 @@
             return $selectedAnnotationsFilter ?? { filter_type: 'annotations' as const };
         }
         if (isSequences) {
-            return buildSequencePlotFilter($sequenceFilter);
+            return (
+                getPlotRequestFilter($sequenceFilter) ?? { filter_type: 'mcap_sequence' as const }
+            );
         }
         return getPlotRequestFilter(isVideos ? $videoFilter : $imageFilter);
     });

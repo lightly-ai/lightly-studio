@@ -128,7 +128,7 @@ async function previewTwo() {
     const panel = render(StudioSamplingWizard, props);
     await fireEvent.input(screen.getByRole('spinbutton'), { target: { value: '2' } });
     await fireEvent.click(preview());
-    await screen.findByText('2 images selected in the grid.');
+    await screen.findByText('Preview ready');
     return panel;
 }
 const saveButton = () => screen.getByRole('button', { name: 'Save tag' });

@@ -132,6 +132,7 @@ OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/healthz"),
         ("GET", "/images/sample/{sample_id}"),
         ("GET", "/videos/media/{sample_id}"),
+        ("GET", "/videos/media/{sample_id}/preview"),
         ("GET", "/{path:path}"),
     )
 )
