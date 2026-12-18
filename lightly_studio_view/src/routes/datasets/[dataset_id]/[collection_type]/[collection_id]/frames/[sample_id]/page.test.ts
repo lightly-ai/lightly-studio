@@ -25,8 +25,8 @@ vi.mock('$lib/hooks/useFrame/useFrame', () => ({
         refetch: vi.fn(),
         videoFrame: {
             data: {
-                sample_id: 'frame-1',
-                sample: { sample_id: 'frame-1' },
+                sample_id: 'loaded-frame-1',
+                sample: { sample_id: 'loaded-frame-1' },
                 video: { width: 1, height: 1 }
             }
         }
