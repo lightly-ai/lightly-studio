@@ -240,6 +240,14 @@ class IngestionTransport(Protocol):
             ValueError: If the collection has no MCAP component definition.
         """
 
+    def set_reference_frame_ids(self, recording_id: UUID, frame_ids: Sequence[str]) -> None:
+        """Set the frames the scene of an MCAP recording can be shown in, in menu order.
+
+        Raises:
+            ValueError: Locally, if the recording does not exist.
+            httpx.HTTPStatusError: Over HTTP, if the recording does not exist.
+        """
+
     def add_mcaps_from_path(  # noqa: PLR0913
         self,
         collection_id: UUID,

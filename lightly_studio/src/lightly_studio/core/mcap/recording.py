@@ -9,9 +9,7 @@ from lightly_studio.core.mcap import recording_rows
 from lightly_studio.core.mcap.create_sensor_calibration import CreateSensorCalibration
 from lightly_studio.core.mcap.type_definitions import StaticTransform
 from lightly_studio.models.recording import RecordingFormat, RecordingView
-from lightly_studio.resolvers import recording_resolver
 from lightly_studio.transport import active_transport
-from lightly_studio.transport.local import local_session
 
 
 class Recording:
@@ -131,12 +129,8 @@ class Recording:
 
         Args:
             frame_ids: The coordinate frame ids, in display order.
-
-        Raises:
-            NotImplementedError: If the Python client uses a remote transport.
         """
-        session = local_session.persistent_session(feature="Setting reference frames")
-        recording_resolver.set_reference_frame_ids(
-            session=session, recording_id=self.recording_id, frame_ids=frame_ids
+        active_transport.get_transport().ingestion.set_reference_frame_ids(
+            recording_id=self.recording_id, frame_ids=frame_ids
         )
         self._inner = self._inner.model_copy(update={"reference_frame_ids": list(frame_ids)})

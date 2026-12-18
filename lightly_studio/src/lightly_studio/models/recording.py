@@ -67,6 +67,13 @@ class RecordingView(BaseModel):
     reference_frame_ids: list[str]
 
 
+class ReferenceFramesSetRequest(BaseModel):
+    """Request body to set the reference frames of a recording."""
+
+    reference_frame_ids: list[str]
+    """The coordinate frame ids, in menu order. The first is the default."""
+
+
 class RecordingDetails(BaseModel):
     """API view of an MCAP sequence: where its bytes are, and what format they are in."""
 

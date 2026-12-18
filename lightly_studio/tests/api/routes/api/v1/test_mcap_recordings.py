@@ -298,6 +298,65 @@ def test_v1_read_recording__not_found(test_client: TestClient) -> None:
     assert response.json() == {"error": f"Recording with ID {recording_id} not found."}
 
 
+def test_v1_set_reference_frames(test_client: TestClient, db_session: Session) -> None:
+    recording_id = _create_recording_id(session=db_session)
+
+    response = test_client.post(
+        f"/api/v1/recordings/{recording_id}:setReferenceFrames",
+        json={"reference_frame_ids": ["map", "base_link"]},
+    )
+
+    assert response.status_code == HTTP_STATUS_NO_CONTENT
+    recording = recording_resolver.get_by_id(session=db_session, recording_id=recording_id)
+    assert recording is not None
+    assert recording.reference_frame_ids == ["map", "base_link"]
+
+
+def test_v1_set_reference_frames__not_found(test_client: TestClient) -> None:
+    recording_id = uuid4()
+
+    response = test_client.post(
+        f"/api/v1/recordings/{recording_id}:setReferenceFrames",
+        json={"reference_frame_ids": ["map"]},
+    )
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert response.json() == {"error": f"Recording with ID {recording_id} not found."}
+
+
+@pytest.mark.parametrize(
+    ("frame_ids", "error"),
+    [
+        (["map", "map"], "Reference frame 'map' is listed more than once."),
+        ([""], "A reference frame id is empty."),
+    ],
+)
+def test_v1_set_reference_frames__invalid_frame_ids(
+    test_client: TestClient, db_session: Session, frame_ids: list[str], error: str
+) -> None:
+    recording_id = _create_recording_id(session=db_session)
+
+    response = test_client.post(
+        f"/api/v1/recordings/{recording_id}:setReferenceFrames",
+        json={"reference_frame_ids": frame_ids},
+    )
+
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.json() == {"error": error}
+
+
+def test_v1_set_reference_frames__forbidden(test_client: TestClient) -> None:
+    app.dependency_overrides[authorization.get_policy] = helpers.get_deny_all_policy
+
+    response = test_client.post(
+        f"/api/v1/recordings/{uuid4()}:setReferenceFrames",
+        json={"reference_frame_ids": ["map"]},
+    )
+
+    assert response.status_code == HTTP_STATUS_FORBIDDEN
+    assert response.json() == {"error": "The action 'collection.update' is not allowed."}
+
+
 @pytest.mark.parametrize(
     ("path", "body"),
     [

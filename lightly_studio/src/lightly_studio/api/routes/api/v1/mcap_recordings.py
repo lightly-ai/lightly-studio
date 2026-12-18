@@ -10,6 +10,7 @@ from lightly_studio.api.dependencies import authorization
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED, HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import datasets
+from lightly_studio.core.mcap import reference_frames
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.dynamic_transform import (
@@ -17,7 +18,7 @@ from lightly_studio.models.dynamic_transform import (
     DynamicTransformAddResponse,
 )
 from lightly_studio.models.mcap_group_sequence import McapSequenceRecordingView
-from lightly_studio.models.recording import RecordingView
+from lightly_studio.models.recording import RecordingView, ReferenceFramesSetRequest
 from lightly_studio.models.sensor_calibration import (
     SensorCalibrationAddRequest,
     SensorCalibrationAddResponse,
@@ -167,3 +168,23 @@ def v1_read_recording(session: SessionDep, recording_id: UUID) -> RecordingView:
     if recording is None:
         raise NotFoundError(f"Recording with ID {recording_id} not found.")
     return RecordingView.model_validate(obj=recording)
+
+
+@mcap_recordings_router.post(
+    "/recordings/{recording_id}:setReferenceFrames",
+    status_code=HTTP_STATUS_NO_CONTENT,
+    dependencies=[Depends(authorization.require(action=Action.COLLECTION_UPDATE))],
+)
+def v1_set_reference_frames(
+    session: SessionDep, recording_id: UUID, request: ReferenceFramesSetRequest
+) -> None:
+    """Set the frames the scene of an MCAP recording can be shown in, in menu order.
+
+    An unknown recording gives status 404. An empty or repeated frame id gives status 400.
+    """
+    if recording_resolver.get_by_id(session=session, recording_id=recording_id) is None:
+        raise NotFoundError(f"Recording with ID {recording_id} not found.")
+    reference_frames.check_reference_frame_ids(frame_ids=request.reference_frame_ids)
+    recording_resolver.set_reference_frame_ids(
+        session=session, recording_id=recording_id, frame_ids=request.reference_frame_ids
+    )
