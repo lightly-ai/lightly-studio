@@ -36,9 +36,10 @@ It promotes the `[Unreleased]` changelog section, bumps the package's `pyproject
 The pull request body carries the draft release notes and a checklist of what to check by hand -
 mostly that the notes read as user-facing release notes.
 
-- **Approve the CI run.** The pull request is opened by `github-actions[bot]`, so its checks do not
-  start on their own. Use **Approve and run workflows** on the "workflows awaiting approval"
-  banner.
+- **Check that CI started.** The pull request is opened by the release GitHub App, so its checks
+  start on their own. If the `RELEASE_APP_ID` and `RELEASE_APP_PRIVATE_KEY` secrets are missing,
+  it is opened by `github-actions[bot]` instead and the checks wait: use **Approve and run
+  workflows** on the "workflows awaiting approval" banner.
 - Edit `CHANGELOG.md` on the release branch, not the pull request description. The changelog is
   what gets published.
 
