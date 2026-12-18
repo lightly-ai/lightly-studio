@@ -25,6 +25,7 @@ from lightly_studio.models.ingestion_job import (
     AddMcapsFromPathBody,
     AddVideosBody,
     AddVideosFromPathBody,
+    EmbedAnnotationsBody,
     EmbedSamplesBody,
 )
 from lightly_studio.models.mcap_group_component_definition import (
@@ -203,6 +204,8 @@ class HttpIngestionTransport:
     def embed_videos(self, collection_id: UUID, sample_ids: Sequence[UUID]) -> None:
         """Compute embeddings for videos with the default video embedding model.
 
+        The videos of the collection without an embedding of the default model get one too.
+
         Raises:
             ValueError: If a sample is not in the collection.
             JobFailedError: If the job fails.
@@ -211,6 +214,19 @@ class HttpIngestionTransport:
             client=self._client,
             path=f"/collections/{collection_id}/samples:embedVideos",
             body=EmbedSamplesBody(sample_ids=sample_ids),
+        )
+
+    def embed_annotations(self, collection_id: UUID) -> None:
+        """Compute embeddings for the annotations of an annotation source that have no embedding.
+
+        Raises:
+            ValueError: If the collection is not an annotation source.
+            JobFailedError: If the job fails.
+        """
+        http_job.run_job(
+            client=self._client,
+            path=f"/collections/{collection_id}/samples:embedAnnotations",
+            body=EmbedAnnotationsBody(),
         )
 
     def add_group_samples(

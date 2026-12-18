@@ -37,6 +37,7 @@ from lightly_studio.resolvers import (
     sensor_calibration_resolver,
     sequence_resolver,
     static_transform_resolver,
+    video_resolver,
 )
 
 logger = logging.getLogger(__name__)
@@ -187,13 +188,29 @@ class LocalIngestionTransport:
         return video_path_to_id
 
     def embed_videos(self, collection_id: UUID, sample_ids: Sequence[UUID]) -> None:
-        """Compute embeddings for videos with the default video embedding model."""
-        if not sample_ids:
+        """Compute embeddings for videos with the default video embedding model.
+
+        The videos of the collection without an embedding of the default model get one too,
+        so a rerun completes an embedding that failed or did not run before.
+        """
+        session = self._get_session()
+        default_model_id = collection_embedding_model_resolver.get_default_by_collection_id(
+            session=session, collection_id=collection_id
+        )
+        unembedded_sample_ids = video_resolver.get_unembedded_sample_ids(
+            session=session, collection_id=collection_id, embedding_model_id=default_model_id
+        )
+        ids_to_embed = list(dict.fromkeys([*sample_ids, *unembedded_sample_ids]))
+        if not ids_to_embed:
             return
         embed_samples.embed_video_samples(
-            session=self._get_session(),
-            collection_id=collection_id,
-            sample_ids=list(dict.fromkeys(sample_ids)),
+            session=session, collection_id=collection_id, sample_ids=ids_to_embed
+        )
+
+    def embed_annotations(self, collection_id: UUID) -> None:
+        """Compute embeddings for the annotations of an annotation source without one."""
+        embed_samples.embed_annotation_collection(
+            session=self._get_session(), annotation_collection_id=collection_id
         )
 
     def add_group_samples(

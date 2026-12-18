@@ -42,6 +42,7 @@ describe('buildRequestBody', () => {
                         tag_ids: ['t1'],
                         sample_ids: ['s1'],
                         confusion_cell: cell,
+                        named_filters: { parity: ['even'] },
                         embedding_region: region,
                         dimensions: {
                             min_width: 100,
@@ -71,6 +72,7 @@ describe('buildRequestBody', () => {
                         },
                         embedding_region: region,
                         confusion_cell: cell,
+                        named_filters: { parity: ['even'] },
                         metadata_filters: [metadataFilter],
                         query_expr: queryExpr
                     }

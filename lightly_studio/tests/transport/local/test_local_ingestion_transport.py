@@ -213,6 +213,18 @@ class TestLocalIngestionTransport:
 
         embed_video_samples.assert_not_called()
 
+    def test_embed_annotations(self, mocker: MockerFixture) -> None:
+        embed_annotation_collection = mocker.patch.object(
+            embed_samples, "embed_annotation_collection"
+        )
+        collection_id = uuid4()
+
+        LocalIngestionTransport().embed_annotations(collection_id=collection_id)
+
+        embed_annotation_collection.assert_called_once_with(
+            session=db_manager.persistent_session(), annotation_collection_id=collection_id
+        )
+
     def test_add_group_samples(self, tmp_path: Path) -> None:
         Image.new("RGB", (4, 3)).save(tmp_path / "a.png")
         group_ds = GroupDataset.create(components=[("img", SampleType.IMAGE)])

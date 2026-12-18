@@ -72,6 +72,6 @@
     args={{ sampleType: 'video' }}
     play={async ({ canvas }) => {
         const input = canvas.getByRole('spinbutton', { name: 'Number of videos' });
-        await expect(input).toHaveAccessibleDescription('12 videos in the current view.');
+        await expect(input).toHaveAccessibleDescription('12 available');
     }}
 />

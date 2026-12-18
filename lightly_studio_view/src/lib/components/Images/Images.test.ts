@@ -3,7 +3,7 @@ import { tick } from 'svelte';
 import { readable, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IMAGE_TILE_FIELD_GRID } from '$lib/components/TileFieldsMenu';
-import { useTileFields } from '$lib/hooks';
+import { useImageFilters, useTileFields } from '$lib/hooks';
 import { TILE_FIELD_FILENAME } from '$lib/utils';
 import { getImagePreviewOrder, ImagePreviewOrder } from '$lib/contexts/ImagePreviewOrder';
 import Images from './Images.svelte';
@@ -106,6 +106,21 @@ describe('Images', () => {
         await tick();
         expect(key.textContent).toBe(original);
         expect(scroll).toHaveTextContent('120');
+    });
+
+    it('resets the grid scroll key when a named filter changes', async () => {
+        renderImages();
+        const key = screen.getByTestId('mock-grid-scroll-reset-key');
+        const original = key.textContent;
+        const { updateNamedFilter } = useImageFilters();
+
+        updateNamedFilter('parity', ['even']);
+        await tick();
+        expect(key.textContent).not.toBe(original);
+
+        updateNamedFilter('parity', []);
+        await tick();
+        expect(key.textContent).toBe(original);
     });
 
     it('passes the classifications to each tile until the user picks fields', () => {

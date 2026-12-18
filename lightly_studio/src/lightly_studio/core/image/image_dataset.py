@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from uuid import UUID
 
@@ -37,12 +37,10 @@ from lightly_studio.core.image.transport_image_dataset_evaluate import Transport
 from lightly_studio.core.transport_dataset_export import TransportImageDatasetExport
 from lightly_studio.database import db_manager
 from lightly_studio.dataset import fsspec_lister
-from lightly_studio.embed import embed_samples
 from lightly_studio.export.image_dataset_export import ImageDatasetExport
 from lightly_studio.models.annotation.annotation_base import AnnotationType
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.validation_report import ValidationReport
-from lightly_studio.resolvers import collection_resolver
 from lightly_studio.transport import active_transport
 from lightly_studio.type_definitions import PathLike
 from lightly_studio.validation import run_validation
@@ -171,11 +169,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             images_root: Root path used to construct absolute image paths for matching.
             annotation_source: Name of the annotation source.
             embed_annotations: If True, generate embeddings for the annotation crops.
-
-        Raises:
-            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
-        _check_annotation_embedding(embed=embed_annotations)
         missing = add_annotations.add_annotations_from_labelformat(
             root_collection_id=self.collection_id,
             input_labels=input_labels,
@@ -211,7 +205,6 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
 
         Raises:
             ValueError: If both `annotation_task` and `annotation_type` are set.
-            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
         task = annotation_file_task.resolve_annotation_task(
             annotation_task=annotation_task, annotation_type=annotation_type
@@ -240,11 +233,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             embed_annotations: If True, generate embeddings for the annotation crops.
             annotation_task: What to read from the label files. `OBJECT_DETECTION` (default)
                 reads boxes. `INSTANCE_SEGMENTATION` reads polygons, one per line.
-
-        Raises:
-            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
-        _check_annotation_embedding(embed=embed_annotations)
         task = annotation_file_task.resolve_annotation_task(
             annotation_task=annotation_task, annotation_type=None
         )
@@ -355,14 +344,12 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
 
         Raises:
             ValueError: If limit is not None and not greater than 0.
-            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
-        _check_annotation_embedding(embed=embed_annotations)
         source = ingest_tracking.get_source(path=images_path)
         fsspec_lister.validate_limit(limit)
-        images_path = Path(images_path).absolute()
+        images_path = _normalize_input_path(path=images_path)
 
-        created_sample_ids = add_images.load_into_dataset_from_labelformat(
+        loaded = add_images.load_into_dataset_from_labelformat(
             ingestion=active_transport.get_transport().ingestion,
             root_collection_id=self.collection_id,
             input_labels=input_labels,
@@ -371,9 +358,10 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             limit=limit,
         )
 
-        _postprocess_created_images(
+        _postprocess_images(
             collection_id=self.collection_id,
-            sample_ids=created_sample_ids,
+            sample_ids=loaded.sample_ids,
+            created_sample_ids=loaded.created_sample_ids,
             tag=split,
             embed=embed,
         )
@@ -421,9 +409,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         Raises:
             ValueError: If tag_depth is negative, or if limit is not None and not greater
                 than 0.
-            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
-        _check_annotation_embedding(embed=embed_annotations)
         task = annotation_file_task.resolve_annotation_task(
             annotation_task=annotation_task, annotation_type=None
         )
@@ -452,7 +438,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             label_input = _create_yolo_input(data_yaml=data_yaml, split=split, task=task)
             images_path = label_input._images_dir()  # noqa: SLF001
 
-            created_sample_ids = add_images.load_into_dataset_from_labelformat(
+            loaded = add_images.load_into_dataset_from_labelformat(
                 ingestion=active_transport.get_transport().ingestion,
                 root_collection_id=self.collection_id,
                 input_labels=label_input,
@@ -462,9 +448,10 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             )
 
             # Tag samples with split name
-            _postprocess_created_images(
+            _postprocess_images(
                 collection_id=self.collection_id,
-                sample_ids=created_sample_ids,
+                sample_ids=loaded.sample_ids,
+                created_sample_ids=[],
                 tag=split,
                 embed=False,
             )
@@ -472,18 +459,19 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             active_transport.get_transport().ingestion.add_directory_tags(
                 collection_id=self.collection_id,
                 path=str(images_path),
-                sample_ids=created_sample_ids,
+                sample_ids=loaded.sample_ids,
                 tag_depth=tag_depth,
             )
 
-            all_created_sample_ids.extend(created_sample_ids)
+            all_created_sample_ids.extend(loaded.created_sample_ids)
             if remaining is not None:
-                remaining -= len(created_sample_ids)
+                remaining -= len(loaded.sample_ids)
 
         # Generate embeddings for all samples at once
-        _postprocess_created_images(
+        _postprocess_images(
             collection_id=self.collection_id,
-            sample_ids=all_created_sample_ids,
+            sample_ids=[],
+            created_sample_ids=all_created_sample_ids,
             tag=None,
             embed=embed,
         )
@@ -534,9 +522,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         Raises:
             ValueError: If tag_depth is negative, or if limit is not None and not greater
                 than 0, or if both `annotation_task` and `annotation_type` are set.
-            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
-        _check_annotation_embedding(embed=embed_annotations)
         task = annotation_file_task.resolve_annotation_task(
             annotation_task=annotation_task, annotation_type=annotation_type
         )
@@ -551,7 +537,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
 
         label_input = _create_coco_input(annotations_json=annotations_json, task=task)
 
-        created_sample_ids = add_images.load_into_dataset_from_labelformat(
+        loaded = add_images.load_into_dataset_from_labelformat(
             ingestion=active_transport.get_transport().ingestion,
             root_collection_id=self.collection_id,
             input_labels=label_input,
@@ -560,18 +546,26 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             limit=limit,
         )
 
-        _postprocess_created_images(
+        _postprocess_images(
             collection_id=self.collection_id,
-            sample_ids=created_sample_ids,
+            sample_ids=loaded.sample_ids,
+            created_sample_ids=[],
             tag=split,
-            embed=embed,
+            embed=False,
         )
         # Tag samples by their directory levels below the images directory.
         active_transport.get_transport().ingestion.add_directory_tags(
             collection_id=self.collection_id,
             path=str(images_path),
-            sample_ids=created_sample_ids,
+            sample_ids=loaded.sample_ids,
             tag_depth=tag_depth,
+        )
+        _postprocess_images(
+            collection_id=self.collection_id,
+            sample_ids=[],
+            created_sample_ids=loaded.created_sample_ids,
+            tag=None,
+            embed=embed,
         )
         _generate_embeddings_annotations(
             root_collection_id=self.collection_id,
@@ -632,7 +626,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             on_error=broken_image_collector,
         )
 
-        created_sample_ids = add_images.load_into_dataset_from_labelformat(
+        loaded = add_images.load_into_dataset_from_labelformat(
             ingestion=active_transport.get_transport().ingestion,
             root_collection_id=self.collection_id,
             input_labels=label_input,
@@ -642,9 +636,10 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             broken_image_collector=broken_image_collector,
         )
 
-        _postprocess_created_images(
+        _postprocess_images(
             collection_id=self.collection_id,
-            sample_ids=created_sample_ids,
+            sample_ids=loaded.sample_ids,
+            created_sample_ids=loaded.created_sample_ids,
             tag=split,
             embed=embed,
         )
@@ -679,9 +674,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
 
         Raises:
             ValueError: If limit is not None and not greater than 0.
-            NotImplementedError: If `embed_annotations` is True after `ls.connect()`.
         """
-        _check_annotation_embedding(embed=embed_annotations)
         source = ingest_tracking.get_source(path=input_folder)
         fsspec_lister.validate_limit(limit)
         input_folder = Path(input_folder).absolute()
@@ -692,7 +685,7 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         )
         images_path = input_folder / images_rel_path
 
-        created_sample_ids = add_images.load_into_dataset_from_labelformat(
+        loaded = add_images.load_into_dataset_from_labelformat(
             ingestion=active_transport.get_transport().ingestion,
             root_collection_id=self.collection_id,
             input_labels=label_input,
@@ -701,9 +694,10 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             limit=limit,
         )
 
-        _postprocess_created_images(
+        _postprocess_images(
             collection_id=self.collection_id,
-            sample_ids=created_sample_ids,
+            sample_ids=loaded.sample_ids,
+            created_sample_ids=loaded.created_sample_ids,
             tag=split,
             embed=embed,
         )
@@ -740,13 +734,13 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         """
         source = ingest_tracking.get_source(path=images_path)
         fsspec_lister.validate_limit(limit)
-        annotations_json = Path(annotations_json).absolute()
-        images_path = Path(images_path).absolute()
-
-        if not annotations_json.is_file() or annotations_json.suffix != ".json":
+        annotations_json = _normalize_input_path(path=annotations_json)
+        images_path = _normalize_input_path(path=images_path)
+        fs, fs_path = fsspec.core.url_to_fs(url=str(annotations_json))
+        if not str(annotations_json).endswith(".json") or not _is_file(fs=fs, path=fs_path):
             raise FileNotFoundError(f"COCO caption json file not found: '{annotations_json}'")
 
-        created_sample_ids = add_images.load_into_dataset_from_coco_captions(
+        loaded = add_images.load_into_dataset_from_coco_captions(
             ingestion=active_transport.get_transport().ingestion,
             root_collection_id=self.collection_id,
             annotations_json=annotations_json,
@@ -754,9 +748,10 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             limit=limit,
         )
 
-        _postprocess_created_images(
+        _postprocess_images(
             collection_id=self.collection_id,
-            sample_ids=created_sample_ids,
+            sample_ids=loaded.sample_ids,
+            created_sample_ids=loaded.created_sample_ids,
             tag=split,
             embed=embed,
         )
@@ -818,18 +813,20 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         )
 
 
-def _postprocess_created_images(
+def _postprocess_images(
     collection_id: UUID,
-    sample_ids: list[UUID],
+    sample_ids: Sequence[UUID],
+    created_sample_ids: Sequence[UUID],
     tag: str | None,
     embed: bool,
 ) -> None:
-    """Post-process newly created images by generating embeddings and tagging.
+    """Tag the ingested images and generate embeddings for the created images.
 
     Args:
         collection_id: The ID of the collection to associate with the embedding model.
-        sample_ids: List of sample IDs to process.
-        embed: If True, generate embeddings for the samples.
+        sample_ids: The sample IDs to tag.
+        created_sample_ids: The sample IDs to embed.
+        embed: If True, generate embeddings for the created samples.
         tag: Optional tag name to assign to the samples.
     """
     transport = active_transport.get_transport()
@@ -839,7 +836,7 @@ def _postprocess_created_images(
         )
 
     if embed:
-        transport.ingestion.embed_images(collection_id=collection_id, sample_ids=sample_ids)
+        transport.ingestion.embed_images(collection_id=collection_id, sample_ids=created_sample_ids)
 
 
 def _normalize_input_path(path: PathLike) -> PathLike:
@@ -848,15 +845,6 @@ def _normalize_input_path(path: PathLike) -> PathLike:
     if isinstance(fs, LocalFileSystem):
         return Path(path).absolute()
     return str(path)
-
-
-def _check_annotation_embedding(embed: bool) -> None:
-    # Check before the import, so that a remote import does not stop after the annotations.
-    if embed and active_transport.is_remote():
-        raise NotImplementedError(
-            "Annotation embeddings are not supported with a remote connection yet. "
-            "Pass embed_annotations=False."
-        )
 
 
 def _generate_embeddings_annotations(
@@ -877,19 +865,15 @@ def _generate_embeddings_annotations(
     """
     if not embed:
         return
-    session = db_manager.persistent_session()
+    transport = active_transport.get_transport()
     # Get annotation collection if it exists. Otherwise skip embedding generation.
     child_collection_name = annotation_collection_name or SampleType.ANNOTATION.value.lower()
-    annotation_collection_id = collection_resolver.get_by_name(
-        session=session,
-        name=child_collection_name,
-        parent_collection_id=root_collection_id,
+    annotation_collection = transport.collections.get_by_name(
+        name=child_collection_name, parent_collection_id=root_collection_id
     )
-    if annotation_collection_id is None:
+    if annotation_collection is None:
         return
-    embed_samples.embed_annotation_collection(
-        session=session, annotation_collection_id=annotation_collection_id
-    )
+    transport.ingestion.embed_annotations(collection_id=annotation_collection.collection_id)
 
 
 def _is_file(fs: fsspec.AbstractFileSystem, path: str) -> bool:

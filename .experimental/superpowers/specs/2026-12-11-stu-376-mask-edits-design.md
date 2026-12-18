@@ -165,7 +165,7 @@ them is a reason to rethink the change.
 3. **One failure path.** Anything the server does that the store didn't predict goes through
    section 6: no retried request, no re-create, no repair.
 
-**Invariants.** The design must keep these. The randomized store test checks them (Testing).
+**Invariants.** The design must keep these. The store tests check them (Testing).
 
 - **Liveness:** every wait settles: `whenIdle`, open strokes, and the promises of queued
   requests, also after a failure, a closed store or an unmount.
@@ -266,6 +266,8 @@ every annotation the stroke changed, as it was just before.
   updates it instead. Entries follow new IDs, placeholders included.
 - Any other annotation that is gone, for example one deleted in another tab, makes the undo's
   update fail (section 6). Today undo re-creates a trimmed annotation that is gone.
+- An undo or a redo that would change an annotation that a card of this tab deletes sends
+  nothing and fails, so the entry stays. The store knows the request would fail (section 5).
 - **Redo** of an erase that deleted the annotation deletes it again, as today.
 - Undo ignores locks, as today.
 
@@ -290,7 +292,8 @@ them:
 - A card delete is one request. A move is two: the copy's create, from the current mask, and the
   original's delete. If the copy fails, section 6 drops the delete, so the original stays.
 - The store marks each annotation a card deletes as deleted in `masks` at once, so neither the
-  screen nor the next stroke shows it, and no later request trims it.
+  screen nor the next stroke shows it, and no later request trims it. Until the delete is sent,
+  the mark follows the new ID that an undo queued before it gives the annotation.
 - The requests go out after those queued before them, so none of those finds the annotation gone.
 - The card keeps its undo entry and its toasts. A failed card request takes section 6's path, but
   only the card shows a toast.
@@ -394,11 +397,14 @@ Left out on purpose:
 - **The undo or redo of a move** queues its create, waits for it, then queues its delete, as the
   undo helpers do today. If the user leaves the sample in between, the closed store refuses the
   delete: both annotations stay, an overlap. A stroke on the annotation that the undo or redo
-  removes, made while it waits, is removed with it, as the undo asked.
+  removes, made while it waits, is removed with it, as the undo asked. If the delete fails, the
+  overlap also stays when an edit made meanwhile cleared redo: an edit made while a redo runs
+  clears redo, also the redo's own entry when it fails.
 - **A move right after returning to a sample** can copy a mask older than the last visit's saves,
   until the new store's first load. The window is one reload, shorter than opening the move menu.
 - **The undo entry of a card delete or move** appears when its requests succeed, as today. A
-  Ctrl+Z before that undoes the action before it.
+  Ctrl+Z before that undoes the action before it, or fails when that action changed the deleted
+  annotation.
 - **An annotation a card action creates** is new to the store until the reload: a move's copy,
   or the annotation that the undo of a card delete or move re-creates. A stroke in that time
   doesn't trim it, so they can overlap, as today.
@@ -480,10 +486,6 @@ Left out on purpose:
   its class.
 - Open strokes: a tool that unmounts while its stroke waits for its class ends the wait, and a
   hand-over that finishes after that sends nothing.
-- A randomized test runs sequences of strokes, undos, card requests, reloads, failures and
-  `destroy`, and checks the Invariants (section 1): every promise settles and the store becomes
-  idle; with no failure the server ends with the current masks; no pixel disappears that no stroke or delete
-  removed.
 
 **Tools:** brush, eraser and SLIC hand only the stroke; an unmount mid-stroke sends nothing.
 

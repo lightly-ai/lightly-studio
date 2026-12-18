@@ -93,6 +93,14 @@ describe('PointCloudAnnotationDetails', () => {
         expect(screen.getByText('Track number:')).toBeInTheDocument();
         expect(screen.getByText('0')).toBeInTheDocument();
     });
+
+    it('shows the point count with thousands separators', () => {
+        const pointCount = 12345;
+        render(PointCloudAnnotationDetails, { props: { ...defaultProps, pointCount } });
+
+        expect(screen.getByText('Point count:')).toBeInTheDocument();
+        expect(screen.getByText(pointCount.toLocaleString())).toBeInTheDocument();
+    });
 });
 
 describe('PointCloudAnnotationDetails - editable mode', () => {

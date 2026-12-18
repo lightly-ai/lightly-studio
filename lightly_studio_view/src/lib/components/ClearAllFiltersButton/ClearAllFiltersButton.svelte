@@ -10,12 +10,27 @@
         isImages: boolean;
         isVideos: boolean;
         isVideoFrames: boolean;
+        isMcapSequences?: boolean;
     }
 
-    let { collectionId, isCaptions = false, isImages, isVideos, isVideoFrames }: Props = $props();
+    let {
+        collectionId,
+        isCaptions = false,
+        isImages,
+        isVideos,
+        isVideoFrames,
+        isMcapSequences = false
+    }: Props = $props();
 
     const { hasActiveFilters, clearAllFilters } = $derived(
-        useClearAllFilters({ collectionId, isCaptions, isImages, isVideos, isVideoFrames })
+        useClearAllFilters({
+            collectionId,
+            isCaptions,
+            isImages,
+            isVideos,
+            isVideoFrames,
+            isMcapSequences
+        })
     );
 </script>
 

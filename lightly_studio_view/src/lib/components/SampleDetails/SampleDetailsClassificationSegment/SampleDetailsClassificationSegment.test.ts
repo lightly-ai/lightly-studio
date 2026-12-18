@@ -2,10 +2,12 @@ import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'svelte-sonner';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SampleDetailsClassificationSegment from './SampleDetailsClassificationSegment.svelte';
 import { AnnotationClassNotAvailableError } from '$lib/hooks/useCreateLabel/useCreateLabel';
 import SampleDetailsSidePanelAnnotation from '$lib/components/SampleDetails/SampleDetailsSidePanel/SampleDetailsSidePanelAnnotation/SampleDetailsSidePanelAnnotation.svelte';
+import { TEST_EDIT_LOCK_HOLDER } from '$lib/hooks/useEditLock/testEditLockHolder';
 
 vi.mock('$lib/hooks/useSaveAnnotationClassColor/useSaveAnnotationClassColor.svelte', () => ({
     useSaveAnnotationClassColor: () => ({ saveClassColor: vi.fn().mockResolvedValue(undefined) })
@@ -666,6 +668,19 @@ describe('SampleDetailsClassificationSegment', () => {
             expect(screen.getByTestId('empty-state-message')).toHaveTextContent(
                 'No classifications.'
             );
+        });
+
+        it('shows plain "No classifications." while the edit lock is not open', () => {
+            useEditLock().setEditLock('locked', TEST_EDIT_LOCK_HOLDER);
+            render(SampleDetailsClassificationSegment, { props: defaultProps });
+
+            expect(screen.getByTestId('empty-state-message')).toHaveTextContent(
+                /^No classifications\.$/
+            );
+        });
+
+        afterEach(() => {
+            useEditLock().setEditLock('open', TEST_EDIT_LOCK_HOLDER);
         });
     });
 });
