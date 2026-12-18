@@ -10,6 +10,7 @@ import fsspec
 from fastapi.responses import StreamingResponse
 from starlette.types import Receive, Scope, Send
 
+from lightly_studio.api.routes.api.status import HTTP_STATUS_OK, HTTP_STATUS_PARTIAL_CONTENT
 from lightly_studio.dataset import bucket_stream, remote_storage
 
 logger = logging.getLogger(__name__)
@@ -18,10 +19,10 @@ _SINGLE_RANGE_PATTERN = re.compile(r"bytes=(\d*)-(\d*)", flags=re.ASCII)
 
 
 class _BucketStreamResponse(StreamingResponse):
-    """Sends a download, and closes it also if the body is never sent.
+    """Sends a download, and closes it also if the client leaves.
 
-    The body generator closes the download only if it starts. Starlette does not start it if
-    the client leaves before it receives the headers.
+    Starlette does not close the body generator when a send fails, and does not start it if the
+    client leaves before it receives the headers.
     """
 
     def __init__(
@@ -31,11 +32,9 @@ class _BucketStreamResponse(StreamingResponse):
         media_type: str,
         headers: dict[str, str],
     ) -> None:
+        self._body = bucket_stream.read_stream(stream=stream)
         super().__init__(
-            bucket_stream.read_stream(stream=stream),
-            status_code=status_code,
-            media_type=media_type,
-            headers=headers,
+            self._body, status_code=status_code, media_type=media_type, headers=headers
         )
         self._stream = stream
 
@@ -43,6 +42,9 @@ class _BucketStreamResponse(StreamingResponse):
         try:
             await super().__call__(scope=scope, receive=receive, send=send)
         finally:
+            # Closes the current download, which can be a resumed one.
+            await self._body.aclose()
+            # Closes the first download if the body never started.
             bucket_stream.close_stream(stream=self._stream)
 
 
@@ -88,7 +90,7 @@ async def create_response(
         headers["Content-Range"] = f"bytes {stream.start}-{stream.end}/{stream.file_size}"
     return _BucketStreamResponse(
         stream=stream,
-        status_code=200 if is_full_file else 206,
+        status_code=HTTP_STATUS_OK if is_full_file else HTTP_STATUS_PARTIAL_CONTENT,
         media_type=media_type,
         headers=headers,
     )
@@ -109,6 +111,8 @@ def _limit_open_range(range_header: str, max_bytes: int) -> str | None:
 
 
 async def _open_stream(file_path: str, byte_range: str) -> bucket_stream.BucketStream | None:
+    if not remote_storage.is_remote(path=file_path):
+        return None
     # Without this, a few paused videos block all other reads from S3.
     remote_storage.configure_stream_connections(path=file_path)
     try:

@@ -6,7 +6,7 @@ import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
+from urllib import parse
 
 
 class FakeGcsServer(ThreadingHTTPServer):
@@ -26,10 +26,17 @@ class FakeGcsServer(ThreadingHTTPServer):
         """Set it to close the connection of the download that waits."""
         self.client_left = threading.Event()
         """Set when a client closes the connection before the end of a download."""
+        self._drop_lock = threading.Lock()
 
     @property
     def endpoint_url(self) -> str:
         return f"http://localhost:{self.server_port}"
+
+    def take_dropped_after(self) -> int | None:
+        """Return `dropped_after` and reset it, so that only one download drops."""
+        with self._drop_lock:
+            dropped_after, self.dropped_after = self.dropped_after, None
+        return dropped_after
 
 
 class _DownloadHandler(BaseHTTPRequestHandler):
@@ -41,7 +48,7 @@ class _DownloadHandler(BaseHTTPRequestHandler):
             self._send(status=404, headers={}, body=b"")
             return
         self.server.byte_ranges.append(self.headers["Range"])
-        generations = parse_qs(urlsplit(self.path).query).get("generation", [])
+        generations = parse.parse_qs(parse.urlsplit(self.path).query).get("generation", [])
         is_other_generation = generations not in ([], [self.server.generation])
         if self.server.is_generation_checked and is_other_generation:
             self._send(status=404, headers={}, body=b"")
@@ -59,22 +66,28 @@ class _DownloadHandler(BaseHTTPRequestHandler):
             "Content-Range": f"bytes {start}-{end}/{file_size}",
             "X-Goog-Generation": self.server.generation,
         }
-        self._send(status=206, headers=headers, body=self.server.content[start : end + 1])
+        self._send(
+            status=206,
+            headers=headers,
+            body=self.server.content[start : end + 1],
+            dropped_after=self.server.take_dropped_after(),
+        )
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         """Keep the test output free of request logs."""
 
-    def _send(self, status: int, headers: dict[str, str], body: bytes) -> None:
+    def _send(
+        self, status: int, headers: dict[str, str], body: bytes, dropped_after: int | None = None
+    ) -> None:
         self.send_response(status)
         for name, value in headers.items():
             self.send_header(name, value)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         try:
-            self.wfile.write(body[: self.server.dropped_after])
-            if self.server.dropped_after is not None:
+            self.wfile.write(body[:dropped_after])
+            if dropped_after is not None:
                 assert self.server.drop_connection.wait(timeout=10)
         except ConnectionError:
             self.server.client_left.set()
-        self.server.dropped_after = None
         self.close_connection = True

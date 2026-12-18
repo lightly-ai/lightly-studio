@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import fsspec
 import pytest
 from pytest_mock import MockerFixture
@@ -52,17 +54,28 @@ def test_configure_connections(
 
 
 @pytest.mark.parametrize(
-    ("initial_config", "expected_pool_size"),
+    ("initial_config", "expected_config"),
     [
-        ({}, 100),
+        ({}, {"s3": {"config_kwargs": {"max_pool_connections": 100}}}),
         # An existing larger pool must not be shrunk.
-        ({"s3": {"config_kwargs": {"max_pool_connections": 200}}}, 200),
+        (
+            {"s3": {"config_kwargs": {"max_pool_connections": 200}}},
+            {"s3": {"config_kwargs": {"max_pool_connections": 200}}},
+        ),
+        # fsspec applies the "s3a" config_kwargs instead of the "s3" ones.
+        (
+            {"s3": {"anon": True}, "s3a": {"config_kwargs": {"connect_timeout": 5}}},
+            {
+                "s3": {"anon": True},
+                "s3a": {"config_kwargs": {"connect_timeout": 5, "max_pool_connections": 100}},
+            },
+        ),
     ],
 )
 @pytest.mark.parametrize("path", ["s3://bucket/video.mp4", "s3a://bucket/video.mp4"])
 def test_configure_stream_connections(
-    initial_config: dict[str, dict[str, dict[str, int]]],
-    expected_pool_size: int,
+    initial_config: dict[str, dict[str, Any]],
+    expected_config: dict[str, dict[str, Any]],
     path: str,
     mocker: MockerFixture,
 ) -> None:
@@ -70,7 +83,7 @@ def test_configure_stream_connections(
 
     remote_storage.configure_stream_connections(path=path)
 
-    assert fsspec.config.conf["s3"]["config_kwargs"]["max_pool_connections"] == expected_pool_size
+    assert fsspec.config.conf == expected_config
 
 
 def test_configure_stream_connections__not_s3(mocker: MockerFixture) -> None:

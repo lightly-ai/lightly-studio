@@ -68,11 +68,17 @@ async def open_stream(
         OSError: If the file cannot be read or has no bytes in the range.
     """
     open_response = _open_s3_stream if _is_s3(fs=fs) else _open_gcs_stream
-    try:
-        stream = await _run_in_fs_loop(
-            fs=fs,
-            coroutine=open_response(fs=fs, fs_path=fs_path, byte_range=byte_range, version=version),
+    opened = asyncio.wrap_future(
+        asyncio.run_coroutine_threadsafe(
+            open_response(fs=fs, fs_path=fs_path, byte_range=byte_range, version=version), fs.loop
         )
+    )
+    try:
+        # The shield keeps the result if the caller is cancelled, so that it can be closed.
+        stream = await asyncio.shield(opened)
+    except asyncio.CancelledError:
+        opened.add_done_callback(_close_opened_stream)
+        raise
     except OSError:
         raise
     # s3fs and gcsfs have many error types with no common base class.
@@ -127,6 +133,11 @@ async def read_stream(stream: BucketStream) -> AsyncGenerator[bytes, None]:
 def close_stream(stream: BucketStream) -> None:
     """Stop a download. It is safe to close a download more than once."""
     stream.fs.loop.call_soon_threadsafe(stream.close)
+
+
+def _close_opened_stream(opened: asyncio.Future[BucketStream]) -> None:
+    if not opened.cancelled() and opened.exception() is None:
+        close_stream(stream=opened.result())
 
 
 async def _read_chunk(stream: BucketStream) -> bytes:

@@ -206,12 +206,18 @@ def http_range_server() -> Generator[ThreadingHTTPServer, None, None]:
 
 
 def test_serve_video_by_sample_id__local_range(
-    media_test_client: TestClient, db_session: Session, local_video_path: Path
+    media_test_client: TestClient,
+    db_session: Session,
+    local_video_path: Path,
+    mocker: MockerFixture,
 ) -> None:
     sample_id = _create_video(session=db_session, path=str(local_video_path))
+    spy_url_to_fs = mocker.spy(fsspec.core, "url_to_fs")
 
     response = media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=10-19"})
 
+    # Only the local file path resolves the file, not the bucket path.
+    spy_url_to_fs.assert_called_once()
     assert response.status_code == 206
     assert response.headers["content-range"] == "bytes 10-19/32"
     assert response.headers["content-type"] == "video/mp4"
@@ -355,7 +361,8 @@ def test_serve_video_by_sample_id__s3_object_replaced_after_listing(
 
 
 @pytest.mark.parametrize(
-    ("range_header", "bucket_range", "content_range", "content"),
+    # The Range header, the range of the bucket request, the Content-Range header, the content.
+    "case",
     [
         ("bytes=4-", "bytes=4-11", "bytes 4-11/32", VIDEO_BYTES[4:12]),
         ("bytes=28-", "bytes=28-35", "bytes 28-31/32", VIDEO_BYTES[28:]),
@@ -363,16 +370,14 @@ def test_serve_video_by_sample_id__s3_object_replaced_after_listing(
         ("bytes=-5", "bytes=-5", "bytes 27-31/32", VIDEO_BYTES[27:]),
     ],
 )
-def test_serve_video_by_sample_id__bucket_range(  # noqa: PLR0913
+def test_serve_video_by_sample_id__bucket_range(
     media_test_client: TestClient,
     db_session: Session,
     gcs_server: FakeGcsServer,
     mocker: MockerFixture,
-    range_header: str,
-    bucket_range: str,
-    content_range: str,
-    content: bytes,
+    case: tuple[str, str, str, bytes],
 ) -> None:
+    range_header, bucket_range, content_range, content = case
     mocker.patch.object(video_media, "MAX_OPEN_RANGE_BYTES", 8)
     sample_id = _create_video(session=db_session, path="gs://bucket/video.mp4")
 
@@ -488,32 +493,52 @@ def test_serve_video_by_sample_id__paused_s3_videos(
     assert asyncio.run(start_and_pause_videos()) == 11
 
 
-def test_serve_video_by_sample_id__client_leaves_before_body(
+@pytest.mark.parametrize(
+    "case",
+    [
+        # The client leaves before the body.
+        (None, 0, 1),
+        # The client leaves after the download resumed: the first message is the headers.
+        (10, 2, 2),
+    ],
+)
+def test_serve_video_by_sample_id__client_leaves(
     media_test_client: TestClient,  # noqa: ARG001
     db_session: Session,
     gcs_server: FakeGcsServer,
+    case: tuple[int | None, int, int],
 ) -> None:
+    dropped_after, sent_messages, bucket_requests = case
     # Larger than the socket buffers, so the download is not complete when the client leaves.
     gcs_server.content = bytes(32 * 1024 * 1024)
+    gcs_server.dropped_after = dropped_after
     sample_id = _create_video(session=db_session, path="gs://bucket/video.mp4")
+    messages: list[Message] = []
 
     async def receive() -> Message:
         return {"type": "http.disconnect"}
 
-    async def send(_message: Message) -> None:
-        raise OSError("The client left.")
+    async def send(message: Message) -> None:
+        if len(messages) == sent_messages:
+            raise OSError("The client left.")
+        messages.append(message)
+        # The first download ends after the client got its first bytes.
+        if message["type"] == "http.response.body":
+            gcs_server.drop_connection.set()
 
-    async def serve_without_body() -> None:
+    async def serve_until_client_leaves() -> None:
         response = await video_media.serve_video_by_sample_id(
             sample_id=sample_id, range_header=None
         )
         scope: Scope = {"type": "http", "asgi": {"spec_version": "2.4"}}
         with pytest.raises(ClientDisconnect):
             await response(scope=scope, receive=receive, send=send)
+        # Wait here: at the end of `asyncio.run`, Python closes all open generators.
+        assert await asyncio.to_thread(gcs_server.client_left.wait, 10)
 
-    asyncio.run(serve_without_body())
+    asyncio.run(serve_until_client_leaves())
 
-    assert gcs_server.client_left.wait(timeout=10)
+    assert len(gcs_server.byte_ranges) == bucket_requests
 
 
 def test_serve_video_by_sample_id__http_range(

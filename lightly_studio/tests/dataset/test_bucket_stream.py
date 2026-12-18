@@ -75,6 +75,41 @@ def test_open_stream__range_after_end(
     assert gcs_server.byte_ranges == ["bytes=32-40"]
 
 
+def test_open_stream__cancelled(mocker: MockerFixture) -> None:
+    fs = fsspec.filesystem("gs", token="anon", skip_instance_cache=True)
+    open_can_end = threading.Event()
+    closed = threading.Event()
+
+    async def open_response(**_: object) -> bucket_stream.BucketStream:
+        await asyncio.to_thread(open_can_end.wait, 10)
+        return bucket_stream.BucketStream(
+            fs=fs,
+            fs_path=FS_PATH,
+            start=0,
+            end=31,
+            file_size=32,
+            version="1",
+            read=mocker.AsyncMock(),
+            close=closed.set,
+        )
+
+    mocker.patch.object(bucket_stream, "_open_gcs_stream", new=open_response)
+
+    async def cancel_open() -> None:
+        task = asyncio.create_task(
+            bucket_stream.open_stream(fs=fs, fs_path=FS_PATH, byte_range="bytes=0-")
+        )
+        await asyncio.sleep(0)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        open_can_end.set()
+        # The event loop must run until the result of the open arrives.
+        assert await asyncio.to_thread(closed.wait, 10)
+
+    asyncio.run(cancel_open())
+
+
 def test_open_s3_stream__no_content_range(mocker: MockerFixture) -> None:
     body = mocker.MagicMock()
     fs = mocker.MagicMock(req_kw={})
