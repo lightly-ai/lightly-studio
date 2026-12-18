@@ -659,7 +659,7 @@ describe('SampleDetailsPanel mask edit store', () => {
         );
     });
 
-    it('drops the stroke undo entries of each store that it destroys', async () => {
+    it('drops the undo entries bound to each store that it destroys', async () => {
         const { addReversibleAction, reversibleActions } = useReversibleActions();
         const addEntry = (groupId: string) =>
             addReversibleAction({
@@ -671,13 +671,15 @@ describe('SampleDetailsPanel mask edit store', () => {
             });
         const undoGroups = () => get(reversibleActions).map((action) => action.groupId);
         const { rerender, unmount } = render(SampleDetailsPanel, { props: defaultProps });
-        addEntry('mask-edit');
+        const addStoreEntries = () =>
+            ['mask-edit', 'annotation-delete', 'annotation-move'].forEach(addEntry);
+        addStoreEntries();
         addEntry('annotation-edit');
 
         await rerender(nextSampleProps(createAnnotationsCache()));
         expect(undoGroups()).toEqual(['annotation-edit']);
 
-        addEntry('mask-edit');
+        addStoreEntries();
         unmount();
         expect(undoGroups()).toEqual(['annotation-edit']);
     });
