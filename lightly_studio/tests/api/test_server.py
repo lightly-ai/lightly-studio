@@ -112,6 +112,43 @@ def test_server_static_webapp(mocker: MockerFixture, tmp_path: Path) -> None:
     assert static_file.status_code == HTTP_STATUS_NOT_FOUND
 
 
+def test_server_static_webapp__absolute_path(mocker: MockerFixture, tmp_path: Path) -> None:
+    webapp_dir = tmp_path / "webapp"
+    webapp_dir.mkdir()
+    secret_file = tmp_path / "secret.txt"
+    secret_file.write_text("secret content")
+    mocker.patch.object(webapp, "webapp_dir", webapp_dir)
+    client = TestClient(app)
+
+    # The double slash makes the route path absolute.
+    response = client.get(f"http://testserver/{secret_file}")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert "secret content" not in response.text
+
+
+def test_server_static_webapp__parent_path(mocker: MockerFixture, tmp_path: Path) -> None:
+    webapp_dir = tmp_path / "webapp"
+    webapp_dir.mkdir()
+    (tmp_path / "secret.txt").write_text("secret content")
+    mocker.patch.object(webapp, "webapp_dir", webapp_dir)
+    client = TestClient(app)
+
+    # The client removes a plain ".." segment, the encoded one reaches the server.
+    response = client.get("/%2e%2e/secret.txt")
+
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert "secret content" not in response.text
+
+
+def test_server_static_webapp__no_index_file(mocker: MockerFixture, tmp_path: Path) -> None:
+    mocker.patch.object(webapp, "index_file", tmp_path / "index.html")
+    client = TestClient(app)
+
+    with pytest.raises(RuntimeError, match="Did you forget to build the webapp"):
+        client.get("/")
+
+
 def test_app_has_brotli_middleware() -> None:
     middleware_classes = [middleware.cls for middleware in app.user_middleware]
 
