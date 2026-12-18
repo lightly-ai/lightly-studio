@@ -16,7 +16,10 @@ describe('createBrushDrawer', () => {
         };
 
         const ensureSourceMaskContext = vi.fn(() => context as unknown as CanvasRenderingContext2D);
-        const brushDrawer = createBrushDrawer({ ensureSourceMaskContext });
+        const brushDrawer = createBrushDrawer({
+            ensureSourceMaskContext,
+            ensureStrokeMaskContext: () => null
+        });
 
         brushDrawer.drawBrushDot({
             point: { x: 3.7, y: 5.2 },
@@ -42,7 +45,10 @@ describe('createBrushDrawer', () => {
         };
 
         const ensureSourceMaskContext = vi.fn(() => context as unknown as CanvasRenderingContext2D);
-        const brushDrawer = createBrushDrawer({ ensureSourceMaskContext });
+        const brushDrawer = createBrushDrawer({
+            ensureSourceMaskContext,
+            ensureStrokeMaskContext: () => null
+        });
 
         brushDrawer.drawBrushLine({
             from: { x: 0.5, y: 0.5 },
@@ -61,7 +67,10 @@ describe('createBrushDrawer', () => {
 
     it('does nothing when source context is unavailable', () => {
         const ensureSourceMaskContext = vi.fn(() => null);
-        const brushDrawer = createBrushDrawer({ ensureSourceMaskContext });
+        const brushDrawer = createBrushDrawer({
+            ensureSourceMaskContext,
+            ensureStrokeMaskContext: () => null
+        });
 
         brushDrawer.drawBrushDot({
             point: { x: 0, y: 0 },
