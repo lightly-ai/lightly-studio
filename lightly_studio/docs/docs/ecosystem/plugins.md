@@ -188,6 +188,8 @@ prompt. Each annotation gets the annotation class of its row.
 
 An operator plugin lets you run backend code from a dialog in the LightlyStudio GUI. You write a subclass of `BaseOperator` and put the action in its `execute` method. After you register an operator, the GUI lists it automatically. While you develop an operator, register it manually in your script (see below). To share it, package it with a `lightly_studio.plugins` entry point so LightlyStudio discovers it on install. See [Contributing Plugins](https://github.com/lightly-ai/lightly-studio-plugins#contributing-plugins). For operators that use the built-in parameter types, the GUI generates and renders the dialog automatically.
 
+When an operator changes annotations or captions, write through the functions in `lightly_studio.services`, not through the resolvers, so that its writes are handled in the same way as the writes of the GUI.
+
 ### Operator Plugin
 
 An operator plugin is defined by the following attributes of the [`BaseOperator`](../api/plugin.md#lightly_studio.plugins.base_operator.BaseOperator) schema:
@@ -282,8 +284,9 @@ from lightly_studio.plugins.base_operator import BaseOperator, OperatorResult
 from lightly_studio.plugins.operator_context import OperatorScope
 from lightly_studio.plugins.parameter import FloatParameter, StringParameter
 from lightly_studio.resolvers.image_filter import ImageFilter
-from lightly_studio.resolvers import annotation_label_resolver, annotation_resolver, image_resolver
+from lightly_studio.resolvers import annotation_label_resolver, image_resolver
 from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
+from lightly_studio.services import annotations_service
 
 
 def _preload_label_map(session, dataset_id, class_names):
@@ -387,11 +390,12 @@ class LightlyTrainAutoLabelingODOperator(BaseOperator):
                     )
                 )
 
-        annotation_resolver.create_many(
+        annotations_service.create_annotations(
             session=session,
             parent_collection_id=context.collection_id,
             annotations=annotations_buffer,
             collection_name=collection_name,
+            covered_sample_ids=[],
         )
         total_created = len(annotations_buffer)
 

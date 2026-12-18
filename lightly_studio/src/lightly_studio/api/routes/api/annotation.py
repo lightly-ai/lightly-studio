@@ -399,13 +399,7 @@ def delete_annotation(
     with annotation_listener.notify_on_success(
         listener=listener, session=session, annotation_ids=[annotation_id]
     ):
-        try:
-            annotations_service.delete_annotation(session=session, annotation_id=annotation_id)
-        except ValueError as e:
-            raise HTTPException(
-                status_code=HTTP_STATUS_NOT_FOUND,
-                detail="Annotation not found",
-            ) from e
+        annotations_service.delete_annotation(session=session, annotation_id=annotation_id)
     return {"status": "deleted"}
 
 

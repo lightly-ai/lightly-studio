@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Python SDK: Deleting captions fails and deletes none when one of the captions does not exist. Before, it deleted the captions up to the missing one.
-- The response to deleting a caption that does not exist now has the message in the key `error` instead of `detail`.
+- The response to deleting an annotation or a caption that does not exist now has the message in the key `error` instead of `detail`.
 
 ### Deprecated
 

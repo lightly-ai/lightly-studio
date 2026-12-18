@@ -159,7 +159,7 @@ def test_delete_annotation(
         f"/api/collections/{collection_id}/annotations/{annotation_id}"
     )
     assert delete_response.status_code == HTTP_STATUS_NOT_FOUND
-    assert delete_response.json() == {"detail": "Annotation not found"}
+    assert delete_response.json() == {"error": f"Annotation {annotation_id} not found."}
 
 
 def test_read_annotations_with_payload(

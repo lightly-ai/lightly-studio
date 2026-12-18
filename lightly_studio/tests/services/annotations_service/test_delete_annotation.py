@@ -7,6 +7,7 @@ from uuid import UUID
 import pytest
 from sqlmodel import Session
 
+from lightly_studio.errors import NotFoundError
 from lightly_studio.models.collection import CollectionCreate, SampleType
 from lightly_studio.models.evaluation_run import EvaluationRunCreate, EvaluationTaskType
 from lightly_studio.resolvers import (
@@ -55,11 +56,11 @@ def test_delete_annotation__success(
 def test_delete_annotation__raises_error_when_annotation_not_found(
     db_session: Session,
 ) -> None:
-    """Test that delete_annotation raises ValueError when annotation is not found."""
+    """Test that delete_annotation raises NotFoundError when annotation is not found."""
     non_existent_annotation_id = UUID("12345678-1234-5678-1234-567812345678")
 
-    # Call the service and expect ValueError
-    with pytest.raises(ValueError, match=f"Annotation {non_existent_annotation_id} not found"):
+    # Call the service and expect NotFoundError
+    with pytest.raises(NotFoundError, match=f"Annotation {non_existent_annotation_id} not found"):
         delete_annotation(session=db_session, annotation_id=non_existent_annotation_id)
 
 
@@ -163,7 +164,7 @@ def test_delete_annotation__records_the_captions_of_the_annotation(
 def test_delete_annotation__missing_annotation_records_nothing(
     db_session: Session, list_recorder: ListRecorder
 ) -> None:
-    with pytest.raises(ValueError, match="not found"):
+    with pytest.raises(NotFoundError, match="not found"):
         delete_annotation(
             session=db_session, annotation_id=UUID("00000000-0000-0000-0000-000000000001")
         )

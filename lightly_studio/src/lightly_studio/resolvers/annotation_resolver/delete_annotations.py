@@ -5,10 +5,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlmodel import Session, col, select
+from sqlmodel import Session
 
-from lightly_studio.database import db_array
-from lightly_studio.models.annotation.annotation_base import AnnotationBaseTable
 from lightly_studio.resolvers import annotation_resolver
 
 
@@ -23,13 +21,9 @@ def delete_annotations(
         annotation_label_ids: IDs of the annotation labels to delete the annotations of.
             If empty, no annotations are deleted.
     """
-    if not annotation_label_ids:
-        return
-    query = select(AnnotationBaseTable.sample_id).where(
-        db_array.in_array(
-            column=col(AnnotationBaseTable.annotation_label_id), values=annotation_label_ids
-        )
-    )
     annotation_resolver.delete_annotations_by_ids(
-        session=session, annotation_ids=session.exec(query).all()
+        session=session,
+        annotation_ids=annotation_resolver.get_ids_by_label_ids(
+            session=session, annotation_label_ids=annotation_label_ids
+        ),
     )

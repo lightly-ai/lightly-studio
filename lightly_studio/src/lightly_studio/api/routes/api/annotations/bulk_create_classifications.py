@@ -21,11 +21,12 @@ from lightly_studio.database import db_array
 from lightly_studio.database.db_manager import SessionDep
 from lightly_studio.models.collection import CollectionTable
 from lightly_studio.models.sample import SampleTable
-from lightly_studio.resolvers import annotation_resolver, grid_filter_sample_ids
+from lightly_studio.resolvers import grid_filter_sample_ids
 from lightly_studio.resolvers.annotation_resolver.bulk_create_classifications import (
     BulkCreateClassificationsResult,
 )
 from lightly_studio.resolvers.grid_filter import GridFilter
+from lightly_studio.services import annotations_service
 
 bulk_create_classifications_router = APIRouter()
 
@@ -63,7 +64,7 @@ def bulk_create_classifications(
     listener: AnnotationListenerDep,
 ) -> BulkCreateClassificationsResult:
     """Bulk-create classification annotations for selected samples."""
-    result = annotation_resolver.bulk_create_classifications(
+    result = annotations_service.bulk_create_classifications(
         session=session,
         parent_collection_id=collection.collection_id,
         parent_sample_ids_query=_build_sample_ids_query(
@@ -96,7 +97,7 @@ def bulk_create_classifications_by_filter(
     listener: AnnotationListenerDep,
 ) -> BulkCreateClassificationsResult:
     """Bulk-create classification annotations for filtered samples."""
-    result = annotation_resolver.bulk_create_classifications(
+    result = annotations_service.bulk_create_classifications(
         session=session,
         parent_collection_id=collection.collection_id,
         parent_sample_ids_query=grid_filter_sample_ids.build_sample_ids_query(
