@@ -467,8 +467,8 @@ export function useClassifiers(): UseClassifiersReturn {
             // Refresh classifiers list after loading (now synchronous)
             loadClassifiers();
         } catch (err) {
+            // The classifiers menu shows the error from the store.
             error.set(err as Error);
-            throw err;
         }
     };
 

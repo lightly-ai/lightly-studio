@@ -30,13 +30,19 @@ FILE_FORMAT_VERSION = "2.0.0"
 MAX_CLASSIFIER_FILE_BYTES = 50 * 1024 * 1024
 MAX_TRAINING_SAMPLES = 5_000
 MAX_EMBEDDING_DIMENSION = 4_096
+# Each tree stores one value per class in each node, so the class count multiplies the memory.
+MAX_CLASSES = 20
+MAX_NAME_LENGTH = 256
 
 # The first byte of each pickle of protocol 2 or higher.
 _PICKLE_PROTOCOL_MARKER = b"\x80"
 
+# With fail_fast, a file with many invalid values gives one error, not one error per value.
 _EmbeddingRow = Annotated[
-    list[FiniteFloat], Field(min_length=1, max_length=MAX_EMBEDDING_DIMENSION)
+    list[FiniteFloat],
+    Field(min_length=1, max_length=MAX_EMBEDDING_DIMENSION, fail_fast=True),
 ]
+_Name = Annotated[str, Field(max_length=MAX_NAME_LENGTH)]
 
 
 class ClassifierExport(BaseModel):
@@ -48,14 +54,16 @@ class ClassifierExport(BaseModel):
 
     file_format_version: str
     model_type: Literal["RandomForest"]
-    name: str
-    embedding_model_name: str
-    created_at: str
-    sklearn_version: str
+    name: _Name
+    embedding_model_name: _Name
+    created_at: _Name
+    sklearn_version: _Name
     """Information only. A load does not check it."""
-    class_names: list[str] = Field(min_length=1)
-    embeddings: list[_EmbeddingRow] = Field(min_length=1, max_length=MAX_TRAINING_SAMPLES)
-    labels: list[int]
+    class_names: list[_Name] = Field(min_length=1, max_length=MAX_CLASSES)
+    embeddings: list[_EmbeddingRow] = Field(
+        min_length=1, max_length=MAX_TRAINING_SAMPLES, fail_fast=True
+    )
+    labels: list[int] = Field(max_length=MAX_TRAINING_SAMPLES, fail_fast=True)
     """The index in class_names of each embedding."""
 
 
@@ -246,8 +254,14 @@ def load_random_forest_classifier(
     try:
         classifier_export = ClassifierExport.model_validate_json(file_bytes)
     except ValidationError as error:
-        raise InvalidClassifierFileError(f"The classifier file is not valid: {error}") from error
+        raise InvalidClassifierFileError(
+            f"The classifier file is not valid: {_first_error_text(error=error)}"
+        ) from error
     _check_consistency(classifier_export=classifier_export)
+    with np.errstate(over="ignore"):
+        embeddings = np.asarray(classifier_export.embeddings, dtype=np.float32)
+    if not np.isfinite(embeddings).all():
+        raise InvalidClassifierFileError("An embedding value is too large for float32.")
 
     classifier = RandomForest(
         name=classifier_export.name,
@@ -257,10 +271,10 @@ def load_random_forest_classifier(
     classifier.train(
         [
             AnnotatedEmbedding(
-                embedding=np.asarray(row, dtype=np.float32),
+                embedding=embedding,
                 annotation=classifier_export.class_names[label],
             )
-            for row, label in zip(classifier_export.embeddings, classifier_export.labels)
+            for embedding, label in zip(embeddings, classifier_export.labels)
         ]
     )
     return classifier
@@ -284,6 +298,16 @@ def _read_limited(classifier_path: Path | None, buffer: io.BytesIO | None) -> by
             f"The classifier file is larger than {MAX_CLASSIFIER_FILE_BYTES} bytes."
         )
     return file_bytes
+
+
+def _first_error_text(error: ValidationError) -> str:
+    """Gives the first validation error without the input value.
+
+    The text of all errors can be very long: each invalid value gives one error.
+    """
+    first_error = error.errors(include_url=False, include_input=False)[0]
+    location = ".".join(str(part) for part in first_error["loc"])
+    return f"{location}: {first_error['msg']}"
 
 
 def _check_consistency(classifier_export: ClassifierExport) -> None:

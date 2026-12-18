@@ -329,6 +329,10 @@ def test_load_random_forest_classifier__pickle_does_not_run_code(tmp_path: Path)
             {"embeddings": [[0.1]] * 5_001, "labels": [0, 1] + [0] * 4_999},
             id="too_many_rows",
         ),
+        pytest.param({"class_names": [str(index) for index in range(21)]}, id="too_many_classes"),
+        pytest.param({"class_names": ["0", "x" * 257]}, id="class_name_too_long"),
+        pytest.param({"name": "x" * 257}, id="name_too_long"),
+        pytest.param({"embedding_model_name": "x" * 257}, id="embedding_model_name_too_long"),
     ],
 )
 def test_load_random_forest_classifier__invalid_document(change: dict[str, object]) -> None:
@@ -348,6 +352,28 @@ def test_load_random_forest_classifier__nan() -> None:
 
     with pytest.raises(InvalidClassifierFileError):
         load_random_forest_classifier(classifier_path=None, buffer=buffer)
+
+
+def test_load_random_forest_classifier__float32_overflow() -> None:
+    document = _exported_document()
+    document["embeddings"] = [[1e300] * 5, [0.1] * 5]
+    buffer = io.BytesIO(json.dumps(document).encode())
+
+    with pytest.raises(InvalidClassifierFileError):
+        load_random_forest_classifier(classifier_path=None, buffer=buffer)
+
+
+def test_load_random_forest_classifier__many_invalid_values() -> None:
+    document = _exported_document()
+    document["embeddings"] = [[None] * 100] * 100
+    document["labels"] = [0] * 100
+    buffer = io.BytesIO(json.dumps(document).encode())
+
+    with pytest.raises(InvalidClassifierFileError) as exc_info:
+        load_random_forest_classifier(classifier_path=None, buffer=buffer)
+    # The message names one error only, not each of the 10 000 values.
+    assert len(str(exc_info.value)) < 500
+    assert "input_value" not in str(exc_info.value)
 
 
 def test_load_random_forest_classifier__not_json() -> None:

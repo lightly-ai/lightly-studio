@@ -218,12 +218,7 @@ describe('useClassifiers Hook', () => {
             vi.spyOn(sdk, 'loadClassifierFromBuffer').mockRejectedValueOnce(testError);
             const { loadClassifier, error } = useClassifiers();
 
-            // The function should throw the error, but we can catch it and check the error store
-            try {
-                await loadClassifier(mockEvent, 'test-collection-id');
-            } catch {
-                // Error is expected to be thrown
-            }
+            await loadClassifier(mockEvent, 'test-collection-id');
 
             expect(get(error)).toEqual(testError);
         });
@@ -247,8 +242,11 @@ describe('useClassifiers Hook', () => {
             });
             const { loadClassifier, error } = useClassifiers();
 
-            await expect(loadClassifier(mockEvent, 'test-collection-id')).rejects.toBe(serverError);
+            // The hook keeps the error in the store, which the menu shows.
+            await expect(loadClassifier(mockEvent, 'test-collection-id')).resolves.toBeUndefined();
             expect(get(error)).toBe(serverError);
+            // The user can select the same file again after a fix.
+            expect((mockEvent.target as HTMLInputElement).value).toBe('');
         });
     });
     describe('Classifier Creation and Preparation', () => {
