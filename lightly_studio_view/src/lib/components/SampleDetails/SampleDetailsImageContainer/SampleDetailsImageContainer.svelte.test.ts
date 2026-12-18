@@ -8,6 +8,7 @@ import {
     useAnnotationCollectionsFilter,
     useCustomLabelColors,
     useGlobalStorage,
+    usePendingBoxClass,
     usePolygonSelection
 } from '$lib/hooks';
 import { getColorByLabel, type PolygonParts, type PolygonPoint } from '$lib/utils';
@@ -332,6 +333,31 @@ describe('SampleDetailsImageContainer', () => {
 
             expect(screen.queryByTestId('annotation-card')).not.toBeInTheDocument();
             expect(getHandles()).toHaveLength(7);
+        });
+
+        it('Escape steps up from a vertex when the card setting is off', async () => {
+            showAnnotationCardStore.set(false);
+            const { annotationLabelContext } = renderEditor();
+            mouse('mousedown', getHandles()[1], 30, 10);
+            mouse('mouseup', window, 30, 10);
+            expect(get(selection)?.selection.level).toBe('vertex');
+
+            expect(await fireEvent.keyDown(window, { key: 'Escape' })).toBe(false);
+
+            expect(get(selection)?.selection.level).toBe('annotation');
+            expect(annotationLabelContext.annotationId).toBe('polygon-1');
+        });
+
+        it('shows the class picker of a drawn box when the card setting is off', () => {
+            showAnnotationCardStore.set(false);
+            renderEditor();
+            const { requestClass, cancel } = usePendingBoxClass();
+
+            void requestClass({ x: 1, y: 2, width: 15, height: 16 });
+            flushSync();
+
+            expect(screen.getByTestId('pending-box-card')).toBeInTheDocument();
+            cancel();
         });
 
         it('a click on a vertex handle keeps the selection', async () => {
