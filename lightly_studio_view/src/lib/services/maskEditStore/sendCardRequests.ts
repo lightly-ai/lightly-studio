@@ -1,5 +1,17 @@
+import { annotationIds } from '$lib/services/annotationIdMap';
 import type { CardRequest, CardRequests, CardResults } from './cardRequests';
 import type { MaskEditStore } from './createMaskEditStore';
+
+interface CreateCardDeleteParams<Options> {
+    store: MaskEditStore | undefined;
+    collectionId: string;
+    deleteAnnotation: (
+        annotationId: string,
+        annotationType: string,
+        collectionId: string,
+        options?: Options
+    ) => Promise<void>;
+}
 
 /**
  * Sends the requests of one card action through the store's queue, in one step. Without a store
@@ -25,4 +37,21 @@ export function sendCardRequest<T>(
 ): Promise<T> {
     const [result] = sendCardRequests<[T]>(store, [request]);
     return result;
+}
+
+/**
+ * Returns the delete of a card action, or of its undo or redo, bound to the store and the
+ * collection of the sample shown when the action starts. It sends the annotation's current ID,
+ * which an undo queued before it can change.
+ */
+export function createCardDelete<Options>({
+    store,
+    collectionId,
+    deleteAnnotation
+}: CreateCardDeleteParams<Options>) {
+    return (id: string, type: string, options?: Options): Promise<void> =>
+        sendCardRequest(store, {
+            send: () => deleteAnnotation(annotationIds.resolve(id), type, collectionId, options),
+            deletes: id
+        });
 }

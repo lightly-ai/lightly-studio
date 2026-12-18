@@ -12,8 +12,7 @@
     import { useAnnotationDeleteNavigation } from '$lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation';
     import { useDeleteKeyConfirmation } from './useDeleteKeyConfirmation';
     import { useMaskEditStore } from '$lib/contexts/maskEditStore';
-    import { annotationIds } from '$lib/services/annotationIdMap';
-    import { sendCardRequest } from '$lib/services/maskEditStore';
+    import { createCardDelete } from '$lib/services/maskEditStore';
 
     const {
         annotation,
@@ -34,19 +33,11 @@
     const maskEditStore = useMaskEditStore();
 
     const handleDeleteAnnotation = async () => {
-        const { sample_id: annotationId, annotation_type: annotationType } = annotation;
-        const options = { trigger: deleteTrigger };
-        const actionCollectionId = collectionId;
+        const store = maskEditStore && get(maskEditStore);
+        const sendDelete = createCardDelete({ store, collectionId, deleteAnnotation });
         try {
-            await sendCardRequest(maskEditStore && get(maskEditStore), {
-                send: () =>
-                    deleteAnnotation(
-                        annotationIds.resolve(annotationId),
-                        annotationType,
-                        actionCollectionId,
-                        options
-                    ),
-                deletes: annotationId
+            await sendDelete(annotation.sample_id, annotation.annotation_type, {
+                trigger: deleteTrigger
             });
 
             toast.success('Annotation deleted successfully');

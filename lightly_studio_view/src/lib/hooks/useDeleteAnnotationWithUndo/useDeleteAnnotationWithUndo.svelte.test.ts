@@ -77,7 +77,8 @@ describe('useDeleteAnnotationWithUndo', () => {
         expect(mocks.deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
             'a1',
             'object_detection',
-            'col-1'
+            'col-1',
+            undefined
         );
         expect(mocks.addDeleteToUndoStack).toHaveBeenCalledOnce();
         expect(toast.success).toHaveBeenCalledWith('Annotation deleted successfully');
@@ -120,7 +121,8 @@ describe('useDeleteAnnotationWithUndo', () => {
         expect(mocks.deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
             'a1',
             'object_detection',
-            'col-1'
+            'col-1',
+            undefined
         );
     });
 
@@ -140,7 +142,8 @@ describe('useDeleteAnnotationWithUndo', () => {
         expect(mocks.deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
             'a1-restored',
             'object_detection',
-            'col-1'
+            'col-1',
+            undefined
         );
     });
 

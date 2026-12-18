@@ -101,8 +101,9 @@ moves, with their undo and redo. Frontend only.
   separate requests.
 - The undo stack is global and awaits async callbacks. The panel clears it after each
   navigation, but a navigation that unmounts the panel first leaves it as it is. So the panel
-  drops the undo entries bound to the store (groups `mask-edit`, `annotation-delete` and
-  `annotation-move`) when it destroys the store.
+  drops the undo entries bound to the store (groups `mask-edit`, `annotation-delete`,
+  `annotation-move` and `annotation-duplicate`) when it destroys the store. A duplicate that
+  returns after that adds no undo entry: a navigation doesn't wait for its create.
 
 ## Approaches
 

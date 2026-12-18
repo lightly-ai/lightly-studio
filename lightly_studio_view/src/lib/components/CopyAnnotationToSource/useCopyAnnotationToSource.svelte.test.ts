@@ -45,7 +45,10 @@ const createFakeStore = () => {
     const queueRequests = vi.fn((requests: CardRequest<unknown>[]) =>
         requests.map(({ send }) => send())
     );
-    return { queueRequests } as unknown as MaskEditStore & { queueRequests: typeof queueRequests };
+    return { queueRequests, isDestroyed: false } as unknown as MaskEditStore & {
+        queueRequests: typeof queueRequests;
+        isDestroyed: boolean;
+    };
 };
 
 const provideStore = () => {
@@ -210,4 +213,20 @@ it('sends the undo delete directly without a mask edit store', async () => {
         'images',
         HISTORY_REQUEST
     );
+});
+
+it('adds no undo when the copy returns after its store is destroyed', async () => {
+    const store = provideStore();
+    let finishCreate!: (created: AnnotationView) => void;
+    mocks.create.mockReturnValue(new Promise((resolve) => (finishCreate = resolve)));
+    mocks.undo.mockClear();
+    const current = params();
+    const copied = useCopyAnnotationToSource(() => current).copy('human');
+
+    store.isDestroyed = true;
+    finishCreate({ ...annotation, sample_id: 'copy' });
+
+    expect(await copied).toBe(true);
+    expect(mocks.undo).not.toHaveBeenCalled();
+    expect(current.onCopied).toHaveBeenCalledOnce();
 });

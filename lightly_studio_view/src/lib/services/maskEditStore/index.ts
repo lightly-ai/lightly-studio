@@ -6,5 +6,5 @@ export { createMaskEditStore } from './createMaskEditStore';
 export type { MaskEditStore, StrokeInput, StrokeOutcome, StrokeStart } from './createMaskEditStore';
 export { createQueryAnnotationsCache } from './createQueryAnnotationsCache';
 export { MASK_EDIT_UNDO_GROUP_ID } from './createStrokeHistory';
-export { sendCardRequest, sendCardRequests } from './sendCardRequests';
+export { createCardDelete, sendCardRequest, sendCardRequests } from './sendCardRequests';
 export type * from './types';

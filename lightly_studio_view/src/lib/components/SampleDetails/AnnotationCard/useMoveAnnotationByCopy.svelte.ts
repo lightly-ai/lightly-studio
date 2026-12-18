@@ -11,7 +11,12 @@ import {
 import { addAnnotationMoveToUndoStack } from '$lib/services/addAnnotationMoveToUndoStack';
 import { annotationIds } from '$lib/services/annotationIdMap';
 import { buildAnnotationShapeInput } from '$lib/services/buildAnnotationShapeInput';
-import { sendCardRequest, sendCardRequests, type MaskEditStore } from '$lib/services/maskEditStore';
+import {
+    createCardDelete,
+    sendCardRequest,
+    sendCardRequests,
+    type MaskEditStore
+} from '$lib/services/maskEditStore';
 import { toast } from 'svelte-sonner';
 
 /**
@@ -119,12 +124,7 @@ export const useMoveAnnotationByCopy = (getCollectionId: () => string) => {
                 sendCardRequest(store, {
                     send: () => createAnnotation(input, { ...options, collectionId })
                 }),
-            deleteAnnotation: (id, type, options) =>
-                sendCardRequest(store, {
-                    send: () =>
-                        deleteAnnotation(annotationIds.resolve(id), type, collectionId, options),
-                    deletes: id
-                }),
+            deleteAnnotation: createCardDelete({ store, collectionId, deleteAnnotation }),
             refetch
         });
         return copy.sample_id;
@@ -161,6 +161,6 @@ export const useMoveAnnotationByCopy = (getCollectionId: () => string) => {
 interface SendCopyAndDeleteParams {
     store: MaskEditStore | undefined;
     collectionId: string;
-    annotation: AnnotationView;
+    annotation: Pick<AnnotationView, 'sample_id' | 'annotation_type'>;
     copyInput: AnnotationCreateInput;
 }

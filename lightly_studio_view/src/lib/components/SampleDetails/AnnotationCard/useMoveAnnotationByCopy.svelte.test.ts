@@ -100,9 +100,8 @@ describe('useMoveAnnotationByCopy', () => {
     });
 
     it('keeps the original when the copy fails', async () => {
-        const store = provideStore();
-        const failure = new Error('store internal');
-        store.queueRequests.mockReturnValueOnce([Promise.reject(failure), Promise.reject(failure)]);
+        provideStore();
+        mocks.create.mockRejectedValue(new Error('offline'));
         const storeMoves = createMovesWithStore();
 
         expect(await storeMoves.moveByCopy(box, 'gt', refetch)).toBeNull();

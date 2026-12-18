@@ -8,8 +8,7 @@ import { useCreateAnnotation } from '$lib/hooks/useCreateAnnotation/useCreateAnn
 import { useDeleteAnnotation } from '$lib/hooks/useDeleteAnnotation/useDeleteAnnotation';
 import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
 import { addAnnotationDeleteToUndoStack } from '$lib/services/addAnnotationDeleteToUndoStack';
-import { annotationIds } from '$lib/services/annotationIdMap';
-import { sendCardRequest } from '$lib/services/maskEditStore';
+import { createCardDelete, sendCardRequest } from '$lib/services/maskEditStore';
 
 /**
  * Returns the action that deletes an annotation and, once the delete succeeded, adds the undo
@@ -40,18 +39,11 @@ export const useDeleteAnnotationWithUndo = (getCollectionId: () => string) => {
         const undoSources = sources.data;
         const store = maskEditStore && get(maskEditStore);
         const collectionId = getCollectionId();
+        const sendDelete = createCardDelete({ store, collectionId, deleteAnnotation });
         const { sample_id: annotationId, annotation_type: annotationType } = annotation;
         deletingIds.add(annotationId);
         try {
-            await sendCardRequest(store, {
-                send: () =>
-                    deleteAnnotation(
-                        annotationIds.resolve(annotationId),
-                        annotationType,
-                        collectionId
-                    ),
-                deletes: annotationId
-            });
+            await sendDelete(annotationId, annotationType);
         } catch {
             toast.error('Failed to delete annotation. Please try again.');
             return false;
@@ -67,12 +59,7 @@ export const useDeleteAnnotationWithUndo = (getCollectionId: () => string) => {
                 sendCardRequest(store, {
                     send: () => createAnnotation(input, { ...options, collectionId })
                 }),
-            deleteAnnotation: (id, type, options) =>
-                sendCardRequest(store, {
-                    send: () =>
-                        deleteAnnotation(annotationIds.resolve(id), type, collectionId, options),
-                    deletes: id
-                }),
+            deleteAnnotation: sendDelete,
             refetch
         });
         toast.success('Annotation deleted successfully');
