@@ -92,7 +92,11 @@ describe('useMoveAnnotationByCopy', () => {
 
         expect(deletesOfEachCall(store.queueRequests)).toEqual([[undefined, 'original']]);
         expect(mocks.create).toHaveBeenCalledOnce();
-        expect(mocks.remove).toHaveBeenCalledExactlyOnceWith('original', 'object_detection');
+        expect(mocks.remove).toHaveBeenCalledExactlyOnceWith(
+            'original',
+            'object_detection',
+            'images'
+        );
     });
 
     it('keeps the original when the copy fails', async () => {
@@ -135,9 +139,31 @@ describe('useMoveAnnotationByCopy', () => {
         expect(mocks.remove).toHaveBeenLastCalledWith(
             'restored',
             'object_detection',
-            undefined,
+            'images',
             HISTORY_REQUEST
         );
+    });
+
+    it('sends the move, its undo and its redo to the collection of the action', async () => {
+        provideStore();
+        let collectionId = 'images';
+        const storeMoves = useMoveAnnotationByCopy(() => collectionId);
+        mocks.create
+            .mockResolvedValueOnce({ sample_id: 'copy', annotation_type: 'object_detection' })
+            .mockResolvedValueOnce({ sample_id: 'restored' })
+            .mockResolvedValueOnce({ sample_id: 'copy-again' });
+
+        const moved = storeMoves.moveByCopy(box, 'gt', refetch);
+        collectionId = 'other';
+        await moved;
+        await mocks.undoActions[0].execute();
+        await mocks.undoActions[0].redo?.();
+
+        const collectionIds = [
+            ...mocks.create.mock.calls.map((call) => call[1].collectionId),
+            ...mocks.remove.mock.calls.map((call) => call[2])
+        ];
+        expect(collectionIds).toEqual(Array(6).fill('images'));
     });
 
     it('moves directly without a mask edit store', async () => {
@@ -145,7 +171,11 @@ describe('useMoveAnnotationByCopy', () => {
 
         expect(await moveByCopy(box, 'gt')).toBe('copy');
 
-        expect(mocks.remove).toHaveBeenCalledExactlyOnceWith('original', 'object_detection');
+        expect(mocks.remove).toHaveBeenCalledExactlyOnceWith(
+            'original',
+            'object_detection',
+            'images'
+        );
     });
 
     it('copies the box into the source, then deletes the original', async () => {
@@ -153,14 +183,17 @@ describe('useMoveAnnotationByCopy', () => {
 
         expect(await moveByCopy(box, 'gt')).toBe('copy');
 
-        expect(mocks.create).toHaveBeenCalledWith({
-            annotation_label_id: 'class',
-            annotation_type: 'object_detection',
-            annotation_collection_name: 'gt',
-            parent_sample_id: 'image',
-            ...bounds
-        });
-        expect(mocks.remove).toHaveBeenCalledWith('original', 'object_detection');
+        expect(mocks.create).toHaveBeenCalledWith(
+            {
+                annotation_label_id: 'class',
+                annotation_type: 'object_detection',
+                annotation_collection_name: 'gt',
+                parent_sample_id: 'image',
+                ...bounds
+            },
+            { collectionId: 'images' }
+        );
+        expect(mocks.remove).toHaveBeenCalledWith('original', 'object_detection', 'images');
         expect(mocks.create.mock.invocationCallOrder[0]).toBeLessThan(
             mocks.remove.mock.invocationCallOrder[0]
         );
@@ -182,7 +215,8 @@ describe('useMoveAnnotationByCopy', () => {
                 annotation_type: 'segmentation_mask',
                 ...bounds,
                 segmentation_mask: [0, 2, 3]
-            })
+            }),
+            { collectionId: 'images' }
         );
     });
 
@@ -208,7 +242,8 @@ describe('useMoveAnnotationByCopy', () => {
                 annotation_type: 'polygon',
                 annotation_collection_name: 'gt',
                 polygons
-            })
+            }),
+            { collectionId: 'images' }
         );
 
         await mocks.undoActions[0].execute();
@@ -218,7 +253,7 @@ describe('useMoveAnnotationByCopy', () => {
                 annotation_collection_name: 'predictions',
                 polygons
             }),
-            HISTORY_REQUEST
+            { ...HISTORY_REQUEST, collectionId: 'images' }
         );
     });
 
@@ -256,7 +291,7 @@ describe('useMoveAnnotationByCopy', () => {
                 cuboid_3d: cuboid.cuboid_3d_details,
                 object_track_id: 'track'
             }),
-            HISTORY_REQUEST
+            { ...HISTORY_REQUEST, collectionId: 'images' }
         );
     });
 
@@ -317,12 +352,12 @@ describe('useMoveAnnotationByCopy', () => {
 
         expect(mocks.create).toHaveBeenCalledExactlyOnceWith(
             expect.objectContaining({ annotation_collection_name: 'predictions', ...bounds }),
-            HISTORY_REQUEST
+            { ...HISTORY_REQUEST, collectionId: 'images' }
         );
         expect(mocks.remove).toHaveBeenCalledExactlyOnceWith(
             'copy',
             'object_detection',
-            undefined,
+            'images',
             HISTORY_REQUEST
         );
         expect(refetch).toHaveBeenCalled();
@@ -340,7 +375,7 @@ describe('useMoveAnnotationByCopy', () => {
         expect(mocks.remove).toHaveBeenLastCalledWith(
             'copy',
             'object_detection',
-            undefined,
+            'images',
             HISTORY_REQUEST
         );
     });

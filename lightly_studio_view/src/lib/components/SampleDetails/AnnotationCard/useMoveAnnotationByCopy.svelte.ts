@@ -83,7 +83,13 @@ export const useMoveAnnotationByCopy = (getCollectionId: () => string) => {
         refetch: () => void;
     }): Promise<string | null> => {
         const store = maskEditStore && get(maskEditStore);
-        const [copied, originalDeleted] = sendCopyAndDelete(store, annotation, copyInput);
+        const collectionId = getCollectionId();
+        const [copied, originalDeleted] = sendCopyAndDelete({
+            store,
+            collectionId,
+            annotation,
+            copyInput
+        });
         // The delete rejects too when the copy fails, so its outcome is read before the copy's.
         const originalDeletion = originalDeleted.then(
             () => true,
@@ -109,11 +115,13 @@ export const useMoveAnnotationByCopy = (getCollectionId: () => string) => {
             originalId: annotation.sample_id,
             addReversibleAction,
             createAnnotation: (input, options) =>
-                sendCardRequest(store, { send: () => createAnnotation(input, options) }),
+                sendCardRequest(store, {
+                    send: () => createAnnotation(input, { ...options, collectionId })
+                }),
             deleteAnnotation: (id, type, options) =>
                 sendCardRequest(store, {
                     send: () =>
-                        deleteAnnotation(annotationIds.resolve(id), type, undefined, options),
+                        deleteAnnotation(annotationIds.resolve(id), type, collectionId, options),
                     deletes: id
                 }),
             refetch
@@ -122,18 +130,25 @@ export const useMoveAnnotationByCopy = (getCollectionId: () => string) => {
     };
 
     /** Queues both in one step, so a navigation can't come between them. */
-    const sendCopyAndDelete = (
-        store: MaskEditStore | undefined,
-        annotation: AnnotationView,
-        copyInput: AnnotationCreateInput
-    ) =>
+    const sendCopyAndDelete = ({
+        store,
+        collectionId,
+        annotation,
+        copyInput
+    }: {
+        store: MaskEditStore | undefined;
+        collectionId: string;
+        annotation: AnnotationView;
+        copyInput: AnnotationCreateInput;
+    }) =>
         sendCardRequests(store, [
-            { send: () => createAnnotation(copyInput) },
+            { send: () => createAnnotation(copyInput, { collectionId }) },
             {
                 send: () =>
                     deleteAnnotation(
                         annotationIds.resolve(annotation.sample_id),
-                        annotation.annotation_type
+                        annotation.annotation_type,
+                        collectionId
                     ),
                 deletes: annotation.sample_id
             }

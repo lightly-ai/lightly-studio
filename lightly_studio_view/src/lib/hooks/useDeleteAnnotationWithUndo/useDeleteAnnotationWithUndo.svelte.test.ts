@@ -74,7 +74,11 @@ describe('useDeleteAnnotationWithUndo', () => {
         expect(store.queueRequests).toHaveBeenCalledExactlyOnceWith([
             { send: expect.any(Function), deletes: 'a1' }
         ]);
-        expect(mocks.deleteAnnotation).toHaveBeenCalledExactlyOnceWith('a1', 'object_detection');
+        expect(mocks.deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
+            'a1',
+            'object_detection',
+            'col-1'
+        );
         expect(mocks.addDeleteToUndoStack).toHaveBeenCalledOnce();
         expect(toast.success).toHaveBeenCalledWith('Annotation deleted successfully');
         expect(refetch).toHaveBeenCalled();
@@ -96,11 +100,14 @@ describe('useDeleteAnnotationWithUndo', () => {
             { send: expect.any(Function), deletes: 'a1' }
         ]);
         expect(nextStore.queueRequests).not.toHaveBeenCalled();
-        expect(mocks.createAnnotation).toHaveBeenCalledExactlyOnceWith(input, HISTORY_REQUEST);
+        expect(mocks.createAnnotation).toHaveBeenCalledExactlyOnceWith(input, {
+            ...HISTORY_REQUEST,
+            collectionId: 'col-1'
+        });
         expect(mocks.deleteAnnotation).toHaveBeenLastCalledWith(
             'a1',
             'object_detection',
-            undefined,
+            'col-1',
             HISTORY_REQUEST
         );
     });
@@ -110,7 +117,11 @@ describe('useDeleteAnnotationWithUndo', () => {
 
         expect(await deleteWithUndo(annotation, vi.fn())).toBe(true);
 
-        expect(mocks.deleteAnnotation).toHaveBeenCalledExactlyOnceWith('a1', 'object_detection');
+        expect(mocks.deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
+            'a1',
+            'object_detection',
+            'col-1'
+        );
     });
 
     it('sends the delete with the ID that an undo queued before it re-created', async () => {
@@ -128,8 +139,32 @@ describe('useDeleteAnnotationWithUndo', () => {
 
         expect(mocks.deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
             'a1-restored',
-            'object_detection'
+            'object_detection',
+            'col-1'
         );
+    });
+
+    it('sends the delete, its undo and its redo to the collection of the action', async () => {
+        const store = provideStore();
+        const queued: CardRequest<unknown>[][] = [];
+        store.queueRequests.mockImplementationOnce((requests) => {
+            queued.push(requests);
+            return [Promise.resolve()];
+        });
+        let collectionId = 'col-1';
+        const { deleteWithUndo } = useDeleteAnnotationWithUndo(() => collectionId);
+        await deleteWithUndo(annotation, vi.fn());
+
+        collectionId = 'col-2';
+        await queued[0][0].send();
+        await undoCallbacks().createAnnotation({} as AnnotationCreateInput, HISTORY_REQUEST);
+        await undoCallbacks().deleteAnnotation('a1', 'object_detection', HISTORY_REQUEST);
+
+        expect(mocks.deleteAnnotation.mock.calls.map((call) => call[2])).toEqual([
+            'col-1',
+            'col-1'
+        ]);
+        expect(mocks.createAnnotation.mock.lastCall?.[1].collectionId).toBe('col-1');
     });
 
     it('shows only its own toast when the delete fails', async () => {
@@ -166,7 +201,7 @@ describe('useDeleteAnnotationWithUndo', () => {
         expect(mocks.deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
             'a1',
             'object_detection',
-            undefined,
+            'col-1',
             HISTORY_REQUEST
         );
     });

@@ -36,13 +36,14 @@
     const handleDeleteAnnotation = async () => {
         const { sample_id: annotationId, annotation_type: annotationType } = annotation;
         const options = { trigger: deleteTrigger };
+        const actionCollectionId = collectionId;
         try {
             await sendCardRequest(maskEditStore && get(maskEditStore), {
                 send: () =>
                     deleteAnnotation(
                         annotationIds.resolve(annotationId),
                         annotationType,
-                        undefined,
+                        actionCollectionId,
                         options
                     ),
                 deletes: annotationId

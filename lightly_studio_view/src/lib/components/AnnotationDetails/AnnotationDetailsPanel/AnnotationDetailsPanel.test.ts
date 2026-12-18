@@ -93,7 +93,7 @@ describe('AnnotationDetailsPanel Delete key', () => {
         await fireEvent.click(await screen.findByTestId('confirm-delete-annotation'));
 
         await waitFor(() => expect(mocks.gotoNextAnnotation).toHaveBeenCalledTimes(1));
-        expect(mocks.deleteAnnotation).toHaveBeenCalledWith('annotation', 'polygon', undefined, {
+        expect(mocks.deleteAnnotation).toHaveBeenCalledWith('annotation', 'polygon', 'collection', {
             trigger: 'keyboard'
         });
         await waitFor(() => expect(isConfirmationOpen()).toBe(false));
@@ -116,9 +116,29 @@ describe('AnnotationDetailsPanel Delete key', () => {
         expect(mocks.deleteAnnotation).toHaveBeenCalledExactlyOnceWith(
             'annotation',
             'polygon',
-            undefined,
+            'collection',
             { trigger: 'button' }
         );
+    });
+
+    it('sends the delete to the collection of the action', async () => {
+        const queued: CardRequest<unknown>[] = [];
+        const queueRequests = vi.fn((requests: CardRequest<unknown>[]) => {
+            queued.push(...requests);
+            return [Promise.resolve()];
+        });
+        mocks.maskEditStore = writable({ queueRequests } as unknown as MaskEditStore);
+        const { rerender } = renderPanel();
+        await fireEvent.click(screen.getByTestId('delete-annotation-trigger'));
+        await fireEvent.click(await screen.findByTestId('confirm-delete-annotation'));
+        await waitFor(() => expect(queued).toHaveLength(1));
+
+        await rerender({ collectionId: 'other' });
+        await queued[0].send();
+
+        expect(mocks.deleteAnnotation).toHaveBeenCalledWith('annotation', 'polygon', 'collection', {
+            trigger: 'button'
+        });
     });
 
     it('reports the button as the trigger when the button opened the confirmation', async () => {
@@ -128,7 +148,7 @@ describe('AnnotationDetailsPanel Delete key', () => {
         await fireEvent.click(await screen.findByTestId('confirm-delete-annotation'));
 
         await waitFor(() => expect(mocks.deleteAnnotation).toHaveBeenCalledTimes(1));
-        expect(mocks.deleteAnnotation).toHaveBeenCalledWith('annotation', 'polygon', undefined, {
+        expect(mocks.deleteAnnotation).toHaveBeenCalledWith('annotation', 'polygon', 'collection', {
             trigger: 'button'
         });
     });

@@ -39,11 +39,17 @@ export const useDeleteAnnotationWithUndo = (getCollectionId: () => string) => {
         const undoLabels = labels.data;
         const undoSources = sources.data;
         const store = maskEditStore && get(maskEditStore);
+        const collectionId = getCollectionId();
         const { sample_id: annotationId, annotation_type: annotationType } = annotation;
         deletingIds.add(annotationId);
         try {
             await sendCardRequest(store, {
-                send: () => deleteAnnotation(annotationIds.resolve(annotationId), annotationType),
+                send: () =>
+                    deleteAnnotation(
+                        annotationIds.resolve(annotationId),
+                        annotationType,
+                        collectionId
+                    ),
                 deletes: annotationId
             });
         } catch {
@@ -58,11 +64,13 @@ export const useDeleteAnnotationWithUndo = (getCollectionId: () => string) => {
             sources: undoSources,
             addReversibleAction,
             createAnnotation: (input, options) =>
-                sendCardRequest(store, { send: () => createAnnotation(input, options) }),
+                sendCardRequest(store, {
+                    send: () => createAnnotation(input, { ...options, collectionId })
+                }),
             deleteAnnotation: (id, type, options) =>
                 sendCardRequest(store, {
                     send: () =>
-                        deleteAnnotation(annotationIds.resolve(id), type, undefined, options),
+                        deleteAnnotation(annotationIds.resolve(id), type, collectionId, options),
                     deletes: id
                 }),
             refetch
