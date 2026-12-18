@@ -8,7 +8,7 @@ import globals from 'globals';
 import ts from 'typescript-eslint';
 import { loadConfig } from '@sveltejs/load-config';
 
-const loadedConfig = await loadConfig('./', { traverse: false });
+const loadedConfig = await loadConfig(import.meta.dirname, { traverse: false });
 if (loadedConfig === undefined || 'error' in loadedConfig) {
     throw new Error('Cannot load the Svelte config.', { cause: loadedConfig?.error });
 }
