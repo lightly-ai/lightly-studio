@@ -3,6 +3,7 @@ import { createRawSnippet, flushSync } from 'svelte';
 import { get, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import { onNavigate } from '$app/navigation';
 import { useReversibleActions } from '$lib/hooks';
 import type { AnnotationsCache, MaskEditStore } from '$lib/services/maskEditStore';
 
@@ -588,6 +589,23 @@ describe('SampleDetailsPanel mask edit store', () => {
 
         unmount();
         expect(createdStores[1].destroy).toHaveBeenCalledOnce();
+    });
+
+    it('waits for the new store before navigating after the cache changed', async () => {
+        const { rerender } = render(SampleDetailsPanel, { props: defaultProps });
+        await rerender(nextSampleProps(createAnnotationsCache()));
+        let finishSaves = () => {};
+        const idle = new Promise<void>((resolve) => (finishSaves = resolve));
+        Object.assign(createdStores[1], { isBusy: writable(true), whenIdle: () => idle });
+        const [callback] = vi.mocked(onNavigate).mock.calls[0];
+
+        let resolved = false;
+        void (callback as () => Promise<void>)().then(() => (resolved = true));
+        await Promise.resolve();
+        expect(resolved).toBe(false);
+
+        finishSaves();
+        await vi.waitFor(() => expect(resolved).toBe(true));
     });
 
     it('makes a new store for another annotation of the same image on the annotation details page', async () => {

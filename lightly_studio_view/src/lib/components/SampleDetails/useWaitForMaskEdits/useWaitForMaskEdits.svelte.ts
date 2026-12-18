@@ -10,7 +10,7 @@ const BUSY_CURSOR_DELAY_MS = 150;
  * `onNavigate` callbacks after the route loaded and before it swaps the page, so nothing is
  * cancelled. Call it during component init.
  */
-export function useWaitForMaskEdits(getStore: () => MaskEditStore | undefined): void {
+export function useWaitForMaskEdits(getStore: () => MaskEditStore): void {
     const pendingCleanups = new Set<() => void>();
 
     function showBusyCursorAfterDelay(): () => void {
@@ -36,7 +36,7 @@ export function useWaitForMaskEdits(getStore: () => MaskEditStore | undefined): 
 
     onNavigate(() => {
         const store = getStore();
-        if (store === undefined || !get(store.isBusy)) return;
+        if (!get(store.isBusy)) return;
         return waitFor(store);
     });
     onDestroy(() => pendingCleanups.forEach((clear) => clear()));

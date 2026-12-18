@@ -1,5 +1,5 @@
 import { onDestroy, untrack } from 'svelte';
-import { get, readonly, writable } from 'svelte/store';
+import { get, readonly, writable, type Readable } from 'svelte/store';
 import { AnnotationType, type CreateAnnotationResponse } from '$lib/api/lightly_studio_local';
 import { setMaskEditStoreContext } from '$lib/contexts/maskEditStore';
 import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
@@ -20,7 +20,7 @@ interface ProvideMaskEditStoreParams {
 }
 
 /**
- * Makes the mask edit store of the shown sample and shares it by context. Call it during
+ * Makes the mask edit store of the shown sample, shares it by context and returns it. Call it during
  * component init, after the annotation label context exists.
  */
 export function provideMaskEditStore({
@@ -28,7 +28,7 @@ export function provideMaskEditStore({
     getSample,
     getCollectionId,
     getDatasetId
-}: ProvideMaskEditStoreParams): void {
+}: ProvideMaskEditStoreParams): Readable<MaskEditStore> {
     const forScope = useMaskEditApi();
     const { context: annotationLabelContext } = useAnnotationLabelContext();
     const { clearReversibleActionsByGroupId } = useReversibleActions();
@@ -68,7 +68,8 @@ export function provideMaskEditStore({
 
     let storeCache = getAnnotationsCache();
     const current = writable(createStore(storeCache));
-    setMaskEditStoreContext(readonly(current));
+    const shared = readonly(current);
+    setMaskEditStoreContext(shared);
 
     // Only a new cache replaces the store. A reload gives a new sample object, and a store made
     // then would edit while the old one still sends its requests.
@@ -82,4 +83,5 @@ export function provideMaskEditStore({
         });
     });
     onDestroy(() => destroyStore(get(current)));
+    return shared;
 }

@@ -28,7 +28,6 @@
     import SampleDetailsImageContainer from './SampleDetailsImageContainer/SampleDetailsImageContainer.svelte';
     import { createAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
     import { DEFAULT_BRUSH_SIZE } from '$lib/contexts/brushSize';
-    import { useMaskEditStore } from '$lib/contexts/maskEditStore';
     import {
         createSampleDetailsToolbarContext,
         isAssistedLabelingStatus,
@@ -119,14 +118,13 @@
         annotationLabelContext.lockedAnnotationIds = new Set();
     });
     createSampleDetailsToolbarContext();
-    provideMaskEditStore({
+    const maskEditStore = provideMaskEditStore({
         getAnnotationsCache: () => annotationsCache,
         getSample: () => sample,
         getCollectionId: () => collectionId,
         getDatasetId: () => page.params.dataset_id!
     });
-    const maskEditStore = useMaskEditStore();
-    useWaitForMaskEdits(() => (maskEditStore ? get(maskEditStore) : undefined));
+    useWaitForMaskEdits(() => get(maskEditStore));
 
     const {
         context: sampleDetailsToolbarContext,
