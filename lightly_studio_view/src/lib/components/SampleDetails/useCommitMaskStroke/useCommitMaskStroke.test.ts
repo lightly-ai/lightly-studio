@@ -3,7 +3,7 @@ import { get, writable, type Writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 import type { AnnotationLabelTable } from '$lib/api/lightly_studio_local';
 import type { AnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+import { useGlobalStorage } from '$lib/hooks';
 import { resetPickedClassesForTests } from '$lib/hooks/useStickyClass/useStickyClass';
 import type { MaskEditStore, MaskStroke } from '$lib/services/maskEditStore';
 import {
@@ -167,9 +167,9 @@ describe('useCommitMaskStroke', () => {
         expect(get(store.isBusy)).toBe(false);
     });
 
-    it('shows "Could not load annotation classes. Please try again." when the list fails to load', async () => {
-        const { api, commitStroke } = setup();
-        useGlobalStorage().lastAnnotationLabel.set({ [COLLECTION_ID]: 'cat' });
+    it('shows "Could not load annotation classes. Please try again." when the list fails to load, before any class picker', async () => {
+        const requestLabel = vi.fn(async () => ({ label: 'cat' }));
+        const { api, commitStroke } = setup({ requestLabel });
         mocks.labels.data = undefined;
         mocks.labels.refetch = () => Promise.resolve({ data: undefined });
 
@@ -179,6 +179,7 @@ describe('useCommitMaskStroke', () => {
         expect(toast.error).toHaveBeenCalledWith(
             'Could not load annotation classes. Please try again.'
         );
+        expect(requestLabel).not.toHaveBeenCalled();
         expect(api.calls).toHaveLength(0);
     });
 
@@ -252,6 +253,7 @@ describe('useCommitMaskStroke', () => {
         expect(await committing).toBeNull();
         expect(api.calls).toHaveLength(0);
         expect(get(store.edits).size).toBe(0);
+        expect(get(useGlobalStorage().lastAnnotationLabel)[COLLECTION_ID]).toBeUndefined();
     });
 
     it('opens no class picker when the tool unmounts while the class list loads', async () => {
@@ -285,9 +287,19 @@ describe('useCommitMaskStroke', () => {
 
         const nextHandle = commitStroke.begin();
         nextStore.store.destroy();
-        expect(await commitStroke.commit(brushStroke('0110'), nextHandle, null)).toEqual({
+        expect(commitStroke.commit(brushStroke('0110'), nextHandle, 'a')).toEqual({
             kind: 'refused'
         });
         expect(nextStore.api.calls).toHaveLength(0);
+    });
+
+    it('opens no class picker for a new annotation on a closed store', async () => {
+        const requestLabel = vi.fn(async () => ({ label: 'cat' }));
+        const { store, commitStroke } = setup({ requestLabel });
+        const handle = commitStroke.begin();
+        store.destroy();
+
+        expect(await commitStroke.commit(brushStroke('0110'), handle, null)).toBeNull();
+        expect(requestLabel).not.toHaveBeenCalled();
     });
 });
