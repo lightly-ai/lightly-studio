@@ -251,7 +251,7 @@ describe('useApplyTrackDimensions', () => {
         );
     });
 
-    it('adds no undo after the history was cleared', async () => {
+    it('changes no history after the history was cleared', async () => {
         applyMutateAsync.mockImplementation(async () => {
             getHistoryGeneration.mockReturnValue(1);
             return view(3);
@@ -260,6 +260,22 @@ describe('useApplyTrackDimensions', () => {
         await setup().handleApplyDimensions(applyParams);
 
         expect(addReversibleAction).not.toHaveBeenCalled();
+        expect(invalidateRedo).not.toHaveBeenCalled();
+    });
+
+    it('is applying until the workspace refreshed', async () => {
+        let finishRefresh!: () => void;
+        onApplied.mockReturnValue(new Promise<void>((resolve) => (finishRefresh = resolve)));
+        const { handleApplyDimensions, isApplying } = setup();
+
+        const applying = handleApplyDimensions(applyParams);
+        expect(isApplying()).toBe(true);
+        await vi.waitFor(() => expect(onApplied).toHaveBeenCalled());
+        expect(isApplying()).toBe(true);
+        finishRefresh();
+        await applying;
+
+        expect(isApplying()).toBe(false);
     });
 
     describe('history', () => {

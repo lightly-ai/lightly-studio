@@ -106,7 +106,6 @@ export function useApplyTrackDimensions({
             toast.info('All cuboids of this track already have these dimensions.');
             return true;
         }
-        invalidateRedo();
         const restore = async (snapshots: TrackCuboidSnapshot[]) => {
             // An undo of a delete gives the cuboid a new ID.
             const cuboids = snapshots.map((snapshot) => ({
@@ -121,6 +120,7 @@ export function useApplyTrackDimensions({
         };
         // A clear of the history means that the user opened another view meanwhile.
         if (getHistoryGeneration() === historyGeneration) {
+            invalidateRedo();
             addReversibleAction(
                 {
                     id: `track-dimensions-${params.trackId}-${Date.now()}`,
@@ -144,5 +144,9 @@ export function useApplyTrackDimensions({
         return true;
     }
 
-    return { handleApplyDimensions };
+    return {
+        handleApplyDimensions,
+        /** True from the click until the workspace shows the applied dimensions. */
+        isApplying: () => isApplying
+    };
 }

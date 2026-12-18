@@ -42,6 +42,7 @@
         onApplyDimensions
     }: Props = $props();
     const details = $derived(createAnnotationDetails({ annotation, annotationSourceName }));
+    const canApplyDimensions = $derived(editable && !!annotation.trackId && !!onApplyDimensions);
     const editing = useAnnotationDetailsEditing(
         () => annotation,
         (updated) => onAnnotationChange?.(updated as AnnotationInput)
@@ -69,14 +70,13 @@
         min={0.01}
         {editable}
         {editing}
+        action={canApplyDimensions ? applyAction : undefined}
     />
-    {#if editable && annotation.trackId && onApplyDimensions}
-        <div>
-            <Button variant="outline" size="sm" onclick={onApplyDimensions}>
-                Apply dimensions to track
-            </Button>
-        </div>
-    {/if}
+    {#snippet applyAction()}
+        <Button variant="outline" size="sm" onclick={onApplyDimensions}>
+            Apply dimensions to track
+        </Button>
+    {/snippet}
     <AnnotationGeometryGroup
         title="Rotation:"
         group="rotation"

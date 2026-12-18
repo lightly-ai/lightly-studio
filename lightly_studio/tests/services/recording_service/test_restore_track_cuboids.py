@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.models.mcap_sequence_tracks import TrackCuboidSnapshot
-from lightly_studio.resolvers import annotation_resolver
+from lightly_studio.resolvers import annotation_resolver, evaluation_run_resolver
 from lightly_studio.services import recording_service
 from tests.services.object_track_service import helpers
 from tests.services.recording_service import track_dimensions_helpers as track_helpers
@@ -74,6 +75,36 @@ def test_restore_track_cuboids__matches_cuboids_by_annotation_id(db_session: Ses
     assert second.cuboid_3d_details is not None
     details = second.cuboid_3d_details
     assert (details.px, details.sx, details.sy, details.sz) == (5.0, 3.0, 1.0, 1.0)
+
+
+def test_restore_track_cuboids__marks_evaluations_stale(
+    db_session: Session, mocker: MockerFixture
+) -> None:
+    setup = track_helpers.create_track(session=db_session)
+    view = track_helpers.apply(session=db_session, setup=setup)
+    assert view is not None
+    spy = mocker.spy(evaluation_run_resolver, "mark_stale_by_collection_id")
+
+    _restore(session=db_session, setup=setup, cuboids=view.before)
+
+    spy.assert_called_once_with(session=db_session, collection_id=setup.source_id)
+
+
+def test_restore_track_cuboids__nothing_restored_keeps_evaluations(
+    db_session: Session, mocker: MockerFixture
+) -> None:
+    setup = track_helpers.create_track(session=db_session)
+    view = track_helpers.apply(session=db_session, setup=setup)
+    assert view is not None
+    annotation_resolver.delete_annotations_by_ids(
+        session=db_session, annotation_ids=list(setup.annotation_ids.values())
+    )
+    spy = mocker.spy(evaluation_run_resolver, "mark_stale_by_collection_id")
+
+    restored = _restore(session=db_session, setup=setup, cuboids=view.before)
+
+    assert restored == 0
+    spy.assert_not_called()
 
 
 def test_restore_track_cuboids__unknown_sequence(db_session: Session) -> None:

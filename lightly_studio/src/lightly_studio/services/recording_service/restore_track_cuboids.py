@@ -61,9 +61,11 @@ def restore_track_cuboids(  # noqa: PLR0913
                 session=session, details=row.details, cuboid=snapshot.cuboid
             )
             restored += 1
-        evaluation_run_resolver.mark_stale_by_collection_id(
-            session=session, collection_id=annotation_source_id
-        )
+        if restored > 0:
+            # This also commits the restored cuboids.
+            evaluation_run_resolver.mark_stale_by_collection_id(
+                session=session, collection_id=annotation_source_id
+            )
     except Exception:
         session.rollback()
         raise

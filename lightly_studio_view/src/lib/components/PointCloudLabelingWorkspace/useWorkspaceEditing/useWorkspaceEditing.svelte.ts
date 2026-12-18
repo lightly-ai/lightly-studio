@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/svelte-query';
 import { fromStore } from 'svelte/store';
+import { toast } from 'svelte-sonner';
 import type { PointCloudWorkspaceContext } from '../provider/types';
 import type { WorkspaceOptions } from '../workspaceOptions';
 import type { useWorkspaceSceneData } from '../useWorkspaceSceneData/useWorkspaceSceneData.svelte';
@@ -128,7 +129,7 @@ export function useWorkspaceEditing(
         onExtended: () => getWorkspace().tickDetails.refetch({ throwOnError: true })
     });
 
-    const { handleApplyDimensions } = useApplyTrackDimensions({
+    const { handleApplyDimensions, isApplying: isApplyingDimensions } = useApplyTrackDimensions({
         getDatasetId: () => getOptions().datasetId,
         getSequenceId: () => getOptions().sequenceId,
         waitForAllSaves,
@@ -173,7 +174,14 @@ export function useWorkspaceEditing(
     });
 
     const transforms = createCuboidTransformState({
-        onTransform: (payload) => handleCuboidTransform(payload)
+        onTransform: (payload) => {
+            // The edit holds the size from before the apply, so its save would undo the apply.
+            if (isApplyingDimensions()) {
+                toast.info('Wait until the dimensions are applied, then edit the cuboid again.');
+                return Promise.resolve(false);
+            }
+            return handleCuboidTransform(payload);
+        }
     });
     const { annotations } = transforms;
 
