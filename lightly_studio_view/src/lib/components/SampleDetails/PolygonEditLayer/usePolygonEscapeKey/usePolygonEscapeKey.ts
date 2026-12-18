@@ -1,5 +1,5 @@
-import { useAnnotationLabelContext } from '$lib/hooks';
-import { stepUpPolygonSelection, type PolygonSelection } from '$lib/utils';
+import { useAnnotationLabelContext } from '#lib/hooks/index.ts';
+import { stepUpPolygonSelection, type PolygonSelection } from '#lib/utils/index.ts';
 
 interface UsePolygonEscapeKeyParams {
     getSelection: () => PolygonSelection;

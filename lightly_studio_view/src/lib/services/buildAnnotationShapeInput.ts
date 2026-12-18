@@ -1,4 +1,4 @@
-import type { AnnotationCreateInput, AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationCreateInput, AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 
 type AnnotationShapeInput = Pick<
     AnnotationCreateInput,

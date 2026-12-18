@@ -1,7 +1,7 @@
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import type { ComponentProps } from 'svelte';
 import SampleSlicRect from './SampleSlicRect.svelte';
 import { toast } from 'svelte-sonner';
@@ -68,22 +68,22 @@ vi.mock('$app/state', () => ({
     page: { params: { dataset_id: 'dataset-1' } }
 }));
 
-vi.mock('$lib/components/SampleAnnotation/utils', async (importOriginal) => ({
+vi.mock('#lib/components/SampleAnnotation/utils.ts', async (importOriginal) => ({
     decodeRLEToBinaryMask: (
-        await importOriginal<typeof import('$lib/components/SampleAnnotation/utils')>()
+        await importOriginal<typeof import('#lib/components/SampleAnnotation/utils.ts')>()
     ).decodeRLEToBinaryMask,
     getImageCoordsFromMouse: getImageCoordsFromMouseMock,
     maskToDataUrl: () => 'data:image/png;base64,mock'
 }));
 
 vi.mock(
-    '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor',
+    '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor.ts',
     () => ({
         default: vi.fn(() => ({ r: 0, g: 0, b: 255, a: 255 }))
     })
 );
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({
         context: mockAnnotationContext,
         setAnnotationId: setAnnotationIdMock,
@@ -91,7 +91,7 @@ vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
     })
 }));
 
-vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsToolbar.svelte.ts', () => ({
     useSampleDetailsToolbarContext: () => ({
         context: mockToolbarContext,
         setSlicStatus(status: 'idle' | 'computing' | 'ready' | 'error') {
@@ -100,8 +100,8 @@ vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', () => ({
     })
 }));
 
-vi.mock('$lib/hooks', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks')>()),
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/index.ts')>()),
     useAnnotation: () => ({ updateAnnotation: updateAnnotationMock }),
     useAnnotationLabels: () => ({ data: [] }),
     useDeleteAnnotation: () => ({ deleteAnnotation: vi.fn() }),
@@ -115,7 +115,7 @@ vi.mock('$lib/hooks', async (importOriginal) => ({
     })
 }));
 
-vi.mock('$lib/utils/slic', () => ({
+vi.mock('#lib/utils/slic.ts', () => ({
     loadSuperpixelsForImage: loadSuperpixelsForImageMock
 }));
 

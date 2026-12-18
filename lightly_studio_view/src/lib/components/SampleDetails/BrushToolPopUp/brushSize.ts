@@ -1,4 +1,4 @@
-import { MAX_BRUSH_SIZE, clampBrushSize } from '$lib/contexts/brushSize';
+import { MAX_BRUSH_SIZE, clampBrushSize } from '#lib/contexts/brushSize.ts';
 
 export const SLIDER_STEPS = 1000;
 const WHEEL_STEP_RATIO = 0.1;

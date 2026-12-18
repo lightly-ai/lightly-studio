@@ -1,10 +1,10 @@
 import posthog from 'posthog-js';
-import { browser } from '$app/environment';
-import { version } from '$lib/version.json';
-import { getAnalyticsConfig } from '$lib/api/lightly_studio_local/sdk.gen';
-// Imported by its own path: $lib/hooks re-exports usePostHog, so going through the barrel would
+import { browser } from '$app/env';
+import { version } from '#lib/version.json';
+import { getAnalyticsConfig } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+// Imported by its own path: #lib/hooks re-exports usePostHog, so going through the barrel would
 // make the two modules import each other.
-import { useFeatureFlags } from '$lib/hooks/useFeatureFlags/useFeatureFlags';
+import { useFeatureFlags } from '#lib/hooks/useFeatureFlags/useFeatureFlags.ts';
 import { get } from 'svelte/store';
 
 // The backend reports this only while LIGHTLY_STUDIO_ANALYTICS_ENABLED is set, so one variable

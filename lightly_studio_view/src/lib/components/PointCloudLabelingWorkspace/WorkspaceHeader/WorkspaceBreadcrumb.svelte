@@ -10,7 +10,7 @@
         BreadcrumbList,
         BreadcrumbPage,
         BreadcrumbSeparator
-    } from '$lib/components/ui/breadcrumb';
+    } from '#lib/components/ui/breadcrumb/index.ts';
     import type { WorkspaceCrumb } from '../types';
     /** Breadcrumb path displayed above the labeling workspace. */
     interface Props {

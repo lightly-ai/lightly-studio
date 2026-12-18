@@ -1,10 +1,10 @@
-import type { ClassifierInfo, AnnotatedSamples, RefineMode } from '$lib/services/types';
+import type { ClassifierInfo, AnnotatedSamples, RefineMode } from '#lib/services/types.ts';
 import { page } from '$app/state';
 import { get, readonly, type Readable, writable } from 'svelte/store';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 import { useClassifierState } from './useClassifierState';
-import { useCreateClassifiersPanel } from '$lib/hooks/useClassifiers/useCreateClassifiersPanel';
-import { useRefineClassifiersPanel } from '$lib/hooks/useClassifiers/useRefineClassifiersPanel';
+import { useCreateClassifiersPanel } from '#lib/hooks/useClassifiers/useCreateClassifiersPanel.ts';
+import { useRefineClassifiersPanel } from '#lib/hooks/useClassifiers/useRefineClassifiersPanel.ts';
 import { toast } from 'svelte-sonner';
 import {
     getAllClassifiers,
@@ -13,11 +13,11 @@ import {
     samplesToRefine,
     commitTempClassifier as commitTempClassifierApi,
     sampleHistory
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import type {
     CreateClassifierRequest,
     CreateClassifierResponse
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 
 // Import the utility functions
 import { useClassifierUtils } from './useClassifierUtils';

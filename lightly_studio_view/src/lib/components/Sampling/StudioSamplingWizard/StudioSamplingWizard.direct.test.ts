@@ -1,4 +1,4 @@
-import { ApiError } from '$lib/api/ApiError';
+import { ApiError } from '#lib/api/ApiError.ts';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import {
     StudioSamplingWizard,

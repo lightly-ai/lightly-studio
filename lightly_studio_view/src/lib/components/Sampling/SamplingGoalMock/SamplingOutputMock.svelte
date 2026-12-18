@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Button } from '$lib/components';
-    import { Input } from '$lib/components/ui/input';
+    import { Button } from '#lib/components/index.ts';
+    import { Input } from '#lib/components/ui/input/index.ts';
 
     interface Props {
         goalTitle: string;

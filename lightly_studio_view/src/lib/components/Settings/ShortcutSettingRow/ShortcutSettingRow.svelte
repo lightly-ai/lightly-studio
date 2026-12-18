@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { cn } from '$lib/utils';
+    import { cn } from '#lib/utils/index.ts';
     import { SettingsFieldRow } from '../SettingsFieldRow';
 
     interface Props {

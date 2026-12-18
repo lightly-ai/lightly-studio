@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { ComponentProps } from 'svelte';
     import PointCloudAnnotationDetails from './PointCloudAnnotationDetails.svelte';
-    import WorkspaceStoryProvider from '$lib/components/PointCloudLabelingWorkspace/WorkspaceStoryProvider';
+    import WorkspaceStoryProvider from '#lib/components/PointCloudLabelingWorkspace/WorkspaceStoryProvider/index.ts';
 
     let {
         annotation,

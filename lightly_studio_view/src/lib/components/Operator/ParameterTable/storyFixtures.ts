@@ -1,4 +1,4 @@
-import type { OperatorParameterColumn } from '$lib/hooks';
+import type { OperatorParameterColumn } from '#lib/hooks/index.ts';
 import { column } from '../fixtures';
 import type { ParameterTableRow } from '../parameterTypeConfig';
 

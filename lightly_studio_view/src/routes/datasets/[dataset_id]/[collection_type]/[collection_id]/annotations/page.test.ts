@@ -1,18 +1,18 @@
 const { trackEvent } = vi.hoisted(() => ({ trackEvent: vi.fn() }));
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     usePostHog: () => ({ trackEvent })
 }));
 vi.mock('$app/state', () => ({
     page: { params: { dataset_id: 'image-collection', collection_id: 'annotation-collection' } }
 }));
-vi.mock('$lib/components', () => ({ AnnotationsGrid: vi.fn() }));
+vi.mock('#lib/components/index.ts', () => ({ AnnotationsGrid: vi.fn() }));
 
 import { render, waitFor } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { describe, expect, it, vi } from 'vitest';
-import * as lightly_studio_local from '$lib/api/lightly_studio_local';
-import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-import { useTags } from '$lib/hooks/useTags/useTags';
+import * as lightly_studio_local from '#lib/api/lightly_studio_local/index.ts';
+import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+import { useTags } from '#lib/hooks/useTags/useTags.ts';
 import AnnotationsPage from './+page.svelte';
 
 const tagIdByCollection: Record<string, string> = {

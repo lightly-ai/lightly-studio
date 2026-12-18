@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-    import { useCustomSourceColors } from '$lib/hooks/useCustomSourceColors';
-    import { getColorByLabel, getColorBySource } from '$lib/utils';
+    import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
+    import { useCustomSourceColors } from '#lib/hooks/useCustomSourceColors/index.ts';
+    import { getColorByLabel, getColorBySource } from '#lib/utils/index.ts';
 
     // The color of a class or annotation source, as the canvas draws it.
     interface Props {

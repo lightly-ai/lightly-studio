@@ -1,7 +1,7 @@
-import { SampleType } from '$lib/api/lightly_studio_local';
+import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
 import { get } from 'svelte/store';
 import { useAdjacentSamples } from '../useAdjacentSamples/useAdjacentSamples';
-import { useAnnotationPlotSelection, useAnnotationSortBy } from '$lib/hooks';
+import { useAnnotationPlotSelection, useAnnotationSortBy } from '#lib/hooks/index.ts';
 import { useGlobalStorage } from '../useGlobalStorage';
 import { useTags } from '../useTags/useTags';
 

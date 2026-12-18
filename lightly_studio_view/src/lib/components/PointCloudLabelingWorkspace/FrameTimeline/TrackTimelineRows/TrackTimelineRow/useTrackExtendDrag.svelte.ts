@@ -1,4 +1,4 @@
-import type { TickView } from '$lib/api/lightly_studio_local/types.gen';
+import type { TickView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { proposeExtent, tickIndexAt, toSeqNumberRange, type ExtendEdge } from '../trackExtension';
 
 interface Extent {

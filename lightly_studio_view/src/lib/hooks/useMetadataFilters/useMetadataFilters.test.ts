@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createMetadataFilters } from './useMetadataFilters';
-import type { MetadataValues } from '$lib/services/loadMetadataInfo';
+import type { MetadataValues } from '#lib/services/loadMetadataInfo';
 
 // Mock the session storage
-vi.mock('$lib/hooks/useSessionStorage/useSessionStorage', () => ({
+vi.mock('#lib/hooks/useSessionStorage/useSessionStorage.ts', () => ({
     useSessionStorage: vi.fn(() => ({
         subscribe: vi.fn(),
         set: vi.fn(),

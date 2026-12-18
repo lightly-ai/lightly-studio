@@ -15,7 +15,7 @@ import { useCuboidTargetSource } from './useCuboidTargetSource';
 import { useDeleteSelectedCuboidShortcut } from './useDeleteSelectedCuboidShortcut';
 import { useSprayCuboidShortcuts } from './useSprayCuboidShortcuts';
 import { useOpenCameraState } from './useOpenCameraState';
-import { useSessionStorage } from '$lib/hooks/useSessionStorage/useSessionStorage';
+import { useSessionStorage } from '#lib/hooks/useSessionStorage/useSessionStorage.ts';
 import { isSelectedCuboidHidden, useAnnotationVisibility } from './useAnnotationVisibility';
 import { useEgoRange } from './EgoRange';
 

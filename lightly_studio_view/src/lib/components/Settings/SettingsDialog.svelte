@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { Button } from '$lib/components';
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { useSettings } from '$lib/hooks/useSettings';
-    import { useSettingsDialog } from '$lib/hooks/useSettingsDialog/useSettingsDialog';
+    import { Button } from '#lib/components/index.ts';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
+    import { useSettings } from '#lib/hooks/useSettings.ts';
+    import { useSettingsDialog } from '#lib/hooks/useSettingsDialog/useSettingsDialog.ts';
     import { SettingsDialogState } from './settingsDialogState.svelte';
     import { SettingsTabs } from './SettingsTabs';
 

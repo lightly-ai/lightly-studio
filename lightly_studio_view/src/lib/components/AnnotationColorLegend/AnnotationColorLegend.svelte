@@ -4,9 +4,9 @@
         useAuth,
         useClassColorPicker,
         useSaveAnnotationClassColor
-    } from '$lib/hooks';
-    import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-    import { getColorByLabel } from '$lib/utils';
+    } from '#lib/hooks/index.ts';
+    import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
+    import { getColorByLabel } from '#lib/utils/index.ts';
     import { ColorPicker } from '../ui/color-picker';
 
     const {

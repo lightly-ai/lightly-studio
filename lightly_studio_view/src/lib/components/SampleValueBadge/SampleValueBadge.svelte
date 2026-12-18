@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { cn, getSimilarityColor } from '$lib/utils';
+    import { cn, getSimilarityColor } from '#lib/utils/index.ts';
     import { formatOrderValue } from './SampleValueBadge.helpers';
 
     interface Props {

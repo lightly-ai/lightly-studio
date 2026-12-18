@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useClassifiers } from './useClassifiers';
 import { get } from 'svelte/store';
-import type { ClassifierInfo } from '$lib/services/types';
+import type { ClassifierInfo } from '#lib/services/types.ts';
 import { waitFor } from '@testing-library/svelte';
 import { useGlobalStorage } from '../useGlobalStorage';
 import { useClassifierState } from './useClassifierState';
-import * as utils from '$lib/utils';
-import * as sdk from '$lib/api/lightly_studio_local';
+import * as utils from '#lib/utils/index.ts';
+import * as sdk from '#lib/api/lightly_studio_local/index.ts';
 
 type ApiResult<T extends (...args: never[]) => Promise<unknown>> = Awaited<ReturnType<T>>;
 

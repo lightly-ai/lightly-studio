@@ -17,8 +17,8 @@ const toggleSampleSelection = vi.fn();
 const handleEscape = vi.fn();
 const deleteWithUndo = vi.fn().mockResolvedValue(true);
 let userRole: string | undefined = 'labeler';
-vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/contexts/SampleDetailsToolbar.svelte')>()),
+vi.mock('#lib/contexts/SampleDetailsToolbar.svelte.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/contexts/SampleDetailsToolbar.svelte.ts')>()),
     createSampleDetailsToolbarContext: () => mockToolbarContext,
     useSampleDetailsToolbarContext: () => ({
         context: mockToolbarContext,
@@ -31,13 +31,13 @@ vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', async (importOriginal) => (
     })
 }));
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     createAnnotationLabelContext: (initial: Record<string, unknown>) =>
         Object.assign(mockAnnotationLabelContext, initial),
     useAnnotationLabelContext: () => ({ context: mockAnnotationLabelContext })
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         toggleSampleSelection,
         toggleSampleAnnotationCropSelection: vi.fn(),
@@ -58,49 +58,49 @@ vi.mock('$lib/hooks/useGlobalStorage', () => ({
     })
 }));
 
-vi.mock('$lib/hooks/useHideAnnotations', () => ({
+vi.mock('#lib/hooks/useHideAnnotations.ts', () => ({
     useHideAnnotations: () => ({ handleKeyEvent: vi.fn() })
 }));
 
-vi.mock('$lib/hooks/useAnnotationSelection/useAnnotationSelection', () => ({
+vi.mock('#lib/hooks/useAnnotationSelection/useAnnotationSelection.ts', () => ({
     useAnnotationSelection: () => ({ selectAnnotation: vi.fn() })
 }));
 
-vi.mock('$lib/hooks/useAnnotationTarget/useAnnotationTarget.svelte', () => ({
+vi.mock('#lib/hooks/useAnnotationTarget/useAnnotationTarget.svelte.ts', () => ({
     useAnnotationTarget: vi.fn()
 }));
 
-vi.mock('$lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte.ts', () => ({
     useDeleteAnnotationWithUndo: () => ({ deleteWithUndo })
 }));
 
-vi.mock('$lib/hooks/useOperatorsDialog/useOperatorsDialog', () => ({
+vi.mock('#lib/hooks/useOperatorsDialog/useOperatorsDialog.ts', () => ({
     useOperatorsDialog: () => ({
         openOperatorsDialog: vi.fn(),
         isOperatorsDialogOpen: writable(false)
     })
 }));
-vi.mock('$lib/hooks/useSettingsDialog/useSettingsDialog', () => ({
+vi.mock('#lib/hooks/useSettingsDialog/useSettingsDialog.ts', () => ({
     useSettingsDialog: () => ({
         openSettingsDialog: vi.fn(),
         isSettingsDialogOpen: writable(false)
     })
 }));
-vi.mock('$lib/hooks/useSettings', () => ({
+vi.mock('#lib/hooks/useSettings.ts', () => ({
     useSettings: () => ({ settingsStore: writable({ key_toggle_edit_mode: 'e' }) })
 }));
-vi.mock('$lib/hooks/usePostHog', () => ({
+vi.mock('#lib/hooks/usePostHog.ts', () => ({
     usePostHog: () => ({ trackEvent: vi.fn() })
 }));
 
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: () => ({ user: userRole ? { role: userRole } : undefined })
 }));
 
 vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn() }));
 vi.mock('$app/state', () => ({ page: { data: {} } }));
 
-vi.mock('$lib/components', async () => {
+vi.mock('#lib/components/index.ts', async () => {
     const stub = (await import('./SampleDetailsPanel.stub.svelte')).default;
     return {
         Button: stub,

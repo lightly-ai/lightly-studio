@@ -4,10 +4,10 @@ import { flushSync } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import Harness from './WorkspaceControllerHarness.svelte';
 
-vi.mock('$lib/hooks/useTickDetails/useTickDetails', () => ({
+vi.mock('#lib/hooks/useTickDetails/useTickDetails.ts', () => ({
     useTickDetails: () => ({ tickDetails: { data: undefined } })
 }));
-vi.mock('$lib/hooks/useTickData/getTickDataOptions', () => ({
+vi.mock('#lib/hooks/useTickData/getTickDataOptions.ts', () => ({
     getTickDataOptions: () => ({
         queryKey: ['tick-data'],
         queryFn: async () => ({
@@ -30,7 +30,7 @@ vi.mock('$lib/hooks/useTickData/getTickDataOptions', () => ({
         })
     })
 }));
-vi.mock('$lib/api/lightly_studio_local/@tanstack/svelte-query.gen', async (importOriginal) => ({
+vi.mock('#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts', async (importOriginal) => ({
     ...(await importOriginal<object>()),
     getSummaryOptions: () => ({
         queryKey: ['summary'],

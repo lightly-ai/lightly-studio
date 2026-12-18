@@ -12,12 +12,12 @@ import { useDeleteSequenceTrack } from '../useDeleteSequenceTrack';
 import { useUpdateCuboidClass } from '../useUpdateCuboidClass';
 import { getSequenceTracksSequenceQueryKey } from '../FrameTimeline/sequenceTracksQueryKey';
 import { createCuboidTransformState } from '../CuboidLayer/cuboidTransformState';
-import { annotationIds } from '$lib/services/annotationIdMap';
-import { getTickDetailsSequenceQueryKey, useGlobalStorage } from '$lib/hooks';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
+import { getTickDetailsSequenceQueryKey, useGlobalStorage } from '#lib/hooks/index.ts';
 import type { WorkspaceTool } from '../domain';
-import type { CuboidBox } from '$lib/components/PointCloudLabelingWorkspace/CuboidDraft';
+import type { CuboidBox } from '#lib/components/PointCloudLabelingWorkspace/CuboidDraft/index.ts';
 import type { CuboidTarget } from '../useCuboidTargetSource';
-import { useSprayCuboid } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
+import { useSprayCuboid } from '#lib/components/PointCloudLabelingWorkspace/SprayCuboid/index.ts';
 
 /** Shared annotation selection, tools, and persistence for every scene viewport. */
 export function useWorkspaceEditing(

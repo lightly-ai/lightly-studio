@@ -1,5 +1,5 @@
 import { fromStore } from 'svelte/store';
-import { useLocalStorage } from '$lib/hooks/useLocalStorage/useLocalStorage';
+import { useLocalStorage } from '#lib/hooks/useLocalStorage/useLocalStorage.ts';
 import type { EgoRange } from './egoRange';
 import {
     clampEgoRangeRadius,

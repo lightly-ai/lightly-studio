@@ -1,6 +1,6 @@
 <script lang="ts">
     import { Pane, PaneGroup, PaneResizer } from 'paneforge';
-    import { cn } from '$lib/utils';
+    import { cn } from '#lib/utils/index.ts';
     import WorkspaceStatusPanel from '../WorkspaceStatusPanel/WorkspaceStatusPanel.svelte';
     import WorkspaceSceneHeader from '../WorkspaceSceneHeader/WorkspaceSceneHeader.svelte';
     import WorkspaceViewport from '../WorkspaceViewport/WorkspaceViewport.svelte';

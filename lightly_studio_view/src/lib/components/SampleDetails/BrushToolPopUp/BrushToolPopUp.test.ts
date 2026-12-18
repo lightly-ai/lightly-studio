@@ -2,7 +2,7 @@ import { render, fireEvent, getByLabelText, queryByLabelText } from '@testing-li
 import { writable } from 'svelte/store';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import BrushTool from './BrushToolPopUp.svelte';
-import { BrushMode } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import { BrushMode } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
 
 let mockContext: {
     brush: {
@@ -26,7 +26,7 @@ const settingsStore = writable({
     key_toolbar_eraser: 'x'
 });
 
-vi.mock('$lib/hooks/useSettings', () => ({
+vi.mock('#lib/hooks/useSettings.ts', () => ({
     useSettings: () => ({
         settingsStore
     })
@@ -34,13 +34,13 @@ vi.mock('$lib/hooks/useSettings', () => ({
 
 const mockUpdateLastAnnotationBrushDiameter = vi.fn();
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         updateLastAnnotationBrushDiameter: mockUpdateLastAnnotationBrushDiameter
     })
 }));
 
-vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', async (importOriginal) => {
+vi.mock('#lib/contexts/SampleDetailsToolbar.svelte.ts', async (importOriginal) => {
     const original = await importOriginal<object>();
     return {
         ...original,
@@ -56,7 +56,7 @@ vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', async (importOriginal) => {
     };
 });
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({
         context: mockAnnotationLabelContext,
         setAnnotationId(id: string | null) {

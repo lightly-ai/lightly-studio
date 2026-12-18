@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { Input } from '$lib/components/ui/input/index.js';
-    import { Tooltip } from '$lib/components/ui/tooltip';
-    import type { TagView } from '$lib/services/types';
-    import { Button } from '$lib/components';
+    import { Input } from '#lib/components/ui/input/index.js';
+    import { Tooltip } from '#lib/components/ui/tooltip/index.ts';
+    import type { TagView } from '#lib/services/types.ts';
+    import { Button } from '#lib/components/index.ts';
 
     interface Props {
         options: TagView[];

@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import { Spinner } from '$lib/components';
+    import { Spinner } from '#lib/components/index.ts';
 
     interface Props {
         loading: boolean;

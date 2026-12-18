@@ -2,8 +2,8 @@ import {
     createCaption as createCaptionRequest,
     type CaptionCreateInput,
     type CreateCaptionResponse
-} from '$lib/api/lightly_studio_local';
-import { useReversibleActions, type EditRequestOptions } from '$lib/hooks/useReversibleActions';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { useReversibleActions, type EditRequestOptions } from '#lib/hooks/useReversibleActions.ts';
 
 export const useCreateCaption = () => {
     const { invalidateRedo } = useReversibleActions();

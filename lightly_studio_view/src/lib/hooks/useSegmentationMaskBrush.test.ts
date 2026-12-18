@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { get } from 'svelte/store';
-import type { AnnotationType, AnnotationView } from '$lib/api/lightly_studio_local';
-import type { AnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+import type { AnnotationType, AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import type { AnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
 
 import { useSegmentationMaskBrush } from './useSegmentationMaskBrush';
 import { useGlobalStorage } from './useGlobalStorage';
@@ -10,8 +10,8 @@ import { HISTORY_REQUEST, useReversibleActions } from './useReversibleActions';
 import {
     computeBoundingBoxFromMask,
     encodeBinaryMaskToRLE
-} from '$lib/components/SampleAnnotation/utils';
-import { applySegmentationMaskConstraints } from '$lib/utils/segmentationOverlap';
+} from '#lib/components/SampleAnnotation/utils.ts';
+import { applySegmentationMaskConstraints } from '#lib/utils/segmentationOverlap/index.ts';
 import { toast } from 'svelte-sonner';
 
 const annotationLabelContext: AnnotationLabelContext = {
@@ -23,7 +23,7 @@ const annotationLabelContext: AnnotationLabelContext = {
     annotationType: null
 };
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({
         context: annotationLabelContext,
         setAnnotationId(id: string | null) {
@@ -45,13 +45,13 @@ vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
     })
 }));
 
-vi.mock('$lib/components/SampleAnnotation/utils', () => ({
+vi.mock('#lib/components/SampleAnnotation/utils.ts', () => ({
     computeBoundingBoxFromMask: vi.fn(),
     encodeBinaryMaskToRLE: vi.fn(),
     getBoundingBox: vi.fn()
 }));
 
-vi.mock('$lib/utils/segmentationOverlap', () => ({
+vi.mock('#lib/utils/segmentationOverlap/index.ts', () => ({
     applySegmentationMaskConstraints: vi.fn(async () => [])
 }));
 
@@ -60,18 +60,18 @@ const createLabel = vi.fn();
 const deleteAnnotation = vi.fn();
 const updateAnnotation = vi.fn();
 
-vi.mock('$lib/hooks/useCreateAnnotation/useCreateAnnotation', () => ({
+vi.mock('#lib/hooks/useCreateAnnotation/useCreateAnnotation.ts', () => ({
     useCreateAnnotation: () => ({ createAnnotation })
 }));
 
 const updateAnnotations = vi.fn();
-vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
+vi.mock('#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts', () => ({
     useUpdateAnnotationsMutation: () => ({ updateAnnotations })
 }));
 
 const createLabelState = { canCreateLabel: true };
-vi.mock('$lib/hooks/useCreateLabel/useCreateLabel', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks/useCreateLabel/useCreateLabel')>()),
+vi.mock('#lib/hooks/useCreateLabel/useCreateLabel.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/useCreateLabel/useCreateLabel.ts')>()),
     useCreateLabel: () => ({ createLabel, canCreateLabel: createLabelState.canCreateLabel })
 }));
 

@@ -3,10 +3,10 @@ import type {
     AnnotationUpdateInput,
     AnnotationView,
     CreateAnnotationResponse
-} from '$lib/api/lightly_studio_local';
-import { ApiError } from '$lib/api/ApiError';
-import { getBoundingBox } from '$lib/components/SampleAnnotation/utils';
-import { HISTORY_REQUEST, type EditRequestOptions } from '$lib/hooks/useReversibleActions';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { ApiError } from '#lib/api/ApiError.ts';
+import { getBoundingBox } from '#lib/components/SampleAnnotation/utils.ts';
+import { HISTORY_REQUEST, type EditRequestOptions } from '#lib/hooks/useReversibleActions.ts';
 
 type AnnotationLabelOption = {
     annotation_label_id?: string;

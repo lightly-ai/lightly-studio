@@ -1,5 +1,5 @@
 import { isEqual } from 'lodash-es';
-import type { GetEmbeddings2dRequest } from '$lib/api/lightly_studio_local/types.gen';
+import type { GetEmbeddings2dRequest } from '#lib/api/lightly_studio_local/types.gen.ts';
 
 export interface PlotLayoutKey {
     collectionId: string;

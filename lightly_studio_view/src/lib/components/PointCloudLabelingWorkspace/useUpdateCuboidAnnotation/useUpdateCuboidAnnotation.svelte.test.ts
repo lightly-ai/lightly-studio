@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'svelte-sonner';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
-import { HISTORY_REQUEST, type ReversibleAction } from '$lib/hooks/useReversibleActions';
-import { createAnnotationIdMap } from '$lib/services/annotationIdMap';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { HISTORY_REQUEST, type ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
+import { createAnnotationIdMap } from '#lib/services/annotationIdMap.ts';
 import { useUpdateCuboidAnnotation } from './useUpdateCuboidAnnotation.svelte';
 
 const { updateAnnotations } = vi.hoisted(() => ({ updateAnnotations: vi.fn() }));
 
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useUpdateAnnotationsMutation: () => ({ updateAnnotations })
 }));
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));

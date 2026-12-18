@@ -1,7 +1,7 @@
 import { render } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { describe, expect, it } from 'vitest';
-import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
+import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
 import HoldEditLockHarness from './HoldEditLockHarness.test.svelte';
 
 describe('holdEditLock', () => {

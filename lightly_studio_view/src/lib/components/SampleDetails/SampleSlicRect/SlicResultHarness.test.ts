@@ -2,7 +2,7 @@ import { render } from '@testing-library/svelte';
 import { expect, it, vi } from 'vitest';
 import SlicResultHarness from './SlicResultHarness.svelte';
 
-vi.mock('$lib/utils/slic', () => ({
+vi.mock('#lib/utils/slic.ts', () => ({
     loadSuperpixelsForImage: () => new Promise(() => {})
 }));
 

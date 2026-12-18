@@ -8,7 +8,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => {
 });
 
 const trackEvent = vi.fn();
-vi.mock('$lib/hooks/usePostHog', () => ({
+vi.mock('#lib/hooks/usePostHog.ts', () => ({
     usePostHog: () => ({ trackEvent })
 }));
 
@@ -16,12 +16,12 @@ const { invalidateAnnotationGridQueries, useInvalidateAnnotationGridQueries } = 
     invalidateAnnotationGridQueries: vi.fn(),
     useInvalidateAnnotationGridQueries: vi.fn()
 }));
-vi.mock('$lib/hooks/useInvalidateAnnotationGridQueries', () => ({
+vi.mock('#lib/hooks/useInvalidateAnnotationGridQueries/index.ts', () => ({
     useInvalidateAnnotationGridQueries
 }));
 
 const { invalidateRedo } = vi.hoisted(() => ({ invalidateRedo: vi.fn() }));
-vi.mock('$lib/hooks/useReversibleActions', () => ({
+vi.mock('#lib/hooks/useReversibleActions.ts', () => ({
     useReversibleActions: () => ({ invalidateRedo })
 }));
 

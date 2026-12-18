@@ -1,26 +1,26 @@
-import { isAnnotationSourceBlocked } from '$lib/hooks/useAnnotationTarget/annotationSourceGuard';
-import type { AnnotationUpdateInput, AnnotationView } from '$lib/api/lightly_studio_local';
+import { isAnnotationSourceBlocked } from '#lib/hooks/useAnnotationTarget/annotationSourceGuard.ts';
+import type { AnnotationUpdateInput, AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import {
     computeBoundingBoxFromMask,
     encodeBinaryMaskToRLE
-} from '$lib/components/SampleAnnotation/utils';
-import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-import { useCreateAnnotation } from '$lib/hooks/useCreateAnnotation/useCreateAnnotation';
+} from '#lib/components/SampleAnnotation/utils.ts';
+import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+import { useCreateAnnotation } from '#lib/hooks/useCreateAnnotation/useCreateAnnotation.ts';
 import {
     AnnotationClassNotAvailableError,
     useCreateLabel
-} from '$lib/hooks/useCreateLabel/useCreateLabel';
-import { addAnnotationUpdateToUndoStack } from '$lib/services/addAnnotationUpdateToUndoStack';
-import type { BoundingBox } from '$lib/types';
+} from '#lib/hooks/useCreateLabel/useCreateLabel.ts';
+import { addAnnotationUpdateToUndoStack } from '#lib/services/addAnnotationUpdateToUndoStack.ts';
+import type { BoundingBox } from '#lib/types.ts';
 import { toast } from 'svelte-sonner';
 import { get } from 'svelte/store';
 import { useGlobalStorage } from './useGlobalStorage';
-import { resolveStickyClass, useStickyClass } from '$lib/hooks/useStickyClass/useStickyClass';
-import { addAnnotationCreateToUndoStack } from '$lib/services/addAnnotationCreateToUndoStack';
+import { resolveStickyClass, useStickyClass } from '#lib/hooks/useStickyClass/useStickyClass.ts';
+import { addAnnotationCreateToUndoStack } from '#lib/services/addAnnotationCreateToUndoStack.ts';
 import { useUpdateAnnotationsMutation } from './useUpdateAnnotationsMutation/useUpdateAnnotationsMutation';
-import { applySegmentationMaskConstraints } from '$lib/utils/segmentationOverlap';
-import { restoreOverriddenSegmentationAnnotationsForUndo } from '$lib/services/restoreOverriddenSegmentationAnnotationsForUndo';
-import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
+import { applySegmentationMaskConstraints } from '#lib/utils/segmentationOverlap/index.ts';
+import { restoreOverriddenSegmentationAnnotationsForUndo } from '#lib/services/restoreOverriddenSegmentationAnnotationsForUndo.ts';
+import type { EditRequestOptions } from '#lib/hooks/useReversibleActions.ts';
 
 type LabelList = { annotation_label_id?: string; annotation_label_name?: string }[];
 type SegmentationMaskRLE = ReturnType<typeof encodeBinaryMaskToRLE>;

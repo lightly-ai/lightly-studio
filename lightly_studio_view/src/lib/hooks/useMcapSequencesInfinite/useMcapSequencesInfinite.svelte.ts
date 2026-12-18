@@ -1,8 +1,11 @@
-import { listMcapSequencesInfiniteOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { listMcapSequencesInfiniteOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { createInfiniteQuery, useQueryClient } from '@tanstack/svelte-query';
 import { type Writable, writable } from 'svelte/store';
-import type { McapSequenceFilter, McapSequenceView } from '$lib/api/lightly_studio_local/types.gen';
-import { GRID_PAGE_SIZE } from '$lib/constants';
+import type {
+    McapSequenceFilter,
+    McapSequenceView
+} from '#lib/api/lightly_studio_local/types.gen.ts';
+import { GRID_PAGE_SIZE } from '#lib/constants.ts';
 
 interface UseMcapSequencesInfiniteParams {
     collection_id: string;

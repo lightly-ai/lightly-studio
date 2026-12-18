@@ -107,8 +107,8 @@ describe('useSequenceHashState', () => {
 
         expect(lastGoto().hash).toBe('#tick=2&camera=CAM_B');
         expect(lastGoto().options).toMatchObject({
-            replaceState: false,
-            noScroll: true,
+            replace: false,
+            reset: false,
             state: { cameraEntry: true }
         });
     });
@@ -119,7 +119,7 @@ describe('useSequenceHashState', () => {
         hashState.setOpenCamera('CAM_B', 'replace');
 
         expect(lastGoto().hash).toBe('#tick=2&camera=CAM_B');
-        expect(lastGoto().options).toMatchObject({ replaceState: true });
+        expect(lastGoto().options).toMatchObject({ replace: true });
     });
 
     it('keeps the camera when the tick changes right after a switch', () => {
@@ -158,7 +158,7 @@ describe('useSequenceHashState', () => {
 
         expect(back).not.toHaveBeenCalled();
         expect(lastGoto().hash).toBe('#tick=2');
-        expect(lastGoto().options).toMatchObject({ replaceState: true });
+        expect(lastGoto().options).toMatchObject({ replace: true });
     });
 
     it('syncs the camera and tick from the URL after a popstate to another page', () => {
@@ -185,7 +185,7 @@ describe('useSequenceHashState', () => {
         expect(hashState.tick).toBe(9);
         expect(hashState.openCamera).toBeUndefined();
         expect(lastGoto().hash).toBe('#tick=9');
-        expect(lastGoto().options).toMatchObject({ replaceState: true });
+        expect(lastGoto().options).toMatchObject({ replace: true });
     });
 
     it('defers tick writes while history.back is pending', () => {
@@ -217,7 +217,7 @@ describe('useSequenceHashState', () => {
 
         expect(back).not.toHaveBeenCalled();
         expect(lastGoto().hash).toBe('#tick=5');
-        expect(lastGoto().options).toMatchObject({ replaceState: true });
+        expect(lastGoto().options).toMatchObject({ replace: true });
     });
 
     it('pops again after a camera reopens from a forward navigation', () => {

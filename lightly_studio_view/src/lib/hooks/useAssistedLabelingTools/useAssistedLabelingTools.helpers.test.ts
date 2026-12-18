@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LabelingModelView } from '$lib/api/lightly_studio_local';
+import type { LabelingModelView } from '#lib/api/lightly_studio_local/index.ts';
 import {
     findSelectedModel,
     getModelSaveAs,

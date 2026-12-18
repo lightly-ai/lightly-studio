@@ -1,4 +1,4 @@
-import { embedImageFromFileMutation } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { embedImageFromFileMutation } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { createMutation } from '@tanstack/svelte-query';
 import { get, readonly, writable, type Readable } from 'svelte/store';
 

@@ -6,17 +6,17 @@ import {
     toMetadataFilters,
     toRange,
     patchFilters
-} from '$lib/utils/gridFilter';
-import { SortDirection } from '$lib/api/lightly_studio_local';
+} from '#lib/utils/gridFilter/index.ts';
+import { SortDirection } from '#lib/api/lightly_studio_local/index.ts';
 import type {
     EmbeddingRegion,
     VideoFilter,
     VideoFieldsBoundsView,
     VideoSortFieldExpr
-} from '$lib/api/lightly_studio_local';
-import type { CategoricalMetadataValues } from '$lib/services/types';
+} from '#lib/api/lightly_studio_local/index.ts';
+import type { CategoricalMetadataValues } from '#lib/services/types.ts';
 import type { PlotSelection } from '../useEmbeddingFilter/useEmbeddingPlotSelection';
-import type { useImageFilters } from '$lib/hooks';
+import type { useImageFilters } from '#lib/hooks/index.ts';
 type QueryExpression = NonNullable<
     Parameters<ReturnType<typeof useImageFilters>['updateQueryExpr']>[0]
 >;

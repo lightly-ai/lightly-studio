@@ -6,12 +6,12 @@ import Page from './+page.svelte';
 import { load } from './+page';
 import type { PageData } from './$types';
 import { flushSync } from 'svelte';
-import type { SlotRegistry } from '$lib/extensions';
-import { registry } from '$lib/extensions/registry';
+import type { SlotRegistry } from '#lib/extensions/index.ts';
+import { registry } from '#lib/extensions/registry.ts';
 import FakeSlotWrapper, {
     resetFakeSlotWrapper,
     setFakeSlotWrapper
-} from '$lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
+} from '#lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
 
 let summaryData: { file_name: string; lidar_channels: []; camera_channels: [] } | undefined;
 const adjacentSequences = vi.hoisted(() => ({
@@ -21,40 +21,40 @@ const adjacentSequences = vi.hoisted(() => ({
 }));
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), afterNavigate: vi.fn() }));
-vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
 
 vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@tanstack/svelte-query')>()),
     useQueryClient: () => ({ invalidateQueries: vi.fn() })
 }));
 
-vi.mock('$lib/components/PointCloudLabelingWorkspace/useStartSequenceTrack', () => ({
+vi.mock('#lib/components/PointCloudLabelingWorkspace/useStartSequenceTrack/index.ts', () => ({
     useStartSequenceTrack: () => ({ handleStartTrack: vi.fn() })
 }));
 
-vi.mock('$lib/components/PointCloudLabelingWorkspace/useExtendSequenceTrack', () => ({
+vi.mock('#lib/components/PointCloudLabelingWorkspace/useExtendSequenceTrack/index.ts', () => ({
     useExtendSequenceTrack: () => ({ handleExtendTrack: vi.fn() })
 }));
 
-vi.mock('$lib/components/PointCloudLabelingWorkspace/useDeleteSequenceTrack', () => ({
+vi.mock('#lib/components/PointCloudLabelingWorkspace/useDeleteSequenceTrack/index.ts', () => ({
     useDeleteSequenceTrack: () => ({ handleDeleteTrack: vi.fn() })
 }));
 
 vi.mock(
-    '$lib/components/PointCloudLabelingWorkspace/FrameTimeline/useSequenceTracks.svelte',
+    '#lib/components/PointCloudLabelingWorkspace/FrameTimeline/useSequenceTracks.svelte.ts',
     () => ({
         useSequenceTracks: () => ({ query: { data: { tracks: [] } } })
     })
 );
 
 vi.mock(
-    '$lib/components/PointCloudLabelingWorkspace/FrameTimeline/useSequenceTickTags.svelte',
+    '#lib/components/PointCloudLabelingWorkspace/FrameTimeline/useSequenceTickTags.svelte.ts',
     () => ({
         useSequenceTickTags: () => ({ query: { data: { tags: [] } } })
     })
 );
 
-vi.mock('$lib/components/PointCloudLabelingWorkspace/EgoRange/useEgoPosition.svelte', () => ({
+vi.mock('#lib/components/PointCloudLabelingWorkspace/EgoRange/useEgoPosition.svelte.ts', () => ({
     useEgoPosition: () => ({ query: { data: undefined } })
 }));
 
@@ -69,33 +69,36 @@ vi.mock('$app/state', () => ({
     navigating: { type: null }
 }));
 
-vi.mock('$lib/hooks/useAdjacentMcapSequences/useAdjacentMcapSequences', () => ({
+vi.mock('#lib/hooks/useAdjacentMcapSequences/useAdjacentMcapSequences.ts', () => ({
     useAdjacentMcapSequences: () => ({ query: adjacentSequences, refetch: vi.fn() })
 }));
 
-vi.mock('$lib/components/PointCloudLabelingWorkspace/useUpdateCuboidClass', () => ({
+vi.mock('#lib/components/PointCloudLabelingWorkspace/useUpdateCuboidClass/index.ts', () => ({
     useUpdateCuboidClass: () => ({ handleLabelChange: vi.fn() })
 }));
 
-vi.mock('$lib/components/PointCloudLabelingWorkspace/useCreateCuboidAnnotation', async () => {
-    const { writable } = await import('svelte/store');
-    return {
-        useCreateCuboidAnnotation: () => ({
-            handleCreateCuboid: vi.fn(),
-            showSelectClassDialog: writable(false),
-            handleClassSelected: vi.fn(),
-            handleClassDialogCancel: vi.fn(),
-            getRememberedLabel: () => undefined,
-            labels: { data: [] },
-            tracks: { data: [] }
-        })
-    };
-});
+vi.mock(
+    '#lib/components/PointCloudLabelingWorkspace/useCreateCuboidAnnotation/index.ts',
+    async () => {
+        const { writable } = await import('svelte/store');
+        return {
+            useCreateCuboidAnnotation: () => ({
+                handleCreateCuboid: vi.fn(),
+                showSelectClassDialog: writable(false),
+                handleClassSelected: vi.fn(),
+                handleClassDialogCancel: vi.fn(),
+                getRememberedLabel: () => undefined,
+                labels: { data: [] },
+                tracks: { data: [] }
+            })
+        };
+    }
+);
 
-vi.mock('$lib/hooks', async () => {
+vi.mock('#lib/hooks/index.ts', async () => {
     const { readonly, writable } = await import('svelte/store');
-    const { useSettings } = await import('$lib/hooks/useSettings');
-    const { useEditLock } = await import('$lib/hooks/useEditLock/useEditLock');
+    const { useSettings } = await import('#lib/hooks/useSettings.ts');
+    const { useEditLock } = await import('#lib/hooks/useEditLock/useEditLock.ts');
     const featureFlags = writable<string[]>([]);
     return {
         useSettings,
@@ -202,7 +205,7 @@ describe('[collection_type]/[collection_id]/mcap-sequences/[sequence_id] page', 
         const [url, options] = vi.mocked(goto).mock.calls[0];
         expect(url).toBeInstanceOf(URL);
         expect((url as URL).hash).toBe('#tick=2');
-        expect(options).toMatchObject({ replaceState: true, noScroll: true, keepFocus: true });
+        expect(options).toMatchObject({ replace: true, reset: false });
     });
 
     it('opens the next sequence from the timeline on its first tick', async () => {

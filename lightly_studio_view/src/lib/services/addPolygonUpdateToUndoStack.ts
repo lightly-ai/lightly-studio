@@ -1,5 +1,5 @@
-import type { ReversibleAction } from '$lib/hooks';
-import type { PolygonParts } from '$lib/utils';
+import type { ReversibleAction } from '#lib/hooks/index.ts';
+import type { PolygonParts } from '#lib/utils/index.ts';
 
 export const POLYGON_EDIT_GROUP_ID = 'polygon-edit';
 

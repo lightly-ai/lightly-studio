@@ -1,8 +1,8 @@
 <script lang="ts">
     import WorkspaceViewFilters from './WorkspaceViewFilters/WorkspaceViewFilters.svelte';
     import { WorkspaceChannelSelect } from '../WorkspaceChannelSelect';
-    import type { ChannelSummaryView } from '$lib/api/lightly_studio_local/types.gen';
-    import type { ColorMode } from '$lib/components/PointCloudViewer';
+    import type { ChannelSummaryView } from '#lib/api/lightly_studio_local/types.gen.ts';
+    import type { ColorMode } from '#lib/components/PointCloudViewer/index.ts';
 
     /** What the 3D scene shows: the coordinate frame, the point color and the lidar channels. */
     interface Props {

@@ -1,12 +1,12 @@
 <script lang="ts">
-    import { routeHelpers } from '$lib/routes';
+    import { routeHelpers } from '#lib/routes.ts';
     import AnnotationDetailsPanel from './AnnotationDetailsPanel/AnnotationDetailsPanel.svelte';
     import AnnotationDetailsBreadcrumb from './AnnotationDetailsBreadcrumb/AnnotationDetailsBreadcrumb.svelte';
     import {
         type AnnotationDetailsWithPayloadView,
         type AnnotationUpdateInput,
         type AnnotationView
-    } from '$lib/api/lightly_studio_local';
+    } from '#lib/api/lightly_studio_local/index.ts';
     import { type Snippet } from 'svelte';
     import SampleDetailsPanel from '../SampleDetails/SampleDetailsPanel.svelte';
     import { goto } from '$app/navigation';

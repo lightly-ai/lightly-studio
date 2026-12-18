@@ -2,13 +2,13 @@ import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { render } from '@testing-library/svelte';
 import Page from './+page.svelte';
 import { writable } from 'svelte/store';
-import type { VideoView, CollectionView } from '$lib/api/lightly_studio_local/types.gen';
-import { SampleType } from '$lib/api/lightly_studio_local';
-import { useVideo, useCollectionWithChildren } from '$lib/hooks';
+import type { VideoView, CollectionView } from '#lib/api/lightly_studio_local/types.gen.ts';
+import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
+import { useVideo, useCollectionWithChildren } from '#lib/hooks/index.ts';
 import type { PageData } from './$types';
 import type { LayoutLoadResult } from '../../+layout';
 
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useVideo: vi.fn(),
     useCollectionWithChildren: vi.fn(),
     useTrackSampleInspected: vi.fn()
@@ -17,7 +17,7 @@ vi.mock('$lib/hooks', () => ({
 // Track which components were rendered
 let renderedComponents: string[] = [];
 
-vi.mock('$lib/components', () => {
+vi.mock('#lib/components/index.ts', () => {
     const createMockComponent = (name: string) => {
         function MockComponent() {
             renderedComponents.push(name);
@@ -42,7 +42,7 @@ vi.mock('$lib/components', () => {
     };
 });
 
-vi.mock('$lib/components/VideoDetailsBreadcrumb/VideoDetailsBreadcrumb.svelte', () => ({
+vi.mock('#lib/components/VideoDetailsBreadcrumb/VideoDetailsBreadcrumb.svelte', () => ({
     default: function MockVideoDetailsBreadcrumb() {
         renderedComponents.push('VideoDetailsBreadcrumb');
         return {

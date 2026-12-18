@@ -1,5 +1,5 @@
-import { readImageOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import type { ImageView } from '$lib/api/lightly_studio_local/types.gen';
+import { readImageOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import type { ImageView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import { createQuery, useQueryClient, type CreateQueryResult } from '@tanstack/svelte-query';
 
 export const useImage = (

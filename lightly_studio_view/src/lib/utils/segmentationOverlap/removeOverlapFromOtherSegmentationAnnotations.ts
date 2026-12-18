@@ -1,9 +1,9 @@
-import type { AnnotationUpdateInput } from '$lib/api/lightly_studio_local';
+import type { AnnotationUpdateInput } from '#lib/api/lightly_studio_local/index.ts';
 import {
     computeBoundingBoxFromMask,
     decodeRLEToBinaryMask,
     encodeBinaryMaskToRLE
-} from '$lib/components/SampleAnnotation/utils';
+} from '#lib/components/SampleAnnotation/utils.ts';
 import type { OverriddenSegmentationAnnotations, RemoveOverlapParams } from './types';
 
 /**

@@ -1,5 +1,5 @@
 import { goto } from '$app/navigation';
-import { routeHelpers } from '$lib/routes';
+import { routeHelpers } from '#lib/routes.ts';
 
 interface NavigateParams {
     datasetId: string;
@@ -19,7 +19,7 @@ export function usePointCloudNavigation() {
                 sequenceId: params.sampleId,
                 groupId: params.groupId
             }),
-            { invalidateAll: true }
+            { refreshAll: true }
         );
         return true;
     }

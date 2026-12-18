@@ -2,8 +2,8 @@
     import type {
         AnnotationView,
         CameraProjectionView
-    } from '$lib/api/lightly_studio_local/types.gen';
-    import type { PointBatch } from '$lib/components/PointCloudViewer/types';
+    } from '#lib/api/lightly_studio_local/types.gen.ts';
+    import type { PointBatch } from '#lib/components/PointCloudViewer/types.d.ts';
     import { drawProjectionOverlay, type AnnotationClassColor } from './projectionOverlay';
     import { DEFAULT_PROJECTION_SETTINGS, type ProjectionSettings } from './projectionSettings';
     import type { SourceStylesById } from '../useSourceStyles';

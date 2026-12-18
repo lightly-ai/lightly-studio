@@ -1,6 +1,6 @@
 <script lang="ts">
     import SteppingNavigation from './SteppingNavigation.svelte';
-    import { createAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+    import { createAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
 
     const {
         hasPrevious,

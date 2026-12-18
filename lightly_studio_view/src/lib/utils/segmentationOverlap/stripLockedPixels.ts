@@ -1,4 +1,4 @@
-import { decodeRLEToBinaryMask } from '$lib/components/SampleAnnotation/utils';
+import { decodeRLEToBinaryMask } from '#lib/components/SampleAnnotation/utils.ts';
 import type { StripLockedParams } from './types';
 
 /**

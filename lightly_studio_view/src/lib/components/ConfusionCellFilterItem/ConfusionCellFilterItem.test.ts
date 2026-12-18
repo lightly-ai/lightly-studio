@@ -2,13 +2,13 @@ import { render, screen, within } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ConfusionCellFilterItem from './ConfusionCellFilterItem.svelte';
-import type { ImagesInfiniteParams } from '$lib/hooks/useImagesInfinite/useImagesInfinite';
+import type { ImagesInfiniteParams } from '#lib/hooks/useImagesInfinite/useImagesInfinite.ts';
 
 const filterParams = writable<ImagesInfiniteParams>({} as ImagesInfiniteParams);
 const updateConfusionCell = vi.fn();
 const filtersMock = { filterParams, updateConfusionCell };
 
-vi.mock('$lib/hooks/useImageFilters/useImageFilters', () => ({
+vi.mock('#lib/hooks/useImageFilters/useImageFilters.ts', () => ({
     useImageFilters: vi.fn(() => filtersMock)
 }));
 

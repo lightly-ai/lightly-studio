@@ -1,21 +1,21 @@
 import { get, writable, type Readable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import {
     HISTORY_REQUEST,
     useGlobalStorage,
     usePostHog,
     useUpdateAnnotationsMutation,
     type EditRequestOptions
-} from '$lib/hooks';
-import { addPolygonUpdateToUndoStack } from '$lib/services/addPolygonUpdateToUndoStack';
-import { annotationIds } from '$lib/services/annotationIdMap';
+} from '#lib/hooks/index.ts';
+import { addPolygonUpdateToUndoStack } from '#lib/services/addPolygonUpdateToUndoStack.ts';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
 import {
     createEditedPolygon,
     type EditedPolygon,
     type EditedPolygons
-} from '$lib/services/editedPolygon';
-import type { PolygonParts } from '$lib/utils';
+} from '#lib/services/editedPolygon.ts';
+import type { PolygonParts } from '#lib/utils/index.ts';
 
 const SAVE_ERROR_MESSAGE = 'Failed to save the polygon. Please try again.';
 

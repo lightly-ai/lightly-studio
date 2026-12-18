@@ -6,8 +6,8 @@ const mocks = vi.hoisted(() => ({
     exportCollectionSceneUpdateWrite: vi.fn()
 }));
 
-vi.mock('$lib/api/lightly_studio_local', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/api/lightly_studio_local')>()),
+vi.mock('#lib/api/lightly_studio_local/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/api/lightly_studio_local/index.ts')>()),
     exportCollectionSceneUpdateWrite: mocks.exportCollectionSceneUpdateWrite
 }));
 

@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import { createTestStore, flushPromises, maskFromBits, segmentation } from './tests/helpers';
 
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));

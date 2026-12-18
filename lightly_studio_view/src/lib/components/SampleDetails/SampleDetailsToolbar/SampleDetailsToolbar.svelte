@@ -1,26 +1,30 @@
 <script lang="ts">
-    import { AnnotationType } from '$lib/api/lightly_studio_local';
-    import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
+    import { AnnotationType } from '#lib/api/lightly_studio_local/index.ts';
+    import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
     import {
         isAssistedLabelingStatus,
         useSampleDetailsToolbarContext,
         type ToolbarStatus
-    } from '$lib/contexts/SampleDetailsToolbar.svelte';
+    } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
     import LassoSelect from '@lucide/svelte/icons/lasso-select';
     import Search from '@lucide/svelte/icons/search';
     import { onMount } from 'svelte';
-    import { isOverlayTarget } from '$lib/utils';
-    import { useSettings } from '$lib/hooks/useSettings';
-    import { Toolbar, type ToolbarItem, type ToolbarTrigger } from '$lib/components/ui/toolbar';
+    import { isOverlayTarget } from '#lib/utils/index.ts';
+    import { useSettings } from '#lib/hooks/useSettings.ts';
+    import {
+        Toolbar,
+        type ToolbarItem,
+        type ToolbarTrigger
+    } from '#lib/components/ui/toolbar/index.ts';
     import MousePointer from '@lucide/svelte/icons/mouse-pointer';
     import Hand from '@lucide/svelte/icons/hand';
     import Brush from '@lucide/svelte/icons/brush';
     import Bot from '@lucide/svelte/icons/bot';
     import ScanEye from '@lucide/svelte/icons/scan-eye';
     import Pentagon from '@lucide/svelte/icons/pentagon';
-    import { VectorSquareIcon } from '$lib/components/VectorSquareIcon';
-    import { useAssistedLabelingStatus } from '$lib/hooks/useAssistedLabelingStatus';
-    import { useLabelingModels } from '$lib/hooks';
+    import { VectorSquareIcon } from '#lib/components/VectorSquareIcon/index.ts';
+    import { useAssistedLabelingStatus } from '#lib/hooks/useAssistedLabelingStatus/index.ts';
+    import { useLabelingModels } from '#lib/hooks/index.ts';
 
     import { getSlicEngine } from '@lightly-ai/slic';
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import { addAnnotationUpdateToUndoStack } from './addAnnotationUpdateToUndoStack';
 import { annotationIds } from './annotationIdMap';
 import { get } from 'svelte/store';
@@ -7,9 +7,9 @@ import {
     HISTORY_REQUEST,
     useReversibleActions,
     type ReversibleAction
-} from '$lib/hooks/useReversibleActions';
+} from '#lib/hooks/useReversibleActions.ts';
 
-vi.mock('$lib/components/SampleAnnotation/utils', () => ({
+vi.mock('#lib/components/SampleAnnotation/utils.ts', () => ({
     getBoundingBox: vi.fn(() => ({ x: 1, y: 2, width: 3, height: 4 }))
 }));
 

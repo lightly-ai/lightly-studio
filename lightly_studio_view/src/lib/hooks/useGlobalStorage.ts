@@ -1,19 +1,23 @@
-import { readCollection } from '$lib/api/lightly_studio_local/sdk.gen';
-import { IMAGE_ADJUSTMENT_DEFAULTS } from '$lib/constants';
-import type { GridType } from '$lib/types';
+import { readCollection } from '#lib/api/lightly_studio_local/sdk.gen.ts';
+import { IMAGE_ADJUSTMENT_DEFAULTS } from '#lib/constants.ts';
+import type { GridType } from '#lib/types.ts';
 import { derived, get, writable } from 'svelte/store';
-import type { TagView as Tag } from '$lib/services/types';
-import type { ClassifierInfo } from '$lib/services/types';
+import type { TagView as Tag } from '#lib/services/types.ts';
+import type { ClassifierInfo } from '#lib/services/types.ts';
 import { useEditLock } from './useEditLock/useEditLock';
 import { useSessionStorage } from './useSessionStorage/useSessionStorage';
 import { useLocalStorage } from './useLocalStorage/useLocalStorage';
-import { removeForCollection, renameForCollection } from '$lib/utils/namePerCollection';
-import type { MetadataInfo } from '$lib/services/types';
-import type { MetadataBounds } from '$lib/services/types';
-import type { MetadataValues } from '$lib/services/types';
-import type { CategoricalMetadataValues } from '$lib/services/types';
+import { removeForCollection, renameForCollection } from '#lib/utils/namePerCollection.ts';
+import type { MetadataInfo } from '#lib/services/types.ts';
+import type { MetadataBounds } from '#lib/services/types.ts';
+import type { MetadataValues } from '#lib/services/types.ts';
+import type { CategoricalMetadataValues } from '#lib/services/types.ts';
 import { useReversibleActions } from './useReversibleActions';
-import type { CollectionView, SampleType, TagByFilterBody } from '$lib/api/lightly_studio_local';
+import type {
+    CollectionView,
+    SampleType,
+    TagByFilterBody
+} from '#lib/api/lightly_studio_local/index.ts';
 import type { Point } from 'embedding-atlas/svelte';
 
 const lastGridType = writable<GridType>('images');

@@ -1,5 +1,5 @@
-import type { CategoryCountSeries } from '$lib/components/BarChart';
-import type { CategoricalMetadataBucket } from '$lib/hooks/useCategoricalMetadataDistribution';
+import type { CategoryCountSeries } from '#lib/components/BarChart/index.ts';
+import type { CategoricalMetadataBucket } from '#lib/hooks/useCategoricalMetadataDistribution/index.ts';
 
 export interface CategoricalComparison {
     id: string;

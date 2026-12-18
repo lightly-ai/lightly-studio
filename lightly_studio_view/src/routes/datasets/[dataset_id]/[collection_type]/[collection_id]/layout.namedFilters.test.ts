@@ -3,17 +3,17 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as appState from '$app/state';
-import { SampleType } from '$lib/api/lightly_studio_local';
-import type { SlotRegistry } from '$lib/extensions';
-import FakeNamedFilter from '$lib/extensions/NamedFiltersSlot/FakeNamedFilter.test.svelte';
-import { registry } from '$lib/extensions/registry';
-import { useImageFilters, useMcapSequenceFilters } from '$lib/hooks';
-import { APP_ROUTES } from '$lib/routes';
+import { SampleType } from '#lib/api/lightly_studio_local/index.ts';
+import type { SlotRegistry } from '#lib/extensions/index.ts';
+import FakeNamedFilter from '#lib/extensions/NamedFiltersSlot/FakeNamedFilter.test.svelte';
+import { registry } from '#lib/extensions/registry.ts';
+import { useImageFilters, useMcapSequenceFilters } from '#lib/hooks/index.ts';
+import { APP_ROUTES } from '#lib/routes.ts';
 import type { LayoutLoadResult } from './+layout';
 import LayoutWorkspaceTestWrapper from './LayoutWorkspaceTestWrapper.test.svelte';
 
 vi.mock('$app/navigation', () => ({ afterNavigate: vi.fn() }));
-vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
+vi.mock('#lib/extensions/registry.ts', () => ({ registry: {} as SlotRegistry }));
 
 const collectionId = 'collection-1';
 const { imageFilter, updateFilterParams } = useImageFilters();

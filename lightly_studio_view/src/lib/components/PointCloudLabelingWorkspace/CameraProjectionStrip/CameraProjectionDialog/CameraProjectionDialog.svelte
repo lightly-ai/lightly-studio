@@ -1,6 +1,6 @@
 <script lang="ts">
     import { tick, type ComponentProps } from 'svelte';
-    import * as Dialog from '$lib/components/ui/dialog';
+    import * as Dialog from '#lib/components/ui/dialog/index.ts';
     import type ProjectionOverlay from '../ProjectionOverlay.svelte';
     import type { ProjectionSettings } from '../projectionSettings';
     import CameraDialogHeader from './CameraDialogHeader.svelte';

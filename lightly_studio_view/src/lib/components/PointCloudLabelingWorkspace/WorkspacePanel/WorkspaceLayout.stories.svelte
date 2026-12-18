@@ -9,8 +9,8 @@
     import PanelBottom from '@lucide/svelte/icons/panel-bottom';
     import PanelRight from '@lucide/svelte/icons/panel-right';
     import Settings2 from '@lucide/svelte/icons/settings-2';
-    import { Button } from '$lib/components';
-    import { cn } from '$lib/utils';
+    import { Button } from '#lib/components/index.ts';
+    import { cn } from '#lib/utils/index.ts';
     import { WorkspaceLayoutToggles } from '../WorkspaceLayoutToggles';
     import WorkspacePanel from './WorkspacePanel.svelte';
 

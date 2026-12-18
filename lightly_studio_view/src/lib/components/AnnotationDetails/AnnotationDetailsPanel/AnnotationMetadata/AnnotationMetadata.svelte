@@ -1,13 +1,13 @@
 <script lang="ts">
-    import Segment from '$lib/components/Segment/Segment.svelte';
-    import { isClassificationAnnotation } from '$lib/services/types';
-    import { formatConfidence, formatInteger } from '$lib/utils';
-    import { getBoundingBox } from '$lib/components/SampleAnnotation/utils';
-    import { ANNOTATION_TYPES } from '$lib/constants';
+    import Segment from '#lib/components/Segment/Segment.svelte';
+    import { isClassificationAnnotation } from '#lib/services/types.ts';
+    import { formatConfidence, formatInteger } from '#lib/utils/index.ts';
+    import { getBoundingBox } from '#lib/components/SampleAnnotation/utils.ts';
+    import { ANNOTATION_TYPES } from '#lib/constants.ts';
     import { page } from '$app/state';
     import AnnotationMetadataItem from './AnnotationMetadataItem/AnnotationMetadataItem.svelte';
     import AnnotationMetadataLabel from './AnnotationMetadataLabel/AnnotationMetadataLabel.svelte';
-    import type { AnnotationView } from '$lib/api/lightly_studio_local';
+    import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 
     const {
         annotation,

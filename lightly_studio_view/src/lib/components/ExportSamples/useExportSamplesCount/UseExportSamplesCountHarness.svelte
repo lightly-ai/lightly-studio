@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { ImageFilter } from '$lib/api/lightly_studio_local';
+    import type { ImageFilter } from '#lib/api/lightly_studio_local/index.ts';
     import { useExportSamplesCount } from './useExportSamplesCount.svelte';
 
     interface Props {

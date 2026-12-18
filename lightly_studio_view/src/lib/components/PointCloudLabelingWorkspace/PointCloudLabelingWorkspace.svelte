@@ -3,8 +3,8 @@
     import type { WorkspaceOptions } from './workspaceOptions';
     import { createWorkspaceController } from './createWorkspaceController.svelte';
     import { providePointCloudWorkspaceLayoutContext } from './pointCloudWorkspaceLayoutContext.svelte';
-    import { providePortalTarget } from '$lib/contexts/PortalTarget';
-    import { cn } from '$lib/utils';
+    import { providePortalTarget } from '#lib/contexts/PortalTarget.ts';
+    import { cn } from '#lib/utils/index.ts';
     import WorkspaceChrome from './WorkspaceChrome/WorkspaceChrome.svelte';
     import WorkspaceFullscreenBar from './WorkspaceFullscreenBar/WorkspaceFullscreenBar.svelte';
     import WorkspacePanels from './WorkspacePanels/WorkspacePanels.svelte';

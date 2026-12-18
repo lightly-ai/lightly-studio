@@ -1,13 +1,16 @@
-import { type AnnotationUpdateInput, type AnnotationView } from '$lib/api/lightly_studio_local';
-import { getBoundingBox } from '$lib/components/SampleAnnotation/utils';
+import {
+    type AnnotationUpdateInput,
+    type AnnotationView
+} from '#lib/api/lightly_studio_local/index.ts';
+import { getBoundingBox } from '#lib/components/SampleAnnotation/utils.ts';
 import {
     HISTORY_REQUEST,
     type EditRequestOptions,
     type ReversibleAction,
     type ReversibleActionCallback
-} from '$lib/hooks/useReversibleActions';
-import { annotationIds } from '$lib/services/annotationIdMap';
-import type { BoundingBox } from '$lib/types';
+} from '#lib/hooks/useReversibleActions.ts';
+import { annotationIds } from '#lib/services/annotationIdMap.ts';
+import type { BoundingBox } from '#lib/types.ts';
 
 export const BBOX_CHANGE_ANNOTATION_DETAILS = `bbox-change-annotation-details`;
 

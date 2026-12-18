@@ -1,4 +1,7 @@
-import type { AnnotationCollectionView, AnnotationView } from '$lib/api/lightly_studio_local';
+import type {
+    AnnotationCollectionView,
+    AnnotationView
+} from '#lib/api/lightly_studio_local/index.ts';
 
 export const UNKNOWN_SOURCE_NAME = 'Unknown source';
 

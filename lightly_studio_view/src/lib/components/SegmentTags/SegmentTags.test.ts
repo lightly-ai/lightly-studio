@@ -2,13 +2,13 @@ import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { writable } from 'svelte/store';
 import SegmentTags from './SegmentTags.svelte';
-import * as hooks from '$lib/hooks';
-import type { TagView } from '$lib/services/types';
-import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
-import useAuth from '$lib/hooks/useAuth/useAuth';
-import { TEST_EDIT_LOCK_HOLDER } from '$lib/hooks/useEditLock/testEditLockHolder';
+import * as hooks from '#lib/hooks/index.ts';
+import type { TagView } from '#lib/services/types.ts';
+import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
+import useAuth from '#lib/hooks/useAuth/useAuth.ts';
+import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/testEditLockHolder.ts';
 
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: vi.fn()
 }));
 

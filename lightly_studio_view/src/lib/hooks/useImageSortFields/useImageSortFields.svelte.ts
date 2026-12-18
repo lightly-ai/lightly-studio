@@ -2,10 +2,10 @@ import { derived, writable, type Readable } from 'svelte/store';
 import type {
     ImageSortFieldExpr,
     EvaluationRunMetricsInfoView
-} from '$lib/api/lightly_studio_local';
-import { getEvaluationMetricLabel } from '$lib/utils/evaluationMetricDisplay';
-import { useMetadataFilters } from '$lib/hooks/useMetadataFilters/useMetadataFilters';
-import { useEvaluationSampleMetricsInfo } from '$lib/hooks/useEvaluationSampleMetricsInfo/useEvaluationSampleMetricsInfo';
+} from '#lib/api/lightly_studio_local/index.ts';
+import { getEvaluationMetricLabel } from '#lib/utils/evaluationMetricDisplay.ts';
+import { useMetadataFilters } from '#lib/hooks/useMetadataFilters/useMetadataFilters.ts';
+import { useEvaluationSampleMetricsInfo } from '#lib/hooks/useEvaluationSampleMetricsInfo/useEvaluationSampleMetricsInfo.ts';
 
 export interface ColumnSortField {
     source: ImageSortFieldExpr['source'];

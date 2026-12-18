@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { SelectableBox } from '$lib/components';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
+    import { SelectableBox } from '#lib/components/index.ts';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
 
     let {
         sampleId,

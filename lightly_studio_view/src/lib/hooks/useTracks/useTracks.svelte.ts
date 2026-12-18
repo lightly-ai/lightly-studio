@@ -1,5 +1,5 @@
 import { createQuery } from '@tanstack/svelte-query';
-import { getTracksOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { getTracksOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 
 export function useTracks(getDatasetId: () => string) {
     const query = createQuery(() =>

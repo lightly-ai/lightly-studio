@@ -1,10 +1,13 @@
 import { derived, get, readonly, writable, type Readable } from 'svelte/store';
-import type { AnnotationsFilter, UnannotatedSampleCount } from '$lib/api/lightly_studio_local';
-import type { Annotation } from '$lib/types';
-import type { AnnotationLabel } from '$lib/services/types';
+import type {
+    AnnotationsFilter,
+    UnannotatedSampleCount
+} from '#lib/api/lightly_studio_local/index.ts';
+import type { Annotation } from '#lib/types.ts';
+import type { AnnotationLabel } from '#lib/services/types.ts';
 import { useGlobalStorage } from '../useGlobalStorage';
 import { useTags } from '../useTags/useTags';
-import { usePostHog, useUnannotatedSamplesFilter } from '$lib/hooks';
+import { usePostHog, useUnannotatedSamplesFilter } from '#lib/hooks/index.ts';
 
 /**
  * Low-level hook: manages selected annotation label IDs and produces an AnnotationsFilter.

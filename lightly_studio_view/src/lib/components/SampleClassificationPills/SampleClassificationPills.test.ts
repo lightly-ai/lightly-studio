@@ -1,9 +1,9 @@
 import { render } from '@testing-library/svelte';
 import { afterEach, expect, it } from 'vitest';
-import { AnnotationType } from '$lib/api/lightly_studio_local';
-import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
-import { useCustomLabelColors } from '$lib/hooks/useCustomLabelColors';
-import { useCustomSourceColors } from '$lib/hooks';
+import { AnnotationType } from '#lib/api/lightly_studio_local/index.ts';
+import { useAnnotationCollectionsFilter } from '#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts';
+import { useCustomLabelColors } from '#lib/hooks/useCustomLabelColors.ts';
+import { useCustomSourceColors } from '#lib/hooks/index.ts';
 import SampleClassificationPills from './SampleClassificationPills.svelte';
 
 const { setSelectedCollectionIds, setCollectionIdToName } = useAnnotationCollectionsFilter();

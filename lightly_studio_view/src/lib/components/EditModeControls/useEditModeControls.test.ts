@@ -1,10 +1,10 @@
 import { get, writable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
-import type { ReversibleAction } from '$lib/hooks/useReversibleActions';
+import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
+import type { ReversibleAction } from '#lib/hooks/useReversibleActions.ts';
 import { useEditModeControls } from './useEditModeControls';
-import { TEST_EDIT_LOCK_HOLDER } from '$lib/hooks/useEditLock/testEditLockHolder';
+import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/testEditLockHolder.ts';
 
 vi.mock('svelte-sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 
@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 const reversibleActions = writable<ReversibleAction[]>([]);
 const redoableActions = writable<ReversibleAction[]>([]);
 
-vi.mock('$lib/hooks/useGlobalStorage', () => ({
+vi.mock('#lib/hooks/useGlobalStorage.ts', () => ({
     useGlobalStorage: () => ({
         isEditingMode: writable(true),
         setIsEditingMode: mocks.setIsEditingMode,
@@ -28,7 +28,7 @@ vi.mock('$lib/hooks/useGlobalStorage', () => ({
         redo: mocks.redo
     })
 }));
-vi.mock('$lib/hooks/usePostHog', () => ({
+vi.mock('#lib/hooks/usePostHog.ts', () => ({
     usePostHog: () => ({ trackEvent: mocks.trackEvent })
 }));
 

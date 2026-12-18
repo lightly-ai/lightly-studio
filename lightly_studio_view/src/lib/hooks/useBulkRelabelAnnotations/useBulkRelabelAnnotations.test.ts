@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
-import { readAnnotationLabelsQueryKey } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+import { readAnnotationLabelsQueryKey } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
 import { useBulkRelabelAnnotations } from './useBulkRelabelAnnotations';
 
 const mocks = vi.hoisted(() => ({
@@ -17,12 +17,12 @@ vi.mock('@tanstack/svelte-query', () => ({
     useQueryClient: () => ({ invalidateQueries: mocks.invalidateQueries })
 }));
 
-vi.mock('$lib/api/lightly_studio_local', () => ({
+vi.mock('#lib/api/lightly_studio_local/index.ts', () => ({
     bulkRelabelAnnotations: mocks.bulkRelabelAnnotations,
     bulkRelabelAnnotationsByFilter: mocks.bulkRelabelAnnotationsByFilter
 }));
 
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useImageAnnotationCountsQueryKey: mocks.countsQueryKey,
     useInvalidateAnnotationGridQueries: () => mocks.invalidateAnnotationGridQueries,
     useInvalidateEvaluationRunsQueries: () => mocks.invalidateEvaluationRunsQueries,

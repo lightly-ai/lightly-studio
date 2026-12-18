@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { get } from 'svelte/store';
 import { useImageFilters } from './useImageFilters';
-import type { QueryExpr, ImageSortFieldExpr } from '$lib/api/lightly_studio_local/types.gen';
-import { SortDirection } from '$lib/api/lightly_studio_local/types.gen';
-import { createMetadataFilters, EMPTY_PLOT_SELECTION } from '$lib/hooks';
+import type { QueryExpr, ImageSortFieldExpr } from '#lib/api/lightly_studio_local/types.gen.ts';
+import { SortDirection } from '#lib/api/lightly_studio_local/types.gen.ts';
+import { createMetadataFilters, EMPTY_PLOT_SELECTION } from '#lib/hooks/index.ts';
 
 const queryExpr = {
     match_expr: {

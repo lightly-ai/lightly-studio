@@ -1,10 +1,13 @@
 <script lang="ts">
     import { untrack } from 'svelte';
-    import type { AnnotationView, ImageAnnotationView } from '$lib/api/lightly_studio_local';
-    import SampleValueBadge from '$lib/components/SampleValueBadge/SampleValueBadge.svelte';
-    import { useGlobalStorage } from '$lib/hooks/useGlobalStorage';
-    import { useSettings } from '$lib/hooks/useSettings';
-    import { getGridImageURL, getGridThumbnailRequestSize } from '$lib/utils';
+    import type {
+        AnnotationView,
+        ImageAnnotationView
+    } from '#lib/api/lightly_studio_local/index.ts';
+    import SampleValueBadge from '#lib/components/SampleValueBadge/SampleValueBadge.svelte';
+    import { useGlobalStorage } from '#lib/hooks/useGlobalStorage.ts';
+    import { useSettings } from '#lib/hooks/useSettings.ts';
+    import { getGridImageURL, getGridThumbnailRequestSize } from '#lib/utils/index.ts';
     import AnnotationItem from '../AnnotationItem/AnnotationItem.svelte';
     import type { CropWindow } from '../AnnotationItem/renderCropObjectUrl';
 

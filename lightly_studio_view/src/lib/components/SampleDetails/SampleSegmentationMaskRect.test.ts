@@ -1,7 +1,7 @@
 import { fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationView } from '$lib/api/lightly_studio_local';
+import type { AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
 import SampleSegmentationMaskRect from './SampleSegmentationMaskRect/SampleSegmentationMaskRect.svelte';
 import { usePixelCanvases } from './mockPixelCanvas';
 
@@ -53,8 +53,8 @@ const {
     };
 });
 
-vi.mock('$lib/hooks', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/hooks')>()),
+vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/hooks/index.ts')>()),
     usePostHog: () => ({ trackEvent: trackEventMock })
 }));
 
@@ -66,24 +66,24 @@ vi.mock('$app/state', () => ({
     }
 }));
 
-vi.mock('$lib/components/SampleAnnotation/utils', () => ({
+vi.mock('#lib/components/SampleAnnotation/utils.ts', () => ({
     decodeRLEToBinaryMask: decodeRLEToBinaryMaskMock,
     getImageCoordsFromMouse: getImageCoordsFromMouseMock
 }));
 
-vi.mock('$lib/utils/colorConvert', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('$lib/utils/colorConvert')>()),
+vi.mock('#lib/utils/colorConvert.ts', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('#lib/utils/colorConvert.ts')>()),
     withAlpha: withAlphaMock
 }));
 
 vi.mock(
-    '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor',
+    '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor.ts',
     () => ({
         default: vi.fn(() => ({ r: 0, g: 0, b: 255, a: 255 }))
     })
 );
 
-vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
+vi.mock('#lib/contexts/SampleDetailsAnnotation.svelte.ts', () => ({
     useAnnotationLabelContext: () => ({
         context: mockAnnotationContext,
         setIsDrawing,
@@ -91,34 +91,34 @@ vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
     })
 }));
 
-vi.mock('$lib/hooks/useAnnotation/useAnnotation', () => ({
+vi.mock('#lib/hooks/useAnnotation/useAnnotation.ts', () => ({
     useAnnotation: () => ({
         updateAnnotation: vi.fn()
     })
 }));
 
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: () => ({
         data: [],
         refetch: vi.fn()
     })
 }));
 
-vi.mock('$lib/hooks/useAnnotationCollections/useAnnotationCollections', () => ({
+vi.mock('#lib/hooks/useAnnotationCollections/useAnnotationCollections.ts', () => ({
     useAnnotationCollections: () => ({ data: [] })
 }));
 
-vi.mock('$lib/hooks/useCollection/useCollection', () => ({
+vi.mock('#lib/hooks/useCollection/useCollection.ts', () => ({
     useCollectionWithChildren: () => ({
         refetch: vi.fn()
     })
 }));
 
-vi.mock('$lib/hooks/useSegmentationMaskBrush', () => ({
+vi.mock('#lib/hooks/useSegmentationMaskBrush.ts', () => ({
     useSegmentationMaskBrush: useSegmentationMaskBrushMock
 }));
 
-vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts', () => ({
     useDeleteAnnotation: () => ({
         deleteAnnotation: vi.fn()
     })

@@ -1,7 +1,7 @@
 <script lang="ts">
-    import type { EvaluationRunView } from '$lib/api/lightly_studio_local/types.gen';
-    import { Typography } from '$lib/components';
-    import { formatDate } from '$lib/utils';
+    import type { EvaluationRunView } from '#lib/api/lightly_studio_local/types.gen.ts';
+    import { Typography } from '#lib/components/index.ts';
+    import { formatDate } from '#lib/utils/index.ts';
     import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
     import EvaluationRunSummary from './EvaluationRunSummary/EvaluationRunSummary.svelte';
     import EvaluationRunConfiguration from './EvaluationRunConfiguration/EvaluationRunConfiguration.svelte';
@@ -10,7 +10,7 @@
     import EvaluationRunStaleSection from './EvaluationRunStaleSection/EvaluationRunStaleSection.svelte';
     import EditEvaluationDialog from '../EditEvaluationDialog/EditEvaluationDialog.svelte';
     import DeleteEvaluationRun from '../DeleteEvaluationRun/DeleteEvaluationRun.svelte';
-    import { hasMinimumRole, useAuth } from '$lib/hooks';
+    import { hasMinimumRole, useAuth } from '#lib/hooks/index.ts';
 
     let editing = $state(false);
     const duration = 300; // in ms

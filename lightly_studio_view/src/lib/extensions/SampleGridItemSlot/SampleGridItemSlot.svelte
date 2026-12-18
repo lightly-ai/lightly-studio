@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { registry } from '$lib/extensions/registry';
-    import type { SlotProps } from '$lib/extensions/slots';
+    import { registry } from '#lib/extensions/registry.ts';
+    import type { SlotProps } from '#lib/extensions/slots.ts';
     import ExtensionSlot from '../ExtensionSlot/ExtensionSlot.svelte';
 
     const { sampleId, pageSampleIds, width }: SlotProps['sample.grid.item'] = $props();

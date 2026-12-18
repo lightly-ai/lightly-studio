@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { useEditLock } from '$lib/hooks/useEditLock/useEditLock';
+import { useEditLock } from '#lib/hooks/useEditLock/useEditLock.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SampleDetailsCaptionSegment from './SampleDetailsCaptionSegment.svelte';
-import { TEST_EDIT_LOCK_HOLDER } from '$lib/hooks/useEditLock/testEditLockHolder';
+import { TEST_EDIT_LOCK_HOLDER } from '#lib/hooks/useEditLock/testEditLockHolder.ts';
 
 const mocks = vi.hoisted(() => ({
     createCaption: vi.fn(),
@@ -18,11 +18,11 @@ vi.mock('$app/state', () => ({
     }
 }));
 
-vi.mock('$lib/hooks/useAuth/useAuth', () => ({
+vi.mock('#lib/hooks/useAuth/useAuth.ts', () => ({
     default: () => ({ user: mocks.userRole ? { role: mocks.userRole } : undefined })
 }));
 
-vi.mock('$lib/hooks/useGlobalStorage', async () => {
+vi.mock('#lib/hooks/useGlobalStorage.ts', async () => {
     const { writable } = await import('svelte/store');
     const isEditingMode = writable(false);
     mocks.isEditingMode = isEditingMode;
@@ -34,19 +34,19 @@ vi.mock('$lib/hooks/useGlobalStorage', async () => {
     };
 });
 
-vi.mock('$lib/hooks/useDeleteCaption/useDeleteCaption', () => ({
+vi.mock('#lib/hooks/useDeleteCaption/useDeleteCaption.ts', () => ({
     useDeleteCaption: () => ({
         deleteCaption: vi.fn()
     })
 }));
 
-vi.mock('$lib/hooks/useCreateCaption/useCreateCaption', () => ({
+vi.mock('#lib/hooks/useCreateCaption/useCreateCaption.ts', () => ({
     useCreateCaption: () => ({
         createCaption: mocks.createCaption
     })
 }));
 
-vi.mock('$lib/hooks/useCollection/useCollection', () => ({
+vi.mock('#lib/hooks/useCollection/useCollection.ts', () => ({
     useCollectionWithChildren: () => ({
         refetch: vi.fn()
     })

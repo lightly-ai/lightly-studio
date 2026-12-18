@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
-import { decodeRLEToBinaryMask } from '$lib/components/SampleAnnotation/utils';
-import { useReversibleActions } from '$lib/hooks';
+import { decodeRLEToBinaryMask } from '#lib/components/SampleAnnotation/utils.ts';
+import { useReversibleActions } from '#lib/hooks/index.ts';
 import { toCalledRequest, type MaskRequest, type MaskRequestCall } from './maskRequests';
 import {
     isEraseDelete,

@@ -1,9 +1,9 @@
 import { onDestroy, untrack } from 'svelte';
-import type { AnnotationUpdateInput, AnnotationView } from '$lib/api/lightly_studio_local';
-import { getImageCoordsFromMouse } from '$lib/components/SampleAnnotation/utils';
+import type { AnnotationUpdateInput, AnnotationView } from '#lib/api/lightly_studio_local/index.ts';
+import { getImageCoordsFromMouse } from '#lib/components/SampleAnnotation/utils.ts';
 import { toast } from 'svelte-sonner';
-import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-import { useSampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import { useAnnotationLabelContext } from '#lib/contexts/SampleDetailsAnnotation.svelte.ts';
+import { useSampleDetailsToolbarContext } from '#lib/contexts/SampleDetailsToolbar.svelte.ts';
 import {
     useAnnotation,
     useAnnotationLabels,
@@ -12,14 +12,14 @@ import {
     usePendingOperations,
     useSegmentationMaskBrush,
     useSelectClassDialog
-} from '$lib/hooks';
+} from '#lib/hooks/index.ts';
 import { useSlicResult } from './useSlicResult.svelte';
 import { useSlicPreview } from './useSlicPreview.svelte';
 import type { SuperpixelMaskEditor, SuperpixelStrokePreview } from '@lightly-ai/slic';
 import { createSlicMaskEditor } from './createSlicMaskEditor';
 import { createSlicStroke } from './createSlicStroke';
 import { page } from '$app/state';
-import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
+import type { EditRequestOptions } from '#lib/hooks/useReversibleActions.ts';
 import type { PendingChange } from '../pendingChange';
 
 interface SampleSlicRectProps {

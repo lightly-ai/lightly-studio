@@ -1,8 +1,8 @@
-import type { TagView as Tag } from '$lib/services/types';
+import type { TagView as Tag } from '#lib/services/types.ts';
 import { derived, get, readonly, writable, type Readable } from 'svelte/store';
-import { readTags } from '$lib/api/lightly_studio_local';
+import { readTags } from '#lib/api/lightly_studio_local/index.ts';
 import { useGlobalStorage } from '../useGlobalStorage';
-import { usePostHog } from '$lib/hooks';
+import { usePostHog } from '#lib/hooks/index.ts';
 import { toggleTagSelection } from './toggleTagSelection';
 
 interface UseTagsOptions {

@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import type { SceneViewState } from '$lib/components/PointCloudViewer';
+    import type { SceneViewState } from '#lib/components/PointCloudViewer/index.ts';
 
     /** Inputs and callbacks for scene viewport content harness. */
     interface Props {

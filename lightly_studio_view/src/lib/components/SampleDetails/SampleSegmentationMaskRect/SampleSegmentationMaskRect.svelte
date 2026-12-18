@@ -1,12 +1,15 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
-    import type { AnnotationUpdateInput, AnnotationView } from '$lib/api/lightly_studio_local';
+    import type {
+        AnnotationUpdateInput,
+        AnnotationView
+    } from '#lib/api/lightly_studio_local/index.ts';
     import {
         decodeRLEToBinaryMask,
         getImageCoordsFromMouse
-    } from '$lib/components/SampleAnnotation/utils';
-    import { withAlpha } from '$lib/utils';
-    import parseColor from '$lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor';
+    } from '#lib/components/SampleAnnotation/utils.ts';
+    import { withAlpha } from '#lib/utils/index.ts';
+    import parseColor from '#lib/components/SampleAnnotation/SampleAnnotationSegmentationRLE/calculateBinaryMaskFromRLE/parseColor.ts';
     import {
         useSelectClassDialog,
         usePendingOperations,
@@ -18,13 +21,13 @@
         useAnnotation,
         useAnnotationLabelContext,
         useDeleteAnnotation
-    } from '$lib/hooks';
+    } from '#lib/hooks/index.ts';
     import { page } from '$app/state';
-    import { usePostHog } from '$lib/hooks';
-    import type { EditRequestOptions } from '$lib/hooks/useReversibleActions';
+    import { usePostHog } from '#lib/hooks/index.ts';
+    import type { EditRequestOptions } from '#lib/hooks/useReversibleActions.ts';
     import type { PendingChange } from '../pendingChange';
     import SampleAnnotationRect from '../SampleAnnotationRect/SampleAnnotationRect.svelte';
-    import SelectClassDialog from '$lib/components/SelectClassDialog/SelectClassDialog.svelte';
+    import SelectClassDialog from '#lib/components/SelectClassDialog/SelectClassDialog.svelte';
 
     type SampleSegmentationMaskRectProps = {
         sample: {

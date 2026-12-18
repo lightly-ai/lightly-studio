@@ -6,7 +6,7 @@ import {
     type SuperpixelMaskEditor,
     type SuperpixelStrokePreview
 } from '@lightly-ai/slic';
-import { decodeRLEToBinaryMask } from '$lib/components/SampleAnnotation/utils';
+import { decodeRLEToBinaryMask } from '#lib/components/SampleAnnotation/utils.ts';
 import { traceSlicStroke } from './traceSlicStroke';
 
 interface SlicMaskEditorProps {

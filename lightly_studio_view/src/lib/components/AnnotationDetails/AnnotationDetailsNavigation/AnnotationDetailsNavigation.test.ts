@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AnnotationEvaluationMetricSortExpr } from '$lib/api/lightly_studio_local';
-import type { EvaluationRunView } from '$lib/api/lightly_studio_local/types.gen';
+import type { AnnotationEvaluationMetricSortExpr } from '#lib/api/lightly_studio_local/index.ts';
+import type { EvaluationRunView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import AnnotationDetailsNavigation from './AnnotationDetailsNavigation.svelte';
 
 const DATASET_ID = 'dataset-1';
@@ -36,16 +36,16 @@ vi.mock('$app/state', () => ({
     }
 }));
 
-// Mocked at the source modules rather than at the `$lib/hooks` barrel, so both the component and
+// Mocked at the source modules rather than at the `#lib/hooks/index.ts` barrel, so both the component and
 // the hook it uses see the mocks when importing through the barrel.
-vi.mock('$lib/hooks/useAdjacentAnnotations/useAdjacentAnnotations', () => ({
+vi.mock('#lib/hooks/useAdjacentAnnotations/useAdjacentAnnotations.ts', () => ({
     useAdjacentAnnotations: () => ({
         query: mocks.adjacentProxy,
         sortBy: mocks.adjacentSortBy
     })
 }));
 
-vi.mock('$lib/hooks/useEvaluationRuns/useEvaluationRuns', () => ({
+vi.mock('#lib/hooks/useEvaluationRuns/useEvaluationRuns.ts', () => ({
     useEvaluationRuns: (getParams: () => { datasetId: string; enabled?: boolean }) => {
         mocks.runsParams.push(getParams());
         return mocks.runsProxy;

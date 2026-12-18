@@ -1,14 +1,14 @@
 import { render, screen, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { writable } from 'svelte/store';
-import type { ImageSortExpr } from '$lib/hooks/useImagesInfinite/types';
-import type { ImageView } from '$lib/api/lightly_studio_local';
-import { useAnnotationCollectionsFilter, useCustomSourceColors } from '$lib/hooks';
-import type { TileFieldId } from '$lib/utils';
+import type { ImageSortExpr } from '#lib/hooks/useImagesInfinite/types.d.ts';
+import type { ImageView } from '#lib/api/lightly_studio_local/index.ts';
+import { useAnnotationCollectionsFilter, useCustomSourceColors } from '#lib/hooks/index.ts';
+import type { TileFieldId } from '#lib/utils/index.ts';
 import SampleImageGridItem from './SampleImageGridItem.svelte';
 
 const imageSortBy = writable<ImageSortExpr[] | null>(null);
-vi.mock('$lib/hooks/useImageFilters/useImageFilters', () => ({
+vi.mock('#lib/hooks/useImageFilters/useImageFilters.ts', () => ({
     useImageFilters: () => ({ imageSortBy })
 }));
 

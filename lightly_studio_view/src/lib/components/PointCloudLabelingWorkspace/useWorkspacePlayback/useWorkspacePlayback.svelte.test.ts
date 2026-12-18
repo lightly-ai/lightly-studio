@@ -14,7 +14,7 @@ const capture = vi.hoisted(() => ({
         | undefined
 }));
 
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useMcapTickPrefetchScheduler: (params: NonNullable<typeof capture.params>) => {
         capture.params = params;
         return { bufferedRanges: [], errors: new Map(), isRetrying: false, retryFailed: vi.fn() };

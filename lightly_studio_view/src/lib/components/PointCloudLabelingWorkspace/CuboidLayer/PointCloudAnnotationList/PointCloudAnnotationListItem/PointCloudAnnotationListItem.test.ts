@@ -1,25 +1,25 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { describe, expect, it, vi, type Mock } from 'vitest';
-import { createAnnotationFixture } from '$lib/components/PointCloudLabelingWorkspace/domain/fixtures';
+import { createAnnotationFixture } from '#lib/components/PointCloudLabelingWorkspace/domain/fixtures.ts';
 import PointCloudAnnotationListItem from './PointCloudAnnotationListItem.svelte';
 
-vi.mock('$lib/hooks/useAnnotationLabels/useAnnotationLabels', () => ({
+vi.mock('#lib/hooks/useAnnotationLabels/useAnnotationLabels.ts', () => ({
     useAnnotationLabels: vi.fn(() => ({ data: [] }))
 }));
 
 vi.mock(
-    '$lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte',
+    '#lib/components/PointCloudLabelingWorkspace/pointCloudWorkspaceLayoutContext.svelte.ts',
     () => ({
         usePointCloudWorkspaceLayoutContext: () => () => ({ datasetId: 'dataset-1' })
     })
 );
-vi.mock('$lib/hooks/useTracks/useTracks.svelte', () => ({
+vi.mock('#lib/hooks/useTracks/useTracks.svelte.ts', () => ({
     useTracks: () => ({ data: [], refetch: vi.fn() })
 }));
-vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
+vi.mock('#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts', () => ({
     useUpdateAnnotationsMutation: () => ({ updateAnnotations: vi.fn() })
 }));
-vi.mock('$lib/hooks/useUpdateTrackMutation/useUpdateTrackMutation.svelte', () => ({
+vi.mock('#lib/hooks/useUpdateTrackMutation/useUpdateTrackMutation.svelte.ts', () => ({
     useUpdateTrackMutation: () => ({ updateParentTrack: vi.fn(), isPending: false })
 }));
 

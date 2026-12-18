@@ -1,4 +1,4 @@
-import type { SettingView } from '$lib/api/lightly_studio_local';
+import type { SettingView } from '#lib/api/lightly_studio_local/index.ts';
 import { describe, expect, it } from 'vitest';
 import {
     createSettingsDialogFormState,

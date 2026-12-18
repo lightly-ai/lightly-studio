@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
     import ChevronDown from '@lucide/svelte/icons/chevron-down';
-    import { FilterActionButton } from '$lib/components/FilterActionButton';
+    import { FilterActionButton } from '#lib/components/FilterActionButton/index.ts';
     import FilterListRow from '../FilterListRow/FilterListRow.svelte';
     import { highlightRange, type FilterListItem } from '../filterList.helpers';
 

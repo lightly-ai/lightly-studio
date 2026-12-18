@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError } from '$lib/api/ApiError';
+import { ApiError } from '#lib/api/ApiError.ts';
 import { fetchTickData } from './fetchTickData';
 
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', () => ({
     getTickData: vi.fn()
 }));
 
-const { getTickData } = await import('$lib/api/lightly_studio_local/sdk.gen');
+const { getTickData } = await import('#lib/api/lightly_studio_local/sdk.gen.ts');
 
 const params = { datasetId: 'dataset-1', sequenceId: 'sequence-1', seqNumber: 3 };
 

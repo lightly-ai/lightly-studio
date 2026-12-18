@@ -2,13 +2,13 @@ import {
     createSampling,
     computeSimilarityMetadata,
     computeTypicalityMetadata
-} from '$lib/api/lightly_studio_local/sdk.gen';
+} from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import { get, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCreateSampling } from './useCreateSampling';
-import { ApiError } from '$lib/api/ApiError';
+import { ApiError } from '#lib/api/ApiError.ts';
 
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', () => ({
     createSampling: vi.fn(),
     computeSimilarityMetadata: vi.fn(),
     computeTypicalityMetadata: vi.fn()

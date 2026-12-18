@@ -4,13 +4,13 @@ import type {
     AnnotationCollectionView,
     AnnotationLabelTable,
     AnnotationView
-} from '$lib/api/lightly_studio_local';
+} from '#lib/api/lightly_studio_local/index.ts';
 import {
     readAnnotationCollectionsQueryKey,
     readAnnotationLabelsQueryKey
-} from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { AnnotationClassNotAvailableError, HISTORY_REQUEST } from '$lib/hooks';
-import type { EncodedMask } from '$lib/services/maskEditStore';
+} from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { AnnotationClassNotAvailableError, HISTORY_REQUEST } from '#lib/hooks/index.ts';
+import type { EncodedMask } from '#lib/services/maskEditStore/index.ts';
 import { useMaskEditApi } from './useMaskEditApi';
 
 const mocks = vi.hoisted(() => ({
@@ -27,26 +27,27 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@tanstack/svelte-query')>();
     return { ...actual, useQueryClient: () => mocks.queryClient };
 });
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', async (importOriginal) => {
-    const actual = await importOriginal<typeof import('$lib/api/lightly_studio_local/sdk.gen')>();
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', async (importOriginal) => {
+    const actual =
+        await importOriginal<typeof import('#lib/api/lightly_studio_local/sdk.gen.ts')>();
     return {
         ...actual,
         readAnnotationLabels: mocks.readAnnotationLabels,
         readAnnotationCollections: mocks.readAnnotationCollections
     };
 });
-vi.mock('$lib/hooks/useCreateLabel/useCreateLabel', async (importOriginal) => {
+vi.mock('#lib/hooks/useCreateLabel/useCreateLabel.ts', async (importOriginal) => {
     const actual =
-        await importOriginal<typeof import('$lib/hooks/useCreateLabel/useCreateLabel')>();
+        await importOriginal<typeof import('#lib/hooks/useCreateLabel/useCreateLabel.ts')>();
     return { ...actual, useCreateLabel: () => ({ createLabel: mocks.createLabel }) };
 });
-vi.mock('$lib/hooks/useCreateAnnotation/useCreateAnnotation', () => ({
+vi.mock('#lib/hooks/useCreateAnnotation/useCreateAnnotation.ts', () => ({
     useCreateAnnotation: () => ({ createAnnotation: mocks.createAnnotation })
 }));
-vi.mock('$lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation', () => ({
+vi.mock('#lib/hooks/useUpdateAnnotationsMutation/useUpdateAnnotationsMutation.ts', () => ({
     useUpdateAnnotationsMutation: () => ({ updateAnnotations: mocks.updateAnnotations })
 }));
-vi.mock('$lib/hooks/useDeleteAnnotation/useDeleteAnnotation', () => ({
+vi.mock('#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts', () => ({
     useDeleteAnnotation: () => ({ deleteAnnotation: mocks.deleteAnnotation })
 }));
 vi.mock('$app/state', () => ({

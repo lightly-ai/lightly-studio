@@ -1,10 +1,10 @@
 <script lang="ts">
-    import { SampleType } from '$lib/api/lightly_studio_local/types.gen.js';
-    import { SampleDetailsPageContainer } from '$lib/components';
-    import ImageAnnotationDetails from '$lib/components/AnnotationDetails/ImageAnnotationDetails/ImageAnnotationDetails.svelte';
-    import VideoFrameAnnotationDetails from '$lib/components/AnnotationDetails/VideoFrameAnnotationDetails/VideoFrameAnnotationDetails.svelte';
+    import { SampleType } from '#lib/api/lightly_studio_local/types.gen.js';
+    import { SampleDetailsPageContainer } from '#lib/components/index.ts';
+    import ImageAnnotationDetails from '#lib/components/AnnotationDetails/ImageAnnotationDetails/ImageAnnotationDetails.svelte';
+    import VideoFrameAnnotationDetails from '#lib/components/AnnotationDetails/VideoFrameAnnotationDetails/VideoFrameAnnotationDetails.svelte';
     import type { PageData } from './$types.js';
-    import { useAnnotationDetails } from '$lib/hooks/useAnnotationDetails/useAnnotationsDetails.js';
+    import { useAnnotationDetails } from '#lib/hooks/useAnnotationDetails/useAnnotationsDetails.js';
 
     import { page } from '$app/state';
 

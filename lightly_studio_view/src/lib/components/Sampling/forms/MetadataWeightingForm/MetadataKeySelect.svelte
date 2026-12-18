@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Select } from '$lib/components/Select';
+    import { Select } from '#lib/components/Select/index.ts';
 
     interface Props {
         value: string;

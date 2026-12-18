@@ -1,7 +1,7 @@
 <script lang="ts">
-    import ColorMarker from '$lib/components/SideMenu/ColorMarker/ColorMarker.svelte';
-    import { formatInteger } from '$lib/utils';
-    import { NameListRowActions } from '$lib/components/Settings/NameList';
+    import ColorMarker from '#lib/components/SideMenu/ColorMarker/ColorMarker.svelte';
+    import { formatInteger } from '#lib/utils/index.ts';
+    import { NameListRowActions } from '#lib/components/Settings/NameList/index.ts';
 
     interface Props {
         name: string;

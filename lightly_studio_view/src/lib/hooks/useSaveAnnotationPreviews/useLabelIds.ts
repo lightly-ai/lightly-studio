@@ -1,5 +1,5 @@
-import { readAnnotationLabelsOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
-import { useCreateLabel } from '$lib/hooks';
+import { readAnnotationLabelsOptions } from '#lib/api/lightly_studio_local/@tanstack/svelte-query.gen.ts';
+import { useCreateLabel } from '#lib/hooks/index.ts';
 import { useQueryClient } from '@tanstack/svelte-query';
 
 // Gives the class id of each class name and creates the classes that are missing.

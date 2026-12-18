@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SequenceTrackView } from '$lib/api/lightly_studio_local/types.gen';
+import type { SequenceTrackView } from '#lib/api/lightly_studio_local/types.gen.ts';
 import {
     DEFAULT_VISIBLE_TRACK_COUNT,
     getDefaultTrackKeys,

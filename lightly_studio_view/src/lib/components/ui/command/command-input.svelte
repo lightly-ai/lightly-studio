@@ -1,7 +1,7 @@
 <script lang="ts">
     import { Command as CommandPrimitive } from 'bits-ui';
     import Search from '@lucide/svelte/icons/search';
-    import { cn } from '$lib/utils/shadcn.js';
+    import { cn } from '#lib/utils/shadcn.js';
 
     let {
         ref = $bindable(null),

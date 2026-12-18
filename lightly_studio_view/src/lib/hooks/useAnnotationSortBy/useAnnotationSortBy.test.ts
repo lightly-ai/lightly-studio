@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
-import type { AnnotationEvaluationMetricSortExpr } from '$lib/api/lightly_studio_local';
+import type { AnnotationEvaluationMetricSortExpr } from '#lib/api/lightly_studio_local/index.ts';
 import { useAnnotationSortBy } from './useAnnotationSortBy';
 
 const SORT_BY: AnnotationEvaluationMetricSortExpr = {

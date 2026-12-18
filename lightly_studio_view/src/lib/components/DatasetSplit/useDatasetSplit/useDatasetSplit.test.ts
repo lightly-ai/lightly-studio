@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { QueryClient } from '@tanstack/svelte-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { splitDataset } from '$lib/api/lightly_studio_local/sdk.gen';
+import { splitDataset } from '#lib/api/lightly_studio_local/sdk.gen.ts';
 import { toast } from 'svelte-sonner';
 import DatasetSplitHarness from './DatasetSplitHarness.svelte';
 
@@ -17,9 +17,9 @@ const { loadTags, imageFilter, videoFilter, filteredSampleCount, tags } = await 
         };
     }
 );
-vi.mock('$lib/api/lightly_studio_local/sdk.gen', () => ({ splitDataset: vi.fn() }));
+vi.mock('#lib/api/lightly_studio_local/sdk.gen.ts', () => ({ splitDataset: vi.fn() }));
 vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn() } }));
-vi.mock('$lib/hooks', () => ({
+vi.mock('#lib/hooks/index.ts', () => ({
     useImageFilters: () => ({ imageFilter }),
     useVideoFilters: () => ({ videoFilter }),
     useGlobalStorage: () => ({ filteredSampleCount }),

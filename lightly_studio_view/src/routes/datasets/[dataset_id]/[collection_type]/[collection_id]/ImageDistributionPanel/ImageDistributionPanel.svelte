@@ -1,8 +1,11 @@
 <script lang="ts">
-    import DatasetDistributionPanel from '$lib/components/DatasetDistributionPanel/DatasetDistributionPanel.svelte';
-    import type { DistributionSource } from '$lib/components/DatasetDistributionPanel';
-    import type { CategoryCount } from '$lib/components/BarChart';
-    import { AnnotationCountMode, AnnotationType } from '$lib/api/lightly_studio_local/types.gen';
+    import DatasetDistributionPanel from '#lib/components/DatasetDistributionPanel/DatasetDistributionPanel.svelte';
+    import type { DistributionSource } from '#lib/components/DatasetDistributionPanel/index.ts';
+    import type { CategoryCount } from '#lib/components/BarChart/index.ts';
+    import {
+        AnnotationCountMode,
+        AnnotationType
+    } from '#lib/api/lightly_studio_local/types.gen.ts';
     import {
         useCategoricalMetadataDistribution,
         useImageAnnotationCounts,
@@ -12,17 +15,17 @@
         useMetadataDistributionsBySampleTags,
         useNumericMetadataDistribution,
         useTags
-    } from '$lib/hooks';
-    import { useAnnotationCollectionsFilter } from '$lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter';
-    import { useDimensions } from '$lib/hooks/useDimensions/useDimensions';
+    } from '#lib/hooks/index.ts';
+    import { useAnnotationCollectionsFilter } from '#lib/hooks/useAnnotationCollectionsFilter/useAnnotationCollectionsFilter.ts';
+    import { useDimensions } from '#lib/hooks/useDimensions/useDimensions.ts';
     import {
         IMAGE_FIELDS,
         fromImageFieldId,
         toImageFieldId,
         type ImageField
-    } from '$lib/hooks/useImageFieldDistribution';
-    import { useImageFilters } from '$lib/hooks/useImageFilters/useImageFilters';
-    import { useMetadataFilters } from '$lib/hooks/useMetadataFilters/useMetadataFilters.js';
+    } from '#lib/hooks/useImageFieldDistribution/index.ts';
+    import { useImageFilters } from '#lib/hooks/useImageFilters/useImageFilters.ts';
+    import { useMetadataFilters } from '#lib/hooks/useMetadataFilters/useMetadataFilters.js';
     import { buildDistributionSources } from '../distributionSources';
     import {
         selectHistogramRange,
