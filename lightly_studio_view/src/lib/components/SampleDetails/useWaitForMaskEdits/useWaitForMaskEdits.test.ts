@@ -4,7 +4,7 @@ import {
     flushPromises,
     segmentation
 } from '$lib/services/maskEditStore/tests/helpers';
-import { useWaitForMaskEdits } from './useWaitForMaskEdits.svelte';
+import { useWaitForMaskEdits } from './useWaitForMaskEdits';
 
 type NavigateCallback = () => Promise<void> | void;
 

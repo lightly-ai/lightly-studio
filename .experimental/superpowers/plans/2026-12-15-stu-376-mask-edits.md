@@ -693,7 +693,7 @@ it('selects the created annotation when its create returns', ...); // annotation
 ### Task 9.2: Navigation waits for the store
 
 **Files:**
-- Create: `lightly_studio_view/src/lib/components/SampleDetails/useWaitForMaskEdits/useWaitForMaskEdits.svelte.ts`
+- Create: `lightly_studio_view/src/lib/components/SampleDetails/useWaitForMaskEdits/useWaitForMaskEdits.ts`
 - Modify: `SampleDetails/SampleDetailsPanel.svelte`
 - Test: `.../useWaitForMaskEdits/useWaitForMaskEdits.test.ts` (mock `$app/navigation`)
 
