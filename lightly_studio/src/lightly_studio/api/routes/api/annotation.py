@@ -324,33 +324,32 @@ def update_annotations(
     listener: AnnotationListenerDep,
 ) -> list[AnnotationBaseTable]:
     """Update multiple annotations in the database."""
-    parent_sample_ids = annotation_resolver.get_parent_sample_ids(
+    with annotation_listener.notify_on_success(
+        listener=listener,
         session=session,
         annotation_ids=[update_input.annotation_id for update_input in annotation_update_inputs],
-    )
-    updated_annotations = annotations_service.update_annotations(
-        session=session,
-        annotation_updates=[
-            AnnotationUpdate(
-                annotation_id=annotation_update_input.annotation_id,
-                collection_id=collection_id,
-                label_name=annotation_update_input.label_name,
-                bounding_box=annotation_update_input.bounding_box,
-                segmentation_mask=annotation_update_input.segmentation_mask,
-                polygons=annotation_update_input.polygons,
-                start_time_s=annotation_update_input.start_time_s,
-                end_time_s=annotation_update_input.end_time_s,
-                cuboid_3d=annotation_update_input.cuboid_3d,
-                object_track_id=annotation_update_input.object_track_id,
-                create_new_track=annotation_update_input.create_new_track,
-                update_object_track=annotation_update_input.create_new_track
-                or "object_track_id" in annotation_update_input.model_fields_set,
-            )
-            for annotation_update_input in annotation_update_inputs
-        ],
-    )
-    annotation_listener.notify(listener=listener, session=session, sample_ids=parent_sample_ids)
-    return updated_annotations
+    ):
+        return annotations_service.update_annotations(
+            session=session,
+            annotation_updates=[
+                AnnotationUpdate(
+                    annotation_id=annotation_update_input.annotation_id,
+                    collection_id=collection_id,
+                    label_name=annotation_update_input.label_name,
+                    bounding_box=annotation_update_input.bounding_box,
+                    segmentation_mask=annotation_update_input.segmentation_mask,
+                    polygons=annotation_update_input.polygons,
+                    start_time_s=annotation_update_input.start_time_s,
+                    end_time_s=annotation_update_input.end_time_s,
+                    cuboid_3d=annotation_update_input.cuboid_3d,
+                    object_track_id=annotation_update_input.object_track_id,
+                    create_new_track=annotation_update_input.create_new_track,
+                    update_object_track=annotation_update_input.create_new_track
+                    or "object_track_id" in annotation_update_input.model_fields_set,
+                )
+                for annotation_update_input in annotation_update_inputs
+            ],
+        )
 
 
 @annotations_router.get("/annotations/{annotation_id}", response_model=AnnotationView)
@@ -392,17 +391,16 @@ def delete_annotation(
     listener: AnnotationListenerDep,
 ) -> dict[str, str]:
     """Delete an annotation from the database."""
-    parent_sample_ids = annotation_resolver.get_parent_sample_ids(
-        session=session, annotation_ids=[annotation_id]
-    )
     try:
-        annotations_service.delete_annotation(session=session, annotation_id=annotation_id)
+        with annotation_listener.notify_on_success(
+            listener=listener, session=session, annotation_ids=[annotation_id]
+        ):
+            annotations_service.delete_annotation(session=session, annotation_id=annotation_id)
     except ValueError as e:
         raise HTTPException(
             status_code=HTTP_STATUS_NOT_FOUND,
             detail="Annotation not found",
         ) from e
-    annotation_listener.notify(listener=listener, session=session, sample_ids=parent_sample_ids)
     return {"status": "deleted"}
 
 

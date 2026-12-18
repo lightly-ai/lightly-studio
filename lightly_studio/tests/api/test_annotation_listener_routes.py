@@ -222,14 +222,18 @@ def test_listener__delete(client: TestClient, db_session: Session, listener: Fak
     assert listener.calls == [{image_id}]
 
 
-def test_listener__delete__unknown_annotation(
+def test_listener__failed_update_put(
     client: TestClient, db_session: Session, listener: FakeListener
 ) -> None:
-    collection_id = create_collection(session=db_session).collection_id
+    collection_id, _, annotation_id = _create_box(session=db_session)
 
-    response = client.delete(f"/api/collections/{collection_id}/annotations/{uuid4()}")
+    # An update without a changed field fails for an existing annotation.
+    response = client.put(
+        f"/api/collections/{collection_id}/annotations",
+        json=[{"annotation_id": str(annotation_id), "collection_id": str(collection_id)}],
+    )
 
-    assert response.status_code == HTTP_STATUS_NOT_FOUND
+    assert response.status_code == HTTP_STATUS_BAD_REQUEST
     assert listener.calls == []
 
 
@@ -401,14 +405,19 @@ def test_listener__delete_sequence_track(
     assert listener.calls == [{tick_ids[0], tick_ids[1]}]
 
 
-def test_listener__not_called_on_failed_write(client: TestClient, listener: FakeListener) -> None:
+def test_listener__not_called_on_failed_write(
+    client: TestClient, db_session: Session, listener: FakeListener
+) -> None:
+    _, _, annotation_id = _create_box(session=db_session)
+
+    # The unknown ID fails the delete, which then deletes nothing.
     response = client.post(
-        f"/api/v1/annotations/{uuid4()}:updateBoundingBox",
-        json={"x": 1, "y": 2, "width": 3, "height": 4},
+        "/api/v1/annotations:delete", json={"annotation_ids": [str(annotation_id), str(uuid4())]}
     )
 
-    assert response.status_code == HTTP_STATUS_BAD_REQUEST
+    assert response.status_code == HTTP_STATUS_NOT_FOUND
     assert listener.calls == []
+    assert annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_id)
 
 
 def test_listener__tag_write_not_called(

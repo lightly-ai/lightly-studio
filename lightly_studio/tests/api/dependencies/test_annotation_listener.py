@@ -3,9 +3,16 @@ from __future__ import annotations
 from collections.abc import Collection
 from uuid import UUID, uuid4
 
+import pytest
 from sqlmodel import Session
 
 from lightly_studio.api.dependencies import annotation_listener
+from tests.helpers_resolvers import (
+    create_annotation,
+    create_annotation_label,
+    create_collection,
+    create_image,
+)
 
 
 def test_get_annotation_listener__does_nothing(db_session: Session) -> None:
@@ -35,6 +42,69 @@ def test_notify__no_samples(db_session: Session) -> None:
     annotation_listener.notify(listener=listener, session=db_session, sample_ids=[])
 
     assert listener.calls == []
+
+
+def test_notify_annotations(db_session: Session) -> None:
+    listener = _RecordingListener()
+    image_id, annotation_id = _create_box(session=db_session)
+
+    annotation_listener.notify_annotations(
+        listener=listener, session=db_session, annotation_ids=[annotation_id, uuid4()]
+    )
+
+    assert listener.calls == [{image_id}]
+
+
+def test_notify_annotations__unknown_annotations(db_session: Session) -> None:
+    listener = _RecordingListener()
+
+    annotation_listener.notify_annotations(
+        listener=listener, session=db_session, annotation_ids=[uuid4()]
+    )
+
+    assert listener.calls == []
+
+
+def test_notify_on_success(db_session: Session) -> None:
+    listener = _RecordingListener()
+    image_id, annotation_id = _create_box(session=db_session)
+
+    with annotation_listener.notify_on_success(
+        listener=listener, session=db_session, annotation_ids=[annotation_id]
+    ):
+        # The listener hears nothing before the block ends.
+        assert listener.calls == []
+
+    assert listener.calls == [{image_id}]
+
+
+def test_notify_on_success__error(db_session: Session) -> None:
+    listener = _RecordingListener()
+    _, annotation_id = _create_box(session=db_session)
+
+    with (
+        pytest.raises(ValueError, match="write failed"),
+        annotation_listener.notify_on_success(
+            listener=listener, session=db_session, annotation_ids=[annotation_id]
+        ),
+    ):
+        raise ValueError("write failed")
+
+    assert listener.calls == []
+
+
+def _create_box(session: Session) -> tuple[UUID, UUID]:
+    """Creates an image with one box. Returns the image and box ids."""
+    collection_id = create_collection(session=session).collection_id
+    image = create_image(session=session, collection_id=collection_id)
+    label = create_annotation_label(session=session, root_collection_id=collection_id)
+    annotation = create_annotation(
+        session=session,
+        collection_id=collection_id,
+        sample_id=image.sample_id,
+        annotation_label_id=label.annotation_label_id,
+    )
+    return image.sample_id, annotation.sample_id
 
 
 class _RecordingListener:

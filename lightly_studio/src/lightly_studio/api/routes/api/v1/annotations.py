@@ -9,10 +9,7 @@ from fastapi import APIRouter, Depends
 from sqlmodel import Session
 
 from lightly_studio.api.dependencies import annotation_listener, authorization
-from lightly_studio.api.dependencies.annotation_listener import (
-    AnnotationListener,
-    AnnotationListenerDep,
-)
+from lightly_studio.api.dependencies.annotation_listener import AnnotationListenerDep
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED, HTTP_STATUS_NO_CONTENT
 from lightly_studio.api.routes.api.v1 import collections
@@ -116,11 +113,12 @@ def v1_delete_annotations(
     session: SessionDep, request: AnnotationDeleteRequest, listener: AnnotationListenerDep
 ) -> None:
     """Delete annotations by ID. Delete nothing and give status 404 if an annotation is missing."""
-    parent_sample_ids = annotation_resolver.get_parent_sample_ids(
-        session=session, annotation_ids=request.annotation_ids
-    )
-    annotations_service.delete_annotations(session=session, annotation_ids=request.annotation_ids)
-    annotation_listener.notify(listener=listener, session=session, sample_ids=parent_sample_ids)
+    with annotation_listener.notify_on_success(
+        listener=listener, session=session, annotation_ids=request.annotation_ids
+    ):
+        annotations_service.delete_annotations(
+            session=session, annotation_ids=request.annotation_ids
+        )
 
 
 @annotations_router.post(
@@ -135,12 +133,14 @@ def v1_update_bounding_box(
     listener: AnnotationListenerDep,
 ) -> None:
     """Replace the bounding box of an annotation. Mark the evaluation runs stale."""
-    annotations_service.update_annotation_bounding_box(
-        session=session,
-        annotation_id=annotation_id,
-        bounding_box=BoundingBoxCoordinates(**request.model_dump()),
-    )
-    _notify_listener(listener=listener, session=session, annotation_id=annotation_id)
+    with annotation_listener.notify_on_success(
+        listener=listener, session=session, annotation_ids=[annotation_id]
+    ):
+        annotations_service.update_annotation_bounding_box(
+            session=session,
+            annotation_id=annotation_id,
+            bounding_box=BoundingBoxCoordinates(**request.model_dump()),
+        )
 
 
 @annotations_router.post(
@@ -155,10 +155,14 @@ def v1_update_segmentation_mask(
     listener: AnnotationListenerDep,
 ) -> None:
     """Replace the segmentation mask of an annotation. Mark the evaluation runs stale."""
-    annotations_service.update_segmentation_mask(
-        session=session, annotation_id=annotation_id, segmentation_mask=request.segmentation_mask
-    )
-    _notify_listener(listener=listener, session=session, annotation_id=annotation_id)
+    with annotation_listener.notify_on_success(
+        listener=listener, session=session, annotation_ids=[annotation_id]
+    ):
+        annotations_service.update_segmentation_mask(
+            session=session,
+            annotation_id=annotation_id,
+            segmentation_mask=request.segmentation_mask,
+        )
 
 
 @annotations_router.post(
@@ -173,10 +177,12 @@ def v1_update_polygons(
     listener: AnnotationListenerDep,
 ) -> None:
     """Replace the polygons of an annotation. Mark the evaluation runs stale."""
-    annotations_service.update_annotation_polygons(
-        session=session, annotation_id=annotation_id, polygons=request.polygons
-    )
-    _notify_listener(listener=listener, session=session, annotation_id=annotation_id)
+    with annotation_listener.notify_on_success(
+        listener=listener, session=session, annotation_ids=[annotation_id]
+    ):
+        annotations_service.update_annotation_polygons(
+            session=session, annotation_id=annotation_id, polygons=request.polygons
+        )
 
 
 @annotations_router.post(
@@ -234,17 +240,6 @@ def v1_validate_annotations(
         request=body.request,
         limit=body.limit,
         annotation_source=body.annotation_source,
-    )
-
-
-def _notify_listener(listener: AnnotationListener, session: Session, annotation_id: UUID) -> None:
-    """Tell `listener` about the sample of an annotation that a route changed."""
-    annotation_listener.notify(
-        listener=listener,
-        session=session,
-        sample_ids=annotation_resolver.get_parent_sample_ids(
-            session=session, annotation_ids=[annotation_id]
-        ),
     )
 
 

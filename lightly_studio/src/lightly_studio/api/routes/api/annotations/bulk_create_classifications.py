@@ -9,14 +9,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Path
 from fastapi.params import Body
 from pydantic import BaseModel
-from sqlmodel import Session, col, select
+from sqlmodel import col, select
 from sqlmodel.sql.expression import SelectOfScalar
 
 from lightly_studio.api.dependencies import annotation_listener, authorization
-from lightly_studio.api.dependencies.annotation_listener import (
-    AnnotationListener,
-    AnnotationListenerDep,
-)
+from lightly_studio.api.dependencies.annotation_listener import AnnotationListenerDep
 from lightly_studio.api.dependencies.authorization import Action
 from lightly_studio.api.routes.api.collection import get_and_validate_collection_id
 from lightly_studio.api.routes.api.status import HTTP_STATUS_CREATED
@@ -76,7 +73,9 @@ def bulk_create_classifications(
         class_name=body.class_name,
         annotation_collection_name=body.annotation_collection_name,
     )
-    _notify_listener(listener=listener, session=session, result=result)
+    annotation_listener.notify_annotations(
+        listener=listener, session=session, annotation_ids=result.created_annotation_ids
+    )
     return result
 
 
@@ -108,20 +107,10 @@ def bulk_create_classifications_by_filter(
         class_name=body.class_name,
         annotation_collection_name=body.annotation_collection_name,
     )
-    _notify_listener(listener=listener, session=session, result=result)
-    return result
-
-
-def _notify_listener(
-    listener: AnnotationListener, session: Session, result: BulkCreateClassificationsResult
-) -> None:
-    annotation_listener.notify(
-        listener=listener,
-        session=session,
-        sample_ids=annotation_resolver.get_parent_sample_ids(
-            session=session, annotation_ids=result.created_annotation_ids
-        ),
+    annotation_listener.notify_annotations(
+        listener=listener, session=session, annotation_ids=result.created_annotation_ids
     )
+    return result
 
 
 def _build_sample_ids_query(

@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Iterator
+from contextlib import contextmanager
 from typing import Annotated, Protocol
 from uuid import UUID
 
 from fastapi import Depends
 from sqlmodel import Session
+
+from lightly_studio.resolvers import annotation_resolver
 
 
 class AnnotationListener(Protocol):
@@ -46,3 +49,36 @@ def notify(listener: AnnotationListener, session: Session, sample_ids: Iterable[
     unique_sample_ids = set(sample_ids)
     if unique_sample_ids:
         listener.annotations_changed(session=session, sample_ids=unique_sample_ids)
+
+
+def notify_annotations(
+    listener: AnnotationListener, session: Session, annotation_ids: Collection[UUID]
+) -> None:
+    """Tell `listener` about a write to the annotations `annotation_ids`.
+
+    A route calls it after it creates or changes the annotations. IDs that do not exist are
+    ignored.
+    """
+    notify(
+        listener=listener,
+        session=session,
+        sample_ids=annotation_resolver.get_parent_sample_ids(
+            session=session, annotation_ids=annotation_ids
+        ),
+    )
+
+
+@contextmanager
+def notify_on_success(
+    listener: AnnotationListener, session: Session, annotation_ids: Collection[UUID]
+) -> Iterator[None]:
+    """Tell `listener` about a write to `annotation_ids` if the `with` block succeeds.
+
+    Reads the parent samples before the block, so a block that deletes the annotations still
+    reports them. An exception in the block skips the call.
+    """
+    parent_sample_ids = annotation_resolver.get_parent_sample_ids(
+        session=session, annotation_ids=annotation_ids
+    )
+    yield
+    notify(listener=listener, session=session, sample_ids=parent_sample_ids)

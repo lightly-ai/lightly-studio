@@ -100,11 +100,11 @@ def _delete_annotations(
     session: Session, annotation_ids: Sequence[UUID], listener: AnnotationListener
 ) -> BulkDeleteAnnotationsResult:
     """Delete annotations and tell `listener` about the samples that had them."""
-    parent_sample_ids = annotation_resolver.get_parent_sample_ids(
-        session=session, annotation_ids=annotation_ids
-    )
-    deleted_count = annotation_resolver.delete_annotations_by_ids(
-        session=session, annotation_ids=annotation_ids
-    )
-    annotation_listener.notify(listener=listener, session=session, sample_ids=parent_sample_ids)
-    return BulkDeleteAnnotationsResult(deleted_count=deleted_count)
+    with annotation_listener.notify_on_success(
+        listener=listener, session=session, annotation_ids=annotation_ids
+    ):
+        return BulkDeleteAnnotationsResult(
+            deleted_count=annotation_resolver.delete_annotations_by_ids(
+                session=session, annotation_ids=annotation_ids
+            )
+        )
