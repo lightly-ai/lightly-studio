@@ -38,6 +38,7 @@ class TrackCuboidSnapshot(BaseModel):
     """Geometry and interpolated flag of one cuboid of a track."""
 
     annotation_id: UUID
+    seq_number: int
     cuboid: Cuboid3DCreate
 
 

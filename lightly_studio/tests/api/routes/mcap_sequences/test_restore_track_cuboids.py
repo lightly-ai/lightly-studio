@@ -14,6 +14,7 @@ from lightly_studio.services import recording_service
 
 _SNAPSHOT = TrackCuboidSnapshot(
     annotation_id=uuid.UUID("6f1c7c52-35b4-4cc2-9d4e-0f3c1c2f1a10"),
+    seq_number=1,
     cuboid=Cuboid3DCreate(
         frame_id="odom",
         px=1.0,

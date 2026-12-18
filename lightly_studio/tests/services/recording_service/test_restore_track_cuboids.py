@@ -77,6 +77,57 @@ def test_restore_track_cuboids__matches_cuboids_by_annotation_id(db_session: Ses
     assert (details.px, details.sx, details.sy, details.sz) == (5.0, 3.0, 1.0, 1.0)
 
 
+def test_restore_track_cuboids__matches_recreated_cuboid_by_tick(db_session: Session) -> None:
+    setup = track_helpers.create_track(session=db_session)
+    view = track_helpers.apply(session=db_session, setup=setup)
+    assert view is not None
+    annotation_resolver.delete_annotations_by_ids(
+        session=db_session, annotation_ids=[setup.annotation_ids[1]]
+    )
+    helpers.add_cuboid(
+        session=db_session,
+        scene=setup.scene,
+        tick_id=setup.ticks[1],
+        track=setup.track,
+        interpolated=True,
+        size=(6.0, 2.0, 2.0),
+    )
+
+    restored = _restore(session=db_session, setup=setup, cuboids=view.before)
+
+    assert restored == 4
+    cuboids = track_helpers.cuboids_by_seq_number(session=db_session, setup=setup)
+    assert cuboids[1][1].sx == 4.0
+
+
+def test_restore_track_cuboids__skips_tick_with_several_recreated_cuboids(
+    db_session: Session,
+) -> None:
+    setup = track_helpers.create_track(session=db_session)
+    view = track_helpers.apply(session=db_session, setup=setup)
+    assert view is not None
+    annotation_resolver.delete_annotations_by_ids(
+        session=db_session, annotation_ids=[setup.annotation_ids[1]]
+    )
+    for _ in range(2):
+        helpers.add_cuboid(
+            session=db_session,
+            scene=setup.scene,
+            tick_id=setup.ticks[1],
+            track=setup.track,
+            interpolated=True,
+            size=(6.0, 2.0, 2.0),
+        )
+
+    restored = _restore(session=db_session, setup=setup, cuboids=view.before)
+
+    assert restored == 3
+    tick_cuboids = helpers.cuboids_by_tick(session=db_session, track=setup.track)[setup.ticks[1]]
+    details = [annotation.cuboid_3d_details for annotation in tick_cuboids]
+    assert len(details) == 2
+    assert all(detail is not None and detail.sx == 6.0 for detail in details)
+
+
 def test_restore_track_cuboids__marks_evaluations_stale(
     db_session: Session, mocker: MockerFixture
 ) -> None:

@@ -50,8 +50,14 @@ vi.mock('$lib/hooks/useReversibleActions', () => ({
 vi.mock('$lib/hooks/usePostHog', () => ({ usePostHog: () => ({ trackEvent }) }));
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }));
 
-const snapshot = (annotationId: string, px: number, sx: number): TrackCuboidSnapshot => ({
+const snapshot = (
+    annotationId: string,
+    seqNumber: number,
+    px: number,
+    sx: number
+): TrackCuboidSnapshot => ({
     annotation_id: annotationId,
+    seq_number: seqNumber,
     cuboid: {
         frame_id: 'odom',
         px,
@@ -69,8 +75,8 @@ const snapshot = (annotationId: string, px: number, sx: number): TrackCuboidSnap
 });
 
 // Two frames: the cuboid of the first frame changes, the source cuboid of the second does not.
-const BEFORE = [snapshot('annotation-0', 0, 4), snapshot('annotation-1', 5, 6)];
-const AFTER = [snapshot('annotation-0', 0, 6), snapshot('annotation-1', 5, 6)];
+const BEFORE = [snapshot('annotation-0', 0, 0, 4), snapshot('annotation-1', 1, 5, 6)];
+const AFTER = [snapshot('annotation-0', 0, 0, 6), snapshot('annotation-1', 1, 5, 6)];
 
 const view = (changedCount: number): TrackDimensionsView => ({
     changed_count: changedCount,
@@ -328,7 +334,7 @@ describe('useApplyTrackDimensions', () => {
                 expect.objectContaining({
                     body: {
                         annotation_source_id: 'source-1',
-                        cuboids: [snapshot('annotation-0-new', 0, 4), BEFORE[1]]
+                        cuboids: [snapshot('annotation-0-new', 0, 0, 4), BEFORE[1]]
                     }
                 })
             );

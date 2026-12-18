@@ -55,6 +55,7 @@ def snapshot_of(row: TrackCuboidRow) -> TrackCuboidSnapshot:
     details = row.details
     return TrackCuboidSnapshot(
         annotation_id=row.annotation.sample_id,
+        seq_number=row.seq_number,
         cuboid=Cuboid3DCreate(
             frame_id=details.frame_id,
             px=details.px,
