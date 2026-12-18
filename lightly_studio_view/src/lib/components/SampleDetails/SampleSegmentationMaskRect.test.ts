@@ -6,7 +6,7 @@ import type { MaskStroke } from '$lib/services/maskEditStore';
 import SampleSegmentationMaskRect from './SampleSegmentationMaskRect/SampleSegmentationMaskRect.svelte';
 import { usePixelCanvases } from './mockPixelCanvas';
 import type { useCommitMaskStroke } from './useCommitMaskStroke';
-import { mockAnnotationContext } from './SampleSegmentationMaskRect.testFixtures.svelte';
+import { mockAnnotationContext } from './maskToolTestFixtures.svelte';
 
 type UseCommitMaskStrokeParams = Parameters<typeof useCommitMaskStroke>[0];
 
@@ -63,7 +63,7 @@ vi.mock(
 );
 
 vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', async () => {
-    const fixtures = await import('./SampleSegmentationMaskRect.testFixtures.svelte');
+    const fixtures = await import('./maskToolTestFixtures.svelte');
     return {
         useAnnotationLabelContext: () => ({
             context: fixtures.mockAnnotationContext,
