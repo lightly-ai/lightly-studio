@@ -55,8 +55,7 @@ export function provideMaskEditStore({
         annotationLabelContext.annotationLabel = annotation.annotation_label.annotation_label_name;
         annotationLabelContext.annotationId = annotation.sample_id;
         annotationLabelContext.lastCreatedAnnotationId = annotation.sample_id;
-        // The cache doesn't have the new annotation yet. The first annotation of a sample changes
-        // the root collection.
+        // The first annotation of a sample changes the root collection; the cache lacks it still.
         if (cache.annotations().length === 0) refetchRootCollection();
     }
 
@@ -71,8 +70,7 @@ export function provideMaskEditStore({
     const shared = readonly(current);
     setMaskEditStoreContext(shared);
 
-    // Only a new cache replaces the store. A reload gives a new sample object, and a store made
-    // then would edit while the old one still sends its requests.
+    // Only a new cache replaces the store, not a reload's new sample: requests may be in flight.
     $effect(() => {
         const cache = getAnnotationsCache();
         if (cache === storeCache) return;

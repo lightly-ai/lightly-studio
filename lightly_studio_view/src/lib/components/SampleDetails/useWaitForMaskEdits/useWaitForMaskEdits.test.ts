@@ -81,7 +81,7 @@ describe('useWaitForMaskEdits', () => {
         expect(await isResolved(waiting)).toBe(true);
     });
 
-    it('waits for a stroke that waits for its class', async () => {
+    it('waits for a stroke that waits for its class until the tool closes it', async () => {
         const { store, navigate } = setup();
         const open = store.openStroke();
 
@@ -90,15 +90,6 @@ describe('useWaitForMaskEdits', () => {
         expect(waiting).toBeInstanceOf(Promise);
         expect(await isResolved(waiting)).toBe(false);
         open.close();
-    });
-
-    it('stops waiting when the tool closes its open stroke', async () => {
-        const { store, navigate } = setup();
-        const open = store.openStroke();
-        const waiting = navigate();
-
-        open.close();
-
         expect(await isResolved(waiting)).toBe(true);
     });
 

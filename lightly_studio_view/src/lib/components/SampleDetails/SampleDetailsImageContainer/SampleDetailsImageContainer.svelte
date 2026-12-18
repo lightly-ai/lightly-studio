@@ -416,7 +416,7 @@
     {/snippet}
     {#snippet zoomPanelContent()}
         {#if shouldShowBrushToolPopup}
-            <BrushToolPopUp {collectionId} />
+            <BrushToolPopUp {collectionId} isPending={$isPending} />
         {/if}
         {#if shouldShowSlicToolPopup}
             <SlicToolPopUp isPending={$isPending} />
