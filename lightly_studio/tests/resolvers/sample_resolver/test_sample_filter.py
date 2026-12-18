@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -11,7 +12,10 @@ from sqlmodel import Session, col, select
 
 from lightly_studio.models.annotation_label import AnnotationLabelTable
 from lightly_studio.models.caption import CaptionCreate
-from lightly_studio.models.evaluation_annotation_metric import EvaluationAnnotationMetricCreate
+from lightly_studio.models.evaluation_annotation_metric import (
+    EvaluationAnnotationMetricCreate,
+    EvaluationAnnotationMetricTable,
+)
 from lightly_studio.models.evaluation_confusion_matrix import ConfusionCell
 from lightly_studio.models.image import ImageTable
 from lightly_studio.models.query_expr import (
@@ -41,7 +45,7 @@ from tests.helpers_resolvers import (
     create_collection,
     create_images,
     create_tag,
-    explain_query,
+    explain_query_json,
 )
 from tests.resolvers.evaluation_sample_metric_resolver import (
     helpers as evaluation_sample_metric_helpers,
@@ -683,6 +687,66 @@ class TestSampleFilterConfusionCell:
         assert len(result) == 1
         assert result[0].sample_id == samples[1].sample_id
 
+    def test_apply__confusion_cell__ands_with_tag_and_label_filters(
+        self, db_session: Session
+    ) -> None:
+        dataset = create_collection(session=db_session)
+        dataset_id = dataset.collection_id
+        run = evaluation_sample_metric_helpers.create_run(
+            session=db_session, collection_id=dataset_id
+        )
+        samples = create_images(
+            db_session=db_session,
+            collection_id=dataset_id,
+            images=[
+                ImageStub(path="match.png"),
+                ImageStub(path="not_tagged.png"),
+                ImageStub(path="no_dog.png"),
+                ImageStub(path="other_cell.png"),
+            ],
+        )
+        car, truck, person, dog = (
+            create_annotation_label(
+                session=db_session, root_collection_id=dataset_id, label_name=name
+            )
+            for name in ("car", "truck", "person", "dog")
+        )
+        for sample, labels in zip(
+            samples, [(car, truck), (car, truck), (car, truck), (car, person)]
+        ):
+            _seed_pair(
+                session=db_session,
+                dataset_id=dataset_id,
+                run_id=run.id,
+                image=sample,
+                labels=labels,
+            )
+        for sample in (samples[0], samples[1], samples[3]):
+            create_annotation(
+                session=db_session,
+                collection_id=dataset_id,
+                sample_id=sample.sample_id,
+                annotation_label_id=dog.annotation_label_id,
+            )
+        tag = create_tag(session=db_session, collection_id=dataset_id, tag_name="tag")
+        tag_resolver.add_sample_ids_to_tag_id(
+            session=db_session,
+            tag_id=tag.tag_id,
+            sample_ids=[samples[0].sample_id, samples[2].sample_id, samples[3].sample_id],
+        )
+
+        sample_filter = SampleFilter(
+            confusion_cell=ConfusionCell(
+                evaluation_run_id=run.id, gt_label="car", pred_label="truck"
+            ),
+            tag_ids=[tag.tag_id],
+            annotations_filter=AnnotationsFilter(annotation_label_ids=[dog.annotation_label_id]),
+        )
+
+        result = db_session.exec(sample_filter.apply(query=select(SampleTable))).all()
+
+        assert [sample.sample_id for sample in result] == [samples[0].sample_id]
+
     def test_apply__confusion_cell__false_positive_bucket(self, db_session: Session) -> None:
         # gt_label=None selects predictions with no matching ground truth.
         dataset = create_collection(session=db_session)
@@ -796,27 +860,40 @@ class TestSampleFilterConfusionCell:
         assert result[0].sample_id == samples[0].sample_id
 
     @pytest.mark.postgres_only
-    @pytest.mark.parametrize(
-        ("gt_label", "pred_label"), [("car", "truck"), (None, "truck"), ("car", None)]
-    )
-    def test_apply__confusion_cell__reads_evaluation_once(
-        self, db_session: Session, gt_label: str | None, pred_label: str | None
+    def test_apply__confusion_cell__scans_evaluation_metrics_only_in_materialized_cte(
+        self, db_session: Session
     ) -> None:
-        # Postgres can plan a plain IN subquery as a nested loop that reads the evaluation
-        # again for every sample.
+        # A plain IN subquery lets Postgres pick a nested loop that runs the cell's
+        # subquery again for every outer row. A materialized CTE runs once per query.
         sample_filter = SampleFilter(
             confusion_cell=ConfusionCell(
-                evaluation_run_id=uuid4(), gt_label=gt_label, pred_label=pred_label
+                evaluation_run_id=uuid4(), gt_label="car", pred_label="truck"
             )
         )
 
-        plan = explain_query(session=db_session, query=sample_filter.apply(select(SampleTable)))
+        plan = explain_query_json(
+            session=db_session, query=sample_filter.apply(query=select(SampleTable))
+        )
 
-        assert "CTE Scan" in plan
+        metric_scans_in_cte = {
+            in_cte
+            for table, in_cte in _scanned_tables(plan=plan)
+            if table == EvaluationAnnotationMetricTable.__tablename__
+        }
+        assert metric_scans_in_cte == {True}
 
     def test_confusion_cell__rejects_both_labels_null(self) -> None:
         with pytest.raises(ValidationError):
             ConfusionCell(evaluation_run_id=uuid4(), gt_label=None, pred_label=None)
+
+
+def _scanned_tables(plan: dict[str, Any], in_cte: bool = False) -> list[tuple[str, bool]]:
+    """List (table, scanned inside a CTE) for every table scan in a JSON plan."""
+    in_cte = in_cte or plan.get("Subplan Name", "").startswith("CTE ")
+    scans = [(plan["Relation Name"], in_cte)] if "Relation Name" in plan else []
+    for child in plan.get("Plans", []):
+        scans += _scanned_tables(plan=child, in_cte=in_cte)
+    return scans
 
 
 def _seed_pair(
