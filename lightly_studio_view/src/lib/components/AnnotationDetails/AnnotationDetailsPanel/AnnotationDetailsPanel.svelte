@@ -4,12 +4,16 @@
     import SegmentTags from '../../SegmentTags/SegmentTags.svelte';
     import { type AnnotationView } from '$lib/api/lightly_studio_local';
     import type { Snippet } from 'svelte';
+    import { get } from 'svelte/store';
     import { page } from '$app/state';
     import { useDeleteAnnotation } from '$lib/hooks/useDeleteAnnotation/useDeleteAnnotation';
     import * as Popover from '$lib/components/ui/popover/index.js';
     import { toast } from 'svelte-sonner';
     import { useAnnotationDeleteNavigation } from '$lib/hooks/useAnnotationDeleteNavigation/useAnnotationDeleteNavigation';
     import { useDeleteKeyConfirmation } from './useDeleteKeyConfirmation';
+    import { useMaskEditStore } from '$lib/contexts/maskEditStore';
+    import { annotationIds } from '$lib/services/annotationIdMap';
+    import { sendCardRequest } from '$lib/services/maskEditStore';
 
     const {
         annotation,
@@ -27,11 +31,21 @@
     const { isEditingMode } = page.data.globalStorage;
 
     const { deleteAnnotation } = useDeleteAnnotation({ getCollectionId: () => collectionId });
+    const maskEditStore = useMaskEditStore();
 
     const handleDeleteAnnotation = async () => {
+        const { sample_id: annotationId, annotation_type: annotationType } = annotation;
+        const options = { trigger: deleteTrigger };
         try {
-            await deleteAnnotation(annotation.sample_id, annotation.annotation_type, undefined, {
-                trigger: deleteTrigger
+            await sendCardRequest(maskEditStore && get(maskEditStore), {
+                send: () =>
+                    deleteAnnotation(
+                        annotationIds.resolve(annotationId),
+                        annotationType,
+                        undefined,
+                        options
+                    ),
+                deletes: annotationId
             });
 
             toast.success('Annotation deleted successfully');
