@@ -719,10 +719,10 @@ class TestDataset:
         assert name_to_tags["image2.jpg"] == {"train", "cats"}
         assert name_to_tags["image3.jpg"] == {"train"}
 
+    @pytest.mark.usefixtures("patch_collection")
     def test_add_samples_from_coco__tags_kept_when_embedding_fails(
         self,
         mocker: MockerFixture,
-        patch_collection: None,  # noqa: ARG002
         tmp_path: Path,
     ) -> None:
         coco_dict = {
@@ -735,7 +735,7 @@ class TestDataset:
         annotations_path = tmp_path / "annotations.json"
         annotations_path.write_text(json.dumps(coco_dict))
         images_path = tmp_path / "images"
-        _create_sample_images([images_path / "dogs" / "image1.jpg"])
+        _create_sample_images(image_paths=[images_path / "dogs" / "image1.jpg"])
         mocker.patch.object(LocalIngestionTransport, "embed_images", side_effect=RuntimeError)
 
         dataset = ImageDataset.create(name="test_dataset")
