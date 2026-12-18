@@ -13,6 +13,9 @@
     import AnnotationDetailsNavigation from './AnnotationDetailsNavigation/AnnotationDetailsNavigation.svelte';
     import AnnotationDetailsSelectableBox from './AnnotationDetailsSelectableBox/AnnotationDetailsSelectableBox.svelte';
     import { page } from '$app/state';
+    import { getAnnotationWithPayloadOptions } from '$lib/api/lightly_studio_local/@tanstack/svelte-query.gen';
+    import { useQueryClient } from '@tanstack/svelte-query';
+    import { createQueryAnnotationsCache } from '$lib/services/maskEditStore';
 
     type SampleProperties = {
         width: number;
@@ -58,6 +61,17 @@
 
     // Viewing an annotation does not change the class for new annotations: only a pick does.
     let annotation: AnnotationView = $derived(annotationDetails.annotation);
+    // A primitive, so a reload that gives a new annotation object keeps the cache.
+    const annotationId = $derived(annotation.sample_id);
+
+    const queryClient = useQueryClient();
+    const annotationsCache = $derived(
+        createQueryAnnotationsCache(
+            queryClient,
+            getAnnotationWithPayloadOptions({ path: { sample_id: annotationId } }),
+            (details) => (details ? [details.annotation] : [])
+        )
+    );
 </script>
 
 <SampleDetailsPanel
@@ -73,6 +87,7 @@
         tags: [],
         captions: []
     }}
+    {annotationsCache}
     {refetch}
     {handleEscape}
 >

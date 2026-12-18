@@ -37,6 +37,8 @@
     import useAuth from '$lib/hooks/useAuth/useAuth';
     import { hasMinimumRole } from '$lib/hooks/useAuth/hasMinimumRole';
     import { isDeleteKey, isOverlayTarget, isTextInputTarget } from '$lib/utils';
+    import type { AnnotationsCache } from '$lib/services/maskEditStore';
+    import { provideMaskEditStore } from './provideMaskEditStore/provideMaskEditStore.svelte';
 
     const {
         sampleId,
@@ -46,6 +48,7 @@
         refetch,
         handleEscape,
         sample,
+        annotationsCache,
         metadataValue,
         notice,
         sidePanelHeader,
@@ -67,6 +70,8 @@
             tags?: TagTable[];
             sample_id: string;
         };
+        /** The cache of the query that gives `sample`. A new cache gets a new mask edit store. */
+        annotationsCache: AnnotationsCache;
         refetch: () => void;
         handleEscape: () => void;
         children?: Snippet;
@@ -111,6 +116,12 @@
         annotationLabelContext.lockedAnnotationIds = new Set();
     });
     createSampleDetailsToolbarContext();
+    provideMaskEditStore({
+        getAnnotationsCache: () => annotationsCache,
+        getSample: () => sample,
+        getCollectionId: () => collectionId,
+        getDatasetId: () => page.params.dataset_id!
+    });
 
     const {
         context: sampleDetailsToolbarContext,

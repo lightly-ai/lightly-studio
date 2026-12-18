@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import { get, writable } from 'svelte/store';
+import { get, readable, writable } from 'svelte/store';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import type { SampleDetailsToolbarContext } from '$lib/contexts/SampleDetailsToolbar.svelte';
 import {
@@ -196,6 +196,24 @@ describe('SampleDetailsImageContainer', () => {
             'stroke',
             getColorByLabel('Reference', 1).color
         );
+    });
+
+    it('shows the saving state while the mask edit store is busy', () => {
+        const isBusy = writable(true);
+        render(SampleDetailsImageContainer, {
+            props: defaultProps,
+            context: new Map<string, unknown>([
+                ['annotation-label', {}],
+                ['sample-details-toolbar-type', { status: 'cursor' }],
+                ['mask-edit-store', readable({ isBusy })]
+            ])
+        });
+        expect(screen.getByTestId('finish-brush-loading-indicator')).toBeInTheDocument();
+
+        isBusy.set(false);
+        flushSync();
+
+        expect(screen.queryByTestId('finish-brush-loading-indicator')).not.toBeInTheDocument();
     });
 
     describe('polygon editing', () => {

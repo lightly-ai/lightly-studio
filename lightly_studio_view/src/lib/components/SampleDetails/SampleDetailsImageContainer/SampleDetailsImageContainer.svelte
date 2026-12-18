@@ -46,6 +46,7 @@
     import { getAnnotationColors, getBoundingBox } from '$lib/components/SampleAnnotation/utils';
     import { onDestroy, onMount } from 'svelte';
     import { usePendingState } from '../usePendingState';
+    import { useMaskEditStore } from '$lib/contexts/maskEditStore';
     import AssistedLabelingPopUps from '$lib/components/SampleDetails/AssistedLabelingPopUps/AssistedLabelingPopUps.svelte';
     import AssistedLabelingOverlays from '$lib/components/SampleDetails/AssistedLabelingOverlays/AssistedLabelingOverlays.svelte';
     import { useAssistedLabelingTools } from '$lib/hooks/useAssistedLabelingTools';
@@ -118,6 +119,12 @@
     let polygonDrawLayer: ReturnType<typeof PolygonDrawLayer> | null = $state(null);
     const { draft: polygonDraft, isShiftHeld } = usePolygonDraft();
     const { isPending, handlePendingChange } = usePendingState();
+    const maskEditStore = useMaskEditStore();
+    const isMaskEditStoreBusy = $derived($maskEditStore?.isBusy);
+    // Finish and SLIC wait until the mask edits are saved.
+    $effect(() =>
+        handlePendingChange({ operation: 'mask-edits', isPending: $isMaskEditStoreBusy ?? false })
+    );
 
     let sampleId = $derived(sample.sampleId);
     // Hiding sources down to one brings class colors back; source names follow the same count.

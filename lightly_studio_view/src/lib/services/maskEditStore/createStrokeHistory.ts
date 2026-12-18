@@ -35,7 +35,8 @@ export interface StrokeHistory {
     removeEntries(entryIds: string[]): void;
 }
 
-const UNDO_GROUP_ID = 'mask-edit';
+/** The group of the undo entries of the strokes. */
+export const MASK_EDIT_UNDO_GROUP_ID = 'mask-edit';
 const UNDO_REFUSED_MESSAGE = 'The mask edit store refuses undo and redo now.';
 const DELETED_BY_CARD_MESSAGE = 'A card deletes an annotation that this undo or redo changes.';
 
@@ -52,7 +53,7 @@ export function createStrokeHistory({
     const { addReversibleAction, invalidateRedo, removeReversibleActions } = useReversibleActions();
 
     function addEntry(changes: StrokeChange[]): string {
-        const id = `${UNDO_GROUP_ID}-${uuidv4()}`;
+        const id = `${MASK_EDIT_UNDO_GROUP_ID}-${uuidv4()}`;
         // The entry appears before the save, so a redo must not run between the stroke and its save.
         invalidateRedo();
         addReversibleAction({
@@ -61,7 +62,7 @@ export function createStrokeHistory({
             execute: () => restore(undoRestores(changes)),
             redo: isEraseDelete(changes) ? () => restore(redoRestores(changes)) : undefined,
             timestamp: new Date(),
-            groupId: UNDO_GROUP_ID
+            groupId: MASK_EDIT_UNDO_GROUP_ID
         });
         return id;
     }
