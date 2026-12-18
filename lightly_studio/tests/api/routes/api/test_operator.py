@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
+import lightly_studio.api.dependencies.action_context as action_context_dependency_module
 import lightly_studio.api.routes.api.operator as operator_routes_module
 import lightly_studio.plugins.operator_registry as operator_registry_module
 from lightly_studio.api.routes.api.status import (
@@ -39,11 +40,13 @@ def isolated_operator_registry() -> Generator[OperatorRegistry, None, None]:
     registry = OperatorRegistry()
     operator_registry_module.operator_registry = registry
     operator_routes_module.operator_registry = registry  # type: ignore [attr-defined]
+    action_context_dependency_module.operator_registry = registry  # type: ignore [attr-defined]
     try:
         yield registry
     finally:
         operator_registry_module.operator_registry = original_registry
         operator_routes_module.operator_registry = original_registry  # type: ignore [attr-defined]
+        action_context_dependency_module.operator_registry = original_registry  # type: ignore [attr-defined]
 
 
 def test_get_operators__empty(
@@ -297,10 +300,13 @@ def test_execute_operator__runs_with_the_operator_source(
     )
 
     assert response.status_code == HTTP_STATUS_OK
+    context = operator.captured_action_context
+    assert context is not None
+    assert context.source == ChangeSource.OPERATOR
     # The local user has no user ID.
-    assert operator.captured_action_context == ActionContext(
-        source=ChangeSource.OPERATOR, actor_user_id=None
-    )
+    assert context.actor_user_id is None
+    assert context.name == "execute_operator"
+    assert context.operator_name == "action-context"
 
 
 def _get_operator_id_by_name(registry: OperatorRegistry, target_name: str) -> str:
