@@ -510,9 +510,12 @@ def load_video_annotations_from_labelformat(  # noqa: PLR0913
             )
         except BaseException:
             # A second run creates new object tracks, so these tracks would stay empty.
-            transport.annotations.delete_empty_object_tracks(
-                object_track_ids=list(object_track_map.values())
-            )
+            try:
+                transport.annotations.delete_empty_object_tracks(
+                    object_track_ids=list(object_track_map.values())
+                )
+            except Exception:
+                logger.warning("Could not delete the empty object tracks.", exc_info=True)
             raise
 
     return created_sample_ids
