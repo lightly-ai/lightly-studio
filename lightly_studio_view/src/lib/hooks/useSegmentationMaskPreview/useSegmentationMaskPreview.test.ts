@@ -53,65 +53,9 @@ describe('useSegmentationMaskPreview', () => {
         nextFrameId = 1;
         scheduledFrames = [];
 
-        previewContext = {
-            clearRect: vi.fn(),
-            createImageData: vi.fn((width: number, height: number) => ({
-                data: new Uint8ClampedArray(width * height * 4),
-                width,
-                height
-            })),
-            putImageData: vi.fn(),
-            drawImage: vi.fn(),
-            fillRect: vi.fn(),
-            getImageData: vi.fn(() => ({
-                data: new Uint8ClampedArray(2 * 2 * 4),
-                width: 2,
-                height: 2
-            })),
-            beginPath: vi.fn(),
-            arc: vi.fn(),
-            fill: vi.fn(),
-            moveTo: vi.fn(),
-            lineTo: vi.fn(),
-            stroke: vi.fn(),
-            globalCompositeOperation: 'source-over',
-            fillStyle: 'black',
-            strokeStyle: 'black',
-            lineWidth: 1,
-            lineCap: 'round',
-            lineJoin: 'round'
-        };
-
-        sourceContext = {
-            clearRect: vi.fn(),
-            createImageData: vi.fn((width: number, height: number) => ({
-                data: new Uint8ClampedArray(width * height * 4),
-                width,
-                height
-            })),
-            putImageData: vi.fn(),
-            drawImage: vi.fn(),
-            fillRect: vi.fn(),
-            getImageData: vi.fn(() => ({
-                data: new Uint8ClampedArray(2 * 2 * 4),
-                width: 2,
-                height: 2
-            })),
-            beginPath: vi.fn(),
-            arc: vi.fn(),
-            fill: vi.fn(),
-            moveTo: vi.fn(),
-            lineTo: vi.fn(),
-            stroke: vi.fn(),
-            globalCompositeOperation: 'source-over',
-            fillStyle: 'black',
-            strokeStyle: 'black',
-            lineWidth: 1,
-            lineCap: 'round',
-            lineJoin: 'round'
-        };
-
-        strokeContext = { ...sourceContext, fillRect: vi.fn() };
+        previewContext = createMockContext();
+        sourceContext = createMockContext();
+        strokeContext = createMockContext();
         maskContexts = new Map();
 
         vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
@@ -232,6 +176,7 @@ describe('useSegmentationMaskPreview', () => {
         it('clears the stroke canvas when a mask is drawn', () => {
             const hook = useSegmentationMaskPreview();
             hook.drawBrushDot(dot(0, 0));
+            expect(Array.from(hook.toStrokeMaskFromCanvas(2, 2)!)).toEqual([1, 0, 0, 0]);
 
             hook.drawMaskToCanvas(new Uint8Array([0, 0, 0, 0]), 2, 2);
 
@@ -368,3 +313,34 @@ describe('useSegmentationMaskPreview', () => {
         expect(previewContext.clearRect).toHaveBeenCalledWith(0, 0, 2, 2);
     });
 });
+
+function createMockContext(): Mock2dContext {
+    return {
+        clearRect: vi.fn(),
+        createImageData: vi.fn((width: number, height: number) => ({
+            data: new Uint8ClampedArray(width * height * 4),
+            width,
+            height
+        })),
+        putImageData: vi.fn(),
+        drawImage: vi.fn(),
+        fillRect: vi.fn(),
+        getImageData: vi.fn(() => ({
+            data: new Uint8ClampedArray(2 * 2 * 4),
+            width: 2,
+            height: 2
+        })),
+        beginPath: vi.fn(),
+        arc: vi.fn(),
+        fill: vi.fn(),
+        moveTo: vi.fn(),
+        lineTo: vi.fn(),
+        stroke: vi.fn(),
+        globalCompositeOperation: 'source-over',
+        fillStyle: 'black',
+        strokeStyle: 'black',
+        lineWidth: 1,
+        lineCap: 'round',
+        lineJoin: 'round'
+    };
+}
