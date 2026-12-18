@@ -3,42 +3,60 @@
 from __future__ import annotations
 
 import io
-import pickle
 from collections.abc import Sequence
-from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Annotated, Literal
 
 import numpy as np
 import sklearn  # type: ignore[import-untyped]
+from pydantic import BaseModel, Field, FiniteFloat, ValidationError
 from sklearn.ensemble import (  # type: ignore[import-untyped]
     RandomForestClassifier,
 )
 from sklearn.utils import validation  # type: ignore[import-untyped]
 
 from lightly_studio.database.db_vector import Embedding
+from lightly_studio.errors import InvalidClassifierFileError
 
 from .classifier import AnnotatedEmbedding, FewShotClassifier
 
 # The version of the file format used for exporting and importing classifiers.
-# This is used to ensure compatibility between different versions of the code.
-# If the format changes, this version should be incremented.
-FILE_FORMAT_VERSION = "1.1.0"
+# If the format changes, this version must be incremented.
+FILE_FORMAT_VERSION = "2.0.0"
+
+# A load trains a new forest in the request. These limits keep one load at
+# approximately 5 seconds or less.
+MAX_CLASSIFIER_FILE_BYTES = 50 * 1024 * 1024
+MAX_TRAINING_SAMPLES = 5_000
+MAX_EMBEDDING_DIMENSION = 4_096
+
+# The first byte of each pickle of protocol 2 or higher.
+_PICKLE_PROTOCOL_MARKER = b"\x80"
+
+_EmbeddingRow = Annotated[
+    list[FiniteFloat], Field(min_length=1, max_length=MAX_EMBEDDING_DIMENSION)
+]
 
 
-@dataclass
-class ModelExportMetadata:
-    """Metadata for exporting a model for traceability and reproducibility."""
+class ClassifierExport(BaseModel):
+    """The content of a classifier file.
 
-    name: str
+    The file contains the training data, not the trained model. A load trains a new
+    model, so that a file cannot contain code.
+    """
+
     file_format_version: str
-    model_type: str
-    created_at: str
-    class_names: list[str]
-    num_input_features: int
-    num_estimators: int
+    model_type: Literal["RandomForest"]
+    name: str
     embedding_model_name: str
+    created_at: str
     sklearn_version: str
+    """Information only. A load does not check it."""
+    class_names: list[str] = Field(min_length=1)
+    embeddings: list[_EmbeddingRow] = Field(min_length=1, max_length=MAX_TRAINING_SAMPLES)
+    labels: list[int]
+    """The index in class_names of each embedding."""
 
 
 class RandomForest(FewShotClassifier):
@@ -78,6 +96,9 @@ class RandomForest(FewShotClassifier):
         self.classes = classes
         self._class_to_index = {label: idx for idx, label in enumerate(classes)}
         self.embedding_model_name = embedding_model_name
+        # The export writes the training data, not the model.
+        self._training_embeddings: np.ndarray | None = None
+        self._training_labels: list[int] | None = None
 
     def train(self, annotated_embeddings: list[AnnotatedEmbedding]) -> None:
         """Trains a classifier using the provided input.
@@ -107,6 +128,8 @@ class RandomForest(FewShotClassifier):
 
         # Train the RandomForestClassifier.
         self._model.fit(embeddings_np, labels_encoded)
+        self._training_embeddings = embeddings_np
+        self._training_labels = labels_encoded
 
     def predict(self, embeddings: Sequence[Embedding]) -> list[list[float]]:
         """Predicts the classification scores for a list of embeddings.
@@ -150,35 +173,36 @@ class RandomForest(FewShotClassifier):
         export_path: Path | None = None,
         buffer: io.BytesIO | None = None,
     ) -> None:
-        """Exports the classifier to a specified file.
+        """Exports the training data of the classifier as JSON.
 
         Args:
             export_path: The full file path where the export will be saved.
             buffer: A BytesIO buffer to save the export to.
+
+        Raises:
+            ValueError: If the classifier is not trained.
         """
-        metadata = ModelExportMetadata(
-            name=self.name,
+        if self._training_embeddings is None or self._training_labels is None:
+            raise ValueError(f"Classifier '{self.name}' is not trained yet.")
+
+        classifier_export = ClassifierExport(
             file_format_version=FILE_FORMAT_VERSION,
             model_type="RandomForest",
-            created_at=str(datetime.now(timezone.utc).isoformat()),
-            class_names=self.classes,
-            num_input_features=self._model.n_features_in_,
-            num_estimators=len(self._model.estimators_),
+            name=self.name,
             embedding_model_name=self.embedding_model_name,
+            created_at=datetime.now(timezone.utc).isoformat(),
             sklearn_version=sklearn.__version__,
+            class_names=self.classes,
+            embeddings=self._training_embeddings.tolist(),
+            labels=self._training_labels,
         )
-
-        export_data = {
-            "model": self._model,
-            "metadata": metadata,
-        }
+        export_bytes = classifier_export.model_dump_json().encode()
 
         if buffer is not None:
-            pickle.dump(export_data, buffer)
+            buffer.write(export_bytes)
         elif export_path is not None:
             export_path.parent.mkdir(parents=True, exist_ok=True)
-            with open(export_path, "wb") as f:
-                pickle.dump(export_data, f)
+            export_path.write_bytes(export_bytes)
 
     def is_trained(self) -> bool:
         """Checks if the classifier is trained.
@@ -198,6 +222,8 @@ def load_random_forest_classifier(
 ) -> RandomForest:
     """Loads a RandomForest classifier from a file or a buffer.
 
+    The file contains only data. The load validates it and trains a new model.
+
     Args:
         classifier_path: The path to the exported classifier file.
         buffer: A BytesIO buffer containing the exported classifier.
@@ -208,40 +234,73 @@ def load_random_forest_classifier(
 
     Raises:
         FileNotFoundError: If the classifier_path does not exist.
-        ValueError: If the file is not a valid 'sklearn' pickled export
-                    or if the version/format mismatches.
+        InvalidClassifierFileError: If the file is too large, has the old format, or
+            is not a valid classifier file.
     """
+    file_bytes = _read_limited(classifier_path=classifier_path, buffer=buffer)
+    if file_bytes.startswith(_PICKLE_PROTOCOL_MARKER):
+        raise InvalidClassifierFileError(
+            "The classifier file has the old format of LightlyStudio. "
+            "Train the classifier again and save it."
+        )
+    try:
+        classifier_export = ClassifierExport.model_validate_json(file_bytes)
+    except ValidationError as error:
+        raise InvalidClassifierFileError(f"The classifier file is not valid: {error}") from error
+    _check_consistency(classifier_export=classifier_export)
+
+    classifier = RandomForest(
+        name=classifier_export.name,
+        classes=classifier_export.class_names,
+        embedding_model_name=classifier_export.embedding_model_name,
+    )
+    classifier.train(
+        [
+            AnnotatedEmbedding(
+                embedding=np.asarray(row, dtype=np.float32),
+                annotation=classifier_export.class_names[label],
+            )
+            for row, label in zip(classifier_export.embeddings, classifier_export.labels)
+        ]
+    )
+    return classifier
+
+
+def _read_limited(classifier_path: Path | None, buffer: io.BytesIO | None) -> bytes:
+    """Reads at most MAX_CLASSIFIER_FILE_BYTES from the file or the buffer."""
+    read_size = MAX_CLASSIFIER_FILE_BYTES + 1
     if classifier_path is not None:
         if not classifier_path.exists():
             raise FileNotFoundError(f"The file {classifier_path} does not exist.")
-
-        with open(classifier_path, "rb") as f:
-            export_data = pickle.load(f)
+        with classifier_path.open("rb") as file:
+            file_bytes = file.read(read_size)
     elif buffer is not None:
-        export_data = pickle.load(buffer)
+        file_bytes = buffer.read(read_size)
+    else:
+        raise ValueError("Give a classifier path or a buffer.")
 
-    model = export_data.get("model")
-    metadata: ModelExportMetadata = export_data.get("metadata")
-
-    if model is None or metadata is None:
-        raise ValueError("The loaded file does not contain a valid model or metadata.")
-
-    if metadata.file_format_version != FILE_FORMAT_VERSION:
-        raise ValueError(
-            f"File format version mismatch. Expected '{FILE_FORMAT_VERSION}', "
-            f"got '{metadata.file_format_version}'."
+    if len(file_bytes) > MAX_CLASSIFIER_FILE_BYTES:
+        raise InvalidClassifierFileError(
+            f"The classifier file is larger than {MAX_CLASSIFIER_FILE_BYTES} bytes."
         )
-    if metadata.sklearn_version != sklearn.__version__:
-        raise ValueError(
-            f"File format mismatch, loading a file format for a different sklearn version. "
-            f"File format uses '{metadata.sklearn_version}', got '{sklearn.__version__}'."
-        )
+    return file_bytes
 
-    instance = RandomForest(
-        name=metadata.name,
-        classes=metadata.class_names,
-        embedding_model_name=metadata.embedding_model_name,
-    )
-    # Set the model.
-    instance._model = model  # noqa: SLF001
-    return instance
+
+def _check_consistency(classifier_export: ClassifierExport) -> None:
+    """Checks the relations between the fields of a classifier file."""
+    if classifier_export.file_format_version != FILE_FORMAT_VERSION:
+        raise InvalidClassifierFileError(
+            f"Expected file format version '{FILE_FORMAT_VERSION}', "
+            f"got '{classifier_export.file_format_version}'."
+        )
+    class_names = classifier_export.class_names
+    if len(set(class_names)) != len(class_names):
+        raise InvalidClassifierFileError("The class names are not unique.")
+    embeddings = classifier_export.embeddings
+    if len({len(row) for row in embeddings}) != 1:
+        raise InvalidClassifierFileError("The embeddings do not have the same length.")
+    labels = classifier_export.labels
+    if len(labels) != len(embeddings):
+        raise InvalidClassifierFileError("The number of labels and embeddings is not the same.")
+    if any(label < 0 or label >= len(class_names) for label in labels):
+        raise InvalidClassifierFileError("A label is not a valid class index.")
