@@ -182,7 +182,7 @@ describe('useCommitMaskStroke', () => {
     });
 
     it('reads the current mask of a created annotation that is not in the cache yet', async () => {
-        const { commitStroke } = setup();
+        const { api, cache, commitStroke } = setup();
         useGlobalStorage().lastAnnotationLabel.set({ [COLLECTION_ID]: 'cat' });
 
         const outcome = await commitStroke.commit(brushStroke('0110'), commitStroke.begin(), null);
@@ -190,6 +190,13 @@ describe('useCommitMaskStroke', () => {
         const createdId = outcome?.kind === 'applied' ? outcome.annotationId : '';
         expect(Array.from(commitStroke.currentMask(createdId)!)).toEqual([0, 1, 1, 0]);
         expect(commitStroke.currentMask(null)).toBeNull();
+
+        await api.respond({ sample_id: 'created' });
+
+        expect(cache.annotations.some((annotation) => annotation.sample_id === 'created')).toBe(
+            false
+        );
+        expect(Array.from(commitStroke.currentMask('created')!)).toEqual([0, 1, 1, 0]);
     });
 
     it('keeps the store busy while the class list loads or the picker is open', async () => {

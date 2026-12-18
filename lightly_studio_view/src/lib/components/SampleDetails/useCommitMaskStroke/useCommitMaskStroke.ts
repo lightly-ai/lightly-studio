@@ -3,8 +3,12 @@ import { get, type Readable } from 'svelte/store';
 import { toast } from 'svelte-sonner';
 import { useMaskEditStore } from '$lib/contexts/maskEditStore';
 import { useAnnotationLabelContext } from '$lib/contexts/SampleDetailsAnnotation.svelte';
-import { isAnnotationSourceBlocked, useAnnotationLabels, useStickyClass } from '$lib/hooks';
-import { resolveStickyClass } from '$lib/hooks/useStickyClass/useStickyClass';
+import {
+    isAnnotationSourceBlocked,
+    resolveStickyClass,
+    useAnnotationLabels,
+    useStickyClass
+} from '$lib/hooks';
 import type {
     MaskEditStore,
     MaskStroke,
@@ -44,6 +48,8 @@ interface UseCommitMaskStrokeReturn {
         handle: StrokeHandle,
         targetId: string | null
     ): StrokeOutcome | null | Promise<StrokeOutcome | null>;
+    /** The mask of the annotation in the current store; null for null. It reads the current
+     *  store, so call it at pointer down. */
     currentMask(annotationId: string | null): PixelMask | null;
 }
 

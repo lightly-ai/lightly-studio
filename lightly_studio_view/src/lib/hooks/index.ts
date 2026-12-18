@@ -164,7 +164,7 @@ export { setAnnotationClasses, useCustomLabelColors } from '$lib/hooks/useCustom
 export { useCanCreateAnnotationClass } from '$lib/hooks/useCanCreateAnnotationClass/useCanCreateAnnotationClass';
 export { useRecentClasses } from '$lib/hooks/useRecentClasses/useRecentClasses';
 export { useQueryHistory } from '$lib/hooks/useQueryHistory/useQueryHistory';
-export { useStickyClass } from '$lib/hooks/useStickyClass/useStickyClass';
+export { resolveStickyClass, useStickyClass } from '$lib/hooks/useStickyClass/useStickyClass';
 export { useStickyClassName } from '$lib/hooks/useStickyClass/useStickyClassName.svelte';
 export { useAnnotationTarget } from '$lib/hooks/useAnnotationTarget/useAnnotationTarget.svelte';
 export { useSetTargetSource } from '$lib/hooks/useAnnotationTarget/useSetTargetSource';
