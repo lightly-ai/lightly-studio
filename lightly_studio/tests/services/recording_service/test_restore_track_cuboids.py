@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+import pytest
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
@@ -126,6 +127,55 @@ def test_restore_track_cuboids__skips_tick_with_several_recreated_cuboids(
     details = [annotation.cuboid_3d_details for annotation in tick_cuboids]
     assert len(details) == 2
     assert all(detail is not None and detail.sx == 6.0 for detail in details)
+
+
+@pytest.mark.parametrize(
+    ("seq_number", "recreated_interpolated"),
+    [
+        # The interpolated cuboid of tick 1 gives way to a manual cuboid.
+        (1, False),
+        # The manual cuboid of tick 2 gives way to an interpolated cuboid.
+        (2, True),
+    ],
+)
+def test_restore_track_cuboids__skips_recreated_cuboid_of_other_kind(
+    db_session: Session, seq_number: int, recreated_interpolated: bool
+) -> None:
+    setup = track_helpers.create_track(session=db_session)
+    view = track_helpers.apply(session=db_session, setup=setup)
+    assert view is not None
+    annotation_resolver.delete_annotations_by_ids(
+        session=db_session, annotation_ids=[setup.annotation_ids[seq_number]]
+    )
+    helpers.add_cuboid(
+        session=db_session,
+        scene=setup.scene,
+        tick_id=setup.ticks[seq_number],
+        track=setup.track,
+        interpolated=recreated_interpolated,
+        size=(6.0, 2.0, 2.0),
+    )
+
+    restored = _restore(session=db_session, setup=setup, cuboids=view.before)
+
+    assert restored == 3
+    cuboids = track_helpers.cuboids_by_seq_number(session=db_session, setup=setup)
+    details = cuboids[seq_number][1]
+    assert (details.sx, details.interpolated) == (6.0, recreated_interpolated)
+
+
+def test_restore_track_cuboids__restores_repeated_entry_once(db_session: Session) -> None:
+    setup = track_helpers.create_track(session=db_session)
+    view = track_helpers.apply(session=db_session, setup=setup)
+    assert view is not None
+    first = view.before[0]
+    repeated = first.model_copy(update={"cuboid": first.cuboid.model_copy(update={"sx": 5.0})})
+
+    restored = _restore(session=db_session, setup=setup, cuboids=[*view.before, repeated])
+
+    assert restored == 4
+    cuboids = track_helpers.cuboids_by_seq_number(session=db_session, setup=setup)
+    assert cuboids[0][1].sx == 5.0
 
 
 def test_restore_track_cuboids__marks_evaluations_stale(

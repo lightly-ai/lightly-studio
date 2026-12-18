@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Sequence
 from uuid import UUID
 
@@ -24,9 +25,9 @@ def restore_track_cuboids(  # noqa: PLR0913
     """Set the geometry and the interpolated flag of the track's cuboids from a snapshot.
 
     A snapshot entry applies to the track's cuboid with the same annotation ID. If that cuboid
-    is gone, the entry applies to the only other unmatched cuboid on its tick, when the tick has
-    exactly one unmatched entry and one unmatched cuboid. Other entries are skipped, and no
-    cuboid is created or deleted.
+    is gone, an interpolated entry applies to the interpolated cuboid on its tick, when the
+    tick has exactly one unmatched entry and one unmatched cuboid. Other entries are skipped,
+    and no cuboid is created or deleted.
 
     Args:
         session: The database session.
@@ -74,24 +75,48 @@ def _pair_snapshots_with_rows(
 ) -> list[tuple[TrackCuboidSnapshot, track_cuboid_rows.TrackCuboidRow]]:
     """Return the snapshot entries that have a cuboid to restore, each with its cuboid.
 
-    Entries match by annotation ID. An entry whose cuboid was deleted and recreated, for
-    example by interpolation, matches the one unmatched cuboid on its tick, if that tick has
-    exactly one unmatched entry.
+    Entries match by annotation ID. Of several entries with one annotation ID, the last one
+    applies. The entries without a cuboid of their ID go to `_pair_recreated_cuboids`.
     """
+    snapshots = list({snapshot.annotation_id: snapshot for snapshot in cuboids}.values())
     rows_by_annotation_id = {row.annotation.sample_id: row for row in rows}
     pairs = [
         (snapshot, rows_by_annotation_id[snapshot.annotation_id])
-        for snapshot in cuboids
+        for snapshot in snapshots
         if snapshot.annotation_id in rows_by_annotation_id
     ]
-    matched_ids = {row.annotation.sample_id for _, row in pairs}
-    unmatched_snapshots = [
-        snapshot for snapshot in cuboids if snapshot.annotation_id not in rows_by_annotation_id
-    ]
-    unmatched_rows = [row for row in rows if row.annotation.sample_id not in matched_ids]
-    for seq_number in {snapshot.seq_number for snapshot in unmatched_snapshots}:
-        tick_snapshots = [s for s in unmatched_snapshots if s.seq_number == seq_number]
-        tick_rows = [row for row in unmatched_rows if row.seq_number == seq_number]
-        if len(tick_snapshots) == 1 and len(tick_rows) == 1:
-            pairs.append((tick_snapshots[0], tick_rows[0]))
+    matched_ids = {snapshot.annotation_id for snapshot, _ in pairs}
+    pairs.extend(
+        _pair_recreated_cuboids(
+            snapshots=[s for s in snapshots if s.annotation_id not in matched_ids],
+            rows=[row for row in rows if row.annotation.sample_id not in matched_ids],
+        )
+    )
+    return pairs
+
+
+def _pair_recreated_cuboids(
+    snapshots: Sequence[TrackCuboidSnapshot],
+    rows: Sequence[track_cuboid_rows.TrackCuboidRow],
+) -> list[tuple[TrackCuboidSnapshot, track_cuboid_rows.TrackCuboidRow]]:
+    """Pair unmatched entries and cuboids on the same tick.
+
+    Interpolation deletes interpolated cuboids and creates them again with new IDs. A tick
+    pairs its entry and its cuboid only if it has exactly one of each and both are interpolated,
+    so a manual cuboid never gets the geometry of another cuboid.
+    """
+    snapshots_by_tick: dict[int, list[TrackCuboidSnapshot]] = defaultdict(list)
+    for snapshot in snapshots:
+        snapshots_by_tick[snapshot.seq_number].append(snapshot)
+    rows_by_tick: dict[int, list[track_cuboid_rows.TrackCuboidRow]] = defaultdict(list)
+    for row in rows:
+        rows_by_tick[row.seq_number].append(row)
+    pairs = []
+    for seq_number, tick_snapshots in snapshots_by_tick.items():
+        tick_rows = rows_by_tick.get(seq_number, [])
+        if len(tick_snapshots) != 1 or len(tick_rows) != 1:
+            continue
+        snapshot, row = tick_snapshots[0], tick_rows[0]
+        if snapshot.cuboid.interpolated and row.details.interpolated:
+            pairs.append((snapshot, row))
     return pairs
