@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy } from 'svelte';
+    import { onDestroy, untrack } from 'svelte';
     import type { AnnotationView } from '$lib/api/lightly_studio_local';
     import { getImageCoordsFromMouse } from '$lib/components/SampleAnnotation/utils';
     import { withAlpha } from '$lib/utils';
@@ -137,12 +137,14 @@
         if (!annotationLabelContext.annotationId && selection.annotationId) {
             setAnnotationId(selection.annotationId);
         }
-        if (
-            !activeStroke ||
-            !keepsStroke(activeStroke.annotationId, selection, commitStroke.currentMask)
-        ) {
-            cancelStroke();
-        }
+        untrack(() => {
+            if (
+                !activeStroke ||
+                !keepsStroke(activeStroke.annotationId, selection, commitStroke.currentMask)
+            ) {
+                cancelStroke();
+            }
+        });
     });
 
     const isLocked = (annotationId: string | null) =>
