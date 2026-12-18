@@ -50,10 +50,8 @@ describe('createSlicStroke', () => {
         expect(stroke.commit()).toEqual({ pixels: new Uint8Array([1, 1]), mode: 'remove' });
     });
 
-    it('ignores blocked starts, missing editors, and starts during a stroke', () => {
+    it('ignores missing editors and starts during a stroke', () => {
         const { stroke, onActiveChange } = setup();
-        expect(stroke.begin({ x: 0, y: 0 }, true)).toBeNull();
-        expect(onActiveChange).not.toHaveBeenCalled();
         stroke.begin({ x: 0, y: 0 });
         expect(stroke.begin({ x: 1, y: 0 })).toBeNull();
         expect(stroke.commit()?.pixels).toEqual(new Uint8Array([1, 0]));

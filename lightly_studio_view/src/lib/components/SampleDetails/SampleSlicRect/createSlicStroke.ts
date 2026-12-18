@@ -19,8 +19,8 @@ export function createSlicStroke({ getEditor, onActiveChange }: SlicStrokeProps)
         onActiveChange(false);
     };
     return {
-        begin(point: { x: number; y: number }, blocked = false) {
-            if (blocked || activeEditor) return null;
+        begin(point: { x: number; y: number }) {
+            if (activeEditor) return null;
             const editor = getEditor();
             if (!editor) return null;
             const preview = editor.beginStroke(point);
