@@ -549,9 +549,9 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
         _postprocess_images(
             collection_id=self.collection_id,
             sample_ids=loaded.sample_ids,
-            created_sample_ids=loaded.created_sample_ids,
+            created_sample_ids=[],
             tag=split,
-            embed=embed,
+            embed=False,
         )
         # Tag samples by their directory levels below the images directory.
         active_transport.get_transport().ingestion.add_directory_tags(
@@ -559,6 +559,13 @@ class ImageDataset(BaseSampleDataset[ImageSample]):
             path=str(images_path),
             sample_ids=loaded.sample_ids,
             tag_depth=tag_depth,
+        )
+        _postprocess_images(
+            collection_id=self.collection_id,
+            sample_ids=[],
+            created_sample_ids=loaded.created_sample_ids,
+            tag=None,
+            embed=embed,
         )
         _generate_embeddings_annotations(
             root_collection_id=self.collection_id,

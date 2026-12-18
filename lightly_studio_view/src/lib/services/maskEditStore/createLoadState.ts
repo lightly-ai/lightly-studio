@@ -8,9 +8,14 @@ interface CreateLoadStateParams {
 }
 
 export interface LoadState {
-    /** False until the first load after the creation reload: the cache may predate the saves of
-     *  the previous store. */
-    isLoaded(): boolean;
+    /** False before the first load after the creation reload, since the cache may predate the
+     *  saves of the previous store, and after a failure until the next load. */
+    acceptsStrokes(): boolean;
+    /** False after a failure until the next load: the edits may show a trim that the server never
+     *  got, so a card delete or a move could remove the only stored copy of a pixel. */
+    acceptsCardRequests(): boolean;
+    /** Call it when a request fails. The next load ends the failure and drops the edits. */
+    markFailed(): void;
     /** Reloads unless a load is in flight, so a failed load doesn't refuse strokes for good. */
     reloadForRefusal(): void;
     /** Call it when the request queue becomes empty. Reloads, and the next load drops the edits. */
@@ -32,21 +37,29 @@ export function createLoadState({
     dropEdits
 }: CreateLoadStateParams): LoadState {
     let isLoaded = false;
+    let isFailed = false;
     /** True from the moment the queue becomes empty until a load or a new request. */
     let isAwaitingLoad = false;
     const unsubscribeLoaded = cache.onLoaded(handleLoaded);
     cache.reload();
 
-    /** A load that started after the queue became empty has every save, so the edits can go. */
+    /** A load that started after the queue became empty has every save, so the edits can go.
+     *  Nothing is queued after a failure, so its load always drops them. */
     function handleLoaded(): void {
+        const isCaughtUp = isFailed || (isAwaitingLoad && isQueueEmpty());
         isLoaded = true;
-        if (!isAwaitingLoad || !isQueueEmpty()) return;
+        isFailed = false;
+        if (!isCaughtUp) return;
         isAwaitingLoad = false;
         dropEdits();
     }
 
     return {
-        isLoaded: () => isLoaded,
+        acceptsStrokes: () => isLoaded && !isFailed,
+        acceptsCardRequests: () => !isFailed,
+        markFailed() {
+            isFailed = true;
+        },
         reloadForRefusal() {
             if (!cache.isLoading()) cache.reload();
         },

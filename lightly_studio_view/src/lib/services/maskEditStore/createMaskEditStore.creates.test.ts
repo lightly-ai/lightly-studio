@@ -227,9 +227,10 @@ describe('createMaskEditStore creates', () => {
     });
 
     it('creates again after a create failed', async () => {
-        const { store, api, newStroke } = createTestStore();
+        const { store, api, cache, newStroke } = createTestStore();
         const firstId = appliedId(store.stroke(newStroke('1000', 'cat')));
         await api.fail(new Error('create failed'));
+        cache.emitLoaded();
 
         const secondId = appliedId(store.stroke(newStroke('0100', 'cat')));
 

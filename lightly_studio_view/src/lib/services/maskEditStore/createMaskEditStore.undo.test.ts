@@ -292,14 +292,11 @@ describe('createMaskEditStore undo', () => {
         const undoing = undoNewest();
         const rejection = expect(undoing).rejects.toThrow('annotation not found');
         await api.fail(new Error('annotation not found'));
-        await api.respond();
 
         await rejection;
         expect(toast.error).not.toHaveBeenCalled();
-        expect(api.calls.slice(2)).toMatchObject([
-            { kind: 'update', id: 'b2', bits: '0011' },
-            { kind: 'update', id: 'a', bits: '1000' }
-        ]);
+        expect(api.calls.slice(2)).toMatchObject([{ kind: 'update', id: 'b2', bits: '0011' }]);
+        expect(api.calls).toHaveLength(3);
     });
 
     it('ignores locks on undo', async () => {

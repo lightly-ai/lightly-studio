@@ -122,6 +122,7 @@ export {
 export { useOperatorsDialog } from '#lib/hooks/useOperatorsDialog/useOperatorsDialog.ts';
 export { useDeleteAnnotation } from '#lib/hooks/useDeleteAnnotation/useDeleteAnnotation.ts';
 export { useDeleteAnnotationWithUndo } from '#lib/hooks/useDeleteAnnotationWithUndo/useDeleteAnnotationWithUndo.svelte.ts';
+export { useMaskEditApi } from '#lib/hooks/useMaskEditApi/useMaskEditApi.ts';
 export { useExportDialog } from '#lib/hooks/useExportDialog/useExportDialog.ts';
 export { useSettings } from '#lib/hooks/useSettings.ts';
 export { useTrackSampleInspected } from '#lib/hooks/useTrackSampleInspected.ts';
