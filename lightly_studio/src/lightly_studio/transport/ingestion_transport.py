@@ -151,9 +151,18 @@ class IngestionTransport(Protocol):
     def embed_videos(self, collection_id: UUID, sample_ids: Sequence[UUID]) -> None:
         """Compute embeddings for videos with the default video embedding model.
 
+        The videos of the collection without an embedding of the default model get one too.
+
         Args:
             collection_id: The ID of the collection.
             sample_ids: The videos to embed.
+        """
+
+    def embed_annotations(self, collection_id: UUID) -> None:
+        """Compute embeddings for the annotations of an annotation source that have no embedding.
+
+        Args:
+            collection_id: The ID of the collection of the annotation source.
         """
 
     def add_group_samples(

@@ -47,8 +47,10 @@
         handleEscape,
         sample,
         metadataValue,
+        notice,
         sidePanelHeader,
         breadcrumb,
+        headerActions,
         sidePanelItem,
         isOnAnnotationDetailsView = false,
         selectableBox,
@@ -69,9 +71,12 @@
         handleEscape: () => void;
         children?: Snippet;
         metadataValue?: Snippet;
+        /** Between the header and the sample. */
+        notice?: Snippet;
         sidePanelHeader?: Snippet;
         sidePanelItem?: Snippet;
         breadcrumb: Snippet<[{ collection: CollectionViewWithCount }]>;
+        headerActions?: Snippet;
         selectableBox?: Snippet;
         dataTestId?: string;
         isOnAnnotationDetailsView?: boolean;
@@ -131,7 +136,7 @@
     let previousAnnotationType: AnnotationType | null | undefined;
     // Handle keyboard events
     const handleKeyDownEvent = (event: KeyboardEvent) => {
-        // Typing in a field or in an overlay must not trigger the shortcuts behind it.
+        // Typing in a field, an overlay or the notice must not trigger the shortcuts behind it.
         if (isTextInputTarget(event.target) || isOverlayTarget(event.target)) return;
 
         switch (event.key) {
@@ -327,11 +332,18 @@
                 {@render breadcrumb({ collection: datasetCollection })}
             {/if}
             <div class="flex items-center gap-1">
+                {@render headerActions?.()}
                 <BreadcrumbHeaderActions {collectionId} />
                 <SidePanelToggleButton />
             </div>
         </div>
         <Separator class="bg-border-hard" />
+        {#if notice}
+            <!-- Hidden when the slot renders nothing, so it adds no gap. -->
+            <div class="empty:hidden" data-ignore-shortcuts>
+                {@render notice()}
+            </div>
+        {/if}
 
         <div class="flex min-h-0 flex-1 gap-4">
             <div class="flex-1">

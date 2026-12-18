@@ -3,28 +3,39 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import threading
-from collections.abc import Generator, Mapping
+from collections.abc import AsyncGenerator, Generator, Mapping
+from concurrent.futures import Future, ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
 from pathlib import Path
-from typing import Any
-from uuid import uuid4
+from typing import Any, cast
+from uuid import UUID, uuid4
 
+import av
 import boto3
 import fsspec
 import pytest
+from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 from fsspec.implementations.memory import MemoryFile, MemoryFileSystem
 from moto.server import ThreadedMotoServer
 from pytest_mock import MockerFixture
 from sqlmodel import Session
+from starlette.requests import ClientDisconnect
+from starlette.types import Message, Scope
 
 from lightly_studio.analytics import tracking
 from lightly_studio.api.routes import video_media
+from lightly_studio.core.video import preview, preview_cache
+from lightly_studio.dataset import env
 from lightly_studio.errors import RangeNotSatisfiableError
 from lightly_studio.models.collection import SampleType
+from lightly_studio.models.video import VideoTable
+from tests.helpers_gcs_server import FakeGcsServer
 from tests.helpers_resolvers import create_collection
-from tests.resolvers.video.helpers import VideoStub, create_video
+from tests.resolvers.video.helpers import VideoStub, create_video, create_video_file
 
 VIDEO_BYTES = bytes(range(32))
 
@@ -101,6 +112,20 @@ class _RangeHandler(BaseHTTPRequestHandler):
         """Keep the test output free of request logs."""
 
 
+class _BlockingReader(io.BytesIO):
+    """A reader of `VIDEO_BYTES` that waits in its first read until the test continues it."""
+
+    def __init__(self) -> None:
+        super().__init__(VIDEO_BYTES)
+        self.read_started = threading.Event()
+        self.unblock = threading.Event()
+
+    def read(self, size: int | None = -1) -> bytes:
+        self.read_started.set()
+        assert self.unblock.wait(timeout=10)
+        return super().read(size)
+
+
 @pytest.fixture
 def local_video_path(tmp_path: Path) -> Path:
     path = tmp_path / "video.mp4"
@@ -151,6 +176,20 @@ def s3_client(monkeypatch: pytest.MonkeyPatch) -> Generator[Any, None, None]:
 
 
 @pytest.fixture
+def gcs_server(monkeypatch: pytest.MonkeyPatch) -> Generator[FakeGcsServer, None, None]:
+    """A local GCS server with `VIDEO_BYTES`. fsspec uses the same server."""
+    with FakeGcsServer(content=VIDEO_BYTES) as server:
+        monkeypatch.setitem(
+            fsspec.config.conf, "gs", {"token": "anon", "endpoint_url": server.endpoint_url}
+        )
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        yield server
+        server.shutdown()
+        thread.join()
+
+
+@pytest.fixture
 def http_server(request: pytest.FixtureRequest) -> Generator[_HttpServerWithoutRanges, None, None]:
     """A running server. The indirect parameter is the headers of its responses."""
     with _HttpServerWithoutRanges(headers=request.param) as server:
@@ -171,13 +210,26 @@ def http_range_server() -> Generator[ThreadingHTTPServer, None, None]:
         thread.join()
 
 
+@pytest.fixture
+def preview_cache_dir(tmp_path: Path, mocker: MockerFixture) -> Path:
+    cache_dir = tmp_path / "previews"
+    mocker.patch.object(env, "LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_DIR", cache_dir)
+    return cache_dir
+
+
 def test_serve_video_by_sample_id__local_range(
-    media_test_client: TestClient, db_session: Session, local_video_path: Path
+    media_test_client: TestClient,
+    db_session: Session,
+    local_video_path: Path,
+    mocker: MockerFixture,
 ) -> None:
     sample_id = _create_video(session=db_session, path=str(local_video_path))
+    spy_url_to_fs = mocker.spy(fsspec.core, "url_to_fs")
 
     response = media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=10-19"})
 
+    # Only the local file path resolves the file, not the bucket path.
+    spy_url_to_fs.assert_called_once()
     assert response.status_code == 206
     assert response.headers["content-range"] == "bytes 10-19/32"
     assert response.headers["content-type"] == "video/mp4"
@@ -318,6 +370,187 @@ def test_serve_video_by_sample_id__s3_object_replaced_after_listing(
     assert response.status_code == 206
     assert response.headers["content-range"] == "bytes 0-10/11"
     assert response.content == b"replacement"
+
+
+@pytest.mark.parametrize(
+    # The Range header, the range of the bucket request, the Content-Range header, the content.
+    "case",
+    [
+        ("bytes=4-", "bytes=4-11", "bytes 4-11/32", VIDEO_BYTES[4:12]),
+        ("bytes=28-", "bytes=28-35", "bytes 28-31/32", VIDEO_BYTES[28:]),
+        ("bytes=2-20", "bytes=2-20", "bytes 2-20/32", VIDEO_BYTES[2:21]),
+        ("bytes=-5", "bytes=-5", "bytes 27-31/32", VIDEO_BYTES[27:]),
+    ],
+)
+def test_serve_video_by_sample_id__bucket_range(
+    media_test_client: TestClient,
+    db_session: Session,
+    gcs_server: FakeGcsServer,
+    mocker: MockerFixture,
+    case: tuple[str, str, str, bytes],
+) -> None:
+    range_header, bucket_range, content_range, content = case
+    mocker.patch.object(video_media, "MAX_OPEN_RANGE_BYTES", 8)
+    sample_id = _create_video(session=db_session, path="gs://bucket/video.mp4")
+
+    response = media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": range_header})
+
+    assert response.status_code == 206
+    assert response.headers["content-range"] == content_range
+    assert response.headers["content-length"] == str(len(content))
+    assert response.headers["content-type"] == "video/mp4"
+    assert response.content == content
+    # The range needs only one request to the bucket.
+    assert gcs_server.byte_ranges == [bucket_range]
+
+
+@pytest.mark.parametrize("headers", [{}, {"Range": "bytes=0-1,4-5"}])
+def test_serve_video_by_sample_id__bucket_full_file(
+    media_test_client: TestClient,
+    db_session: Session,
+    gcs_server: FakeGcsServer,
+    headers: dict[str, str],
+) -> None:
+    sample_id = _create_video(session=db_session, path="gs://bucket/video.mp4")
+
+    response = media_test_client.get(f"/videos/media/{sample_id}", headers=headers)
+
+    assert response.status_code == 200
+    assert response.headers["content-length"] == "32"
+    assert response.headers["accept-ranges"] == "bytes"
+    assert "content-range" not in response.headers
+    assert response.content == VIDEO_BYTES
+    assert gcs_server.byte_ranges == ["bytes=0-"]
+
+
+def test_serve_video_by_sample_id__s3_range(
+    media_test_client: TestClient, db_session: Session, s3_client: Any, mocker: MockerFixture
+) -> None:
+    spy_open_cloud_file = mocker.spy(video_media, "_open_cloud_file")
+    s3_client.put_object(Bucket=S3_BUCKET, Key=S3_KEY, Body=VIDEO_BYTES)
+    sample_id = _create_video(session=db_session, path=S3_URI)
+
+    response = media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=4-9"})
+
+    assert response.status_code == 206
+    assert response.headers["content-range"] == "bytes 4-9/32"
+    assert response.content == VIDEO_BYTES[4:10]
+    spy_open_cloud_file.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("range_header", "expected_status"), [("bytes=32-", 416), ("bytes=9-4", 400), ("lines=1", 400)]
+)
+def test_serve_video_by_sample_id__s3_bad_range(
+    media_test_client: TestClient,
+    db_session: Session,
+    s3_client: Any,
+    range_header: str,
+    expected_status: int,
+) -> None:
+    s3_client.put_object(Bucket=S3_BUCKET, Key=S3_KEY, Body=VIDEO_BYTES)
+    sample_id = _create_video(session=db_session, path=S3_URI)
+
+    response = media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": range_header})
+
+    assert response.status_code == expected_status
+
+
+def test_serve_video_by_sample_id__s3_missing_file(
+    media_test_client: TestClient,
+    db_session: Session,
+    s3_client: Any,  # noqa: ARG001
+) -> None:
+    sample_id = _create_video(session=db_session, path=f"s3://{S3_BUCKET}/missing.mp4")
+
+    response = media_test_client.get(f"/videos/media/{sample_id}", headers={"Range": "bytes=0-"})
+
+    assert response.status_code == 404
+    assert response.json() == {"error": "File not found: s3://test-videos/missing.mp4"}
+
+
+@pytest.mark.parametrize("path", [S3_URI, f"s3a://{S3_BUCKET}/{S3_KEY}"])
+def test_serve_video_by_sample_id__paused_s3_videos(
+    media_test_client: TestClient,  # noqa: ARG001
+    db_session: Session,
+    s3_client: Any,
+    path: str,
+) -> None:
+    # Larger than the read buffer of the S3 client, so a paused video keeps its connection.
+    content = bytes(1024 * 1024)
+    # One more than the number of connections that botocore allows by default.
+    paused_video_count = 11
+    s3_client.put_object(Bucket=S3_BUCKET, Key=S3_KEY, Body=content)
+    sample_id = _create_video(session=db_session, path=path)
+
+    async def start_video() -> AsyncGenerator[bytes, None]:
+        response = await video_media.serve_video_by_sample_id(
+            sample_id=sample_id, range_header="bytes=0-"
+        )
+        assert isinstance(response, StreamingResponse)
+        chunks = cast(AsyncGenerator[bytes, None], response.body_iterator)
+        await chunks.__anext__()
+        return chunks
+
+    async def start_and_pause_videos() -> int:
+        videos: list[AsyncGenerator[bytes, None]] = []
+        try:
+            for _ in range(paused_video_count):
+                videos.append(await asyncio.wait_for(start_video(), timeout=10))
+        finally:
+            for chunks in videos:
+                await chunks.aclose()
+        return len(videos)
+
+    assert asyncio.run(start_and_pause_videos()) == 11
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        # The client leaves before the body.
+        (None, 0, 1),
+        # The client leaves after the download resumed: the first message is the headers.
+        (10, 2, 2),
+    ],
+)
+def test_serve_video_by_sample_id__client_leaves(
+    media_test_client: TestClient,  # noqa: ARG001
+    db_session: Session,
+    gcs_server: FakeGcsServer,
+    case: tuple[int | None, int, int],
+) -> None:
+    dropped_after, sent_messages, bucket_requests = case
+    # Larger than the socket buffers, so the download is not complete when the client leaves.
+    gcs_server.content = bytes(32 * 1024 * 1024)
+    gcs_server.dropped_after = dropped_after
+    sample_id = _create_video(session=db_session, path="gs://bucket/video.mp4")
+    messages: list[Message] = []
+
+    async def receive() -> Message:
+        return {"type": "http.disconnect"}
+
+    async def send(message: Message) -> None:
+        if len(messages) == sent_messages:
+            raise OSError("The client left.")
+        messages.append(message)
+        # The first download ends after the client got its first bytes.
+        if message["type"] == "http.response.body":
+            gcs_server.drop_connection.set()
+
+    async def serve_until_client_leaves() -> None:
+        response = await video_media.serve_video_by_sample_id(
+            sample_id=sample_id, range_header=None
+        )
+        scope: Scope = {"type": "http", "asgi": {"spec_version": "2.4"}}
+        with pytest.raises(ClientDisconnect):
+            await response(scope=scope, receive=receive, send=send)
+        # Wait here: at the end of `asyncio.run`, Python closes all open generators.
+        assert await asyncio.to_thread(gcs_server.client_left.wait, 10)
+
+    asyncio.run(serve_until_client_leaves())
+
+    assert len(gcs_server.byte_ranges) == bucket_requests
 
 
 def test_serve_video_by_sample_id__http_range(
@@ -508,6 +741,163 @@ def test_serve_video_by_sample_id__access_error_without_strerror(
     mock_track_exception.assert_not_called()
 
 
+def test_serve_video_preview_by_sample_id(
+    media_test_client: TestClient,
+    db_session: Session,
+    tmp_path: Path,
+    preview_cache_dir: Path,
+    mocker: MockerFixture,
+) -> None:
+    video_path = create_video_file(output_path=tmp_path / "video.mp4", width=640, height=480)
+    sample_id = _create_video(session=db_session, path=str(video_path))
+    generate_spy = mocker.spy(preview, "generate_preview")
+
+    first_response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+    second_response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+
+    (cached_path,) = preview_cache_dir.iterdir()
+    cached_preview = cached_path.read_bytes()
+    assert first_response.status_code == 200
+    assert first_response.headers["content-type"] == "video/mp4"
+    assert first_response.headers["cache-control"] == "public, max-age=3600"
+    assert first_response.content == cached_preview
+    assert second_response.content == cached_preview
+    assert generate_spy.call_count == 1
+
+
+def test_serve_video_preview_by_sample_id__redirects_to_original(
+    media_test_client: TestClient,
+    db_session: Session,
+    local_video_path: Path,
+    preview_cache_dir: Path,
+    mocker: MockerFixture,
+) -> None:
+    sample_id = _create_video(session=db_session, path=str(local_video_path))
+    generate_spy = mocker.spy(preview, "generate_preview")
+
+    first_response = media_test_client.get(
+        f"/videos/media/{sample_id}/preview", follow_redirects=False
+    )
+    second_response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+
+    assert first_response.status_code == 307
+    assert first_response.headers["location"] == f"../{sample_id}"
+    # A later request can get the clip.
+    assert first_response.headers["cache-control"] == "no-store"
+    assert second_response.url.path == f"/videos/media/{sample_id}"
+    assert second_response.content == VIDEO_BYTES
+    assert generate_spy.call_count == 1
+    assert list(preview_cache_dir.iterdir()) == []
+
+
+@pytest.mark.usefixtures("preview_cache_dir")
+def test_serve_video_preview_by_sample_id__cloud_redirect_keeps_range(
+    media_test_client: TestClient, db_session: Session, cloud_video_path: str
+) -> None:
+    sample_id = _create_video(session=db_session, path=cloud_video_path)
+
+    response = media_test_client.get(
+        f"/videos/media/{sample_id}/preview", headers={"Range": "bytes=10-19"}
+    )
+
+    assert response.status_code == 206
+    assert response.url.path == f"/videos/media/{sample_id}"
+    assert response.content == VIDEO_BYTES[10:20]
+
+
+@pytest.mark.usefixtures("preview_cache_dir")
+def test_serve_video_preview_by_sample_id__pending_limit_ends_during_playback(
+    media_test_client: TestClient, db_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    video_path = create_video_file(output_path=tmp_path / "video.mp4", width=640, height=480)
+    original_size = video_path.stat().st_size
+    sample_id = _create_video(session=db_session, path=str(video_path))
+    mocker.patch.object(preview_cache, "MAX_PENDING_JOBS", 0)
+    first_range = media_test_client.get(
+        f"/videos/media/{sample_id}/preview", headers={"Range": "bytes=0-1"}
+    )
+    mocker.patch.object(preview_cache, "MAX_PENDING_JOBS", 1)
+
+    clip = media_test_client.get(f"/videos/media/{sample_id}/preview")
+    next_range = media_test_client.get(first_range.url, headers={"Range": "bytes=2-3"})
+
+    assert first_range.headers["content-range"] == f"bytes 0-1/{original_size}"
+    assert next_range.headers["content-range"] == f"bytes 2-3/{original_size}"
+    assert clip.url.path == f"/videos/media/{sample_id}/preview"
+    assert _get_video_width(content=clip.content) == 480
+
+
+@pytest.mark.usefixtures("preview_cache_dir")
+def test_serve_video_preview_by_sample_id__retry_succeeds_during_playback(
+    media_test_client: TestClient, db_session: Session, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    video_path = create_video_file(output_path=tmp_path / "video.mp4", width=640, height=480)
+    original_size = video_path.stat().st_size
+    sample_id = _create_video(session=db_session, path=str(video_path))
+    mocker.patch.object(preview_cache, "RETRY_DELAY_SECONDS", 0)
+    failing_generate = mocker.patch.object(
+        preview, "generate_preview", side_effect=OSError("Storage is not available")
+    )
+    first_range = media_test_client.get(
+        f"/videos/media/{sample_id}/preview", headers={"Range": "bytes=0-1"}
+    )
+    mocker.stop(failing_generate)
+
+    clip = media_test_client.get(f"/videos/media/{sample_id}/preview")
+    next_range = media_test_client.get(first_range.url, headers={"Range": "bytes=2-3"})
+
+    assert first_range.headers["content-range"] == f"bytes 0-1/{original_size}"
+    assert next_range.headers["content-range"] == f"bytes 2-3/{original_size}"
+    assert _get_video_width(content=clip.content) == 480
+
+
+@pytest.mark.usefixtures("preview_cache_dir")
+def test_serve_video_preview_by_sample_id__video_path_changes(
+    media_test_client: TestClient, db_session: Session, tmp_path: Path
+) -> None:
+    old_path = create_video_file(output_path=tmp_path / "old.mp4", width=640, height=480)
+    new_path = create_video_file(output_path=tmp_path / "new.mp4", width=320, height=240)
+    sample_id = _create_video(session=db_session, path=str(old_path))
+    old_response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+    sample = db_session.get_one(VideoTable, UUID(sample_id))
+    sample.file_path_abs = str(new_path)
+    db_session.commit()
+
+    new_response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+
+    assert _get_video_width(content=old_response.content) == 480
+    assert _get_video_width(content=new_response.content) == 320
+
+
+@pytest.mark.parametrize("http_server", [HTTP_LENGTH_HEADER], indirect=True)
+def test_serve_video_preview_by_sample_id__http_server_denies_access(
+    media_test_client: TestClient,
+    db_session: Session,
+    http_server: _HttpServerWithoutRanges,
+    preview_cache_dir: Path,
+    mocker: MockerFixture,
+) -> None:
+    mock_track_exception = mocker.patch.object(tracking, "track_exception")
+    http_server.get_status = 403
+    sample_id = _create_video(session=db_session, path=http_server.video_url)
+
+    response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+
+    assert response.status_code == 404
+    assert response.json()["error"] == f"Error accessing file {http_server.video_url}: OSError"
+    assert list(preview_cache_dir.iterdir()) == []
+    mock_track_exception.assert_not_called()
+
+
+def test_serve_video_preview_by_sample_id__unknown_sample(media_test_client: TestClient) -> None:
+    sample_id = uuid4()
+
+    response = media_test_client.get(f"/videos/media/{sample_id}/preview")
+
+    assert response.status_code == 404
+    assert response.json()["error"] == f"Video sample not found: {sample_id}"
+
+
 @pytest.mark.parametrize(
     ("range_header", "expected"),
     [
@@ -564,13 +954,39 @@ def test_open_range_end(mocker: MockerFixture, start: int, expected_end: int) ->
     assert video_media._open_range_end(start=start, file_size=file_size) == expected_end
 
 
+def test_read_byte_range__client_leaves_during_read(mocker: MockerFixture) -> None:
+    reader = _BlockingReader()
+    cloud_file = video_media._CloudFile(
+        fs_path="bucket/video.mp4", size=32, reader=reader, supports_ranges=True
+    )
+
+    async def leave_during_first_read() -> None:
+        chunks = video_media._read_byte_range(cloud_file=cloud_file, start=0, end=31)
+        first_chunk = asyncio.ensure_future(chunks.__anext__())
+        await asyncio.to_thread(reader.read_started.wait, 10)
+        first_chunk.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first_chunk
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        mocker.patch.object(video_media, "_get_stream_executor", return_value=executor)
+        try:
+            asyncio.run(leave_during_first_read())
+            is_closed_during_read = reader.closed
+        finally:
+            reader.unblock.set()
+
+    assert not is_closed_during_read
+    assert reader.closed
+
+
 def test_read_byte_range__s3_object_replaced(
     mocker: MockerFixture, s3_client: Any, caplog: pytest.LogCaptureFixture
 ) -> None:
     mocker.patch.object(video_media, "STREAM_CHUNK_BYTES", 4)
     s3_client.put_object(Bucket=S3_BUCKET, Key=S3_KEY, Body=b"AAAAAAAA")
-    cloud_file = video_media._open_video_file(file_path=S3_URI)
-    assert isinstance(cloud_file, video_media._CloudFile)
+    fs, fs_path = fsspec.core.url_to_fs(S3_URI)
+    cloud_file = video_media._open_cloud_file(fs=fs, fs_path=fs_path)
 
     async def replace_object_after_first_chunk() -> None:
         chunks = video_media._read_byte_range(cloud_file=cloud_file, start=0, end=7)
@@ -587,9 +1003,24 @@ def test_read_byte_range__s3_object_replaced(
     assert exc_info.value.__suppress_context__
 
 
+def test_close_after_read__queued_read_is_canceled() -> None:
+    reader = io.BytesIO(VIDEO_BYTES)
+    queued_read: Future[bytes] = Future()
+
+    video_media._close_after_read(reader=reader, read=queued_read)
+
+    assert queued_read.cancelled()
+    assert reader.closed
+
+
 def _create_video(session: Session, path: str) -> str:
     collection = create_collection(session=session, sample_type=SampleType.VIDEO)
     video = create_video(
         session=session, collection_id=collection.collection_id, video=VideoStub(path=path)
     )
     return str(video.sample_id)
+
+
+def _get_video_width(content: bytes) -> int:
+    with av.open(BytesIO(content)) as container:
+        return container.streams.video[0].width

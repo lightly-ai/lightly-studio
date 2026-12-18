@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Set the volume of a video with the slider next to the speaker icon in the video player. Your browser remembers the volume and the mute state for the next videos.
+- In the point cloud labeling workspace, the details of the selected cuboid show its point count, the number of points inside the cuboid.
 - On the image or video grid, open **Sample** or **Menu > Sampling**, or choose **Filter to this tag and sample** from a tag’s menu. Choose a goal to sample from all images or videos matching your filters, including those on pages you haven't loaded.
 - Preview a selection and save exactly those samples to a new tag, or save directly. Extend an existing selection while keeping the original tag unchanged.
 - Find samples similar to tagged examples, remove near-duplicates or balance your subset. Combine strategies and adjust their strengths in **Advanced**.
@@ -21,8 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: After `ls.connect()`, read the metadata of each sample with `sample.metadata`.
 - Python SDK: After `ls.connect()`, add ActivityNet annotations to existing videos with `add_annotations_from_activitynet`.
 - Python SDK: After `ls.connect()`, add videos with YouTube-VIS annotations with `add_videos_from_youtube_vis`. The videos must be on a path that your computer and the server can read.
-- Python SDK: After `ls.connect()`, add annotations to existing images from labelformat, COCO, YOLO and Pascal VOC files. Pass `embed_annotations=False`, except for Pascal VOC.
-- Python SDK: After `ls.connect()`, add images together with their annotations from labelformat, COCO, YOLO, Lightly and Pascal VOC files. Pass `embed_annotations=False`, except for Pascal VOC.
+- Python SDK: After `ls.connect()`, add annotations to existing images from labelformat, COCO, YOLO and Pascal VOC files.
+- Python SDK: After `ls.connect()`, add images together with their annotations from labelformat, COCO, YOLO, Lightly and Pascal VOC files.
 - Python SDK: After `ls.connect()`, add images together with their COCO captions with `add_samples_from_coco_caption`.
 - Python SDK: After `ls.connect()`, add images, videos, and MCAP recordings to a dataset. The files must be in a cloud bucket or on a path that the server can read.
 - Python SDK: After `ls.connect()`, add annotations from a folder of annotation MCAPs to an MCAP dataset with `add_labels_from_folder`.
@@ -39,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - You can set a sampling strategy’s strength to zero. An empty strength field now prevents sampling.
+- Hovering a video in the grid plays a low-resolution preview clip, so it loads less data. The clips use about 500 MB in `~/.cache/lightly-studio/video-previews`; set `LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_MAX_MB` to change the size, or `LIGHTLY_STUDIO_VIDEO_PREVIEW_CACHE_DIR` to a folder that only the cache uses.
 
 - Rename the **Smart select** tool to **Select object** and **Find all instances** to **Find objects**. Their pop-ups show clearer instructions and save buttons.
 
@@ -54,12 +57,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Python SDK: `add_samples_from_labelformat` and `add_samples_from_coco_caption` accept a cloud bucket path for the images. `add_samples_from_coco_caption` also accepts one for the captions file.
+- Python SDK: `add_videos_from_youtube_vis` accepts a cloud bucket path for the videos.
+- Python SDK: `add_samples_from_labelformat`, `add_samples_from_yolo`, `add_samples_from_coco`, `add_samples_from_pascal_voc_segmentations` and `add_samples_from_lightly` add annotations to images that are already in the dataset if their annotation source has none. Run them again after an interrupted ingestion to add the missing annotations without duplicates.
+- Python SDK: Run `add_samples_from_coco_caption` again after an interrupted ingestion to add the missing captions. A second run does not add captions twice.
+- Python SDK: `add_samples_from_coco` keeps the directory tags from `tag_depth` when the embedding fails.
+- Python SDK: Run `add_samples_from_*` again after an interrupted ingestion to add the split tag and the directory tags to the input images that are already in the dataset.
+- Python SDK: Run `add_videos_from_youtube_vis` again after an interrupted ingestion to add the missing annotations. A second run does not add annotations twice. If adding the annotations of a video fails or you stop the ingestion with Ctrl+C, the ingestion tries to delete the empty object tracks of that video.
+- Python SDK: Running `add_samples_from_*` again after a complete ingestion no longer marks the evaluation runs as stale. A run that adds images or annotations still marks them as stale.
+- Python SDK: Run `add_videos_from_path` or `add_videos_from_youtube_vis` again after an interrupted ingestion to embed the videos that have no embedding of the default embedding model. A second run does not embed a video twice.
 - Video previews in the grid start to play sooner when you hover over them, and a grid of paused videos uses less CPU.
 - The video grid loads faster on PostgreSQL for datasets with many videos.
 - Selecting a confusion matrix cell together with other filters no longer freezes LightlyStudio on large PostgreSQL datasets.
 - The image and annotation details pages now step only through the points selected in the embedding plot, and count only those.
 - Python SDK: Indexing MCAP recordings skips a recording when a file with the same name is already in the dataset, even under another path.
-- Videos in cloud storage start to play sooner, and the GUI stays responsive while they play.
+- Videos in cloud storage start to play sooner, and the GUI stays responsive while they play. Videos in S3 and GCS also load faster.
 - The sampling menu now tells you when example tags or annotation sources are loading or could not load.
 - Semantic segmentation evaluation no longer fails on a sample with nothing to score. The sample gets no mIoU.
 - Evaluation with an IoU threshold of 0 no longer counts a prediction and a ground truth that do not overlap as a match.

@@ -28,6 +28,8 @@ export interface WorkspaceOptions {
     onNextSequence?: () => void;
     /** Dataset -> collection -> sample path of the point cloud being labeled. */
     sourcePath?: readonly WorkspaceCrumb[];
+    /** Href of a sequence in the route; the header actions slot renders only with it. */
+    toSampleHref?: (sampleId: string) => string;
     /** Optional status override for tests and stories. */
     status?: 'unsupported' | 'empty' | 'error';
     /** Number of ticks to prefetch from the active tick forward. */

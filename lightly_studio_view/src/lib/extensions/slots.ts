@@ -16,8 +16,21 @@ export interface SlotProps {
     // order for each card of the page, also after more pages load. Use them as the query key and
     // set a staleTime, so that a page costs one request.
     'sample.grid.item': { sampleId: string; pageSampleIds: string[]; width: number };
+    // Add. Filter panel of the image grid and of the MCAP sequence grid, below the tags. Each
+    // component is a block of the panel width and scrolls with the panel. namedFilters has the
+    // chosen values by filter name. The screen keeps the values, sends them with the grid filter
+    // and clears them with the other filters, so the component only draws them. setNamedFilter
+    // replaces the values of one filter, and an empty list removes the filter. Call it on a user
+    // action: a call before the grid is mounted has no effect. Register each name on the server,
+    // or the grid requests fail.
+    'grid.filter-panel': {
+        collectionId: string;
+        namedFilters: Record<string, string[]>;
+        setNamedFilter: (name: string, values: string[]) => void;
+    };
 
-    // The sample.details slots are in the image screen and in the MCAP sequence screen.
+    // The sample.details slots are in the image screen and in the MCAP sequence screen. The video
+    // frame screen has only sample.details.side-panel.
 
     // Wrap. Header row, left side. The component replaces the breadcrumb. Keep it to one line
     // that is not taller than the default breadcrumb.
@@ -31,9 +44,21 @@ export interface SlotProps {
     // and show loading or the own order through its argument: a second render site mounts the
     // workspace again and loses unsaved work.
     'sample.details.navigation': { sampleId: string; toSampleHref: (sampleId: string) => string };
+    // Add. Full width, between the header row and the sample. Each component is a block of one or
+    // two lines, or renders nothing. It mounts again for each sample, so it never sees a second
+    // sampleId, and unmounting removes its lock. It can hold the edit lock (holdEditLock): until
+    // it knows the answer for its sample it holds `pending`, never `open`. When several
+    // components hold it, the most restrictive lock applies.
+    'sample.details.notice': { sampleId: string };
     // Add. Top of the details side panel, above the tags. Each component is a block of the panel
     // width and scrolls with the panel.
     'sample.details.side-panel': { sampleId: string };
+    // Add. Header row, right side, before the screen's own buttons. One line: buttons of size
+    // sm (h-8). toSampleHref gives the href of a sample in this screen.
+    'sample.details.header-actions': {
+        sampleId: string;
+        toSampleHref: (sampleId: string) => string;
+    };
     // Wrap. The root collection item in the header, one line high. title is its default label.
     // A title argument to the fallback replaces the label.
     'nav.collection': { collectionId: string; title: string };

@@ -18,7 +18,10 @@ export type NormalModeFilters = Pick<
     AnnotationsFilter,
     'annotation_label_ids' | 'collection_ids' | 'include_unannotated_samples'
 > &
-    Pick<SampleFilter, 'tag_ids' | 'sample_ids' | 'confusion_cell' | 'embedding_region'> & {
+    Pick<
+        SampleFilter,
+        'tag_ids' | 'sample_ids' | 'confusion_cell' | 'embedding_region' | 'named_filters'
+    > & {
         dimensions?: DimensionBounds;
     };
 

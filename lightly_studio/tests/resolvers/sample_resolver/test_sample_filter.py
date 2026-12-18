@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
 from pydantic import ValidationError
 from pytest_mock import MockerFixture
+from sqlalchemy import ColumnElement, exists
 from sqlmodel import Session, col, select
 
+from lightly_studio.errors import NamedFilterError
 from lightly_studio.models.annotation_label import AnnotationLabelTable
-from lightly_studio.models.caption import CaptionCreate
+from lightly_studio.models.caption import CaptionCreate, CaptionTable
 from lightly_studio.models.evaluation_annotation_metric import (
     EvaluationAnnotationMetricCreate,
     EvaluationAnnotationMetricTable,
@@ -30,10 +33,18 @@ from lightly_studio.models.sample import SampleTable
 from lightly_studio.resolvers import (
     caption_resolver,
     evaluation_annotation_metric_resolver,
+    image_resolver,
+    mcap_group_sequence_resolver,
+    named_filters,
     tag_resolver,
 )
 from lightly_studio.resolvers.annotations.annotations_filter import AnnotationsFilter
+from lightly_studio.resolvers.image_filter import ImageFilter
+from lightly_studio.resolvers.mcap_group_sequence_resolver.mcap_sequence_filter import (
+    McapSequenceFilter,
+)
 from lightly_studio.resolvers.metadata_resolver.metadata_filter import Metadata
+from lightly_studio.resolvers.named_filters import NamedFilter
 from lightly_studio.resolvers.region_sample_ids_filter import RegionSampleIdsFilter
 from lightly_studio.resolvers.sample_resolver.sample_filter import SampleFilter
 from tests.helpers_resolvers import (
@@ -50,6 +61,7 @@ from tests.helpers_resolvers import (
 from tests.resolvers.evaluation_sample_metric_resolver import (
     helpers as evaluation_sample_metric_helpers,
 )
+from tests.resolvers.mcap_group_sequence_resolver import helpers as mcap_helpers
 
 
 class TestSampleFilter:
@@ -933,6 +945,224 @@ def _scanned_tables(plan: dict[str, Any], in_cte: bool = False) -> list[tuple[st
     for child in plan.get("Plans", []):
         scans += _scanned_tables(plan=child, in_cte=in_cte)
     return scans
+
+
+class TestSampleFilterNamedFilters:
+    @pytest.mark.parametrize(
+        ("chosen_filters", "expected_indices"),
+        [
+            ({"parity": ["even"]}, {0, 2}),
+            ({"parity": ["even", "odd"]}, {0, 1, 2, 3}),
+            ({"parity": ["even"], "half": ["first"]}, {0}),
+            ({"parity": ["even"], "half": []}, {0, 2}),
+        ],
+    )
+    def test_apply__named_filters(
+        self,
+        db_session: Session,
+        chosen_filters: dict[str, list[str]],
+        expected_indices: set[int],
+    ) -> None:
+        ids = _create_image_ids(session=db_session, count=4)
+        filters = {
+            "parity": _value_filter(
+                sample_ids_by_value={"even": [ids[0], ids[2]], "odd": [ids[1], ids[3]]}
+            ),
+            "half": _value_filter(
+                sample_ids_by_value={"first": [ids[0], ids[1]], "second": [ids[2], ids[3]]}
+            ),
+        }
+
+        with named_filters.activate(filters=filters):
+            query = SampleFilter(named_filters=chosen_filters).apply(query=select(SampleTable))
+        result = db_session.exec(query).all()
+
+        assert {sample.sample_id for sample in result} == {ids[i] for i in expected_indices}
+
+    def test_apply__named_filters__with_tag_filter(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session)
+        images = create_images(
+            db_session=db_session,
+            collection_id=collection.collection_id,
+            images=[ImageStub(path=f"{i}.png") for i in range(3)],
+        )
+        ids = [image.sample_id for image in images]
+        tag = create_tag(session=db_session, collection_id=collection.collection_id)
+        tag_resolver.add_sample_ids_to_tag_id(
+            session=db_session, tag_id=tag.tag_id, sample_ids=[ids[0], ids[1]]
+        )
+        parity = _value_filter(sample_ids_by_value={"even": [ids[0], ids[2]], "odd": [ids[1]]})
+
+        with named_filters.activate(filters={"parity": parity}):
+            query = SampleFilter(tag_ids=[tag.tag_id], named_filters={"parity": ["even"]}).apply(
+                query=select(SampleTable)
+            )
+        result = db_session.exec(query).all()
+
+        assert [sample.sample_id for sample in result] == [ids[0]]
+
+    @pytest.mark.parametrize("chosen_filters", [None, {}, {"parity": []}])
+    def test_apply__named_filters__no_values(
+        self, chosen_filters: dict[str, list[str]] | None
+    ) -> None:
+        query = select(SampleTable)
+
+        with named_filters.activate(
+            filters={"parity": _value_filter(sample_ids_by_value={"even": []})}
+        ):
+            filtered_query = SampleFilter(named_filters=chosen_filters).apply(query=query)
+
+        # count_image_annotations_by_collection uses the identity to find a filter without
+        # conditions.
+        assert filtered_query is query
+
+    @pytest.mark.parametrize("values", [["even"], []])
+    def test_apply__named_filters__unknown_name(self, values: list[str]) -> None:
+        sample_filter = SampleFilter(named_filters={"parity": values})
+
+        with pytest.raises(NamedFilterError, match="no filter with the name 'parity'"):
+            sample_filter.apply(query=select(SampleTable))
+
+    def test_apply__named_filters__refused_value(self) -> None:
+        sample_filter = SampleFilter(named_filters={"parity": ["blue"]})
+
+        with (
+            named_filters.activate(
+                filters={"parity": _value_filter(sample_ids_by_value={"even": []})}
+            ),
+            pytest.raises(NamedFilterError, match="Unknown value 'blue'"),
+        ):
+            sample_filter.apply(query=select(SampleTable))
+
+    def test_image_filter__named_filters(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session)
+        images = create_images(
+            db_session=db_session,
+            collection_id=collection.collection_id,
+            images=[ImageStub(path="0.png"), ImageStub(path="1.png")],
+        )
+        parity = _value_filter(
+            sample_ids_by_value={"even": [images[0].sample_id], "odd": [images[1].sample_id]}
+        )
+
+        with named_filters.activate(filters={"parity": parity}):
+            result = image_resolver.get_all_by_collection_id(
+                session=db_session,
+                collection_id=collection.collection_id,
+                filters=ImageFilter(sample_filter=SampleFilter(named_filters={"parity": ["odd"]})),
+            )
+
+        assert result.total_count == 1
+        assert [image.sample_id for image in result.samples] == [images[1].sample_id]
+
+    def test_image_filter__named_filters__correlated_exists(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session)
+        images = create_images(
+            db_session=db_session,
+            collection_id=collection.collection_id,
+            images=[ImageStub(path="0.png"), ImageStub(path="1.png")],
+        )
+        caption_resolver.create_many(
+            session=db_session,
+            parent_collection_id=collection.collection_id,
+            captions=[
+                CaptionCreate(parent_sample_id=images[0].sample_id, text="cat"),
+                CaptionCreate(parent_sample_id=images[1].sample_id, text="dog"),
+            ],
+        )
+
+        def _has_caption_text(values: Sequence[str]) -> ColumnElement[bool]:
+            return exists().where(
+                col(CaptionTable.parent_sample_id) == col(SampleTable.sample_id),
+                col(CaptionTable.text).in_(values),
+            )
+
+        with named_filters.activate(filters={"caption_text": _has_caption_text}):
+            result = image_resolver.get_all_by_collection_id(
+                session=db_session,
+                collection_id=collection.collection_id,
+                filters=ImageFilter(
+                    sample_filter=SampleFilter(named_filters={"caption_text": ["dog"]})
+                ),
+            )
+
+        assert result.total_count == 1
+        assert [image.sample_id for image in result.samples] == [images[1].sample_id]
+
+    def test_image_filter__named_filters__exists_on_image_table(self, db_session: Session) -> None:
+        collection = create_collection(session=db_session)
+        images = create_images(
+            db_session=db_session,
+            collection_id=collection.collection_id,
+            images=[ImageStub(path="0.png"), ImageStub(path="1.png")],
+        )
+
+        def _has_file_name(values: Sequence[str]) -> ColumnElement[bool]:
+            # The grid query also reads the image table, so the correlation must be explicit.
+            return (
+                exists()
+                .where(
+                    col(ImageTable.sample_id) == col(SampleTable.sample_id),
+                    col(ImageTable.file_name).in_(values),
+                )
+                .correlate(SampleTable)
+            )
+
+        with named_filters.activate(filters={"file_name": _has_file_name}):
+            result = image_resolver.get_all_by_collection_id(
+                session=db_session,
+                collection_id=collection.collection_id,
+                filters=ImageFilter(
+                    sample_filter=SampleFilter(named_filters={"file_name": ["1.png"]})
+                ),
+            )
+
+        assert result.total_count == 1
+        assert [image.sample_id for image in result.samples] == [images[1].sample_id]
+
+    def test_mcap_sequence_filter__named_filters(self, db_session: Session) -> None:
+        first = mcap_helpers.create_mcap_sequence(session=db_session)
+        second = mcap_helpers.add_mcap_sequence(session=db_session, fixture=first)
+        parity = _value_filter(
+            sample_ids_by_value={"even": [first.sample_id], "odd": [second.sample_id]}
+        )
+
+        with named_filters.activate(filters={"parity": parity}):
+            result = mcap_group_sequence_resolver.get_all_by_collection_id(
+                session=db_session,
+                collection_id=first.sequence_collection.collection_id,
+                pagination=None,
+                filters=McapSequenceFilter(
+                    sample_filter=SampleFilter(named_filters={"parity": ["odd"]})
+                ),
+            )
+
+        assert result.total_count == 1
+        assert [sequence.sample_id for sequence in result.samples] == [second.sample_id]
+
+
+def _create_image_ids(session: Session, count: int) -> list[UUID]:
+    collection = create_collection(session=session)
+    images = create_images(
+        db_session=session,
+        collection_id=collection.collection_id,
+        images=[ImageStub(path=f"{i}.png") for i in range(count)],
+    )
+    return [image.sample_id for image in images]
+
+
+def _value_filter(sample_ids_by_value: Mapping[str, Sequence[UUID]]) -> NamedFilter:
+    """Creates a named filter that matches the listed samples of each chosen value."""
+
+    def _build(values: Sequence[str]) -> ColumnElement[bool]:
+        for value in values:
+            if value not in sample_ids_by_value:
+                raise NamedFilterError(f"Unknown value '{value}'.")
+        return col(SampleTable.sample_id).in_(
+            [sample_id for value in values for sample_id in sample_ids_by_value[value]]
+        )
+
+    return _build
 
 
 def _seed_pair(

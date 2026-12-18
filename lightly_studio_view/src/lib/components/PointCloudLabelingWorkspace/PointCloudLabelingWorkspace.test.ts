@@ -4,7 +4,12 @@ import { flushSync } from 'svelte';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'svelte-sonner';
 import type { Writable } from 'svelte/store';
+import type { SlotRegistry } from '$lib/extensions';
+import { registry } from '$lib/extensions/registry';
+import FakeHeaderActionsItem from '$lib/extensions/ExtensionSlot/FakeHeaderActionsItem.test.svelte';
 import PointCloudLabelingWorkspace from './PointCloudLabelingWorkspace.svelte';
+
+vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
 
 const {
     cloudQuery,
@@ -291,6 +296,23 @@ describe('PointCloudLabelingWorkspace', () => {
             'empty'
         );
         expect(screen.queryByTestId('workspace-scene-viewport')).not.toBeInTheDocument();
+    });
+
+    it('renders a registered header action with the href builder it was given', () => {
+        registry['sample.details.header-actions'] = [FakeHeaderActionsItem];
+        try {
+            render(PointCloudLabelingWorkspace, {
+                props: { ...defaultProps, toSampleHref: (id: string) => `/mcap-sequences/${id}` }
+            });
+
+            const item = within(screen.getByTestId('workspace-header')).getByTestId(
+                'fake-header-actions-item'
+            );
+            expect(item).toHaveTextContent('sequence-1');
+            expect(item).toHaveAttribute('data-href', '/mcap-sequences/x');
+        } finally {
+            delete registry['sample.details.header-actions'];
+        }
     });
 
     it('toggles playback with the window Space shortcut', async () => {
