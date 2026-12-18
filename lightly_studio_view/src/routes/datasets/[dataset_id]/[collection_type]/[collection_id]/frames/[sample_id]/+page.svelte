@@ -16,6 +16,7 @@
     import { useTrackSampleInspected } from '$lib/hooks';
     import { isVideoFramesRoute } from '$lib/routes';
     import { toFrameDetailsSample } from './toFrameDetailsSample';
+    import { ExtensionSlot } from '$lib/extensions';
 
     const { data }: { data: PageData } = $props();
     const { collection_id, sampleId } = $derived(data);
@@ -51,6 +52,10 @@
         >
             {#snippet breadcrumb({ collection: rootCollection })}
                 <FrameDetailsBreadcrumb {rootCollection} {sampleId} collectionId={collection_id} />
+            {/snippet}
+
+            {#snippet sidePanelHeader()}
+                <ExtensionSlot name="sample.details.side-panel" props={{ sampleId }} />
             {/snippet}
 
             {#snippet metadataValue()}
