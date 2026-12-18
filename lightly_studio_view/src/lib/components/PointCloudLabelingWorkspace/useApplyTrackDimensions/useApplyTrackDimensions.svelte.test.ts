@@ -238,10 +238,19 @@ describe('useApplyTrackDimensions', () => {
 
     it('keeps edits that complete during the request above the undo entry', async () => {
         const olderEdit = { id: 'older' } as ReversibleAction;
-        reversibleActions.current = writable([olderEdit]);
+        const newerEdit = { id: 'newer' } as ReversibleAction;
+        const store = writable([olderEdit]);
+        reversibleActions.current = store;
+        let finish!: (value: TrackDimensionsView) => void;
+        applyMutateAsync.mockReturnValue(new Promise((resolve) => (finish = resolve)));
 
-        await setup().handleApplyDimensions(applyParams);
+        const applying = setup().handleApplyDimensions(applyParams);
+        await vi.waitFor(() => expect(applyMutateAsync).toHaveBeenCalledOnce());
+        store.set([olderEdit, newerEdit]);
+        finish(view(1));
+        await applying;
 
+        // The undo entry goes on top of the stack from before the request, below `newerEdit`.
         expect(addReversibleAction.mock.calls[0][1]).toEqual([olderEdit]);
     });
 
