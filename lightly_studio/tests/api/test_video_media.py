@@ -294,6 +294,26 @@ def test_serve_video_by_sample_id__cloud_open_range_is_limited(
     assert response.content == VIDEO_BYTES[4:12]
 
 
+def test_serve_video_by_sample_id__cloud_detail_open_range_is_limited(
+    media_test_client: TestClient,
+    db_session: Session,
+    cloud_video_path: str,
+    mocker: MockerFixture,
+) -> None:
+    mocker.patch.object(video_media, "MAX_OPEN_RANGE_BYTES", 8)
+    mocker.patch.object(video_media, "MAX_DETAIL_OPEN_RANGE_BYTES", 16)
+    sample_id = _create_video(session=db_session, path=cloud_video_path)
+
+    response = media_test_client.get(
+        f"/videos/media/{sample_id}?playback=detail", headers={"Range": "bytes=4-"}
+    )
+
+    # Only S3 and GCS use the detail limit.
+    assert response.status_code == 206
+    assert response.headers["content-range"] == "bytes 4-11/32"
+    assert response.content == VIDEO_BYTES[4:12]
+
+
 def test_serve_video_by_sample_id__cloud_short_reads(
     media_test_client: TestClient,
     db_session: Session,
@@ -402,6 +422,46 @@ def test_serve_video_by_sample_id__bucket_range(
     assert response.content == content
     # The range needs only one request to the bucket.
     assert gcs_server.byte_ranges == [bucket_range]
+
+
+@pytest.mark.parametrize(
+    # The query, the range of the bucket request, the Content-Range header.
+    "case",
+    [
+        ("", "bytes=4-11", "bytes 4-11/32"),
+        ("?playback=grid", "bytes=4-11", "bytes 4-11/32"),
+        ("?playback=detail", "bytes=4-19", "bytes 4-19/32"),
+    ],
+)
+def test_serve_video_by_sample_id__bucket_open_range_by_playback(
+    media_test_client: TestClient,
+    db_session: Session,
+    gcs_server: FakeGcsServer,
+    mocker: MockerFixture,
+    case: tuple[str, str, str],
+) -> None:
+    query, bucket_range, content_range = case
+    mocker.patch.object(video_media, "MAX_OPEN_RANGE_BYTES", 8)
+    mocker.patch.object(video_media, "MAX_DETAIL_OPEN_RANGE_BYTES", 16)
+    sample_id = _create_video(session=db_session, path="gs://bucket/video.mp4")
+
+    response = media_test_client.get(
+        f"/videos/media/{sample_id}{query}", headers={"Range": "bytes=4-"}
+    )
+
+    assert response.status_code == 206
+    assert response.headers["content-range"] == content_range
+    assert gcs_server.byte_ranges == [bucket_range]
+
+
+def test_serve_video_by_sample_id__unknown_playback(
+    media_test_client: TestClient, db_session: Session, cloud_video_path: str
+) -> None:
+    sample_id = _create_video(session=db_session, path=cloud_video_path)
+
+    response = media_test_client.get(f"/videos/media/{sample_id}?playback=hover")
+
+    assert response.status_code == 422
 
 
 @pytest.mark.parametrize("headers", [{}, {"Range": "bytes=0-1,4-5"}])

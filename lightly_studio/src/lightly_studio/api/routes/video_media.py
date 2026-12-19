@@ -9,11 +9,11 @@ import os
 from collections.abc import AsyncGenerator
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import BinaryIO
+from typing import BinaryIO, Literal
 from uuid import UUID
 
 import fsspec
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Header, Query
 from fastapi.responses import FileResponse, RedirectResponse, Response, StreamingResponse
 from fsspec.implementations.local import LocalFileSystem
 
@@ -36,6 +36,9 @@ STREAM_CHUNK_BYTES = 1024 * 1024
 # A browser that stops early, for example at the end of a hover, then wastes at most this
 # many bucket bytes. Continuous playback asks for the next range.
 MAX_OPEN_RANGE_BYTES = 8 * STREAM_CHUNK_BYTES
+# The details view plays the full video. A larger range needs fewer bucket requests. Only S3 and
+# GCS use it, because they read each range with one bucket request.
+MAX_DETAIL_OPEN_RANGE_BYTES = 32 * STREAM_CHUNK_BYTES
 # The workers wait for storage, not for the CPU, so the pool is larger than the CPU count.
 STREAM_WORKER_COUNT = 32
 CACHE_CONTROL = "public, max-age=3600"
@@ -61,6 +64,7 @@ class _CloudFile:
 async def serve_video_by_sample_id(
     sample_id: str,
     range_header: str | None = Header(None, alias="range"),
+    playback: Literal["grid", "detail"] = Query(default="grid"),
 ) -> Response:
     """Serve a video by sample ID with HTTP Range request support.
 
@@ -71,6 +75,7 @@ async def serve_video_by_sample_id(
     Args:
         sample_id: The ID of the video sample.
         range_header: The HTTP Range header value.
+        playback: Where the video plays. "detail" sends larger ranges from S3 and GCS.
 
     Returns:
         A `FileResponse` for a local file, or a `StreamingResponse` for a cloud file.
@@ -83,11 +88,14 @@ async def serve_video_by_sample_id(
     """
     file_path = _get_video_file_path(sample_id=sample_id)
     media_type = _get_content_type(file_path=file_path)
+    max_bucket_open_range_bytes = (
+        MAX_DETAIL_OPEN_RANGE_BYTES if playback == "detail" else MAX_OPEN_RANGE_BYTES
+    )
     bucket_response = await video_bucket_response.create_response(
         file_path=file_path,
         media_type=media_type,
         range_header=range_header,
-        max_open_range_bytes=MAX_OPEN_RANGE_BYTES,
+        max_open_range_bytes=max_bucket_open_range_bytes,
         cache_control=CACHE_CONTROL,
     )
     if bucket_response is not None:
