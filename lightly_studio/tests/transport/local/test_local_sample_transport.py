@@ -11,6 +11,7 @@ from lightly_studio.core.dataset_query.order_by import OrderByField
 from lightly_studio.database import db_manager
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.mcap_group_sequence import McapSequenceRecordingView
+from lightly_studio.models.recording import RecordingFormat, RecordingView
 from lightly_studio.models.sample import SampleCreate
 from lightly_studio.models.sample_query import ImageSampleRecord, SampleInclude, SampleQueryRequest
 from lightly_studio.models.sequence import SampleSequenceLinkCreate, SampleSequenceLinkView
@@ -219,6 +220,28 @@ class TestLocalSampleTransport:
                 uri="/data/drive.mcap",
             )
         ]
+
+    def test_get_recording(self) -> None:
+        session = db_manager.persistent_session()
+        fixture = mcap_sequence_helpers.create_mcap_sequence(
+            session=session, uri="/data/drive.mcap"
+        )
+        transport: SampleTransport = LocalSampleTransport()
+
+        recording = transport.get_recording(recording_id=fixture.recording_id)
+
+        assert recording == RecordingView(
+            recording_id=fixture.recording_id,
+            dataset_id=fixture.sequence_collection.dataset_id,
+            format=RecordingFormat.MCAP,
+            uri="/data/drive.mcap",
+            reference_frame_ids=[],
+        )
+
+    def test_get_recording__not_found(self) -> None:
+        transport: SampleTransport = LocalSampleTransport()
+
+        assert transport.get_recording(recording_id=uuid.uuid4()) is None
 
     def test_get_sequence_samples(self) -> None:
         session = db_manager.persistent_session()

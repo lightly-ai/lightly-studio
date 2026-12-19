@@ -8,6 +8,7 @@ from uuid import UUID
 
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.mcap_group_sequence import McapSequenceRecordingView
+from lightly_studio.models.recording import RecordingView
 from lightly_studio.models.sample_query import (
     SampleInclude,
     SamplePage,
@@ -110,6 +111,9 @@ class SampleTransport(Protocol):
 
         An unknown dataset gives an empty list locally, and a `NotFoundError` over HTTP.
         """
+
+    def get_recording(self, recording_id: UUID) -> RecordingView | None:
+        """Get an MCAP recording by ID, or None if it does not exist."""
 
     def get_sequence_samples(self, sequence_sample_id: UUID) -> list[SampleSequenceLinkView]:
         """Get the samples in the slots of a sequence, ordered by `seq_number`.

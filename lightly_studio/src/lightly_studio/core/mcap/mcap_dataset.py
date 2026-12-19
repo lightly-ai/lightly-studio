@@ -34,7 +34,7 @@ from lightly_studio.models.collection import (
     CollectionWithoutChildrenView,
     SampleType,
 )
-from lightly_studio.models.recording import RecordingFormat
+from lightly_studio.models.recording import RecordingFormat, RecordingView
 from lightly_studio.resolvers import (
     collection_resolver,
     mcap_group_sequence_resolver,
@@ -408,13 +408,13 @@ class McapDataset:
 
         Raises:
             ValueError: If no recording of that ID exists.
-            NotImplementedError: If the Python client uses a remote transport.
         """
-        session = local_session.persistent_session(feature="Getting MCAP recordings")
-        recording = recording_resolver.get_by_id(session=session, recording_id=recording_id)
+        recording = active_transport.get_transport().samples.get_recording(
+            recording_id=recording_id
+        )
         if recording is None:
             raise ValueError(f"Recording with id {recording_id} not found.")
-        return Recording(session=session, inner=recording)
+        return Recording(inner=recording)
 
     def create_recording(
         self, uri: str, recording_format: RecordingFormat = RecordingFormat.MCAP
@@ -446,7 +446,7 @@ class McapDataset:
         recording = recording_resolver.get_by_id(session=session, recording_id=recording_id)
         if recording is None:
             raise RuntimeError("Failed to retrieve the created recording.")
-        return Recording(session=session, inner=recording)
+        return Recording(inner=RecordingView.model_validate(obj=recording))
 
     def create_sequence(self, recording_id: UUID) -> McapSequence:
         """Add a sequence that orders the groups of one recording.

@@ -320,6 +320,23 @@ class TestMcapDataset:
         assert recording.recording_id == created.recording_id
         assert recording.uri == "/data/perception.mcap"
 
+    @pytest.mark.parametrize("connect_transport", ["remote"], indirect=True)
+    @pytest.mark.usefixtures("patch_collection")
+    def test_get_recording__remote(
+        self,
+        connect_transport: Callable[[], None],
+    ) -> None:
+        created = McapDataset.create(components=COMPONENTS, name="perception")
+        created_recording = created.create_recording(uri="/data/perception.mcap")
+        connect_transport()
+        mcap_ds = McapDataset.load(name="perception")
+
+        recording = mcap_ds.get_recording(recording_id=created_recording.recording_id)
+
+        assert recording.recording_id == created_recording.recording_id
+        assert recording.uri == "/data/perception.mcap"
+        assert recording.recording_format == RecordingFormat.MCAP
+
     def test_get_recording__unknown(
         self,
         patch_collection: None,  # noqa: ARG002
