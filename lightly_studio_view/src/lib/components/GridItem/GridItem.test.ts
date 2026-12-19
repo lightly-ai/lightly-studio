@@ -42,7 +42,7 @@ describe('GridItem', () => {
         expect(gridItem).toHaveStyle({ width: '50%', height: '180px' });
     });
 
-    it('calls onSelect on click and keyboard actions', async () => {
+    it('calls onSelect on click, Enter and Space when there is no onOpen', async () => {
         const onSelect = vi.fn();
         render(GridItemTestWrapper, {
             props: {
@@ -62,19 +62,28 @@ describe('GridItem', () => {
         expect(onSelect.mock.calls[0][0].shiftKey).toBe(true);
     });
 
-    it('calls ondblclick on double click', async () => {
-        const ondblclick = vi.fn();
+    it('calls onOpen on double click and Enter, and onSelect on Space', async () => {
+        const onOpen = vi.fn();
+        const onSelect = vi.fn();
         render(GridItemTestWrapper, {
             props: {
                 ...defaultProps,
-                ondblclick
+                onOpen,
+                onSelect
             }
         });
 
         const gridItem = screen.getByTestId('grid-item');
         await fireEvent.dblClick(gridItem);
+        await fireEvent.keyDown(gridItem, { key: 'Enter' });
 
-        expect(ondblclick).toHaveBeenCalledTimes(1);
+        expect(onOpen).toHaveBeenCalledTimes(2);
+        expect(onSelect).not.toHaveBeenCalled();
+
+        await fireEvent.keyDown(gridItem, { key: ' ' });
+
+        expect(onOpen).toHaveBeenCalledTimes(2);
+        expect(onSelect).toHaveBeenCalledTimes(1);
     });
 
     it('drops draggable grid items on the search target after threshold movement', async () => {
