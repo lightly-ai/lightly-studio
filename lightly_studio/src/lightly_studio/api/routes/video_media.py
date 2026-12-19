@@ -13,7 +13,7 @@ from typing import BinaryIO, Literal
 from uuid import UUID
 
 import fsspec
-from fastapi import APIRouter, Header, Query
+from fastapi import APIRouter, Header
 from fastapi.responses import FileResponse, RedirectResponse, Response, StreamingResponse
 from fsspec.implementations.local import LocalFileSystem
 
@@ -64,7 +64,7 @@ class _CloudFile:
 async def serve_video_by_sample_id(
     sample_id: str,
     range_header: str | None = Header(None, alias="range"),
-    playback: Literal["grid", "detail"] = Query(default="grid"),
+    playback: Literal["grid", "detail"] = "grid",
 ) -> Response:
     """Serve a video by sample ID with HTTP Range request support.
 
