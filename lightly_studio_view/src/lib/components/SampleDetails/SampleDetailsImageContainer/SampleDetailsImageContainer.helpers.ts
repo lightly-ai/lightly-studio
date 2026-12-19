@@ -1,11 +1,56 @@
 import { isEqual } from 'lodash-es';
 import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import type { AnnotationHighlight } from '$lib/components/SampleAnnotation/utils';
-import type { ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import {
+    getActiveTool,
+    type BrushMode,
+    type MaskShape,
+    type SampleDetailsToolbarContext,
+    type ToolbarStatus
+} from '$lib/contexts/SampleDetailsToolbar.svelte';
 import { isPolygonAnnotation } from '$lib/services/types';
 
 /** The tools that show a crosshair at the pointer while editing. */
 export const CROSSHAIR_TOOLS: ToolbarStatus[] = ['brush', 'bounding-box', 'polygon', 'slic'];
+
+interface GetMaskLayerParams {
+    toolbar: Pick<SampleDetailsToolbarContext, 'status' | 'panFrom' | 'polygon'>;
+    isSegmentation: boolean;
+    isEraser: boolean;
+}
+
+interface MaskLayer {
+    mode: BrushMode;
+    shape: MaskShape;
+}
+
+// The Polygon tool only adds to a mask.
+const POLYGON_MASK_LAYER: MaskLayer = { mode: 'brush', shape: 'polygon' };
+
+/** The mask layer to show, null for none. The Mask brush and the Polygon tool both edit masks. */
+export const getMaskLayer = ({
+    toolbar,
+    isSegmentation,
+    isEraser
+}: GetMaskLayerParams): MaskLayer | null => {
+    const shape = getMaskShape(toolbar);
+    const isPanning = toolbar.status === 'drag';
+    if (shape === 'polygon') {
+        // A Space pan clears the annotation type, so a polygon keeps its layer, and its draft.
+        return isPanning || isSegmentation ? POLYGON_MASK_LAYER : null;
+    }
+    if (shape !== 'freehand' || isPanning || !isSegmentation) return null;
+    return { mode: isEraser ? 'eraser' : 'brush', shape };
+};
+
+const getMaskShape = (
+    toolbar: Pick<SampleDetailsToolbarContext, 'status' | 'panFrom' | 'polygon'>
+): MaskShape | null => {
+    const activeTool = getActiveTool(toolbar);
+    if (activeTool === 'brush') return 'freehand';
+    if (activeTool === 'polygon' && toolbar.polygon.output === 'mask') return 'polygon';
+    return null;
+};
 
 interface IsPanEnabledParams {
     status: ToolbarStatus;

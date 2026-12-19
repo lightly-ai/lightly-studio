@@ -277,6 +277,7 @@ describe('SampleDetailsImageContainer', () => {
             const toolbarContext = $state<SampleDetailsToolbarContext>({
                 status: 'cursor',
                 brush: { mode: 'brush', size: 20 },
+                polygon: { output: 'polygon' },
                 slic: { level: 'medium', status: 'idle' }
             });
             const view = render(SampleDetailsImageContainer, {

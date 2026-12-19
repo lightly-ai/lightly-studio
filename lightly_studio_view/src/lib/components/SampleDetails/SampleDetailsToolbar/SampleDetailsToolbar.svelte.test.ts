@@ -4,7 +4,11 @@ import { writable } from 'svelte/store';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import SampleDetailsToolbar from './SampleDetailsToolbar.svelte';
 import { AnnotationType } from '$lib/api/lightly_studio_local';
-import type { BrushMode, ToolbarStatus } from '$lib/contexts/SampleDetailsToolbar.svelte';
+import type {
+    BrushMode,
+    PolygonOutput,
+    ToolbarStatus
+} from '$lib/contexts/SampleDetailsToolbar.svelte';
 
 const { initializeSlic } = vi.hoisted(() => ({ initializeSlic: vi.fn(async () => ({})) }));
 vi.mock('@lightly-ai/slic', () => ({ getSlicEngine: initializeSlic }));
@@ -14,6 +18,9 @@ const mockSampleDetailsToolbarContext = $state({
     status: 'cursor' as ToolbarStatus,
     brush: {
         mode: 'brush' as 'brush' | 'eraser'
+    },
+    polygon: {
+        output: 'polygon' as PolygonOutput
     },
     slic: {
         level: 'medium' as 'coarse' | 'medium' | 'fine',
@@ -67,6 +74,9 @@ vi.mock('$lib/contexts/SampleDetailsToolbar.svelte', async (importOriginal) => (
         setBrushMode(mode: BrushMode) {
             mockSampleDetailsToolbarContext.brush.mode = mode;
         },
+        setPolygonOutput(output: PolygonOutput) {
+            mockSampleDetailsToolbarContext.polygon.output = output;
+        },
         setStatus(status: ToolbarStatus) {
             mockSampleDetailsToolbarContext.status = status;
         }
@@ -101,6 +111,7 @@ describe('SampleDetailsToolbar', () => {
     beforeEach(() => {
         mockSampleDetailsToolbarContext.status = 'cursor';
         mockSampleDetailsToolbarContext.brush.mode = 'brush';
+        mockSampleDetailsToolbarContext.polygon.output = 'polygon';
         labelingModels.isAvailable = false;
 
         mockAnnotationLabelContext.annotationType = null;
@@ -227,7 +238,7 @@ describe('SampleDetailsToolbar', () => {
 
     it('the Polygon tool keeps a selected polygon', async () => {
         const { getByLabelText } = render(SampleDetailsToolbar, {
-            props: { collectionId: 'collection-1', isPolygonSelected: true }
+            props: { collectionId: 'collection-1', selectedAnnotationType: AnnotationType.POLYGON }
         });
         mockAnnotationLabelContext.annotationId = 'polygon-1';
 
@@ -235,6 +246,66 @@ describe('SampleDetailsToolbar', () => {
 
         expect(mockSampleDetailsToolbarContext.status).toBe('polygon');
         expect(mockAnnotationLabelContext.annotationId).toBe('polygon-1');
+    });
+
+    it('the Polygon tool saves masks to a selected mask', async () => {
+        const { getByLabelText } = render(SampleDetailsToolbar, {
+            props: {
+                collectionId: 'collection-1',
+                selectedAnnotationType: AnnotationType.SEGMENTATION_MASK
+            }
+        });
+        mockAnnotationLabelContext.annotationId = 'mask-1';
+
+        await fireEvent.click(getByLabelText('Polygon tool'));
+
+        expect(mockSampleDetailsToolbarContext.polygon.output).toBe('mask');
+        expect(mockAnnotationLabelContext.annotationType).toBe(AnnotationType.SEGMENTATION_MASK);
+        expect(mockAnnotationLabelContext.annotationId).toBe('mask-1');
+    });
+
+    it('a new output of the Polygon tool sets its annotation type and clears a selection of the other type', () => {
+        render(SampleDetailsToolbar, {
+            props: { collectionId: 'collection-1', selectedAnnotationType: AnnotationType.POLYGON }
+        });
+        mockSampleDetailsToolbarContext.status = 'polygon';
+        flushSync();
+        mockAnnotationLabelContext.annotationId = 'polygon-1';
+
+        mockSampleDetailsToolbarContext.polygon.output = 'mask';
+        flushSync();
+
+        expect(mockAnnotationLabelContext.annotationType).toBe(AnnotationType.SEGMENTATION_MASK);
+        expect(mockAnnotationLabelContext.annotationId).toBeNull();
+    });
+
+    it('a Space pan in the Polygon tool keeps a new polygon selected', () => {
+        mockSampleDetailsToolbarContext.status = 'polygon';
+        render(SampleDetailsToolbar);
+        // The new polygon is not in the annotations until the refetch.
+        mockAnnotationLabelContext.annotationId = 'new-polygon';
+
+        mockSampleDetailsToolbarContext.status = 'drag';
+        flushSync();
+        mockSampleDetailsToolbarContext.status = 'polygon';
+        flushSync();
+
+        expect(mockAnnotationLabelContext.annotationType).toBe(AnnotationType.POLYGON);
+        expect(mockAnnotationLabelContext.annotationId).toBe('new-polygon');
+    });
+
+    it('shows the Polygon tool on the details view of a mask only', () => {
+        mockAnnotationLabelContext.isOnAnnotationDetailsView = true;
+        const { queryByLabelText, unmount } = render(SampleDetailsToolbar, {
+            props: { collectionId: 'collection-1', showSegmentationTool: true }
+        });
+        expect(queryByLabelText('Polygon tool')).toBeInTheDocument();
+        unmount();
+
+        const view = render(SampleDetailsToolbar, {
+            props: { collectionId: 'collection-1', showSegmentationTool: false }
+        });
+        expect(view.queryByLabelText('Polygon tool')).not.toBeInTheDocument();
     });
 
     it('the Polygon tool clears a selected box', async () => {

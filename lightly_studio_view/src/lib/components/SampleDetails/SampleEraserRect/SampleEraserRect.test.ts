@@ -4,16 +4,22 @@ import type { AnnotationView } from '$lib/api/lightly_studio_local';
 import { usePixelCanvases } from '../mockPixelCanvas';
 import SampleEraserRect from './SampleEraserRect.svelte';
 
-const { mockAnnotationContext, finishEraseMock, decodeRLEToBinaryMaskMock, getImageCoordsMock } =
-    vi.hoisted(() => {
-        const context = { annotationId: null as string | null, isDrawing: false };
-        return {
-            mockAnnotationContext: context,
-            finishEraseMock: vi.fn<(mask: Uint8Array) => Promise<void>>(() => Promise.resolve()),
-            decodeRLEToBinaryMaskMock: vi.fn(),
-            getImageCoordsMock: vi.fn(() => ({ x: 10, y: 12 }))
-        };
-    });
+const {
+    mockAnnotationContext,
+    isAnnotationLockedMock,
+    finishEraseMock,
+    decodeRLEToBinaryMaskMock,
+    getImageCoordsMock
+} = vi.hoisted(() => {
+    const context = { annotationId: null as string | null, isDrawing: false };
+    return {
+        mockAnnotationContext: context,
+        isAnnotationLockedMock: vi.fn<(annotationId?: string | null) => boolean>(() => false),
+        finishEraseMock: vi.fn<(mask: Uint8Array) => Promise<void>>(() => Promise.resolve()),
+        decodeRLEToBinaryMaskMock: vi.fn(),
+        getImageCoordsMock: vi.fn(() => ({ x: 10, y: 12 }))
+    };
+});
 
 vi.mock('$app/state', () => ({ page: { params: { dataset_id: 'dataset-1' } } }));
 
@@ -28,7 +34,8 @@ vi.mock('$lib/contexts/SampleDetailsAnnotation.svelte', () => ({
         setIsDrawing: (value: boolean) => {
             mockAnnotationContext.isDrawing = value;
         },
-        setAnnotationId: vi.fn()
+        setAnnotationId: vi.fn(),
+        isAnnotationLocked: isAnnotationLockedMock
     })
 }));
 
@@ -106,6 +113,7 @@ describe('SampleEraserRect', () => {
         vi.clearAllMocks();
         mockAnnotationContext.annotationId = null;
         mockAnnotationContext.isDrawing = false;
+        isAnnotationLockedMock.mockReturnValue(false);
     });
 
     afterEach(() => vi.restoreAllMocks());
@@ -201,5 +209,17 @@ describe('SampleEraserRect', () => {
             savedMask[pixelIndex(PRESSED_POINT)],
             savedMask[pixelIndex(MOVED_POINT)]
         ]).toEqual([1, 0, 0]);
+    });
+
+    it('does not erase a mask that gets locked during the stroke', async () => {
+        usePixelCanvases();
+        const { eraserRect } = renderWithMask();
+
+        await fireEvent.pointerDown(eraserRect, { pointerId: 1 });
+        isAnnotationLockedMock.mockReturnValue(true);
+        await fireEvent.pointerUp(eraserRect, { pointerId: 1 });
+
+        expect(finishEraseMock).not.toHaveBeenCalled();
+        expect(isAnnotationLockedMock).toHaveBeenCalledWith('annotation-1');
     });
 });
