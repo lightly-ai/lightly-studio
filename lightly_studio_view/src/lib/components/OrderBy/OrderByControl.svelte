@@ -63,7 +63,7 @@
         testId="sort-by-trigger"
     />
 
-    <Tooltip content={directionTooltip} position="top">
+    <Tooltip content={directionTooltip} position="top" noTriggerRole>
         <Button
             variant="ghost"
             icon={direction === SortDirection.DESC ? ArrowDown : ArrowUp}

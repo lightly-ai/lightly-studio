@@ -729,7 +729,12 @@
                                     {isVideoFrames}
                                     isMcapSequences={isPointClouds}
                                 />
-                                <Tooltip content="Hide filters" position="bottom" class="w-max">
+                                <Tooltip
+                                    content="Hide filters"
+                                    position="bottom"
+                                    class="w-max"
+                                    noTriggerRole
+                                >
                                     <Button
                                         variant="ghost"
                                         icon={PanelLeftClose}

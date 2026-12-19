@@ -4,6 +4,7 @@
     import { FilterActionButton } from '$lib/components/FilterActionButton';
     import FilterListRow from '../FilterListRow/FilterListRow.svelte';
     import { highlightRange, type FilterListItem } from '../filterList.helpers';
+    import { rovingFocus } from '../rovingFocus';
 
     interface Props {
         /** The rows of the current page. */
@@ -34,32 +35,38 @@
         customRow,
         customRowId
     }: Props = $props();
+
+    const keysHintId = $props.id();
 </script>
 
-{#if pinnedItem}
-    <FilterListRow
-        item={pinnedItem}
-        onToggle={pinnedItem.onToggle}
-        testId="{testId}-pinned"
-        highlight={highlightRange(pinnedItem.label, search)}
-        muted
-        trailingSpacer={trailing}
-    />
-{/if}
-{#each items as item (item.id)}
-    {#if customRow && item.id === customRowId}
-        {@render customRow(item)}
-    {:else}
+<div class="space-y-2" role="group" aria-describedby={keysHintId} use:rovingFocus>
+    {#if pinnedItem}
         <FilterListRow
-            {item}
-            onToggle={() => onToggle(item.id)}
-            {testId}
-            highlight={highlightRange(item.label, search)}
-            {leading}
-            {trailing}
+            item={pinnedItem}
+            onToggle={pinnedItem.onToggle}
+            testId="{testId}-pinned"
+            highlight={highlightRange(pinnedItem.label, search)}
+            muted
+            trailingSpacer={trailing}
         />
     {/if}
-{/each}
+    {#each items as item (item.id)}
+        {#if customRow && item.id === customRowId}
+            {@render customRow(item)}
+        {:else}
+            <FilterListRow
+                {item}
+                onToggle={() => onToggle(item.id)}
+                {testId}
+                highlight={highlightRange(item.label, search)}
+                {leading}
+                {trailing}
+            />
+        {/if}
+    {/each}
+    <!-- The rows are one Tab stop, so screen readers need to hear how to reach the other rows. -->
+    <span id={keysHintId} class="sr-only">Use the arrow keys to move between the rows.</span>
+</div>
 {#if nextPageCount > 0}
     <FilterActionButton label="Show {nextPageCount} more" icon={ChevronDown} onclick={onShowMore} />
 {/if}
