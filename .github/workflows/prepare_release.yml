@@ -42,6 +42,10 @@ jobs:
   prepare-release:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # A pull request opened with the default token waits for someone to approve
+      # its CI runs. One opened by a GitHub App starts them on its own.
+      RELEASE_APP_ID: ${{ secrets.RELEASE_APP_ID }}
     steps:
       - name: Checkout main
         uses: actions/checkout@v7
@@ -148,9 +152,23 @@ jobs:
           git commit -m "Bump ${{ inputs.package }} version to ${{ steps.resolved.outputs.version }}"
           git push origin "${{ steps.resolved.outputs.branch }}"
 
+      - name: Mint App Token
+        id: app-token
+        if: env.RELEASE_APP_ID != ''
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-pull-requests: write
+
+      - name: Warn that CI needs a manual start
+        if: env.RELEASE_APP_ID == ''
+        run: |
+          echo "::warning::RELEASE_APP_ID is not set, so the release PR is opened with the default token and its CI waits for 'Approve and run workflows'."
+
       - name: Open release PR
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
         run: |
           gh pr create \
             --title "Bump ${{ inputs.package }} version to ${{ steps.resolved.outputs.version }}" \
