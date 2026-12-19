@@ -5,7 +5,7 @@ How a merged pull request becomes a published release.
 The repository is a [uv workspace](../CONTRIBUTING.md#the-uv-workspace) with two packages,
 `lightly-studio` and `lightly-studio-serve`, and each releases on its own: releasing one does not
 release the other. Both go through the same three actions, and `lightly-studio` then releases its
-docs.
+docs as part of the last action.
 
 | Package | Tag |
 | --- | --- |
@@ -65,18 +65,8 @@ it to PyPI and un-drafts the GitHub release, in that order.
   not a hang.
 - `target: testpypi` rehearses the same path unattended and leaves the GitHub release a draft, so
   the same tag can then be dispatched again with `target: pypi`.
-
-### 5. Run Release Documentation (`lightly-studio` only)
-
-Dispatch [Release Documentation](https://github.com/lightly-ai/lightly-studio/actions/workflows/release_docs.yml) from `main` with the same tag. It builds
-the docs at the tag and deploys them to https://docs.lightly.ai/studio, then posts the result to
-`#releases`.
-
-- Dispatch it from `main` - a run from any other branch only builds the docs and deploys nothing.
-- The tag must match the version in `lightly_studio/pyproject.toml`.
-
-To fix the docs between releases, dispatch it with a branch or a commit SHA as `tag` and set
-`allow_version_mismatch`. The next release overwrites that fix unless it is merged to `main`.
+- For `lightly-studio`, it then releases the docs at the tag to https://docs.lightly.ai/studio and
+  posts the result to `#releases`. Release candidates such as `v1.0.0rc1` get no docs release.
 
 Done. Check that the release is on PyPI:
 [lightly-studio](https://pypi.org/project/lightly-studio/),
@@ -88,3 +78,13 @@ check that https://docs.lightly.ai/studio shows the new version.
 > wheel is built - so a published LightlyStudio wheel resolves it from PyPI like any other
 > dependency. Bumping that floor to a version that is not on PyPI yet produces a LightlyStudio
 > release that nobody can install.
+
+## Fix the docs between releases
+
+Dispatch [Release Documentation](https://github.com/lightly-ai/lightly-studio/actions/workflows/release_docs.yml) from `main`. It is also how to retry a
+failed docs release: pass the release tag.
+
+- Dispatch it from `main` - a run from any other branch only builds the docs and deploys nothing.
+- A `vX.Y.Z` tag must match the version in `lightly_studio/pyproject.toml`.
+- For a branch or a commit SHA as `tag`, set `allow_version_mismatch`. The next release overwrites
+  that fix unless it is merged to `main`.

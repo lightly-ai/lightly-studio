@@ -257,6 +257,20 @@ jobs:
             --notes-file "${RUNNER_TEMP}/release-notes.md"
           echo "::notice::Published ${TAG}."
 
+  # lightly-studio only, since lightly-studio-serve has no docs site. Release
+  # candidates are skipped so the site keeps showing the latest stable release.
+  docs:
+    needs: publish
+    if: >-
+      inputs.target == 'pypi' && startsWith(inputs.tag, 'v')
+      && !contains(inputs.tag, 'rc')
+    uses: ./.github/workflows/release_docs.yml
+    with:
+      tag: ${{ inputs.tag }}
+    permissions:
+      contents: read
+    secrets: inherit
+
   # After `publish`, so nothing is announced that is not on PyPI and public.
   announce:
     needs: publish

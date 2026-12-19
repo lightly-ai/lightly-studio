@@ -1,8 +1,15 @@
 name: Release Documentation
 
 # Builds the docs at a tag and uploads them to docs-proxy, the VM behind
-# https://docs.lightly.ai/studio.
+# https://docs.lightly.ai/studio. Finish Release calls it after publishing a
+# lightly-studio release; dispatch it by hand to fix the docs between releases.
 on:
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Tag to checkout, e.g. v0.0.0'
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       tag:
@@ -96,9 +103,10 @@ jobs:
     timeout-minutes: 15
     environment: docs
     permissions: {}
-    # One deploy at a time, never cancelled mid-copy.
+    # One deploy at a time, never cancelled mid-copy. Not keyed on
+    # github.workflow, which is the caller's name when Finish Release calls this.
     concurrency:
-      group: ${{ github.workflow }}-deploy
+      group: release-documentation-deploy
       cancel-in-progress: false
     steps:
       # Pinned by digest: this job gets the GCP key.
