@@ -126,7 +126,7 @@ def v1_add_sequence_samples(
 def v1_read_mcap_sequences(
     session: SessionDep, dataset_id: UUID
 ) -> list[McapSequenceRecordingView]:
-    """Get the MCAP sequences of a dataset with their recordings. The order is not defined.
+    """Get the MCAP sequences of a dataset with their recordings, ordered by creation time.
 
     An unknown dataset gives status 404.
     """

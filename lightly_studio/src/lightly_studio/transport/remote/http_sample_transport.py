@@ -158,7 +158,7 @@ class HttpSampleTransport:
         return SampleLookupResponse.model_validate(body).sample_ids
 
     def get_mcap_sequences(self, dataset_id: UUID) -> list[McapSequenceRecordingView]:
-        """Get the MCAP sequences of a dataset with their recordings. The order is not defined.
+        """Get the MCAP sequences of a dataset with their recordings, ordered by creation time.
 
         Raises:
             NotFoundError: If the dataset does not exist.

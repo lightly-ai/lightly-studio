@@ -106,7 +106,7 @@ class SampleTransport(Protocol):
         """
 
     def get_mcap_sequences(self, dataset_id: UUID) -> list[McapSequenceRecordingView]:
-        """Get the MCAP sequences of a dataset with their recordings. The order is not defined.
+        """Get the MCAP sequences of a dataset with their recordings, ordered by creation time.
 
         An unknown dataset gives an empty list locally, and a `NotFoundError` over HTTP.
         """
