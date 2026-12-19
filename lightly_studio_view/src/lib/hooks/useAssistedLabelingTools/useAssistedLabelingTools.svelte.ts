@@ -34,6 +34,8 @@ class AssistedLabelingToolState {
     instancesClass = $state<string | null>(null);
     instancesPrompt = $state('');
     isDrawingInstancesBox = $state(false);
+    // The prompt takes focus when Find objects opens, not when its pop-up returns after a pan.
+    hasFocusedInstancesPrompt = $state(false);
     // Null selects the first model of the server.
     modelId = $state<string | null>(null);
     modelThreshold = $state(DEFAULT_MODEL_THRESHOLD);
@@ -139,7 +141,10 @@ export const useAssistedLabelingTools = (getParams: () => UseAssistedLabelingToo
         const tool = activeTool;
         untrack(() => {
             if (tool !== 'smart-select') smartSelect.clear();
-            if (tool !== 'find-instances') clearInstances();
+            if (tool !== 'find-instances') {
+                clearInstances();
+                state.hasFocusedInstancesPrompt = false;
+            }
             if (tool !== 'label-with-model') labelWithModel.clear();
         });
     });

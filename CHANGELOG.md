@@ -49,6 +49,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - In **Find objects**, add example boxes around objects that the description misses, and remove each box on its own.
 
+- When **Find objects** opens, you can type the description at once. You do not have to click the text field first.
+
 - Python SDK: `VideoDataset.add_videos_from_path` and `CreateVideo` use hardware decoding when available. Pass `use_hardware_decoder=False` to either to use the CPU.
 
 ### Deprecated
