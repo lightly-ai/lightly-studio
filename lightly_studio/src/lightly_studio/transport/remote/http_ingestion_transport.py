@@ -33,6 +33,7 @@ from lightly_studio.models.mcap_group_component_definition import (
     McapDataType,
     McapDefinitionUpdateRequest,
 )
+from lightly_studio.models.recording import ReferenceFramesSetRequest
 from lightly_studio.models.sensor_calibration import (
     SensorCalibrationAddRequest,
     SensorCalibrationAddResponse,
@@ -338,6 +339,19 @@ class HttpIngestionTransport:
         http_requests.post(
             client=self._client,
             path=f"/collections/{collection_id}:updateMcapDefinition",
+            body=request.model_dump(mode="json"),
+        )
+
+    def set_reference_frame_ids(self, recording_id: UUID, frame_ids: Sequence[str]) -> None:
+        """Set the frames the scene of an MCAP recording can be shown in, in menu order.
+
+        Raises:
+            httpx.HTTPStatusError: If the recording does not exist.
+        """
+        request = ReferenceFramesSetRequest(reference_frame_ids=list(frame_ids))
+        http_requests.post(
+            client=self._client,
+            path=f"/recordings/{recording_id}:setReferenceFrames",
             body=request.model_dump(mode="json"),
         )
 

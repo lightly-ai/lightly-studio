@@ -120,6 +120,7 @@ class TestRecording:
             (0.0, 0.0, 0.6, 0.8)
         )
 
+    @pytest.mark.usefixtures("both_transports")
     def test_set_reference_frame_ids(self, persistent_session: Session) -> None:
         recording = _create_recording(session=persistent_session, uri="/data/perception.mcap")
 

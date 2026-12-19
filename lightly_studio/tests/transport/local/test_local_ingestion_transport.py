@@ -289,6 +289,23 @@ class TestLocalIngestionTransport:
         assert definition is not None
         assert (definition.channel_id, definition.frame_id) == (7, "cam_front")
 
+    def test_set_reference_frame_ids(self) -> None:
+        session = db_manager.persistent_session()
+        collection = create_collection(session=session, sample_type=SampleType.SEQUENCE)
+        recording_id = recording_resolver.create(
+            session=session,
+            dataset_id=collection.dataset_id,
+            uri="/data/a.mcap",
+            format_=RecordingFormat.MCAP,
+        )
+        transport: IngestionTransport = LocalIngestionTransport()
+
+        transport.set_reference_frame_ids(recording_id=recording_id, frame_ids=["map", "lidar"])
+
+        recording = recording_resolver.get_by_id(session=session, recording_id=recording_id)
+        assert recording is not None
+        assert recording.reference_frame_ids == ["map", "lidar"]
+
     def test_add_mcaps_from_path(self, tmp_path: Path) -> None:
         mcap_helpers.write_mcap(tmp_path / "a.mcap")
         mcap_helpers.write_mcap(tmp_path / "a_labeled.mcap")
