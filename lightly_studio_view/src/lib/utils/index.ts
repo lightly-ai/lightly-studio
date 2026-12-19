@@ -29,7 +29,7 @@ export {
     getGridThumbnailRequestSize,
     type GridThumbnailQuality
 } from './getGridThumbnailURL/getGridThumbnailURL';
-export { getVideoURLById } from './getVideoURLById/getVideoURLById';
+export { getDetailVideoURLById, getVideoURLById } from './getVideoURLById/getVideoURLById';
 export { getMcapSequenceFrameURL } from './getMcapSequenceFrameURL/getMcapSequenceFrameURL';
 export {
     toVideoEvents,
