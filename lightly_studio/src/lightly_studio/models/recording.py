@@ -7,7 +7,7 @@ where the bytes are (``uri``) and what format they are.
 from enum import Enum
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import JSON, Column
 from sqlmodel import Field, SQLModel
 
@@ -45,6 +45,26 @@ class RecordingTable(RecordingBase, table=True):
         default_factory=list,
         sa_column=Column(JSON, nullable=False),
     )
+
+
+class RecordingView(BaseModel):
+    """API view of a recording.
+
+    Attributes:
+        recording_id: The ID of the recording.
+        dataset_id: The ID of the dataset the recording belongs to.
+        format: The format of the recording file.
+        uri: The full path or URI of the recording file.
+        reference_frame_ids: The frames the scene can be shown in, in menu order.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    recording_id: UUID
+    dataset_id: UUID
+    format: RecordingFormat
+    uri: str
+    reference_frame_ids: list[str]
 
 
 class RecordingDetails(BaseModel):
