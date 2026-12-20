@@ -26,10 +26,13 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Restore the not-null seconds columns."""
-    missing_seconds = sa.text(
-        "SELECT 1 FROM temporal_span WHERE start_time_s IS NULL OR end_time_s IS NULL LIMIT 1"
+    nanosecond_span = sa.text(
+        "SELECT 1 FROM temporal_span"
+        " WHERE start_time_ns IS NOT NULL OR end_time_ns IS NOT NULL"
+        " OR start_time_s IS NULL OR end_time_s IS NULL"
+        " LIMIT 1"
     )
-    if op.get_bind().scalar(missing_seconds):
+    if op.get_bind().scalar(nanosecond_span):
         raise RuntimeError("Cannot downgrade while nanosecond temporal spans exist.")
     op.alter_column("temporal_span", "end_time_s", existing_type=sa.Float(), nullable=False)
     op.alter_column("temporal_span", "start_time_s", existing_type=sa.Float(), nullable=False)

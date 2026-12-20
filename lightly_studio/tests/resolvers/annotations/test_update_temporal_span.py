@@ -111,4 +111,6 @@ def test_update_temporal_span__rejects_ns_span(db_session: Session) -> None:
     assert annotation is not None
     assert annotation.temporal_span_details is not None
     assert annotation.temporal_span_details.start_time_s is None
+    assert annotation.temporal_span_details.end_time_s is None
     assert annotation.temporal_span_details.start_time_ns == 1_000
+    assert annotation.temporal_span_details.end_time_ns == 2_000

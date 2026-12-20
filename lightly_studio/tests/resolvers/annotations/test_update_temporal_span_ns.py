@@ -53,16 +53,33 @@ def test_update_temporal_span_ns(db_session: Session) -> None:
     assert annotation.temporal_span_details.end_time_s is None
 
 
-def test_update_temporal_span_ns__rejects_inverted_span(db_session: Session) -> None:
+@pytest.mark.parametrize(
+    ("start_time_ns", "end_time_ns", "error_match"),
+    [
+        (5_000, 5_000, "start_time_ns must be less than end_time_ns"),
+        (5_000, 4_000, "start_time_ns must be less than end_time_ns"),
+        (-1, 4_000, "start_time_ns must be non-negative"),
+        (5_000, 2**63, "end_time_ns must be at most 9223372036854775807"),
+    ],
+)
+def test_update_temporal_span_ns__invalid_span(
+    db_session: Session, start_time_ns: int, end_time_ns: int, error_match: str
+) -> None:
     annotation_id = _create_ns_classification(db_session)
 
-    with pytest.raises(ValueError, match=r"start_time_ns must be less than end_time_ns."):
+    with pytest.raises(ValueError, match=error_match):
         annotation_resolver.update_temporal_span_ns(
             session=db_session,
             annotation_id=annotation_id,
-            start_time_ns=5_000,
-            end_time_ns=5_000,
+            start_time_ns=start_time_ns,
+            end_time_ns=end_time_ns,
         )
+
+    annotation = annotation_resolver.get_by_id(session=db_session, annotation_id=annotation_id)
+    assert annotation is not None
+    assert annotation.temporal_span_details is not None
+    assert annotation.temporal_span_details.start_time_ns == START_TIME_NS
+    assert annotation.temporal_span_details.end_time_ns == END_TIME_NS
 
 
 def test_update_temporal_span_ns__annotation_not_found(db_session: Session) -> None:

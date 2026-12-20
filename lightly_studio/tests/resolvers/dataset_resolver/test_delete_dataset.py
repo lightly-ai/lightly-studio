@@ -468,6 +468,7 @@ def test_delete_dataset__with_mcap_temporal_annotation(db_session: Session) -> N
             )
         ],
     )
+    assert db_session.get(TemporalSpanTable, annotation_ids[0]) is not None
 
     # Act
     dataset_resolver.delete_dataset(

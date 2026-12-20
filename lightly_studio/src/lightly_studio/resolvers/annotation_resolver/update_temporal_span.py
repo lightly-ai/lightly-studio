@@ -28,8 +28,9 @@ def update_temporal_span(
         The updated annotation with the new temporal span.
 
     Raises:
-        ValueError: If the annotation is not found, has no temporal span, or the
-            span is invalid.
+        ValueError: If the annotation is not found, has no temporal span in seconds, or the
+            span is invalid. An MCAP sequence span uses nanoseconds: update it with
+            `update_temporal_span_ns`.
     """
     if start_time_s < 0:
         raise ValueError("start_time_s must be non-negative.")
