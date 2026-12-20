@@ -5,6 +5,7 @@
         TickTagView,
         TickView
     } from '$lib/api/lightly_studio_local/types.gen';
+    import type { SequenceWorkspaceProps } from '$lib/extensions';
     import TimelineContent from './TimelineContent/TimelineContent.svelte';
     import TimelineTransportControls from './TimelineTransport/TimelineTransportControls.svelte';
     import TimelineBufferStatus from './TimelineBufferStatus/TimelineBufferStatus.svelte';
@@ -73,6 +74,8 @@
         /** Hides the frame tag tracks panel. */
         onHideFrameTags?: () => void;
         frameTags?: TickTagView[];
+        /** Props for the timeline panel slot; the slot shows nothing without them. */
+        sequenceWorkspace?: SequenceWorkspaceProps;
     }
 
     let {
@@ -106,7 +109,8 @@
         onHideObjectTracks,
         showFrameTags,
         onHideFrameTags,
-        frameTags
+        frameTags,
+        sequenceWorkspace
     }: Props = $props();
 
     const viewport = useTimelineViewport(
@@ -159,5 +163,6 @@
         {showFrameTags}
         {onHideFrameTags}
         {frameTags}
+        {sequenceWorkspace}
     />
 </div>

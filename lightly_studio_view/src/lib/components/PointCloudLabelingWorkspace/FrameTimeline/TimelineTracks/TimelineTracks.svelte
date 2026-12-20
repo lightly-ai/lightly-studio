@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { TickView } from '$lib/api/lightly_studio_local/types.gen';
-    import { TimelineLane, getTimelineViewport } from '../TimelineViewport';
+    import { TimelineLane, TimelineTickGrid, getTimelineViewport } from '../TimelineViewport';
 
     interface BufferRange {
         /** Inclusive zero-based index of the first buffered tick. */
@@ -91,8 +91,6 @@
     const MAX_VISIBLE_MARKS = 200;
     /** Upper bound of labels across the visible window. */
     const MAX_VISIBLE_LABELS = 12;
-    const TICK_GRID_GRADIENT =
-        'linear-gradient(to right, transparent calc(100% - 1px), hsl(var(--border)) 0)';
 
     /** Smallest step of the form 1, 2 or 5 times a power of ten that is at least `minimum`. */
     const niceStep = (minimum: number): number => {
@@ -142,14 +140,7 @@
 >
     <div class="overflow-hidden px-1">
         <TimelineLane class="relative h-7 shrink-0">
-            {#if ticks.length > 0 && ticks.length / viewport.zoom <= 100}
-                <span
-                    class="pointer-events-none absolute inset-0"
-                    style:background-image={TICK_GRID_GRADIENT}
-                    style:background-size={`${100 / ticks.length}% 100%`}
-                    aria-hidden="true"
-                ></span>
-            {/if}
+            <TimelineTickGrid tickCount={ticks.length} />
             {#each visibleMarks.filter((mark) => mark.isLabeled) as mark (mark.tick.seq_number)}
                 <span
                     class="absolute top-1 -translate-x-1/2 text-[10px] leading-none text-muted-foreground"

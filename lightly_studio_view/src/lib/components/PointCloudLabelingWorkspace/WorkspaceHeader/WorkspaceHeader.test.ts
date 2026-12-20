@@ -9,6 +9,7 @@ import FakeSlotWrapper, {
     resetFakeSlotWrapper,
     setFakeSlotWrapper
 } from '$lib/extensions/ExtensionSlot/FakeSlotWrapper.test.svelte';
+import FakeToggleSlotItem from '$lib/extensions/ExtensionSlot/FakeToggleSlotItem.test.svelte';
 import WorkspaceHeader from './WorkspaceHeader.svelte';
 
 vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
@@ -82,5 +83,40 @@ describe('WorkspaceHeader breadcrumb slot', () => {
 
         expect(screen.getByTestId('fake-slot-wrapper')).toHaveTextContent('seq');
         expect(screen.queryByTestId('workspace-breadcrumb')).not.toBeInTheDocument();
+    });
+});
+
+describe('WorkspaceHeader toggle slot', () => {
+    beforeEach(() => {
+        delete registry['sequence.header.toggle'];
+    });
+
+    it('renders the toggle slot after the layout toggles', () => {
+        registry['sequence.header.toggle'] = [FakeToggleSlotItem];
+        render(WorkspaceHeader, {
+            sequenceId: 'seq',
+            isFullscreen: false,
+            onToggleFullscreen: vi.fn(),
+            layoutToggles: [toggles[0]]
+        });
+
+        const item = screen.getByTestId('fake-toggle-slot-item');
+        const layoutToggle = screen.getByRole('button', { name: 'Orthographic views' });
+        const fullscreen = screen.getByRole('button', { name: 'Enter fullscreen' });
+        expect(item).toHaveTextContent('seq');
+        expect(layoutToggle.compareDocumentPosition(item)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(item.compareDocumentPosition(fullscreen)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
+    it('renders the toggle slot without OSS layout toggles', () => {
+        registry['sequence.header.toggle'] = [FakeToggleSlotItem];
+        render(WorkspaceHeader, {
+            sequenceId: 'seq',
+            isFullscreen: false,
+            onToggleFullscreen: vi.fn(),
+            layoutToggles: []
+        });
+
+        expect(screen.getByTestId('fake-toggle-slot-item')).toBeInTheDocument();
     });
 });

@@ -1,7 +1,16 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import TrackTimelineRows from './TrackTimelineRows.svelte';
 import type { SequenceTrackView } from '$lib/api/lightly_studio_local/types.gen';
+import type { SequenceWorkspaceProps, SlotRegistry } from '$lib/extensions';
+import { registry } from '$lib/extensions/registry';
+import FakeSequenceSlotItem from '$lib/extensions/ExtensionSlot/FakeSequenceSlotItem.test.svelte';
+
+vi.mock('$lib/extensions/registry', () => ({ registry: {} as SlotRegistry }));
+
+afterEach(() => {
+    delete registry['sequence.timeline.panel'];
+});
 
 const track = {
     object_track_id: 'track-1',
@@ -419,6 +428,89 @@ describe('TrackTimelineRows', () => {
 
                 expect(screen.queryByTestId('tag-visibility-select')).toBeNull();
             });
+        });
+    });
+
+    describe('timeline panel slot', () => {
+        const sequenceWorkspace: SequenceWorkspaceProps = {
+            datasetId: 'dataset-1',
+            sequenceId: 'sequence-1',
+            ticks: defaultProps.ticks,
+            currentTick: 2,
+            isEditing: false,
+            onSelectTick: defaultProps.onSelectTick
+        };
+        const hiddenPanels = { showObjectTracks: false, showFrameTags: false };
+
+        it('renders the timeline panel slot first in the rows', async () => {
+            registry['sequence.timeline.panel'] = [FakeSequenceSlotItem];
+            const { rerender } = render(TrackTimelineRows, {
+                props: { ...defaultProps, ...hiddenPanels, sequenceWorkspace }
+            });
+
+            expect(screen.getByTestId('fake-sequence-slot-item').textContent).toContain(
+                'sequence-1'
+            );
+            expect(screen.getByTestId('track-rows-resizer')).toBeTruthy();
+
+            await rerender({
+                ...defaultProps,
+                showObjectTracks: false,
+                showFrameTags: true,
+                sequenceWorkspace
+            });
+            const item = screen.getByTestId('fake-sequence-slot-item');
+            const frameTags = screen.getByTestId('frame-tag-rows');
+            expect(
+                item.compareDocumentPosition(frameTags) & Node.DOCUMENT_POSITION_FOLLOWING
+            ).toBeTruthy();
+        });
+
+        it('passes onSelectTick to the slot component', async () => {
+            registry['sequence.timeline.panel'] = [FakeSequenceSlotItem];
+            const onSelectTick = vi.fn();
+            render(TrackTimelineRows, {
+                props: {
+                    ...defaultProps,
+                    ...hiddenPanels,
+                    onSelectTick,
+                    sequenceWorkspace: { ...sequenceWorkspace, onSelectTick }
+                }
+            });
+
+            await fireEvent.click(screen.getByTestId('fake-sequence-slot-item'));
+
+            expect(onSelectTick).toHaveBeenCalledWith(defaultProps.ticks.length);
+        });
+
+        it('removes the resizer when the registered panel stops rendering', async () => {
+            registry['sequence.timeline.panel'] = [FakeSequenceSlotItem];
+            const props = { ...defaultProps, ...hiddenPanels, sequenceWorkspace };
+            const { rerender } = render(TrackTimelineRows, { props });
+            expect(screen.getByTestId('track-rows-resizer')).toBeTruthy();
+
+            await rerender({
+                ...props,
+                sequenceWorkspace: { ...sequenceWorkspace, sequenceId: 'hidden' }
+            });
+            expect(screen.queryByTestId('track-rows-resizer')).toBeNull();
+        });
+
+        it('shows no rows without a registered component', () => {
+            const { container } = render(TrackTimelineRows, {
+                props: { ...defaultProps, ...hiddenPanels, sequenceWorkspace }
+            });
+
+            expect(screen.queryByTestId('track-rows-resizer')).toBeNull();
+            expect(container.textContent?.trim()).toBe('');
+        });
+
+        it('renders no slot without sequenceWorkspace', () => {
+            registry['sequence.timeline.panel'] = [FakeSequenceSlotItem];
+            render(TrackTimelineRows, { props: { ...defaultProps, ...hiddenPanels } });
+
+            expect(screen.queryByTestId('fake-sequence-slot-item')).toBeNull();
+            expect(screen.queryByTestId('track-rows-resizer')).toBeNull();
         });
     });
 });
