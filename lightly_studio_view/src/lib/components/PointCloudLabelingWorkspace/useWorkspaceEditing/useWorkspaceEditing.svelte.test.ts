@@ -72,7 +72,8 @@ const refetchAnnotationSources = vi.fn();
 type SceneData = ReturnType<typeof useWorkspaceSceneData>;
 type Cuboid = SceneData['cuboids'][number];
 
-const cuboid = (id: string, trackId: string | null) => ({ id, trackId }) as Cuboid;
+const cuboid = (id: string, trackId: string | null) =>
+    ({ id, trackId, center: [0, 0, 0], rotation: [0, 0, 0, 1], size: [1, 1, 1] }) as Cuboid;
 
 /** Points on the surface of a 4 x 2 x 1.5 box. */
 function createBoxSurfaceBatch(): PointBatch {

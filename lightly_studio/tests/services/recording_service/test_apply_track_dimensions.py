@@ -137,3 +137,24 @@ def test_apply_track_dimensions__no_change_keeps_evaluations(
     assert view is not None
     assert view.changed_count == 0
     spy.assert_not_called()
+
+
+def test_apply_track_dimensions__failed_stale_marking_keeps_sizes(
+    db_session: Session, mocker: MockerFixture
+) -> None:
+    setup = track_helpers.create_track(session=db_session)
+    mocker.patch.object(
+        evaluation_run_resolver,
+        "mark_stale_by_collection_id",
+        side_effect=RuntimeError("Database error"),
+    )
+
+    with pytest.raises(RuntimeError, match="Database error"):
+        track_helpers.apply(session=db_session, setup=setup)
+
+    cuboids = track_helpers.cuboids_by_seq_number(session=db_session, setup=setup)
+    sizes = {
+        seq_number: (details.sx, details.sy, details.sz)
+        for seq_number, (_, details) in cuboids.items()
+    }
+    assert sizes == {0: OLD_SIZE, 1: OLD_SIZE, 2: OLD_SIZE, 4: SOURCE_SIZE}

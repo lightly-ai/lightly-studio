@@ -36,6 +36,10 @@ vi.mock('$lib/components/PointCloudLabelingWorkspace/useExtendSequenceTrack', ()
     useExtendSequenceTrack: () => ({ handleExtendTrack: vi.fn() })
 }));
 
+vi.mock('$lib/components/PointCloudLabelingWorkspace/useApplyTrackDimensions', () => ({
+    useApplyTrackDimensions: () => ({ handleApplyDimensions: vi.fn(), isApplying: () => false })
+}));
+
 vi.mock('$lib/components/PointCloudLabelingWorkspace/useDeleteSequenceTrack', () => ({
     useDeleteSequenceTrack: () => ({ handleDeleteTrack: vi.fn() })
 }));
