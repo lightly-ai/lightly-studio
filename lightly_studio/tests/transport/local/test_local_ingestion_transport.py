@@ -24,6 +24,7 @@ from lightly_studio.resolvers import (
     image_resolver,
     mcap_group_component_definition_resolver,
     recording_resolver,
+    sequence_resolver,
     static_transform_resolver,
     tag_resolver,
     video_resolver,
@@ -38,6 +39,21 @@ from tests.resolvers.video.helpers import create_video_file
 
 @pytest.mark.usefixtures("patch_collection")
 class TestLocalIngestionTransport:
+    def test_init__session(self, mocker: MockerFixture) -> None:
+        session = mocker.Mock()
+        persistent_session = mocker.spy(db_manager, "persistent_session")
+        add_samples = mocker.patch.object(sequence_resolver, "add_samples")
+        sequence_sample_id = uuid4()
+
+        LocalIngestionTransport(session=session).add_sequence_samples(
+            sequence_sample_id=sequence_sample_id, links=[]
+        )
+
+        add_samples.assert_called_once_with(
+            session=session, sequence_sample_id=sequence_sample_id, links=[]
+        )
+        persistent_session.assert_not_called()
+
     def test_add_images_from_path(self, tmp_path: Path) -> None:
         for name in ["cat/a.png", "cat/b.jpg", "dog/c.png"]:
             (tmp_path / name).parent.mkdir(exist_ok=True)
@@ -147,6 +163,20 @@ class TestLocalIngestionTransport:
         assert len(video.frames) == 2
         assert len(path_to_id) == 1
 
+    def test_embed_images__duplicate_sample_ids(self, mocker: MockerFixture) -> None:
+        embed_image_samples = mocker.patch.object(embed_samples, "embed_image_samples")
+        collection_id = create_collection(session=db_manager.persistent_session()).collection_id
+        sample_id = uuid4()
+        transport: IngestionTransport = LocalIngestionTransport()
+
+        transport.embed_images(collection_id=collection_id, sample_ids=[sample_id, sample_id])
+
+        embed_image_samples.assert_called_once_with(
+            session=db_manager.persistent_session(),
+            collection_id=collection_id,
+            sample_ids=[sample_id],
+        )
+
     def test_embed_videos(self, mocker: MockerFixture) -> None:
         embed_video_samples = mocker.patch.object(embed_samples, "embed_video_samples")
         collection_id = uuid4()
@@ -161,6 +191,20 @@ class TestLocalIngestionTransport:
             sample_ids=sample_ids,
         )
 
+    def test_embed_videos__duplicate_sample_ids(self, mocker: MockerFixture) -> None:
+        embed_video_samples = mocker.patch.object(embed_samples, "embed_video_samples")
+        collection_id = uuid4()
+        sample_id = uuid4()
+        transport: IngestionTransport = LocalIngestionTransport()
+
+        transport.embed_videos(collection_id=collection_id, sample_ids=[sample_id, sample_id])
+
+        embed_video_samples.assert_called_once_with(
+            session=db_manager.persistent_session(),
+            collection_id=collection_id,
+            sample_ids=[sample_id],
+        )
+
     def test_embed_videos__empty_sample_ids(self, mocker: MockerFixture) -> None:
         embed_video_samples = mocker.patch.object(embed_samples, "embed_video_samples")
         transport: IngestionTransport = LocalIngestionTransport()
@@ -168,6 +212,18 @@ class TestLocalIngestionTransport:
         transport.embed_videos(collection_id=uuid4(), sample_ids=[])
 
         embed_video_samples.assert_not_called()
+
+    def test_embed_annotations(self, mocker: MockerFixture) -> None:
+        embed_annotation_collection = mocker.patch.object(
+            embed_samples, "embed_annotation_collection"
+        )
+        collection_id = uuid4()
+
+        LocalIngestionTransport().embed_annotations(collection_id=collection_id)
+
+        embed_annotation_collection.assert_called_once_with(
+            session=db_manager.persistent_session(), annotation_collection_id=collection_id
+        )
 
     def test_add_group_samples(self, tmp_path: Path) -> None:
         Image.new("RGB", (4, 3)).save(tmp_path / "a.png")

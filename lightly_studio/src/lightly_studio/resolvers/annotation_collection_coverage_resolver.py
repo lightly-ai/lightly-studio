@@ -18,7 +18,7 @@ def add_many(
     session: Session,
     annotation_collection_id: UUID,
     parent_sample_ids: Iterable[UUID],
-) -> None:
+) -> int:
     """Insert coverage rows for the given (collection, parent_sample) pairs.
 
     Idempotent: pairs that already exist are skipped via database-level conflict
@@ -30,10 +30,13 @@ def add_many(
         annotation_collection_id: UUID of the annotation collection.
         parent_sample_ids: Parent sample IDs covered by this collection. May
             contain duplicates and may be empty.
+
+    Returns:
+        The number of new coverage rows.
     """
     ids = set(parent_sample_ids)
     if not ids:
-        return
+        return 0
 
     rows = [
         {
@@ -42,10 +45,11 @@ def add_many(
         }
         for sample_id in ids
     ]
-    db_insert.insert_ignoring_conflicts(
+    inserted_count = db_insert.insert_ignoring_conflicts(
         session=session, table=AnnotationCollectionCoverageTable, rows=rows
     )
     session.flush()
+    return inserted_count
 
 
 def sequence_sample_ids(session: Session, annotation_collection_id: UUID) -> set[UUID]:

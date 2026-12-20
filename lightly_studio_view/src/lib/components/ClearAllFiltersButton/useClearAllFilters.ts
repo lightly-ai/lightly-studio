@@ -4,6 +4,7 @@ import {
     useFiltersClearedSignal,
     useGlobalStorage,
     useImageFilters,
+    useNamedFilters,
     useTags,
     useUnannotatedSamplesFilter,
     useVideoFramesBounds
@@ -31,6 +32,7 @@ interface UseClearAllFiltersParams {
     isImages: boolean;
     isVideos: boolean;
     isVideoFrames: boolean;
+    isMcapSequences?: boolean;
 }
 
 interface UseClearAllFiltersReturn {
@@ -43,8 +45,9 @@ interface UseClearAllFiltersReturn {
  * them at once.
  *
  * Covers tags, annotation classes and sources, numeric and categorical metadata,
- * dimensions, video and frame bounds, the embedding plot region, the confusion cell
- * and the query filter, as far as the grid shows them. The sample selection is kept.
+ * dimensions, video and frame bounds, the embedding plot region, the confusion cell,
+ * the query filter and the named filters, as far as the grid shows them. The sample
+ * selection is kept.
  */
 export function useClearAllFilters(params: UseClearAllFiltersParams): UseClearAllFiltersReturn {
     const groups = useFilterGroups(params);
@@ -63,7 +66,7 @@ export function useClearAllFilters(params: UseClearAllFiltersParams): UseClearAl
 
 // Only the filters that the sidebar of the current grid shows.
 function useFilterGroups(params: UseClearAllFiltersParams): FilterGroup[] {
-    const { collectionId, isCaptions, isImages, isVideos, isVideoFrames } = params;
+    const { collectionId, isCaptions, isImages, isVideos, isVideoFrames, isMcapSequences } = params;
     if (isCaptions) {
         return [useTagAndLabelFilters(collectionId, false), useMetadataFilterGroup()];
     }
@@ -72,6 +75,9 @@ function useFilterGroups(params: UseClearAllFiltersParams): FilterGroup[] {
     if (isImages) {
         groups.push(useDimensionsFilter(), useAnnotationSourcesFilter());
         groups.push(useConfusionCellAndQueryFilter(collectionId));
+    }
+    if (isImages || isMcapSequences) {
+        groups.push(useNamedFilterGroup(collectionId, !!isMcapSequences));
     }
     if (isVideos) {
         const { videoBounds, videoBoundsValues, updateVideoBoundsValues } = useVideoBounds();
@@ -189,6 +195,14 @@ function useConfusionCellAndQueryFilter(collectionId: string): FilterGroup {
             if (get(hasConfusionCell)) updateConfusionCell(null);
             updateQueryExpr(undefined);
         }
+    };
+}
+
+function useNamedFilterGroup(collectionId: string, isMcapSequences: boolean): FilterGroup {
+    const { namedFilters, clearNamedFilters } = useNamedFilters({ collectionId, isMcapSequences });
+    return {
+        isActive: derived(namedFilters, ($filters) => Object.keys($filters).length > 0),
+        clear: clearNamedFilters
     };
 }
 

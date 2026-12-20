@@ -15,6 +15,7 @@ export const buildRequestBody = (
             offset: pageParam,
             limit: GRID_PAGE_SIZE
         },
+        priority_sample_ids: params.priority_sample_ids,
         text_embedding: params.text_embedding,
         sort_by: params.sort_by ?? undefined,
         ...(classifierSamples && {
@@ -32,6 +33,7 @@ export const buildRequestBody = (
                 annotation_collection_ids: f.collection_ids,
                 include_unannotated_samples: f.include_unannotated_samples,
                 confusion_cell: f.confusion_cell,
+                named_filters: f.named_filters,
                 // Lasso/rectangle selection sent as geometry; the backend resolves it to sample
                 // ids server-side so the request body stays small at scale (see LIG-9903).
                 embedding_region: f.embedding_region,

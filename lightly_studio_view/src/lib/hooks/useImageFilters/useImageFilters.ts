@@ -4,7 +4,8 @@ import {
     buildSampleFilter,
     dimensionRanges,
     toMetadataFilters,
-    patchFilters
+    patchFilters,
+    withNamedFilter
 } from '$lib/utils/gridFilter';
 import type { ImagesInfiniteParams } from '../useImagesInfinite/useImagesInfinite';
 import { SortDirection } from '$lib/api/lightly_studio_local';
@@ -48,6 +49,7 @@ const imageFilter = derived(
                 include_unannotated_samples: f.include_unannotated_samples,
                 tag_ids: f.tag_ids,
                 confusion_cell: f.confusion_cell,
+                named_filters: f.named_filters,
                 metadata_filters: toMetadataFilters(
                     $filterParams.metadata_values,
                     $filterParams.categorical_metadata_values
@@ -118,6 +120,21 @@ export const useImageFilters = () => {
         filterParams.set(patchFilters(params, { confusion_cell: confusionCell ?? undefined }));
     };
 
+    // updates only the values of one named filter in the existing filter params
+    const updateNamedFilter = (name: string, values: string[]) => {
+        const params: ImagesInfiniteParams = get(filterParams);
+
+        if (params.mode !== 'normal') {
+            return;
+        }
+
+        filterParams.set(
+            patchFilters(params, {
+                named_filters: withNamedFilter(params.filters?.named_filters, name, values)
+            })
+        );
+    };
+
     const updateSortBy = (sort: ImageSortExpr[] | null) => {
         imageSortBy.set(sort);
     };
@@ -132,6 +149,7 @@ export const useImageFilters = () => {
         updateSampleIds,
         updatePlotSelection,
         updateConfusionCell,
+        updateNamedFilter,
         updateSortBy
     };
 };

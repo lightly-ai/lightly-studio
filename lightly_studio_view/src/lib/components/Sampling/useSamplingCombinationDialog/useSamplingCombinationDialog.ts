@@ -146,7 +146,6 @@ export function useSamplingCombinationDialog({
     async function submitSelection() {
         const success = await submit({
             collectionId: getCollectionId(),
-            isVideoCollection: getIsVideoCollection(),
             instances: get(instances),
             nSamplesToSelect: get(nSamplesToSelect) ?? 0,
             selectionResultTagName: get(selectionResultTagName),

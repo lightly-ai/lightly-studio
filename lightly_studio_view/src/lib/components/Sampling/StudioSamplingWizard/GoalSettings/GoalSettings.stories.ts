@@ -7,6 +7,7 @@ const meta = {
     title: 'Components/Sampling/GoalSettings',
     component: GoalSettings,
     args: {
+        sampleType: 'image',
         ...defaultPresetSettings,
         sources: [{ id: 'boxes', name: 'Ground truth' }],
         disabled: false,
@@ -19,3 +20,4 @@ export const Scenes: Story = {};
 export const AnnotatedObjects: Story = { args: { objectSource: '' } };
 export const SelectedSource: Story = { args: { objectSource: 'boxes' } };
 export const SourceUnavailable: Story = { args: { objectSource: 'removed' } };
+export const Videos: Story = { args: { sampleType: 'video' } };

@@ -127,6 +127,28 @@ function blendCuboidColors(
     return highlighted;
 }
 
+/** Counts the points of the batch that the highlight of the cuboid colors as inside. */
+export function countPointsInsideCuboid(batch: PointBatch, cuboid: CuboidGeometry): number {
+    const inverseRotation = new Quaternion(...cuboid.rotation).invert();
+    const localPoint = new Vector3();
+    const halfSize = cuboid.size.map((size) => size / 2);
+    let count = 0;
+    for (const segment of batch.segments ?? [batch]) {
+        for (let point = 0; point < segment.count; point++) {
+            const isInside = isPointInsideCuboid(
+                segment.positions,
+                point * 3,
+                localPoint,
+                cuboid.center,
+                halfSize,
+                inverseRotation
+            );
+            if (isInside) count++;
+        }
+    }
+    return count;
+}
+
 function isPointInsideCuboid(
     positions: Float32Array,
     offset: number,

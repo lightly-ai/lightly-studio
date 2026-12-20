@@ -236,15 +236,18 @@ describe('useSelectAll', () => {
         expect(sampleSnapshot()).toEqual({ filter: originalFilter, size: 3 });
     });
 
-    it('shows an error toast and writes nothing when the fetch fails', async () => {
+    it('shows an error toast and keeps the selection when the fetch fails', async () => {
+        storage.toggleSampleSelection('selected-before', collectionId);
         imageFilterStore().set({ filter_type: 'image', sample_filter: { tag_ids: ['t1'] } });
         vi.mocked(fetchSampleIdsForImages).mockRejectedValueOnce(new Error('network down'));
 
         await useSelectAll(collectionId, 'images').handleSelectAll();
 
         expect(toast.error).toHaveBeenCalledWith('Failed to select all samples', expect.anything());
-        // A failed fetch must not select samples or leave a snapshot behind.
-        expect(get(storage.getSelectedSampleIds(collectionId)).size).toBe(0);
+        // A failed fetch must not change the selection or leave a snapshot behind.
+        expect(get(storage.getSelectedSampleIds(collectionId))).toEqual(
+            new Set(['selected-before'])
+        );
         expect(sampleSnapshot()).toBeNull();
     });
 

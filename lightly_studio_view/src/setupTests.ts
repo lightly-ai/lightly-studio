@@ -28,7 +28,11 @@ vi.mock('$env/static/public', () => ({
 }));
 
 // jsdom does not implement HTMLMediaElement playback methods. Stub them so
-// components that call pause()/play() in effects don't throw "Not implemented".
+// components that call pause()/play()/load() in effects don't throw "Not implemented".
+Object.defineProperty(window.HTMLMediaElement.prototype, 'load', {
+    writable: true,
+    value: vi.fn()
+});
 Object.defineProperty(window.HTMLMediaElement.prototype, 'pause', {
     writable: true,
     value: vi.fn()

@@ -21,6 +21,7 @@ const TEST_SETTINGS: SettingView = {
     show_sample_filenames: false,
     show_bounding_boxes_for_segmentation: true,
     enforce_coloring_by_class: false,
+    show_annotation_card: true,
     created_at: new Date(),
     updated_at: new Date(),
     key_toolbar_selection: 's',
@@ -33,7 +34,8 @@ const TEST_SETTINGS: SettingView = {
     key_previous_camera: '[',
     key_next_camera: ']',
     key_point_cloud_select: 'q',
-    key_point_cloud_create_cuboid: 'c'
+    key_point_cloud_create_cuboid: 'c',
+    key_point_cloud_spray_cuboid: 'b'
 };
 
 describe('createSettingsDialogFormState', () => {
@@ -53,14 +55,16 @@ describe('createSettingsDialogFormState', () => {
                 keyPreviousCamera: '[',
                 keyNextCamera: ']',
                 keyPointCloudSelect: 'q',
-                keyPointCloudCreateCuboid: 'c'
+                keyPointCloudCreateCuboid: 'c',
+                keyPointCloudSprayCuboid: 'b'
             },
             gridViewRendering: 'contain',
             gridViewThumbnailQuality: 'raw',
             imageInterpolation: true,
             showAnnotationTextLabels: false,
             showBoundingBoxesForSegmentation: true,
-            enforceColoringByClass: false
+            enforceColoringByClass: false,
+            showAnnotationCard: true
         });
     });
 });
@@ -83,14 +87,16 @@ describe('createSettingsSavePayload', () => {
                     keyPreviousCamera: ',',
                     keyNextCamera: '.',
                     keyPointCloudSelect: 'z',
-                    keyPointCloudCreateCuboid: 'n'
+                    keyPointCloudCreateCuboid: 'n',
+                    keyPointCloudSprayCuboid: 'y'
                 },
                 gridViewRendering: 'cover',
                 gridViewThumbnailQuality: 'high',
                 imageInterpolation: false,
                 showAnnotationTextLabels: true,
                 showBoundingBoxesForSegmentation: false,
-                enforceColoringByClass: true
+                enforceColoringByClass: true,
+                showAnnotationCard: false
             })
         ).toEqual({
             key_hide_annotations: 'h',
@@ -101,6 +107,7 @@ describe('createSettingsSavePayload', () => {
             show_annotation_text_labels: true,
             show_bounding_boxes_for_segmentation: false,
             enforce_coloring_by_class: true,
+            show_annotation_card: false,
             key_toolbar_selection: 'a',
             key_toolbar_drag: 'g',
             key_toolbar_bounding_box: 'q',
@@ -112,7 +119,8 @@ describe('createSettingsSavePayload', () => {
             key_previous_camera: ',',
             key_next_camera: '.',
             key_point_cloud_select: 'z',
-            key_point_cloud_create_cuboid: 'n'
+            key_point_cloud_create_cuboid: 'n',
+            key_point_cloud_spray_cuboid: 'y'
         });
     });
 });
@@ -144,7 +152,8 @@ describe('SettingsDialogState', () => {
             image_interpolation: false,
             grid_view_sample_rendering: 'cover',
             show_annotation_text_labels: true,
-            enforce_coloring_by_class: true
+            enforce_coloring_by_class: true,
+            show_annotation_card: false
         };
 
         state.hydrate(customSettings);
@@ -154,6 +163,7 @@ describe('SettingsDialogState', () => {
         expect(state.gridViewRendering).toBe('cover');
         expect(state.showAnnotationTextLabels).toBe(true);
         expect(state.enforceColoringByClass).toBe(true);
+        expect(state.showAnnotationCard).toBe(false);
     });
 
     it('clears recording state on clearRecording', () => {
@@ -269,6 +279,19 @@ describe('SettingsDialogState', () => {
         }
     );
 
+    it('does not record edit mode on the spray brush size and remove keys', () => {
+        const state = new SettingsDialogState();
+        state.hydrate(TEST_SETTINGS);
+        state.startRecording('toggleEditMode');
+
+        state.handleKeyDown(new KeyboardEvent('keydown', { key: 'z' }));
+        state.handleKeyDown(new KeyboardEvent('keydown', { key: 'x' }));
+        state.handleKeyDown(new KeyboardEvent('keydown', { key: 'r' }));
+
+        expect(state.recordingShortcut).toBe('toggleEditMode');
+        expect(state.shortcuts.toggleEditMode).toBe('e');
+    });
+
     it('does not record the edit mode key on a point cloud shortcut key', () => {
         const state = new SettingsDialogState();
         state.hydrate(TEST_SETTINGS);
@@ -297,14 +320,41 @@ describe('SettingsDialogState', () => {
         state.hydrate(TEST_SETTINGS);
 
         state.startRecording('keyPointCloudSelect');
-        state.handleKeyDown(new KeyboardEvent('keydown', { key: 'z' }));
+        state.handleKeyDown(new KeyboardEvent('keydown', { key: 'y' }));
         state.startRecording('keyPointCloudCreateCuboid');
         state.handleKeyDown(new KeyboardEvent('keydown', { key: 'n' }));
 
         expect(state.getSavePayload()).toMatchObject({
-            key_point_cloud_select: 'z',
+            key_point_cloud_select: 'y',
             key_point_cloud_create_cuboid: 'n'
         });
+    });
+
+    it.each(['z', 'x', 'c', 'q'])(
+        'does not record the spray cuboid shortcut on the taken key %s',
+        (key) => {
+            const state = new SettingsDialogState();
+            state.hydrate(TEST_SETTINGS);
+            state.startRecording('keyPointCloudSprayCuboid');
+
+            state.handleKeyDown(new KeyboardEvent('keydown', { key }));
+
+            expect(state.shortcuts.keyPointCloudSprayCuboid).toBe('b');
+            expect(state.recordingShortcut).toBe('keyPointCloudSprayCuboid');
+        }
+    );
+
+    it('keeps R reserved for the spray remove key after the edit mode key moves', () => {
+        const state = new SettingsDialogState();
+        state.hydrate({ ...TEST_SETTINGS, key_toggle_edit_mode: 't' });
+        state.startRecording('keyPointCloudSprayCuboid');
+
+        state.handleKeyDown(new KeyboardEvent('keydown', { key: 'r' }));
+        expect(state.recordingShortcut).toBe('keyPointCloudSprayCuboid');
+        state.handleKeyDown(new KeyboardEvent('keydown', { key: 'y' }));
+
+        expect(state.shortcuts.keyPointCloudSprayCuboid).toBe('y');
+        expect(state.getSavePayload().key_point_cloud_spray_cuboid).toBe('y');
     });
 
     it('still records a workspace key as an image annotation shortcut', () => {
@@ -347,6 +397,7 @@ describe('SettingsDialogState', () => {
         state.shortcuts.hideAnnotations = 'z';
         state.imageInterpolation = false;
         state.enforceColoringByClass = true;
+        state.showAnnotationCard = false;
 
         const payload = state.getSavePayload();
 
@@ -355,6 +406,7 @@ describe('SettingsDialogState', () => {
                 key_hide_annotations: 'z',
                 image_interpolation: false,
                 enforce_coloring_by_class: true,
+                show_annotation_card: false,
                 grid_view_sample_rendering: 'contain'
             })
         );

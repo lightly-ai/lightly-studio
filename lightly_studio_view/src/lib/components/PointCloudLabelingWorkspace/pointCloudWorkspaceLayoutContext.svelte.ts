@@ -9,6 +9,7 @@ import type { createCuboidTransformState } from './CuboidLayer/cuboidTransformSt
 import type { createWorkspaceController } from './createWorkspaceController.svelte';
 import type { HistoryMode } from './workspaceOptions';
 import type { PanelDock } from './PanelDockToggle';
+import type { SprayCuboid } from '$lib/components/PointCloudLabelingWorkspace/SprayCuboid';
 import type { SourceStylesById } from './useSourceStyles';
 
 /** Inclusive range of timeline ticks already available for playback. */
@@ -87,6 +88,8 @@ export interface PointCloudWorkspaceLayoutState {
     hoveredCuboidId: string | null;
     /** Region of the cuboid being drawn, or null; its points are highlighted in every viewport. */
     draftCuboid: CuboidBox | null;
+    /** Spray state shared by every viewport; present only while the spray tool is in use. */
+    spray?: SprayCuboid;
     /** Camera channels currently visible in the strip. */
     selectedCameraChannelIds: number[];
     /** Toggles a camera channel by its `channel_id`. */

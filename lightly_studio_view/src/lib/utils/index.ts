@@ -29,7 +29,7 @@ export {
     getGridThumbnailRequestSize,
     type GridThumbnailQuality
 } from './getGridThumbnailURL/getGridThumbnailURL';
-export { getVideoURLById } from './getVideoURLById/getVideoURLById';
+export { getDetailVideoURLById, getVideoURLById } from './getVideoURLById/getVideoURLById';
 export { getMcapSequenceFrameURL } from './getMcapSequenceFrameURL/getMcapSequenceFrameURL';
 export {
     toVideoEvents,
@@ -37,6 +37,7 @@ export {
     type VideoEvent,
     type LaneAssignedEvent
 } from './videoEvents/videoEvents';
+export { getLoadedPageItems } from './getLoadedPageItems';
 export { getURL } from './getURL/getURL';
 export { isWholeVideoClassificationAnnotation } from './isWholeVideoClassificationAnnotation/isWholeVideoClassificationAnnotation';
 export { fetchCollection } from './fetchCollection';

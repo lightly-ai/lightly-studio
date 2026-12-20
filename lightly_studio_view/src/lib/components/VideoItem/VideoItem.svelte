@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { untrack } from 'svelte';
+    import { tick, untrack } from 'svelte';
     import { PUBLIC_VIDEOS_MEDIA_URL } from '$env/static/public';
     import {
         getAllFrames,
@@ -16,6 +16,7 @@
     import { isWholeVideoClassificationAnnotation } from '$lib/utils';
     import VideoFrameAnnotationItem from '../VideoFrameAnnotationItem/VideoFrameAnnotationItem.svelte';
     import Video from '../Video/Video.svelte';
+    import { isLargeTile } from './VideoItem.helpers';
     import { page } from '$app/state';
 
     let {
@@ -44,25 +45,57 @@
     // Start it with the initial frame
     let frames = $state<FrameView[]>(untrack(() => (video.frame == null ? [] : [video.frame])));
 
+    // The preview clip is at most 480 px, so a large tile plays the original video to stay sharp.
+    // Browsers cannot decode all originals, for example AVI files. Then the preview plays.
+    let originalFailed = $state(false);
+    const originalUrl = $derived(`${PUBLIC_VIDEOS_MEDIA_URL}/${video.sample_id}`);
+    const videoSrc = $derived.by(() => {
+        const devicePixelRatio = globalThis.window?.devicePixelRatio || 1;
+        const playsOriginal = !originalFailed && isLargeTile({ size, devicePixelRatio });
+        return playsOriginal ? originalUrl : `${originalUrl}/preview`;
+    });
+
+    // `Video` stops the old source when the source changes, for example when the grid size changes.
+    let previousVideoSrc = untrack(() => videoSrc);
+    $effect(() => {
+        if (videoSrc === previousVideoSrc) return;
+        previousVideoSrc = videoSrc;
+        playNewSourceWhileHovering();
+    });
+
+    async function playNewSourceWhileHovering() {
+        // Let `Video` set the new source first.
+        await tick();
+        if (isHovering) await playVideoWhenLoaded();
+    }
+
+    function handleVideoError() {
+        if (videoSrc === originalUrl) originalFailed = true;
+    }
+
     async function handleMouseEnter() {
         isHovering = true;
         hoverTimer = setTimeout(async () => {
-            if (showAnnotations) await loadFrames();
-
-            if (videoEl) {
-                if (!videoEl.getAttribute('src')) {
-                    videoEl.src = `${PUBLIC_VIDEOS_MEDIA_URL}/${video.sample_id}`;
-                }
-
-                if (videoEl.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-                    videoEl.load();
-                    await new Promise((res) =>
-                        videoEl?.addEventListener('loadeddata', res, { once: true })
-                    );
-                }
-                if (isHovering) videoEl.play();
-            }
+            // Start both requests together: the video does not wait for the frames round trip.
+            const framesLoaded = showAnnotations ? loadFrames() : Promise.resolve();
+            await Promise.all([framesLoaded, playVideoWhenLoaded()]);
         }, HOVER_DELAY);
+    }
+
+    async function playVideoWhenLoaded() {
+        if (!videoEl) return;
+        // `handleMouseLeave` removes the source to free the connection.
+        if (!videoEl.getAttribute('src')) {
+            videoEl.src = videoSrc;
+        }
+
+        if (videoEl.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+            videoEl.load();
+            await new Promise((res) =>
+                videoEl?.addEventListener('loadeddata', res, { once: true })
+            );
+        }
+        if (isHovering) videoEl?.play();
     }
 
     function handleMouseLeave() {
@@ -151,6 +184,7 @@
     <Video
         bind:videoEl
         {video}
+        src={videoSrc}
         {frames}
         update={onUpdate}
         muted={true}
@@ -158,6 +192,7 @@
         preload="none"
         {handleMouseEnter}
         {handleMouseLeave}
+        onerror={handleVideoError}
         posterSize={size}
         className="h-full w-full cursor-pointer rounded-lg shadow-md"
     />

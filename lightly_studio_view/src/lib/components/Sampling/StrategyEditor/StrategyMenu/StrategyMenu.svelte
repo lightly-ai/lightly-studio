@@ -38,12 +38,10 @@
     const hasDeduplication = $derived(instances.some((i) => i.type === 'deduplication'));
     const hasSubpartDiversity = $derived(instances.some((i) => i.type === 'subpart_diversity'));
     const similarityDisabledReason = $derived(
-        isVideoCollection
-            ? 'Not available for video collections. Similarity selection requires image embeddings.'
-            : (tagsProblem ??
-                  (!hasTags
-                      ? 'No sample tags in this collection. Create a sample tag first to use as the similarity reference.'
-                      : undefined))
+        tagsProblem ??
+            (!hasTags
+                ? 'No sample tags in this collection. Create a sample tag first to use as the similarity reference.'
+                : undefined)
     );
     const subpartDiversityDisabledReason = $derived(
         lacksCropEmbeddings

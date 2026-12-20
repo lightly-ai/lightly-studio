@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pydantic import ConfigDict, JsonValue, TypeAdapter
 
 from lightly_studio.api.dependencies.authorization import Action
-from lightly_studio.jobs import compute_jobs
+from lightly_studio.jobs import compute_jobs, ingestion_jobs
 from lightly_studio.jobs.job_function import JobFunction, JobInput
 
 _JOB_INPUT_ADAPTER: TypeAdapter[JobInput] = TypeAdapter(
@@ -53,6 +53,46 @@ JOB_DEFINITIONS: dict[str, JobDefinition] = {
             name=compute_jobs.EVALUATE,
             action=Action.EVALUATION_WRITE,
             function=compute_jobs.evaluate,
+        ),
+        JobDefinition(
+            name=ingestion_jobs.ADD_IMAGES_FROM_PATH,
+            action=Action.SAMPLE_CREATE,
+            function=ingestion_jobs.add_images_from_path,
+        ),
+        JobDefinition(
+            name=ingestion_jobs.ADD_VIDEOS_FROM_PATH,
+            action=Action.SAMPLE_CREATE,
+            function=ingestion_jobs.add_videos_from_path,
+        ),
+        JobDefinition(
+            name=ingestion_jobs.ADD_MCAPS_FROM_PATH,
+            action=Action.SAMPLE_CREATE,
+            function=ingestion_jobs.add_mcaps_from_path,
+        ),
+        JobDefinition(
+            name=ingestion_jobs.ADD_IMAGES,
+            action=Action.SAMPLE_CREATE,
+            function=ingestion_jobs.add_images,
+        ),
+        JobDefinition(
+            name=ingestion_jobs.ADD_VIDEOS,
+            action=Action.SAMPLE_CREATE,
+            function=ingestion_jobs.add_videos,
+        ),
+        JobDefinition(
+            name=ingestion_jobs.EMBED_IMAGES,
+            action=Action.EMBEDDING_WRITE,
+            function=ingestion_jobs.embed_images,
+        ),
+        JobDefinition(
+            name=ingestion_jobs.EMBED_VIDEOS,
+            action=Action.EMBEDDING_WRITE,
+            function=ingestion_jobs.embed_videos,
+        ),
+        JobDefinition(
+            name=ingestion_jobs.EMBED_ANNOTATIONS,
+            action=Action.EMBEDDING_WRITE,
+            function=ingestion_jobs.embed_annotations,
         ),
     )
 }

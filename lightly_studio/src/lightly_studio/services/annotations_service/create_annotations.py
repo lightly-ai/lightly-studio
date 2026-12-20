@@ -27,7 +27,7 @@ def create_annotations(
     """Create annotations, record covered samples, and mark evaluation runs stale.
 
     The evaluation runs of the annotation collection become stale if the function creates
-    annotations or covers samples. A covered sample without annotations also changes the
+    annotations or covers new samples. A covered sample without annotations also changes the
     evaluation result.
 
     Args:
@@ -48,7 +48,7 @@ def create_annotations(
             sample_type=SampleType.ANNOTATION,
             name=collection_name,
         )
-        annotation_collection_coverage_resolver.add_many(
+        new_covered_count = annotation_collection_coverage_resolver.add_many(
             session=session,
             annotation_collection_id=annotation_collection_id,
             parent_sample_ids=covered_sample_ids,
@@ -60,11 +60,12 @@ def create_annotations(
             annotations=list(annotations),
             collection_name=collection_name,
         )
-    except Exception:
-        # add_many and create_many flush rows before create_many validates them.
+    except BaseException:
+        # add_many and create_many flush rows before create_many validates them. A Ctrl+C
+        # must not leave them for the next commit on the persistent session.
         session.rollback()
         raise
-    if annotation_ids or covered_sample_ids:
+    if annotation_ids or new_covered_count:
         evaluation_run_resolver.mark_stale_by_collection_id(
             session=session, collection_id=annotation_collection_id
         )
