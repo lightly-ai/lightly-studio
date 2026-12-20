@@ -16,6 +16,8 @@ from mcap.reader import make_reader
 from pytest_mock import MockerFixture
 from sqlmodel import Session
 
+from lightly_studio.api import app as app_module
+from lightly_studio.api.replaceable import Replaceable
 from lightly_studio.api.routes.api import export as export_api
 from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_BAD_REQUEST,
@@ -24,6 +26,7 @@ from lightly_studio.api.routes.api.status import (
     HTTP_STATUS_UNPROCESSABLE_ENTITY,
 )
 from lightly_studio.core.mcap import add_labels, add_mcaps, matching
+from lightly_studio.core.mcap.annotation_mcap import DEFAULT_SCENE_UPDATE_TOPIC
 from lightly_studio.core.mcap.mcap_dataset import McapDataset
 from lightly_studio.core.mcap.sequence import McapSequence
 from lightly_studio.core.mcap.type_definitions import SceneUpdateLabels
@@ -43,6 +46,7 @@ from lightly_studio.resolvers import (
     object_track_resolver,
     recording_resolver,
 )
+from tests.api.dependencies import helpers as dependency_helpers
 from tests.core.mcap import helpers as mcap_helpers
 from tests.core.mcap.test_add_mcaps import COMPONENTS, MAX_PAIRING_DIFF_NS, POINT_CLOUD_COMPONENT
 from tests.export import mcap_helpers as mcap_export_helpers
@@ -1139,6 +1143,45 @@ def test_scene_update_prepare_and_download__single_file(
     )  # One per tick.
 
 
+def test_scene_update_prepare__unknown_query_ignored(
+    scene_update_client: TestClient,
+    tmp_path: Path,
+) -> None:
+    dataset = _index_scene_update_recording(tmp_path=tmp_path)
+    _write_cuboid_labels(dataset=dataset, sequence=dataset.get_sequences()[0])
+
+    plain = _prepare_and_download(
+        client=scene_update_client, dataset=dataset, query="", path=tmp_path / "plain.mcap"
+    )
+    with_query = _prepare_and_download(
+        client=scene_update_client, dataset=dataset, query="?foo=bar", path=tmp_path / "query.mcap"
+    )
+
+    assert with_query == plain
+
+
+@pytest.mark.usefixtures("patch_collection")
+def test_scene_update_prepare__replaced_frame_marker(
+    tmp_path: Path,
+) -> None:
+    dataset = _index_scene_update_recording(tmp_path=tmp_path)
+    _write_cuboid_labels(dataset=dataset, sequence=dataset.get_sequences()[0])
+    app = app_module.create_app(
+        replace=Replaceable(get_scene_update_frame_marker=dependency_helpers.get_fake_frame_marker)
+    )
+    app.dependency_overrides[db_manager._session_dependency] = db_manager.persistent_session
+
+    messages = _prepare_and_download(
+        client=TestClient(app), dataset=dataset, query="?tag=m", path=tmp_path / "marked.mcap"
+    )
+
+    assert len(messages) == 2
+    _, labels_0 = messages[0]
+    assert labels_0.cuboids == ()
+    assert labels_0.frame_tags is not None
+    assert labels_0.frame_tags.tags == ("m",)
+
+
 def test_scene_update_prepare__custom_topic_and_suffix(
     scene_update_client: TestClient,
     tmp_path: Path,
@@ -1446,6 +1489,23 @@ def _write_cuboid_labels(
         messages=[(timestamp_ns, SceneUpdateLabels(cuboids=(cuboid,)))],
         annotation_source=annotation_source,
     )
+
+
+def _prepare_and_download(
+    client: TestClient, dataset: McapDataset, query: str, path: Path
+) -> list[tuple[int, SceneUpdateLabels]]:
+    """Prepares the SceneUpdate export with `query`, downloads it and returns its messages."""
+    response = client.post(
+        f"/api/collections/{dataset.collection_id}/export/scene-update/prepare{query}",
+        json=_prepare_body(dataset=dataset),
+    )
+    assert response.status_code == HTTP_STATUS_OK
+    download = client.get(
+        f"/api/collections/{dataset.collection_id}/export/download/{response.json()['export_key']}"
+    )
+    assert download.status_code == HTTP_STATUS_OK
+    path.write_bytes(download.content)
+    return add_labels.read_scene_updates(str(path), DEFAULT_SCENE_UPDATE_TOPIC)
 
 
 def _prepare_body(dataset: McapDataset) -> dict[str, str]:

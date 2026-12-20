@@ -5,9 +5,10 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from lightly_studio.api.dependencies import authorization, identity
+from lightly_studio.api.dependencies import authorization, export, identity
 from lightly_studio.api.dependencies.authorization import Policy
 from lightly_studio.api.dependencies.identity import Identity
+from lightly_studio.export.frame_marker import FrameMarker
 from lightly_studio.jobs import job_runner
 from lightly_studio.jobs.job_runner import JobRunner
 
@@ -28,11 +29,16 @@ class Replaceable:
             allows every action.
         get_job_runner: Returns the runner of background jobs. The default runs the jobs in
             the Studio process.
+        get_scene_update_frame_marker: Returns the frame marker of the SceneUpdate export. The
+            default returns None: no extra frame tags or records.
     """
 
     get_identity: Callable[..., Identity] = identity.get_identity
     get_policy: Callable[..., Policy] = authorization.get_policy
     get_job_runner: Callable[..., JobRunner] = job_runner.get_job_runner
+    get_scene_update_frame_marker: Callable[..., FrameMarker | None] = (
+        export.get_scene_update_frame_marker
+    )
 
 
 # The functions of `api.dependencies` that routes may use and that are not replaceable. A

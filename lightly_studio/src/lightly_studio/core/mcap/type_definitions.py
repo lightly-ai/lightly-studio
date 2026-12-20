@@ -7,6 +7,12 @@ from typing import Any
 
 from lightly_studio.core.mcap.topic_kind import TopicKind
 
+RESERVED_FRAME_TAG_PREFIX: str = "lightly_"
+"""Frame tags with this prefix are written by an export for its readers.
+
+They are never imported as sample tags.
+"""
+
 
 @dataclass(frozen=True)
 class TopicInfo:

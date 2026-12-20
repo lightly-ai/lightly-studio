@@ -7,10 +7,11 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from lightly_studio.api import app as app_module
-from lightly_studio.api.dependencies import identity
+from lightly_studio.api.dependencies import export, identity
 from lightly_studio.api.dependencies.identity import Identity, IdentityDep, Role
 from lightly_studio.api.replaceable import Replaceable
 from lightly_studio.api.routes.api.status import HTTP_STATUS_OK
+from tests.api.dependencies import helpers
 
 _ADA = Identity(email="ada@example.com", role=Role.VIEWER, user_id=None)
 
@@ -52,6 +53,16 @@ def test_create_app__replace() -> None:
     response = TestClient(app).get("/api/whoami")
     assert response.json() == {"email": "ada@example.com", "role": "viewer"}
     assert app.dependency_overrides == {identity.get_identity: _get_ada}
+
+
+def test_create_app__replace_scene_update_frame_marker() -> None:
+    app = app_module.create_app(
+        replace=Replaceable(get_scene_update_frame_marker=helpers.get_fake_frame_marker)
+    )
+
+    assert app.dependency_overrides == {
+        export.get_scene_update_frame_marker: helpers.get_fake_frame_marker
+    }
 
 
 def test_create_app__replace_with_default() -> None:
