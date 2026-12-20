@@ -18,7 +18,12 @@ const requestBody = {
     topic: '/perception/detections_3d',
     suffix: '_labeled'
 };
-const defaultProps = { collectionId: 'c1', canExport: true, requestBody: () => requestBody };
+const defaultProps = {
+    collectionId: 'c1',
+    canExport: true,
+    requestBody: () => requestBody,
+    requestQuery: () => undefined
+};
 
 async function enterBucket(bucketUri: string) {
     await fireEvent.click(screen.getByTestId('scene-update-recording-path-checkbox'));
