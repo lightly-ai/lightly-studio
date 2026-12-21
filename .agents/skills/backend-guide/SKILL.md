@@ -82,6 +82,9 @@ if tag is None:
 - `database/db_manager.py` centralizes engine and session management.
 - FastAPI dependencies provide short-lived sessions for request handling. A route gets its session from the `SessionDep` argument type by default. The media routes (`api/routes/images.py`, `video_media.py`, `video_frames_media.py`) do not use `SessionDep`: they open and close a session before the file I/O, because the dependency holds a thread pool slot for the full request.
 - The app lifespan also initializes and shuts down plugins, then closes the database engine cleanly.
+- Keep each open stream under an owner until it closes or another owner takes it. For streaming
+  responses, close the body iterator when response handling ends, including on disconnect. If an
+  asynchronous open finishes after its caller is cancelled, close the result when it arrives.
 - Python API classes in `core/` use a long-lived `db_manager.persistent_session()`. Currently this is a design limitation, causing issues with DuckDB's single-writer model.
 
 ### DuckDB
