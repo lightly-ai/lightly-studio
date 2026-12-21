@@ -166,8 +166,11 @@ def post_stream(client: httpx.Client, path: str, body: Any) -> Iterator[httpx.Re
 def _stream(client: httpx.Client, request: httpx.Request) -> Iterator[httpx.Response]:
     response = _send(client=client, request=request)
     try:
+        if response.is_redirect:
+            # Not followed. Raise before the body is read: the read may have no timeout.
+            response.raise_for_status()
         if not response.is_success:
-            # The error message is in the body. A redirect is not followed, so it fails too.
+            # The error message is in the body.
             response.read()
             _check_status(response=response)
         yield response

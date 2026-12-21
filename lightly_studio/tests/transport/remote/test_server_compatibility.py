@@ -83,6 +83,10 @@ def test_check_server_compatibility__unexpected_status(status_code: int) -> None
         ),
         ("/oauth2/login?rd=/api/version", r"/oauth2/login.*The server rejected the credentials\.$"),
         ("http://other/api/version", r"redirects to http://other/api/version\. Verify the URL\.$"),
+        (
+            "http://studio/api/version",
+            r"redirects to http://studio/api/version\. Verify the URL\.$",
+        ),
     ],
 )
 def test_check_server_compatibility__redirect(location: str, message: str) -> None:
