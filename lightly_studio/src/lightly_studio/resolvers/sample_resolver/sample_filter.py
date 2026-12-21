@@ -92,17 +92,26 @@ class SampleFilter(RegionSampleIdsFilter):
     def _apply_confusion_cell_filter(self, query: QueryType) -> QueryType:
         if self.confusion_cell is None:
             return query
-        sample_ids_subquery = self._build_confusion_cell_subquery(self.confusion_cell)
-        return query.where(col(SampleTable.sample_id).in_(sample_ids_subquery))
+        # Compute the cell's samples once per query. With a low row estimate, Postgres can
+        # otherwise run the subquery again for every row of the outer query, which takes
+        # minutes on large datasets. MATERIALIZED is needed because Postgres inlines a CTE
+        # that is used once. A correlated EXISTS, used elsewhere for this, made grid pages
+        # much slower here.
+        cell_samples = (
+            self._build_confusion_cell_subquery(self.confusion_cell)
+            .cte()
+            .prefix_with("MATERIALIZED")
+        )
+        return query.where(col(SampleTable.sample_id).in_(select(cell_samples.c.sample_id)))
 
     def _build_confusion_cell_subquery(self, confusion_cell: ConfusionCell) -> SelectOfScalar[UUID]:
         # Resolve the cell to its samples with a subquery against the persisted
-        # pairing metrics, joining annotation labels by name (unique per dataset),
-        # mirroring the tag-filter subquery pattern. Each side is handled
-        # independently: a real label inner-joins its annotation/label and matches by
-        # name; a null label (synthetic margin bucket) instead requires that side's
-        # annotation id to be NULL (false positive when gt is null, false negative
-        # when pred is null). The model rejects the both-null combination upstream.
+        # pairing metrics, joining annotation labels by name (unique per dataset).
+        # Each side is handled independently: a real label inner-joins its
+        # annotation/label and matches by name; a null label (synthetic margin bucket)
+        # instead requires that side's annotation id to be NULL (false positive when gt
+        # is null, false negative when pred is null). The model rejects the both-null
+        # combination upstream.
         gt_annotation = aliased(AnnotationBaseTable)
         pred_annotation = aliased(AnnotationBaseTable)
         gt_label = aliased(AnnotationLabelTable)

@@ -35,11 +35,7 @@ from lightly_studio.models.collection import (
     SampleType,
 )
 from lightly_studio.models.recording import RecordingFormat
-from lightly_studio.resolvers import (
-    collection_resolver,
-    mcap_group_sequence_resolver,
-    recording_resolver,
-)
+from lightly_studio.resolvers import collection_resolver
 from lightly_studio.transport import active_transport
 from lightly_studio.transport.local import local_session
 from lightly_studio.type_definitions import PathLike
@@ -389,20 +385,12 @@ class McapDataset:
 
         Returns:
             The sequences, ordered by the time they were created at.
-
-        Raises:
-            NotImplementedError: If the Python client uses a remote transport.
         """
-        session = local_session.persistent_session(feature="Getting MCAP sequences")
-        views = mcap_group_sequence_resolver.get_all_by_collection_id(
-            session=session, collection_id=self.collection_id, pagination=None
+        views = active_transport.get_transport().samples.get_mcap_sequences(
+            dataset_id=self.dataset_id
         )
         return [
-            McapSequence(
-                sample_id=view.sample_id,
-                recording_id=view.recording_id,
-            )
-            for view in views.samples
+            McapSequence(sample_id=view.sample_id, recording_id=view.recording_id) for view in views
         ]
 
     def get_recording(self, recording_id: UUID) -> Recording:
@@ -416,13 +404,13 @@ class McapDataset:
 
         Raises:
             ValueError: If no recording of that ID exists.
-            NotImplementedError: If the Python client uses a remote transport.
         """
-        session = local_session.persistent_session(feature="Getting MCAP recordings")
-        recording = recording_resolver.get_by_id(session=session, recording_id=recording_id)
+        recording = active_transport.get_transport().samples.get_recording(
+            recording_id=recording_id
+        )
         if recording is None:
             raise ValueError(f"Recording with id {recording_id} not found.")
-        return Recording(session=session, inner=recording)
+        return Recording(inner=recording)
 
     def create_recording(
         self, uri: str, recording_format: RecordingFormat = RecordingFormat.MCAP
@@ -441,20 +429,13 @@ class McapDataset:
             The created recording.
 
         Raises:
-            ValueError: If `uri` is empty or only whitespace.
-            NotImplementedError: If the Python client uses a remote transport.
+            ValueError: If `uri` is empty or only whitespace. After `ls.connect()`, also if
+                `uri` is not an MCAP file on the server or in a cloud bucket.
         """
-        session = local_session.persistent_session(feature="Adding MCAP recordings")
-        recording_id = recording_resolver.create(
-            session=session,
-            dataset_id=self.dataset_id,
-            uri=uri,
-            format_=recording_format,
+        recording = active_transport.get_transport().ingestion.create_recording(
+            dataset_id=self.dataset_id, uri=uri, recording_format=recording_format
         )
-        recording = recording_resolver.get_by_id(session=session, recording_id=recording_id)
-        if recording is None:
-            raise RuntimeError("Failed to retrieve the created recording.")
-        return Recording(session=session, inner=recording)
+        return Recording(inner=recording)
 
     def create_sequence(self, recording_id: UUID) -> McapSequence:
         """Add a sequence that orders the groups of one recording.
@@ -466,14 +447,10 @@ class McapDataset:
             The created sequence.
 
         Raises:
-            ValueError: If no recording of that ID exists.
-            NotImplementedError: If the Python client uses a remote transport.
+            ValueError: If no recording of that ID exists in the dataset.
         """
-        session = local_session.persistent_session(feature="Adding MCAP sequences")
-        sample_id = mcap_group_sequence_resolver.create(
-            session=session,
-            collection_id=self.collection_id,
-            recording_id=recording_id,
+        sample_id = active_transport.get_transport().ingestion.create_mcap_sequence(
+            collection_id=self.collection_id, recording_id=recording_id
         )
         return McapSequence(sample_id=sample_id, recording_id=recording_id)
 

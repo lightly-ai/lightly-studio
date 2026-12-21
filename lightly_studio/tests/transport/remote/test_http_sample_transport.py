@@ -13,6 +13,7 @@ from sqlmodel import Session
 from lightly_studio.errors import NotFoundError
 from lightly_studio.models.collection import SampleType
 from lightly_studio.models.mcap_group_sequence import McapSequenceRecordingView
+from lightly_studio.models.recording import RecordingFormat, RecordingView
 from lightly_studio.models.sample_query import (
     GroupSampleRecord,
     ImageSampleRecord,
@@ -387,6 +388,27 @@ class TestHttpSampleTransport:
 
         with pytest.raises(NotFoundError, match=r"Dataset with ID .* not found"):
             transport.get_mcap_sequences(dataset_id=uuid4())
+
+    def test_get_recording(self, test_client: TestClient, db_session: Session) -> None:
+        fixture = mcap_sequence_helpers.create_mcap_sequence(
+            session=db_session, uri="/data/drive.mcap"
+        )
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        recording = transport.get_recording(recording_id=fixture.recording_id)
+
+        assert recording == RecordingView(
+            recording_id=fixture.recording_id,
+            dataset_id=fixture.sequence_collection.dataset_id,
+            format=RecordingFormat.MCAP,
+            uri="/data/drive.mcap",
+            reference_frame_ids=[],
+        )
+
+    def test_get_recording__not_found(self, test_client: TestClient) -> None:
+        transport: SampleTransport = HttpSampleTransport(client=test_client)
+
+        assert transport.get_recording(recording_id=uuid4()) is None
 
     def test_get_sequence_samples(self, test_client: TestClient, db_session: Session) -> None:
         sequence_sample_id, sample_ids = sequence_helpers.create_sequence_and_samples(
