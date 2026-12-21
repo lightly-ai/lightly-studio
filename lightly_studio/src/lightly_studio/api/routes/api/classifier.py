@@ -34,7 +34,10 @@ class GetNegativeSamplesResponse(BaseModel):
     negative_sample_ids: list[UUID]
 
 
-@classifier_router.post("/classifiers/get_negative_samples")
+@classifier_router.post(
+    "/classifiers/get_negative_samples",
+    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_WRITE))],
+)
 def get_negative_samples(
     request: GetNegativeSamplesRequest, session: SessionDep
 ) -> GetNegativeSamplesResponse:
@@ -68,7 +71,10 @@ class SamplesToRefineResponse(BaseModel):
     samples: dict[str, list[UUID]]
 
 
-@classifier_router.get("/classifiers/{classifier_id}/samples_to_refine")
+@classifier_router.get(
+    "/classifiers/{classifier_id}/samples_to_refine",
+    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_READ))],
+)
 def samples_to_refine(
     classifier_id: UUID,
     collection_id: UUID,
@@ -91,7 +97,10 @@ def samples_to_refine(
     return SamplesToRefineResponse(samples=samples)
 
 
-@classifier_router.get("/classifiers/{classifier_id}/sample_history")
+@classifier_router.get(
+    "/classifiers/{classifier_id}/sample_history",
+    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_READ))],
+)
 def sample_history(
     classifier_id: UUID,
 ) -> SamplesToRefineResponse:
@@ -148,6 +157,7 @@ def drop_temp_classifier(
 
 @classifier_router.post(
     "/classifiers/{classifier_id}/save_classifier_to_file",
+    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_READ))],
 )
 def save_classifier_to_file(
     classifier_id: UUID,
@@ -312,7 +322,10 @@ class GetAllClassifiersResponse(BaseModel):
     classifiers: list[EmbeddingClassifier]
 
 
-@classifier_router.get("/classifiers/get_all_classifiers")
+@classifier_router.get(
+    "/classifiers/get_all_classifiers",
+    dependencies=[Depends(authorization.require(action=Action.CLASSIFIER_READ))],
+)
 def get_all_classifiers(collection_id: UUID) -> GetAllClassifiersResponse:
     """Get all active classifiers for a given collection.
 
