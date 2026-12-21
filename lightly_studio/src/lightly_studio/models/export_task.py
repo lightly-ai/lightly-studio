@@ -54,4 +54,17 @@ class ExportMcapAnnotationsBody(BaseModel):
     target_frame_id: str | None = None
     topic: str
     suffix: str
-    output_dir: str
+    # None keeps the files on the server for a download.
+    output_dir: str | None = None
+
+
+class ExportMcapAnnotationsResult(BaseModel):
+    """The result of a job that exports cuboids as SceneUpdate annotation MCAPs.
+
+    Attributes:
+        uris: The URIs of the files in sequence order, or the file names in the download.
+        export_key: The key to download the files with. None if the files are in `output_dir`.
+    """
+
+    uris: list[str]
+    export_key: UUID | None = None

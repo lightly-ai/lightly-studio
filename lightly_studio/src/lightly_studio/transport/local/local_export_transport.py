@@ -40,9 +40,11 @@ class LocalExportTransport:
         """Write the annotation MCAPs to a temporary folder, then upload them to `output_dir`.
 
         Raises:
-            ValueError: If the annotation source does not exist.
+            ValueError: If `output_dir` is None, or the annotation source does not exist.
             ExportError: If the files cannot be written or uploaded, or no frame is shared.
         """
+        if body.output_dir is None:
+            raise ValueError("output_dir must not be None.")
         with tempfile.TemporaryDirectory() as local_dir:
             local_paths = mcap_dataset_annotation_export.write_dataset_annotation_files(
                 session=db_manager.persistent_session(),
