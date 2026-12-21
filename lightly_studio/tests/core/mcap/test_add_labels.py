@@ -100,8 +100,20 @@ def test_match_labels__frame_tags() -> None:
 
     matched = add_labels.match_labels(messages=messages, ticks=ticks)
 
-    assert matched.tags_by_group[group_id] is frame_tags
+    assert matched.tags_by_group[group_id] == frame_tags
     assert matched.matched_count == 1
+
+
+def test_match_labels__only_reserved_frame_tags_are_empty() -> None:
+    ticks = {TIMESTAMP_NS: uuid4()}
+    frame_tags = FrameTags(timestamp_ns=TIMESTAMP_NS, tags=("lightly_x",), note=None)
+    messages = [(TIMESTAMP_NS, SceneUpdateLabels(cuboids=(), frame_tags=frame_tags))]
+
+    matched = add_labels.match_labels(messages=messages, ticks=ticks)
+
+    assert matched.tags_by_group == {}
+    assert matched.empty_count == 1
+    assert matched.matched_count == 0
 
 
 def test_match_labels__duplicate_frame_tags() -> None:

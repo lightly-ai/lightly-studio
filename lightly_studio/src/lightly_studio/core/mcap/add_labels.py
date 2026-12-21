@@ -259,7 +259,8 @@ def _match_one_message(
     matched: MatchResult,
 ) -> None:
     """Join one SceneUpdate to ticks."""
-    if not labels.cuboids and labels.frame_tags is None:
+    frame_tags = _importable_frame_tags(frame_tags=labels.frame_tags)
+    if not labels.cuboids and frame_tags is None:
         matched.empty_count += 1
         return
     for cuboid in labels.cuboids:
@@ -269,15 +270,30 @@ def _match_one_message(
             continue
         matched.cuboids_by_group[group_id].append(cuboid)
         matched.matched_count += 1
-    if labels.frame_tags is not None:
-        group_id = ticks.get(labels.frame_tags.timestamp_ns)
+    if frame_tags is not None:
+        group_id = ticks.get(frame_tags.timestamp_ns)
         if group_id is None:
             matched.unmatched_count += 1
         else:
             if group_id in matched.tags_by_group:
                 raise McapAccessError("Multiple frame tag entities match the same group.")
-            matched.tags_by_group[group_id] = labels.frame_tags
+            matched.tags_by_group[group_id] = frame_tags
             matched.matched_count += 1
+
+
+def _importable_frame_tags(frame_tags: FrameTags | None) -> FrameTags | None:
+    """Returns the frame tags without the tags that have the reserved prefix.
+
+    Returns `None` if all tags of the frame are reserved. An export writes these tags
+    for its readers, so they are not labels and do not count as a match.
+    """
+    if frame_tags is None:
+        return None
+    tags = tuple(tag for tag in frame_tags.tags if not tag.startswith(RESERVED_FRAME_TAG_PREFIX))
+    has_only_reserved_tags = not tags and bool(frame_tags.tags)
+    if has_only_reserved_tags:
+        return None
+    return replace(frame_tags, tags=tags)
 
 
 def _log_clock_mismatch(
@@ -462,15 +478,10 @@ def _annotation_creates(
 
 
 def _add_frame_tags(collection_id: UUID, tags_by_group: Mapping[UUID, FrameTags]) -> None:
-    """Get or create a sample tag for each frame tag name and add its groups to it.
-
-    Frame tags with the reserved prefix are skipped.
-    """
+    """Get or create a sample tag for each frame tag name and add its groups to it."""
     group_ids_by_tag_name: dict[str, list[UUID]] = defaultdict(list)
     for group_id, frame_tags in tags_by_group.items():
         for tag_name in frame_tags.tags:
-            if tag_name.startswith(RESERVED_FRAME_TAG_PREFIX):
-                continue
             group_ids_by_tag_name[tag_name].append(group_id)
     tags = active_transport.get_transport().tags
     for tag_name, group_ids in group_ids_by_tag_name.items():

@@ -1488,6 +1488,38 @@ def test_scene_update_write__s3(
     assert mock_upload.call_args.kwargs["output_dir"] == "s3://bucket/out"
 
 
+@pytest.mark.usefixtures("patch_collection")
+def test_scene_update_write__replaced_frame_marker(
+    tmp_path: Path,
+    mocker: MockerFixture,
+) -> None:
+    dataset = _index_scene_update_recording(tmp_path=tmp_path)
+    _write_cuboid_labels(dataset=dataset, sequence=dataset.get_sequences()[0])
+    uploaded_path = tmp_path / "uploaded.mcap"
+    mocker.patch.object(
+        mcap_scene_update_export,
+        "upload_to_destinations",
+        side_effect=lambda local_paths, **_: shutil.copy(local_paths[0], uploaded_path),
+    )
+    app = app_module.create_app(
+        replace=Replaceable(get_scene_update_frame_marker=dependency_helpers.get_fake_frame_marker)
+    )
+    app.dependency_overrides[db_manager._session_dependency] = db_manager.persistent_session
+
+    response = TestClient(app).post(
+        f"/api/collections/{dataset.collection_id}/export/scene-update/write?tag=m",
+        json={**_prepare_body(dataset=dataset), "output_uri": "s3://bucket/out"},
+    )
+
+    assert response.status_code == HTTP_STATUS_OK
+    messages = add_labels.read_scene_updates(str(uploaded_path), DEFAULT_SCENE_UPDATE_TOPIC)
+    assert len(messages) == 2
+    _, labels_0 = messages[0]
+    assert labels_0.cuboids == ()
+    assert labels_0.frame_tags is not None
+    assert labels_0.frame_tags.tags == ("m",)
+
+
 def test_scene_update_write__recording_path(
     scene_update_client: TestClient,
     tmp_path: Path,

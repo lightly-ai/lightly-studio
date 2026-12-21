@@ -15,7 +15,7 @@ class FrameMarks:
     """What the export does to one frame, on top of its stored tags and cuboids.
 
     Attributes:
-        extra_tags: Tag names written after the stored tags of the frame.
+        extra_tags: Tag names that the export adds to the stored tags of the frame.
         writes_cuboids: Whether the cuboids of the frame are written. A frame with `False`
             is written without cuboids, and its cuboids are not mapped to the target frame.
     """
