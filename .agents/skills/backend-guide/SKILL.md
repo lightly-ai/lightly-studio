@@ -66,6 +66,9 @@ Thin endpoints may call resolvers directly. Services are mainly for cross-entity
 - Use the `HTTP_STATUS_*` constants from `api/routes/api/status.py`, not numeric literals.
 - Do not catch an exception in a resolver or a service to convert it. Let it go to the `api/`
   layer.
+- Before raising a domain error from a file-access failure, check whether the handler reports it
+  automatically. Keep private paths and storage URLs out of the reported message and cause. Use
+  an error excluded from tracking if the original detail must stay available for diagnostics.
 
 ```python
 # Bad
