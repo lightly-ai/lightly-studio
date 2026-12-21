@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID, uuid4
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
@@ -207,6 +208,22 @@ class TestHttpIngestionTransport:
             transport.update_mcap_component_definition(
                 collection_id=uuid4(), channel_id=7, frame_id=None
             )
+
+    def test_set_reference_frame_ids(self, test_client: TestClient, db_session: Session) -> None:
+        recording_id = _create_recording_id(session=db_session)
+        transport: IngestionTransport = HttpIngestionTransport(client=test_client)
+
+        transport.set_reference_frame_ids(recording_id=recording_id, frame_ids=["map", "lidar"])
+
+        recording = recording_resolver.get_by_id(session=db_session, recording_id=recording_id)
+        assert recording is not None
+        assert recording.reference_frame_ids == ["map", "lidar"]
+
+    def test_set_reference_frame_ids__not_found(self, test_client: TestClient) -> None:
+        transport: IngestionTransport = HttpIngestionTransport(client=test_client)
+
+        with pytest.raises(httpx.HTTPStatusError, match=r"404 Not Found"):
+            transport.set_reference_frame_ids(recording_id=uuid4(), frame_ids=["map"])
 
     def test_add_sequence_samples(self, test_client: TestClient, db_session: Session) -> None:
         sequence_sample_id = _create_sequence_sample_id(session=db_session)

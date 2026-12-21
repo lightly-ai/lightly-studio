@@ -34,6 +34,7 @@ from lightly_studio.resolvers import (
     group_resolver,
     image_resolver,
     mcap_group_component_definition_resolver,
+    recording_resolver,
     sensor_calibration_resolver,
     sequence_resolver,
     static_transform_resolver,
@@ -267,6 +268,12 @@ class LocalIngestionTransport:
             collection_id=collection_id,
             channel_id=channel_id,
             frame_id=frame_id,
+        )
+
+    def set_reference_frame_ids(self, recording_id: UUID, frame_ids: Sequence[str]) -> None:
+        """Set the frames the scene of an MCAP recording can be shown in, in menu order."""
+        recording_resolver.set_reference_frame_ids(
+            session=self._get_session(), recording_id=recording_id, frame_ids=frame_ids
         )
 
     def add_mcaps_from_path(  # noqa: PLR0913
