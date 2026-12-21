@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- In the video query editor, filter frames by `frame_number`, `frame_timestamp_pts`, `rotation_deg` and frame tags inside `frame(...)`, and filter videos by `created_at`.
 - Turn off the editor that opens next to the selected annotation in **Settings > Annotations**.
 - Set the volume of a video with the slider next to the speaker icon in the video player. Your browser remembers the volume and the mute state for the next videos.
 - In the point cloud labeling workspace, the details of the selected cuboid show its point count, the number of points inside the cuboid.
@@ -68,7 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK: Run `add_samples_from_coco_caption` again after an interrupted ingestion to add the missing captions. A second run does not add captions twice.
 - Python SDK: `add_samples_from_coco` keeps the directory tags from `tag_depth` when the embedding fails.
 - Python SDK: Run `add_samples_from_*` again after an interrupted ingestion to add the split tag and the directory tags to the input images that are already in the dataset.
-- Python SDK: Run `add_videos_from_youtube_vis` again after an interrupted ingestion to add the missing annotations. A second run does not add annotations twice. If adding the annotations of a video fails or you stop the ingestion with Ctrl+C, the ingestion tries to delete the empty object tracks of that video.
+- Python SDK: Run `add_videos_from_youtube_vis` again after an interrupted ingestion to add the missing annotations, also to a video that already has some of its annotations. A second run does not add annotations twice. If adding the annotations of a video fails or you stop the ingestion with Ctrl+C, the ingestion tries to delete the empty object tracks of that video.
 - Python SDK: Running `add_samples_from_*` again after a complete ingestion no longer marks the evaluation runs as stale. A run that adds images or annotations still marks them as stale.
 - Python SDK: Run `add_videos_from_path` or `add_videos_from_youtube_vis` again after an interrupted ingestion to embed the videos that have no embedding of the default embedding model. A second run does not embed a video twice.
 - Video previews in the grid start to play sooner when you hover over them, and a grid of paused videos uses less CPU.
@@ -93,6 +94,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - BREAKING: Loading a classifier file can no longer run code on the server. Classifiers are now saved as `.json` files, and `.pkl` files from older versions do not load. Train the classifier again and save it.
 - The server no longer returns files from outside the web app folder for a request path that starts with `//` or has `..` in it.
 - The routes that prepare an export, compute embeddings on request, or read classifiers now name an action, so a deployment with several users can deny them by role. A custom policy must allow the new actions `export.create`, `embedding.compute` and `classifier.read` to keep these routes working. `POST /api/classifiers/get_negative_samples` now needs the existing action `classifier.write`.
+- Usage tracking no longer reports errors from your own scripts. An error report now has only the error type and the lines in LightlyStudio code where it happened, without the message, file paths or source code.
 
 ## \[1.6.0\] - 2026-12-09
 

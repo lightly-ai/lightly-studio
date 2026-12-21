@@ -140,7 +140,8 @@ SampleStringFieldReference<isImage> returns FieldReference:
     | (<!isImage> {FieldReference} member=VideoStringFieldName);
 
 SampleDateTimeFieldReference<isImage> returns FieldReference:
-  (<isImage> {FieldReference} member=ImageDateTimeFieldName);
+  (<isImage> {FieldReference} member=ImageDateTimeFieldName)
+    | (<!isImage> {FieldReference} member=VideoDateTimeFieldName);
 
 ObjectDetection returns Expression:
   ObjectDetectionOr;
@@ -239,10 +240,18 @@ FrameUnary returns Expression:
   '(' FrameOr ')'
     | {NotExpression} NOT expression=FrameUnary
     | AnnotationQuery
-    | FrameTimeComparison;
+    | TagInExpression
+    | FrameTimeComparison
+    | FrameIntComparison;
 
 FrameTimeComparison returns ComparisonExpression:
   FrameTimeReference {ComparisonExpression.left=current} operator=('=' | '!=' | '<' | '>' | '<=' | '>=') right=NumericLiteral;
+
+FrameIntComparison returns ComparisonExpression:
+  FrameIntFieldReference {ComparisonExpression.left=current} operator=('=' | '!=' | '<' | '>' | '<=' | '>=') right=IntLiteral;
+
+FrameIntFieldReference returns FieldReference:
+  {FieldReference} member=FrameIntFieldName;
 
 FrameTimeReference returns FieldReference:
   {FieldReference} member=FRAME_TIMESTAMP_FIELD;
@@ -283,6 +292,12 @@ VideoOrdinalFloatFieldName returns string:
 
 VideoStringFieldName returns string:
   STRING_FIELD_NAME;
+
+VideoDateTimeFieldName returns string:
+  DATE_TIME_FIELD_NAME;
+
+FrameIntFieldName returns string:
+  FRAME_INT_FIELD_NAME;
 
 ObjectDetectionIntFieldName returns string:
   HEIGHT | WIDTH | X_COORD | Y_COORD;
@@ -331,6 +346,7 @@ terminal NOT: /\bNOT\b/i;
 terminal IN returns string: /\bIN\b/i;
 terminal FRAME_FUNCTION returns string: /\bframe\b/;
 terminal FRAME_TIMESTAMP_FIELD returns string: /\bframe_timestamp_s\b/;
+terminal FRAME_INT_FIELD_NAME returns string: /\b(frame_number|frame_timestamp_pts|rotation_deg)\b/;
 terminal EVENT_FUNCTION returns string: /\bevent\b/;
 terminal EVENT_TIME_FIELD returns string: /\b(start_time_s|end_time_s)\b/;
 terminal OBJECT_DETECTION_FUNCTION returns string: /\bobject_detection\b/;

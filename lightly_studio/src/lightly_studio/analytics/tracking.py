@@ -86,7 +86,7 @@ def track(event: str, properties: Mapping[str, object]) -> None:
 
 
 def track_exception(exc: BaseException) -> None:
-    """Report an exception with its full stack trace.
+    """Report the type of an exception and where it happened in LightlyStudio.
 
     Never raises. Tracking is best effort and must not be able to break the caller.
 
