@@ -126,9 +126,32 @@ it('translates frame time with nested boolean and annotation conditions', () => 
     });
 });
 
+it('translates integer frame fields and frame tags', () => {
+    const result = parseLightlyQuery(
+        parser,
+        'video: frame(frame_number >= 10 AND frame_timestamp_pts < 3000 AND rotation_deg = 90 AND "blurry" IN tags)'
+    );
+    expect(result).toEqual({
+        status: 'ok',
+        queryExpr: query(
+            frame(
+                and(
+                    int('video_frame', 'frame_number', '>=', 10),
+                    int('video_frame', 'frame_timestamp_pts', '<', 3000),
+                    int('video_frame', 'rotation_deg', '==', 90),
+                    tagsContains('video_frame', 'blurry')
+                )
+            )
+        )
+    });
+});
+
 it.each([
     'frame(frame_timestamp_s = 0)',
     'video: frame_timestamp_s > 1',
+    'video: frame_number > 1',
+    'video: frame(frame_number > 1.5)',
+    'video: frame(created_at > "2025-01-01")',
     'video: frame(fps = 30)',
     'video: frame(NOT event(start_time_s < 5))',
     'video: frame(frame(frame_timestamp_s > 0))',
@@ -173,7 +196,6 @@ describe('collection query scope', () => {
     });
 
     it.each([
-        ['video', 'created_at = "2025-01-01"'],
         ['image', 'video: # no conditions'],
         ['image', '# comment\nvideo: duration_s > 10']
     ] as const)('rejects an incompatible query for %s collections: %s', (sampleType, source) => {
@@ -183,6 +205,7 @@ describe('collection query scope', () => {
     it.each([
         ['video', '# comment\nvideo: duration_s > 10 AND fps = 30'],
         ['video', 'video: "reviewed" IN tags AND metadata["score"] > 0.5'],
+        ['video', 'created_at = "2025-01-01"'],
         ['image', 'width > 100']
     ] as const)('accepts a query for %s collections: %s', (sampleType, source) => {
         expect(parseLightlyQuery(parser, source, sampleType).status).toBe('ok');
@@ -365,6 +388,11 @@ const TRANSLATION_TEST_CASES: TranslationTestCase[] = [
         name: 'image creation time less than or equal',
         source: 'created_at <= "2026-04-28T12:30:00+02:00"',
         expected: query(dt('image', 'created_at', '<=', '2026-04-28T12:30:00+02:00'))
+    },
+    {
+        name: 'video creation time greater than',
+        source: 'video: created_at > "2025-01-01T00:00:00Z"',
+        expected: query(dt('video', 'created_at', '>', '2025-01-01T00:00:00Z'))
     },
 
     /* Tags expression */

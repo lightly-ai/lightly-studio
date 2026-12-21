@@ -12,6 +12,7 @@ import {
     isMetadataReference,
     isComparisonExpression,
     isFieldReference,
+    isFrameIntFieldName,
     isFunctionCall,
     isSampleEvaluationQuery,
     isImageDateTimeFieldName,
@@ -28,6 +29,7 @@ import {
     isSegmentationMaskFloatFieldName,
     isStringLiteral,
     isTagInExpression,
+    isVideoDateTimeFieldName,
     isVideoIntFieldName,
     isVideoOrdinalFloatFieldName,
     isVideoStringFieldName,
@@ -200,6 +202,14 @@ function visitComparisonExpression(
                         value: right.value
                     };
                 }
+                if (isVideoDateTimeFieldName(fieldName)) {
+                    return {
+                        type: 'datetime_expr',
+                        field: { table, name: fieldName },
+                        operator: toOrdinalComparisonOperator(expr.operator),
+                        value: parseDatetimeLiteral(right.value)
+                    };
+                }
                 break;
             case 'object_detection':
                 if (isObjectDetectionStringFieldName(fieldName)) {
@@ -247,6 +257,14 @@ function visitComparisonExpression(
             case 'event':
             case 'video_frame':
             case 'video':
+                if (table === 'video_frame' && isFrameIntFieldName(fieldName)) {
+                    return {
+                        type: 'integer_expr',
+                        field: { table, name: fieldName },
+                        operator: toOrdinalComparisonOperator(expr.operator),
+                        value: right.value
+                    };
+                }
                 if (table !== 'video' || isVideoOrdinalFloatFieldName(fieldName)) {
                     if (!Number.isFinite(right.value)) {
                         throw new Error(`${fieldName} requires a finite number`);

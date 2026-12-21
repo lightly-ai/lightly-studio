@@ -42,7 +42,9 @@ export function buildSchemaCompletions({
         if (scope === 'image' || scope === 'video') return kw.name !== 'video:';
         if (
             scope === 'frame' &&
-            ['classification', 'object_detection', 'segmentation_mask'].includes(kw.name)
+            ['classification', 'object_detection', 'segmentation_mask', 'IN', 'tags'].includes(
+                kw.name
+            )
         )
             return true;
         return ALLOWED_NESTED_KEYWORDS.has(kw.name);

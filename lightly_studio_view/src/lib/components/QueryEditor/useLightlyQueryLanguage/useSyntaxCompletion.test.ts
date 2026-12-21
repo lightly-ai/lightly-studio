@@ -162,7 +162,7 @@ describe('useSyntaxCompletion', () => {
         const labels = result.suggestions.map((item) => item.label);
         expect(labels).toContain('duration_s');
         expect(labels).toContain('fps');
-        expect(labels).not.toContain('created_at');
+        expect(labels).toContain('created_at');
         const completion = result.suggestions.find((item) => item.label === 'AND')!;
         expect(completion.range).toEqual({
             startLineNumber: 1,
@@ -559,7 +559,7 @@ describe('useSyntaxCompletion', () => {
         expect(labels).toContain('fps');
         expect(labels).toContain('duration_s');
         expect(labels).toContain('file_name');
-        expect(labels).not.toContain('created_at');
+        expect(labels).toContain('created_at');
         expect(labels).not.toContain('video:');
     });
 
