@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import pytest
+from pytest_mock import MockerFixture
 from sqlmodel import Session
 
 from lightly_studio.models.annotation.object_track import ObjectTrackCreate
 from lightly_studio.resolvers import annotation_resolver, object_track_resolver
+from lightly_studio.utils import batching
 from tests.helpers_resolvers import (
     AnnotationDetails,
     create_annotation_label,
@@ -13,7 +16,10 @@ from tests.helpers_resolvers import (
 )
 
 
-def test_get_ids_by_object_track_ids(db_session: Session) -> None:
+@pytest.mark.parametrize("batch_size", [batching.DEFAULT_BATCH_SIZE, 1])
+def test_get_ids_by_object_track_ids(
+    db_session: Session, mocker: MockerFixture, batch_size: int
+) -> None:
     collection = create_collection(session=db_session)
     label = create_annotation_label(session=db_session, root_collection_id=collection.collection_id)
     image = create_image(session=db_session, collection_id=collection.collection_id)
@@ -36,6 +42,11 @@ def test_get_ids_by_object_track_ids(db_session: Session) -> None:
             )
             for track_id in (track_a, track_a, track_b, track_c, None)
         ],
+    )
+
+    batched = batching.batched
+    mocker.patch.object(
+        batching, "batched", side_effect=lambda items: batched(items=items, batch_size=batch_size)
     )
 
     ids = annotation_resolver.get_ids_by_object_track_ids(
