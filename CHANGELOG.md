@@ -78,6 +78,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Videos in cloud storage start to play sooner, and the GUI stays responsive while they play. Videos in S3 and GCS also load faster, most of all in the video details view.
 - The sampling menu now tells you when example tags or annotation sources are loading or could not load.
 - Semantic segmentation evaluation no longer fails on a sample with nothing to score. The sample gets no mIoU.
+- Segmentation mask edits no longer lose pixels when you draw quickly or switch between the brush, the eraser and SLIC.
 - Evaluation with an IoU threshold of 0 no longer counts a prediction and a ground truth that do not overlap as a match.
 - Polygons with a self-crossing part are filled as evaluation scores them.
 - Holding Escape on a polygon vertex or part now steps up one level only, instead of also deselecting the annotation.
